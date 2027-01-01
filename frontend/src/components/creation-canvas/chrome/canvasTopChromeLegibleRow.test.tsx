@@ -2,121 +2,51 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
-import { screen, within } from '@testing-library/react';
-import { CanvasSurfaceProvider } from '../canvasSurfaceContext';
-import { renderWithPhase } from '../phase/testPhaseProvider';
-import { CanvasTopChrome } from './CanvasTopChrome';
-import { WorldHeaderToolsProvider } from './worldHeaderTools';
+import { render, screen, within } from '@testing-library/react';
+import { baseDeclarations, cssRules } from '../../../../../packages/knowledge-graph-view/src/testCss';
+import { TestTopChrome } from '../testing/topChrome';
 
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations'))
   .realCatalogIntlMock((await import('@/i18n/messages/en.json')).default as Record<string, unknown>));
 
 /**
- * The World's ONE header row stays legible: the session title never paints over the phase stepper (the project picker's
- * `flex:none` trigger spilled out of its shrunk box, under the amber "Idea" step), and the stepper is icons, with the
- * name beside the icon on the step you are in (user, 2026-12-31). A step without its text keeps its name for a screen
- * reader and in its tooltip.
+ * The World's ONE header row stays legible: the project's name never paints over where you are (the picker's `flex:none` trigger
+ * once spilled out of its shrunk box, under what stood beside it), and the last place of the location is never hidden.
  */
 const TITLE = 'Untitled session';
-const STAGE_NAMES = ['Idea', 'Make', 'Run', 'Measure', 'Reach'];
-
-function worldChrome() {
-  return (
-    <WorldHeaderToolsProvider>
-      <CanvasSurfaceProvider value="knowledge">
-        <CanvasTopChrome
-          worldTools
-          phoneViewport={false}
-          topChromeRef={() => {}}
-          title={TITLE}
-          setSurface={vi.fn()}
-          collapsed={false}
-          roster={[]}
-          share={{ available: false } as never}
-          inviteMenu={null}
-          boardMenu={null}
-          notice="1 edit conflicts with a change from another tab or device. Review it in the Brain chat."
-        />
-      </CanvasSurfaceProvider>
-    </WorldHeaderToolsProvider>
-  );
-}
-
-const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../styles/studioHeader.module.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-
-/** The body of the container block that opens with exactly `prelude`. */
-function block(prelude: string): string {
-  const start = css.indexOf(`${prelude} {`);
-  if (start < 0) throw new Error(`no block ${prelude}`);
-  let depth = 0;
-  for (let index = css.indexOf('{', start); index < css.length; index += 1) {
-    if (css[index] === '{') depth += 1;
-    if (css[index] === '}') depth -= 1;
-    if (depth === 0) return css.slice(css.indexOf('{', start) + 1, index);
-  }
-  throw new Error(`unclosed block ${prelude}`);
-}
-
-/** `selector { declarations }` pairs of a block body (no nested blocks inside these). */
-function rules(body: string): { selector: string; declarations: string }[] {
-  return body.split('}').map((chunk) => chunk.split('{')).filter((parts) => parts.length === 2)
-    .map(([selector, declarations]) => ({ selector: selector!.trim(), declarations: declarations!.trim() }));
-}
-
-const WIDE = '@container (min-width:1100px)';
-const BAND = '@container (min-width:1100px) and (max-width:1600px)';
+const here = dirname(fileURLToPath(import.meta.url));
+const SESSION = readFileSync(join(here, '../styles/sessionHeader.module.css'), 'utf8');
+const HEADER = readFileSync(join(here, '../../../../../packages/knowledge-graph-view/src/viewSpec/worldHeader.css'), 'utf8');
 const HIDES = /position:absolute|clip-path|display:none|visibility:hidden/;
 
 describe('CanvasTopChrome — the World\'s one header row is legible', () => {
-  it('regression: the session title sits in its own project box, a sibling in flow before the stepper, never over it', () => {
-    renderWithPhase(worldChrome(), { phase: 'idea', signals: {} });
-    const row = screen.getByTestId('studio-header-row');
-    expect(row).toHaveAttribute('data-rows', 'one');
-    const [project, phase] = Array.from(row.children);
-    const title = within(project as HTMLElement).getByText(TITLE);
-    expect(within(phase as HTMLElement).getByRole('tablist')).toBeInTheDocument();
-    expect(phase!.contains(title)).toBe(false);
-    // Nothing between the title and the row is lifted out of flow.
-    for (let node: HTMLElement | null = title; node && node !== row; node = node.parentElement) {
-      expect(node.style.position).toBe('');
-    }
-    // The title is drawn once: no second copy of it laid over the first.
+  it('regression: the project\'s name sits in its own box, a sibling in flow before the location, never over it', () => {
+    render(<TestTopChrome worldTools title={TITLE} />);
+    const row = screen.getByTestId('agent-world-header');
+    const [project, place] = Array.from(row.children);
+    const name = within(project as HTMLElement).getByText(TITLE);
+    expect(place).toBe(screen.getByTestId('canvas-world-tools'));
+    // Nothing between the name and the row is lifted out of flow.
+    for (let node: HTMLElement | null = name; node && node !== row; node = node.parentElement) expect(node.style.position).toBe('');
+    // The name is drawn once: no second copy of it laid over the first.
     expect(within(row).getAllByText(TITLE)).toHaveLength(1);
   });
 
-  it('regression: the project picker\'s trigger shrinks and clips its own name instead of spilling under the stepper', () => {
-    const wide = rules(block(WIDE));
-    const trigger = wide.find((rule) => rule.selector === ".header[data-rows='one'] .breadcrumb > .pill");
-    expect(trigger?.declarations).toMatch(/flex:0 1 auto/);
-    expect(trigger?.declarations).toMatch(/min-width:0/);
-    expect(trigger?.declarations).toMatch(/overflow:hidden/);
-    const status = wide.find((rule) => rule.selector === ".header[data-rows='one'] > .status");
-    expect(status?.declarations).toMatch(/overflow:hidden/);
-    // The project box gives way but keeps a floor, and is never `flex:none` (which would push the stepper over it).
-    const project = wide.find((rule) => rule.selector === ".header[data-rows='one'] > .project");
-    expect(project?.declarations).toMatch(/flex:0 1 auto/);
-    expect(project?.declarations).toMatch(/min-width:\d/);
+  it('regression: the project menu\'s button is no wider than its share of the row, and cuts its own name instead of spilling', () => {
+    expect(baseDeclarations(SESSION, '.project button')).toContain('max-width:min(30cqw,280px)');
+    expect(baseDeclarations(SESSION, '.project')).toContain('min-width:0');
+    const name = baseDeclarations(SESSION, '.project :global(.lbl)');
+    expect(name).toContain('overflow:hidden');
+    expect(name).toContain('text-overflow:ellipsis');
+    // The project box gives way, and is never `flex:none` (which would push the location under it).
+    const project = baseDeclarations(HEADER, '.aw-header__project');
+    expect(project).toContain('flex:0 1 auto');
+    expect(project).toContain('min-width:0');
+    expect(baseDeclarations(HEADER, '.aw-header__crumbs')).toContain('overflow:hidden');
   });
 
-  it('regression: the phase you are in shows its name; every other step is its icon, still named and with a tooltip', () => {
-    renderWithPhase(worldChrome(), { phase: 'idea', signals: {} });
-    const tabs = within(screen.getByTestId('studio-header-row')).getAllByRole('tab');
-    expect(tabs).toHaveLength(STAGE_NAMES.length);
-    tabs.forEach((tab, index) => {
-      expect(tab.getAttribute('data-shown'), STAGE_NAMES[index]).toBe(index === 0 ? 'true' : null);
-      expect(tab.querySelector('svg'), STAGE_NAMES[index]).not.toBeNull();
-      expect(tab).toHaveAccessibleName(expect.stringContaining(STAGE_NAMES[index]!));
-      expect(tab.getAttribute('title'), STAGE_NAMES[index]).toBeTruthy();
-    });
-  });
-
-  it('regression: the header\'s own stylesheet never hides the name of the phase you are in', () => {
-    for (const prelude of [WIDE, BAND]) {
-      for (const rule of rules(block(prelude))) {
-        if (rule.selector.includes('.phase') && rule.selector.includes('span')) {
-          expect(rule.declarations, `${prelude} ${rule.selector}`).not.toMatch(HIDES);
-        }
-      }
-    }
+  it('regression: no width hides where you are: a phone has it in the project menu (`headerFold`), never cut out by a rule', () => {
+    const hiding = cssRules(HEADER).filter((rule) => HIDES.test(rule.body)).flatMap((rule) => rule.selectors).filter((selector) => selector.includes('crumb'));
+    expect(hiding).toEqual([]);
   });
 });

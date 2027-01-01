@@ -12,6 +12,7 @@
 import { pathOf } from '../../../graphModel';
 import { SLOT_FOLDER, SLOT_NODE, type Placement } from '../../types';
 import type { SiteSignState, SiteStatus } from '../../../viewSpec/agentWorldTypes';
+import { FAR_COLUMN, FAR_PITCH, FAR_SIZE, MAX_FAR } from './constructionGround';
 
 /** How the code city is drawn in a site state (the design's `SITE_STATES[…].city`, M:2517-2528). */
 export type CityMode = 'full' | 'plots' | 'half' | 'none' | 'ghost' | 'blueprint';
@@ -174,17 +175,13 @@ export function streetPairs(layout: SiteLayout, incident: { of(slot: number): Ar
 
 export interface FarDistrict { slot: number; name: string; files: number; x: number; z: number }
 
-/** The design's far-district plot (16.4 square, M:2752) and how many it lays out. */
-export const FAR_SIZE = 16.4;
-export const MAX_FAR = 4;
-
 interface FolderMarks { keys: readonly string[]; slotKind: ArrayLike<number> }
 
 /**
  * Districts not on the map (the design's `FAR_DISTRICTS`, M:1146): top-level folders the MarkSet holds that no district on
- * show covers, with their file count, laid in a column past the city's east edge.
+ * show covers, with their file count, laid in the column kept for them (`FAR_COLUMN`).
  */
-export function farDistrictsOf(marks: FolderMarks | null, layout: SiteLayout, bounds: { maxX: number; minZ: number }): FarDistrict[] {
+export function farDistrictsOf(marks: FolderMarks | null, layout: Pick<SiteLayout, 'districts'>): FarDistrict[] {
     if (!marks) return [];
     const shown = layout.districts.map((d) => d.key.replace(/^dir:/, ''));
     const covered = (dir: string) => shown.some((s) => s === dir || s.startsWith(dir + '/') || dir.startsWith(s + '/'));
@@ -201,7 +198,7 @@ export function farDistrictsOf(marks: FolderMarks | null, layout: SiteLayout, bo
         const dir = key.slice(4).replace(/\/$/, '');
         const n = files.get(dir) ?? 0;
         if (!dir || dir.includes('/') || !n || covered(dir)) return;
-        far.push({ slot, name: dir + '/', files: n, x: bounds.maxX + 12, z: bounds.minZ + FAR_SIZE / 2 + far.length * 23 });
+        far.push({ slot, name: dir + '/', files: n, x: FAR_COLUMN.x + FAR_SIZE / 2, z: FAR_COLUMN.y + FAR_SIZE / 2 + far.length * FAR_PITCH });
     });
     return far;
 }

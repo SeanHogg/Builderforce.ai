@@ -3,27 +3,34 @@ import { useTranslations } from 'next-intl';
 import { Icon } from '@/components/ui/Icon';
 import { CanvasActionsSheet } from '../CanvasActionsSheet';
 import type { CanvasBarGroupSlots } from '../CanvasSessionActions';
-import { useCanvasMenusSlice, useCanvasPanelsSlice, useCanvasSurfaceSlice } from '../canvasBoardSlices';
+import { useCanvasMenusSlice, useCanvasPanelsSlice, useCanvasSurfaceSlice, useCanvasViewSlice } from '../canvasBoardSlices';
+import { useWorldBar, WORLD_BAR_ACTIONS } from '../worldBoard/useWorldBar';
 import { useCanvasHandlers } from './useCanvasSessionActionHandlers';
 
 /**
- * THE PHONE'S COMMAND BAR: one sheet, opened from the composer's "+", holding
- * every registry action under the same arc captions the desktop bar uses.
+ * THE PHONE'S COMMAND SHEET, opened from the composer's "+", under the same arc captions the desktop bar uses. While the World's bar
+ * is drawn it has adding an object and most of the actions, and this holds only the others; with no such bar (a surface drawn on its
+ * own, a panel over the World) it holds every registry action.
  * Mounted only while open.
  */
 export function CanvasPhoneActions() {
   const t = useTranslations('creationCanvas');
   const { surface, surfaceDef } = useCanvasSurfaceSlice();
-  const onGround = surfaceDef.worldReading !== undefined;
+  const { phoneViewport } = useCanvasViewSlice();
+  const inBar = useWorldBar().drawn && phoneViewport;
+  const adds = surfaceDef.worldReading !== undefined && !inBar;
   const { actionsOpen: open, closeActionsSheet: onClose } = useCanvasMenusSlice();
   const { setObjectPicker, setNodePanel } = useCanvasPanelsSlice();
-  const handlers = useCanvasHandlers();
+  const all = useCanvasHandlers();
+  const handlers = useMemo(() => (inBar
+    ? { ...all, ...Object.fromEntries(WORLD_BAR_ACTIONS.map((id) => [id, { ...all[id], available: false }])) }
+    : all), [all, inBar]);
   // The one door the registry does not own: the palette opens against the
   // pressed button's own screen rect, so the chrome that draws the button
   // contributes it — through the same `CanvasBarGroupSlots` seam the bar uses.
   const slots = useMemo<CanvasBarGroupSlots>(() => ({
     idea: {
-      lead: onGround ? <button
+      lead: adds ? <button
         type="button"
         data-testid="canvas-actions-quick-add"
         aria-label={t('quickAdd')}
@@ -35,7 +42,7 @@ export function CanvasPhoneActions() {
         }}
       ><span aria-hidden><Icon name="add-object" size={null} /></span>{t('quickAdd')}</button> : undefined,
     },
-  }), [onClose, setNodePanel, setObjectPicker, onGround, t]);
+  }), [adds, onClose, setNodePanel, setObjectPicker, t]);
   if (!open) return null;
   return <CanvasActionsSheet
     surface={surface}

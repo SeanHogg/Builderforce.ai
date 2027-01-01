@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SessionAgentBrief, SessionAgentRunEvent, SessionAgentRunReport } from '@/lib/sessionAgentsApi';
 import { runAgentInRuntime, type HostedRunDeps } from './runAgentInRuntime';
 import { RUNTIME_STOPPED } from '@builderforce/agent-workforce/session-run/contract';
@@ -74,5 +74,75 @@ describe('runAgentInRuntime', () => {
     app.stop();
     await run.over;
     expect(finish).toHaveBeenCalledWith('s1', 7, expect.objectContaining({ outcome: 'failed', error: RUNTIME_STOPPED }));
+  });
+});
+
+describe('regression: a completed run is not lost to a failed request', () => {
+  /** As either host's transport throws it. */
+  const refusal = (status: number, code?: string) => Object.assign(new Error('refused'), { status, code });
+  const DONE = { outcome: 'succeeded', summary: 'Done.', models: ['served-1'] };
+  const onUnsaved = vi.fn<NonNullable<HostedRunDeps['onUnsaved']>>();
+  const hostFinished = () => runAgentInRuntime({
+    brief: BRIEF, runtime: { id: 'web:1', session: fakeAppSession().session }, api: { report, finish, review }, complete, canvas, onStored: vi.fn(), onUnsaved, saveWithinMs: 5_000,
+  });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    onUnsaved.mockClear();
+    complete.mockResolvedValue(says('Done.'));
+  });
+  afterEach(() => void vi.useRealTimers());
+
+  const settle = async (run: { over: Promise<void> }, ms = 30_000) => { await vi.advanceTimersByTimeAsync(ms); await run.over; };
+
+  it('a finish that failed once is told again', async () => {
+    finish.mockRejectedValueOnce(new Error('offline'));
+    await settle(hostFinished());
+    expect(finish).toHaveBeenCalledTimes(2);
+    expect(finish).toHaveBeenLastCalledWith('s1', 7, DONE);
+    expect(review).toHaveBeenCalledOnce();
+    expect(onUnsaved).not.toHaveBeenCalled();
+  });
+
+  it('steps that could not be sent are sent before the run is finished', async () => {
+    report.mockRejectedValueOnce(new Error('offline'));
+    await settle(hostFinished());
+    expect(events).toContainEqual(expect.objectContaining({ title: 'Done.' }));
+    expect(finish).toHaveBeenCalledOnce();
+  });
+
+  it('a run the API already ended is done', async () => {
+    finish.mockRejectedValueOnce(refusal(409, 'not_running'));
+    await settle(hostFinished());
+    expect(finish).toHaveBeenCalledOnce();
+    expect(onUnsaved).not.toHaveBeenCalled();
+  });
+
+  it('a report refused for good still tells how the run ended', async () => {
+    report.mockRejectedValue(refusal(401));
+    await settle(hostFinished());
+    expect(finish).toHaveBeenCalledOnce();
+  });
+
+  it('what could never be stored is handed over, and nothing tries for ever', async () => {
+    finish.mockRejectedValue(new Error('offline'));
+    await settle(hostFinished());
+    expect(onUnsaved).toHaveBeenCalledOnce();
+    const tried = finish.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(finish).toHaveBeenCalledTimes(tried);
+    finish.mockReset().mockResolvedValue(agentRun({ status: 'succeeded' }));
+    await expect(onUnsaved.mock.calls[0]![0]()).resolves.toBe(true);
+    expect(finish).toHaveBeenCalledWith('s1', 7, DONE);
+  });
+
+  it('a model call that never answers ends, and the run with it', async () => {
+    let given: AbortSignal | undefined;
+    complete.mockReset().mockImplementation((_body, signal) => { given ??= signal; return new Promise(() => undefined); });
+    const run = hostFinished();
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    await run.over;
+    expect(given?.aborted).toBe(true);
+    expect(finish).toHaveBeenCalledWith('s1', 7, expect.objectContaining({ outcome: 'failed' }));
   });
 });

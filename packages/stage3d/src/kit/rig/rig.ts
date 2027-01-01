@@ -135,6 +135,7 @@ export class RigController extends RigState {
             const minimum = Math.min(this.orbit.distance, h * (this.flatDepth === undefined ? DOLLY_MIN : 1 / MAX_ZOOM_FACTOR));
             const [lo, hi] = this.model?.distance ?? [this.distanceBounds?.[0] ?? minimum, this.distanceBounds?.[1] ?? h * DOLLY_MAX];
             const distance = clamp(this.orbit.distance / factor, lo, hi);
+            if (this.model && this.leanFades) this.lean *= clamp((distance - this.model.solid) / Math.max(1e-6, this.orbit.distance - this.model.solid), 0, 1);
             this.orbit = { ...this.orbit, distance, ...(this.model ? { pitch: coupledPitch(this.model, distance, this.lean) } : {}) };
             this.moved = true; this.reframed = true;
             this.changed();
@@ -195,6 +196,22 @@ export class RigController extends RigState {
         this.goOrbit(from, to, now, ms);
     }
 
+    /**
+     * Flies the orbit to look over `at` from `distance`, heading `yaw`, at `pitch` (degrees; as far as the model may lean). Farther
+     * out than the model goes, its limit moves there, so the person can zoom back to this view; zooming in lets the lean go.
+     */
+    flyOver(at: readonly [number, number, number], distance: number, yaw: number, pitch: number, now: number, ms: number = TWEEN_MS): void {
+        if (this.kind !== 'orbit') return;
+        this.release();
+        this.zoomRequested = true; this.moved = true; this.reframed = true;
+        const from = this.liveOrbit(), m = this.model && { ...this.model, distance: [this.model.distance[0], Math.max(this.model.distance[1], distance)] as const };
+        this.model = m;
+        this.lean = m ? clamp(pitch - m.pitchAt(distance), m.lean[0], m.lean[1]) : 0;
+        this.leanFades = true;
+        const nearest = yaw + 360 * Math.round((from.yaw - yaw) / 360);
+        this.goOrbit(from, { ...from, tx: at[0], ty: at[1], tz: at[2], distance, yaw: nearest, pitch: m ? coupledPitch(m, distance, this.lean) : pitch }, now, ms);
+    }
+
     /** Pan by a screen delta in CSS px (ground view); in orbit a drag turns ({@link orbitBy}). */
     panBy(dx: number, dy: number): void {
         if (this.kind === 'orbit') { this.orbitBy(dx, dy); return; }
@@ -229,6 +246,7 @@ export class RigController extends RigState {
         if (this.kind !== 'orbit') return;
         this.stop();
         const m = this.model, [lo, hi] = this.tiltRange;
+        this.leanFades = false; // the person's own lean stays
         if (m && !this.walking) this.lean = clamp(this.lean + dy * m.leanDegPerPx, m.lean[0], m.lean[1]);
         const pitch = this.walking ? this.orbit.pitch
             : m ? coupledPitch(m, this.orbit.distance, this.lean)

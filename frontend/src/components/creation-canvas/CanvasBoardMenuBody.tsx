@@ -54,8 +54,8 @@ import { useHostWorldPorts } from './hostWorld/hostWorldContext';
  * folded into each host callback: the rule belongs to the row, not to the errand.
  *
  * It reads the board, the session and the actions itself and is handed only `onDismiss` (the sheet it is in).
- * Two view commands are about the World's ground alone — what a drag on it does, and which phase's objects it marks — so
- * they stand down while a surface is open over it. Two axes of connector, two controls: `kind` says what a connector MEANS (the board folds
+ * One view command is about the World's ground alone — which phase's objects it marks — so it stands down while a surface is
+ * open over it. Selecting several is in the Tools of the World's bar, and only there. Two axes of connector, two controls: `kind` says what a connector MEANS (the board folds
  * `blocks` into a critical path and `verifies` into coverage, so it must never be chosen for how it looks) and `style`
  * says how it is DRAWN, restyling the connections between the selected objects as well as arming the next draw.
  */
@@ -63,13 +63,14 @@ import { useHostWorldPorts } from './hostWorld/hostWorldContext';
 /** The side panels the board can put up (the shared dock list, `CANVAS_DOCK_IDS`). One at a time, so this is a value, not a set. */
 export type CanvasDockPanel = CanvasDockKey;
 
-export function CanvasBoardMenuBody({ onDismiss }: { onDismiss: () => void }) {
+/** `history`: this menu is the one way to the session's history (over the World, its Tools are). */
+export function CanvasBoardMenuBody({ onDismiss, history = false }: { onDismiss: () => void; history?: boolean }) {
   const t = useTranslations('creationCanvas');
   const dockTitle = useCanvasDockTitle();
   const { connectedAccountGate: allow } = useCanvasSessionControls();
   const { surfaceDef } = useCanvasSurfaceSlice();
   const { phoneViewport, showHidden, setShowHidden } = useCanvasViewSlice();
-  const { canvasGesture: gesture, setCanvasGesture: setGesture, connectionKind, setConnectionKind, connectionStyle } = useCanvasDrawingSlice();
+  const { connectionKind, setConnectionKind, connectionStyle } = useCanvasDrawingSlice();
   const { branchParentId } = useCanvasBranchingSlice();
   const { setTemplateOpen } = useCanvasTemplatesSlice();
   const { dockPanel: open, toggleDockPanel: toggle } = useSessionDockSlice();
@@ -80,9 +81,9 @@ export function CanvasBoardMenuBody({ onDismiss }: { onDismiss: () => void }) {
   const interaction = useCanvasActionGroup('interaction');
   const intake = useCanvasActionGroup('intake');
   const view = useCanvasActionGroup('view');
+  const { openHistory } = useCanvasActionGroup('files');
   /** The World's own ground is what is on show, not a surface open over it. */
   const onGround = surfaceDef.worldReading !== undefined;
-  const marquee = gesture === 'select';
 
   return <>
     {/* HOW YOU ARE LOOKING AT IT. */}
@@ -93,10 +94,7 @@ export function CanvasBoardMenuBody({ onDismiss }: { onDismiss: () => void }) {
       <button type="button" className={styles.sessionActionButton} onClick={view.fitViewAction} aria-label={t('fitCanvas')} title={t('fitCanvas')}><Icon name="fit-view" size={null} /></button>
       <button type="button" className={styles.sessionActionButton} onClick={view.cleanLayout} aria-label={t('arrangeObjects')} title={t('arrangeObjects')}><Icon name="clean-layout" size={null} /></button>
       {/* WHAT THE GROUND ALONE HAS — see `onGround` above. */}
-      {onGround && <>
-        <button type="button" className={styles.sessionActionButton} onClick={() => setGesture((current) => (current === 'select' ? 'pan' : 'select'))} aria-pressed={marquee} aria-label={t('canvasGestureToggle')} title={marquee ? t('canvasGestureSelectActive') : t('canvasGesturePanActive')}><Icon name="marquee-select" size={null} /></button>
-        <PhaseFocusToggle />
-      </>}
+      {onGround && <PhaseFocusToggle />}
       {/* WHAT EVERY SURFACE HAS. This canvas's files and its readable outline are about
           the SESSION, not about which way it is being read. On a phone this menu fills the
           screen, so it leaves when it opens one: it would hide the panel it just opened. */}
@@ -117,6 +115,7 @@ export function CanvasBoardMenuBody({ onDismiss }: { onDismiss: () => void }) {
     {canvasDocksIn('connected').map(({ id, icon }) => <button key={id} aria-pressed={open === id} onClick={() => { openCanvasDock(id, dockTitle(id), allow, toggle); onDismiss(); }}><span aria-hidden><Icon {...icon} size={null} /></span>{dockTitle(id)}</button>)}
 
     <span className={commandBarStyles.moreMenuHeading}>{t('sessionTools')}</span>
+    {history && <button onClick={() => { openHistory(); onDismiss(); }}><span aria-hidden><Icon name="clock" size="1em" /></span>{t('history')}</button>}
     {!inHostWorld && <button onClick={() => { sectionTour.openOffer(); onDismiss(); }}><span aria-hidden>?</span>{t('tutorial')}</button>}
     <button onClick={() => { setShowHidden((value) => !value); onDismiss(); }}><span aria-hidden>◉</span>{showHidden ? t('hideHidden') : t('showHidden')}</button>
     <button onClick={() => { intake.createBranch(); onDismiss(); }}><span aria-hidden>⑂</span>{t('branch')}</button>

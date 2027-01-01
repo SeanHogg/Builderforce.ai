@@ -1,0 +1,68 @@
+/** regression: the whole World shows the HQ and every town, on a desktop, beside an open panel and on a narrow phone. */
+import { afterEach, expect, it, vi } from 'vitest';
+import { WORLD_CAMERA } from '@builderforce/agent-world/placement';
+import { bindRig, orbitBasis, type RigController } from '@builderforce/stage3d/kit';
+import { U } from '../../../compute/tasks/placement/levelGeometry';
+import { TOWN_IDS, TOWN_SITES, townSize } from '../terrain/townSites';
+import { townRows, wholeGround, type WorldTown } from '../../../viewSpec/worldTowns';
+import type { GroundRect } from '../../../viewSpec/worldEditing';
+import type { StageBus } from '../../anchor/stageBus';
+import { HQ_YARD } from './groundOnShow';
+import { overviewOf, type Overview } from './overview';
+import { untouched } from './useWholeView';
+import { focusGround } from './worldCamera';
+
+const towns: readonly WorldTown[] = TOWN_IDS.map((id) => ({ id, name: id, hue: 'areaIdea', places: [] }));
+const grounds: readonly GroundRect[] = [HQ_YARD, ...TOWN_IDS.map((id) => ({ x: TOWN_SITES[id].x, z: TOWN_SITES[id].z, ...townSize(TOWN_SITES[id]) }))];
+
+/** Where a ground point falls on the stage: -1..1 from left to right and from bottom to top. */
+function seen(view: Overview, stage: { width: number; height: number }, x: number, z: number): [number, number] {
+    const eye = [0, 0, 0], up = [0, 0, 0], ahead = [0, 0, 0];
+    orbitBasis({ tx: view.x, ty: 0, tz: view.z, yaw: view.yaw, pitch: view.pitch, distance: view.distance, fov: WORLD_CAMERA.fov, ...stage }, eye, up, ahead);
+    const to = [x - eye[0]!, -eye[1]!, z - eye[2]!], along = (way: readonly number[]) => to.reduce((sum, value, i) => sum + value * way[i]!, 0);
+    const half = Math.tan((WORLD_CAMERA.fov * Math.PI) / 360) * along(ahead);
+    return [to[0]! / (half * (stage.width / stage.height)), along(up) / half];
+}
+
+it.each([
+    ['a desktop', { width: 1600, height: 1000 }, 0],
+    ['a desktop with the panel open', { width: 1600, height: 1000 }, 0.35],
+    ['a narrow phone', { width: 360, height: 800 }, 0],
+])('regression: on %s the HQ and every town are in view', (_name, stage, share) => {
+    const view = overviewOf(wholeGround(townRows(towns))!, stage, share);
+    for (const { x, z, width, depth } of grounds) {
+        for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
+            const [across, up] = seen(view, stage, x + (dx * width) / 2, z + (dz * depth) / 2);
+            expect(across).toBeGreaterThanOrEqual(-1 + share * 2);
+            expect(across).toBeLessThanOrEqual(1);
+            expect(Math.abs(up)).toBeLessThanOrEqual(1);
+        }
+    }
+});
+
+it('regression: the HQ alone has no whole to show; the rig\'s resting view is used', () => {
+    expect(wholeGround([])).toBeNull();
+});
+
+it('regression: a list that arrives late frames again only where nobody moved the camera', () => {
+    const from = { x: 0, z: 0, width: 60 }, to = { x: 0, z: 30, width: 150 };
+    expect(untouched({ x: 0, z: 15, width: 105 }, from, to)).toBe(true);
+    expect(untouched(to, from, to)).toBe(true);
+    expect(untouched({ x: 25, z: 15, width: 105 }, from, to)).toBe(false);
+    expect(untouched({ x: 0, z: 30, width: 40 }, from, to)).toBe(false);
+});
+
+const unbind: (() => void)[] = [];
+afterEach(() => { for (const off of unbind.splice(0)) off(); });
+
+it('regression: a town is flown to beside the open panel, at a distance the free part has room for', () => {
+    const flyTo = vi.fn(), bus = { invalidate: vi.fn() } as unknown as StageBus;
+    unbind.push(bindRig(bus, { width: 1600, height: 1000, yaw: 0, motionMs: 0, flyTo } as unknown as RigController));
+    const town = { x: 44, z: 31, width: 40, depth: 10 };
+    focusGround(bus, town);
+    focusGround(bus, town, 0.4);
+    const [alone, beside] = flyTo.mock.calls.map(([x, , zoom]) => ({ x: x / U, zoom: zoom as number }));
+    expect(alone!.x).toBeCloseTo(44, 6);
+    expect(beside!.x).toBeLessThan(44);
+    expect(beside!.zoom).toBeCloseTo(alone!.zoom * 0.6, 6);
+});

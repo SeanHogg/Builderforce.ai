@@ -98,7 +98,7 @@ describe('regression: the HUD row is never absent', () => {
         expect(topbar.closest('.aw-stage')).toBeTruthy();
         expectPendingRow();
         const needs = screen.getByTestId('agent-world-needs');
-        expect(needs.textContent).toBe(fillTemplate(copy.needsYouCount, { n: 2 }));
+        expect(needs.getAttribute('aria-label')).toBe(fillTemplate(copy.needsYouCount, { n: 2 }));
         expect(tools.contains(needs)).toBe(true);
         expect(within(tools).getByTestId('agent-world-location').compareDocumentPosition(needs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(within(topbar).getByTestId('agent-world-modes')).toBeTruthy();

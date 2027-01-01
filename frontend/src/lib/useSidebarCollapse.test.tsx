@@ -40,15 +40,25 @@ describe('isSidebarHotkey', () => {
 });
 
 describe('useSidebarCollapse', () => {
-  it('regression: Ctrl+B toggles the rail and persists it', () => {
+  it('regression: Ctrl+B toggles the rail, and nothing of it is stored', () => {
     const { result } = renderHook(() => useSidebarCollapse());
     expect(result.current.collapsed).toBe(true);
     act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true, bubbles: true })); });
     expect(result.current.collapsed).toBe(false);
-    expect(window.localStorage.getItem('builderforce-sidebar-collapsed')).toBe('0');
+    expect(window.localStorage).toHaveLength(0);
     act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', metaKey: true, bubbles: true })); });
     expect(result.current.collapsed).toBe(true);
-    expect(window.localStorage.getItem('builderforce-sidebar-collapsed')).toBe('1');
+    expect(window.localStorage).toHaveLength(0);
+  });
+
+  it('regression: a route that forces the rail closes the menu, and leaving it does not open the menu again', () => {
+    const { result, rerender } = renderHook(({ forced }) => useSidebarCollapse(forced), { initialProps: { forced: false } });
+    act(() => result.current.toggle());
+    expect(result.current.collapsed).toBe(false);
+    rerender({ forced: true });
+    expect(result.current.collapsed).toBe(true);
+    rerender({ forced: false });
+    expect(result.current.collapsed).toBe(true);
   });
 
   it.each(['[', 'm', 'M'])('toggles on a bare %s, but not with Ctrl, held down, or while typing', (key) => {

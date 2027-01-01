@@ -7,6 +7,7 @@ import styles from './styles/brain.module.css';
 import shellStyles from './CreationCanvas.module.css';
 import { BrainSurface, type BrainSurfaceBodyProps } from './BrainSurface';
 import { BrainSurfaceActions } from './BrainSurfaceActions';
+import type { PromptPlacementControlProps } from './chrome/PromptPlacementControl';
 import { BrainSurfaceViewProvider } from './brainSurfaceView';
 import {
   BRAIN_DOCK_MAX_WIDTH,
@@ -59,9 +60,8 @@ export interface BrainDockProps extends BrainSurfaceBodyProps {
    * and this panel only gives it the last row of the column.
    */
   composer?: ReactNode;
-  /** Move the prompt back out onto the board. Passed only when the prompt is in here,
-   *  which is the only state in which this panel is the one thing that can release it. */
-  onUndockPrompt?: () => void;
+  /** Where the prompt sits and how to move it, in this panel's menu. */
+  promptPlacement?: PromptPlacementControlProps;
   onHistory?: () => void;
   side: BrainDockSide;
   size: BrainDockSize;
@@ -77,7 +77,7 @@ export interface BrainDockProps extends BrainSurfaceBodyProps {
 
 /** The edge placement: a full-height panel the board reserves width for. */
 export function BrainDock({
-  side, size, width, composer, onUndockPrompt, onHistory,
+  side, size, width, composer, promptPlacement, onHistory,
   onSideChange, onSizeChange, onWidthChange, onShowExecutionStepsChange, onClose,
   ...conversation
 }: BrainDockProps) {
@@ -107,7 +107,7 @@ export function BrainDock({
           away has to dismiss, which is the gesture a bottom sheet already teaches.
 
           It stops at `--canvas-top-chrome-space` and at `--composer-space`, both measured:
-          the canvas app bar and the composer stay LIVE underneath it,
+          the canvas header and the composer stay LIVE underneath it,
           so a reader who opened the conversation can still leave the canvas, change
           surface or type without dismissing it first. `display:none` on a desktop, where
           this is a docked rail BESIDE the board and veils nothing. */}
@@ -171,7 +171,7 @@ export function BrainDock({
             onShowExecutionStepsChange={onShowExecutionStepsChange}
             onClose={onClose}
             {...(onHistory ? { onHistory } : {})}
-            {...(composer && onUndockPrompt ? { onUndockPrompt } : {})}
+            {...(promptPlacement ? { promptPlacement } : {})}
           />}
         />}
         composer={composer}

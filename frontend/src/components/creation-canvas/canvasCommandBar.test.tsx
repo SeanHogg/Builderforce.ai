@@ -3,16 +3,20 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations'))
   .realCatalogIntlMock((await import('@/i18n/messages/en.json')).default as Record<string, unknown>));
+vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
 
 import { canvasAppEntry, canvasAppFiles } from '@/lib/canvasApp';
 import { CreationCanvas } from './CreationCanvas';
-import { addWorldObject, findWorldPlaces } from './testing/worldPlaces';
+import { OwnSurfaceCanvas } from './testing/OwnSurfaceCanvas';
+import { canvasPhaseStorageKey } from '@/lib/canvasPhases';
+import { addWorldObject, findWorldPlaces, openWorldPlace } from './testing/worldPlaces';
 
 describe('the floating command bar', () => {
-  it('regression: the Studio header keeps navigation and commands but no longer offers Publish or Stop (moved to the object panel, user decision 2026-12-12)', () => {
+  it('regression: the header keeps navigation and Share, with no commands and no Publish or Stop (moved to the object panel, user decision 2026-12-12)', () => {
     render(<CreationCanvas sessionId="studio-header-tools" lens="canvas" persistence="local" />);
-    const header = within(screen.getByTestId('studio-header'));
-    expect(header.getByTestId('canvas-command-bar')).toBeVisible();
+    const header = within(screen.getByTestId('agent-world-header'));
+    expect(header.getByTestId('project-menu')).toBeVisible();
+    expect(screen.queryByTestId('canvas-command-bar')).toBeNull();
     expect(header.getByRole('button', { name: 'Share' })).toBeVisible();
     // regression: Publish is the object panel's, not the global header's (agent-world §4.7).
     expect(header.queryByRole('button', { name: 'Publish' })).toBeNull();
@@ -22,8 +26,8 @@ describe('the floating command bar', () => {
     expect(header.queryByRole('button', { name: 'Board' })).toBeNull();
   });
 
-  it('is one bar, and the chrome band it replaced is gone', () => {
-    render(<CreationCanvas sessionId="command-bar-one" persistence="local" />);
+  it('is one bar, on a surface drawn on its own, and the chrome band it replaced is gone', () => {
+    render(<OwnSurfaceCanvas sessionId="command-bar-one" />);
 
     expect(screen.getAllByTestId('canvas-command-bar')).toHaveLength(1);
     expect(within(screen.getByTestId('canvas-roster-invite')).getByRole('button', { name: 'Share' })).toBeInTheDocument();
@@ -51,11 +55,15 @@ describe('the floating command bar', () => {
     expect(canvasAppEntry(canvasAppFiles([note, draft, page]))?.path).toBe('index.html');
   });
 
-  it('offers no Run over a board that builds nothing yet', () => {
+  it('offers no Run over a board that builds nothing yet', async () => {
+    // The App is offered from Make on; what plays it is the World's object panel.
+    window.localStorage.setItem(canvasPhaseStorageKey('command-bar-run'), 'make');
     render(<CreationCanvas sessionId="command-bar-run" persistence="local" />);
+    await openWorldPlace('App');
 
     // A fresh board carries a Brain conversation and nothing else.
-    expect(screen.queryByTestId('canvas-run')).toBeNull();
+    expect(await screen.findByTestId('agent-world-object')).toBeInTheDocument();
+    expect(screen.queryByTestId('agent-world-object-run')).toBeNull();
   });
 
   /**

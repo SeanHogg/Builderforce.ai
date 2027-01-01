@@ -8,7 +8,7 @@ import { U } from '../../../compute/tasks/placement/levelGeometry';
 import { AGENT_WORLD_COPY_EN as copy } from '../../../viewSpec/agentWorldCopy';
 import type { WorldEditing } from '../../../viewSpec/worldEditing';
 import type { StageBus } from '../../anchor/stageBus';
-import { pickClaimed } from '../../interaction/stagePick';
+import { pickClaimed, publishStagePick } from '../../interaction/stagePick';
 import { target } from '../../interaction/targetFixture';
 import OVERLAYS_CSS from '../worldOverlays.css?raw';
 import FIELD_CSS from './field.css?raw';
@@ -53,6 +53,22 @@ describe('the field with a tool in hand', () => {
         await waitFor(() => expect(grips()).toHaveLength(0));
         show({});
         await waitFor(() => expect(grips().length).toBeGreaterThan(0));
+    });
+
+    it('regression: a stroke is drawn with the pen it began with, though the board is stood elsewhere or the pen put away before it ends', () => {
+        const { bus, show } = field(), canvas = document.querySelector('canvas')!;
+        publishStagePick(bus, { objectAt: () => null, groundAt: (x, y) => [(x / 10) * U, (y / 10) * U] });
+        const first = { stroke: vi.fn() } as unknown as typeof pen, later = { stroke: vi.fn() } as unknown as typeof pen;
+        const send = (type: string, x: number) => act(() => { canvas.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: 20, bubbles: true, cancelable: true })); });
+        show({ pen: first });
+        for (const over of [{ pen: later }, {}]) {
+            send('pointerdown', 10); send('pointermove', 40);
+            show(over);
+            send('pointerup', 40);
+            show({ pen: first });
+        }
+        expect(first.stroke).toHaveBeenCalledTimes(2);
+        expect(later.stroke).not.toHaveBeenCalled();
     });
 
     it('regression: while an object waits for its spot, picking another one puts it down there and picks nothing', async () => {

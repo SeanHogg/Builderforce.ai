@@ -42,6 +42,18 @@ export function refusalReason(error: unknown): string {
   return typeof given === "string" && given ? given : `status ${error.status}`;
 }
 
+/** The API's refusal code, off either transport's error: in the answer's body, or on the error itself. */
+export function refusalCodeOf(error: unknown): unknown {
+  const { body, code } = (error ?? {}) as { body?: { code?: unknown } | null; code?: unknown };
+  return body?.code ?? code;
+}
+
+/** A 4xx answer will not change by asking again; anything else may. Every host's transport error carries its `status`. */
+export function isFinalRefusal(error: unknown): boolean {
+  const status = error instanceof Error ? (error as { status?: unknown }).status : undefined;
+  return typeof status === "number" && status >= 400 && status < 500 && status !== 408 && status !== 429;
+}
+
 /**
  * The ONE reading of a platform answer as {@link FetchJson}'s `{ status, body }`: an empty body is `null`, anything else
  * must be JSON — a body that is not JSON THROWS with the status and why (never a bare `SyntaxError`), since an answer a

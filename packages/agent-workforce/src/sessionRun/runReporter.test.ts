@@ -8,7 +8,7 @@ const note = (title: string) => ({ type: "note" as const, title });
 
 function setup() {
   const send = vi.fn<RunReporterDeps["send"]>(async () => RUNNING);
-  const deps = { send, onMessage: vi.fn(async () => undefined), onEnded: vi.fn(), onStored: vi.fn(), onDropped: vi.fn() };
+  const deps = { send, onMessage: vi.fn(async (_message: string): Promise<void> => undefined), onUnread: vi.fn(), onEnded: vi.fn(), onStored: vi.fn(), onDropped: vi.fn() };
   return { ...deps, reporter: createRunReporter(deps) };
 }
 
@@ -51,6 +51,21 @@ describe("createRunReporter", () => {
     reporter.stop();
   });
 
+  it("regression: a message the agent cannot take is no failed report: it is acknowledged, and said to be unread", async () => {
+    const { send, reporter, onMessage, onUnread, onEnded } = setup();
+    // An error with a status, as the API's own refusals have: it must not read as the API refusing the host.
+    const refused = new PlatformCallError("the agent is done", 404, null);
+    onMessage.mockRejectedValueOnce(refused);
+    send.mockResolvedValueOnce({ ...RUNNING, controls: [{ id: 3, message: "Shorter" }, { id: 4, message: "In euros" }] });
+    expect(await reporter.flush()).toBe(true);
+    expect(onUnread).toHaveBeenCalledExactlyOnceWith("Shorter", refused);
+    expect(onMessage).toHaveBeenLastCalledWith("In euros");
+    await reporter.flush();
+    expect(send.mock.calls[1]![1]).toEqual([3, 4]);
+    expect(onEnded).not.toHaveBeenCalled();
+    reporter.stop();
+  });
+
   it("stops the agent when the run is over, and reports nothing after", async () => {
     const { send, reporter, onEnded } = setup();
     send.mockResolvedValue({ ...RUNNING, status: "cancelled" });
@@ -90,5 +105,28 @@ describe("createRunReporter", () => {
     send.mockRejectedValueOnce(new PlatformCallError("not yours", 403, null));
     await reporter.flush();
     expect(onEnded).toHaveBeenCalledOnce();
+  });
+
+  it("regression: a refused report is not taken for a run that is over", async () => {
+    const refused = setup();
+    refused.send.mockRejectedValueOnce(new PlatformCallError("signed out", 401, null));
+    await refused.reporter.flush();
+    expect(refused.onEnded).toHaveBeenCalledExactlyOnceWith("refused");
+    const over = setup();
+    over.send.mockResolvedValue({ ...RUNNING, status: "cancelled" });
+    await over.reporter.flush();
+    expect(over.onEnded).toHaveBeenCalledExactlyOnceWith("over");
+  });
+
+  it("regression: a flush says whether the report went out, and what still waits", async () => {
+    const { send, reporter } = setup();
+    send.mockRejectedValueOnce(new PlatformCallError("down", 503, null));
+    for (let index = 0; index < 150; index += 1) reporter.push(note(`step ${index}`));
+    expect(await reporter.flush()).toBe(false);
+    expect(reporter.pending()).toBe(150);
+    expect(await reporter.flush()).toBe(true);
+    expect(reporter.pending()).toBe(50);
+    reporter.stop();
+    expect(reporter.pending()).toBe(0);
   });
 });

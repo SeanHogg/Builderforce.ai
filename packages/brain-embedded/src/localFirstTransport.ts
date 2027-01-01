@@ -314,6 +314,7 @@ export function createLocalFirstStream(input: LocalFirstStreamInput): StreamFn {
  * `not_signed_in` when nothing local fits and there is no cloud.
  */
 export async function completeLocalFirst(input: {
+  jsonObject?: boolean;
   probes: readonly LocalRuntimeProbe[];
   messages: readonly LocalChatMessage[];
   cloud: (() => Promise<string>) | null;
@@ -334,7 +335,8 @@ export async function completeLocalFirst(input: {
     (attempt) =>
       attempt.kind === 'cloud'
         ? input.cloud!()
-        : completeLocal(attempt.endpoint, attempt.model, input.messages, input.signal, input.fetch),
+        : completeLocal(attempt.endpoint, attempt.model, input.messages, input.signal, input.fetch,
+            attempt.provider === 'bfi' && input.jsonObject === true),
     {
       ...(input.signal ? { signal: input.signal } : {}),
       accept: (text) => text.trim().length > 0,

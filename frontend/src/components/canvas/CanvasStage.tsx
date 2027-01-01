@@ -91,7 +91,7 @@ export function CanvasStage() {
       {outOfScope && onStage && (
         <p className={styles.outOfScope} role="status">{t('outsideCurrentProject')}</p>
       )}
-      <WorldSessionsProvider here={here}>
+      <WorldSessionsProvider here={here} showing={visible ? active.sessionId : null}>
       {(opened ?? [active]).map((board) => {
         const selected = board.sessionId === active.sessionId && board.persistence === active.persistence;
         return (
@@ -124,7 +124,7 @@ export function CanvasStage() {
                 // looked at, not on every cached instance behind it.
                 stageActive={selected}
                 workspaceSwitcher={selected && showWorkspaceSwitcher ? <TenantProjectSwitcher align="start" /> : undefined}
-                // THE WAY OUT, on a phone. `/create/<id>` draws its own app bar at that
+                // THE WAY OUT, on a phone. `/create/<id>` draws its own header at that
                 // width (the shell's header stands down on a stage route), and its back
                 // button goes to the canvas LIBRARY. It is a prop rather than a push
                 // inside the canvas because an embedding host may have no library behind

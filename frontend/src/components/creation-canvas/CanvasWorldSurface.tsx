@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, type ReactElement, type ReactNode } fr
 import { useSearchParams } from 'next/navigation';
 import { replayWorldHistory, worldBudgetMeter } from '@builderforce/agent-world';
 import { useTranslations } from 'next-intl';
-import { AgentWorldSurface, focusFromViewSpec, IN_PAGE_HEADER, KnowledgeGraphView, notOffered, worldHostProps, WorldProjectSitesContext, type AgentWorldSurfaceProps, type HostRoom, type KnowledgePanelRenderProps, type ObjectViewModel } from '@builderforce/knowledge-graph-view';
+import { AgentWorldSurface, focusFromViewSpec, IN_PAGE_HEADER, KnowledgeGraphView, notOffered, worldHostProps, WorldProjectSitesContext, type AgentWorldSurfaceProps, type HostRoom, type KnowledgePanelRenderProps, type ObjectViewModel, type WorldAgentsRequest } from '@builderforce/knowledge-graph-view';
 import type { RoomSeat } from './stage/worldPeople';
 import { SlideOutPanel } from '@/components/SlideOutPanel';
 import { useConfirm } from '@/components/ConfirmProvider';
@@ -17,7 +17,7 @@ import { useKnowledgeGraphLabels } from '@/lib/knowledge/labels';
 import { knowledgeViewFromQuery } from '@/lib/knowledge/knowledgeChipRoute';
 import { useOptionalAuth } from '@/lib/AuthContext';
 import { useBoardCovered, useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
-import { townVisited, useTownVisit } from '@/lib/canvas/worldTown';
+import { leftTown, townVisited, useTownVisit, useWorldSpot, visitFromWorld } from '@/lib/canvas/worldTown';
 import { useWorldSessions } from '@/lib/canvas/WorldSessionsContext';
 import { usePhoneViewport } from '@/lib/usePhoneViewport';
 import styles from './styles/surfaces.module.css';
@@ -50,7 +50,7 @@ export interface CanvasWorldSurfaceProps {
   objectView?: ObjectViewModel | undefined;
   /** The HQ room's design and its writer (the board's room node). Absent ⇒ the stand-up room, read-only. */
   room?: HostRoom | undefined;
-  agentsRequest?: { agentId?: string; nonce: number };
+  agentsRequest?: WorldAgentsRequest;
   workforceKey?: string;
   occupants?: readonly RoomSeat[];
   /** The viewer's roster id (their figure reads "you") and what they last sent (a brief bubble over it). */
@@ -87,7 +87,7 @@ const ON_WEB = notOffered('onWeb');
 export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId, siteName, reading = 'knowledge', interactive, canRun, roomDesigner, objectView, room, agentsRequest, workforceKey, occupants, selfId, userSaid, places, editing, onPlace, interior, prompt, toolPlaces, library, session, fullScreen }: CanvasWorldSurfaceProps) {
   const roomRequest = reading === 'room' ? agentsRequest : undefined;
   const { agentId } = roomRequest ?? {};
-  const stationTab = useMemo(() => roomRequest ? { tab: 'agents' as const, nonce: roomRequest.nonce } : undefined, [roomRequest]);
+  const stationTab = useMemo(() => roomRequest ? { tab: roomRequest.tab ?? 'agents' as const, nonce: roomRequest.nonce } : undefined, [roomRequest]);
   const workforce = useWorldWorkforce(workforceKey, sessionId, agentId, canRun);
   // A build tool's call stands the chat agent at its build's kiosk, a shell command at the Terminal (`worldToolPlace`).
   const placeOf = useMemo(() => toolPlaces && ((tool: string, args: unknown) => worldToolPlace(tool, args, toolPlaces)), [toolPlaces]);
@@ -106,7 +106,10 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
   const covered = useBoardCovered();
   // The menu's choice of a town flies the board's World that is being looked at, and no other that is mounted.
   const onScreen = useBoardOnScreen();
-  const visit = useTownVisit((sessionId !== undefined || library !== undefined) && onScreen && !covered);
+  const shownHere = (sessionId !== undefined || library !== undefined) && onScreen;
+  const visit = useTownVisit(shownHere && !covered);
+  // A place's own page covers the World and does not take the person out of that place.
+  const spot = useWorldSpot(shownHere);
   const phone = usePhoneViewport();
   // With no project there is no stage: the World draws its empty lot, and its ONE site sign says what to do first.
   const t = useTranslations('creationCanvas.surface.knowledge');
@@ -160,6 +163,10 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
       covered={covered}
       {...(visit && { visit })}
       onVisited={townVisited}
+      // Where the person is, for the menu and the World alike: the World's own signs and breadcrumb write the same record.
+      spot={spot}
+      onVisit={visitFromWorld}
+      {...(!covered && { onLeftTown: leftTown })}
       onGo={onGo}
       {...(budget && { budget })}
     />

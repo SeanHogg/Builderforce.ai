@@ -52,8 +52,35 @@ export function proofreadPrompt(text: string): PromptPair {
   };
 }
 
+/** A closed record of required strings can use a shape example. Preserve the
+ * full schema for every other contract, including enums and optional fields. */
+function stringRecordShape(schema: JsonTaskOptions['schema']): string | undefined {
+  const { type, additionalProperties, properties, required, ...constraints } = schema;
+  if (type !== 'object' || additionalProperties !== false || Object.keys(constraints).length) return;
+  if (!properties || typeof properties !== 'object' || Array.isArray(properties) || !Array.isArray(required)) return;
+  const entries = Object.entries(properties);
+  if (!entries.length || entries.length !== required.length) return;
+  if (!entries.every(([key, field]) => required.includes(key) && JSON.stringify(field) === '{"type":"string"}')) return;
+  return JSON.stringify(Object.fromEntries(entries.map(([key]) => [key, '...'])));
+}
+
+// Keep the static format instruction first so the first task can reuse the
+// worker's prefix. Never warm with a project-specific key, value or instruction.
+function recordInstruction(shape: string): string {
+  return `Return one minified JSON object. No prose or markdown. Use this shape: ${shape}`;
+}
+
+export function jsonWarmupMessages() {
+  return [
+    { role: 'system', content: recordInstruction('{"key":"..."}') },
+    { role: 'user', content: '{}' },
+  ];
+}
+
 /** A JSON task's prompt; `embedSchema` states the schema in words for models without a response constraint. */
 export function jsonPrompt(o: JsonTaskOptions, embedSchema: boolean): PromptPair {
+  const shape = embedSchema && stringRecordShape(o.schema);
+  if (shape) return { system: `${recordInstruction(shape)}\n${o.system}`, user: o.user };
   return {
     system: embedSchema
       ? `${o.system}\n\nReply with ONLY a JSON value that satisfies this JSON Schema, no prose, no code fence:\n${JSON.stringify(o.schema)}`

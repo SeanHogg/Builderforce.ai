@@ -1,6 +1,6 @@
 /** What the World's ground changes on the board: connections, positions and the kept view (the pen and the cursor are `useCanvasDrawingPointer`). */
 import { useCallback, useEffect } from 'react';
-import { addEdge, type Connection } from '@/domains/canvas/domain/boardGraph';
+import { addEdge, sameEnds, type Connection } from '@/domains/canvas/domain/boardGraph';
 import { outletForHandle } from '@/domains/workflow/domain/stepOutlets';
 import { stepConfigOf, stepKindOf } from '@/domains/workflow/domain/flowStepObject';
 import { type ConnectionStyle, edgeVisuals } from '@/lib/canvasConnectionStyle';
@@ -13,7 +13,8 @@ import { activeBoardSession } from '@/domains/canvas/infrastructure/localFirst/b
 import { writeBrainDockPreferences } from '../brainDockPreferences';
 import type { BoardViewport } from '../boardCamera';
 import { carriedNodesOf } from '../canvasCarriedNodes';
-import { useCanvasDrawingSlice, useCanvasGraph, useCanvasRefsSlice, useCanvasSelection, useCanvasTurnSlice } from '../canvasBoardSlices';
+import { useCanvasDrawingSlice, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasRefsSlice, useCanvasSelection, useCanvasTurnSlice } from '../canvasBoardSlices';
+import { creationObjectName } from '../creationObjectRegistry';
 import { useCanvasRoom, useCanvasSync } from '../canvasRuntimeContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useHostWorldPorts } from '../hostWorld/hostWorldContext';
@@ -24,11 +25,13 @@ import { useCanvasDrawingPointer } from './useCanvasDrawingPointer';
 const reportOutcomeFailure = recordedFailure('Recording the connection reuse outcome', undefined);
 
 export function useCanvasInteraction() {
-  const { nodes, onNodesChange, setEdges } = useCanvasGraph();
+  const { nodes, onNodesChange, edges, setEdges } = useCanvasGraph();
+  const { t } = useCanvasI18nSlice();
+  const { setNotice } = useCanvasNoticeWriters();
   const { selectedIds } = useCanvasSelection();
   const { sessionId, persistence } = useCanvasSessionFacts();
   const { persistSnapshot, presenceLive, sendPresence } = useCanvasRoom();
-  const { currentSnapshot, framedBoardRef } = useCanvasSync();
+  const { currentSnapshot, framedBoardRef, lockBlocked: connectLocked } = useCanvasSync();
   const { connectionKind, connectionStyle, setConnectionStyleState } = useCanvasDrawingSlice();
   const { guestLimit } = useCanvasTurnSlice();
   const { hydratedRef, viewportRef } = useCanvasRefsSlice();
@@ -40,7 +43,12 @@ export function useCanvasInteraction() {
     // (`WorkflowDefEdge.label`), and it is what the arrow has to READ as, because
     // "reference" on the arm out of a switch case tells nobody which case it is.
     const from = nodes.find((node) => node.id === connection.source);
-    const outlet = from?.data.kind === 'flowStep'
+    if (edges.some((edge) => sameEnds(edge, connection))) {
+      const nameOf = (id: string) => { const node = nodes.find((one) => one.id === id); return node ? creationObjectName(node.data) : id; };
+      setNotice(t('worldBar.connected', { from: nameOf(connection.source), to: nameOf(connection.target) }));
+      return;
+    }
+    const outlet =from?.data.kind === 'flowStep'
       ? outletForHandle(stepKindOf(from.data), stepConfigOf(from.data), connection.sourceHandle)
       : null;
     setEdges((current) => addEdge({ ...connection, id: crypto.randomUUID(), ...edgeVisuals(connectionStyle), data: { connectionKind, connectionStyle }, label: outlet?.name || connectionKind }, current));
@@ -53,7 +61,7 @@ export function useCanvasInteraction() {
       void creationSessionsApi.recordOutcome(sessionId, { correlationId, action: 'output.reuse', phase: 'started', artifactId: source.id, metadata }).catch(reportOutcomeFailure);
       void creationSessionsApi.recordOutcome(sessionId, { correlationId, action: 'output.reuse', phase: 'reused', artifactId: source.id, metricKey: 'outputs_reused', metricValue: 1, unit: 'count', metadata }).catch(reportOutcomeFailure);
     }
-  }, [connectionKind, connectionStyle, nodes, persistence, sessionId, setEdges]);
+  }, [connectionKind, connectionStyle, edges, nodes, persistence, sessionId, setEdges, setNotice, t]);
 
   const removeConnection = useCallback((id: string) => setEdges((current) => current.filter((edge) => edge.id !== id)), [setEdges]);
 
@@ -136,5 +144,5 @@ export function useCanvasInteraction() {
     persistSnapshot(snapshot);
   }, [currentSnapshot, hydratedRef, persistSnapshot, persistence, presenceLive, sendPresence, sessionId, viewportRef]);
   const pointer = useCanvasDrawingPointer();
-  return { openBrainDock, revealBrainDock, setConnectionStyle, removeConnection, ...pointer, onCanvasNodesChange, onConnect, onViewportChange };
+  return { openBrainDock, revealBrainDock, setConnectionStyle, removeConnection, ...pointer, onCanvasNodesChange, onConnect, connectLocked, onViewportChange };
 }

@@ -5,13 +5,25 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { ObjectViewModel } from './objectViewModel';
 
+/** Where the session's bar takes the World's Views menu. */
+export interface WorldViewsPlace {
+    /** What the World draws the menu into, for good: the bar shows and hides it. Null while it is not there yet. */
+    mount: HTMLElement | null;
+    /** Shows it. Absent while the bar itself is put away. */
+    open?: () => void;
+}
+
 export interface WorldSession {
     /** The name a person reads. */
     name: string;
     /** Absent ⇒ the name only says where you are. */
     details?: ReactNode;
-    /** Undo, redo, play, present and the Tools menu, drawn at the stage's bottom centre. Absent ⇒ the host draws them over the World itself. */
+    /** The session's bar (add, map, connect, Tools, agents, views, undo, redo), drawn at the stage's bottom centre. Absent ⇒ the host draws it over the World itself. */
     tools?: ReactNode;
+    /** The bar has the Views menu: the World fills it there, and has none on its right edge. Absent ⇒ it stands on the right edge. */
+    views?: WorldViewsPlace;
+    /** Its Share, in the shell's own header. Absent ⇒ a page has it in its own header. */
+    share?: ReactNode;
 }
 
 export function useSessionDetails(session: WorldSession | undefined, title: string, openedTitle: string | undefined) {

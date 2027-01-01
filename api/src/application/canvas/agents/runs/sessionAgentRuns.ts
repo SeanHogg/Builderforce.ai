@@ -17,7 +17,12 @@ import { reviewRun, type AskReviewer } from './reviewSessionAgentRun';
 import { manifestAgentIdOf } from '@builderforce/agent-workforce/manifest-agent-ref';
 import type { WorkforceOrg } from '@builderforce/agent-workforce/org';
 import type { AgentAssignment } from '../../../agent/agentAssignmentModel';
+import { canonicalAgentRef } from '../builtinAgentSpelling';
+import type { AgentRefs } from '../seatedAgents';
 import { parseSessionAgentAccess } from '../sessionAgentAccess';
+
+/** A run under the ref its agent is listed by now. */
+const listedRun = <T extends SessionAgentRunView>(run: T, refs: AgentRefs): T => ({ ...run, agentRef: refs.shown(run.agentRef) });
 
 const LIST_LIMIT = 20;
 /** Objects read back for the reviewer, and how much of each. */
@@ -26,7 +31,7 @@ const STOPPED_REPORTING = 'The runtime stopped reporting.';
 
 export type RunRefusalCode =
   | 'not_found' | 'not_assigned' | 'access_unreadable' | 'no_instructions' | 'agent_not_declared' | 'runtime_unavailable' | 'already_running'
-  | 'not_yours' | 'not_running' | 'still_running';
+  | 'not_yours' | 'not_running' | 'still_running' | 'changes_waiting';
 export interface RunRefusal { ok: false; code: RunRefusalCode; error: string }
 export type RunResult<T> = ({ ok: true } & T) | RunRefusal;
 
@@ -41,6 +46,7 @@ const REASONS: Readonly<Record<RunRefusalCode, string>> = {
   not_yours: 'Only the person whose browser runs the agent can report on this run',
   not_running: 'This run is over',
   still_running: 'The run has not finished',
+  changes_waiting: 'Changes of this run wait for an answer. It is checked once they are answered',
 };
 const refuse = (code: RunRefusalCode): RunRefusal => ({ ok: false, code, error: REASONS[code] });
 
@@ -53,6 +59,10 @@ export interface SessionAgentRunDeps {
   org(ref: SessionRef): Promise<WorkforceOrg | null>;
   projectId(ref: SessionRef): Promise<number | null>;
   reviewer(ref: SessionRef, userId: string, projectId: number | null): AskReviewer;
+  /** How many changes of each of the session's runs wait for an answer, by run id; a run with none is not in it. */
+  changesWaiting(ref: SessionRef, now: Date): Promise<ReadonlyMap<number, number>>;
+  /** How the workspace's agents are named now: a run is stored under an agent's one spelling and answered under the listed one. */
+  agentRefs(ref: SessionRef): Promise<AgentRefs>;
   now(): Date;
 }
 
@@ -96,18 +106,22 @@ export class SessionAgentRuns {
     if (!input.runtimeId) return refuse('runtime_unavailable');
 
     const at = now();
-    await store.failSilent(ref.tenantId, ref.objectId, assignment.agentRef, new Date(at.getTime() - RUN_SILENT_AFTER_MS), STOPPED_REPORTING, at);
+    const refs = await this.deps.agentRefs(ref);
+    const agentRef = refs.canonical(assignment.agentRef);
+    await store.failSilent(ref.tenantId, ref.objectId, agentRef, new Date(at.getTime() - RUN_SILENT_AFTER_MS), STOPPED_REPORTING, at);
     const record: RunInput = {
-      sessionId: ref.sessionId, agentRef: assignment.agentRef, agentKind: assignment.agentKind, agentName: assignment.name,
+      sessionId: ref.sessionId, agentRef, agentKind: assignment.agentKind, agentName: assignment.name,
       runtimeId: input.runtimeId, projectId: await this.deps.projectId(ref), instructions, model: assignment.session?.model ?? null,
       access, startedBy: input.userId,
     };
     const run = await store.start(ref.tenantId, ref.objectId, record, checkInputs(access.acceptance), at);
     if (!run) return refuse('already_running');
+    // The agent is told the name it is listed under, unless its calls could not be matched to this run by it.
+    const calledAs = canonicalAgentRef(ref.tenantId, assignment.agentRef) === agentRef ? assignment.agentRef : agentRef;
     return {
       ok: true,
-      run: toRunView(run, await store.children(ref.tenantId, run.id), at),
-      brief: briefOf(run.id, record, toolsWithin(access, granted)),
+      run: listedRun(toRunView(run, await store.children(ref.tenantId, run.id), at, 0), refs),
+      brief: briefOf(run.id, { ...record, agentRef: calledAs }, toolsWithin(access, granted)),
     };
   }
 
@@ -120,8 +134,12 @@ export class SessionAgentRuns {
   async list(ref: SessionRef): Promise<SessionAgentRunView[]> {
     const { store, now } = this.deps;
     const runs = await store.list(ref.tenantId, ref.objectId, LIST_LIMIT);
-    const children = await store.checksWithEvidence(ref.tenantId, ref.objectId, runs.map((run) => run.id));
-    return runs.map((run) => toRunView(run, children, now()));
+    if (runs.length === 0) return [];
+    const at = now();
+    const [children, waiting, refs] = await Promise.all([
+      store.checksWithEvidence(ref.tenantId, ref.objectId, runs.map((run) => run.id)), this.deps.changesWaiting(ref, at), this.deps.agentRefs(ref),
+    ]);
+    return runs.map((run) => listedRun(toRunView(run, children, at, waiting.get(run.id) ?? 0), refs));
   }
 
   async detail(ref: SessionRef, runId: number): Promise<RunResult<{ run: SessionAgentRunDetail }>> {
@@ -130,7 +148,11 @@ export class SessionAgentRuns {
   }
 
   private async view(ref: SessionRef, run: SessionRunRow): Promise<SessionAgentRunDetail> {
-    return toRunDetail(run, await this.deps.store.children(ref.tenantId, run.id), this.deps.now());
+    const at = this.deps.now();
+    const [children, waiting, refs] = await Promise.all([
+      this.deps.store.children(ref.tenantId, run.id), this.deps.changesWaiting(ref, at), this.deps.agentRefs(ref),
+    ]);
+    return listedRun(toRunDetail(run, children, at, waiting.get(run.id) ?? 0), refs);
   }
 
   /**
@@ -182,7 +204,7 @@ export class SessionAgentRuns {
     return { ok: true, control: { id, message } };
   }
 
-  /** Judge a finished run's criteria. Running it again replaces the verdicts. */
+  /** Judge a finished run's criteria. Running it again replaces the verdicts. Not while its changes wait: the answers are part of the result. */
   async review(ref: SessionRef, runId: number, userId: string): Promise<RunResult<{ run: SessionAgentRunDetail }>> {
     const { store, now } = this.deps;
     const run = await this.runOf(ref, runId);
@@ -190,6 +212,7 @@ export class SessionAgentRuns {
     if (!(FINISHED_STATUSES as readonly string[]).includes(run.status)) return refuse('still_running');
 
     const at = now();
+    if (((await this.deps.changesWaiting(ref, at)).get(runId) ?? 0) > 0) return refuse('changes_waiting');
     const readBack = await this.readBackObjects(ref, run, await store.children(ref.tenantId, runId), at);
     const children = await store.children(ref.tenantId, runId);
     const result = await reviewRun({

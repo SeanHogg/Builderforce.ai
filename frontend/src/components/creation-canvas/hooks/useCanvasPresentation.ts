@@ -97,6 +97,12 @@ export function useCanvasPresentation({ copyObjects, deleteObjects, duplicateObj
     camera()?.focusObjects(ids);
   }, [camera, selectionIds]);
 
+  const clearSelection = useCallback(() => {
+    setSelectedId(null);
+    setSelectedIds([]);
+    setNodes((current) => current.map((node) => ({ ...node, selected: false })));
+  }, [setNodes, setSelectedId, setSelectedIds]);
+
   const reach = useSelectionInReach(selectionIds);
 
   useEffect(() => {
@@ -119,21 +125,22 @@ export function useCanvasPresentation({ copyObjects, deleteObjects, duplicateObj
       // PRESENTING TAKES THE ARROW KEYS. Nudging a selected object one pixel is the
       // right binding on a board being edited and the wrong one in front of a room,
       // where → means "next". Escape leaves the mode rather than clearing a selection,
-      // for the same reason: it is what every presentation tool does.
+      // for the same reason: it is what every presentation tool does. It leaves a board with no steps as well.
+      if (presentModeRef.current && event.key === 'Escape') { event.preventDefault(); setPresentMode(false); return; }
       if (presentModeRef.current && presentationSteps.length > 0) {
         if (event.key === 'ArrowRight' || event.key === 'ArrowDown' || event.key === 'PageDown' || event.key === ' ') { event.preventDefault(); movePresentation(1); return; }
         if (event.key === 'ArrowLeft' || event.key === 'ArrowUp' || event.key === 'PageUp') { event.preventDefault(); movePresentation(-1); return; }
         if (event.key === 'Home') { event.preventDefault(); goToPresentationStep(0); return; }
         if (event.key === 'End') { event.preventDefault(); goToPresentationStep(presentationSteps.length - 1); return; }
-        if (event.key === 'Escape') { event.preventDefault(); setPresentMode(false); return; }
       }
-      if (event.key === 'Escape') { setSelectedId(null); setSelectedIds([]); setNodes((current) => current.map((node) => ({ ...node, selected: false }))); return; }
+      // A menu, a field or a panel that closed on this Escape took it: the selection stays as it was.
+      if (event.key === 'Escape') { if (!event.defaultPrevented) clearSelection(); return; }
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key) && ids.size && canEdit) {
         event.preventDefault(); const step = event.shiftKey ? 10 : 1; const dx = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0; const dy = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0;
         setNodes((current) => current.map((node) => ids.has(node.id) && canvasPlacementUnlocked(node) ? { ...node, position: { x: node.position.x + dx, y: node.position.y + dy } } : node));
       }
     };
     window.addEventListener('keydown', keyboard); return () => window.removeEventListener('keydown', keyboard);
-  }, [canEdit, copyObjects, deleteObjects, duplicateObjects, goToPresentationStep, movePresentation, pasteSelection, presentModeRef, presentationSteps.length, reach, redo, setNodes, setPresentMode, setSelectedId, setSelectedIds, undo]);
-  return { presentationSteps, movePresentation, focusSelection };
+  }, [canEdit, clearSelection, copyObjects, deleteObjects, duplicateObjects, goToPresentationStep, movePresentation, pasteSelection, presentModeRef, presentationSteps.length, reach, redo, setNodes, setPresentMode, undo]);
+  return { presentationSteps, movePresentation, focusSelection, clearSelection };
 }

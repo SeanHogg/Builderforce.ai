@@ -1,22 +1,22 @@
-import { useSyncExternalStore } from 'react';
 import { usePathname } from 'next/navigation';
-import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
-import { CANVAS_ROUTE, canvasSessionPath } from '@/lib/canvas/canvasHost';
+import { useRefusal } from '@/lib/accountRoutes';
+import { CANVAS_ROUTE } from '@/lib/canvas/canvasHost';
 import { lensForRoute } from '@/lib/canvasLens';
-import { readLastCanvas } from '@/lib/pendingWork';
+import { isWorldRoute } from '@/lib/workbenchPolicy';
 
-const subscribe = () => () => undefined;
-const lastBoard = () => readLastCanvas()?.sessionId ?? null;
-const unknownYet = () => null;
+export interface WorldDoor {
+  onWorld: boolean;
+  href: string;
+  /** The account may not open the World, and this is its own home; null ⇒ it may. */
+  home: string | null;
+}
 
 /**
- * Whether the World is on screen, and the way to it when it is not: the board on stage, else the one this person last had
- * open, else the page that starts one.
+ * Whether the World is on screen (the whole of it, or with a session entered), and the way to it when it is not: the whole World,
+ * never the board last open.
  */
-export function useWorldDoor(): { onWorld: boolean; href: string } {
+export function useWorldDoor(): WorldDoor {
   const pathname = usePathname() || '';
-  const active = useOptionalActiveCanvas()?.active?.sessionId ?? null;
-  const last = useSyncExternalStore(subscribe, lastBoard, unknownYet);
-  const board = active ?? last;
-  return { onWorld: lensForRoute(pathname) !== null, href: board ? canvasSessionPath(board) : CANVAS_ROUTE };
+  const home = useRefusal()(CANVAS_ROUTE);
+  return { onWorld: isWorldRoute(pathname) || lensForRoute(pathname) !== null, href: CANVAS_ROUTE, home };
 }

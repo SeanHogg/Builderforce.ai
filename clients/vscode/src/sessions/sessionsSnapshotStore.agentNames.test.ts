@@ -48,6 +48,13 @@ it("regression: with one agent list down the list is still drawn, with the names
   expect(logLine.mock.calls[0]![0]).toContain("offline");
 });
 
+it("regression: the area the workspace gave an agent comes with its name, and one nobody knows is left out", async () => {
+  api.set("/api/workforce/agents/mine", [{ id: "a1", name: "Scout", area: "reach" }, { id: "a2", name: "Ada", area: "elsewhere" }]);
+  const { agentNames, agentAreas } = await new SessionsSnapshotStore({} as never).get();
+  expect([...agentNames.keys()]).toEqual(["a1", "a2"]);
+  expect([...agentAreas]).toEqual([["a1", "reach"]]);
+});
+
 it("a pool with nobody in it is no failure", async () => {
   api.set("/api/workforce/agents/mine", []);
   expect((await new SessionsSnapshotStore({} as never).get()).agentNames.size).toBe(0);

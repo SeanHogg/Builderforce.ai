@@ -60,9 +60,10 @@ it('regression: where no one can be asked the prompt is sent, and a question tha
 const asked = [{ id: 'm1', clientMessageId: 'initial:1', messageRole: 'user', body: 'Build a shop', createdAt: '2026-11-24T12:00:00.000Z' }];
 
 /** A session opened with a prompt nobody has answered yet, in its chat or in a World its host draws. */
-async function openSession(hosted: boolean) {
+async function openSession(hosted: boolean, { phoneViewport = false, setBrainDock = vi.fn() } = {}) {
   const evaluateCanvas = vi.fn();
   const boardState = {
+    phoneViewport,
     t: (key: string) => key, comparisonModelIds: [], setSurface: vi.fn(), describeTurnError: vi.fn(), thinking: false,
     hydratedRef: { current: true }, initialPromptSubmittedRef: { current: false }, modelComparisonStartedRef: { current: false },
   } as never;
@@ -70,7 +71,7 @@ async function openSession(hosted: boolean) {
     <CanvasTestValues
       host={{ initialPrompt: 'Build a shop' }}
       boardState={boardState}
-      sessionState={{ timeline: asked, proposedChanges: [], acceptedProposalIds: new Set(), autoApplyPending: false, setAutoApplyPending: vi.fn(), setProposedChanges: vi.fn(), setAcceptedProposalIds: vi.fn(), setPendingBrainActions: vi.fn() } as never}
+      sessionState={{ setBrainDock, timeline: asked, proposedChanges: [], acceptedProposalIds: new Set(), autoApplyPending: false, setAutoApplyPending: vi.fn(), setProposedChanges: vi.fn(), setAcceptedProposalIds: vi.fn(), setPendingBrainActions: vi.fn() } as never}
       runtime={{ entryApp: { pending: false }, stage: {}, setAutoApplyMode: vi.fn() } as never}
     >{hosted ? <HostWorldProvider ports={hostWorldPorts()} world={initialWorld()} log={emptyReplayLog()}>{children}</HostWorldProvider> : children}</CanvasTestValues>
   );
@@ -84,4 +85,15 @@ it('regression: a World its host draws sends nothing by itself; the session\'s c
   const chat = await openSession(false);
   expect(chat).toHaveBeenCalledTimes(1);
   expect(chat).toHaveBeenCalledWith('Build a shop');
+});
+
+it('regression: Brain starts shut, and the prompt a board was started with opens it beside the board, never over a phone\'s', async () => {
+  const setBrainDock = vi.fn();
+  await openSession(true, { setBrainDock });
+  await openSession(false, { phoneViewport: true, setBrainDock });
+  expect(setBrainDock).not.toHaveBeenCalled();
+  await openSession(false, { setBrainDock });
+  expect(setBrainDock).toHaveBeenCalledTimes(1);
+  const shut = { side: 'left', size: 'slim', width: null, open: false };
+  expect(setBrainDock.mock.calls[0]![0](shut)).toEqual({ ...shut, open: true });
 });

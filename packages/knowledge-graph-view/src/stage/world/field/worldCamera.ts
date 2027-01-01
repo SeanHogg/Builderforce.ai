@@ -3,40 +3,68 @@
  * design units. It drives the stage's ONE rig (`rigOf`), so a flight eases, stops and honours reduced motion as every other does.
  */
 
-import { now, rigOf } from '@builderforce/stage3d/kit';
+import { WORLD_CAMERA, worldFrameBeside } from '@builderforce/agent-world/placement';
+import { clampTo } from '@builderforce/agent-world/stage';
+import { now, orbitDistanceFor, orbitPxPerWorld, rigOf } from '@builderforce/stage3d/kit';
 import { U } from '../../../compute/tasks/placement/levelGeometry';
-import type { WorldCamera } from '../../../viewSpec/worldEditing';
+import type { GroundRect, WorldCamera } from '../../../viewSpec/worldEditing';
 import type { StageBus } from '../../anchor/stageBus';
 import { stagePickOf } from '../../interaction/stagePick';
+import { overviewOf } from './overview';
+
+/** What is in view, as `WorldCamera.view` gives it. */
+export type WorldView = ReturnType<WorldCamera['view']>;
 
 /** A framed rectangle fills this share of the stage. */
 const FILL = 0.8;
 /** Nothing is framed closer than this ground width and depth, design units. */
 const NEAREST = 6;
 
+function fly(bus: StageBus, x: number, z: number, pxPerUnit: number, y = 0): void {
+    const rig = rigOf(bus);
+    if (!rig || !(pxPerUnit > 0)) return;
+    rig.flyTo(x * U, z * U, pxPerUnit / U, now(), rig.motionMs, y * U);
+    bus.invalidate();
+}
+
+/** Flies so the rectangle stands in the part of the stage a panel taking `panelShare` of it leaves free. */
+export function focusGround(bus: StageBus, { x, z, width, depth, y }: GroundRect & { y?: number }, panelShare = 0): void {
+    const rig = rigOf(bus);
+    if (!rig) return;
+    const pxPerUnit = Math.min((rig.width * (1 - Math.min(panelShare, 0.8))) / Math.max(NEAREST, width), rig.height / Math.max(NEAREST, depth)) * FILL;
+    if (!(panelShare > 0)) { fly(bus, x, z, pxPerUnit, y); return; }
+    const { fov, minimum, far } = WORLD_CAMERA;
+    const distance = clampTo(orbitDistanceFor(pxPerUnit, fov, rig.height), minimum, far);
+    const { target } = worldFrameBeside(x, z, distance, (rig.yaw * Math.PI) / 180, panelShare, rig.width / Math.max(1, rig.height));
+    fly(bus, target[0], target[2], pxPerUnit, y);
+}
+
+/** Flies out over the whole of a stretch of ground (`overviewOf`); gives the view it lands on. */
+export function surveyGround(bus: StageBus, ground: GroundRect, panelShare = 0): WorldView | null {
+    const rig = rigOf(bus);
+    if (!rig || !(rig.width > 0) || !(rig.height > 0)) return null;
+    // Only an orbit can lean over the World; a flat view shows the same ground from above.
+    if (!rig.orbiting) { focusGround(bus, ground, panelShare); return null; }
+    const { x, z, distance, yaw, pitch } = overviewOf(ground, rig, panelShare);
+    rig.flyOver([x * U, 0, z * U], distance * U, yaw, pitch, now(), rig.motionMs);
+    bus.invalidate();
+    return { x, z, width: rig.width / orbitPxPerWorld({ distance, fov: WORLD_CAMERA.fov, height: rig.height }) };
+}
+
 export function worldCameraOf(bus: StageBus): WorldCamera {
-    const fly = (x: number, z: number, pxPerUnit: number, y = 0) => {
-        const rig = rigOf(bus);
-        if (!rig || !(pxPerUnit > 0)) return;
-        rig.flyTo(x * U, z * U, pxPerUnit / U, now(), rig.motionMs, y * U);
-        bus.invalidate();
-    };
     return {
         groundAt: (clientX, clientY) => {
             const at = stagePickOf(bus)?.groundAt(clientX, clientY);
             return at ? { x: at[0] / U, z: at[1] / U } : null;
         },
-        focus: ({ x, z, width, depth, y }) => {
-            const rig = rigOf(bus);
-            if (rig) fly(x, z, Math.min(rig.width / Math.max(NEAREST, width), rig.height / Math.max(NEAREST, depth)) * FILL, y);
-        },
+        focus: (rect) => focusGround(bus, rect),
         view: () => {
             const rig = rigOf(bus);
             if (!rig) return { x: 0, z: 0, width: 0 };
             const [x, z] = rig.orbiting ? [rig.currentOrbit.tx, rig.currentOrbit.tz] : [rig.current.cx, rig.current.cz];
             return { x: x / U, z: z / U, width: rig.width / Math.max(1e-6, rig.pxPerWorld) / U };
         },
-        look: ({ x, z, width }) => { const rig = rigOf(bus); if (rig && width > 0) fly(x, z, rig.width / width); },
+        look: ({ x, z, width }) => { const rig = rigOf(bus); if (rig && width > 0) fly(bus, x, z, rig.width / width); },
         zoom: (factor) => { rigOf(bus)?.zoomBy(factor); bus.invalidate(); },
         fromAbove: () => { const rig = rigOf(bus); rig?.topView(now(), rig.motionMs); bus.invalidate(); },
     };

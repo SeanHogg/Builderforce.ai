@@ -31,10 +31,10 @@ export interface CanvasPromptPlacementState {
   placement: CanvasPromptPlacement;
   /** The composer renders as the Brain panel's last row. */
   inBrainPanel: boolean;
-  /** The stage toolbar's placement control, or null where the reader cannot move the prompt. */
+  /** The placement control, in the stage toolbar and in Brain's menu, or null where the reader cannot move the prompt. */
   control: PromptPlacementControlProps | null;
-  /** The Brain panel's moves — each null while a lens pins the prompt where it is. */
-  panelMoves: { onUndockPrompt: (() => void) | null; onDockPrompt: (() => void) | null };
+  /** The Brain panel's own way to dock a floating prompt; null while a lens pins the prompt where it is. */
+  panelMoves: { onDockPrompt: (() => void) | null };
 }
 
 /**
@@ -71,7 +71,6 @@ export function useCanvasPromptPlacement(inputs: CanvasPromptPlacementInputs): C
       ? { value: placement, onChange: choose }
       : null,
     panelMoves: {
-      onUndockPrompt: movable ? () => setPreference('float') : null,
       onDockPrompt: movable && !inputs.presentMode && placement === 'float' ? () => setPreference('docked') : null,
     },
   };

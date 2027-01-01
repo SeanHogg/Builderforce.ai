@@ -146,6 +146,14 @@ describe('<IconBar> toggle and actions', () => {
     expect(expanded()).toEqual(['true', null]);
   });
 
+  it('regression: several actions can have their panels open at once, each saying so and none as pressed', () => {
+    const items: IconBarItem[] = [{ id: 'e', label: 'Export', icon: 'download', expands: true, open: true }, { id: 'p', label: 'Print', icon: 'printer', expands: true, open: true }, { id: 'q', label: 'Quiet', icon: 'home', expands: true, open: false }];
+    render(<IconBar mode="actions" label="Tools" items={items} value={null} />);
+    const buttons = screen.getAllByRole('button');
+    expect(buttons.map((button) => button.getAttribute('aria-expanded'))).toEqual(['true', 'true', 'false']);
+    expect(buttons.map((button) => button.getAttribute('aria-pressed'))).toEqual([null, null, null]);
+  });
+
   it('regression: a dangerous action waits folded away at the end of its row, drawn as dangerous', () => {
     const run = vi.fn();
     const { container } = render(<IconBarDanger label="Danger zone" items={[{ id: 'x', label: 'Delete', icon: 'trash', run }]} />);

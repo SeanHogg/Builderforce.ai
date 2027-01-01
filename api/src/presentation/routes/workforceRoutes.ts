@@ -501,6 +501,9 @@ export function createWorkforceRoutes(): Hono<HonoEnv> {
       .from(ideAgents)
       .where(and(eq(ideAgents.id, id), eq(ideAgents.tenantId, tenantId)));
     if (!existing) return c.json({ error: 'Agent not found' }, 404);
+    if (body.area !== undefined && existing.builtin_kind) {
+      return c.json({ error: 'A built-in agent keeps its own area. Nothing changed.', code: 'builtin_area' }, 409);
+    }
 
     // Per-agent personality (Pro). `undefined` = field not sent → keep existing;
     // `null` = explicit clear; an object = set (Pro-gated, sanitized).

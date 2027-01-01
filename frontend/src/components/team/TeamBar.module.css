@@ -91,32 +91,6 @@
   flex-shrink: 0;
 }
 
-.initials, .compactMore {
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: var(--radius-full);
-  flex-shrink: 0;
-  background: var(--surface-coral-soft);
-  color: var(--coral-bright);
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-
-/* An agent wears its area's colour (`agentColourCss`), as its figure and its chat avatar do; a person keeps the cyan tint. */
-[data-kind='agent'] > .initials {
-  border: 1.5px solid var(--agent);
-  background: color-mix(in srgb, var(--agent) 22%, transparent);
-  color: var(--text-primary);
-}
-.chip[data-kind='human'] .initials {
-  background: var(--surface-cyan-soft);
-  color: var(--cyan-bright);
-}
-
 .dot {
   width: 6px;
   height: 6px;
@@ -194,13 +168,19 @@
 .chip[data-on-board='true'] { border-color: var(--success); }
 /* Scaled off the same token, so the ring around a face stays 2px whether the bar is at
    its desktop height or at the 40px touch target a phone raises it to. */
-.compactChip .initials,
 .compactChip .avatar { width: calc(var(--canvas-bar-control, 26px) - 4px); height: calc(var(--canvas-bar-control, 26px) - 4px); }
 
 /* Sized and weighted like a chip, tinted like the surface it counts INTO — it is a
-   member of the row, not a control beside it. The mono-initials treatment above is
-   shared rather than restated. */
+   member of the row, not a control beside it. */
 .compactMore {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: var(--radius-full);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
   width: var(--canvas-bar-control, 26px);
   height: var(--canvas-bar-control, 26px);
   margin-left: -7px;

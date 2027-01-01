@@ -17,6 +17,8 @@ export interface FieldGesturePorts {
     /** The pointers the stage's camera follows; null without a camera. */
     cameraPointers(): RigPointers | null;
     groundAt(clientX: number, clientY: number): GroundPoint | null;
+    /** The pen was put down: the mark is drawn with what is in hand now. */
+    onMarkStart(): void;
     onMark(points: readonly GroundPoint[]): void;
     onMarkEnd(points: readonly GroundPoint[]): void;
     onBox(box: ClientBox): void;
@@ -86,6 +88,7 @@ export function bindFieldGestures(box: HTMLElement, canvas: HTMLElement, ports: 
         if (!kind || kind === 'place') return;
         e.stopPropagation();
         swallow = true;
+        if (kind === 'draw') ports().onMarkStart();
         const at = kind === 'draw' ? ports().groundAt(e.clientX, e.clientY) : null;
         live = { ...pressOf(e), kind, last: e, dragged: false, add: e.shiftKey, points: at ? [at] : [] };
         window.addEventListener('pointermove', move, true); window.addEventListener('pointerup', up, true);

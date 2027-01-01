@@ -9,6 +9,7 @@ import { creationSessionObjects, runs } from '../database/schema';
 import { scopedToTenant } from '../database/tenantScope';
 import { isUniqueViolation } from '../database/uniqueViolation';
 import { ACCEPTANCE_MAX } from '../../application/canvas/agents/sessionAgentAccess';
+import { agentRefSpellings, canonicalAgentRef } from '../../application/canvas/agents/builtinAgentSpelling';
 import { CHECK_KIND, CONTROL_KIND, RUN_KIND, RUN_STEPS_READ_MAX, STEP_KIND, type CheckOutput, type ControlInput, type RunRow, type SessionRunRow, type SessionRunSummaryRow } from '../../application/canvas/agents/runs/sessionAgentRunModel';
 import type { SessionAgentRunStore } from '../../application/canvas/agents/runs/sessionAgentRunPorts';
 
@@ -31,13 +32,21 @@ const toRun = (row: typeof runs.$inferSelect | undefined): SessionRunRow | null 
 export function createSessionAgentRunStore(db: Db): SessionAgentRunStore {
   const ofRun = (tenantId: number, runId: number) => scopedToTenant(runs, tenantId, eq(runs.id, runId), eq(runs.kind, RUN_KIND));
   const childOf = (tenantId: number, runId: number, kind: string) => scopedToTenant(runs, tenantId, eq(runs.parentRunId, runId), eq(runs.kind, kind));
+  /** The agent's running runs in one session, under whichever of its refs they were stored. */
+  const runningOf = (tenantId: number, objectId: string, agentRef: string) => scopedToTenant(runs, tenantId,
+    eq(runs.kind, RUN_KIND), eq(runs.objectId, objectId), eq(runs.status, 'running'),
+    inArray(sql`${runs.input}->>'agentRef'`, agentRefSpellings(tenantId, agentRef)));
 
   return {
     async start(tenantId, objectId, input, checks, now) {
       try {
         // One transaction: a run is never seen, or left behind, without the criteria it will be judged by.
         return await inTransaction(db, async (tx) => {
-          const [run] = await tx.insert(runs).values({ tenantId, objectId, kind: RUN_KIND, status: 'running', startedAt: now, updatedAt: now, input }).returning();
+          // The index compares text: every run is stored under its agent's one spelling, and one stored before that is looked for under all.
+          const [active] = await tx.select({ id: runs.id }).from(runs).where(runningOf(tenantId, objectId, input.agentRef)).limit(1);
+          if (active) return null;
+          const stored = { ...input, agentRef: canonicalAgentRef(tenantId, input.agentRef) };
+          const [run] = await tx.insert(runs).values({ tenantId, objectId, kind: RUN_KIND, status: 'running', startedAt: now, updatedAt: now, input: stored }).returning();
           if (!run) throw new Error('the run was not stored');
           if (checks.length > 0) {
             await tx.insert(runs).values(checks.map((check) => ({ tenantId, objectId, kind: CHECK_KIND, parentRunId: run.id, status: 'queued', updatedAt: now, input: check })));
@@ -51,9 +60,8 @@ export function createSessionAgentRunStore(db: Db): SessionAgentRunStore {
     },
 
     async failSilent(tenantId, objectId, agentRef, before, error, now) {
-      await db.update(runs).set({ status: 'failed', error, finishedAt: now, updatedAt: now }).where(scopedToTenant(runs, tenantId,
-        eq(runs.kind, RUN_KIND), eq(runs.objectId, objectId), eq(runs.status, 'running'), lt(runs.updatedAt, before),
-        sql`${runs.input}->>'agentRef' = ${agentRef}`));
+      await db.update(runs).set({ status: 'failed', error, finishedAt: now, updatedAt: now })
+        .where(and(runningOf(tenantId, objectId, agentRef), lt(runs.updatedAt, before)));
     },
 
     async find(tenantId, runId) {

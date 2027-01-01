@@ -14,6 +14,8 @@ import { HostedWorldSurface, type HostedWorldSurfaceProps } from './HostedWorldS
 import { HostWorldProvider, type HostWorldNow } from './hostWorldContext';
 import { worldOfBoth } from './worldOfBoth';
 
+vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
+
 afterEach(cleanup);
 
 const joined = (state: WorldState, agentId: string, name: string) =>
@@ -50,6 +52,11 @@ it('regression: the host is given the session\'s tools for the foot of its World
   expect(last().session?.name).toBe('Sales');
   act(() => { render(<section data-testid="foot">{last().session?.tools}</section>); });
   expect(screen.getByTestId('foot').textContent).toBe('undo');
+});
+
+it('regression: the host is told where the session\'s bar keeps the World\'s views', () => {
+  const views = { mount: document.createElement('div'), open: vi.fn() };
+  expect(mount({ session: { name: 'Sales', views } }).last().session?.views).toBe(views);
 });
 
 it('regression: a new handler alone is no new publication, and the host still reaches the newest one', () => {

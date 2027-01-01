@@ -39,6 +39,15 @@ import { webModelFallback } from './modelFallback';
 import { webFailoverPolicy } from './failoverContext';
 
 let pageEngines: PageEngineSet | undefined;
+let packStore: ReturnType<typeof createHfModelStore> | undefined;
+function browserPackStore() {
+  return packStore ??= createHfModelStore();
+}
+
+/** Check the local model cache without booting any engine or starting a download. */
+export async function browserPackCached(ref: string): Promise<boolean> {
+  return (await browserPackStore().status(ref)) === 'ready';
+}
 /** Where this browser keeps Hybrid's local-success predictor — one store, one history.
  *  Touches storage only when a Hybrid turn first consults it. */
 export const webLocalSuccess = webStorageLocalSuccessStore();
@@ -56,7 +65,7 @@ const webLocalSuccessFederation = createLocalSuccessFederation(
  *  model picker drives `store`; the Brain stream below reads `probe` and `fetch`. */
 export function browserPageEngines(): PageEngineSet {
   return (pageEngines ??= createPageEngineSet({
-    hf: createHfModelStore(),
+    hf: browserPackStore(),
     // `bfi` runs in a dedicated Web Worker (`bfi.worker.ts`), so its CPU backend — the
     // path on a browser without WebGPU — never blocks this page. The binary's URL comes
     // from `@seanhogg/bfi-web/wasm-url` — a relative `new URL(…, import.meta.url)` inside

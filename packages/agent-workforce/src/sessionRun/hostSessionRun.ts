@@ -10,7 +10,9 @@ import { isRunCancelled, type RunMessage, type RunOutcome } from "@builderforce/
 import { canvasAgentToolOf } from "@builderforce/creation-canvas-contract";
 import { canvasToolExtension } from "../canvasToolExtension.js";
 import { grantedCanvasToolSchemas, type CanvasToolHttpClient } from "../canvasToolHttp.js";
-import { RUN_STEP_TOOLS, RUNTIME_STOPPED, STEP_LIMIT, type SessionAgentRunEnd, type SessionAgentRunEvent, type SessionAgentRunReport, type SessionRunBrief } from "./contract.js";
+import { refusalCodeOf } from "../fetchJson.js";
+import { answerWithin, retryWithin } from "./boundedRetry.js";
+import { CHANGES_WAITING, NOT_RUNNING, REPORT_REFUSED, RUN_STEP_TOOLS, RUNTIME_STOPPED, STEP_LIMIT, type SessionAgentRunEnd, type SessionAgentRunEvent, type SessionAgentRunReport, type SessionRunBrief } from "./contract.js";
 import { createRunReporter } from "./runReporter.js";
 
 /** The running app the agent works in. */
@@ -39,11 +41,17 @@ export interface SessionRunHostDeps {
   onStored(): void;
   /** Something went wrong beside the run's own outcome: the host reports it. */
   onFault(what: string, error: unknown): void;
+  /** How the run ended could not be stored. `save` tries again: true once the API holds it. Called before `over` settles. */
+  onUnsaved?(save: () => Promise<boolean>): void;
+  /** How long the last steps, and then the result, are each tried again for. */
+  saveWithinMs?: number;
 }
 
 export interface HostedRun {
   /** Hear what people asked of the run now, instead of at the next report. */
   hear(): Promise<void>;
+  /** The agent is still at work in the runtime. False while its result is only being stored and checked. */
+  working(): boolean;
   /** Settles once the run is over, finished and reviewed (or could not be). Never rejects. */
   over: Promise<void>;
 }
@@ -55,6 +63,13 @@ const TITLE_MAX = 200;
 const DETAIL_MAX = 19_000;
 const SUMMARY_MAX = 4_000;
 const ERROR_MAX = 2_000;
+const SAVE_WITHIN_MS = 90_000;
+/** A report or a finish that has not answered by now is tried again. */
+const API_CALL_MS = 30_000;
+/** A check takes a model's answer. */
+const REVIEW_MS = 300_000;
+/** The gateway bounds each vendor it tries, and nothing bounds the call itself: a connection that hangs would hold the run for good. */
+const MODEL_CALL_MS = 300_000;
 const NOBODY_ANSWERS = "Nobody can answer during this run. Decide within your instructions, or finish and say what you need from a person.";
 
 const textOf = (value: unknown): string | null => (typeof value === "string" && value ? value : null);
@@ -77,12 +92,15 @@ function endOf(outcome: RunOutcome): Omit<SessionAgentRunEnd, "models"> {
   return { outcome: "failed", error: outcome.kind === "failed" ? outcome.reason.slice(0, ERROR_MAX) : STEP_LIMIT };
 }
 
-export function hostSessionRun({ brief, runtime, api, complete, canvas, onStored, onFault }: SessionRunHostDeps): HostedRun {
+export function hostSessionRun({ brief, runtime, api, complete, canvas, onStored, onFault, onUnsaved, saveWithinMs = SAVE_WITHIN_MS }: SessionRunHostDeps): HostedRun {
   const { sessionId, runId } = brief;
   const models = new Set<string>();
   /** The API says the run is over: nothing is left to finish. */
   let endedByApi = false;
+  /** The API takes no more reports from here. How the run ended is still told. */
+  let refused = false;
   let runtimeLost = false;
+  let working = true;
   let hostRunId: string | undefined;
 
   const agent: EnvAgentDeclaration = {
@@ -93,7 +111,8 @@ export function hostSessionRun({ brief, runtime, api, complete, canvas, onStored
     agents: [agent],
     model: createRelayModelTransport({
       async complete(body, signal) {
-        const answer = await complete({ ...body, ...(brief.model ? { model: brief.model } : {}) }, signal);
+        // The run's own stop still ends the call at once.
+        const answer = await answerWithin((given) => complete({ ...body, ...(brief.model ? { model: brief.model } : {}) }, given), MODEL_CALL_MS, "The model gateway", signal);
         for (const model of servedModels(answer)) models.add(model);
         return answer;
       },
@@ -110,15 +129,25 @@ export function hostSessionRun({ brief, runtime, api, complete, canvas, onStored
   });
 
   const stopWorking = () => {
-    if (hostRunId) void host.cancel(hostRunId).catch((error: unknown) => onFault("Stopping a session agent", error));
+    if (hostRunId && working) void host.cancel(hostRunId).catch((error: unknown) => onFault("Stopping a session agent", error));
   };
   const reporter = createRunReporter({
-    send: (events, delivered) => api.report(sessionId, runId, events, delivered),
+    send: (events, delivered) => answerWithin(() => api.report(sessionId, runId, events, delivered), API_CALL_MS, "Reporting the run"),
     async onMessage(message) {
-      await host.steer(await started, message);
+      const id = await started;
+      if (!working) throw new AgentEnded();
+      await host.steer(id, message);
       reporter.push({ type: "note", tool: RUN_STEP_TOOLS.message, ...titled(message) });
     },
-    onEnded: () => { endedByApi = true; stopWorking(); },
+    onUnread(message, error) {
+      reporter.push({ type: "note", tool: RUN_STEP_TOOLS.unread, ok: false, ...titled(message) });
+      if (!(error instanceof AgentEnded)) onFault("Giving a session agent a message", error);
+    },
+    onEnded: (why) => {
+      if (why === "over") endedByApi = true;
+      else refused = true;
+      stopWorking();
+    },
     onStored,
     onDropped: (events) => onFault("Recording a session agent's steps", new Error(
       `Run ${runId} holds as many steps as it keeps: ${events.length} not stored (${[...new Set(events.map(({ type }) => type))].join(", ")})`,
@@ -134,14 +163,17 @@ export function hostSessionRun({ brief, runtime, api, complete, canvas, onStored
     correlation: { environmentId: brief.projectId === null ? sessionId : String(brief.projectId), runtimeId: runtime.id, correlationId: String(runId) },
   }).then(({ runId: id }) => {
     hostRunId = id;
-    if (endedByApi || runtimeLost) stopWorking();
+    if (endedByApi || refused || runtimeLost) stopWorking();
     return id;
   });
-  const offRuntime = runtime.session.onState(() => {
+  const hearRuntime = () => {
     if (runtimeLost || !runtime.session.stopped?.()) return;
     runtimeLost = true;
     stopWorking();
-  });
+  };
+  const offRuntime = runtime.session.onState(hearRuntime);
+  // It may have been stopped while the API opened the run, and a runtime that is down says nothing more.
+  hearRuntime();
 
   /** What the runtime itself can vouch for: each service that is up, and each that failed. */
   const checkServices = () => {
@@ -154,28 +186,72 @@ export function hostSessionRun({ brief, runtime, api, complete, canvas, onStored
     }
   };
 
+  /** Every step that waits is stored, or the time for it is up: then the result is saved without them. */
+  const storeSteps = () => retryWithin(async () => {
+    do {
+      if (!(await reporter.flush())) throw new Error(`Run ${runId}: ${reporter.pending()} steps are not stored.`);
+    } while (reporter.pending() > 0);
+  }, saveWithinMs).catch((error: unknown) => onFault("Recording a session agent's steps", error));
+
+  /** Tell the API how the run ended. False: it was over before this host said so, because somebody stopped it. */
+  const store = (end: SessionAgentRunEnd) => retryWithin(async (failedBefore) => {
+    try {
+      await answerWithin(() => api.finish(sessionId, runId, end), API_CALL_MS, "Finishing the run");
+      return true;
+    } catch (error) {
+      // error-logging: not a fault. A try whose answer was lost may have been the one that ended it.
+      if (refusalCodeOf(error) === NOT_RUNNING) return failedBefore > 0;
+      throw error;
+    }
+  }, saveWithinMs);
+
+  /** Store the result and have it checked. Rejects when it could not be stored; a check that failed is offered again. */
+  const save = async (end: SessionAgentRunEnd) => {
+    const stored = await store(end);
+    onStored();
+    if (!stored) return;
+    await answerWithin(() => api.review(sessionId, runId), REVIEW_MS, "Checking the run").catch((error: unknown) => {
+      // Not a fault: changes of the run wait for a person, and it is checked once they are answered.
+      if (refusalCodeOf(error) !== CHANGES_WAITING) onFault("Checking a session agent run", error);
+    });
+  };
+
   const work = async () => {
     let end: ReturnType<typeof endOf>;
     try {
       const outcome = await host.settled(await started, { consume: true });
       end = endOf(outcome);
-      if (isRunCancelled(outcome) && runtimeLost) end = { outcome: "failed", error: RUNTIME_STOPPED };
+      if (isRunCancelled(outcome) && (runtimeLost || refused)) end = { outcome: "failed", error: runtimeLost ? RUNTIME_STOPPED : REPORT_REFUSED };
     } catch (error) {
       onFault("Running a session agent", error);
       end = { outcome: "failed", error: (error instanceof Error ? error.message : String(error)).slice(0, ERROR_MAX) };
     }
+    working = false;
     if (!endedByApi && !runtimeLost) checkServices();
-    await reporter.flush();
-    reporter.stop();
+    await storeSteps();
     if (endedByApi) return;
-    await api.finish(sessionId, runId, { ...end, models: [...models].slice(0, 20) });
-    onStored();
-    await api.review(sessionId, runId);
+    const result = { ...end, models: [...models].slice(0, 20) };
+    // The reporter goes on meanwhile: a run whose result is still being stored must not read as one whose host has gone.
+    try {
+      await save(result);
+    } catch (error) {
+      onFault("Finishing a session agent run", error);
+      onUnsaved?.(async () => {
+        try {
+          await save(result);
+          return true;
+        } catch (again) {
+          onFault("Finishing a session agent run", again);
+          return false;
+        } finally {
+          onStored();
+        }
+      });
+    }
   };
 
   const over = work()
-    // A run that could not be finished reads as unresponsive, and one that was not reviewed offers the check again.
     .catch((error: unknown) => onFault("Finishing a session agent run", error))
     .finally(() => { reporter.stop(); offRuntime(); onStored(); });
-  return { hear: () => reporter.flush(), over };
+  return { hear: async () => { await reporter.flush(); }, working: () => working, over };
 }

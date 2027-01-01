@@ -50,6 +50,6 @@
 .phaseStepper [data-state='done'] .phaseStepGlyph { color:var(--canvas-ink); }
 .phaseStepStatus { display:block; color:var(--canvas-muted); font-size:11px; font-weight:500; white-space:normal; }
 /* The phone sheet: each phase is a ROW with its status line and the surfaces it adds. */
-.phaseSheet[data-variant='sheet'] .phaseStepper { align-items:stretch; --bf-ctl-size:44px; }
-.phaseSheet[data-variant='sheet'] .phaseStepper [data-stage] { display:grid; grid-template-columns:auto 1fr auto; align-items:center; padding:6px 12px; white-space:normal; text-align:left; }
-.phaseSheet[data-variant='sheet'] .phaseStepStatus { grid-column:2 / -1; }
+.phaseSheet .phaseStepper { align-items:stretch; --bf-ctl-size:44px; }
+.phaseSheet .phaseStepper [data-stage] { display:grid; grid-template-columns:auto 1fr auto; align-items:center; padding:6px 12px; white-space:normal; text-align:left; }
+.phaseSheet .phaseStepStatus { grid-column:2 / -1; }

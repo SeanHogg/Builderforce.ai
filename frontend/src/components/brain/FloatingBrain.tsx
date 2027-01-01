@@ -8,7 +8,7 @@
  * without prop-drilling.
  */
 
-import { CANVAS_ROUTE } from '@/lib/canvas/canvasHost';
+import { isWorldRoute } from '@/lib/workbenchPolicy';
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -20,7 +20,7 @@ import { useInlineBrainMounted } from '@/lib/brain/inlineBrainHost';
 import { pendingPromptsApi } from '@/lib/builderforceApi';
 import { useAttention } from '@/lib/useAttention';
 import { useAuth } from '@/lib/AuthContext';
-import { useModalDismiss } from '@/hooks/useModalDismiss';
+import { BrainDrawer } from './BrainDrawer';
 import { lensForRoute } from '@/lib/canvasLens';
 import { SurfaceLauncher } from '@seanhogg/builderforce-brain-ui';
 
@@ -60,10 +60,6 @@ export function FloatingBrain() {
   useEffect(() => {
     if (ctxInitialPrompt || initialTicket) setOpen(true);
   }, [ctxInitialPrompt, initialTicket, setOpen]);
-
-  // Lock background scroll + close on Escape while the drawer is open. Shared
-  // with the marketing mobile menu so every overlay dismisses the same way.
-  useModalDismiss(open, () => setOpen(false));
 
   // A prompt typed on the landing page before sign-in is replayed here once the
   // user is back inside the authenticated shell: open the drawer and let
@@ -115,18 +111,19 @@ export function FloatingBrain() {
   // pages a "sign in to use Brain" CTA would be redundant with the form itself.
   if (pathname?.startsWith('/brainstorm')) return null;
   // A board through any lens — `/create/<id>` or `/media/<id>` (`lib/canvasLens.ts`).
-  if (pathname === CANVAS_ROUTE || (pathname && lensForRoute(pathname))) return null;
+  if (pathname && lensForRoute(pathname)) return null;
   if (pathname === '/login' || pathname === '/register') return null;
   // Embedded surfaces render bare inside a host iframe — no floating chrome.
   if (pathname?.startsWith('/embed')) return null;
+  const overWorld = isWorldRoute(pathname ?? '');
 
   return (
     <>
       {/* Brain-driven migration / reconciliation panel (opens on the LEFT). */}
       <MigrationPanelHost />
 
-      {/* Floating launcher */}
-      {!open && !inlineBrainMounted && (
+      {/* Floating launcher. Over the whole World its header's Brain button opens the drawer instead. */}
+      {!open && !inlineBrainMounted && !overWorld && (
         <>
           {/* A turn in flight is the MARK's animation, not a badge, so it survives the
               count: a Brain both awaiting an answer and running reads as both. */}
@@ -173,72 +170,25 @@ export function FloatingBrain() {
       )}
 
       {open && (
-        <>
-          <div
-            role="presentation"
-            aria-hidden
-            onClick={() => setOpen(false)}
-            className="brain-drawer-backdrop"
-          />
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={tLauncher('title')}
-            className="brain-drawer"
-          >
-            {hasTenant ? (
-              <BrainPanel
-                variant="docked"
-                pinnedProjectId={projectId}
-                viewingProjectId={viewingProjectId}
-                modality={modality}
-                extraSystem={extraSystem}
-                initialChatId={initialChatId}
-                initialPrompt={initialPrompt}
-                initialTicket={initialTicket}
-                onClose={() => setOpen(false)}
-              />
-            ) : (
-              // Logged-out: a real, metered guest chat (not a dead-end sign-in
-              // wall) so a visitor can try the Brain before creating an account.
-              <GuestBrainPanel variant="docked" initialPrompt={initialPrompt} onClose={() => setOpen(false)} />
-            )}
-          </div>
-          <style>{`
-            .brain-drawer-backdrop {
-              position: fixed;
-              inset: 0;
-              z-index: 9998;
-              background: rgba(0, 0, 0, 0.5);
-            }
-            .brain-drawer {
-              position: fixed;
-              top: 0;
-              right: 0;
-              bottom: 0;
-              width: min(440px, 96vw);
-              max-width: 100%;
-              z-index: 9999;
-              border-left: 1px solid var(--border-subtle);
-              box-shadow: -8px 0 24px rgba(0, 0, 0, 0.2);
-              display: flex;
-              flex-direction: column;
-              overflow: hidden;
-              background: var(--bg-base);
-            }
-            /* On mobile the drawer goes full-screen so the close control is
-               always reachable and the page can't show through / look cut off. */
-            @media (max-width: 640px) {
-              .brain-drawer {
-                left: 0;
-                right: 0;
-                width: 100%;
-                max-width: 100%;
-                border-left: none;
-              }
-            }
-          `}</style>
-        </>
+        <BrainDrawer overWorld={overWorld} onClose={() => setOpen(false)}>
+          {hasTenant ? (
+            <BrainPanel
+              variant="docked"
+              pinnedProjectId={projectId}
+              viewingProjectId={viewingProjectId}
+              modality={modality}
+              extraSystem={extraSystem}
+              initialChatId={initialChatId}
+              initialPrompt={initialPrompt}
+              initialTicket={initialTicket}
+              onClose={() => setOpen(false)}
+            />
+          ) : (
+            // Logged-out: a real, metered guest chat (not a dead-end sign-in
+            // wall) so a visitor can try the Brain before creating an account.
+            <GuestBrainPanel variant="docked" initialPrompt={initialPrompt} onClose={() => setOpen(false)} />
+          )}
+        </BrainDrawer>
       )}
     </>
   );

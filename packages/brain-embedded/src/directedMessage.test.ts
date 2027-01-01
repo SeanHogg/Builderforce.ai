@@ -29,6 +29,12 @@ describe('directed message metadata', () => {
     expect(JSON.parse(meta!)).toMatchObject({ addressedTo: bob, attachments: [{ key: 'a' }] });
   });
 
+  it('regression: stores who a message was put to, not what a surface also knows about them', () => {
+    const drawn = { ...bob, area: 'reach' };
+    expect(JSON.parse(withDirectedMetadata(drawn)!)).toEqual({ addressedTo: bob });
+    expect(JSON.parse(withDirectedMetadata([drawn, ada])!)).toEqual({ addressedTo: { kind: 'group', members: [bob, ada] } });
+  });
+
   it('is undefined when there is nothing to store', () => {
     expect(withDirectedMetadata(null)).toBeUndefined();
     expect(withDirectedMetadata(undefined)).toBeUndefined();

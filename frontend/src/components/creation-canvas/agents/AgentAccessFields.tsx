@@ -1,35 +1,33 @@
-import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Select } from '@/components/Select';
-import { Button, LabelField } from '@/components/ui';
+import {
+  askStateOf, defaultChoice, isReadOnlyAccess, OBJECT_CHOICES, objectChoice, withAsk, withDefaultChoice, withObjectChoice, type ObjectChoice,
+} from '@/lib/sessionAgents/agentAccess';
 import { ASKABLE_TOOLS, toolLabelKey } from '@/lib/sessionAgents/agentDuty';
-import type { ObjectAccessLevel, SessionAgentAccess } from '@/lib/sessionAgentsApi';
+import type { SessionAgentAccess } from '@/lib/sessionAgentsApi';
 import { useBoardObjectNames } from './useBoardObjectNames';
 import styles from './sessionAgents.module.css';
-
-const LEVELS = ['ask', 'edit', 'read', 'none'] as const satisfies readonly ObjectAccessLevel[];
 
 export interface BoardObjectName { id: string; name: string }
 
 interface AgentAccessFieldsProps {
   access: SessionAgentAccess;
-  /** The board's objects, to name and to choose from. */
+  /** The board's objects: each has its row. */
   objects: readonly BoardObjectName[];
   onChange: (access: SessionAgentAccess) => void;
 }
 
-/** What an agent may do on the board: one rule for everything, and the objects that have their own. */
+/** What an agent may do on the board: every object in one list, and whether it asks before it changes anything. */
 export function AgentAccessFields({ access, objects, onChange }: AgentAccessFieldsProps) {
   const t = useTranslations('sessionAgents.access');
-  const [adding, setAdding] = useState('');
-  // Access is kept by the id as the API stores it: lowercase.
-  const named = Object.entries(access.objects);
-  const boardName = useBoardObjectNames(objects);
-  const nameOf = (id: string) => boardName(id) ?? t('gone');
+  const nameOnBoard = useBoardObjectNames(objects);
+  // A rule outlives its object, and may belong to one this person cannot see: it stays in the list, so nothing applies unseen.
+  const gone = Object.keys(access.objects).filter((id) => nameOnBoard(id) === null);
+  const rows = [...objects, ...gone.map((id) => ({ id, name: t('gone') }))];
+  const ask = askStateOf(access);
+  const asksAll = ask === 'all';
+  const readOnly = isReadOnlyAccess(access);
   const asked = new Set(access.askFirst);
-  const unnamed = objects.filter((object) => !(object.id.toLowerCase() in access.objects));
-  const setObject = (id: string, level: ObjectAccessLevel) => onChange({ ...access, objects: { ...access.objects, [id]: level } });
-  const removeObject = (id: string) => onChange({ ...access, objects: Object.fromEntries(named.filter(([other]) => other !== id)) });
   const toggleTool = (key: (typeof ASKABLE_TOOLS)[number]) => onChange({
     ...access, askFirst: asked.has(key) ? access.askFirst.filter((other) => other !== key) : [...access.askFirst, key],
   });
@@ -37,42 +35,53 @@ export function AgentAccessFields({ access, objects, onChange }: AgentAccessFiel
   return (
     <fieldset className={styles.group}>
       <legend>{t('title')}</legend>
-      <LabelField label={t('default')}>
-        <Select className={styles.select} aria-label={t('default')} value={access.default} onChange={(event) => onChange({ ...access, default: event.target.value as SessionAgentAccess['default'] })}>
-          {LEVELS.map((level) => <option key={level} value={level}>{t(`level.${level}`)}</option>)}
-        </Select>
-      </LabelField>
-      {named.length > 0 && (
-        <ul className={styles.rows}>
-          {named.map(([id, level]) => (
-            <li key={id} className={styles.objectRow}>
-              <span className={styles.objectName}>{nameOf(id)}</span>
-              <Select className={styles.select} aria-label={t('objectLevel', { object: nameOf(id) })} value={level} onChange={(event) => setObject(id, event.target.value as ObjectAccessLevel)}>
-                {LEVELS.map((option) => <option key={option} value={option}>{t(`level.${option}`)}</option>)}
-              </Select>
-              <Button size="lg" variant="ghost" aria-label={t('removeObject', { object: nameOf(id) })} onClick={() => removeObject(id)}>{t('remove')}</Button>
+      <AccessRow strong name={t('default')} label={t('default')} choice={defaultChoice(access)} onChoose={(choice) => onChange(withDefaultChoice(access, choice))} />
+      {rows.length > 0 && (
+        <ul className={styles.objects}>
+          {rows.map(({ id, name }) => (
+            <li key={id}>
+              <AccessRow name={name} label={t('objectLevel', { object: name })} choice={objectChoice(access, id)} onChoose={(choice) => onChange(withObjectChoice(access, id, choice))} />
             </li>
           ))}
         </ul>
       )}
-      {unnamed.length > 0 && (
-        <div className={styles.addRow}>
-          <Select className={styles.select} aria-label={t('choose')} value={adding} onChange={(event) => setAdding(event.target.value)}>
-            <option value="">{t('choose')}</option>
-            {unnamed.map((object) => <option key={object.id} value={object.id.toLowerCase()}>{object.name}</option>)}
-          </Select>
-          <Button size="lg" disabled={!adding} onClick={() => { setObject(adding, 'edit'); setAdding(''); }}>{t('add')}</Button>
-        </div>
-      )}
+      <label className={styles.check}>
+        <input
+          type="checkbox" role="switch" checked={asksAll} disabled={readOnly}
+          ref={(box) => { if (box) box.indeterminate = ask === 'some'; }}
+          onChange={() => onChange(withAsk(access, !asksAll))}
+        />
+        {t('ask')}
+      </label>
       <details className={styles.more}>
-        <summary>{t('askFirst', { count: access.askFirst.length })}</summary>
+        <summary>{t('askFirst', { count: asksAll ? ASKABLE_TOOLS.length : access.askFirst.length })}</summary>
         {ASKABLE_TOOLS.map((key) => (
+          // While it asks about every change, each of these is asked about too.
           <label key={key} className={styles.check}>
-            <input type="checkbox" checked={asked.has(key)} onChange={() => toggleTool(key)} />
+            <input type="checkbox" checked={asksAll || asked.has(key)} disabled={asksAll} onChange={() => toggleTool(key)} />
             {t(`tool.${toolLabelKey(key)}` as 'tool.objects_add')}
           </label>
         ))}
       </details>
     </fieldset>
+  );
+}
+
+function AccessRow({ name, label, choice, strong = false, onChoose }: {
+  name: string;
+  /** What the choice is called to somebody who cannot see the row. */
+  label: string;
+  choice: ObjectChoice;
+  strong?: boolean;
+  onChoose: (choice: ObjectChoice) => void;
+}) {
+  const t = useTranslations('sessionAgents.access');
+  return (
+    <div className={styles.objectRow}>
+      <span className={styles.objectName}>{strong ? <strong>{name}</strong> : name}</span>
+      <Select className={styles.select} aria-label={label} value={choice} onChange={(event) => onChoose(event.target.value as ObjectChoice)}>
+        {OBJECT_CHOICES.map((option) => <option key={option} value={option}>{t(`level.${option}`)}</option>)}
+      </Select>
+    </div>
   );
 }

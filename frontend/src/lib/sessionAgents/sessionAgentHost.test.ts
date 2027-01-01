@@ -2,7 +2,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiRequestError } from '@/lib/apiClient';
-import type { HostedRun } from './runAgentInRuntime';
+import type { HostedRun, HostedRunDeps } from './runAgentInRuntime';
 import { agentRun, fakeAppSession } from './sessionAgentTestkit';
 
 const api = vi.hoisted(() => ({ list: vi.fn(), start: vi.fn(), cancel: vi.fn(), steer: vi.fn(), review: vi.fn(), get: vi.fn() }));
@@ -16,7 +16,10 @@ vi.mock('./sessionRuntime', async (importOriginal) => ({
   ensureRuntime: vi.fn(async () => runtime.current),
 }));
 
-import { startFailureOf, startSessionAgent, steerSessionRun, stopSessionRun, useHostedRunId, useRunStart } from './sessionAgentHost';
+import { wasLeftBehind } from './hostedRunMark';
+import { saveRunResult, startFailureOf, startSessionAgent, steerSessionRun, stopSessionRun, useHostedRunId, useRunStart } from './sessionAgentHost';
+import { ensureRuntime, RuntimeNotStarted } from './sessionRuntime';
+import { useUnsavedResult } from './tabRuns';
 
 const APP = { projectKey: '3', siteId: null, open: () => undefined };
 const brief = { canvasTool: { path: '/api/workforce/canvas-tool', agent: { id: 'manifest:content', name: 'Content', runId: 7 } } };
@@ -68,6 +71,30 @@ describe('sessionAgentHost', () => {
     await startSessionAgent('s4', 'c', APP);
     expect(api.cancel).not.toHaveBeenCalled();
     finish();
+  });
+
+  it('regression: a result the API would not store is kept, and noted, until a later try stores it', async () => {
+    const save = vi.fn(async () => false);
+    api.start.mockResolvedValue({ run: agentRun({ id: 42 }), brief });
+    work.runAgentInRuntime.mockImplementation(({ onUnsaved }: HostedRunDeps): HostedRun => { onUnsaved!(save); return { hear, over: Promise.resolve() }; });
+    const started = await startSessionAgent('s6', 'd', APP);
+    await started!.over;
+    const shown = renderHook(() => useUnsavedResult('s6', 'd'));
+    expect(shown.result.current).toMatchObject({ runId: 42, saving: false });
+    expect(await wasLeftBehind(42)).toBe(true);
+    await act(() => saveRunResult('s6', 'd'));
+    expect(shown.result.current).toMatchObject({ runId: 42, saving: false });
+    save.mockResolvedValue(true);
+    await act(() => saveRunResult('s6', 'd'));
+    expect(shown.result.current).toBeNull();
+    expect(await wasLeftBehind(42)).toBe(false);
+  });
+
+  it('regression: a wait somebody gave up is no failure', async () => {
+    vi.mocked(ensureRuntime).mockRejectedValueOnce(new RuntimeNotStarted('cancelled'));
+    expect(await startSessionAgent('s7', 'e', APP)).toBeNull();
+    expect(startFailureOf('s7', 'e')).toBeNull();
+    expect(api.start).not.toHaveBeenCalled();
   });
 
   it('a stop the API refuses rejects', async () => {

@@ -9,7 +9,7 @@ import { CanvasTestValues } from '../testing/CanvasTestValues';
 import { CanvasSelectionToolbar } from './CanvasSelectionToolbar';
 
 /* regression: the actions on several objects were seven small text buttons with no toolbar role, no arrow keys, and Delete in the row. */
-const editing = () => ({ focusSelection: vi.fn(), duplicateSelection: vi.fn(), alignSelection: vi.fn(), frameSelection: vi.fn(), togglePlacementLock: vi.fn(), toggleHidden: vi.fn(), deleteSelection: vi.fn() });
+const editing = () => ({ focusSelection: vi.fn(), duplicateSelection: vi.fn(), alignSelection: vi.fn(), frameSelection: vi.fn(), togglePlacementLock: vi.fn(), toggleHidden: vi.fn(), clearSelection: vi.fn(), deleteSelection: vi.fn() });
 function open(nodes: unknown[] = []) {
   const actions = editing();
   render(<CanvasTestValues
@@ -28,7 +28,7 @@ describe('the toolbar of a selection of several', () => {
   it('regression: it is one row of icon actions the arrow keys move along, and each does its own thing', () => {
     const actions = open();
     const buttons = within(row()).getAllByRole('button');
-    expect(buttons).toHaveLength(6);
+    expect(buttons).toHaveLength(7);
     buttons[0]!.focus();
     fireEvent.keyDown(buttons[0]!, { key: 'ArrowRight' });
     expect(buttons[1]).toHaveFocus();

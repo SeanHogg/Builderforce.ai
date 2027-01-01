@@ -89,7 +89,7 @@ await new Promise((r) => setTimeout(r, Number(process.argv[3] ?? 25000)));
 const doc = dom.window.document;
 console.log('elements after wait:', doc.querySelectorAll('*').length);
 console.log('react root marker  :', !!doc.querySelector('#__next, [data-reactroot], main'));
-console.log('client-only chrome :', !!doc.querySelector('[data-testid="canvas-command-bar"], [aria-label="More session actions"]'));
+console.log('client-only chrome :', !!doc.querySelector('[data-testid="agent-world-header"]'));
 console.log('console lines seen :', seen.length);
 const probe = doc.querySelector('#__next') ?? doc.body;
 const fiberKey = Object.keys(probe).find((k) => k.startsWith('__react'));

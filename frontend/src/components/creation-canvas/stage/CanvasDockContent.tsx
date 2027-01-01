@@ -12,6 +12,7 @@ import { KEEP_PENDING_REMOVAL_PATCH } from '../PendingRemovalNotice';
 import { useCanvasSessionControls, useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
 import { useCanvasPhase } from '../phase/CanvasPhaseContext';
+import { useObjectConnection } from '../worldBoard/useObjectConnection';
 import { cardResizeChange } from '../worldBoard/worldObjects';
 
 /** The six board tools, in the World drawer or beside another surface. */
@@ -25,6 +26,7 @@ export function CanvasDockContent({ inPlace = false }: { inPlace?: boolean }) {
   const intake = useCanvasActionGroup('intake');
   const editing = useCanvasActionGroup('editing');
   const interaction = useCanvasActionGroup('interaction');
+  const connection = useObjectConnection();
   const { updateNodeData } = useCanvasSync();
   const phase = useCanvasPhase();
   return <>
@@ -69,7 +71,7 @@ export function CanvasDockContent({ inPlace = false }: { inPlace?: boolean }) {
             nodes={nodes}
             connections={edges}
             onDisconnect={interaction.removeConnection}
-            onConnect={(source, target, sourceHandle) => interaction.onConnect({ source, target, sourceHandle, targetHandle: null })}
+            onConnect={connection.offered ? connection.connect : undefined}
             onMoveIntoFrame={(id, frameId) => editing.moveIntoFrame([id], frameId)}
             onResize={(one, size) => { const resized = cardResizeChange(one, size); if (resized) interaction.onCanvasNodesChange([resized]); }}
             onDuplicate={(id) => editing.duplicateObjects([id])}

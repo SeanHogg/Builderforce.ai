@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { classifyRoute, isStageRoute, panelOpen, panelWidth, rendersOperatorShell } from './workbenchPolicy';
+import { classifyRoute, hasWorldHeader, isStageRoute, panelOpen, panelWidth, rendersOperatorShell } from './workbenchPolicy';
+
+describe('hasWorldHeader', () => {
+  it('regression: the whole World and every board bring the World\'s header, and no other page does', () => {
+    for (const path of ['/create', '/create/', '/create/c_8fa2', '/create/local-1', '/media/c_8fa2']) expect(hasWorldHeader(path), path).toBe(true);
+    for (const path of ['', '/', '/projects', '/projects/7', '/dashboard', '/brainstorm', '/pricing']) expect(hasWorldHeader(path), path).toBe(false);
+  });
+});
 
 describe('classifyRoute', () => {
   it('puts the canvas surfaces on the stage', () => {

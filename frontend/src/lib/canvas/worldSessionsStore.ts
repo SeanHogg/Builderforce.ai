@@ -1,0 +1,92 @@
+/**
+ * What every World on this page knows of the sessions on the ground: the workspace's answer, and how the boards opened here fit their
+ * areas. ONE copy: the stage's World and the whole World stand on the same ground, so a session moved in one has moved in the other.
+ */
+import type { BoardFit } from '@builderforce/knowledge-graph-view';
+import type { SessionArea, WorldSessionRow, WorldSessionsResponse } from '@builderforce/creation-canvas-contract';
+import { creationSessionsApi } from '@/lib/builderforceApi';
+import { recordedFailure } from '@/lib/reportError';
+
+export interface WorldSessionsState {
+  /** Whose ground it is (`person:workspace`); null before anybody's was asked for. */
+  whose: string | null;
+  /** Null until it is read. */
+  answer: WorldSessionsResponse | null;
+  fits: ReadonlyMap<string, BoardFit>;
+  /** What was first told of each session: the ground stays laid by it, so nobody moves because somebody's board grew. */
+  listed: ReadonlyMap<string, Listing>;
+}
+type Listing = Pick<WorldSessionRow, 'objectCount' | 'extent'>;
+
+/** The ground of somebody with no workspace, and of a list that could not be read: the boards that are open still stand. */
+export const NO_SESSIONS: WorldSessionsResponse = { sessions: [], taken: [] };
+
+let state: WorldSessionsState = { whose: null, answer: null, fits: new Map(), listed: new Map() };
+const listeners = new Set<() => void>();
+function set(patch: Partial<WorldSessionsState>): void {
+  state = { ...state, ...patch };
+  for (const listener of listeners) listener();
+}
+
+/** What is asked and what is written here, counted in order: an answer is not put over anything newer than its question. */
+let asked = 0;
+let newest = 0;
+
+/** Going to and fro between windows reads the ground at most this often. */
+const FOCUS_APART_MS = 10_000;
+let readAt = 0;
+let followers = 0;
+
+export const subscribeWorldSessions = (listener: () => void): (() => void) => {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+};
+export const worldSessionsState = (): WorldSessionsState => state;
+
+/** Reads the ground again. An answer for somebody who is not the one here any more is not kept. */
+export async function readWorldSessions(whose: string): Promise<void> {
+  if (state.whose !== whose) set({ whose, answer: null, fits: new Map(), listed: new Map() });
+  const turn = ++asked;
+  readAt = Date.now();
+  const fresh = await creationSessionsApi.world().catch(recordedFailure('Reading the sessions on the ground', null));
+  if (state.whose !== whose || turn < newest) return;
+  if (fresh) {
+    newest = turn;
+    // Only what the last answer still had: a board the workspace never listed is a draft, or not accepted yet.
+    const still = new Set(fresh.sessions.map(({ id }) => id)), gone = state.answer?.sessions.filter(({ id }) => !still.has(id)) ?? [];
+    set({ answer: fresh, fits: without(state.fits, gone), listed: without(state.listed, gone) });
+  } else if (!state.answer) set({ answer: NO_SESSIONS });
+}
+
+function without<Value>(of: ReadonlyMap<string, Value>, gone: readonly { id: string }[]): ReadonlyMap<string, Value> {
+  if (!gone.some(({ id }) => of.has(id))) return of;
+  const left = new Map(of);
+  for (const { id } of gone) left.delete(id);
+  return left;
+}
+
+const backAtWindow = (): void => { if (state.whose !== null && Date.now() - readAt >= FOCUS_APART_MS) void readWorldSessions(state.whose); };
+
+/** Reads the ground now, and again when the window is back, once for all the Worlds on the page. Returns the stop. */
+export function followWorldSessions(whose: string): () => void {
+  void readWorldSessions(whose);
+  if (followers++ === 0) window.addEventListener('focus', backAtWindow);
+  return () => { if (--followers === 0) window.removeEventListener('focus', backAtWindow); };
+}
+
+/** The sessions as they are laid now; one that was noted before keeps what was told of it then. */
+export function noteListed(rows: readonly WorldSessionRow[]): void {
+  const fresh = rows.filter(({ id }) => !state.listed.has(id));
+  if (fresh.length) set({ listed: new Map([...state.listed, ...fresh.map(({ id, objectCount, extent }) => [id, { objectCount, extent }] as const)]) });
+}
+
+/** A session of the workspace was given this area: an answer still on its way is older than that. */
+export function noteWorldArea(whose: string, id: string, worldArea: SessionArea | null): void {
+  if (state.whose !== whose || !state.answer) return;
+  newest = ++asked;
+  set({ answer: { ...state.answer, sessions: state.answer.sessions.map((row) => (row.id === id ? { ...row, worldArea } : row)) } });
+}
+
+export function noteBoardFit(id: string, fit: BoardFit): void {
+  set({ fits: new Map(state.fits).set(id, fit) });
+}

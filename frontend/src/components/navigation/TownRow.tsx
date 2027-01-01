@@ -6,6 +6,7 @@ import { AREA_ICONS, type Place } from '@/lib/navPlaces';
 import { townKey, WORLD_KEY } from '@/lib/shellKeys';
 import { NeedsCount } from './NavRow';
 import { townNeeds } from './placeNeeds';
+import { TownList } from './TownList';
 import { TownPlaces, type TownPlacesProps } from './TownPlaces';
 import { useTownFlyout } from './useTownFlyout';
 
@@ -13,22 +14,29 @@ import { useTownFlyout } from './useTownFlyout';
 export interface VisitDoor {
   /** Null ⇒ nothing to open: the choice is made where the person stands. */
   href: string | null;
+  /** There is no World to fly to: choosing a town shows its places, and does nothing else. */
+  lists?: boolean;
   choose(town: Town): void;
 }
 
 /** World, or one of its towns: a button over the World, a link to it from a page. */
-export function VisitRow({ town, icon, label, here, count = 0, door }: {
+export function VisitRow({ town, icon, label, here, isPage = false, count = 0, listed, door }: {
   town: Town;
   icon: string;
   label: string;
   here: boolean;
+  /** The row's link is the page on screen. */
+  isPage?: boolean;
   count?: number;
+  /** Whether the town's places are on show; absent where choosing the row does not show them. */
+  listed?: boolean | undefined;
   door: VisitDoor;
 }) {
   const shared = {
     className: `nav-item${here ? ' active' : ''}`,
-    'aria-current': here ? 'true' as const : undefined,
+    'aria-current': here ? (isPage ? 'page' as const : 'true' as const) : undefined,
     title: label,
+    'aria-expanded': listed,
     'aria-keyshortcuts': town === null ? WORLD_KEY : townKey(town),
     onClick: () => door.choose(town),
   };
@@ -53,23 +61,18 @@ export function TownRow({ places, here, narrow, door, ...list }: TownPlacesProps
   door: VisitDoor;
 }) {
   const t = useTranslations('nav');
-  const { stage, rows, needs } = list;
-  const flyout = useTownFlyout(narrow);
+  const { stage, needs } = list;
+  const { open, close, toggle, holder } = useTownFlyout(narrow);
   const label = t(`stage.${stage}`);
-  const choose = (town: Town) => { flyout.close(); door.choose(town); };
+  const choose = (town: Town) => { if (door.lists) toggle(); else close(); door.choose(town); };
 
   return (
-    <div className="nav-stage" data-stage={stage} {...(narrow && flyout.holder)}>
-      <VisitRow town={stage} icon={AREA_ICONS[stage]} label={label} here={here} count={townNeeds(needs, places, stage)} door={{ ...door, choose }} />
+    <div className="nav-stage" data-stage={stage} {...(narrow && holder)}>
+      <VisitRow town={stage} icon={AREA_ICONS[stage]} label={label} here={here} count={townNeeds(needs, places, stage)} listed={door.lists ? (narrow ? open : here) : undefined} door={{ ...door, choose }} />
       {!narrow && here && (
         <div className="nav-stage__rows" role="group" aria-label={label}><TownPlaces {...list} /></div>
       )}
-      {flyout.open && (
-        <div ref={flyout.place} className="nav-flyout" role="group" aria-label={label}>
-          <p className="nav-flyout__head">{label}<small>{t('rail.placeCount', { count: rows.length })}</small></p>
-          <TownPlaces {...list} />
-        </div>
-      )}
+      {open && <TownList label={label} {...list} />}
     </div>
   );
 }

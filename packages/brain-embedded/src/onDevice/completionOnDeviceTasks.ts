@@ -33,6 +33,8 @@ export type OnDeviceCompletion = (
   signal?: AbortSignal,
   /** Told the model ref that served it (a review records which model judged). */
   onServed?: (modelRef: string) => void,
+  /** Only for schemas that require an object. Arrays and primitives stay unrestricted. */
+  jsonObject?: boolean,
 ) => Promise<string | null>;
 
 export interface CompletionOnDeviceOptions {
@@ -70,12 +72,13 @@ export function completionOnDeviceTasks(options: CompletionOnDeviceOptions): Com
     return { limit: window && window > 0 ? window : DEFAULT_CONTEXT_TOKENS, measure: async (text) => estimateTokens(text) };
   };
 
-  const ask = (kind: OnDeviceTaskKind, pair: PromptPair, signal: AbortSignal | undefined, served: (by: ServedBy) => void): Promise<string | null> =>
+  const ask = (kind: OnDeviceTaskKind, pair: PromptPair, signal: AbortSignal | undefined, served: (by: ServedBy) => void, jsonObject?: boolean): Promise<string | null> =>
     nullOnFailure(async () => {
       const reply = await options.complete(
         [{ role: 'system', content: pair.system }, { role: 'user', content: pair.user }],
         signal,
         (ref) => { const by = servedByRef(kind, ref); if (by) served(by); },
+        jsonObject,
       );
       return reply && reply.trim() ? reply.trim() : null;
     }, signal);
@@ -105,7 +108,7 @@ export function completionOnDeviceTasks(options: CompletionOnDeviceOptions): Com
     translate: async () => null,
     json: <T,>(o: JsonTaskOptions): Promise<T | null> =>
       observed<T>('json', o, `${o.system}\n${o.user}`, async (served) => {
-        const reply = await ask('json', jsonPrompt(o, true), o.signal, served);
+        const reply = await ask('json', jsonPrompt(o, true), o.signal, served, o.schema.type === 'object');
         const value = reply === null ? null : parseJsonReply(reply);
         return value !== null && conformsToJsonSchema(value, o.schema) ? (value as T) : null;
       }),

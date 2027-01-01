@@ -43,6 +43,7 @@ import {
 } from '@seanhogg/builderforce-local-inference';
 import { createBfiBackendAdvisor, type BfiBackendAdvisor } from './bfiBackendAdvisor';
 import { bfiChunks, type BfiCrashes } from './bfiChunks';
+import { jsonWarmupMessages } from '../onDevice/taskPrompts';
 import { kvCompatibilityOf, planBfiLoad, type BfiLoadOptions } from './bfiKvPlan';
 import { bfiLoadSource, chosenExpertMemory } from './bfiLoadSource';
 import { predictedContext } from './bfiContext';
@@ -314,6 +315,40 @@ export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
     );
   }, options);
 
+  // A real turn can cancel the optional GPU prime, including while the weights are loading.
+  let warming: AbortController | undefined;
+  async function* prewarm(row: LocalCatalogModel, primeGpu: boolean, signal?: AbortSignal): AsyncGenerator<ChatCompletionChunk> {
+    if (resident || queue.busy()) return;
+    const controller = new AbortController();
+    warming = controller;
+    const cancel = () => controller.abort(signal?.reason);
+    signal?.addEventListener('abort', cancel, { once: true });
+    let release: (() => void) | undefined;
+    try {
+      release = await queue.acquire(signal);
+      const device = await servable();
+      if (controller.signal.aborted) return;
+      const fit = localModelFit(row, device);
+      if (!fit.fits) throw unfitError(fit.reason);
+      const live = await residentEngine(row, fit.backend, device).catch((e: unknown) => { throw toEngineError(e); });
+      if (!primeGpu || controller.signal.aborted || engines.get('webgpu') !== live) return;
+      // Compile the JSON path without invoking the advisor or reporting a serving turn.
+      const request = JSON.stringify({
+        model: row.model, messages: jsonWarmupMessages(),
+        temperature: 0, stream: true, max_tokens: 1, response_format: { type: 'json_object' },
+      });
+      for await (const _ of bfiChunks(live, request, controller.signal, mapError, crashes)) {
+        // Consume privately. The worker sends only the completion frame.
+      }
+    } catch (e) {
+      if (!controller.signal.aborted) throw e;
+    } finally {
+      warming = undefined;
+      signal?.removeEventListener('abort', cancel);
+      release?.();
+    }
+  }
+
   async function chatCompletions(
     body: ChatCompletionsRequest,
     signal?: AbortSignal,
@@ -322,6 +357,8 @@ export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
     if (!row) throw new PageEngineError(404, 'local_model_not_found');
     if ((await options.store.status(row.ref)) !== 'ready') throw new PageEngineError(503, 'model_not_downloaded');
     if (signal?.aborted) throw abortReason(signal);
+    if (body.bfi_prewarm === true && body.messages === undefined) return prewarm(row, body.primeGpu === true, signal);
+    warming?.abort();
     // Held from the load through the last chunk (`engineQueue.ts`): a turn arriving
     // while another loads or streams waits for it — never aborting the running answer.
     const release = await queue.acquire(signal);

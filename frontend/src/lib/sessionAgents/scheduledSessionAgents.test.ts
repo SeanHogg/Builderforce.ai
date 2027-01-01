@@ -22,6 +22,12 @@ describe('runScheduledAgents', () => {
     expect(host.startSessionAgent).toHaveBeenCalledWith('s1', 'manifest:content', expect.objectContaining({ projectKey: '3' }));
   });
 
+  it('regression: the app\'s card goes with the start, so an app with no manifest hosts a scheduled run too', async () => {
+    api.list.mockResolvedValue([assignment()]);
+    await runScheduledAgents('s1', '3', { siteId: 'site', title: 'Shop' });
+    expect(host.startSessionAgent).toHaveBeenCalledWith('s1', 'manifest:content', expect.objectContaining({ projectKey: '3', siteId: 'site', title: 'Shop' }));
+  });
+
   it('regression: an agent the API does not start on a schedule is skipped, with the reason', async () => {
     api.list.mockResolvedValue([assignment({ agentRef: 'b', name: 'Scout' })]);
     host.startSessionAgent.mockResolvedValue(null);

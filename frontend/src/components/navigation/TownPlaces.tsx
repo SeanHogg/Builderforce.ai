@@ -6,7 +6,7 @@ import { optionalSurface } from '@/components/recoverableSurface';
 import { useAuth } from '@/lib/AuthContext';
 import { hrefReachable } from '@/lib/destinations/useNavPlaces';
 import type { ArcStage } from '@/lib/navGroups';
-import { firstReachable, isActiveRow, type ActivePlace, type RailRow } from '@/lib/navPlaces';
+import { besideSessions, firstReachable, isActiveRow, type ActivePlace, type RailRow } from '@/lib/navPlaces';
 import { isStageRoute } from '@/lib/workbenchPolicy';
 import { NavRow, NeedsCount } from './NavRow';
 import type { PlaceNeeds } from './placeNeeds';
@@ -51,6 +51,16 @@ function PlaceRows({ rows, active, needs, onNavigate }: TownPlacesProps) {
   });
 }
 
+function IdeaPlaces(props: TownPlacesProps) {
+  const hasSessions = props.rows.some((row) => row.placeId === 'sessions');
+  return (
+    <>
+      {hasSessions && <SessionRows onNavigate={props.onNavigate} />}
+      <PlaceRows {...props} rows={besideSessions(props.rows)} />
+    </>
+  );
+}
+
 function ReachPlaces(props: TownPlacesProps) {
   const { isAuthenticated } = useAuth();
   return (
@@ -62,7 +72,7 @@ function ReachPlaces(props: TownPlacesProps) {
 }
 
 /** The towns that list more than their registry places. */
-const TOWN_LISTS: Partial<Record<ArcStage, ComponentType<TownPlacesProps>>> = { idea: SessionRows, reach: ReachPlaces };
+const TOWN_LISTS: Partial<Record<ArcStage, ComponentType<TownPlacesProps>>> = { idea: IdeaPlaces, reach: ReachPlaces };
 
 /** The places of one town: under it in the open menu, beside it on the narrow rail. */
 export function TownPlaces(props: TownPlacesProps) {

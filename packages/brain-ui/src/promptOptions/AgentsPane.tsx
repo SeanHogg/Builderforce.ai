@@ -1,7 +1,7 @@
 /**
  * The `/` menu's AGENTS tab - who works, how, and on which model - in one pane, in this order:
- *   signed-out banner · Chat | Work · the agent list under its header (Auto Flow | Manual) · auto-approve, memory and, in
- *   Chat, the actions on the conversation.
+ *   signed-out banner · Chat | Work · the agent list under its header (Auto Flow | Manual) · the open session's agents ·
+ *   auto-approve, memory and, in Chat, the actions on the conversation.
  *
  * The viewer's account state, model list and flow plan (`useAgentsModel`) are computed ONCE by the menu and arrive as
  * one value; the account state decides what each part offers, and no part is handed a `canPin`-style flag. The policy and
@@ -21,6 +21,7 @@ import type { PromptOptionsAutoMode, PromptOptionsMemory, PromptOptionsMode, Pro
 import type { PromptOptionsModel } from './ModelPane';
 import type { ComposerMenuSection } from './PromptOptionsMenu';
 import { Segment } from './Segment';
+import { SessionAgentRows } from './SessionAgentRows';
 import { SettingsRows } from './SettingsRows';
 import type { PromptOptionsLabels } from './types';
 import type { AgentsModel } from './useAgentsModel';
@@ -84,6 +85,7 @@ export function AgentsPane({
           />
         </>
       )}
+      {agents?.sessionAgents && <SessionAgentRows sessionAgents={agents.sessionAgents} close={close} />}
 
       <SettingsRows
         labels={labels}

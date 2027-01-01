@@ -36,7 +36,7 @@
  * `bfiWorker.ts` (`/bfi` entry). A host provides the worker module — one line,
  * `runBfiWorker()` — through its own bundler.
  */
-import { BFI_ENGINE_BASE_URL, type LocalBackend, type LocalDeviceSupport } from '@seanhogg/builderforce-local-inference';
+import { BFI_ENGINE_BASE_URL, localCatalogModel, type LocalBackend, type LocalDeviceSupport } from '@seanhogg/builderforce-local-inference';
 import type { BfiPageEngine } from './bfiEngine';
 import type { BfiThreadsSource } from './bfiLoader';
 import { BFI_UNSUPPORTED, anyBfiModelDownloaded, bfiSupportWithoutWasm, withPeerBackends } from './bfiSupport';
@@ -44,7 +44,7 @@ import { reportPageEngineFailure } from './engineFailure';
 import type { HfModelStore } from './hfModelStore';
 import { createPageEngineClient } from './remote/client';
 import { createEngineWorker, type EngineWorkerHandle } from './remote/engineWorker';
-import { PageEngineError, errorMessage, type ChatCompletionChunk, type ChatCompletionsRequest } from './types';
+import { PageEngineError, abortReason, errorMessage, type ChatCompletionChunk, type ChatCompletionsRequest } from './types';
 
 /** What the worker does with the page's store (`relayStore`). */
 export type BfiStoreOp = 'status' | 'open' | 'read' | 'close';
@@ -116,6 +116,7 @@ export interface BfiWorkerEngineOptions {
 
 /** A {@link BfiPageEngine} whose engine runs in a worker, plus its teardown. */
 export interface BfiWorkerEngine extends BfiPageEngine {
+  prewarm(ref: string, signal?: AbortSignal, options?: { primeGpu?: boolean }): Promise<void>;
   dispose(): void;
 }
 
@@ -276,6 +277,19 @@ export function createBfiWorkerEngine(options: BfiWorkerEngineOptions): BfiWorke
     // A refusal surfaces on the first `next()`, before anything streamed — where the
     // shim answers it with its status, exactly as an in-place engine's would.
     chatCompletions: async (body, signal) => retried(body, signal),
+    async prewarm(ref, signal, warmOptions) {
+      if (signal?.aborted) throw abortReason(signal);
+      const row = localCatalogModel(ref);
+      if (row?.runtime !== 'bfi') throw new PageEngineError(404, 'local_model_not_found');
+      if (options.store && (await options.store.status(row.ref)) !== 'ready') {
+        throw new PageEngineError(503, 'model_not_downloaded');
+      }
+      // A model-only control request uses the same worker lifetime, abort and retry as a turn.
+      const body = { model: row.model, bfi_prewarm: true, primeGpu: warmOptions?.primeGpu === true };
+      for await (const _ of retried(body, signal)) {
+        throw new Error('BFI unexpectedly generated during prewarm');
+      }
+    },
     async support() {
       const [own, peer] = await Promise.all([
         (async () => {

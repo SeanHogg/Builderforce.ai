@@ -11,7 +11,7 @@ import { AgentWorldSurface } from './worldSurface';
 const ROOM_TAB = <p>room tab</p>, AGENTS = <p>agents tab</p>, CONTROLS = <button type="button" data-header-part="share">Share</button>;
 /** Stand-ins: the contract hands these on, it never looks inside them. */
 const offered = {
-    editing: { editable: true }, people: [], interior: {}, room: {}, roomTab: ROOM_TAB, recorded: {}, sessionAgents: AGENTS, controls: CONTROLS, notices: [],
+    editing: { editable: true }, people: [], interior: {}, room: {}, roomTab: ROOM_TAB, recorded: {}, sessionAgents: AGENTS, controls: CONTROLS, sessions: { list: [], entered: null, taken: [] }, towns: [], notices: [],
 } as unknown as WorldHostContract;
 const nothing = (notices: WorldHostContract['notices'] = []) =>
     ({ ...Object.fromEntries(WORLD_CAPABILITIES.map(name => [name, notOffered('signedOut')])), notices }) as unknown as WorldHostContract;
@@ -26,6 +26,8 @@ describe('regression: the World\'s contract with its hosts', () => {
         expect(props.placePanels?.room).toBe(ROOM_TAB);
         expect(props.tabPanels).toEqual({ chats: 'chats', agents: AGENTS });
         expect(props.controls).toBe(CONTROLS);
+        expect(props.sessions).toBe(offered.sessions);
+        expect(props.towns).toBe(offered.towns);
         expect(props.absent).toBeUndefined();
     });
 
@@ -40,7 +42,7 @@ describe('regression: the World\'s contract with its hosts', () => {
         const at = { room: props.placePanels?.room, agents: props.tabPanels?.agents, timeline: props.absent?.timeline, more: props.absent?.more };
         const words = {
             room: [copy.offerEditing, copy.offerRoom, copy.offerRoomTab], agents: [copy.offerPeople, copy.offerSessionAgents],
-            timeline: [copy.offerRecorded], more: [copy.offerInterior, copy.offerControls],
+            timeline: [copy.offerRecorded], more: [copy.offerInterior, copy.offerControls, copy.offerSessions, copy.offerTowns],
         };
         for (const [place, names] of Object.entries(words)) {
             render(<>{at[place as keyof typeof at]}</>);
@@ -77,8 +79,6 @@ describe('regression: in the World itself', () => {
         render(<AgentWorldSurface {...worldHostProps({ ...nothing(), controls: CONTROLS })} />);
         const header = within(screen.getByTestId('agent-world-header'));
         expect(header.getAllByRole('button', { name: 'Share' })).toHaveLength(1);
-        // On a phone the same parts stand behind one named button.
-        expect(header.getByRole('button', { name: copy.headerMore }).getAttribute('aria-expanded')).toBe('false');
     });
 
     it('regression: an edit that was not saved is told over the World, and its button tries again', () => {

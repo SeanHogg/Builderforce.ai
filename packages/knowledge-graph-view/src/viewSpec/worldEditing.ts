@@ -137,6 +137,8 @@ export interface WorldEditing {
     resize(id: string, size: { width: number; depth: number; x?: number; z?: number }): void;
     /** Opens an object that is put away (`WorldObjectPlacement.collapsed`): what its resize grip does first. */
     expand?(id: string): void;
+    /** False ⇒ nothing can be connected now, so no object has a connect grip. Absent ⇒ it can. */
+    connectable?: boolean;
     canConnect(from: string, to: string): boolean;
     connect(from: string, to: string, outlet?: string): void;
     /** What the object bar offers on this object; an absent action has no chip. */

@@ -5,7 +5,7 @@
  */
 
 /** Where each side of the island ends, from the HQ. */
-const WEST = -112, EAST = 112, NORTH = -108, SOUTH = 61;
+const WEST = -112, EAST = 112, NORTH = -158, SOUTH = 61;
 /** How far a curved corner reaches along the two sides it joins. */
 const CORNER = 30;
 /** The south shore turns away from here on, east of the beach. */

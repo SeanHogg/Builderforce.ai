@@ -13,16 +13,16 @@ const noteKey = (runId: number) => `builderforce:session-agent-run:${runId}`;
 /** Where Web Locks are missing, only this tab can be asked. */
 const hostedInTab = new Set<number>();
 
-/** Note that this tab works on `runId`. Returns the release. */
-export function markHosted(runId: number, locks: LeaseLockManager | undefined = defaultLeaseLockManager() ?? undefined): () => void {
+/** Note that this tab works on `runId`. Returns the release; `keepNote`: the run's end was never stored, so it is still open and left behind. */
+export function markHosted(runId: number, locks: LeaseLockManager | undefined = defaultLeaseLockManager() ?? undefined): (keepNote?: boolean) => void {
   hostedInTab.add(runId);
   writeLocalReported(noteKey(runId), '1');
   let release!: () => void;
   const held = new Promise<void>((resolve) => { release = resolve; });
   void locks?.request(noteKey(runId), { ifAvailable: true }, () => held).catch(recordedFailure('Marking a hosted agent run', undefined));
-  return () => {
+  return (keepNote = false) => {
     hostedInTab.delete(runId);
-    removeLocal(noteKey(runId));
+    if (!keepNote) removeLocal(noteKey(runId));
     release();
   };
 }

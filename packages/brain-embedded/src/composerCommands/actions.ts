@@ -41,6 +41,11 @@ export interface CommandActionDeps {
   showFailure: (reply: ComposerReply) => void;
   /** The command line a sentence stands for (`spokenCommandLine`), or undefined when it is a message. Absent ⇒ none is. */
   spoken?: (line: string) => string | undefined;
+  /**
+   * Keeps a line whose meaning is not known yet (`heldCommand`) in the box and answers true: nothing is run or sent now. The
+   * surface submits it again, or queues it with `queueAfter`, once it is known. Called on every submit. Absent ⇒ none is kept.
+   */
+  hold?: (line: string, queueAfter?: () => void) => boolean;
 }
 
 const errorReply = (message: string): ComposerReply => ({ kind: 'text', tone: 'error', lines: [message] });
@@ -80,6 +85,7 @@ export function composerCommandActions(deps: CommandActionDeps) {
   };
 
   const submitLine = (): void => {
+    if (deps.hold?.(draft.get().trim())) return;
     const text = line();
     if (!mayBeComposerCommand(text)) {
       submit();
@@ -113,6 +119,7 @@ export function composerCommandActions(deps: CommandActionDeps) {
 
   /** Alt+Enter's "queue for after the run": a command is answered now (it starts no run), anything else is queued. */
   const queueOr = (queueAfter: () => void) => (): void => {
+    if (deps.hold?.(draft.get().trim(), queueAfter)) return;
     if (mayBeComposerCommand(line())) submitLine();
     else queueAfter();
   };

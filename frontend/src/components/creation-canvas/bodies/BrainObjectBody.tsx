@@ -54,7 +54,7 @@ export function BrainObjectBody({ id: nodeId, data }: CreationBodyProps) {
   return <BrainAnchorBody
     data={data}
     // Replies that landed while this conversation was not on screen. The
-    // launcher pill wears the same number from the same count — published on the
+    // header's Brain button wears the same number from the same count — published on the
     // surface context (`useBrainUnreadReplies`) rather than counted twice, because two
     // answers to "did anything arrive" drift the first time either changes.
     unread={surface?.unreadReplies ?? 0}
@@ -151,7 +151,7 @@ function BrainAnchorBody({ data, runKey, unread = 0, onOpen, refusal = null }: {
     <CanvasRunActivity runKey={runKey} running={run.running} startedAt={run.startedAt} variant="inline" />
     {/* The way in NAMES what is waiting when something is. "Open Brain chat" beside a
         badge would be the control naming itself twice, so the count replaces the word —
-        exactly as the docked launcher pill does it, from the same string. */}
+        the header's Brain button says it with the same string. */}
     {onOpen && <div className={`${bodiesStyles.nodeActionBar} nodrag nowheel`}><button type="button" data-unread={unread > 0 ? 'true' : 'false'} onClick={(event) => { event.stopPropagation(); onOpen(); }}>{unread > 0 ? tCanvas('brainLauncher.unread', { count: unread }) : t('openBrainChat')}</button></div>}
   </div>;
 }

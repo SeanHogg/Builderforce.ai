@@ -18,6 +18,7 @@ vi.mock('@/lib/auth', () => ({
 // The verbs are reached through their one door, which hands the module its ports.
 const studio = await import('@/lib/pendingWork');
 const { readBoard } = await import('./boardReplica');
+const { syncedBoardPayload } = await import('./boardRecords');
 
 const open: Array<{ close(): void }> = [];
 
@@ -112,6 +113,16 @@ describe('the device\'s board lists', () => {
     ]);
     expect(await studio.listLocalCreationSessions()).toMatchObject([{ sessionId: id, title: 'Retained', folder: 'Plans' }]);
     expect((await readBoard(store, id))?.header.payload).toMatchObject({ role: 'viewer' });
+  });
+
+  it('regression: the area a draft was given is kept with it and never sent', async () => {
+    const store = boot(), worldArea = { x: 60, y: 0, w: 14, h: 10, hue: 20 };
+    const id = studio.createLocalCreationSession('draft');
+    await studio.updateLocalCreationSession(id, { worldArea });
+    expect(await studio.listPendingDrafts()).toMatchObject([{ sessionId: id, worldArea }]);
+    const { payload } = (await readBoard(store, id))!.header;
+    expect(payload).toMatchObject({ worldArea });
+    expect(syncedBoardPayload(payload)).not.toHaveProperty('worldArea');
   });
 
   it('renames and files a board through its header, and removes it with its checkpoints', async () => {

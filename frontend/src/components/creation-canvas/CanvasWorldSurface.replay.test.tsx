@@ -10,6 +10,7 @@ const read = vi.hoisted(() => vi.fn());
 
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams('') }));
 vi.mock('@/lib/worldReplayApi', () => ({ worldReplayApi: { read } }));
+vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
 vi.mock('@builderforce/knowledge-graph-view', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@builderforce/knowledge-graph-view')>()),
   KnowledgeGraphView: () => <canvas data-testid="world-graph" />,

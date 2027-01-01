@@ -67,6 +67,22 @@ describe('canvas message namespaces', () => {
     }
   }, CLOSURE_WALK_TIMEOUT_MS);
 
+  it('regression: the words of the World\'s header are shipped, and translated in every locale', () => {
+    const { entry, frontendSrc } = canvasPaths(WEBVIEW_DIR);
+    // The location and its details (`useAgentWorldCopy`), then what stands in the details (`SessionDetails`, drawn by the board).
+    expect(collectCanvasNamespaces(path.join(frontendSrc, 'lib/knowledge/useAgentWorldCopy.ts'), frontendSrc)).toContain('agentWorldShell');
+    expect(collectCanvasNamespaces(entry, frontendSrc)).toEqual(expect.arrayContaining(['sessions', 'creationCanvas']));
+    const wordsOf = (locale: string) => {
+      const { agentWorldShell, sessions } = JSON.parse(fs.readFileSync(path.join(frontendSrc, `i18n/messages/${locale}.json`), 'utf8')) as Record<string, Record<string, string>>;
+      return [agentWorldShell!.sessionDetails, agentWorldShell!.location, agentWorldShell!.worldCrumbTitle, agentWorldShell!.needsYouCount, agentWorldShell!.tabNeedsYou, agentWorldShell!.search, sessions!.renameAria];
+    };
+    const english = wordsOf('en');
+    for (const locale of LOCALES.filter((one) => one !== 'en')) wordsOf(locale).forEach((word, at) => {
+      expect(word, `${locale}: ${english[at]}`).toBeTruthy();
+      expect(word, locale).not.toBe(english[at]);
+    });
+  }, CLOSURE_WALK_TIMEOUT_MS);
+
   it('ships every derived namespace in every locale catalog', () => {
     const { entry, frontendSrc } = canvasPaths(WEBVIEW_DIR);
     const namespaces = collectCanvasNamespaces(entry, frontendSrc);

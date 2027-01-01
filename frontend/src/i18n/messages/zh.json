@@ -1145,7 +1145,6 @@
     "menu": "菜单",
     "expandSidebar": "打开完整菜单",
     "collapseSidebar": "收起菜单",
-    "closeMenu": "关闭菜单",
     "help": {
       "open": "帮助、反馈与新功能",
       "docs": "指南与文档",
@@ -1174,8 +1173,6 @@
       "leaveConfirm": "仍然离开"
     },
     "bottom": {
-      "product": "产品",
-      "pricing": "价格",
       "signIn": "登录"
     },
     "group": {
@@ -15703,7 +15700,6 @@
     "exitPreview": "退出角色预览",
     "previewSelectTitle": "以角色身份预览（仅前端）",
     "previewPlaceholder": "预览角色…",
-    "brandAlt": "Builderforce",
     "brandName": "Builderforce.ai",
     "betaBadge": "BETA"
   },
@@ -15721,6 +15717,7 @@
     "themeDark": "深色",
     "themeLight": "浅色",
     "themeSystem": "跟随系统",
+    "signedOut": "未登录",
     "signOut": "退出登录"
   },
   "managerStatus": {
@@ -24189,12 +24186,46 @@
     "loadFailed": "无法加载此会话的智能体，正在重试。",
     "draftSession": "此会话是保存在本设备上的草稿。将它保存到你的工作区后，智能体就能在其中工作。",
     "appTeam": "应用自带的智能体：启动、审核与事件",
+    "assign": {
+      "inSession": "在“{session}”中",
+      "toSession": "分配到“{session}”",
+      "done": "{name} 已分配到“{session}”。",
+      "already": "{name} 在“{session}”中已有任务。",
+      "failed": "{name} 未能分配：{reason}",
+      "unknown": "这里没有名为 {name} 的智能体。",
+      "which": "有多个智能体名为 {name}，未分配任何一个。请选择：",
+      "loading": "你的智能体仍在加载。加载完成后会立即答复“Assign”指令。",
+      "notLoaded": "无法加载你的智能体。请重新加载页面后再试。"
+    },
+    "create": {
+      "title": "新建智能体",
+      "name": "名称",
+      "namePlaceholder": "例如：定价分析师",
+      "does": "它做什么",
+      "area": "领域",
+      "submit": "创建并分配",
+      "creating": "正在创建…",
+      "cancel": "取消",
+      "failed": "未能创建智能体：{reason}",
+      "kept": "{name} 已在你的工作区中，但在这里还没有任务。"
+    },
     "picker": {
       "title": "智能体",
       "intro": "选择一个智能体，说明它在此会话中做什么，运行它并检查它的工作。",
       "search": "查找智能体",
-      "leads": "建议的负责人",
-      "others": "其他智能体",
+      "section": {
+        "idea": "创意",
+        "make": "制作",
+        "run": "运行",
+        "measure": "衡量",
+        "reach": "推广"
+      },
+      "group": {
+        "leads": "负责人，每个领域一位",
+        "own": "你的智能体",
+        "specialists": "专家"
+      },
+      "noArea": "尚无领域",
       "assigned": "在此有任务",
       "free": "在此暂无任务",
       "none": "没有匹配的智能体。",
@@ -24226,7 +24257,34 @@
         "validate": "验证"
       },
       "viewOnly": "你可以查看此智能体。更改或运行它需要此会话的编辑权限。",
-      "stale": "无法加载最新状态，正在重试。"
+      "cannotRun": "你可以更改 {name} 在这里的工作。运行 {name} 需要此会话的运行权限。",
+      "cancelStart": "取消",
+      "stale": "无法加载最新状态，正在重试。",
+      "status": {
+        "starting": "正在启动",
+        "notStarted": "未启动",
+        "waiting": "等待你的回答",
+        "unsaved": "结果未保存",
+        "running": "正在智能体运行环境中运行",
+        "unresponsive": "没有响应",
+        "checking": "正在检查结果",
+        "validated": "已验证",
+        "rejected": "未通过检查",
+        "unvalidated": "已完成，未验证",
+        "failed": "运行失败",
+        "cancelled": "运行已停止"
+      }
+    },
+    "changes": {
+      "some": "更改了 {count} 个对象：{objects}",
+      "waiting": "{count} 项更改等待你处理",
+      "none": "没有更改画板上的任何内容。"
+    },
+    "draft": {
+      "save": "保存此会话并继续",
+      "saving": "正在保存会话…",
+      "gateTitle": "创建免费账户，让智能体开始工作",
+      "gateBody": "智能体在已保存的会话中工作。创建免费账户后，此会话及其全部内容会保存到你的工作区。"
     },
     "next": {
       "describe": "描述 {name} 在此做什么",
@@ -24243,6 +24301,10 @@
       "seeResult": "查看 {name} 做了什么",
       "checking": "正在检查结果…",
       "check": "检查结果",
+      "cannotRun": "{name} 无法在此应用中运行",
+      "answer": "回答 {name} 的请求",
+      "saveResult": "重试保存结果",
+      "savingResult": "正在保存结果…",
       "addCriteria": "说明怎样才算完成，以便检查"
     },
     "describe": {
@@ -24267,16 +24329,13 @@
       "default": "会话中的所有内容",
       "level": {
         "none": "不可见",
-        "read": "只读",
-        "edit": "读取和编辑",
-        "ask": "每次更改前先问我"
+        "read": "读取",
+        "edit": "更改",
+        "ask": "更改前先询问你"
       },
       "gone": "已不在会话中的对象",
       "objectLevel": "对 {object} 的权限",
-      "removeObject": "移除 {object} 的单独规则",
-      "remove": "移除",
-      "choose": "选择一个设置单独规则的对象",
-      "add": "添加",
+      "ask": "更改任何内容前先问我",
       "askFirst": "{count, plural, =0 {以下操作前总是先问我…} other {以下操作前总是先问我…（已选 # 项）}}",
       "tool": {
         "board_read": "读取会话",
@@ -24316,6 +24375,7 @@
       "app": {
         "none": "智能体在会话的应用中工作，而此会话还没有应用。请先创建一个。",
         "stopped": "{name} 在会话的应用中工作，但应用尚未运行。运行 {name} 会先启动应用。",
+        "noPreview": "{name} 在运行中的应用里工作。当前应用是语音或模型，不会作为应用运行。请在此会话中打开或创建一个网站或移动应用，再在其中运行 {name}。",
         "running": "应用正在运行，{name} 将在其中工作。"
       },
       "phase": {
@@ -24331,6 +24391,8 @@
         "not_yours": "你不能在此会话中运行 {name}。",
         "app_failed": "{name} 未启动：应用启动失败。请打开应用查看原因。",
         "timed_out": "{name} 未启动：应用启动时间过长。请打开应用查看原因。",
+        "no_preview": "{name} 未启动：此应用是语音或模型，不会作为应用运行。",
+        "nothing_to_run": "{name} 未启动：应用中还没有可运行的内容。请先在其中构建一些内容。",
         "other": "未启动：{reason}"
       },
       "schedule": "按计划运行",
@@ -24369,6 +24431,8 @@
     "validate": {
       "nothing": "{name} 还没有在此运行过，因此没有可检查的内容。",
       "stillOpen": "{name} 尚未完成。完成后会检查结果。",
+      "unsaved": "{name} 已完成，但结果未能保存。请保持此窗口打开并重试。",
+      "changedSince": "{name} 在此次检查后又更改了画板。请重新检查结果。",
       "ended": {
         "succeeded": "{name} 已完成。",
         "failed": "{name} 失败了。",
@@ -24378,6 +24442,7 @@
       "totals": "{passed} 条通过，{failed} 条未通过，{unchecked} 条未检查。",
       "error": {
         "runtime_stopped": "{name} 所在的应用被停止了。",
+        "report_refused": "{name} 已被停止：无法继续记录它的工作。请重新登录，并确认你仍可在这里运行智能体。",
         "step_limit": "{name} 已用完一次运行允许的所有步骤。"
       },
       "noCriteria": "没有可用来检查的标准。请添加“完成标准”后再次运行。",
@@ -24405,6 +24470,7 @@
     },
     "ask": {
       "change": "{action}：{objects}",
+      "declined": "已拒绝 {name}；它可以再次询问。",
       "failed": "你的回答未被记录：{reason}"
     }
   },
@@ -26550,9 +26616,6 @@
       "removeStep": "删除步骤"
     },
     "canvasOutline": "无障碍画布大纲",
-    "canvasGestureToggle": "拖动以框选",
-    "canvasGesturePanActive": "拖动可平移画布 — 点击改为拖动框选",
-    "canvasGestureSelectActive": "拖动可框选对象 — 点击改为平移",
     "closeCanvasOutline": "关闭画布大纲",
     "canvasOutlineEmpty": "此画布尚无对象。",
     "focusObject": "聚焦 {title}",
@@ -26575,7 +26638,6 @@
       "veil": "关闭 Brain 面板并返回画布",
       "grabber": "关闭 Brain 面板"
     },
-    "openBrainDock": "显示 Brain 聊天",
     "openBrainDockBusy": "Brain 正在处理 — 显示 Brain 聊天",
     "closeBrain": "关闭 Brain 聊天",
     "dockBrainLeft": "将 Brain 停靠到左侧",
@@ -31349,10 +31411,17 @@
       "add": "添加对象",
       "select": "选择多个",
       "draw": "绘图",
-      "fit": "查看全部",
       "map": "俯视地图",
       "tools": "问题和时间线",
-      "toolsMenu": "工具"
+      "toolsMenu": "工具",
+      "connectHint": "选择两个对象即可将它们连接",
+      "connectPair": "将{from}连接到{to}",
+      "connected": "{from}已连接到{to}",
+      "clear": "清除选择",
+      "running": "仍在进行",
+      "groupWorld": "世界",
+      "groupSession": "会话",
+      "groupWorkspace": "工作区"
     },
     "outlineAct": {
       "add": "添加对象",
@@ -32719,6 +32788,7 @@
     "studioHeader": {
       "savedInBrowser": "已保存在<b>此浏览器</b>中",
       "projectSwitcher": "切换应用（当前：{title}）",
+      "peopleAttention": "{people} · 工作区状态待查看",
       "yourApps": "你的应用",
       "newApp": "新建应用",
       "noApps": "还没有其他应用。",
@@ -45080,6 +45150,7 @@
   "composerCommands": {
     "describe": {
       "help": "列出所有命令，或完整显示某一条命令。",
+      "assign": "在此会话中给智能体分配任务。也可以直接输入 Assign 加它的名称。",
       "starterKit": "把一个入门应用（前端、后端和附加组件）及其清单 {manifest} 写入此工作区。",
       "manifest": "检测此应用，并在向你展示差异后写入其清单 {manifest}。/manifest move 会把根目录下的 builderforce.json 移到那里。",
       "scan": "使用 Visualizer 和已配置的 ESLint 规则扫描此文件夹。",
@@ -45397,7 +45468,6 @@
     "brainTitle": "显示或隐藏 Brain 聊天",
     "chatPanel": "聊天",
     "chatPanelTitle": "显示聊天",
-    "headerMore": "保存、成员和共享",
     "location": "你所在的位置",
     "worldCrumb": "世界",
     "worldCrumbTitle": "显示整个世界",
@@ -45672,7 +45742,6 @@
     "offerSessionAgents": "会话的智能体",
     "offerTowns": "城镇",
     "townsHeading": "城镇",
-    "townBack": "返回{name}",
     "offerControls": "撤销、共享和会话菜单",
     "offerSessions": "地面上的会话",
     "absentOnWeb": "打开 builderforce.ai 即可使用。",

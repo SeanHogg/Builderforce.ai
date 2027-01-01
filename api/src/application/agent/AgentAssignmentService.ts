@@ -25,6 +25,7 @@ import { agentAssignments, artifactAssignments, cronJobs } from '../../infrastru
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { ambientEnv, bumpVersion, versionToken } from '../../infrastructure/cache/versionToken';
+import { StatusError } from '../../domain/shared/errors';
 import { AssignmentScope as ArtifactScope } from '../../domain/shared/types';
 import type { Env } from '../../env';
 import { publishProjectStaffingChanged } from '../swimlane/boardChangePublisher';
@@ -40,6 +41,10 @@ import {
 } from './agentAssignmentModel';
 
 export type { AgentAssignment, AssignInput, AssignmentScope, ExecutionScope } from './agentAssignmentModel';
+
+/** The answer to `onExisting: 'refuse'`: the agent holds an assignment here already, and nothing was written. */
+export const alreadyAssigned = () =>
+  new StatusError('This agent is already assigned here. Nothing changed.', 409, { fields: { code: 'already_assigned' } });
 
 /** Bump the tenant's assignment token — deduped within a request (KV allows one write
  *  per key per second; the first bump already orphaned every cached variant). */
@@ -182,6 +187,7 @@ export class AgentAssignmentService {
 
     const [existing] = await this.db.select().from(agentAssignments).where(match).limit(1);
     if (existing && input.onExisting === 'keep') return toAssignment(existing);
+    if (existing && input.onExisting === 'refuse') throw alreadyAssigned();
 
     const now = new Date();
     let row: typeof agentAssignments.$inferSelect | undefined;
@@ -219,7 +225,10 @@ export class AgentAssignmentService {
       // A session save that lost the insert race still has to land: what the agent may do is never silently the other save's.
       if (!row && input.session) return this.assign(tenantId, input);
       // Lost an insert race — the other request's row is the assignment.
-      if (!row) [row] = await this.db.select().from(agentAssignments).where(match).limit(1);
+      if (!row) {
+        [row] = await this.db.select().from(agentAssignments).where(match).limit(1);
+        if (row && input.onExisting === 'refuse') throw alreadyAssigned();
+      }
     }
     if (!row) throw new Error(`agent assignment upsert returned no row (${input.scope}:${scopeId ?? '_'})`);
     await this.bump(tenantId);

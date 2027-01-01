@@ -31,6 +31,7 @@ export function worldFreeConsent(projectId: number | null): boolean {
 
 export function saveWorldAutoPreference(projectId: number, scope: string, choice: WorldAutoPreference): boolean {
   if (scope !== worldConsentScope(projectId) || readStoredInferenceMode() !== 'hybrid') return false;
+  if (choice === 'free' && !webInferencePolicyFor(true).snapshot.gatewayInference) return false;
   if (!writeLocal(scope, choice)) return false;
   for (const notify of changes) notify();
   return true;

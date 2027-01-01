@@ -11,6 +11,9 @@ vi.mock('@/components/ConfirmProvider', () => ({ useConfirm: () => confirm }));
 vi.mock('@/components/creation-canvas/canvasBoardSlices', () => ({
   useCanvasDrawingSlice: () => ({ drawing: { tool: 'pen', color: '#ff0000', width: 3 }, setDrawing }),
 }));
+const session = vi.hoisted(() => ({ canEdit: true, undo: vi.fn(), redo: vi.fn() }));
+vi.mock('@/components/creation-canvas/chrome/canvasSessionContext', () => ({ useCanvasSessionFacts: () => ({ canEdit: session.canEdit }) }));
+vi.mock('@/components/creation-canvas/chrome/useCanvasSessionActionHandlers', () => ({ useCanvasHandlers: () => ({ undo: { run: session.undo }, redo: { run: session.redo } }) }));
 vi.mock('./DrawingSurface', () => ({ DrawingSurface: () => null }));
 
 import { CanvasDrawingToolbar } from '@/components/creation-canvas/stage/CanvasDrawingToolbar';
@@ -51,6 +54,19 @@ it('regression: the canvas puts the pen down with an icon', () => {
   expectItem('Stop drawing', false);
   fireEvent.click(button('Stop drawing'));
   expect(setDrawing.mock.calls).toEqual([[null]]);
+});
+
+it('regression: with the pen in hand the World\'s bar is away, so undo and redo are in the tray, for who may edit', () => {
+  const { unmount } = render(<CanvasDrawingToolbar />);
+  fireEvent.click(button('Undo canvas change'));
+  fireEvent.click(button('Redo canvas change'));
+  expect(session.undo).toHaveBeenCalledTimes(1);
+  expect(session.redo).toHaveBeenCalledTimes(1);
+  unmount();
+  session.canEdit = false;
+  render(<CanvasDrawingToolbar />);
+  expect(screen.queryByRole('button', { name: 'Undo canvas change' })).toBeNull();
+  expect(button('Stop drawing')).toBeInTheDocument();
 });
 
 it('regression: clearing a drawing in a document is an icon, and it still asks first', async () => {

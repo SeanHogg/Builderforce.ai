@@ -6,6 +6,7 @@ import type { AgentWorldSurfaceProps } from '@builderforce/knowledge-graph-view'
 import { BoardOnScreenProvider } from '@/lib/canvas/BoardOnScreenContext';
 
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
+vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
 vi.mock('@/lib/knowledge/useAgentWorldCopy', () => ({ useAgentWorldCopy: () => ({}) }));
 vi.mock('@builderforce/knowledge-graph-view', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@builderforce/knowledge-graph-view')>()),

@@ -53,7 +53,7 @@ export interface ActiveCanvasValue {
    * board and gets the real stage; see {@link shellHostsCanvasStage}.
    */
   stageHosted: boolean;
-  /** A Brain turn is in flight on the board on stage (what `publishBusy` reported); false with none on stage. */
+  /** A Brain turn or an agent's run is in flight on the board on stage (what `publishBusy` reported); false with none on stage. */
   busy: boolean;
   /** Canonical project ids referenced by the board, published by the canvas. */
   projectIds: number[];
@@ -74,7 +74,7 @@ export interface ActiveCanvasValue {
    * All sessions and opens again from there. Closing the board on stage leaves no board on it.
    */
   closeBoard: (board: RetainedBoard) => void;
-  /** A board says whether a Brain turn is in flight on it — such a board is never released. */
+  /** A board says whether a Brain turn or an agent's run is in flight on it — such a board is never released. */
   publishBusy: (sessionId: string, busy: boolean) => void;
   publishProjectIds: (sessionId: string, ids: number[]) => void;
   publishAssessmentMode: (sessionId: string, mode: AssessmentMode) => void;

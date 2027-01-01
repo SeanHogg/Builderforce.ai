@@ -39,19 +39,28 @@ describe('regression: "cannot see" set on one object', () => {
   });
 
   it.each([
-    ['canvas.objects.read', { objectId: SECRET }],
     ['canvas.objects.update', { objectId: SECRET, fields: { status: 'Done' } }],
     ['canvas.objects.delete', { objectId: SECRET }],
-    ['canvas.objects.delete', { objectId: BUDGET }],
     ['canvas.objects.connect', { sourceId: LAUNCH, targetId: SECRET }],
     ['canvas.objects.disconnect', { connectionId: EDGE }],
-  ] as const)('%s %j is refused, though everything else may be edited', (tool, args) => {
+  ] as const)('%s %j finds no such object, though everything else may be edited', (tool, args) => {
     const out = call(tool, args);
-    expect(out.kind).toBe('denied');
+    expect(out).toMatchObject({ kind: 'unchanged', result: { ok: false, code: 'not_found' } });
     expect(JSON.stringify(out)).not.toContain('Secret plan');
   });
 
-  it('leaves the rest of the board to the agent', () => {
+  it('a read by its id finds nothing, and removing what it is connected to is refused', () => {
+    const read = call('canvas.objects.read', { objectId: SECRET });
+    expect(read).toMatchObject({ kind: 'unchanged', result: { found: false } });
+    const removal = call('canvas.objects.delete', { objectId: BUDGET });
+    expect(removal).toEqual({ kind: 'denied', reason: expect.stringMatching(/^This assignment does not allow this change\. [^0-9]*$/) });
+    expect(JSON.stringify([read, removal])).not.toContain('Secret plan');
+  });
+
+  it('leaves the rest of the board to the agent, which may also arrange it', () => {
+    const arranged = call('canvas.objects.arrange', {});
+    expect(arranged).toMatchObject({ kind: 'applied', changedIds: [BUDGET, LAUNCH] });
+    expect(arranged.kind === 'applied' && arranged.graph).toMatchObject({ objects: [board().objects[0], { id: BUDGET }, { id: LAUNCH }], connections: board().connections });
     expect(call('canvas.objects.update', { objectId: LAUNCH, fields: { status: 'Done' } })).toMatchObject({ kind: 'applied', changedIds: [LAUNCH] });
   });
 

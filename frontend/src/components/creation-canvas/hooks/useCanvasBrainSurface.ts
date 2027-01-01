@@ -9,7 +9,9 @@ import { contextUsageOf, useRunSnapshot } from '@seanhogg/builderforce-brain-emb
 import { useTranscriptReplies } from '@/lib/brain/useTranscriptReplies';
 import { boardAgentOccupants, boardAgents } from '@/lib/canvas/boardAgents';
 import { roomSpeech } from '@/lib/canvas/roomSpeech';
-import { useCanvasBoardBridgeFor } from '../canvasBoardBridge';
+import type { WorldAgentsRequest } from '@builderforce/knowledge-graph-view';
+import { useCanvasBoardBridgeFor, type OpenWorldAgent } from '../canvasBoardBridge';
+import { useLatestRef } from './useLatestRef';
 import type { CanvasSpacePresenceValue } from '../canvasSpacePresence';
 import { peerBrainRuns } from '@/lib/canvas/livePresence';
 import type { GuestSignupPrompt } from '@/components/GuestSignupCta';
@@ -50,12 +52,14 @@ export function useCanvasBrainSurface({ cardActBoard, deleteObjects, openBrainDo
   const { sessionId, persistence, boardPath } = useCanvasSessionFacts();
   const { activeAgentIds, brainRunStartedAt, brainTrace, canvasComposerId, guestLimit, modelRefusal, setModelRefusal, thinking } = useCanvasTurnSlice();
   const { presentMode } = useCanvasLiveSlice();
-  const { setSurface } = useCanvasSurfaceSlice();
-  const [worldAgentsRequest, setWorldAgentsRequest] = useState<{ agentId?: string; nonce: number }>();
-  const openWorldAgent = useCallback((agentId?: string) => {
-    setWorldAgentsRequest((request) => ({ agentId, nonce: (request?.nonce ?? 0) + 1 }));
+  const { surface, setSurface } = useCanvasSurfaceSlice();
+  const inFront = useLatestRef(surface);
+  const [worldAgentsRequest, setWorldAgentsRequest] = useState<WorldAgentsRequest>();
+  const openWorldAgent = useCallback<OpenWorldAgent>((agentId, { onlyFrom, tab } = {}) => {
+    if (onlyFrom && inFront.current !== onlyFrom) return;
+    setWorldAgentsRequest((request) => ({ agentId, tab, nonce: (request?.nonce ?? 0) + 1 }));
     setSurface('room');
-  }, [setSurface]);
+  }, [inFront, setSurface]);
   const { t } = useCanvasI18nSlice();
   const title = useShownBoardName();
   const { brainDock } = useSessionDockSlice();
@@ -181,7 +185,7 @@ export function useCanvasBrainSurface({ cardActBoard, deleteObjects, openBrainDo
     onAccept: () => trackActivity('creation_account_gate_accepted', { sessionId, metadata: { clientSurface: canvasSurface(), action: 'guest_limit' } }),
   }), [boardPath, guestLimit, sessionId]);
   /**
-   * HOW MANY REPLIES LANDED BEHIND A CLOSED BRAIN — the number the launcher pill wears
+   * HOW MANY REPLIES LANDED BEHIND A CLOSED BRAIN — the number the header's Brain button wears
    * and the Brain Object reads off the context below. See `useBrainUnreadReplies` for
    * what "unread" means and why the mark is taken while the surface is open.
    */

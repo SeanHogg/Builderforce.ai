@@ -28,6 +28,8 @@ export interface ComposerCommandContribution {
    * command that has an executor from any registrant ignores it. A registrant with nothing to run may contribute only this.
    */
   unavailable?: Readonly<Record<string, string>>;
+  /** Of those, the ids that cannot run only until their choices have been read: a line for one waits (`heldCommand`). */
+  settling?: readonly string[];
 }
 
 export interface ComposerCommandContributions {
@@ -37,6 +39,8 @@ export interface ComposerCommandContributions {
   agents?: readonly ComposerCommandChoice[];
   /** The registrants' reasons, merged (a later registration of the same id wins). */
   unavailable: Readonly<Record<string, string>>;
+  /** Absent when nothing is still being read. */
+  settling?: readonly string[];
 }
 
 const EMPTY: ComposerCommandContributions = { executors: {}, environments: [], unavailable: {} };
@@ -73,13 +77,16 @@ export function ComposerCommandsProvider({ children }: { children: ReactNode }) 
     const executors: Record<string, ComposerCommandExecutor> = {};
     const environments = new Map<string, ComposerCommandChoice>();
     const unavailable: Record<string, string> = {};
-    const agents = entries.current.findLast(({ contribution }) => contribution.agents)?.contribution.agents;
+    const settling = new Set<string>();
+    let agents: ComposerCommandContribution['agents'];
     for (const { contribution } of entries.current) {
+      if (contribution.agents) agents = contribution.agents;
       Object.assign(executors, contribution.executors);
       Object.assign(unavailable, contribution.unavailable);
+      for (const id of contribution.settling ?? []) settling.add(id);
       for (const choice of contribution.environments ?? []) environments.set(choice.value, choice);
     }
-    return { executors, environments: [...environments.values()], unavailable, ...(agents ? { agents } : {}) };
+    return { executors, environments: [...environments.values()], unavailable, ...(agents ? { agents } : {}), ...(settling.size > 0 ? { settling: [...settling] } : {}) };
     // `version` is the intentional recompute trigger; the ref itself is stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [version]);
@@ -102,7 +109,8 @@ const signatureOf = (contribution: ComposerCommandContribution): string =>
     Object.keys(contribution.executors).sort(),
     (contribution.environments ?? []).map((choice) => [choice.value, choice.label ?? null]),
     Object.entries(contribution.unavailable ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
-    contribution.agents?.map((choice) => [choice.value, choice.label ?? null]) ?? null,
+    contribution.agents?.map((choice) => [choice.value, choice.label ?? null, !!choice.hidden]) ?? null,
+    [...(contribution.settling ?? [])].sort(),
   ]);
 
 /**
@@ -136,6 +144,7 @@ export function useRegisterComposerCommands(contribution: ComposerCommandContrib
       ...(first.environments ? { environments: first.environments } : {}),
       ...(first.agents ? { agents: first.agents } : {}),
       ...(first.unavailable ? { unavailable: first.unavailable } : {}),
+      ...(first.settling ? { settling: first.settling } : {}),
     });
   }, [register, signature]);
 }

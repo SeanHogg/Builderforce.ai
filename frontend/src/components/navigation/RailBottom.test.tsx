@@ -8,16 +8,25 @@ const state = vi.hoisted(() => ({ isAuthenticated: false, pathname: '/dashboard'
 vi.mock('next/navigation', () => ({ usePathname: () => state.pathname }));
 vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: state.isAuthenticated }) }));
 // What the menu holds is drawn in it: the real one draws it once opened.
+vi.mock('@/lib/destinations/useDestinations', () => ({ useNavGroups: () => [] }));
 vi.mock('@/components/account/AccountMenu', () => ({ AccountMenu: ({ extras }: { extras?: ReactNode }) => <div data-testid="account-menu">{extras}</div> }));
 vi.mock('@/components/account/AccountPlaces', () => ({ AccountPlaces: () => null, PlanName: () => null }));
 vi.mock('@/components/legal/LegalStrip', () => ({ LegalStrip: () => <div data-testid="legal-strip" /> }));
 vi.mock('@/components/legal/useLegalDocs', () => ({ useLegalDocs: () => ({ appVersion: null, apiVersion: null, legal: null }) }));
 vi.mock('@/lib/betaPrograms', () => ({ useProductUpdatesUnread: () => 0 }));
+vi.mock('@/lib/CartContext', () => ({ useCart: () => ({ count: 0, openCart: () => {} }) }));
+vi.mock('@/lib/useKeepWorkOffer', () => ({ useKeepWorkOffer: () => ({ keeping: false, labelKey: 'getStarted', href: '/register' }) }));
+vi.mock('@/components/account/AccountAppearance', () => ({ AccountAppearance: () => null }));
 vi.mock('@/components/UsageMeter', () => ({ default: () => <div data-testid="usage-meter" /> }));
 
 const { RailBottom } = await import('./RailBottom');
 
-const signIn = () => screen.queryByRole('link', { name: 'accountMenu.menuLabel' });
+/** The way to sign in, in the guest's account menu; opened first if it is there and closed. */
+const signIn = () => {
+  const account = screen.queryByRole('button', { name: 'accountMenu.menuLabel', expanded: false });
+  if (account) fireEvent.click(account);
+  return screen.queryByRole('link', { name: 'nav.bottom.signIn' });
+};
 
 beforeEach(() => {
   state.isAuthenticated = false;
@@ -25,7 +34,7 @@ beforeEach(() => {
 });
 
 describe('the rail bottom cluster', () => {
-  it('links Help to the docs and folds the drawer on click', () => {
+  it('Help links to the docs, and choosing them closes the open menu', () => {
     const onNavigate = vi.fn();
     render(<RailBottom collapsed={false} onNavigate={onNavigate} />);
     fireEvent.click(screen.getByRole('button', { name: 'nav.help.open' }));

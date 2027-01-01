@@ -31,6 +31,14 @@ describe('hostedRunMark', () => {
     expect(await (await openTab()).wasLeftBehind(7, openTestLocks())).toBe(false);
   });
 
+  it('regression: a run whose end was never stored keeps its note, so it reads as left behind', async () => {
+    const tab = await openTab();
+    tab.markHosted(7, openTestLocks())(true);
+    expect(await tab.wasLeftBehind(7, openTestLocks())).toBe(true);
+    tab.forgetRun(7);
+    expect(await tab.wasLeftBehind(7, openTestLocks())).toBe(false);
+  });
+
   it('a run this browser never worked on is the API\'s to judge', async () => {
     expect(await (await openTab()).wasLeftBehind(99, openTestLocks())).toBe(false);
   });

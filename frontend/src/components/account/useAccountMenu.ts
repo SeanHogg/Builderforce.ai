@@ -20,8 +20,6 @@ import { useAuth } from '@/lib/AuthContext';
 import { useCart } from '@/lib/CartContext';
 import { accountSection } from '@/lib/navPlaces';
 import { useIsWorkspaceAdmin } from '@/lib/rbac';
-import { useTheme } from '@/lib/useTheme';
-import type { ThemePreference } from '@/lib/theme';
 import { useOptionalMessageHub } from '@/components/messages/MessageHubContext';
 import type { IconName } from '@/components/ui/Icon';
 import { useNotificationFeed } from './NotificationFeedContext';
@@ -47,14 +45,6 @@ export interface AccountMenuSection {
   rows: AccountMenuRow[];
 }
 
-/** The Appearance control: Dark / Light / System, one segmented option each. */
-export interface AccountMenuAppearance {
-  label: string;
-  value: ThemePreference;
-  options: Array<{ id: ThemePreference; label: string; icon: IconName }>;
-  onSelect: (preference: ThemePreference) => void;
-}
-
 export interface AccountMenu {
   /** The person the menu belongs to. */
   name: string;
@@ -64,7 +54,6 @@ export interface AccountMenu {
   imageUrl: string | null;
   /** Everything waiting across every row — what the avatar's badge shows. */
   totalCount: number;
-  appearance: AccountMenuAppearance;
   sections: AccountMenuSection[];
 }
 
@@ -76,7 +65,6 @@ export function useAccountMenu(): AccountMenu | null {
   const hub = useOptionalMessageHub();
   const { count: cartCount, openCart } = useCart();
   const isWorkspaceAdmin = useIsWorkspaceAdmin();
-  const { preference, setPreference } = useTheme();
 
   if (!isAuthenticated || !user) return null;
 
@@ -126,16 +114,6 @@ export function useAccountMenu(): AccountMenu | null {
     email: user.email,
     imageUrl: user.avatar ?? null,
     totalCount: alerts + messages + cartCount,
-    appearance: {
-      label: t('theme'),
-      value: preference,
-      options: [
-        { id: 'dark', label: t('themeDark'), icon: 'moon' },
-        { id: 'light', label: t('themeLight'), icon: 'sun' },
-        { id: 'system', label: t('themeSystem'), icon: 'monitor' },
-      ],
-      onSelect: setPreference,
-    },
     sections: [
       { id: 'waiting', rows: waiting },
       { id: 'settings', rows: settings },

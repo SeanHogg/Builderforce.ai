@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   NAV_GROUPS,
   STAGES,
-  bottomNavFor,
   findActiveGroup,
   groupsForStage,
   navGroupsForAccountType
@@ -266,10 +265,6 @@ describe('the public header has no second Home and no signup wall', () => {
     expect(hrefs).not.toContain('/agents');
     expect(hrefs).not.toContain('/models');
     expect(hrefs).not.toContain('/talent');
-  });
-
-  it('leads the signed-out bottom bar with the canvas offer, not a dashboard', () => {
-    expect(bottomNavFor(true, false).map((i) => i.href)[0]).toBe('/create');
   });
 });
 

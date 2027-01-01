@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations'))
   .realCatalogIntlMock((await import('@/i18n/messages/en.json')).default as Record<string, unknown>));
+vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
 
 import {
   CANVAS_NODE_DENSITIES,

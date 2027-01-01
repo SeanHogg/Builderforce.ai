@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { CanvasDockContent } from './CanvasDockContent';
 import { CanvasTalktrackPanel } from '../CanvasTalktrackPanel';
 import { CanvasGamePanel, CanvasPublishPanel, CanvasReleasesPanel } from '../canvasLazyPanels';
@@ -16,10 +17,13 @@ export function CanvasSidePanels() {
   const worldOnStage = useWorldOnStage();
   const { selectedNode } = useCanvasSelection();
   const title = useShownBoardName();
-  const { gameShipFocus, setGameShipFocus, talktrackOpen, setTalktrackOpen, publishFocus, setPublishFocus, releaseFocus, setReleaseFocus } = useCanvasFocusSlice();
+  const { gameShipFocus, setGameShipFocus, talktrackOpen, setTalktrackOpen, setStopTalktrack, publishFocus, setPublishFocus, releaseFocus, setReleaseFocus } = useCanvasFocusSlice();
   const { lockBlocked } = useCanvasSync();
   const intake = useCanvasActionGroup('intake');
   const { gamePanelTarget } = useCanvasActionGroup('publishing');
+  // Stopped from elsewhere, the panel comes out: it says that it is saving, and why when it could not.
+  const onRecording = useCallback((stop: (() => void) | null) => setStopTalktrack(() => stop && (() => { setTalktrackOpen(true); stop(); })),
+    [setStopTalktrack, setTalktrackOpen]);
   return <>
         {!worldOnStage && <CanvasDockContent />}
         {gameShipFocus && gamePanelTarget && <CanvasGamePanel
@@ -38,6 +42,7 @@ export function CanvasSidePanels() {
           disabled={!canEdit || lockBlocked}
           onCapture={intake.addHostCapture}
           onNotice={notify}
+          onRecording={onRecording}
         />
         {publishFocus !== null && sessionId && <CanvasPublishPanel
           open

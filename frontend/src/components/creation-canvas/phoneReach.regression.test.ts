@@ -12,9 +12,9 @@ const TOKENS = read(`${PACKAGES}/design-system/src/tokens.css`);
 const GLOBALS = read('../../app/globals.css');
 const CHROME = read('styles/chrome.module.css');
 const COMPOSER = read('styles/composer.module.css');
-const BRAIN = read('styles/brain.module.css');
-const HEADER = read('styles/studioHeader.module.css');
+const SESSION = read('styles/sessionHeader.module.css');
 const WORLD = `${PACKAGES}/knowledge-graph-view/src`;
+const WORLD_HEADER = read(`${WORLD}/viewSpec/worldHeader.css`);
 const OVERLAYS = read(`${WORLD}/stage/world/worldOverlays.css`);
 const SURFACE = read(`${WORLD}/viewSpec/agentWorldSurface.css`);
 const FINGER = 'var(--bf-touch-min';
@@ -26,9 +26,10 @@ describe('keyboard focus', () => {
     expect(ring?.body).toContain('outline:2px solid var(--bf-accent,Highlight)');
     const shared: Array<[string, string[]]> = [
       [GLOBALS, ['.nav-session__close', '.nav-item', '.nav-mini']],
-      [CHROME, ['.sessionActionButton', '.canvasAppBarButton', '.canvasAppBarTitle', '.canvasAppBarFaces']],
+      [CHROME, ['.sessionActionButton']],
       [COMPOSER, ['.promptChrome button', '.promptResizeHandle', '.composerActionsTrigger']],
-      [BRAIN, ['.brainDockLauncher']],
+      [SESSION, ['.part button', '.project button']],
+      [WORLD_HEADER, ['.aw-header__btn', '.aw-header__crumb']],
       [read(`${WORLD}/roomDesigner/roomDesigner.css`), ['.aw-rd-tile']],
     ];
     for (const [css, controls] of shared) for (const control of controls) {
@@ -57,27 +58,33 @@ describe('a finger\'s size', () => {
 
   it('regression: the header, composer, panel and plate controls are sized by it', () => {
     const sized: Array<[string, string]> = [
-      [CHROME, '.canvasAppBarFaces'], [CHROME, '.canvasAppBar .sessionActionButton'], [HEADER, '.compactSwitcher > .pill'], [COMPOSER, '.promptChrome button'],
-      [read(`${WORLD}/viewSpec/worldHeader.css`), '.aw-header-tools .aw-iconbtn'], [SURFACE, '.aw-drawer__head .aw-close'],
+      [SESSION, '.part button'], [SESSION, '.project button'], [WORLD_HEADER, '.aw-header__btn'], [WORLD_HEADER, '.aw-header__crumb'], [COMPOSER, '.promptChrome button'],
+      [SURFACE, '.aw-drawer__head .aw-close'],
       [SURFACE, '.aw-drawer:not([data-open=true]) .aw-chevron::before'], [OVERLAYS, 'button.aw-place-plate__row::before'], [OVERLAYS, '.aw-plate:not([data-cpt="dot"])::before'],
     ];
     for (const [css, selector] of sized) expect(baseDeclarations(css, selector), selector).toContain(FINGER);
+  });
+
+  it('regression: in a header as narrow as a phone every control is 44px, whatever the pointer', () => {
+    const narrow = '@container aw-header (max-width:700px)';
+    expect(mediaDeclarations(WORLD_HEADER, narrow, '.aw-header__btn')).toMatch(/min-width:44px;height:44px/);
+    expect(mediaDeclarations(SESSION, '@container (max-width:700px)', '.project button')).toContain('min-height:44px');
+    // What the header folds are rows of the project menu, a thumb's too.
+    expect(baseDeclarations(WORLD_HEADER, '.aw-header-fold .aw-header__crumb')).toContain('height:44px');
+    expect(baseDeclarations(SESSION, ':global(.aw-header-fold) .part button')).toContain('min-height:44px');
   });
 
   it('regression: wrapped place names stand as far apart as their targets reach', () => {
     expect(baseDeclarations(OVERLAYS, '.aw-place-plate')).toContain(FINGER);
   });
 
-  it('regression: the prompt\'s grip lies between the Brain pill and the row\'s buttons, and the pill is as high as the row', () => {
+  it('regression: the prompt\'s grip lies between the prompt\'s name and the row\'s buttons', () => {
     const phone = '@media (max-width:767px) and (pointer:coarse)';
     const grip = mediaDeclarations(COMPOSER, phone, '.promptChrome + .composerCard > .promptResizeHandle');
     const px = (name: string) => Number(new RegExp(`(?:^|;)${name}:(-?\\d+)px`).exec(grip)![1]);
     expect(px('height')).toBeGreaterThanOrEqual(40);
-    // The pill ends 176px into the card at most (left 16, 170 wide, the card 10px in); the buttons are 2 × 40, 6 apart, 4 from the end.
+    // The name has the first 176px; the buttons are 2 × 40, 6 apart, 4 from the end.
     expect(px('left')).toBeGreaterThanOrEqual(176);
     expect(px('right')).toBeGreaterThanOrEqual(90);
-    const pill = mediaDeclarations(BRAIN, '@media (max-width:767px)', ":global([data-canvas-shell]:not([data-host='editor'])) .brainDockLauncher[data-prompt='float']");
-    expect(pill).toContain('min-height:var(--bf-touch-min');
-    expect(pill).toContain('margin-bottom:min(0px,calc(28px - var(--bf-touch-min');
   });
 });

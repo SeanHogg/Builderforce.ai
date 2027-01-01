@@ -41,6 +41,13 @@ describe('buildWebComposerRegistry', () => {
     }
   });
 
+  it('regression: /assign is listed where the page names its agents, runs there, and else says why it cannot', () => {
+    const input = { environments: [], text, reasons, choices, agents: [{ value: 'CMO' }] };
+    expect(buildWebComposerRegistry({ registered: {}, environments: [], text, reasons, choices }).get('assign')).toBeUndefined();
+    expect(available(buildWebComposerRegistry({ ...input, registered: { assign: run } }), 'assign')).toEqual({ ok: true });
+    expect(available(buildWebComposerRegistry({ ...input, registered: {}, contributed: { assign: 'A draft' } }), 'assign')).toEqual({ ok: false, reason: 'A draft' });
+  });
+
   it('the built-in /help is always listed and available', () => {
     const registry = buildWebComposerRegistry({ registered: {}, environments: [], text, reasons, choices });
     const help = registry.help();

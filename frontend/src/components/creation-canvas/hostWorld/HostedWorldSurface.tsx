@@ -72,6 +72,7 @@ function Publisher({ ports, now, projectId, sessionId, canRun, workforceKey, age
     controls: nodeOf(controls),
     sessionDetails: session?.details,
     sessionTools: session?.tools,
+    sessionShare: session?.share,
     ...Object.fromEntries(notices.flatMap((notice) => (notice.review ? [[reviewName(notice), notice.review.body] as const] : []))),
   });
   const view = useCarriedView(objectView);
@@ -86,8 +87,8 @@ function Publisher({ ports, now, projectId, sessionId, canRun, workforceKey, age
     [arranging, offer.towns, present, inside, hq, tab, recorded, agents, header, told]);
 
   // The session in the host's World: its name, and what stands behind it drawn from here.
-  const name = session?.name, details = at.sessionDetails, tools = at.sessionTools;
-  const open = useMemo(() => (name === undefined ? undefined : { name, ...(details && { details }), ...(tools && { tools }) }), [name, details, tools]);
+  const name = session?.name, views = session?.views, details = at.sessionDetails, tools = at.sessionTools, share = at.sessionShare;
+  const open = useMemo(() => (name === undefined ? undefined : { name, ...(details && { details }), ...(tools && { tools }), ...(share && { share }), ...(views && { views }) }), [name, details, tools, share, views]);
   // One function each for good, so only what the World shows makes a new publication.
   const latest = useLatestRef({ onPlace, onClosePlace, onAnswer });
   const openPlace = useCallback((id: string) => latest.current.onPlace?.(id), [latest]);

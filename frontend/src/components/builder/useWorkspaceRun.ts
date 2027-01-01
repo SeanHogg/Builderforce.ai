@@ -29,6 +29,7 @@ import type { FileEntry } from '@/lib/types';
 import type { WorkspaceFileStore } from '@/lib/workspace/workspaceFileStore';
 import type { ProjectModality } from '@/lib/modality';
 import { applicationPreviewOf, type ApplicationPreviewPhase } from '@/lib/runTarget/previewService';
+import { servicesPhase } from '@/lib/runTarget/runPhase';
 
 /**
  * Where the preview is in its life:
@@ -47,6 +48,8 @@ export type { RunStep };
 export interface WorkspaceRunArgs {
   /** Where the project's files live — a durable project, or this browser. */
   store: WorkspaceFileStore;
+  /** The card on a board this workspace is, where it is one: a copied card has the same store. */
+  siteId?: string;
   modality: ProjectModality;
   files: FileEntry[];
   setFiles: Dispatch<SetStateAction<FileEntry[]>>;
@@ -64,7 +67,7 @@ export interface WorkspaceRunArgs {
  * say what is happening instead of asking the person to press a button — the
  * run itself is started by `useAutoRun`, not by a Run control.
  */
-export function useWorkspaceRun({ store, modality, files, setFiles, fileContents, setFileContents, log }: WorkspaceRunArgs) {
+export function useWorkspaceRun({ store, siteId, modality, files, setFiles, fileContents, setFileContents, log }: WorkspaceRunArgs) {
   const t = useTranslations('ide');
   const tc = useTranslations('common');
   const tReason = useTranslations('livePreview.reason');
@@ -98,12 +101,9 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
       setManifestPreview(preview?.phase ?? null);
       // The step is the stages' (the run target reports each service's): a state change does not reset it.
       setHasAgents(running && runDeclaresAgents(session));
-      setPhase(!running ? 'idle'
-        : services.length === 0 ? 'live'
-        : services.some(service => service.state === 'failed') ? 'failed'
-        : services.some(service => service.state === 'live') ? 'live' : 'starting');
-    }, { openProgress: fanout.begin }) };
-  }, [store]);
+      setPhase(running ? servicesPhase(services) : 'idle');
+    }, { openProgress: fanout.begin, ...(siteId !== undefined && { siteId }) }) };
+  }, [store, siteId]);
   useRunStageNarration(stages, log, setStep);
   useEffect(() => {
     // A service whose output already streamed to the terminal is not reprinted under its failure.
@@ -122,6 +122,7 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
   // A ref, not the phase: the auto-runner and a manual restart can both ask at
   // once, and a stale closure must not start a second run.
   const runningRef = useRef(false);
+  const startedRuns = useRef(0);
 
   /** An edit reaches whichever runtime is showing the preview. */
   const writePreviewFile = useCallback(
@@ -153,6 +154,7 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
     }
     const hasManifest = files.some(file => file.type === 'file' && MANIFEST_READ_PATHS.includes(file.path));
     runningRef.current = true;
+    const thisRun = ++startedRuns.current;
     setManifestPreview(null);
     setHasAgents(false);
     setPreviewUrl(undefined);
@@ -166,6 +168,7 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
     // handed an error the user has already fixed.
     let live = false;
     let manifestStarted = false;
+    const failed = (error: unknown, command: string) => reportRunError(store.id, log, progress, tReason, error, { command, invalidPackageJson: t('runLog.invalidPackageJsonFix') });
     try {
       setPreviewWorkspace(store.id);
       // Problems was just cleared: a held run's service that is still failed must be reported again.
@@ -244,18 +247,24 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
       log.blank();
 
       progress.stage({ stage: 'starting' });
-      const url = await startDevServer((data) => log.raw(data));
+      let down = false;
+      const url = await startDevServer((data) => log.raw(data), ({ error, taken }) => {
+        down = true;
+        // A server that ended serves nothing. One a newer run replaced says nothing about that run.
+        if (startedRuns.current !== thisRun) return;
+        setPreviewUrl(undefined);
+        setPhase((current) => (current !== 'live' ? current : taken ? 'idle' : 'failed'));
+        if (!taken) failed(error, 'npm run dev');
+      });
       log.blank();
       progress.stage({ stage: 'ready', url });
       log.raw(`\x1b[36m${RUN_LOG_RULE}\x1b[0m\r\n\r\n`);
+      if (down) return;
       setPreviewUrl(url);
       live = true;
     } catch (e) {
       // The step it stopped at and why — or, for a chunk of an earlier deploy, the ONE chunk recovery (`runFailureNarration`).
-      reportRunError(store.id, log, progress, tReason, e, {
-        command: hasManifest ? 'application start' : 'npm run dev',
-        invalidPackageJson: t('runLog.invalidPackageJsonFix'),
-      });
+      failed(e, hasManifest ? 'application start' : 'npm run dev');
     } finally {
       runningRef.current = false;
       // A started manifest run is still starting service by service: its phase (and step) is the session's from here.
@@ -305,10 +314,7 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
         publishResults([{ label: 'package.json', status: 'fail', detail: 'Invalid JSON' }]);
         return;
       }
-      let scripts: Record<string, string> = {};
-      try {
-        scripts = (JSON.parse(mount['package.json'] ?? '{}') as { scripts?: Record<string, string> }).scripts ?? {};
-      } catch { /* validated above */ }
+      const scripts = (JSON.parse(mount['package.json'] || '{}') as { scripts?: Record<string, string> }).scripts ?? {};
 
       const { results, failures } = await runProjectChecks({
         typecheck: hasTypeScript(mount) ? () => typecheckFiles(mount) : null,

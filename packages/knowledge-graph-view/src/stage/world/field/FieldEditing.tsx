@@ -85,6 +85,8 @@ export function FieldEditing({ bus, editing, objects, preview }: { bus: StageBus
             const r = box.getBoundingClientRect();
             return { left: left - r.left, top: top - r.top, right: right - r.left, bottom: bottom - r.top };
         };
+        /** The pen of the stroke under way, as it was put down: the ground under the board may move before the stroke ends. */
+        let pen: WorldEditing['pen'] = null;
         const ports: FieldGesturePorts = {
             gesture: (shift) => {
                 const now = live.current;
@@ -94,7 +96,8 @@ export function FieldEditing({ bus, editing, objects, preview }: { bus: StageBus
             cameraPointers: () => rigOf(bus)?.pointers ?? null,
             groundAt: camera.groundAt,
             onMark: (points) => preview.set({ mark: points }),
-            onMarkEnd: (points) => { preview.clear(); live.current.editing.pen?.stroke(points); },
+            onMarkStart: () => { pen = live.current.editing.pen; },
+            onMarkEnd: (points) => { preview.clear(); pen?.stroke(points); },
             onBox: (client) => { const b = local(client); preview.set({ box: { left: b.left, top: b.top, width: b.right - b.left, height: b.bottom - b.top } }); },
             onBoxEnd: (client, add) => {
                 preview.clear();
@@ -124,7 +127,7 @@ export function FieldEditing({ bus, editing, objects, preview }: { bus: StageBus
         {sign && !walking ? <FieldSign bus={bus} sign={sign} /> : null}
         {people ? <PeopleCursors bus={bus} people={people} /> : null}
         <FieldGrips bus={bus} copy={copy} objects={objects} selected={editing.selected} designing={mode === 'design'}
-            hidden={walking || !!use || !editing.editable} armed={from} preview={preview} ports={grips} />
+            hidden={walking || !!use || !editing.editable} connectable={editing.connectable} armed={from} preview={preview} ports={grips} />
         <SelectingBox preview={preview} />
         {placing ? <FieldNotice key="placing" text={fillTemplate(copy.placeHint, { name: placing.name })}
             onPress={() => { const view = camera.view(); putDown(view.x, view.z); }} onCancel={() => { preview.clear(); placing.cancel(); }} /> : null}

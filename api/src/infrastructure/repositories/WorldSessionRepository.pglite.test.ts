@@ -9,7 +9,7 @@ import { CANVAS_EDIT_ACTION } from '../../domain/approval/canvasEditApproval';
 import { fullSchemaDatabase } from '../../test/pgliteSchema';
 import type { Db } from '../database/connection';
 import { approvals, creationSessions, memberships, objects, runs, segments, tenants, users } from '../database/schema';
-import { createWorldSessionStore } from './WorldSessionRepository';
+import { createWorldSessionStore, WORLD_SESSIONS_MAX } from './WorldSessionRepository';
 
 vi.setConfig({ hookTimeout: 300_000, testTimeout: 60_000 });
 
@@ -157,6 +157,12 @@ describe('what a World lists', () => {
     expect(listed.map(({ id, role }) => [id, role])).toEqual([[first.id, 'owner'], [second.id, 'viewer']]);
     expect(listed[0]).toMatchObject({ title: 'First', worldArea: at(0), preview: { objectCount: 3 }, needsYou: 0, running: false });
     expect(listed[0]!.createdAt).toBeInstanceOf(Date);
+  });
+
+  it('regression: with more sessions than one World lists, the newest are kept, still oldest first', async () => {
+    for (let day = 0; day <= WORLD_SESSIONS_MAX; day += 1) await session(String(day), { day });
+    const listed = await store.sessionsOf(ground, ann, NOW);
+    expect(listed.map(({ title }) => title)).toEqual(Array.from({ length: WORLD_SESSIONS_MAX }, (_, i) => String(i + 1)));
   });
 
   it('ground under sessions the person is not in, as rectangles only', async () => {

@@ -6,7 +6,7 @@
  * What an area is, and when two overlap, is the contract's (`sessionArea.ts`).
  */
 import {
-  boardExtentOf, readSessionArea,
+  boardExtentOf, readBoardExtent, readSessionArea,
   type SessionArea, type SessionAreaRect, type WorldSessionRow, type WorldSessionsResponse,
 } from '@builderforce/creation-canvas-contract';
 import type { Env } from '../../env';
@@ -50,7 +50,7 @@ export type AreaPlacementResult =
 
 /** Storage of the ground. The Drizzle implementation is `infrastructure/repositories/WorldSessionRepository.ts`. */
 export interface WorldSessionStore {
-  /** The person's active sessions, oldest first, each with its waiting requests and whether an agent works in it at `now`. */
+  /** The person's active sessions, oldest first (past the limit the oldest are left out), each with its waiting requests and whether an agent works in it at `now`. */
   sessionsOf(ground: WorldGround, userId: string, now: Date): Promise<StoredWorldSession[]>;
   /** The ground under active sessions the person is not in. */
   takenByOthers(ground: WorldGround, userId: string): Promise<SessionAreaRect[]>;
@@ -69,12 +69,15 @@ const isPoint = (value: unknown): value is { x: number; y: number } => {
   return typeof point === 'object' && point !== null && typeof point.x === 'number' && typeof point.y === 'number';
 };
 
-/** The size of a board as its stored preview tells it (`buildPreview`). */
+/** A card with room round it: what an object is taken to cover in a preview that does not say. */
+const ASSUMED_SIZE = { width: 340, height: 300 };
+
+/** The size of a board as its stored preview tells it (`buildPreview`). One stored before previews had an `extent` has a few corners. */
 function boardSizeOf(preview: unknown): Pick<WorldSessionRow, 'objectCount' | 'extent'> {
-  const { objectCount, objects } = (typeof preview === 'object' && preview !== null ? preview : {}) as { objectCount?: unknown; objects?: unknown };
+  const { objectCount, objects, extent } = (typeof preview === 'object' && preview !== null ? preview : {}) as { objectCount?: unknown; objects?: unknown; extent?: unknown };
   return {
     objectCount: typeof objectCount === 'number' ? objectCount : 0,
-    extent: boardExtentOf(Array.isArray(objects) ? objects.filter(isPoint) : []),
+    extent: readBoardExtent(extent) ?? boardExtentOf(Array.isArray(objects) ? objects.filter(isPoint).map(({ x, y }) => ({ x, y, ...ASSUMED_SIZE })) : []),
   };
 }
 

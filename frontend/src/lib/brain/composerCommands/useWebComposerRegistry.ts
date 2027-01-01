@@ -51,8 +51,10 @@ export function buildWebComposerRegistry(input: {
   contributed?: Readonly<Record<string, string>>;
   /** The agents `/assign` takes, where the page has a session (`ComposerCommandContribution.agents`). */
   agents?: readonly ComposerCommandChoice[] | undefined;
+  /** The commands whose choices are still being read (`ComposerCommandContribution.settling`). */
+  settling?: readonly string[] | undefined;
 }): ComposerCommandRegistry {
-  const { registered, environments, text, reasons, choices, contributed, agents } = input;
+  const { registered, environments, text, reasons, choices, contributed, agents, settling } = input;
   // The kits and extras are the catalogue's own (`starterKitChoices` / `starterKitExtraChoices`): never passed in.
   const commands = buildComposerCommands({
     // The web has no workspace "folder" to open: availability is decided per command by `unavailable` below.
@@ -71,6 +73,7 @@ export function buildWebComposerRegistry(input: {
       ...(contributed?.[ASSIGN_COMMAND_ID] && !registered[ASSIGN_COMMAND_ID] ? { [ASSIGN_COMMAND_ID]: contributed[ASSIGN_COMMAND_ID] } : {}),
     },
     ...(agents ? { agents } : {}),
+    ...(settling ? { settling } : {}),
   });
   return createComposerCommandRegistry(commands, { describe: text.describe });
 }
@@ -79,9 +82,9 @@ export function buildWebComposerRegistry(input: {
 export function useWebComposerRegistry(): ComposerCommandRegistry {
   const text = useWebComposerCommandText();
   const { reasons, choices } = useWebComposerRegistryCopy();
-  const { executors, environments, unavailable, agents } = useComposerCommandContributions();
+  const { executors, environments, unavailable, agents, settling } = useComposerCommandContributions();
   return useMemo(
-    () => buildWebComposerRegistry({ registered: executors, environments, text, reasons, choices, contributed: unavailable, agents }),
-    [executors, environments, unavailable, agents, text, reasons, choices],
+    () => buildWebComposerRegistry({ registered: executors, environments, text, reasons, choices, contributed: unavailable, agents, settling }),
+    [executors, environments, unavailable, agents, settling, text, reasons, choices],
   );
 }

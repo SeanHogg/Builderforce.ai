@@ -23,6 +23,7 @@ vi.mock('@/lib/sessionAgentsApi', () => ({
   sessionAgentRunsApi: { list: asked.runs },
 }));
 vi.mock('@/lib/canvasWidgetApi', () => ({ resolveCanvasWidget: asked.widget }));
+vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
 
 import { useWidgetPlacement } from '@/components/canvas-widgets/useWidgetPlacement';
 import { useSessionAgentWorld } from './useSessionAgentWorld';

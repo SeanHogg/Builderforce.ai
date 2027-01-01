@@ -3,9 +3,16 @@
  */
 import { useTranslations } from 'next-intl';
 import type { IconBarItem } from '@builderforce/design-system/react';
-import { canvasSessionAction, type CanvasSessionActionId } from '@/lib/canvasSessionActions';
+import { canvasSessionAction, type CanvasSessionActionDef, type CanvasSessionActionId } from '@/lib/canvasSessionActions';
 import { ACTION_ICON } from '../CanvasSessionActions';
 import { useCanvasHandlers } from './useCanvasSessionActionHandlers';
+
+/** What an action reports about itself is the registry's: a mode you are in is pressed, a panel it owns is open, a command neither. */
+const REPORTS: Record<CanvasSessionActionDef['state'], (active: boolean) => Pick<IconBarItem, 'pressed' | 'expands' | 'open'>> = {
+  none: () => ({}),
+  pressed: (active) => ({ pressed: active }),
+  expanded: (active) => ({ expands: true, open: active }),
+};
 
 /**
  * Session actions as items of an `IconBar`: the name, the glyph and the tooltip are the registry's (`canvasSessionActions`), and
@@ -25,7 +32,7 @@ export function useSessionActionItems(): (ids: readonly CanvasSessionActionId[])
       title: def.titleKey ? t(def.titleKey as 'share') : undefined,
       icon: ACTION_ICON[id],
       disabled: handler.disabled,
-      pressed: def.state === 'none' ? undefined : handler.active === true,
+      ...REPORTS[def.state](handler.active === true),
       run: handler.run,
     }];
   });

@@ -8,17 +8,16 @@ import { canvasNodeDimensions, canvasPlacementUnlocked } from './creationCanvasL
 import { creationObjectName } from './creationObjectRegistry';
 import type { CreationFlowNode } from './CreationNode';
 import { PendingRemovalNotice } from './PendingRemovalNotice';
-import { cardResizable, leastSizeOf, stepOutletsOf } from './worldBoard/worldObjects';
+import { cardResizable, leastSizeOf } from './worldBoard/worldObjects';
+import { ConnectChoice, type ConnectChoiceProps } from './ConnectChoice';
 import styles from './styles/panels.module.css';
-
-/** A choice's value: the outlet an arm leaves by (none for most objects) and the object it goes to. */
-const choiceOf = (target: string, outlet = '') => JSON.stringify([outlet, target]);
 
 export interface CanvasOutlineActionsProps {
   node: CreationFlowNode;
   /** Every object of the board: what can be connected to, and the frames among them. */
   nodes: readonly CreationFlowNode[];
-  onConnect: (source: string, target: string, outlet: string | null) => void;
+  /** Absent while nothing can be connected. */
+  onConnect?: ConnectChoiceProps['onConnect'];
   onMoveIntoFrame: (id: string, frameId: string) => void;
   /** The size asked for, board px. */
   onResize: (node: CreationFlowNode, size: { width: number; height: number }) => void;
@@ -95,21 +94,11 @@ function OpenActions({ id, title, node, nodes, connections = [], onConnect, onDi
   const nameOf = (one: string) => { const found = nodes.find((each) => each.id === one); return found ? creationObjectName(found.data) : one; };
   const others = nodes.filter((one) => one.id !== node.id);
   const frames = others.filter((one) => one.data.kind === 'frame');
-  const outlets = stepOutletsOf(node);
   const unlocked = canvasPlacementUnlocked(node);
-  const targets = (outlet?: string) => others.map((one) => <option key={one.id} value={choiceOf(one.id, outlet)}>{creationObjectName(one.data)}</option>);
-  const connect = (value: string) => {
-    if (!value) return;
-    const [outlet, target] = JSON.parse(value) as [string, string];
-    onConnect(node.id, target, outlet || null);
-  };
   return <div id={id} className={styles.outlineActionsBody}>
     {onSettings && <button type="button" onClick={() => onSettings(node.id)}>{cardT('openSettings', { title })}</button>}
-    {others.length > 0 && <label>{t('connect')}
-      <select className="input" value="" aria-label={t('connectTo', { title })} onChange={(event) => connect(event.target.value)}>
-        <option value="">{t('choose')}</option>
-        {outlets ? outlets.map((outlet) => <optgroup key={outlet.id} label={outlet.name}>{targets(outlet.id)}</optgroup>) : targets()}
-      </select>
+    {onConnect && others.length > 0 && <label>{t('connect')}
+      <ConnectChoice node={node} targets={others} onConnect={onConnect} />
     </label>}
     {own.length > 0 && <label>{t('disconnect')}
       <select className="input" value="" aria-label={t('disconnectOf', { title })} onChange={(event) => { if (event.target.value) onDisconnect?.(event.target.value); }}>

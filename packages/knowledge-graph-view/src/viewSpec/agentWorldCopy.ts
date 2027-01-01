@@ -125,7 +125,6 @@ export const AGENT_WORLD_COPY_EN: AgentWorldCopy = {
     brainTitle: 'Show or hide the Brain chat',
     chatPanel: 'Chat',
     chatPanelTitle: 'Show the chat',
-    headerMore: 'Saving, people and sharing',
     location: 'Where you are',
     worldCrumb: 'World',
     worldCrumbTitle: 'Show the whole world',
@@ -379,6 +378,5 @@ export const AGENT_WORLD_COPY_EN: AgentWorldCopy = {
     offerSessions: 'your sessions on the ground',
     offerTowns: 'the towns',
     townsHeading: 'Towns',
-    townBack: 'Back to {name}',
     absentOnWeb: 'Open builderforce.ai to use this.',
 };

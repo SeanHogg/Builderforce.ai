@@ -10,7 +10,7 @@ import { useHostWorldPorts } from '../hostWorld/hostWorldContext';
 import styles from '../CreationCanvas.module.css';
 
 /** No box of its own, and no bands to keep clear: there is no prompt, no Brain dock and no header of the canvas's. */
-const IN_HOST_WORLD = { display: 'contents', '--composer-space': '0px', '--canvas-top-chrome-space': '8px', '--brain-dock-left': '0px', '--brain-dock-right': '0px' } as CSSProperties;
+const IN_HOST_WORLD = { display: 'contents', '--composer-space': '0px', '--canvas-top-chrome-space': '0px', '--brain-dock-left': '0px', '--brain-dock-right': '0px' } as CSSProperties;
 
 /**
  * The canvas's outermost box — every floating piece of chrome and the board are its children. It reads everything else itself: the

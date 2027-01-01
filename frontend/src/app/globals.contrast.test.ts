@@ -43,6 +43,15 @@ describe.each(Object.entries(themes))('%s theme text contrast', (_name, tokens) 
     }
   });
 
+  it('regression: what needs the person is counted in red, with its own text at 4.5:1 on it', () => {
+    const badge = css.slice(css.indexOf('.nav-count {'), css.indexOf('}', css.indexOf('.nav-count {')));
+    expect(badge).toContain('background: var(--needs-you)');
+    expect(badge).toContain('color: var(--on-needs-you)');
+    const [red, green, blue] = hex(tokens.get('--needs-you')!);
+    expect(red).toBeGreaterThan(1.5 * Math.max(green, blue));
+    expect(ratio(hex(tokens.get('--on-needs-you')!), [red, green, blue])).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('regression: every demo card accent reaches 4.5:1 on its card and on its own tint', () => {
     const card = hex(tokens.get('--bg-elevated')!);
     expect(demoAccents).toHaveLength(5);

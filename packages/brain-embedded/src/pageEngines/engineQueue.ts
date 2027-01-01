@@ -10,6 +10,8 @@
 import { abortReason } from './types';
 
 export interface EngineQueue {
+  /** Includes waiters, so speculative work never queues behind a turn. */
+  busy(): boolean;
   /** Wait for the queue; resolves with the release (idempotent). Rejects with the abort
    *  reason when `signal` aborts first. */
   acquire(signal?: AbortSignal): Promise<() => void>;
@@ -17,8 +19,11 @@ export interface EngineQueue {
 
 export function createEngineQueue(): EngineQueue {
   let tail: Promise<void> = Promise.resolve();
+  let outstanding = 0;
   return {
+    busy: () => outstanding > 0,
     acquire(signal) {
+      outstanding++;
       let release!: () => void;
       const held = new Promise<void>((resolve) => (release = resolve));
       const previous = tail;
@@ -27,6 +32,7 @@ export function createEngineQueue(): EngineQueue {
       const once = (): void => {
         if (released) return;
         released = true;
+        outstanding--;
         release();
       };
       return new Promise<() => void>((resolve, reject) => {

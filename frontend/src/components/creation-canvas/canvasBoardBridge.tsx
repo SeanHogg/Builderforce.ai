@@ -5,6 +5,7 @@ import type { RoomOccupant } from '@builderforce/stage3d/pure';
 import type { CardActBoardBinding } from './cardActRunner';
 import type { ManifestAgentNode } from '@/lib/canvas/manifestAgents';
 import type { AwaitingServer } from '@/lib/canvas/awaitingServer';
+import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
 
 /**
  * THE BOARD, AS A SURFACE THAT IS NOT THE BOARD READS AND EDITS IT.
@@ -37,6 +38,9 @@ export interface CanvasBoardEdits {
   remove: (objectIds: readonly string[]) => void;
 }
 
+/** Opens an agent in the World's Agents tab. `tab`: the World's list of what waits for an answer instead. `onlyFrom`: does nothing when another surface is in front by then. */
+export type OpenWorldAgent = (agentId?: string, options?: { onlyFrom?: CanvasSurfaceId; tab?: 'needsYou' }) => void;
+
 export interface CanvasBoardBridge {
   sessionId: string;
   title: string;
@@ -55,7 +59,7 @@ export interface CanvasBoardBridge {
    * per board and read by every surface that shows an agent (the room's desks, its figures, the board's cards).
    */
   agentNodes: readonly ManifestAgentNode[];
-  openWorldAgent?: (agentId: string) => void;
+  openWorldAgent?: OpenWorldAgent;
   /** The PERSON looking, or null when the board cannot say who that is. Never an agent. */
   viewer: CanvasBoardViewer | null;
   /** Null when this viewer may not edit the board. */
@@ -82,7 +86,7 @@ export interface CanvasBoardBridgeInput {
   settled: boolean;
   appManifest: string | null;
   agentNodes: readonly ManifestAgentNode[];
-  openWorldAgent?: (agentId: string) => void;
+  openWorldAgent?: OpenWorldAgent;
   /** The card-act binding — its factory and its node writer are the add path. */
   act: CardActBoardBinding;
   /** The board's own edit and delete paths, or null when this viewer cannot edit. */

@@ -22,6 +22,9 @@ export interface HeadlessSessionAgentsDeps {
   onFault(what: string, error: unknown): void;
 }
 
+/** Shorter than a tab's: the container keeps a minute back to finish its runs and have them checked. */
+const SAVE_WITHIN_MS = 10_000;
+
 /** The runtime, up until `workMs` passed. */
 function timedRuntime(id: string, workMs: number): { runtime: SessionRunRuntime; end(): void } {
   const listeners = new Set<() => void>();
@@ -66,6 +69,7 @@ export async function runHeadlessSessionAgents({ sessionId, runtimeId, fetchJson
           complete: (body, signal) => callPlatform(fetchJson, "The model gateway", { method: "POST", path: completionsPath, body, signal }),
           canvas: createCanvasToolHttpClient({ fetchJson, path: brief.canvasTool.path }),
           onStored: () => undefined,
+          saveWithinMs: SAVE_WITHIN_MS,
         });
         return { runId: brief.runId, over };
       },

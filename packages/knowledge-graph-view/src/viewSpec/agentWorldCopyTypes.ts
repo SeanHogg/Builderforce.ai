@@ -130,8 +130,6 @@ export interface AgentWorldCopy extends InteriorCopy, SessionsCopy, WorldObjectC
     /** The same button where the host's own chat answers (VS Code, Synapse). */
     chatPanel: string;
     chatPanelTitle: string;
-    /** A phone's header button for what does not fit its row. */
-    headerMore: string;
     /** The header's crumbs: their name, and the first one. */
     location: string;
     worldCrumb: string;

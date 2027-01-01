@@ -76,17 +76,17 @@ describe('the account menu', () => {
   it('offers only personal settings to a member of the workspace', () => {
     render(<AccountMenu />);
     fireEvent.click(screen.getByRole('button', { name: /account menu/i }));
-    expect(screen.getByRole('menuitem', { name: 'Personal settings' })).toHaveAttribute('href', '/settings');
-    expect(screen.queryByRole('menuitem', { name: 'Workspace settings' })).toBeNull();
-    expect(screen.queryByRole('menuitem', { name: 'Admin' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Personal settings' })).toHaveAttribute('href', '/settings');
+    expect(screen.queryByRole('link', { name: 'Workspace settings' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull();
   });
 
   it('adds workspace settings for the person who administers the account', () => {
     state.workspaceAdmin = true;
     render(<AccountMenu />);
     fireEvent.click(screen.getByRole('button', { name: /account menu/i }));
-    expect(screen.getByRole('menuitem', { name: 'Workspace settings' })).toHaveAttribute('href', '/settings?sub=workspace');
-    expect(screen.queryByRole('menuitem', { name: 'Admin' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Workspace settings' })).toHaveAttribute('href', '/settings?sub=workspace');
+    expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull();
   });
 
   it('adds the platform console only for a superadmin', () => {
@@ -94,15 +94,15 @@ describe('the account menu', () => {
     state.user = { ...state.user!, isSuperadmin: true };
     render(<AccountMenu />);
     fireEvent.click(screen.getByRole('button', { name: /account menu/i }));
-    expect(screen.getByRole('menuitem', { name: 'Admin' })).toHaveAttribute('href', '/admin');
+    expect(screen.getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin');
   });
 
   it('drops the messages row when there is nobody to message', () => {
     state.messagesAvailable = false;
     render(<AccountMenu />);
     fireEvent.click(screen.getByRole('button', { name: /account menu/i }));
-    expect(screen.queryByRole('menuitem', { name: /^Messages/ })).toBeNull();
-    expect(screen.getByRole('menuitem', { name: /^Alerts/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Messages/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Alerts/ })).toBeInTheDocument();
   });
 
   it('regression: Appearance offers Dark, Light and System as one segmented group, replacing the theme toggle row', () => {
@@ -112,8 +112,8 @@ describe('the account menu', () => {
     expect(group).toBeInTheDocument();
     expect(within(group).getAllByRole('button').map((button) => button.textContent)).toEqual(['Dark', 'Light', 'System']);
     expect(screen.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
-    // the old row was a menuitem that flipped the theme in place
-    expect(screen.queryByRole('menuitem', { name: /Appearance/ })).toBeNull();
+    // the old row was a button that flipped the theme in place
+    expect(screen.queryByRole('button', { name: /Appearance/ })).toBeNull();
   });
 
   it('regression: Appearance draws icons, and only the chosen one shows its text', () => {
@@ -141,6 +141,6 @@ describe('the account menu', () => {
     expect(container.querySelector('.account-menu__who')?.textContent).toContain('Ada Lovelace');
     expect(container.querySelector('.account-menu__who')?.textContent).toContain('Acme Co');
     fireEvent.click(screen.getByRole('button', { name: /1 waiting/i }));
-    expect(screen.getByRole('menuitem', { name: 'Personal settings' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Personal settings' })).toBeInTheDocument();
   });
 });

@@ -140,7 +140,8 @@ export function applyEdgeChanges<E extends Edge>(changes: readonly EdgeChange<E>
   });
 }
 
-const sameEnds = (left: Connection | Edge, right: Connection | Edge): boolean =>
+/** Whether two connections join the same two objects by the same way out and in. */
+export const sameEnds = (left: Connection | Edge, right: Connection | Edge): boolean =>
   left.source === right.source
   && left.target === right.target
   && (left.sourceHandle || null) === (right.sourceHandle || null)

@@ -10,6 +10,7 @@ import type { EvaluationRecord } from '@builderforce/model-artifact';
 import { recordClientEval, type RecordClientEvalDeps, type RecordClientEvalInput } from './recordClientEval';
 import { artifactDigest } from './evalFixtures.testUtil';
 import { FakeArtifactRepository, FakeModelEvals, FakeSpanSink, steppingClock } from './modelArtifactFakes.testUtil';
+import { datasetManifestKey } from '../dataset/datasetLayout';
 import { EVAL_FILES, EVAL_RATIO, EVAL_SEED, EVAL_SPLIT_ROWS, EVAL_TRACE, seedEvalArtifact, seedEvalDataset } from './evalFixtures.testUtil';
 
 const BASE_FILES = [{ path: 'base.gguf', sha256: 'bb', bytes: 8 }];
@@ -85,6 +86,28 @@ describe('recordClientEval — the full EvaluationRecord (§4)', () => {
     const result = await recordClientEval(deps, input({ record: posted }));
     expect(result).toMatchObject({ ok: true });
     expect(evals.rows).toHaveLength(1);
+    expect(evals.rows[0]!.record).toEqual(posted);
+  });
+
+  it('regression: the manifest is read through deps.datasets.blobs, the split deps store', async () => {
+    const { deps, evals, input, record } = await harness();
+    const reads: string[] = [];
+    const nested = deps.datasets.blobs;
+    const realGetText = nested.getText.bind(nested);
+    nested.getText = (key: string) => {
+      reads.push(key);
+      return realGetText(key);
+    };
+    // A decoy top-level `blobs`: `RecordClientEvalDeps` has no such field, and the use case must
+    // never read one — `deps.blobs` is undefined at runtime, so the old call crashed here.
+    const decoyDeps = {
+      ...deps,
+      blobs: { getText: () => Promise.reject(new Error('wrong blob store')), exists: () => Promise.resolve(false) },
+    } as RecordClientEvalDeps;
+    const posted = record();
+    const result = await recordClientEval(decoyDeps, input({ record: posted }));
+    expect(result).toMatchObject({ ok: true });
+    expect(reads).toContain(datasetManifestKey('datasets/3/ds-1.jsonl'));
     expect(evals.rows[0]!.record).toEqual(posted);
   });
 

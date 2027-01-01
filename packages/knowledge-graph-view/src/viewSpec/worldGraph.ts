@@ -88,6 +88,10 @@ export interface RigChrome {
     track?(fromTop: number): void;
     /** Fly to a rectangle of the ground, design units. Absent ⇒ the rig can only show the whole world. */
     focus?(ground: GroundRect): void;
+    /** Fly out over the whole of a stretch of ground, leaning and facing north. Absent as `focus` is. */
+    survey?(ground: GroundRect): void;
+    /** Where the camera came to rest on the ground, design units; absent while it moves, and where `focus` is. */
+    rest?: { x: number; z: number; width: number };
     /** The camera is inside a building (the interior model): the rail's − leaves it, as the mockup's `exitBuilding`. */
     interior?: boolean;
     /**

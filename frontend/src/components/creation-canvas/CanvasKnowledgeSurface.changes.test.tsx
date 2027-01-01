@@ -19,6 +19,7 @@ vi.mock('@builderforce/knowledge-browser', async (importOriginal) => ({
 vi.mock('@/lib/knowledge/webKnowledgeClient', () => ({ createWebKnowledgeClient: vi.fn(() => ({ judgeEstimate: vi.fn() })) }));
 vi.mock('@/lib/knowledge/webDirectoryProviders', () => ({ webDirectoryProviders: vi.fn(async () => []) }));
 vi.mock('@/lib/knowledge/cloudChangesPort', () => ({ createCloudChangesPort: mocks.createPort }));
+vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
 
 import { CanvasWorldSurface as CanvasKnowledgeSurface } from './CanvasWorldSurface';
 

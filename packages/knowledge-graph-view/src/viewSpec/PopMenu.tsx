@@ -14,9 +14,11 @@ export interface PopMenuProps {
     children: (close: () => void) => ReactNode;
     /** Keep the body mounted while closed (a portal target, like the Views slot). */
     keepMounted?: boolean;
+    /** What opens from inside it and stands elsewhere on the page (`useDismiss`). */
+    layers?: string;
 }
 
-export function PopMenu({ summary, label, title, className, summaryClassName = 'aw-btn', testId, children, keepMounted }: PopMenuProps) {
+export function PopMenu({ summary, label, title, className, summaryClassName = 'aw-btn', testId, children, keepMounted, layers }: PopMenuProps) {
     const ref = useRef<HTMLDetailsElement>(null);
     const [open, setOpen] = useState(false);
     const close = useCallback(() => {
@@ -26,7 +28,7 @@ export function PopMenu({ summary, label, title, className, summaryClassName = '
         if (menu?.contains(document.activeElement)) menu.querySelector('summary')?.focus();
         menu?.removeAttribute('open');
     }, []);
-    useDismiss(ref, open, close);
+    useDismiss(ref, open, close, layers);
     // Portalled picks bubble to the DOM mount, but React routes them through the stage.
     useEffect(() => {
         const menu = ref.current;

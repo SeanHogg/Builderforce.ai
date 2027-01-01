@@ -1,0 +1,41 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.drawer {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(440px, 96vw);
+  max-width: 100%;
+  border-left: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg-base);
+}
+
+.modal {
+  position: fixed;
+  z-index: 9999;
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.2);
+}
+
+/* Inside the World's page (`WholeWorld`), so its edges are the page's: the header above, the phone's bottom bar below.
+   Under the header's own menus (`wholeWorld.module.css` `.header`), over the World's controls. */
+.world {
+  position: absolute;
+  z-index: 18;
+}
+
+/* On a phone the drawer is as wide as the screen, so the close control is always reachable and nothing looks cut off. */
+@media (max-width: 640px) {
+  .drawer {
+    left: 0;
+    width: 100%;
+    border-left: none;
+  }
+}

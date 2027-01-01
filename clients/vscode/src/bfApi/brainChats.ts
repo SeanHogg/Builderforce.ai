@@ -1,3 +1,4 @@
+import { isAgentArea, type AgentArea } from "@builderforce/agent-world/identity";
 import type * as vscode from "vscode";
 import type { SpendSavingsSummary } from "@seanhogg/builderforce-brain-embedded";
 import { authed, authedRaw } from "./transport";
@@ -28,11 +29,15 @@ export interface BfBrainChat {
   spend?: SpendSavingsSummary | null;
 }
 
-/** An agent in the tenant's pool, id→display-name (for resolving participant refs). */
+/** An agent in the tenant's pool: what a participant ref is drawn with. */
 interface BfAgentPoolEntry {
   ref: string;
   name: string;
+  /** The area the workspace gave it. Absent when it has none. */
+  area?: AgentArea;
 }
+
+type WorkforceRow = { id: string | number; name: string; area?: unknown };
 
 /**
  * The tenant's agent pool (workforce owned/purchased + registered agents), so a
@@ -50,16 +55,17 @@ export async function listAgentPool(secrets: vscode.SecretStorage): Promise<{ ag
     return undefined;
   });
   const [mine, purchased, registered] = await Promise.all([
-    read<Array<{ id: string | number; name: string }>>('/api/workforce/agents/mine'),
-    read<Array<{ id: string | number; name: string }>>('/api/workforce/agents/purchased'),
+    read<WorkforceRow[]>('/api/workforce/agents/mine'),
+    read<WorkforceRow[]>('/api/workforce/agents/purchased'),
     // PRD 39 §3 push 1: `/api/agent-registrations` returns `{agents}` with
     // `status`/`framework` (not the legacy bare array with `isActive`).
     read<{ agents: Array<{ id: string | number; name: string; status?: string }> }>('/api/agent-registrations'),
   ]);
-  const byRef = new Map<string, string>();
-  for (const a of [...(mine ?? []), ...(purchased ?? [])]) byRef.set(String(a.id), a.name);
-  for (const a of registered?.agents ?? []) if (a.status !== 'inactive') byRef.set(String(a.id), a.name);
-  return { agents: [...byRef.entries()].map(([ref, name]) => ({ ref, name })), failures };
+  const byRef = new Map<string, BfAgentPoolEntry>();
+  const add = ({ id, name, area }: WorkforceRow) => byRef.set(String(id), { ref: String(id), name, ...(isAgentArea(area) && { area }) });
+  for (const a of [...(mine ?? []), ...(purchased ?? [])]) add(a);
+  for (const a of registered?.agents ?? []) if (a.status !== 'inactive') add(a);
+  return { agents: [...byRef.values()], failures };
 }
 
 /**

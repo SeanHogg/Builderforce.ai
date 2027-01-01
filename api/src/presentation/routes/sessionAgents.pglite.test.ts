@@ -3,121 +3,28 @@
  * storage. What a mock could hide is proved here: that a refused call leaves the board's rows alone, whichever tool makes it, and
  * that the two rules the database enforces (one active run per agent, one row per event) hold.
  */
-import { Hono } from 'hono';
 import { eq } from 'drizzle-orm';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../middleware/authMiddleware', () => ({
-  authMiddleware: async (c: { req: { header(name: string): string | undefined }; set(key: string, value: unknown): void }, next: () => Promise<void>) => {
-    c.set('tenantId', Number(c.req.header('x-tenant')));
-    c.set('userId', c.req.header('x-user'));
-    c.set('tokenJti', c.req.header('x-jti'));
-    await next();
-  },
-  requireRole: () => async (_c: unknown, next: () => Promise<void>) => next(),
-}));
-vi.mock('../../application/storage/tenantStorageCap', async (original) => ({
-  ...(await original<Record<string, unknown>>()), assertTenantStorageAvailable: async () => undefined,
-}));
-vi.mock('../../application/schedule/armObjectSchedules', () => ({ armObjectSchedulesFor: async () => undefined }));
-vi.mock('../../application/approval/approvalNotifier', () => ({
-  notifyApprovalRequested: async () => undefined, notifyRequesterOfOwnApproval: async () => undefined,
-}));
+vi.mock('../middleware/authMiddleware', async () => (await import('./sessionAgents.mocks')).authMiddlewareMock);
+vi.mock('../../application/storage/tenantStorageCap', async (original) => ({ ...(await original<Record<string, unknown>>()), ...(await import('./sessionAgents.mocks')).storageCapMock }));
+vi.mock('../../application/schedule/armObjectSchedules', async () => (await import('./sessionAgents.mocks')).armSchedulesMock);
+vi.mock('../../application/approval/approvalNotifier', async () => (await import('./sessionAgents.mocks')).approvalNotifierMock);
 vi.setConfig({ hookTimeout: 300_000, testTimeout: 60_000 });
 
-import type { Db } from '../../infrastructure/database/connection';
 import {
-  agentAssignments, approvals, creationSessionConnections, creationSessionObjects, creationSessionProjectLinks, creationSessions, executions, memberships, objects,
-  projects, runs, tasks, tenantMembers, tenants, users,
+  agentAssignments, approvals, creationSessionProjectLinks, executions, projects, runs, tasks, tenantMembers,
 } from '../../infrastructure/database/schema';
 import { decodeJwtPayload } from '../../infrastructure/auth/JwtService';
 import { issueScheduledRunSession } from '../../application/schedule/scheduledRunSession';
 import { AgentAssignmentService } from '../../application/agent/AgentAssignmentService';
 import { applyApprovedCanvasEdit } from '../../application/canvas/agents/applyApprovedCanvasEdit';
 import { removeAllSessionAgents } from '../../application/canvas/agents/sessionAgentAssignments';
+import { canvasEditsWaitingByRun } from '../../application/approval/canvasEditRequests';
 import { listSessionApprovals } from '../../application/approval/sessionApprovals';
-import { SESSION_MEMBER_KIND, SESSION_OBJECT_KIND } from '../../application/creation/sessionMembers';
 import { readCanvasEditRequest } from '../../domain/approval/canvasEditApproval';
 import { LIST_ROW_CAP } from '../../domain/shared/boundedInt';
-import { fullSchemaDatabase } from '../../test/pgliteSchema';
-import { errorHandler } from '../middleware/errorHandler';
-import { createSessionAgentRoutes } from './sessionAgentRoutes';
-import { createSessionAgentRunRoutes } from './sessionAgentRunRoutes';
-import { createWorkforceCanvasToolRoutes } from './workforceCanvasToolRoutes';
-
-const env = {} as never;
-const SEAT = 'seat:finance';
-const allowAll = { objects: {}, default: 'edit', askFirst: [] };
-
-let db: Db;
-let app: Hono;
-let tenantId: number;
-let SESSION: string;
-let CARD: string;
-let OTHER: string;
-let EDGE: string;
-let n = 0;
-
-beforeAll(async () => {
-  db = (await fullSchemaDatabase()).db;
-  // neon-http's atomic `batch` has no PGlite twin; the statements are the same, run in order.
-  Object.assign(db, { batch: async (statements: Array<PromiseLike<unknown>>) => { for (const statement of statements) await statement; } });
-  app = (new Hono()
-    .route('/sessions', createSessionAgentRoutes(db) as never)
-    .route('/sessions', createSessionAgentRunRoutes(db) as never)
-    .route('/canvas-tool', createWorkforceCanvasToolRoutes(db) as never)) as unknown as Hono;
-  app.onError(errorHandler as never);
-});
-
-/** A workspace with one board: olive owns it, eddie edits it, victor views it. */
-beforeEach(async () => {
-  n += 1;
-  [SESSION, CARD, OTHER, EDGE] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
-  const [tenant] = await db.insert(tenants).values({ name: 'Agents', slug: `session-agents-${n}` }).returning({ id: tenants.id });
-  tenantId = tenant!.id;
-  await db.insert(users).values(['olive', 'eddie', 'victor'].map((name) => ({ id: who(name), email: `${who(name)}@example.test` })));
-  await db.insert(creationSessions).values({ id: SESSION, tenantId, title: 'Budget' });
-  await db.insert(creationSessionObjects).values([CARD, OTHER].map((id, index) => ({
-    id, sessionId: SESSION, kind: 'sticky', canvasData: { x: index * 400, y: 0, width: 320, height: 220 }, content: { title: `Card ${index}` },
-  })));
-  await db.insert(creationSessionConnections).values({ id: EDGE, sessionId: SESSION, sourceObjectId: CARD, targetObjectId: OTHER, kind: 'reference' });
-  const [object] = await db.insert(objects).values({ tenantId, kind: SESSION_OBJECT_KIND, refId: SESSION, domain: 'canvas' }).returning({ id: objects.id });
-  await db.insert(memberships).values(([['olive', 'owner'], ['eddie', 'editor'], ['victor', 'viewer']] as const).map(([name, role]) => ({
-    tenantId, objectId: object!.id, memberKind: SESSION_MEMBER_KIND, memberRef: who(name), role, state: 'active',
-  })));
-});
-
-const who = (name: string) => `${name}-${n}`;
-async function send(as: string, method: string, path: string, body?: unknown, jti?: string): Promise<{ status: number; body: any }> {
-  const res = await app.request(path, {
-    method, headers: { 'content-type': 'application/json', 'x-tenant': String(tenantId), 'x-user': who(as), ...(jti ? { 'x-jti': jti } : {}) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  }, env);
-  return { status: res.status, body: await res.json() };
-}
-const save = (over: Record<string, unknown> = {}, as = 'eddie') =>
-  send(as, 'PUT', `/sessions/${SESSION}/agents`, { agentKind: 'builtin', agentRef: SEAT, name: 'Finance', instructions: 'Fix the budget', access: allowAll, ...over });
-/** Who `tool` calls as unless told otherwise: the seat, inside a run once `inRun` started one. */
-let caller: Record<string, unknown> = { id: SEAT };
-beforeEach(() => { caller = { id: SEAT }; });
-const tool = (name: string, args: unknown, agent: Record<string, unknown> = caller) =>
-  send('eddie', 'POST', '/canvas-tool', { sessionId: SESSION, tool: name, arguments: args, agent });
-/** Running takes the board's `runner` role, one above the editor eddie starts as. */
-const makeRunner = () => db.update(memberships).set({ role: 'runner' }).where(eq(memberships.memberRef, who('eddie')));
-/** Start a run of the seat, so its calls are served. */
-async function inRun(): Promise<void> {
-  await makeRunner();
-  const started = await send('eddie', 'POST', `/sessions/${SESSION}/agent-runs`, { agentRef: SEAT, runtime: { id: 'rt-1' } });
-  expect(started.status).toBe(201);
-  caller = started.body.brief.canvasTool.agent;
-}
-/** The board's rows as they are in the database. */
-const stored = async () => ({
-  objects: (await db.select().from(creationSessionObjects).where(eq(creationSessionObjects.sessionId, SESSION))).sort((a, b) => a.id.localeCompare(b.id)),
-  connections: await db.select().from(creationSessionConnections).where(eq(creationSessionConnections.sessionId, SESSION)),
-});
-/** The `status` field an edit sets: undefined until one lands. */
-const statusOf = async (id: string) => ((await stored()).objects.find((object) => object.id === id)?.content as { status?: string } | undefined)?.status;
+import { CARD, OTHER, SEAT, SESSION, allowAll, attempts, db, env, inRun, makeRunner, n, save, send, statusOf, stored, tenantId, tool, who } from './sessionAgents.testkit';
 
 describe('the session\'s agents', () => {
   it('saves one assignment per agent, and a later save replaces only what it names', async () => {
@@ -181,35 +88,12 @@ describe('the session\'s agents', () => {
 });
 
 describe('an agent denied edit on an object', () => {
-  const attempts = (): Array<[string, unknown]> => [
-    ['canvas.objects.update', { objectId: CARD, fields: { status: 'Done' } }],
-    ['canvas.objects.delete', { objectId: CARD }],
-    ['canvas.objects.delete', { objectId: OTHER }],
-    ['canvas.objects.arrange', {}],
-    ['canvas.objects.connect', { sourceId: OTHER, targetId: CARD }],
-    ['canvas.objects.disconnect', { connectionId: EDGE }],
-  ];
-
   it('regression: cannot change its stored row, or its connections, through any tool', async () => {
     await save({ access: { ...allowAll, objects: { [CARD]: 'read' } } });
     await inRun();
     const before = await stored();
     for (const [name, args] of attempts()) {
       expect({ name, args, ...(await tool(name, args)).body }).toMatchObject({ ok: false, code: 'access_denied' });
-    }
-    expect(await stored()).toEqual(before);
-  });
-
-  it('regression: an object saved as "cannot see" is kept so, is in no read, and cannot be changed', async () => {
-    const access = { ...allowAll, objects: { [CARD]: 'none' } };
-    expect(await save({ access })).toMatchObject({ status: 200, body: { agent: { access } } });
-    await inRun();
-    const before = await stored();
-    expect(JSON.stringify((await tool('canvas.board.read', {})).body)).not.toContain(CARD);
-    for (const [name, args] of attempts()) {
-      const { body } = await tool(name, args);
-      // Arranging the board it sees moves nothing: one object is left there, and the tool needs two.
-      if (name !== 'canvas.objects.arrange') expect({ name, ...body }).toMatchObject({ ok: false, code: 'access_denied' });
     }
     expect(await stored()).toEqual(before);
   });
@@ -316,6 +200,33 @@ describe('a change that asks first', () => {
     expect(await listed('eddie', 'viewer')).toEqual([]);
     expect(await listed('eddie', 'developer')).toEqual([question]);
     expect(await listed('olive', 'manager')).toEqual([gate, question].sort());
+  });
+
+  it('regression: everyone on the board reads how many changes of each run wait, a number only, and the run is not judged until they are answered', async () => {
+    await tool(...change());
+    await tool('canvas.objects.update', { objectId: CARD, fields: { status: 'Late' } });
+    const counted = async (as: string) => (await send(as, 'GET', `/sessions/${SESSION}/agent-runs`)).body.runs.map((run: { waiting: number }) => run.waiting);
+    expect(await counted('victor')).toEqual([2]);
+    const { runs: [listed] } = (await send('victor', 'GET', `/sessions/${SESSION}/agent-runs`)).body;
+    expect(JSON.stringify(listed)).not.toContain('Late');
+    expect((await send('victor', 'GET', `/sessions/${SESSION}/agent-runs/${listed.id}`)).body.run.waiting).toBe(2);
+
+    await send('eddie', 'POST', `/sessions/${SESSION}/agent-runs/${listed.id}/finish`, { outcome: 'succeeded', models: [] });
+    const review = () => send('eddie', 'POST', `/sessions/${SESSION}/agent-runs/${listed.id}/review`);
+    expect(await review()).toMatchObject({ status: 409, body: { code: 'changes_waiting' } });
+
+    // An answered request, one past its deadline, another session's and another workspace's do not count.
+    const [answered, expired] = await db.select().from(approvals).where(eq(approvals.tenantId, tenantId));
+    await db.update(approvals).set({ status: 'rejected' }).where(eq(approvals.id, answered!.id));
+    expect(await counted('victor')).toEqual([1]);
+    await db.update(approvals).set({ expiresAt: new Date('2020-01-01T00:00:00.000Z') }).where(eq(approvals.id, expired!.id));
+    const elsewhere = JSON.stringify({ ...JSON.parse(expired!.metadata!), sessionId: crypto.randomUUID() });
+    await db.insert(approvals).values({ ...expired!, id: crypto.randomUUID(), metadata: elsewhere });
+    expect(await counted('victor')).toEqual([0]);
+    const now = new Date();
+    await db.insert(approvals).values({ ...expired!, id: crypto.randomUUID() });
+    expect(await canvasEditsWaitingByRun(db, tenantId, SESSION.toUpperCase(), now)).toEqual(new Map([[listed.id, 1]]));
+    expect(await canvasEditsWaitingByRun(db, tenantId + 100_000, SESSION, now)).toEqual(new Map());
   });
 
   it('is applied for an approver who edits the board, and for nobody else', async () => {

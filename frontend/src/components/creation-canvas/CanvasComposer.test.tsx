@@ -9,6 +9,7 @@ vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')
 // `ChatInput` reaches for the router to open the ideation page from its own `/` menu.
 // Rendered outside an app router there is none, exactly as `ChatInput.running.test` says.
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
 
 import type { CanvasPromptPlacement } from '@/lib/canvasPromptPlacement';
 import { canvasSurfaceDefinition, type CanvasSurfaceId } from '@/lib/canvasSurfaces';

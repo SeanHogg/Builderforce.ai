@@ -3,9 +3,11 @@
 
 .toolbar { display:flex; flex:1 1 auto; flex-wrap:wrap; align-items:center; gap:6px 12px; min-width:0; }
 .saveChip { display:inline-flex; align-items:center; gap:6px; color:var(--canvas-muted); font-size:12px; }
-@container (min-width:701px) and (max-width:1100px) {
+@container (max-width:1100px) {
   .saveChip > .pillText { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 }
+/* In a phone's project menu there is room for the whole sentence. */
+:global(.aw-header-fold) .pillText { position:static; width:auto; height:auto; overflow:visible; clip:auto; clip-path:none; white-space:normal; }
 .segmented { display:inline-flex; flex:none; gap:2px; }
 .segmented > [aria-checked='true'] { border-color:var(--canvas-accent); background:var(--canvas-hover); }
 .pill:disabled { opacity:.45; cursor:default; }

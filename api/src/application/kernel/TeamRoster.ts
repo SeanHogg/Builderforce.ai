@@ -30,13 +30,14 @@
  * create/update/delete, hire/unhire, membership — invalidates
  * {@link teamRosterCacheKey}.
  */
-import { isAgentArea, type AgentArea } from '@builderforce/agent-world/identity';
+import { builtinAgentInSeat, isAgentArea, type AgentArea } from '@builderforce/agent-world/identity';
 import { and, eq, inArray } from 'drizzle-orm';
 import { activePersonMember } from '../tenant/activePersonMember';
 import type { Db } from '../../infrastructure/database/connection';
 import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
 import { ideAgents, tenantMembers, users, freelancerEngagements } from '../../infrastructure/database/schema';
 import type { Env } from '../../env';
+import { builtinAgentByKind, builtinAgentRowsCacheKey } from '../agent/builtinAgentRef';
 import { assignableWorkforceCacheKey } from '../kanban/assignableWorkforce';
 import { activeHiredAgentIds, usableByTenant } from '../workforce/hiredAgents';
 import { DOMAIN_MANIFEST } from './DomainService';
@@ -61,6 +62,8 @@ export interface TeamRosterMember {
   domain: Domain | null;
   /** The area a person gave one of the workspace's own agents. A built-in agent's is in `BUILTIN_AGENT_AREAS`. */
   area?: AgentArea;
+  /** Hired from another workspace: it fills no seat here, whatever it is there. */
+  hired?: true;
   /** Always-on seats render in the footer's first row, ahead of the invited team. */
   alwaysOn: boolean;
   /** Visible and disabled rather than absent — nothing is provisioned behind it. */
@@ -72,29 +75,6 @@ export const teamRosterCacheKey = (tenantId: number): string => `roster:team:t:$
 /** Short TTL: membership changes rarely, and every write that can change it
  *  invalidates explicitly, so this only bounds the case nobody thought of. */
 const TEAM_ROSTER_TTL_SECONDS = 120;
-
-/**
- * Seat → the built-in agent that fills it (`ide_agents.builtin_kind`, migration
- * 0289).
- *
- * Every teammate seat in `DOMAIN_MANIFEST` is now mapped: the six that had no
- * agent behind them — CMO, CFO, CRO, Recruiter, HR, CEO — are seeded by
- * `provisionBuiltinAgents` and backfilled by migration 0436. A seat still renders
- * `locked` when a workspace has not been provisioned yet (a tenant created before
- * the backfill ran, or one whose agent was deleted), which is the honest state
- * and the one rule 7 asks for — it is no longer the DEFAULT state.
- */
-export const SEAT_AGENT_KIND: Readonly<Record<string, string>> = {
-  CMO: 'cmo',
-  Manager: 'manager',
-  Recruiter: 'recruiter',
-  CFO: 'cfo',
-  CRO: 'cro',
-  HR: 'hr',
-  Security: 'security',
-  CEO: 'ceo',
-  Support: 'incident_manager',
-};
 
 /** The seat that IS the board rather than a chip beside it (PRD 21 §4). */
 const BOARD_SEAT = 'Brain';
@@ -162,6 +142,7 @@ export async function loadTeamRoster(db: Db, tenantId: number, now = Date.now())
     db
       .select({
         id: ideAgents.id,
+        tenantId: ideAgents.tenantId,
         name: ideAgents.name,
         title: ideAgents.title,
         builtinKind: ideAgents.builtinKind,
@@ -199,14 +180,16 @@ export async function loadTeamRoster(db: Db, tenantId: number, now = Date.now())
       )),
   ]);
 
-  const agentByKind = new Map(
-    agentRows.filter((a) => a.builtinKind).map((a) => [a.builtinKind as string, a]),
-  );
+  // A seat is filled by the workspace's OWN built-in agent (`ide_agents.builtin_kind`). One hired from another workspace is a
+  // teammate beside it: an assignment to the seat must never become an assignment to somebody else's agent.
+  const hired = new Set(agentRows.filter((a) => a.tenantId !== tenantId && hiredIds.includes(a.id)).map((a) => a.id));
+  const agentByKind = builtinAgentByKind(agentRows.flatMap((a) => (a.builtinKind && !hired.has(a.id) ? [{ ...a, kind: a.builtinKind }] : [])));
 
-  // 1 · the always-on seats, in manifest order, backed by an agent where one exists
+  // 1 · the always-on seats, in manifest order, backed by an agent where one exists. A seat nothing fills (not provisioned
+  //     yet, or its agent was deleted) stays listed and `locked`.
   const claimedAgentIds = new Set<string>();
   const seats: TeamRosterMember[] = seatRoster().map(({ seat, domain }) => {
-    const backing = SEAT_AGENT_KIND[seat] ? agentByKind.get(SEAT_AGENT_KIND[seat]) : undefined;
+    const backing = agentByKind.get(builtinAgentInSeat(seat)?.kind ?? '');
     if (backing) claimedAgentIds.add(backing.id);
     return {
       kind: 'agent',
@@ -235,6 +218,7 @@ export async function loadTeamRoster(db: Db, tenantId: number, now = Date.now())
       seat: null,
       domain: null,
       ...(isAgentArea(a.area) ? { area: a.area } : {}),
+      ...(hired.has(a.id) ? { hired: true as const } : {}),
       alwaysOn: false,
       locked: false,
     }))
@@ -299,9 +283,10 @@ export async function invalidateTeamRoster(env: Env, tenantId: number): Promise<
 }
 
 /**
- * THE invalidation for "who is on this team" — the footer roster and the
- * assignable-workforce union the pickers read are two projections of one fact,
- * so a write that changes membership must clear both or they disagree.
+ * THE invalidation for "who is on this team" — the footer roster, the
+ * assignable-workforce union the pickers read and the workspace's built-in
+ * agents are projections of one fact, so a write that changes membership must
+ * clear them all or they disagree.
  *
  * One helper rather than two calls at each site, for the reason the hire path
  * already learned the hard way: a hand-rolled list at each write drifts, and the
@@ -311,6 +296,7 @@ export async function invalidateTeamCaches(env: Env, tenantId: number): Promise<
   await Promise.all([
     invalidateCached(env, teamRosterCacheKey(tenantId)),
     invalidateCached(env, assignableWorkforceCacheKey(tenantId)),
+    invalidateCached(env, builtinAgentRowsCacheKey(tenantId)),
   ]);
 }
 

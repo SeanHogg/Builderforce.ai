@@ -11,6 +11,13 @@ import type { WorldSession } from './useSessionDetails';
 import { absenceText, notOffered, type WorldAbsence, type WorldHostContract } from './worldHostContract';
 import type { WorldNoticeAction } from './worldNotices';
 
+/** Somebody asked for the session's agents, or (`tab`) for what waits for a person's answer. A new `nonce` asks again. */
+export interface WorldAgentsRequest {
+  agentId?: string | undefined;
+  tab?: 'needsYou' | undefined;
+  nonce: number;
+}
+
 export interface BoardWorld {
   /** Everything the World is: the host adds no capability of its own. The office is the session's room object, as on the web. */
   contract: WorldHostContract;
@@ -29,8 +36,7 @@ export interface BoardWorld {
   /** Closes what the board has open in the object panel. */
   close: () => void;
   objectView: ObjectViewModel | undefined;
-  /** Somebody asked for the session's agents. */
-  agentsRequest: { agentId?: string; nonce: number } | undefined;
+  agentsRequest: WorldAgentsRequest | undefined;
 }
 
 /** What the board needs of the element its World stands in: its size, the pointer over it, and what is dropped on it. */

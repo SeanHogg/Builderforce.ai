@@ -21,6 +21,7 @@ vi.mock('@/lib/creationCanvasAi', async (importOriginal) => (await import('@/tes
 vi.mock('@/lib/viewerSession', () => ({ useViewerSession: () => ({ ready: true, hasTenant: false, tenantId: null }) }));
 const toasts = vi.hoisted(() => ({ show: vi.fn(), success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn(), dismiss: vi.fn() }));
 vi.mock('@/components/ToastProvider', () => ({ useToast: () => toasts }));
+vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
 
 const buttons = (name: string) => [...document.querySelectorAll('button')].filter((button) => button.textContent?.trim() === name || button.getAttribute('aria-label') === name);
 

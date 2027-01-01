@@ -8,6 +8,9 @@ import { useCanvasActionGroup } from '../canvasActionsContext';
 import { useCanvasSessionFacts } from './canvasSessionContext';
 
 /** What each of the six steps points at, in order. */
+/** People and Share stand in the project menu where the header has no room for them (`worldHeader.css`): the button that opens it. */
+const PROJECT_MENU = '[data-testid="project-menu"] button';
+
 const TOUR_TARGETS = [
   '[data-tour="creation-brain-dock"]',
   '[data-tour="creation-object-palette"]',
@@ -16,6 +19,8 @@ const TOUR_TARGETS = [
   '[data-tour="creation-collaborators"]',
   '[data-tour="creation-share"]',
 ] as const;
+/** From this step on, the targets are the header's. */
+const IN_HEADER = TOUR_TARGETS.indexOf('[data-tour="creation-collaborators"]');
 
 /**
  * TWO TOURS, TWO SUBJECTS. The section tour teaches the CANVAS — dock, palette,
@@ -39,6 +44,7 @@ export function CanvasTours() {
     title: t(`tourTitle${index + 1}` as 'tourTitle1'),
     body: t(`tourBody${index + 1}` as 'tourBody1'),
     target,
+    ...(index >= IN_HEADER && { fallback: PROJECT_MENU }),
   })), [t]);
   return <>
       <CanvasWalkthrough

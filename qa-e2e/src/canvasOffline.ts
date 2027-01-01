@@ -30,7 +30,8 @@ export async function visitOnline(page: Page, path: string): Promise<void> {
 export async function createBoard(page: Page): Promise<string> {
   await page.goto('/create/new');
   await expect(page).toHaveURL(BOARD_PATH, { timeout: PAGE_LOAD });
+  await expectOpenSession(page, undefined, PAGE_LOAD);
   // The board's own first name: reading the board in sets it, and would replace one typed before.
-  await expectOpenSession(page, 'Untitled session', 2 * PAGE_LOAD);
+  await expectOpenSession(page, 'Untitled session', PAGE_LOAD);
   return BOARD_PATH.exec(page.url())![1]!;
 }

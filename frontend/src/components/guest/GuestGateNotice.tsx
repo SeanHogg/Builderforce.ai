@@ -13,12 +13,12 @@
  */
 
 import React from 'react';
-import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Icon } from '@/components/ui/Icon';
 import { ButtonLink } from '@/components/ui';
 import { GateHint } from '@/components/ui/GateHint';
-import { signInHref } from '@/lib/auth';
+import { registerHref, signInHref } from '@/lib/auth';
+import { useReturnPath } from '@/lib/useReturnPath';
 
 export type GuestGateVariant = 'inline' | 'block' | 'stacked';
 
@@ -40,7 +40,6 @@ export interface GuestGateNoticeProps {
 }
 
 export function GuestGateNotice({ reason, variant, silent = false, children, className, style }: GuestGateNoticeProps) {
-  const pathname = usePathname() || '/';
 
   if (variant === 'stacked') {
     return (
@@ -49,7 +48,7 @@ export function GuestGateNotice({ reason, variant, silent = false, children, cla
         {!silent && (
           <>
             <p style={{ margin: 0, fontSize: 'var(--font-size-small)', color: 'var(--text-secondary)' }}>{reason}</p>
-            <GateActions pathname={pathname} justify="flex-start" />
+            <GateActions justify="flex-start" />
           </>
         )}
       </div>
@@ -68,7 +67,7 @@ export function GuestGateNotice({ reason, variant, silent = false, children, cla
             alignItems: 'center', justifyContent: 'center', gap: 10, padding: 16, textAlign: 'center',
           }}>
             <GateHint>{reason}</GateHint>
-            <GateActions pathname={pathname} justify="center" />
+            <GateActions justify="center" />
           </div>
         )}
       </div>
@@ -110,14 +109,15 @@ function InertControl({ reason, showLock, children, className, style }: {
 
 /** The two ways past the wall — create an account, or sign in — returning to
  *  the page the visitor was on. One rendering for every variant that shows a CTA. */
-function GateActions({ pathname, justify }: { pathname: string; justify: 'center' | 'flex-start' }) {
+function GateActions({ justify }: { justify: 'center' | 'flex-start' }) {
   const t = useTranslations('guest');
+  const back = useReturnPath();
   return (
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: justify }}>
-      <ButtonLink href={`/register?next=${encodeURIComponent(pathname)}`} variant="primary" size="sm">
+      <ButtonLink href={registerHref(back.path)} {...back.press} variant="primary" size="sm">
         {t('gate.create')}
       </ButtonLink>
-      <ButtonLink href={signInHref(pathname)} variant="secondary" size="sm">
+      <ButtonLink href={signInHref(back.path)} {...back.press} variant="secondary" size="sm">
         {t('gate.signIn')}
       </ButtonLink>
     </div>

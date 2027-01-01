@@ -24,6 +24,7 @@
  * a blank there reads as "no agent" rather than "an agent that is gone".
  */
 
+import { isAgentArea, type AgentArea } from '@builderforce/agent-world/identity';
 import { and, eq, inArray } from 'drizzle-orm';
 import { ideAgents } from '../../infrastructure/database/schema';
 import type { Db } from '../../infrastructure/database/connection';
@@ -34,6 +35,8 @@ export interface AgentIdentity {
   name: string;
   /** `ide_agents.builtin_kind` — 'manager' | 'validator' | … ; null for a user/marketplace agent. */
   builtinKind: string | null;
+  /** The area the workspace gave it, which decides its colour; null when it has none. */
+  area: AgentArea | null;
 }
 
 /**
@@ -55,15 +58,15 @@ export async function resolveAgentIdentities(
 ): Promise<Map<string, AgentIdentity>> {
   const wanted = [...new Set(refs.filter((r) => typeof r === 'string' && r.length > 0))];
   const out = new Map<string, AgentIdentity>(
-    wanted.map((ref) => [ref, { ref, name: ref, builtinKind: null }]),
+    wanted.map((ref) => [ref, { ref, name: ref, builtinKind: null, area: null }]),
   );
   if (wanted.length === 0) return out;
   const rows = await db
-    .select({ id: ideAgents.id, name: ideAgents.name, builtinKind: ideAgents.builtinKind })
+    .select({ id: ideAgents.id, name: ideAgents.name, builtinKind: ideAgents.builtinKind, area: ideAgents.area })
     .from(ideAgents)
     .where(and(eq(ideAgents.tenantId, tenantId), inArray(ideAgents.id, wanted)));
   for (const row of rows) {
-    out.set(row.id, { ref: row.id, name: row.name || row.id, builtinKind: row.builtinKind ?? null });
+    out.set(row.id, { ref: row.id, name: row.name || row.id, builtinKind: row.builtinKind ?? null, area: isAgentArea(row.area) ? row.area : null });
   }
   return out;
 }

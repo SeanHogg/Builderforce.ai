@@ -2,7 +2,8 @@
  * The agents assigned to a creation session: what each does there, on which model, and what it may touch.
  *
  *   GET    /:id/agents                  → { agents }   [viewer]
- *   PUT    /:id/agents                  → { agent }    [editor]  create or update ONE agent's assignment; a field left out keeps what is stored
+ *   PUT    /:id/agents                  → { agent }    [editor]  create or update ONE agent's assignment; a field left out keeps what is stored;
+ *                                                                with `onlyIfNew`, 409 `already_assigned` when the agent is in the session
  *   DELETE /:id/agents?agentRef=<ref>   → { removed }  [editor]
  *
  * Saving changes what an agent may do to the board, so it takes the role that may change the board itself. Enforcement is not
@@ -28,6 +29,7 @@ const SaveAgentBody = z.object({
   model: z.string().trim().min(1).max(120).nullable().optional(),
   access: SessionAgentAccessSchema.omit({ acceptance: true }).optional(),
   acceptance: SessionAgentAccessSchema.shape.acceptance.optional(),
+  onlyIfNew: z.boolean().optional(),
 });
 
 export function createSessionAgentRoutes(db: Db): Hono<HonoEnv> {

@@ -242,7 +242,7 @@ export function llmProxyForPlan(
     productName,
     ...(vendorCallTimeoutMs ? { vendorCallTimeoutMs } : {}),
     ...(opts?.backstopModels ? { backstopModels: opts.backstopModels } : {}),
-    ...(opts?.operatorFreeOnly ? { operatorFreeOnly: true } : {}),
+    operatorFreeOnly: opts?.operatorFreeOnly === true,
     ...(opts?.disablePaidOverflow ? { disablePaidOverflow: true } : {}),
     ...(opts?.allowGatewayAuto ? { allowGatewayAuto: true } : {}),
     ...(opts?.freeFirst ? { freeFirst: true } : {}),

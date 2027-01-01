@@ -8,6 +8,8 @@ export interface SectionTourStep {
   title: string;
   body: string;
   target: string;
+  /** Where to point while nothing of `target` is on show. */
+  fallback?: string;
 }
 
 interface SectionTourProps {
@@ -44,6 +46,8 @@ function findVisibleTarget(selector: string): HTMLElement | null {
     return element.offsetParent !== null && rect.width > 0 && rect.height > 0;
   }) ?? null;
 }
+
+const findStop = ({ target, fallback }: SectionTourStep) => findVisibleTarget(target) ?? (fallback ? findVisibleTarget(fallback) : null);
 
 /** Gap between the card and the host's bottom-left corner (the design's `.tour`). */
 const ANCHOR_INSET = 16;
@@ -92,7 +96,7 @@ export function SectionTour(props: SectionTourProps) {
 
   const measure = useCallback(() => {
     if (phase !== 'active' || !current) { setBox(null); return; }
-    const target = findVisibleTarget(current.target);
+    const target = findStop(current);
     if (!target) { setBox(null); return; }
     const rect = target.getBoundingClientRect();
     const pad = 6;
@@ -118,7 +122,7 @@ export function SectionTour(props: SectionTourProps) {
     let settledFor = 0;
     let previous = '';
     const settle = (elapsed: number) => {
-      const target = findVisibleTarget(current.target);
+      const target = findStop(current);
       if (elapsed === 0) target?.scrollIntoView({ block:'nearest',inline:'nearest' });
       measure();
       const rect = target?.getBoundingClientRect();

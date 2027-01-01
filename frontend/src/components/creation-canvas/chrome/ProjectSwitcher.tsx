@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useState, type ReactNode } from 'react';
 import { CanvasAppPanel } from '@/components/apps/CanvasAppPanel';
 import { useTranslations } from 'next-intl';
+import { HeaderFold, useHeaderFolded } from '@builderforce/knowledge-graph-view';
 import { Icon } from '@/components/ui/Icon';
 import { useNewCanvas } from '@/components/navigation/useNewCanvas';
 import { useRecentBoards } from '@/components/navigation/useRecentBoards';
@@ -15,9 +16,8 @@ import styles from '../styles/studioHeader.module.css';
 import headerStyles from '../styles/sessionHeader.module.css';
 
 export interface ProjectSwitcherProps {
-  /** The session's name: what the button says while no project is chosen. */
-  title: string;
-  currentId: string;
+  /** The open session; null over the whole World, where none is. */
+  currentId: string | null;
   showProjectActions?: boolean;
   onExitToLibrary?: () => void;
   /** Share this session — the World's project menu has it in its Library section, so it is offered here while the World is on screen. */
@@ -30,7 +30,7 @@ export interface ProjectSwitcherProps {
 const SWITCHER_LIMIT = 8;
 
 /** Mounted only while the menu is open, so nothing is fetched until somebody asks. */
-function SwitcherList({ currentId, close, onExitToLibrary, onShare }: { currentId: string; close: () => void; onExitToLibrary?: () => void; onShare?: () => void }) {
+function SwitcherList({ currentId, close, onExitToLibrary, onShare }: { currentId: string | null; close: () => void; onExitToLibrary?: () => void; onShare?: () => void }) {
   const t = useTranslations('creationCanvas.studioHeader');
   const projectId = useOptionalProjectScope()?.currentProjectId ?? null;
   const { entries, loading, failed } = useRecentBoards(projectId);
@@ -72,11 +72,13 @@ function WorldSites({ close }: { close: () => void }) {
 
 /**
  * THE PROJECT MENU, the header's first part: the project's name, and behind it the workspace, your other apps, this project's sites,
- * a new one and the library. While the World is on screen it is also the World's (`pop:proj`).
+ * a new one and the library. With no project chosen it says so: the session's own name stands once, where you are. While the World
+ * is on screen it is also the World's (`pop:proj`).
  */
-export function ProjectSwitcher({ title, currentId, showProjectActions, onExitToLibrary, onShare, workspace }: ProjectSwitcherProps) {
+export function ProjectSwitcher({ currentId, showProjectActions, onExitToLibrary, onShare, workspace }: ProjectSwitcherProps) {
   const t = useTranslations('creationCanvas.studioHeader');
-  const name = useOptionalProjectScope()?.currentProject?.name ?? title;
+  const scope = useTranslations('projectScope');
+  const name = useOptionalProjectScope()?.currentProject?.name ?? scope('allProjects');
   const awaitingServer = useCanvasBoardBridge()?.awaitingServer;
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [open, setOpen] = useState(false);
@@ -86,9 +88,10 @@ export function ProjectSwitcher({ title, currentId, showProjectActions, onExitTo
     onOpenChange={setOpen}
     label={t('projectSwitcher', { title: name })}
     align="start"
-    trigger={<><Icon name="folder" size={16} /><strong className="lbl">{name}</strong><Icon name="chevron-down" size={12} /></>}
+    trigger={<><strong className="lbl">{name}</strong><Icon name="chevron-down" size={12} /></>}
   >
     {(close) => <>
+      <HeaderFold onLeave={close} />
       {workspace && <div className={headerStyles.workspace}>{workspace}</div>}
       <SwitcherList currentId={currentId} close={close} onExitToLibrary={onExitToLibrary} onShare={onShare} />
       {showProjectActions && (
@@ -96,4 +99,16 @@ export function ProjectSwitcher({ title, currentId, showProjectActions, onExitTo
       )}
     </>}
   </StudioPopover></span>;
+}
+
+/** The first part where a host keeps its own sessions: the workspace picker, and on a phone the menu what the header folds stands in. */
+export function HostedProject({ title, workspace }: { title: string; workspace?: ReactNode }) {
+  const t = useTranslations('creationCanvas.studioHeader');
+  const folded = useHeaderFolded();
+  return <>
+    {workspace}
+    {folded && <span className={headerStyles.project}><StudioPopover label={t('projectSwitcher', { title })} align="start" trigger={<><strong className="lbl">{title}</strong><Icon name="chevron-down" size={12} /></>}>
+      {(close) => <HeaderFold onLeave={close} />}
+    </StudioPopover></span>}
+  </>;
 }

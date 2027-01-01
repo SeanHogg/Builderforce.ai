@@ -1,4 +1,5 @@
 /** A `SessionAgentRunStore` in memory, with the two rules the database enforces: one active run per agent, one row per event. */
+import { agentRefSpellings, canonicalAgentRef } from '../../builtinAgentSpelling';
 import { CHECK_KIND, CONTROL_KIND, RUN_KIND, RUN_STEPS_READ_MAX, STEP_KIND, type CheckOutput, type ControlInput, type RunInput, type RunOutput, type RunRow, type SessionRunRow, type StepInput } from '../sessionAgentRunModel';
 import type { ReviewedObject, SessionAgentRunStore } from '../sessionAgentRunPorts';
 
@@ -22,20 +23,22 @@ export function memoryRunStore(): MemoryRunStore {
   const own = (tenantId: number, id: number, kind: string) => rows.find((row) => row.id === id && row.kind === kind && tenants.get(id) === tenantId);
   const copy = (row: RunRow) => ({ ...row }) as SessionRunRow;
   const runsOf = (tenantId: number, objectId: string) => rows.filter((row) => row.kind === RUN_KIND && tenants.get(row.id) === tenantId && boards.get(row.id) === objectId);
+  const runningOf = (tenantId: number, objectId: string, agentRef: string) => runsOf(tenantId, objectId)
+    .filter((row) => row.status === 'running' && agentRefSpellings(tenantId, agentRef).includes((row.input as RunInput).agentRef));
 
   return {
     rows,
     board,
     async start(tenantId, objectId, input, checks, now) {
-      if (runsOf(tenantId, objectId).some((row) => row.status === 'running' && (row.input as RunInput).agentRef === input.agentRef)) return null;
-      const run = put(tenantId, RUN_KIND, null, 'running', input, now);
+      if (runningOf(tenantId, objectId, input.agentRef).length > 0) return null;
+      const run = put(tenantId, RUN_KIND, null, 'running', { ...input, agentRef: canonicalAgentRef(tenantId, input.agentRef) }, now);
       boards.set(run.id, objectId);
       for (const check of checks) put(tenantId, CHECK_KIND, run.id, 'queued', check, now);
       return copy(run);
     },
     async failSilent(tenantId, objectId, agentRef, before, error, now) {
-      for (const row of runsOf(tenantId, objectId)) {
-        if (row.status === 'running' && row.updatedAt < before && (row.input as RunInput).agentRef === agentRef) Object.assign(row, { status: 'failed', error, finishedAt: now });
+      for (const row of runningOf(tenantId, objectId, agentRef)) {
+        if (row.updatedAt < before) Object.assign(row, { status: 'failed', error, finishedAt: now });
       }
     },
     async find(tenantId, runId) {

@@ -93,6 +93,8 @@
   overflow: auto;
   padding: 8px;
 }
+/* A tab a person asked for is in front of it (`usePanelFront`). */
+.aw-drawer__panel[hidden] { display: none; }
 
 .aw-rows {
   margin: 0;
@@ -286,6 +288,10 @@
 .aw-views__family { display:grid; gap:4px; padding:4px 10px; }
 .aw-views__famname { font-size:11px; color:var(--bf-text-muted); }
 .aw-views__diagrams:empty { display:none; }
+/* In the session's bar the pop-up round it is the bar's: it gives the box, the place and the scrolling. */
+.aw-pop__menu.aw-views--bar { position:static; max-height:none; overflow:visible; border:0; box-shadow:none; }
+.aw-views--bar .aw-views__body { box-sizing:border-box; width:100%; max-height:none; border:0; }
+@media (pointer:coarse), (max-width:760px) { .aw-views--bar button { min-height:44px; } }
 .aw-more__diagrams { border-top:1px solid var(--bf-border); padding-block:4px; }
 .aw-pop__note { display:block; margin:0; padding:6px 10px; font-size:12px; color:var(--bf-text-muted); }
 .aw-muted, .aw-lognote { color:var(--bf-text-muted); font-size:12px; }

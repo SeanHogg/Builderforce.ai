@@ -97,9 +97,10 @@ export interface AssignInput {
   /**
    * What an existing equivalent assignment gets: `'update'` (default) applies the
    * provided executionScope/role/name; `'keep'` returns it untouched — the staffing
-   * side-effects (role roster, hire provisioning) must not overwrite an operator's choice.
+   * side-effects (role roster, hire provisioning) must not overwrite an operator's choice;
+   * `'refuse'` throws a 409 `already_assigned`, for a caller that has to know it wrote nothing.
    */
-  onExisting?: 'update' | 'keep';
+  onExisting?: 'update' | 'keep' | 'refuse';
 }
 
 /** The per-tenant version token every cached assignment read folds into its key. */

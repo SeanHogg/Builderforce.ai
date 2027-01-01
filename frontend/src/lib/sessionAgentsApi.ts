@@ -49,6 +49,8 @@ export interface SaveSessionAgent {
   model?: string | null;
   access?: SessionAgentAccess;
   acceptance?: AcceptanceCriterion[];
+  /** Write a new assignment or nothing: 409 `already_assigned` when the agent is in the session. */
+  onlyIfNew?: boolean;
 }
 
 export type RunVerdict = 'passed' | 'failed' | 'not_checked';
@@ -133,7 +135,7 @@ export const sessionAgentsApi = {
   list: async (sessionId: string): Promise<SessionAgent[]> =>
     (await apiRequest<{ agents: SessionAgent[] }>(agentsPath(sessionId))).agents,
   save: async (sessionId: string, agent: SaveSessionAgent): Promise<SessionAgent> =>
-    (await apiRequest<{ agent: SessionAgent }>(agentsPath(sessionId), { method: 'PUT', body: JSON.stringify(agent) })).agent,
+    (await apiRequest<{ agent: SessionAgent }>(agentsPath(sessionId), { method: 'PUT', body: JSON.stringify(agent), ...(agent.onlyIfNew ? { expectedErrors: [409] } : {}) })).agent,
   remove: async (sessionId: string, agentRef: string): Promise<void> => {
     await apiRequest(`${agentsPath(sessionId)}?agentRef=${encodeURIComponent(agentRef)}`, { method: 'DELETE' });
   },

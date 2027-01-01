@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { WorkforceOrg } from '@builderforce/agent-workforce/org';
 import type { AgentAssignment } from '../../../agent/agentAssignmentModel';
+import type { BuiltinAgentRow } from '../../../agent/builtinAgentRef';
+import { agentRefsFrom } from '../seatedAgents';
 import type { SessionAgentAccess } from '../sessionAgentAccess';
 import { memoryRunStore, type MemoryRunStore } from './__fixtures__/memoryRunStore';
 import type { AskReviewer } from './reviewSessionAgentRun';
@@ -22,8 +24,16 @@ let assigned: AgentAssignment | null;
 let org: WorkforceOrg | null;
 let reviewer: AskReviewer;
 let runs: SessionAgentRuns;
+/** The changes that wait for an answer, by run id. */
+let unanswered: Map<number, number>;
+let countReads: number;
+/** The workspace's own built-in agents. */
+let builtins: BuiltinAgentRow[];
 
 beforeEach(() => {
+  builtins = [];
+  unanswered = new Map();
+  countReads = 0;
   store = memoryRunStore();
   now = new Date('2026-12-31T12:00:00.000Z');
   assigned = assignment();
@@ -31,6 +41,7 @@ beforeEach(() => {
   reviewer = async () => null;
   runs = new SessionAgentRuns({
     store, assignment: async () => assigned, org: async () => org, projectId: async () => 3, reviewer: () => reviewer, now: () => now,
+    changesWaiting: async () => { countReads += 1; return unanswered; }, agentRefs: async () => agentRefsFrom(7, builtins),
   });
 });
 
@@ -76,6 +87,41 @@ describe('starting a run', () => {
     later(RUN_SILENT_AFTER_MS + 1);
     expect(await start()).toMatchObject({ ok: true });
     expect(await runs.detail(ref, first)).toMatchObject({ ok: true, run: { status: 'failed' } });
+  });
+
+  const seat = { agentKind: 'builtin', agentRef: 'seat:finance' };
+  const filled = { agentKind: 'workforce', agentRef: 'cfo-t7' };
+  const cfo = (active: boolean): BuiltinAgentRow[] => [{ id: 'cfo-t7', kind: 'cfo', active }];
+
+  it.each([
+    ['its seat is filled', seat, filled, [], cfo(true), 'cfo-t7'],
+    ['its row is switched off', filled, seat, cfo(true), cfo(false), 'seat:finance'],
+    ['its row is deleted', filled, seat, cfo(true), [], 'seat:finance'],
+  ])('regression: a run stays the agent\'s own after %s: listed under the same ref, one at a time, and closed when silent', async (_what, before, after, was, is, shown) => {
+    [assigned, builtins] = [assignment(before), was];
+    const first = await started();
+    [assigned, builtins] = [assignment(after), is];
+    expect(await runs.list(ref)).toMatchObject([{ id: first, agentRef: shown, status: 'running' }]);
+    expect(await runs.detail(ref, first)).toMatchObject({ run: { agentRef: shown } });
+    expect(await start()).toMatchObject({ ok: false, code: 'already_running' });
+    later(RUN_SILENT_AFTER_MS + 1);
+    expect(await start()).toMatchObject({ ok: true, run: { agentRef: shown }, brief: { canvasTool: { agent: { id: shown } } } });
+    expect(await runs.detail(ref, first)).toMatchObject({ run: { status: 'failed' } });
+  });
+
+  it('regression: a run stored under the seat before runs had one spelling holds its agent\'s place too', async () => {
+    [assigned, builtins] = [assignment(filled), cfo(true)];
+    const first = await started();
+    (store.rows[0]!.input as { agentRef: string }).agentRef = 'seat:finance';
+    expect(await runs.list(ref)).toMatchObject([{ id: first, agentRef: 'cfo-t7' }]);
+    expect(await start()).toMatchObject({ ok: false, code: 'already_running' });
+    later(RUN_SILENT_AFTER_MS + 1);
+    expect(await start()).toMatchObject({ ok: true });
+  });
+
+  it('an agent whose row has an older id is briefed by the ref its calls are matched by', async () => {
+    [assigned, builtins] = [assignment({ agentRef: 'old-manager' }), [{ id: 'old-manager', kind: 'manager', active: true }]];
+    expect(await start()).toMatchObject({ ok: true, run: { agentRef: 'old-manager' }, brief: { canvasTool: { agent: { id: 'manager-t7' } } } });
   });
 });
 
@@ -282,6 +328,27 @@ describe('the verdict', () => {
     const order = last === 'earlier' ? [newest, earlier] : [earlier, newest];
     await order[0]!.end();
     expect(await order[1]!.end()).toMatchObject({ ok: true, run: { review: { model: 'second' }, checks: [{ verdict: 'passed', evidence: [newest.evidence] }] } });
+  });
+
+  it('regression: a run is not judged while changes of it wait for an answer, and its reviewer is not asked', async () => {
+    const { id, evidence } = await finished();
+    let asked = 0;
+    reviewer = async (...request) => { asked += 1; return passes('reviewer', [evidence])(...request); };
+    unanswered.set(id, 2);
+    expect(await runs.review(ref, id, 'u1')).toMatchObject({ ok: false, code: 'changes_waiting' });
+    expect(asked).toBe(0);
+    expect(await runs.detail(ref, id)).toMatchObject({ ok: true, run: { waiting: 2, review: null } });
+    unanswered.clear();
+    expect(await runs.review(ref, id, 'u1')).toMatchObject({ ok: true, run: { waiting: 0, checks: [{ verdict: 'passed' }] } });
+  });
+
+  it('regression: the list says how many changes of each run wait, in one read for all of them', async () => {
+    const { id: first } = await finished();
+    const { id: second } = await finished();
+    unanswered.set(first, 1);
+    countReads = 0;
+    expect((await runs.list(ref)).map(({ id, waiting }) => [id, waiting])).toEqual([[second, 0], [first, 1]]);
+    expect(countReads).toBe(1);
   });
 
   it('regression: the list gives the same verdicts as the run itself', async () => {

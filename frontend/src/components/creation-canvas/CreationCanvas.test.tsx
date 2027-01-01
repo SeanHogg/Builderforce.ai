@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installPhoneViewport } from '@/test/phoneViewport';
 import { CREATION_CANVAS_TOUR, CreationCanvas } from './CreationCanvas';
 import { openObjectDetails, WorldCards, worldEdgeIds, worldEdgePairs } from './testing/worldCards';
-import { addWorldObject, openWorldPlace } from './testing/worldPlaces';
+import { OwnSurfaceCanvas } from './testing/OwnSurfaceCanvas';
+import { addWorldObject, openPeople, openSessionMenu, openWorldPlace } from './testing/worldPlaces';
 import { scoreAgentTestResponse } from './canvasAgentTest';
 import { persistCanonicalProjectPrd, projectEvermindNodePatch } from './canvasProjectSync';
 // The five pure rules that used to be asserted HERE — auto-apply, connected actions,
@@ -66,6 +67,7 @@ vi.mock('@/lib/viewerSession', () => ({ useViewerSession: () => ({ ready: true, 
  *  a fresh set of spies per `useToast()` call could only ever assert "nothing". */
 const toasts = vi.hoisted(() => ({ show: vi.fn(), success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn(), dismiss: vi.fn() }));
 vi.mock('@/components/ToastProvider', () => ({ useToast: () => toasts }));
+vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
 
 /** Delegates to the real canvas section (the part of the ONE shared report that reads the
  *  board) unless a test asks it to fail, so the success path keeps exercising the genuine builder. */
@@ -112,23 +114,6 @@ vi.mock('./canvasLazyPanels', async (importOriginal) => {
  * this file in the pass that raised this number, and each one had been paying a
  * full canvas mount to assert something with no DOM in it.
  */
-/**
- * Open the ••• sheet.
- *
- * The view commands — zoom, fit, arrange, mini map, outline, and whatever the 3D scene
- * contributes — are a section IN HERE now rather than a group on the bar. They move the
- * viewport; they do not advance the work, so none of the arc's five stages can honestly
- * caption them, and a second floating pill in the corner is what deleting the left-hand
- * rail fixed. Every test that used to reach for them on the bar opens the sheet first.
- */
-const openBoardMenu = () => {
-  // ENSURE OPEN, not toggle. The trigger is one button with two meanings, so a test that
-  // reaches into the sheet twice closed it the second time and then asserted against a
-  // sheet that was not on screen. It reports its own state, so ask before pressing.
-  const trigger = screen.getByRole('button', { name: 'More session actions' });
-  if (trigger.getAttribute('aria-expanded') !== 'true') fireEvent.click(trigger);
-};
-
 
 /**
  * The Brain header keeps Context, its menu and Close; every display and placement setting —
@@ -187,17 +172,17 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     const board = () => container.querySelector<HTMLElement>('[data-brain-side]')!;
     const shell = () => container.querySelector<HTMLElement>('[data-fullscreen]')!;
 
-    // regression: the Brain docks LEFT by default (the one workspace shell reads Brain left,
-    // stage right); the person's own choice of the other edge still holds.
-    expect(board()).toHaveAttribute('data-brain-side', 'left');
-    expect(board()).toHaveAttribute('data-brain-open', 'true');
-    expect(shell().style.getPropertyValue('--brain-dock-left')).toBe('330px');
-    expect(shell().style.getPropertyValue('--brain-dock-right')).toBe('0px');
-
-    fireEvent.click(brainMenuItem('Dock Brain to the right'));
+    // regression: the Brain docks RIGHT by default, under the header's Brain button; the person's own choice of the
+    // other edge still holds.
     expect(board()).toHaveAttribute('data-brain-side', 'right');
+    expect(board()).toHaveAttribute('data-brain-open', 'true');
     expect(shell().style.getPropertyValue('--brain-dock-right')).toBe('330px');
     expect(shell().style.getPropertyValue('--brain-dock-left')).toBe('0px');
+
+    fireEvent.click(brainMenuItem('Dock Brain to the left'));
+    expect(board()).toHaveAttribute('data-brain-side', 'left');
+    expect(shell().style.getPropertyValue('--brain-dock-left')).toBe('330px');
+    expect(shell().style.getPropertyValue('--brain-dock-right')).toBe('0px');
 
     // A closed Brain claims nothing, so the board takes its full width back.
     fireEvent.click(screen.getByRole('button', { name: 'Close Brain chat' }));
@@ -233,6 +218,8 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
   beforeEach(() => {
     localStorage.clear();
+    // Brain starts shut (`brainDockPreferences.test.ts`). These tests are about a person who left it open.
+    localStorage.setItem('builderforce:create:brain-dock', JSON.stringify({ open: true }));
     // The guided-tour offer fires on the FIRST visit to a section, and a guest
     // board's audience is the constant `guest` — so clearing storage above made
     // every render in this file open the welcome dialog over the canvas. Two
@@ -306,8 +293,18 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     await waitFor(() => expect(screen.queryAllByRole('button', { name: 'Switch to Hybrid' })).toHaveLength(0));
   });
 
-  it('files undo and redo under Make', () => {
-    render(<CreationCanvas initialSurface="room" sessionId="history-controls-test" persistence="local" />);
+  it('stands undo and redo in the bar over the ground, once each', async () => {
+    render(<CreationCanvas initialSurface="room" sessionId="history-bar-test" persistence="local" />);
+    const bar = await screen.findByTestId('world-object-bar');
+    for (const name of ['Undo canvas change', 'Redo canvas change']) {
+      const controls = screen.getAllByRole('button', { name });
+      expect(controls, name).toHaveLength(1);
+      expect(bar).toContainElement(controls[0]!);
+    }
+  });
+
+  it('files undo and redo under Make on a surface drawn on its own', () => {
+    render(<OwnSurfaceCanvas sessionId="history-controls-test" />);
     // `History` was a caption naming the implementation. Taking a change back is how you
     // SHAPE what is on the board, which is what Make means.
     const group = screen.getByRole('group', { name: 'Make — shape what is in the session' });
@@ -317,10 +314,11 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
   it('keeps the canvas view controls reachable from the board sheet', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="mobile-canvas-actions-test" persistence="local" />);
-    // Fit rides the bar over the World's ground.
-    const fit = await screen.findByTestId('canvas-view-fit');
-    expect(screen.getByTestId('world-object-bar')).toContainElement(fit);
-    openBoardMenu();
+    // Fit is on the World's right edge, once.
+    await screen.findByTestId('world-object-bar');
+    expect(screen.getByTestId('agent-world-zoomrail').querySelectorAll('[data-nav="reset"]')).toHaveLength(1);
+    expect(screen.queryByTestId('canvas-view-fit')).toBeNull();
+    await openSessionMenu();
     const controls = screen.getByRole('group', { name: 'Canvas view controls' });
     expect(controls).toContainElement(screen.getByRole('button', { name: 'Zoom in' }));
     expect(controls).toContainElement(screen.getByRole('button', { name: 'Zoom out' }));
@@ -349,10 +347,11 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: desktopWidth });
   });
 
-  it('opens the outcome scorecard from the session bar and explains local baselines', () => {
+  it('opens the outcome scorecard from the session bar and explains local baselines', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="outcome-metrics-test" persistence="local" />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'View outcome metrics' }));
+    fireEvent.click(await screen.findByTestId('world-tools-button'));
+    fireEvent.click(within(screen.getByTestId('world-tools-menu')).getByRole('button', { name: 'View outcome metrics' }));
     expect(screen.getByRole('complementary', { name: 'Session outcome metrics' })).toBeInTheDocument();
     expect(screen.getByText('Idea → delivery')).toBeInTheDocument();
     expect(screen.getByText('Save to establish a baseline')).toBeInTheDocument();
@@ -722,7 +721,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     expect(screen.getByText('Fall campaign workflow')).toBeInTheDocument();
     expect(screen.getAllByText('Campaign landing page').length).toBeGreaterThan(0);
     expect(screen.getByText('Campaign forecast')).toBeInTheDocument();
-    expect(screen.getByLabelText('Active collaborators')).toBeInTheDocument();
+    expect(openPeople()).toBeInTheDocument();
     const canvasPrompt = screen.getByLabelText('Ask Brain about this canvas');
     expect(canvasPrompt).toHaveValue('');
     // ChatInput must not override the Canvas dock's bounded CSS width inline.
@@ -814,22 +813,22 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     render(<CreationCanvas initialSurface="room" sessionId="brain-dock-preference-test" persistence="local" />);
 
     const dock = screen.getByRole('complementary', { name: 'Brain chat' });
-    expect(dock).toHaveAttribute('data-side', 'left');
+    expect(dock).toHaveAttribute('data-side', 'right');
     expect(dock).toHaveAttribute('data-size', 'slim');
 
-    fireEvent.click(brainMenuItem('Dock Brain to the right'));
+    fireEvent.click(brainMenuItem('Dock Brain to the left'));
     fireEvent.click(brainMenuItem('Expand Brain chat'));
 
-    expect(screen.getByRole('complementary', { name: 'Brain chat' })).toHaveAttribute('data-side', 'right');
+    expect(screen.getByRole('complementary', { name: 'Brain chat' })).toHaveAttribute('data-side', 'left');
     expect(screen.getByRole('complementary', { name: 'Brain chat' })).toHaveAttribute('data-size', 'expanded');
-    expect(JSON.parse(localStorage.getItem('builderforce:create:brain-dock')!)).toMatchObject({ side: 'right', size: 'expanded' });
+    expect(JSON.parse(localStorage.getItem('builderforce:create:brain-dock')!)).toMatchObject({ side: 'left', size: 'expanded' });
 
     // Closing Brain must leave a way back to it — and must NOT take the prompt with
     // it, because the prompt belongs to the page, not to the Brain surface.
     fireEvent.click(screen.getByRole('button', { name: 'Close Brain chat' }));
     expect(screen.queryByRole('complementary', { name: 'Brain chat' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Ask Brain about this canvas')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Show Brain chat' }));
+    fireEvent.click(screen.getByTestId('agent-world-brain'));
     expect(screen.getByRole('complementary', { name: 'Brain chat' })).toBeInTheDocument();
     // Four placement changes re-render the whole board, which runs ~20s on a loaded
     // box — past the default. A timeout here would read as "the dock broke" when it
@@ -904,12 +903,11 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
     // Dock the prompt into the Brain panel's column, then close it outright — both are
     // legitimate choices while the board is on screen. Docked, the prompt has no header
-    // of its own (the panel's is above it), so the way to put it away is the stage
-    // toolbar's placement control — the one that exists in every placement.
+    // of its own (the panel's is above it), so the way to put it away is the panel's own menu.
     fireEvent.click(screen.getByTestId('canvas-prompt-dock'));
     expect(screen.getByTestId('canvas-composer')).toHaveAttribute('data-placement', 'docked');
     expect(screen.getByRole('complementary', { name: 'Brain chat' })).toContainElement(screen.getByTestId('canvas-composer'));
-    fireEvent.click(screen.getByTestId('canvas-prompt-placement-closed'));
+    fireEvent.click(brainMenuItem('Close the prompt'));
     expect(screen.queryByTestId('canvas-composer')).not.toBeInTheDocument();
 
     // Chat becomes the surface (a place in the World, opened in its panel): there is no
@@ -991,7 +989,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     expect(screen.getByRole('complementary', { name: 'Brain chat' })).toBeInTheDocument();
     expect(screen.getAllByRole('log', { name: 'Brain chat history' })).toHaveLength(1);
     const shell = container.querySelector<HTMLElement>('[data-fullscreen]');
-    expect(shell?.style.getPropertyValue('--brain-dock-left')).toBe('330px');
+    expect(shell?.style.getPropertyValue('--brain-dock-right')).toBe('330px');
   });
 
   it('collapses the Brain Object to its mark while the conversation is docked', () => {
@@ -1023,8 +1021,8 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     const resizer = screen.getByRole('separator', { name: 'Resize Brain chat' });
     expect(resizer).toHaveAttribute('aria-valuenow', '330');
 
-    // Brain is docked left by default, so widening it means dragging its edge rightwards.
-    fireEvent.keyDown(resizer, { key: 'ArrowRight' });
+    // Brain is docked right by default, so widening it means dragging its edge leftwards.
+    fireEvent.keyDown(resizer, { key: 'ArrowLeft' });
     expect(screen.getByRole('separator', { name: 'Resize Brain chat' })).toHaveAttribute('aria-valuenow', '354');
     expect(JSON.parse(localStorage.getItem('builderforce:create:brain-dock')!)).toMatchObject({ width: 354 });
 
@@ -1066,18 +1064,18 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
   // 1400ms and then report a `delivered` workflow-run from provider
   // `browser-draft` with `validation: passed` — a success nothing observed. Run
   // must now surface the real precondition instead of simulating a result.
-  it('runs the flow from the command bar, and never fabricates a local run', async () => {
+  it('runs the flow from the World bar\'s Tools, and never fabricates a local run', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="workflow-widget-run-test" persistence="local" />);
 
     // RUN IS A SESSION ACTION NOW, not a button on a card. The `workflow` card became a
     // `frame` bounding real `flowStep` objects — the flow is a REGION of the board, so
-    // there is no one card left to hang Run off. It leads the COMMAND BAR: running the
-    // board is the most direct thing you can do TO it, and the top-right corner is for
-    // work LEAVING the canvas. Asserted as "exactly one, and it is in the bar" — the
-    // failure this replaces was a SECOND Run drawn on the object.
+    // there is no one card left to hang Run off. It is in the Tools of the World's bar, with
+    // the rest of what is done to the session. Asserted as "exactly one, and it is in
+    // Tools" — the failure this replaces was a SECOND Run drawn on the object.
+    fireEvent.click(await screen.findByTestId('world-tools-button'));
     const runs = screen.getAllByRole('button', { name: 'Run workflow' });
     expect(runs).toHaveLength(1);
-    expect(screen.getByTestId('canvas-command-bar')).toContainElement(runs[0]);
+    expect(screen.getByTestId('world-tools-menu')).toContainElement(runs[0]);
     fireEvent.click(runs[0]);
 
     expect(await screen.findByText('Save this workflow')).toBeInTheDocument();
@@ -1412,9 +1410,9 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     expect(screen.getAllByText('Campaign Strategist').length).toBeGreaterThan(0);
   });
 
-  it('adds a reusable Marketplace object pack to the session', () => {
+  it('adds a reusable Marketplace object pack to the session', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="template-test" persistence="local" />);
-    fireEvent.click(screen.getByRole('button', { name: 'More session actions' }));
+    await openSessionMenu();
     fireEvent.click(screen.getByRole('button', { name: 'Templates' }));
     // Two controls legitimately offer "Product discovery": the Business TEMPLATE
     // and the Marketplace PACK. This test is about the pack, so it matches the
@@ -1435,7 +1433,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     await addWorldObject('frame');
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Decision review' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save as reusable frame' }));
-    fireEvent.click(screen.getByRole('button', { name: 'More session actions' }));
+    await openSessionMenu();
     fireEvent.click(screen.getByRole('button', { name: 'Templates' }));
 
     expect(screen.getByText('Reusable frame saved to your template library')).toBeInTheDocument();
@@ -1462,14 +1460,11 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     expect(screen.getByText('0 stroke(s)')).toBeInTheDocument();
   });
 
-  it('puts the pen, its colour and its width in reach before the stroke, not after it', () => {
+  it('puts the pen, its colour and its width in reach before the stroke, not after it', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="pen-tray-test" persistence="local" />);
-    // Draw LEADS IDEA on the bar now — putting a mark on a board is one of the first
-    // things anybody does, and it was a ••• row filed beside "export the session". The
-    // sheet keeps a phone-only copy (the breakpoint stands the glyph down), so this
-    // reaches for the one in the group rather than by name across the whole document.
-    const idea = screen.getByRole('group', { name: 'Idea — put something in the session' });
-    fireEvent.click(within(idea).getByRole('button', { name: 'Draw' }));
+    // Draw is named in the Tools of the bar over the ground.
+    fireEvent.click(await screen.findByTestId('world-tools-button'));
+    fireEvent.click(within(screen.getByTestId('world-tools-menu')).getByRole('button', { name: 'Draw' }));
     const tray = screen.getByRole('toolbar', { name: 'Drawing tools' });
     for (const tool of ['Pen', 'Highlighter', 'Line', 'Box', 'Circle', 'Text', 'Eraser']) {
       expect(within(tray).getByRole('button', { name: tool })).toBeInTheDocument();
@@ -1488,17 +1483,18 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
   it('keeps the session header focused and moves object commands into contextual controls', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="header-test" persistence="local" />);
 
-    expect(screen.getByRole('button', { name: 'More session actions' })).toBeInTheDocument();
+    await screen.findByTestId('world-object-bar');
+    expect(screen.getAllByTestId('world-tools-button')).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'Templates' })).not.toBeInTheDocument();
     openObjectDetails('Fall campaign workflow');
     // One object carries its own bar where it stands, and its commands in the outline; the toolbar is for several.
     expect(screen.queryByLabelText('Selection actions')).not.toBeInTheDocument();
-    openAccessibleOutline();
+    await openAccessibleOutline();
     fireEvent.click(await screen.findByRole('button', { name: 'Actions for Fall campaign workflow' }));
     expect(within(screen.getByRole('complementary', { name: 'Accessible canvas outline' })).getByRole('button', { name: 'Duplicate' })).toBeInTheDocument();
   });
 
-  it('regression: ONE diagnostics — the Brain chat menu copies it and the session bar has no separate Canvas diagnostics', () => {
+  it('regression: ONE diagnostics — the Brain chat menu copies it and the session bar has no separate Canvas diagnostics', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="diagnostics-test" persistence="local" />);
 
     // The bar's "Canvas diagnostics" popover was a second diagnostics beside the chat's: gone.
@@ -1509,27 +1505,27 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     expect([...screen.queryAllByRole('menuitem', { name: 'Copy diagnostics' }), ...screen.queryAllByRole('button', { name: 'Copy diagnostics' })]).toHaveLength(1);
     fireEvent.click(screen.getAllByRole('button', { name: 'More Brain options' })[0]!);
     // regression: the conversation panel no longer carries a second copy of the same report.
-    fireEvent.click(screen.getByRole('button', { name: 'More session actions' }));
+    await openSessionMenu();
     fireEvent.click(screen.getByRole('button', { name: 'Conversation' }));
     expect(screen.getByRole('complementary', { name: 'Session conversation' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Copy Session chat diagnostics' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Copy diagnostics' })).toBeNull();
   });
 
-  function openAccessibleOutline() {
-    openBoardMenu();
+  async function openAccessibleOutline() {
+    await openSessionMenu();
     fireEvent.click(screen.getAllByRole('button', { name: 'Accessible canvas outline' })[0]!);
   }
 
   it('regression: focusing a World card dismisses the outline without covering the board with settings', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="world-outline-focus-test" persistence="local" />);
     await screen.findByTestId('agent-world-surface');
-    openAccessibleOutline();
+    await openAccessibleOutline();
     fireEvent.click(await screen.findByRole('button', { name: 'Focus Campaign landing page' }));
     expect(screen.queryByRole('complementary', { name: 'Accessible canvas outline' })).not.toBeInTheDocument();
     expect(screen.queryByDisplayValue('Campaign landing page')).not.toBeInTheDocument();
-    const fit = await screen.findByTestId('canvas-view-fit');
-    expect(screen.getByTestId('world-object-bar')).toContainElement(fit);
+    // The ground is in front again: the bar has what acts on it.
+    expect(await screen.findByTestId('world-object-bar')).toContainElement(screen.getByTestId('canvas-quick-add'));
   });
 
   it('opens and closes the accessible outline from the board sheet', async () => {
@@ -1540,7 +1536,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     // zoom/fit rather than floating permanently over the canvas — which is the board
     // sheet now, since reading the board differently is not a stage of the arc.
     expect(screen.queryByRole('complementary', { name: 'Accessible canvas outline' })).not.toBeInTheDocument();
-    openAccessibleOutline();
+    await openAccessibleOutline();
 
     expect(await screen.findByRole('complementary', { name: 'Accessible canvas outline' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Focus Fall campaign workflow' })).toBeInTheDocument();
@@ -1610,7 +1606,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
       restore = undefined;
     });
 
-    it('is an app screen: app bar, surface strip, no command bar, one board menu', async () => {
+    it('is an app screen: the one header, no strip of surfaces or stages, no command bar, one session menu', async () => {
       const onExitToLibrary = vi.fn();
       render(
         <CreationCanvas
@@ -1621,15 +1617,32 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
         />,
       );
 
-      await waitFor(() => expect(screen.getByTestId('canvas-app-bar')).toBeInTheDocument());
-      expect(screen.getByTestId('canvas-app-bar-back')).toBeInTheDocument();
-      expect(screen.getByTestId('canvas-app-bar-stage')).toBeInTheDocument();
-      expect(screen.getByTestId('canvas-app-bar-roster')).toBeInTheDocument();
+      const header = within(await screen.findByTestId('agent-world-header'));
+      const openProject = async () => {
+        fireEvent.click(within(header.getByTestId('project-menu')).getByRole('button'));
+        return within(await screen.findByTestId('agent-world-header-fold'));
+      };
+      expect(screen.getAllByTestId('agent-world-header')).toHaveLength(1);
+      // Saved, people and where you are stand in the project menu; there is no •••.
+      const folded = await openProject();
+      for (const part of ['saved', 'people', 'location']) expect(screen.getByTestId('agent-world-header').querySelector(`[data-header-part="${part}"]`), part).toBeNull();
+      expect(folded.getByTestId('canvas-save-chip')).toBeInTheDocument();
+      expect(folded.getByRole('button', { name: 'World' })).toBeInTheDocument();
       expect(screen.queryByTestId('canvas-surface-strip')).toBeNull();
+      expect(header.queryAllByRole('tab')).toHaveLength(0);
       expect(screen.queryByTestId('canvas-command-bar')).toBeNull();
-      expect(screen.getAllByTestId('canvas-board-menu')).toHaveLength(1);
+      // ONE way to the session's menu: the World bar's Tools.
+      expect(screen.queryByTestId('canvas-board-menu')).toBeNull();
+      expect(await screen.findAllByTestId('world-tools-button')).toHaveLength(1);
 
-      fireEvent.click(screen.getByTestId('canvas-app-bar-back'));
+      // The stages are in the session's details, opened from its name.
+      fireEvent.click(await waitFor(() => screen.getByTestId('agent-world-location').querySelector<HTMLElement>('[data-crumb="session"]')!));
+      expect(screen.queryByTestId('agent-world-header-fold')).toBeNull();
+      expect(within(await screen.findByTestId('session-details')).getAllByRole('tab')).toHaveLength(5);
+
+      // The way out is in the project menu.
+      await openProject();
+      fireEvent.click(screen.getByRole('button', { name: 'Back to your library' }));
       expect(onExitToLibrary).toHaveBeenCalledTimes(1);
 
       // The command bar is unmounted, not hidden: a `display:none` bar would still
@@ -1637,6 +1650,12 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
       const shell = document.querySelector('.app-full-height') as HTMLElement | null;
       expect(shell).not.toBeNull();
       expect(shell!.style.getPropertyValue('--canvas-command-bar-space')).not.toBe('66px');
+    });
+
+    it('keeps the command bar when an editor host draws the surface itself, even at 390px', async () => {
+      render(<OwnSurfaceCanvas sessionId="editor-own-surface-phone-test" />);
+      await waitFor(() => expect(screen.getByTestId('canvas-command-bar')).toBeInTheDocument());
+      expect(screen.getAllByTestId('canvas-board-menu')).toHaveLength(1);
     });
 
     it('keeps desktop chrome when an editor host owns a surface, even at 390px', async () => {
@@ -1649,30 +1668,31 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
         />,
       );
 
-      await waitFor(() => expect(screen.getByTestId('canvas-command-bar')).toBeInTheDocument());
-      // The phone app bar stays in the tree (CSS first-paint) but the JS host gate
-      // keeps the command bar mounted and the board-menu on that bar, not on the app bar.
-      expect(screen.getAllByTestId('canvas-board-menu')).toHaveLength(1);
+      // The World's bar is the desktop's: nothing folded, and one way to the session's menu.
+      expect(await screen.findByTestId('world-object-bar')).not.toHaveAttribute('data-tools');
+      expect(screen.getAllByTestId('world-tools-button')).toHaveLength(1);
+      expect(screen.queryByTestId('canvas-board-menu')).toBeNull();
       expect(document.querySelector('.app-full-height')).toHaveAttribute('data-host', 'editor');
     });
 
-    it('opens Brain as a sheet under the app bar, and the unread count only while closed', async () => {
+    it('opens Brain as a sheet under the header, and the unread count only while closed', async () => {
       render(<CreationCanvas initialSurface="room" sessionId="phone-brain-sheet-test" persistence="local" />);
 
-      await waitFor(() => expect(screen.getByTestId('canvas-app-bar')).toBeInTheDocument());
-      const launcher = await screen.findByTestId('canvas-brain-launcher');
-      expect(launcher).toHaveAttribute('data-state', 'idle');
+      await waitFor(() => expect(screen.getByTestId('agent-world-header')).toBeInTheDocument());
+      const brain = screen.getByTestId('agent-world-brain');
+      await waitFor(() => expect(brain).toHaveAttribute('aria-pressed', 'false'));
 
-      fireEvent.click(launcher);
+      fireEvent.click(brain);
       expect(screen.getByTestId('canvas-brain-veil')).toBeInTheDocument();
       expect(screen.getByTestId('canvas-brain-grabber')).toBeInTheDocument();
-      // Open is "you are reading it": the launcher (and its unread count) unmounts.
-      expect(screen.queryByTestId('canvas-brain-launcher')).toBeNull();
+      // Open is "you are reading it": the button is pressed and carries no count.
+      expect(brain).toHaveAttribute('aria-pressed', 'true');
+      expect(brain.querySelector('.aw-needs__count')).toBeNull();
     });
 
-    it('opens every arc group from the composer +, in order', async () => {
+    it('regression: the composer + opens what the World\'s bar and its Tools do not have, and no copy of them', async () => {
       render(<CreationCanvas initialSurface="room" sessionId="phone-actions-sheet-test" persistence="local" />);
-      await waitFor(() => expect(screen.getByTestId('canvas-app-bar')).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByTestId('agent-world-header')).toBeInTheDocument());
       expect(screen.queryByTestId('canvas-command-bar')).toBeNull();
 
       fireEvent.click(screen.getByTestId('canvas-actions-trigger'));
@@ -1680,30 +1700,34 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
       const groups = within(sheet).getAllByRole('group')
         .map((el) => el.getAttribute('data-group'))
         .filter((id): id is string => Boolean(id));
-      expect(groups).toEqual(['idea', 'make', 'run', 'measure', 'reach', 'board']);
+      expect(groups).toEqual(['reach', 'board']);
+      for (const name of ['Undo canvas change', 'Redo canvas change', 'Run workflow', 'Present', 'Draw', 'Publish', 'Record walkthrough', 'Start standup', 'Start call', 'View outcome metrics']) {
+        expect(within(sheet).queryByRole('button', { name }), name).toBeNull();
+      }
+      expect(within(sheet).getByRole('button', { name: 'Invite' })).toBeInTheDocument();
     });
 
     it('closes the + sheet when one of its actions runs', async () => {
       render(<CreationCanvas initialSurface="room" sessionId="phone-actions-close-test" persistence="local" />);
-      await waitFor(() => expect(screen.getByTestId('canvas-app-bar')).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByTestId('agent-world-header')).toBeInTheDocument());
 
       fireEvent.click(screen.getByTestId('canvas-actions-trigger'));
       const sheet = screen.getByTestId('canvas-actions-sheet');
       // A sheet that stays open over the panel it just opened is a sheet in the way:
       // every session action is wrapped once so pressing one puts the sheet away.
-      fireEvent.click(within(sheet).getByRole('button', { name: /Add to the session/ }));
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Invite' }));
       await waitFor(() => expect(screen.queryByTestId('canvas-actions-sheet')).toBeNull());
     });
 
     it('arms Ask while the Brain sheet is open, and restores the surface default after', async () => {
       render(<CreationCanvas initialSurface="room" sessionId="phone-brain-ask-test" persistence="local" />);
-      await waitFor(() => expect(screen.getByTestId('canvas-app-bar')).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByTestId('agent-world-header')).toBeInTheDocument());
 
-      // Ideas is a place in the World (no surface strip under the app bar).
+      // Ideas is a place in the World (no surface strip under the header).
       await openPlace('Ideas');
       expect(screen.getByTestId('canvas-composer')).toHaveAttribute('data-intent', 'captureIdea');
 
-      fireEvent.click(await screen.findByTestId('canvas-brain-launcher'));
+      fireEvent.click(screen.getByTestId('agent-world-brain'));
       expect(screen.getByTestId('canvas-brain-veil')).toBeInTheDocument();
       expect(screen.getByTestId('canvas-composer')).toHaveAttribute('data-intent', 'ask');
 

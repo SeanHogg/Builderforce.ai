@@ -1,7 +1,6 @@
-/* Where the World's object bar sits: over the prompt and the timeline, in the middle of what the Brain dock leaves. Its look is `IconBar`'s. */
-.bar { position:absolute; z-index:9; bottom:max(80px,calc(var(--composer-space, 0px) + 8px)); left:calc(50% + (var(--brain-dock-left, 0px) - var(--brain-dock-right, 0px)) / 2); display:flex; max-width:calc(100% - 16px); box-sizing:border-box; overflow-x:auto; padding:4px; border:1px solid var(--bf-border); border-radius:var(--radius-lg); background:var(--bf-surface); box-shadow:0 9px 28px var(--canvas-shadow); transform:translateX(-50%); }
-/* Looking stands a little apart from arranging. */
-.bar :global([data-iconbar-item='fit']) { margin-inline-start:8px; }
+/* Where the World's object bar sits: over the prompt and the timeline, in the middle of what the Brain dock and the World's open
+   panel (`--aw-panel`, its real width, `usePanelWidth`) leave, and never wider than that. Its look is `IconBar`'s. */
+.bar { position:absolute; z-index:9; bottom:max(80px,calc(var(--composer-space, 0px) + 8px)); left:calc(50% + (var(--brain-dock-left, 0px) - var(--brain-dock-right, 0px) + var(--aw-panel, 0px)) / 2); display:flex; max-width:calc(100% - var(--brain-dock-left, 0px) - var(--brain-dock-right, 0px) - var(--aw-panel, 0px) - 16px); box-sizing:border-box; overflow-x:auto; padding:4px; border:1px solid var(--bf-border); border-radius:var(--radius-lg); background:var(--bf-surface); box-shadow:0 9px 28px var(--canvas-shadow); transform:translateX(-50%); }
 @media (max-width:767px) { .bar { bottom:max(120px,calc(var(--composer-space, 0px) + 8px)); } }
 
 /* THE WORLD ON A PHONE (the web canvas; the editor's World keeps its own layout). The stage gets every row it can: the questions
@@ -19,9 +18,7 @@
   /* The World's own side panel takes the whole phone, its last buttons where this bar stands. The bar keeps its place in the page,
      or the questions and the timeline would come out behind the panel. */
   :global([data-canvas-shell]:not([data-host='editor']):has(.aw-shell[data-open])) .bar { visibility:hidden; }
-  /* Six icons take the whole row: a text beside one is cut to two letters here, so it stays in the name only. */
   :global([data-canvas-shell]:not([data-host='editor'])) .bar > * { flex:none; }
-  :global([data-canvas-shell]:not([data-host='editor'])) .bar :global(.bf-iconbar__label) { position:absolute !important; width:1px !important; height:1px !important; overflow:hidden !important; clip-path:inset(50%) !important; }
   :global([data-canvas-shell]:not([data-host='editor'])):has(.bar) :global([data-testid='canvas-brain-launcher']:not([data-prompt='float'])) { bottom:calc(var(--composer-space, 0px) + var(--world-foot) + var(--world-gap)) !important; }
 
   :global([data-canvas-shell]:not([data-host='editor'])):has(.bar[data-tools='folded']) :global(:is(.aw-hud-slot, .aw-timeline)) { display:none; }
@@ -29,7 +26,7 @@
   :global([data-canvas-shell]:not([data-host='editor'])):has(.bar) :global(.aw-topbar) { --bf-ctl-size:44px; --aw-rail-ctl:40px; }
   :global([data-canvas-shell]:not([data-host='editor'])):has(.bar) :global(.aw-viewtools), :global([data-canvas-shell]:not([data-host='editor'])):has(.bar) :global(.aw-zoomrail) { --bf-ctl-size:40px; --aw-rail-ctl:40px; }
 
-  /* The site card stands over the bar. Folded it is one line: the app bar already names the session. */
+  /* The site card stands over the bar. Folded it is one line: the header already names the session. */
   :global([data-canvas-shell]:not([data-host='editor'])):has(.bar) :global(.aw-stage > .aw-sign[data-guidance]) { --aw-rail-ctl:40px; bottom:calc(var(--world-pill) + var(--world-gap) + var(--world-bar) + var(--world-gap)) !important; }
   :global([data-canvas-shell]:not([data-host='editor'])):has(.bar[data-tools='folded']) :global(.aw-stage > .aw-sign[data-guidance][data-named] .aw-sign__hd) { display:none; }
   :global([data-canvas-shell]:not([data-host='editor'])):has(.bar[data-tools='folded']) :global(.aw-stage > .aw-sign[data-guidance][data-named]) { padding-block:10px !important; }

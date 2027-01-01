@@ -11,13 +11,13 @@ import { workforceFor } from '@/lib/workforce/tabWorkforces';
 import { runDueObjects } from '@builderforce/agent-workforce';
 import type { ScheduledObjectsOutcome } from './scheduledPlay';
 
-export function scheduledRunPorts(sessionId: string, projectId: string): {
+export function scheduledRunPorts(sessionId: string, projectId: string, card?: { siteId: string; title: string }): {
   loadApproval: () => Promise<GrantApproval | null>;
   runAgents: () => Promise<ScheduledObjectsOutcome>;
   runObjects: (objectIds: string[]) => Promise<ScheduledObjectsOutcome>;
 } {
   return {
-    runAgents: () => runScheduledAgents(sessionId, projectId),
+    runAgents: () => runScheduledAgents(sessionId, projectId, card),
     loadApproval: async () => (await creationSessionScheduleApi.get(sessionId)).grantApproval,
     async runObjects(objectIds) {
       const launched = workforceFor(projectId);

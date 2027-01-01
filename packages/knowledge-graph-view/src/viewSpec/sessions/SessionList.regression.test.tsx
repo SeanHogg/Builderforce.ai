@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { laySessions } from '../../stage/world/sessions/sessionGround';
 import { AGENT_WORLD_COPY_EN as copy } from '../agentWorldCopy';
+import { AgentWorldSurface } from '../AgentWorldSurface';
 import { SessionList } from './SessionList';
 import type { WorldSessions } from './worldSessions';
 
@@ -23,6 +24,13 @@ describe('the sessions as a list', () => {
         expect(screen.getByRole('region', { name: copy.sessionsOffGround }).querySelectorAll('button')).toHaveLength(1);
         fireEvent.click(screen.getByRole('button', { name: /Launch/ }));
         expect(enter).toHaveBeenCalledWith('2');
+    });
+
+    it('regression: in the empty lot without 3D the list speaks the host\'s language', () => {
+        const view = render(<AgentWorldSurface site={{ status: 'idle' }} sessions={sessions(vi.fn())} copy={{ sessionsOnGround: 'Sur la carte', sessionObjects: '{n} objets' }} />);
+        const lot = within(view.container.querySelector<HTMLElement>('.aw-empty-lot')!);
+        expect(lot.getByRole('region', { name: 'Sur la carte' }).textContent).toContain('3 objets');
+        expect(lot.queryByRole('region', { name: copy.sessionsOnGround })).toBeNull();
     });
 
     it('regression: the session the person is in says so, and is not entered again', () => {

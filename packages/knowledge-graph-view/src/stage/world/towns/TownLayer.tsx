@@ -8,13 +8,15 @@
 import { useContext, useMemo } from 'react';
 import { U } from '../../../compute/tasks/placement/levelGeometry';
 import type { AgentWorldRow } from '../../../viewSpec/agentWorldTypes';
+import { StageBusContext } from '../../anchor/stageBus';
 import { WorkspaceSiteContext } from '../hq/siteContext';
 import { Part } from '../landmarks/parts';
 import { placeHandle } from '../placeHandle';
+import { useGroundClicks } from '../sessions/useGroundClicks';
 import { InstancedSolids } from '../solids/InstancedSolids';
 import type { WorldLayerProps } from '../worldLayers';
 import { UNIT_BOX, useShapeGeometry, type Shape } from '../worldShapes';
-import { PAVING, TOWN_SIGN_TOP, townSignAt, townSolids, townStands, type TownBuilding, type TownStand } from './townStands';
+import { PAVING, TOWN_SIGN_TOP, townAt, townSignAt, townSolids, townStands, type TownBuilding, type TownStand } from './townStands';
 
 const NO_ROWS: readonly AgentWorldRow[] = [];
 
@@ -46,6 +48,8 @@ export function TownLayer({ world, shadows }: WorldLayerProps) {
     const places = site?.places ?? NO_ROWS, openId = site?.openId;
     const towns = useMemo(() => townStands(places), [places]);
     const solids = useMemo(() => townSolids(towns), [towns]);
+    // The town's ground is one flat target of its own size: its sign and its buildings win the click.
+    useGroundClicks(useContext(StageBusContext), (point) => townAt(towns, point), (id) => site?.pickPlace(id));
     if (!world || !towns.length) return null;
     const open = openId ? towns.flatMap(({ buildings }) => buildings).find(({ row }) => row.id === openId) : undefined;
     return <group scale={U}>

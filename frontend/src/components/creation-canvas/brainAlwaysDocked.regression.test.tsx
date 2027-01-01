@@ -6,7 +6,7 @@ import { BrainObjectBody } from './bodies/BrainObjectBody';
 import { BrainSurfaceProvider } from './brainSurfaceContext';
 import { useCanvasPromptPlacement } from './chrome/useCanvasPromptPlacement';
 import { CanvasBrainDockHost } from './stage/CanvasBrainDockHost';
-import { CanvasBrainLauncher } from './stage/CanvasBrainLauncher';
+import { CanvasHeaderBrain } from './chrome/CanvasHeaderBrain';
 import { CanvasTestValues } from './testing/CanvasTestValues';
 
 /**
@@ -43,8 +43,8 @@ function StoredBrain({ updateBrainDock = vi.fn() }: { updateBrainDock?: (patch: 
       sessionState={{ brainDock } as never}
       runtime={{ updateBrainDock } as never}
       actions={{ brain: { brainUnreadReplies: 0 }, files: { openHistory: vi.fn() } } as never}
-      chat={{ brainDockDrawn, effectivePromptPlacement: placement, promptInBrainPanel: inBrainPanel, promptMoves: { onUndockPrompt: null, onDockPrompt: null }, composer: null, conversation } as never}
-    ><CanvasBrainDockHost /><CanvasBrainLauncher /></CanvasTestValues>
+      chat={{ brainDockDrawn, effectivePromptPlacement: placement, promptInBrainPanel: inBrainPanel, promptMoves: { onDockPrompt: null }, composer: null, conversation } as never}
+    ><CanvasBrainDockHost /><CanvasHeaderBrain /></CanvasTestValues>
   );
 }
 
@@ -68,7 +68,7 @@ describe('regression: the Brain is always docked', () => {
     const updateBrainDock = vi.fn();
     render(<StoredBrain updateBrainDock={updateBrainDock} />);
     expect(screen.queryByRole('complementary', { name: 'Brain chat' })).toBeNull();
-    fireEvent.click(screen.getByTestId('canvas-brain-launcher'));
+    fireEvent.click(screen.getByTestId('agent-world-brain'));
     expect(updateBrainDock).toHaveBeenCalledWith({ open: true });
   });
 

@@ -12,7 +12,7 @@ import { isComposerCommandMessage, type BrainMessage } from '@seanhogg/builderfo
  * On a phone the Brain dock is a SHEET, and rule two of this canvas is that Brain
  * never covers the surface uninvited. That is only honest if the reader can tell
  * something arrived — otherwise "you open it when you want it" means "you open it
- * every thirty seconds in case". The launcher pill above the composer therefore
+ * every thirty seconds in case". The header's Brain button therefore
  * carries a count, and this is the count.
  *
  * ── WHAT "UNREAD" MEANS HERE ─────────────────────────────────────────────────────

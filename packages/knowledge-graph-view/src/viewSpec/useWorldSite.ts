@@ -7,7 +7,8 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { placeRunOf, type PlaceAction, type WorkspaceSiteValue } from '../stage/world/hq/siteContext';
+import { placeRunOf, type PlaceAction, type TownsListed, type WorkspaceSiteValue } from '../stage/world/hq/siteContext';
+import type { AgentWorldCopy } from './agentWorldCopyTypes';
 import type { AgentWorldRow, ObjectViewModel, WorldRoom } from './agentWorldTypes';
 import type { WorldEditing } from './worldEditing';
 import type { InteriorDoor } from './interior/interiorSource';
@@ -35,6 +36,12 @@ export interface WorldSiteInputs {
     interior?: InteriorDoor | undefined;
     /** The person's sessions on the ground (`AgentWorldSurfaceProps.sessions`). */
     sessions?: WorldSessions | undefined;
+    /** The towns as a list shows them (`useTownFlights`). */
+    towns?: TownsListed | undefined;
+    /** The share of the stage an open panel covers now. Keep it between renders. */
+    panelShare?: (() => number) | undefined;
+    /** The shell's words in the person's language (`WorkspaceSiteValue.copy`). Keep it between renders. */
+    copy?: AgentWorldCopy | undefined;
 }
 
 /** The object view's own handler for an action; absent ⇒ the host cannot run it. */
@@ -42,7 +49,7 @@ export function objectAction(view: Pick<ObjectViewModel, 'onRun' | 'onStop' | 'o
     return action === 'run' ? view.onRun : action === 'stop' ? view.onStop : view.onPublish;
 }
 
-export function useWorldSite({ places, go, openPlace, pickPlace, picked, objectView, canOpen, focusPanel, room, editing, interior, sessions }: WorldSiteInputs) {
+export function useWorldSite({ places, go, openPlace, pickPlace, picked, objectView, canOpen, focusPanel, room, editing, interior, sessions, towns, panelShare, copy }: WorldSiteInputs) {
     const [opened, setOpened] = useState<string>();
     const pending = useRef<{ id: string; action: PlaceAction } | null>(null);
     const hasObject = objectView != null;
@@ -84,6 +91,9 @@ export function useWorldSite({ places, go, openPlace, pickPlace, picked, objectV
         ...(editing ? { editing } : {}),
         ...(interior ? { interior } : {}),
         ...(sessions ? { sessions } : {}),
+        ...(towns ? { towns } : {}),
+        ...(panelShare ? { panelShare } : {}),
+        ...(copy ? { copy } : {}),
         ...(canOpen ? {
             placeAction: (id: string, action: PlaceAction) => {
                 pending.current = null;
@@ -100,6 +110,6 @@ export function useWorldSite({ places, go, openPlace, pickPlace, picked, objectV
                 openPlace(id);
             },
         } : {}),
-    }), [places, open, pick, openId, objectView, hasObject, focusPanel, canOpen, openPlace, room, editing, interior, sessions]);
+    }), [places, open, pick, openId, objectView, hasObject, focusPanel, canOpen, openPlace, room, editing, interior, sessions, towns, panelShare, copy]);
     return { site: value, openPlace: open };
 }

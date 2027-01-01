@@ -19,10 +19,12 @@
  * differs per host is injected: how an authenticated call is made, and whether
  * this surface may dispatch a run at all.
  */
+import type { AgentArea } from '@builderforce/agent-world/identity';
 import { readChatRunHistory, readChatTicketLinks } from '@seanhogg/builderforce-brain-embedded';
 import { RUNNABLE_KINDS } from './types';
 import type {
   AgentOptionVM,
+  ChatAgentVM,
   ChatQuestionVM,
   ChatRunHistoryVM,
   ChatTicketsAdapter,
@@ -57,7 +59,7 @@ export interface ChatTicketsRestOptions {
  *  it rather than restating it. */
 const RUNNABLE = new Set(RUNNABLE_KINDS);
 
-interface WorkforceAgent { id: string | number; name: string; title?: string; base_model?: string }
+interface WorkforceAgent { id: string | number; name: string; title?: string; base_model?: string; area?: AgentArea | null }
 // PRD 39 §3 push 1: read from `/api/agent-registrations` (envelope `{agents}`),
 // whose rows carry `status`/`framework` rather than the legacy `type`/`isActive`.
 interface RegisteredAgent { id: string | number; name: string; status: string; framework: string }
@@ -104,7 +106,7 @@ export function createChatTicketsRestAdapter(opts: ChatTicketsRestOptions): Chat
     const wfById = new Map<string, WorkforceAgent>();
     for (const agent of [...mine, ...purchased]) wfById.set(String(agent.id), agent);
     const workforce: AgentOptionVM[] = [...wfById.values()].map((a) => ({
-      kind: 'workforce', ref: String(a.id), name: a.name, meta: a.title || a.base_model || '',
+      kind: 'workforce', ref: String(a.id), name: a.name, meta: a.title || a.base_model || '', ...(a.area && { area: a.area }),
     }));
     const agents: AgentOptionVM[] = registered
       .filter((a) => a.status === 'active')
@@ -149,8 +151,12 @@ export function createChatTicketsRestAdapter(opts: ChatTicketsRestOptions): Chat
       }).then(() => undefined),
 
     listAgents: (chatId) =>
-      req<{ agents: Array<{ id: string; agentRef: string; role: string }> }>(`/api/brain/chats/${chatId}/agents`)
-        .then((r) => r.agents.map((a) => ({ id: a.id, agentRef: a.agentRef, role: a.role }))),
+      req<{ agents: ChatAgentVM[] }>(`/api/brain/chats/${chatId}/agents`)
+        .then((r) => r.agents.map(({ id, agentRef, role, name, builtinKind, area }) => ({
+          id, agentRef, role, builtinKind, area,
+          // The server answers the ref itself for an agent it has no name for; the pool may still know it.
+          ...(name && name !== agentRef && { name }),
+        }))),
 
     inviteAgent: (chatId, input) =>
       req(`/api/brain/chats/${chatId}/agents`, { method: 'POST', body: JSON.stringify(input) }).then(() => undefined),

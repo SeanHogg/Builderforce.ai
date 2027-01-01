@@ -72,6 +72,4 @@ export interface WorldHostCopy {
     offerTowns: string;
     /** The towns as a list, where the World cannot be drawn in 3D. */
     townsHeading: string;
-    /** Back from a place to the town it stands in; {name} is the town. */
-    townBack: string;
 }

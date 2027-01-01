@@ -35,6 +35,7 @@ export async function listChatAgents(deps: ChatTicketDeps, tenantId: number, cha
       ...row,
       name: identity?.name ?? row.agentRef,
       builtinKind: identity?.builtinKind ?? null,
+      area: identity?.area ?? null,
     };
   });
 }

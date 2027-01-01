@@ -38,6 +38,8 @@ export abstract class RigState {
     protected model: CameraModel | null = null;
     /** A drag's lean off the model's resting pitch (degrees); a flight or a fit puts it back to 0. */
     protected lean = 0;
+    /** The lean is a flight's (`flyOver`), not a drag's: it goes as the person zooms in. */
+    protected leanFades = false;
     protected followTarget: FollowTarget | null = null;
     protected followOpts: FollowOptions = {};
     protected lastFollowAt = 0;

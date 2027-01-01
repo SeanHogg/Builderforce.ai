@@ -68,7 +68,7 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp, activ
   const query = useSearchParams();
   const search = query.toString();
   const scheduled = useMemo(() => scheduledRunFrom(search), [search]);
-  const ws = useBuilderWorkspace({ store: app.store, name: app.title, modality: app.modality, initialFiles, autoRun: !scheduled });
+  const ws = useBuilderWorkspace({ store: app.store, name: app.title, modality: app.modality, initialFiles, autoRun: !scheduled, siteId: app.nodeId });
   const { runner, store, modalityDef, modalityCopy, livePreview } = ws;
   const reviews = useArtifactReviews(app.binding?.storageProjectId ?? null);
   const appActions = useWorkspaceBrainActions({
@@ -114,10 +114,10 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp, activ
       search,
       play: (options) => playSession(String(store.id), () => startRunRef.current(), options),
       runDue: runCloudScheduleDue,
-      ...scheduledRunPorts(sessionId, String(store.id)),
+      ...scheduledRunPorts(sessionId, String(store.id), { siteId: app.nodeId, title: app.title }),
       report: (report) => { (window as unknown as Record<string, unknown>)[SCHEDULED_RUN_GLOBAL] = report; },
     });
-  }, [boardLoaded, boardPath, canRun, pathname, scheduled, search, serverRoleResolved, sessionId, shown, startRunRef, store.id]);
+  }, [app.nodeId, app.title, boardLoaded, boardPath, canRun, pathname, scheduled, search, serverRoleResolved, sessionId, shown, startRunRef, store.id]);
 
   // The readings are the view bar's tabs (Preview · Code · Data): it asks, this answers.
   // Only the site on screen, in an open panel, owns the header's controls and the readings requests.

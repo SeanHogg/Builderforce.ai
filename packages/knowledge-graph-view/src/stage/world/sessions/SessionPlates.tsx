@@ -4,7 +4,7 @@
  * one read pass and one write pass.
  */
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { U } from '../../../compute/tasks/placement/levelGeometry';
 import type { AgentWorldCopy } from '../../../viewSpec/agentWorldTypes';
 import { sessionFacts, sessionWayIn } from '../../../viewSpec/sessions/SessionList';
@@ -16,6 +16,15 @@ import { applySignWrites, SignSizes, type SignWrite } from '../signs/signFrame';
 import './sessionPlates.css';
 
 const CLEAR_DRAWER = { left: DRAWER_STRIP_PX } as const;
+/** More labels than this at once are no help to anybody: zoomed in, each session has its own, and All sessions lists them. */
+export const MOST_LABELS = 40;
+
+/** What one frame works in, kept for the next: a moving camera makes no garbage. */
+interface Frame { xy: Float64Array; anchor: { ok: boolean; x: number; y: number }; placed: PlacedSign[]; writes: SignWrite[] }
+
+/** Who keeps a label where not everybody can: the session the person is in, then who waits for them, then who is at work. */
+const firstShown = ({ id, needsYou, running }: StandingSession, entered: string | null): number =>
+    (id === entered ? 4 : 0) + (needsYou > 0 ? 2 : 0) + (running ? 1 : 0);
 
 export interface SessionPlatesProps {
     bus: StageBus;
@@ -35,19 +44,27 @@ export function SessionPlates({ bus, sessions, entered, copy, onEnter }: Session
         sizes.refresh(live);
         watch.watch(live);
     }, [sessions, entered, copy, sizes, watch]);
+    const inTurn = useMemo(() => [...sessions].sort((a, b) => firstShown(b, entered) - firstShown(a, entered)), [sessions, entered]);
+    const [frame] = useState<Frame>(() => ({ xy: new Float64Array(2), anchor: { ok: false, x: 0, y: 0 }, placed: [], writes: [] }));
     const move = useCallback(() => {
         const projector = bus.projector;
         if (!projector) return;
-        const xy = new Float64Array(2), placed: PlacedSign[] = [], writes: SignWrite[] = [];
-        for (const { id, stand: { area } } of sessions) {
+        const { xy, anchor, placed, writes } = frame;
+        placed.length = 0;
+        let count = 0;
+        for (const { id, stand: { area } } of inTurn) {
             const el = plates.current.get(id);
             if (!el) continue;
-            const ok = projector.project((area.x + area.w / 2) * U, 0, area.y * U, xy);
-            const at = pinOnStage({ ok, x: xy[0]!, y: xy[1]! }, sizes.get(el), projector, placed, CLEAR_DRAWER);
-            writes.push({ el, hidden: !at, at });
+            anchor.ok = placed.length < MOST_LABELS && projector.project((area.x + area.w / 2) * U, 0, area.y * U, xy);
+            anchor.x = xy[0]!; anchor.y = xy[1]!;
+            const at = anchor.ok ? pinOnStage(anchor, sizes.get(el), projector, placed, CLEAR_DRAWER) : null;
+            const write = writes[count] ??= { el, hidden: true };
+            write.el = el; write.hidden = !at; write.at = at;
+            count += 1;
         }
+        writes.length = count;
         if (applySignWrites(writes, sizes)) bus.invalidate();
-    }, [bus, sessions, sizes]);
+    }, [bus, frame, inTurn, sizes]);
     useLayoutEffect(() => { move(); return bus.onFrame(move); }, [move, bus]);
     return <div className="aw-session-plates">
         {sessions.map((session) => {

@@ -6,6 +6,7 @@ import { useErrorText } from '@/i18n/useErrorMessage';
 import { objectBeingTouched } from '@/lib/sessionAgents/runSteps';
 import { steerSessionRun, stopSessionRun } from '@/lib/sessionAgents/sessionAgentHost';
 import type { SessionAgentRunDetail } from '@/lib/sessionAgentsApi';
+import { AgentRunChanges, type WaitingChanges } from './AgentRunChanges';
 import { RunStepLine, type ObjectNameOf } from './RunStepLine';
 import styles from './sessionAgents.module.css';
 
@@ -20,10 +21,13 @@ interface AgentWatchPaneProps {
   run: SessionAgentRunDetail | null;
   nameOf: ObjectNameOf;
   canControl: boolean;
+  waiting: WaitingChanges;
+  /** It finished, and the API does not know: what the API says of it is not how it stands. */
+  unsaved: boolean;
 }
 
 /** Watch: what the agent is doing now and did before, with Steer and Stop acting on the real run. */
-export function AgentWatchPane({ sessionId, name, run, nameOf, canControl }: AgentWatchPaneProps) {
+export function AgentWatchPane({ sessionId, name, run, nameOf, canControl, waiting, unsaved }: AgentWatchPaneProps) {
   const t = useTranslations('sessionAgents.watch');
   const errorText = useErrorText();
   const [steering, setSteering] = useState(false);
@@ -62,9 +66,12 @@ export function AgentWatchPane({ sessionId, name, run, nameOf, canControl }: Age
   const steps = run.steps.filter((step) => step.type !== 'object').slice(-STEPS_SHOWN).reverse();
   return (
     <div className={styles.pane}>
-      <p role="status" className={run.status === 'unresponsive' ? styles.bad : undefined}>
-        {t(`status.${run.status}`, { name })}{at && ` ${t('at', { object: nameOf(at) ?? t('anObject') })}`}
-      </p>
+      {!unsaved && (
+        <p role="status" className={run.status === 'unresponsive' ? styles.bad : undefined}>
+          {t(`status.${run.status}`, { name })}{at && ` ${t('at', { object: nameOf(at) ?? t('anObject') })}`}
+        </p>
+      )}
+      <AgentRunChanges steps={run.steps} nameOf={nameOf} ended={!working && run.status !== 'unresponsive'} waiting={waiting} />
       {canControl && (working || run.status === 'unresponsive') && (
         <IconBar
           label={t('actions')} mode="actions" value={steering ? 'steer' : null} onPick={pick}

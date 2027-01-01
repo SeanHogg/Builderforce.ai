@@ -14,10 +14,11 @@ import type { FieldGripPorts } from './FieldGrips';
 import type { FieldObjects } from './fieldObjects';
 import type { FieldPreview } from './fieldPreview';
 import { liftObjects } from './liftObjects';
-import { resizedFrom, resizeWrite } from './resizeSides';
+import { resizedFrom, resizeWrite, type ResizeSide } from './resizeSides';
 import type { GroundPoint } from './ribbons';
 import { worldCameraOf } from './worldCamera';
 
+/** Of ONE render: the host turns a position into its own through the origin the objects were stood with. */
 export interface FieldDragInput { editing: WorldEditing; objects: FieldObjects }
 
 export function fieldDrags(bus: StageBus, scene: Object3D, preview: FieldPreview, input: () => FieldDragInput, arm: (id: string, outlet?: string) => void): FieldGripPorts {
@@ -29,9 +30,19 @@ export function fieldDrags(bus: StageBus, scene: Object3D, preview: FieldPreview
     };
     const put = (ids: readonly string[], dx: number, dz: number) => {
         const { editing, objects } = input();
-        editing.move(ids.map((id) => { const { x, z } = objects.get(id)!.at; return { id, x: x + dx, z: z + dz }; }));
+        // Somebody else may have deleted one while it was carried.
+        const moves = ids.flatMap((id) => { const at = objects.get(id)?.at; return at ? [{ id, x: at.x + dx, z: at.z + dz }] : []; });
+        if (moves.length) editing.move(moves);
     };
-    const smallest = (id: string) => input().objects.get(id)?.at.resizable ?? { width: 1, depth: 1 };
+    /** The object with one side carried this far from where it stands NOW: the ground under its board may have moved since the press. */
+    const resized = (id: string, side: ResizeSide, dx: number, dz: number): GroundRect | null => {
+        const at = input().objects.get(id)?.at;
+        return at ? resizedFrom(at, side, dx, dz, at.resizable ?? { width: 1, depth: 1 }) : null;
+    };
+    const resize = (id: string, side: ResizeSide, dx: number, dz: number) => {
+        const rect = resized(id, side, dx, dz);
+        if (rect) input().editing.resize(id, resizeWrite(side, rect));
+    };
     const started = (e: ReactPointerEvent<HTMLElement>) => { e.preventDefault(); e.currentTarget.focus({ preventScroll: true }); return pressOf(e); };
 
     return {
@@ -57,19 +68,19 @@ export function fieldDrags(bus: StageBus, scene: Object3D, preview: FieldPreview
                 cancel: done,
             });
         },
-        onResize(e, { row: { id }, at }, side) {
+        onResize(e, { row: { id } }, side) {
             const from = started(e), ground = groundAt(e.clientX, e.clientY);
             if (!ground) return;
-            const least = smallest(id);
-            let rect: GroundRect = at;
+            let by: GroundPoint = { x: 0, z: 0 };
             dragPointer(e.currentTarget, e.pointerId, {
                 move: (m) => {
                     const to = groundAt(m.clientX, m.clientY);
                     if (!to) return;
-                    rect = resizedFrom(at, side, to.x - ground.x, to.z - ground.z, least);
-                    preview.set({ size: { id, ...rect } });
+                    by = { x: to.x - ground.x, z: to.z - ground.z };
+                    const rect = resized(id, side, by.x, by.z);
+                    if (rect) preview.set({ size: { id, ...rect } });
                 },
-                up: (u) => { preview.clear(); if (movedPastSlop(from, u)) input().editing.resize(id, resizeWrite(side, rect)); },
+                up: (u) => { preview.clear(); if (movedPastSlop(from, u)) resize(id, side, by.x, by.z); },
                 cancel: () => preview.clear(),
             });
         },
@@ -93,10 +104,8 @@ export function fieldDrags(bus: StageBus, scene: Object3D, preview: FieldPreview
             });
         },
         onNudge: (id, dx, dz) => { const ids = moving(id); if (ids.length) put(ids, dx, dz); },
-        onGrow: ({ row: { id }, at }, side, dx, dz) => {
-            // An arrow along an edge moves nothing.
-            if (side.sx * dx || side.sz * dz) input().editing.resize(id, resizeWrite(side, resizedFrom(at, side, dx, dz, smallest(id))));
-        },
+        // An arrow along an edge moves nothing.
+        onGrow: ({ row: { id } }, side, dx, dz) => { if (side.sx * dx || side.sz * dz) resize(id, side, dx, dz); },
         onExpand: (id) => input().editing.expand?.(id),
         onArm: arm,
     };

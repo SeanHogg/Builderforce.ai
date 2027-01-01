@@ -3,6 +3,7 @@ export * from './video.js';
 export * from './stringList.js';
 export * from './talktrack.js';
 export * from './world.js';
+export * from './objectFootprint.js';
 export * from './sessionArea.js';
 export * from './roomDesign.js';
 export * from './roomDesignRead.js';

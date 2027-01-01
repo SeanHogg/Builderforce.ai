@@ -17,7 +17,8 @@ import { OUTLINE_SPAN, U } from './levelGeometry';
 import { polylineBatch, type WorldPath } from './links';
 import { placementKeyOf, drillFrameOf, type PlacementReq } from './request';
 import { symbolSlots } from './symbolSlots';
-import { DISTRICT_GRID, graphWorld } from './worldModel';
+import { CITY_QUARTERS, DISTRICT_GRID } from './cityPlan';
+import { graphWorld } from './worldModel';
 
 /** Design tokens the layout names that the stage reads under another tone (its own token is not a palette slot). */
 const TONE_ALIASES: Readonly<Partial<Record<DesignToken, ThemeTone>>> = {
@@ -173,7 +174,8 @@ export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementR
                 building.footprint, building.storeys.reduce((sum, floor) => sum + floor.rooms.length, 0), 'component');
         }
         links.push(polylineBatch('hall', city.districts.length
-            ? city.districts.map(({ road }) => approach(road.center[0] * 2, road.center[2] * 2, road.width, road.height))
+            // A district in the north quarter has no road: it would cross everything in the yard before it.
+            ? city.districts.filter(({ plate }) => plate.center[2] >= CITY_QUARTERS.west.y).map(({ road }) => approach(road.center[0] * 2, road.center[2] * 2, road.width, road.height))
             : emptyRoads, 'world'));
     }
     if (!Number.isFinite(minX)) minX = maxX = minZ = maxZ = 0;

@@ -1,11 +1,13 @@
 import Link from 'next/link';
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslations } from 'next-intl';
 import LegalDocLink from '@/components/legal/LegalDocLink';
+import { Copyright } from '@/components/legal/Copyright';
 import LegalDocModal, { type LegalDocType } from '@/components/legal/LegalDocModal';
 import { useLegalDocs } from '@/components/legal/useLegalDocs';
 import { AnchoredPopover } from '@/components/ui/AnchoredPopover';
 import { Icon, type IconName } from '@/components/ui/Icon';
+import { useMenuFocus } from '@/components/ui/useMenuFocus';
 import { useAuth } from '@/lib/AuthContext';
 import { useProductUpdatesUnread } from '@/lib/betaPrograms';
 import { openFeedback } from '@/lib/feedbackEvents';
@@ -13,12 +15,20 @@ import { openProductUpdates } from '@/lib/productUpdates';
 import { useOptionalProjectScope } from '@/lib/ProjectScopeContext';
 import { ACCOUNT_KEY, MENU_CHORD_KEY, MENU_KEY, SEARCH_KEY, TOWN_KEYS, WORLD_KEY } from '@/lib/shellKeys';
 import { useModKeyLabel } from '@/lib/shortcutLabel';
+import dynamic from 'next/dynamic';
+import { optionalSurface } from '@/components/recoverableSurface';
+import type { SiteMenu } from './HelpSite';
+
+/** The site's pages, for a visitor: loaded when Help opens, so they cost no page its first paint. */
+const HelpSiteRows = optionalSurface(() => dynamic(() => import('./HelpSite').then((module) => module.HelpSiteRows), { ssr: false }));
+const HelpSiteMenu = optionalSurface(() => dynamic(() => import('./HelpSite').then((module) => module.HelpSiteMenu), { ssr: false }));
 
 const DOCS_HREF = '/docs';
 const SUPPORT_HREF = '/agents/contact';
 
 /** What the help popover is showing; a legal document replaces it with the reader. */
-type View = 'menu' | 'keys' | LegalDocType;
+type View = 'menu' | 'keys' | SiteMenu | LegalDocType;
+const isSiteMenu = (view: View): view is SiteMenu => view === 'product' || view === 'learn';
 const isDoc = (view: View): view is LegalDocType => view === 'terms' || view === 'privacy';
 
 function RowBody({ icon, children }: { icon: IconName; children: ReactNode }) {
@@ -63,13 +73,11 @@ function HelpPanel({ anchorRef, view, show, close, leave }: {
   const tf = useTranslations('footer');
   const unread = useProductUpdatesUnread();
   const canSendFeedback = useCanSendFeedback();
+  const { isAuthenticated } = useAuth();
+  const ts = useTranslations('marketingNav');
   const { appVersion, apiVersion, legal, termsVersion, privacyVersion } = useLegalDocs();
   const layer = useRef<HTMLDivElement | null>(null);
-  // The layer is drawn at the end of the page: the keyboard is brought to it, a frame later, once it is placed and can take it.
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => layer.current?.querySelector<HTMLElement>('a, button')?.focus());
-    return () => cancelAnimationFrame(frame);
-  }, [view]);
+  useMenuFocus(!isDoc(view), layer, anchorRef, 'a, button', close, view);
   const run = (act: () => void) => () => { leave(); act(); };
 
   return (
@@ -81,6 +89,7 @@ function HelpPanel({ anchorRef, view, show, close, leave }: {
         onDismiss={close}
         placement="above"
         className="nav-help"
+        data-menu-layer=""
         role="dialog"
         aria-label={t('open')}
       >
@@ -88,6 +97,11 @@ function HelpPanel({ anchorRef, view, show, close, leave }: {
           <>
             <button type="button" className="account-menu__row" onClick={() => show('menu')}><RowBody icon="chevron-left">{t('shortcuts')}</RowBody></button>
             <Shortcuts />
+          </>
+        ) : isSiteMenu(view) ? (
+          <>
+            <button type="button" className="account-menu__row" onClick={() => show('menu')}><RowBody icon="chevron-left">{ts(view)}</RowBody></button>
+            <HelpSiteMenu menu={view} leave={leave} />
           </>
         ) : (
           <>
@@ -99,10 +113,11 @@ function HelpPanel({ anchorRef, view, show, close, leave }: {
               {unread > 0 && <span className="account-menu__row-hint">{tf('whatsNewUnread', { count: unread })}</span>}
             </button>
             <button type="button" className="account-menu__row" onClick={() => show('keys')}><RowBody icon="grip">{t('shortcuts')}</RowBody></button>
+            {!isAuthenticated && <HelpSiteRows show={show} leave={leave} />}
             <div className="account-menu__section nav-help__legal">
               <LegalDocLink type="terms" docVersion={termsVersion} className="account-menu__row" onOpen={show} compact />
               <LegalDocLink type="privacy" docVersion={privacyVersion} className="account-menu__row" onOpen={show} />
-              <p className="nav-help__versions">{t('versions', { app: appVersion ?? '…', api: apiVersion ?? '…' })}</p>
+              <p className="nav-help__versions"><Copyright /><br />{t('versions', { app: appVersion ?? '…', api: apiVersion ?? '…' })}</p>
             </div>
           </>
         )}
@@ -112,8 +127,8 @@ function HelpPanel({ anchorRef, view, show, close, leave }: {
   );
 }
 
-/** "?" beside the version: docs, feedback, support, what's new, shortcuts and the legal documents, in both widths of the menu. */
-export function HelpMenu({ onNavigate }: { onNavigate?: (() => void) | undefined }) {
+/** "?" beside the version: docs, feedback, support, what's new, shortcuts, the site's pages for a visitor, and the legal documents, in both widths of the menu. `row`: a row of the phone's account menu. */
+export function HelpMenu({ row = false, onNavigate }: { row?: boolean; onNavigate?: (() => void) | undefined }) {
   const t = useTranslations('nav.help');
   const unread = useProductUpdatesUnread();
   const [view, setView] = useState<View | null>(null);
@@ -125,15 +140,16 @@ export function HelpMenu({ onNavigate }: { onNavigate?: (() => void) | undefined
       <button
         ref={button}
         type="button"
-        className="nav-mini"
+        className={row ? 'account-menu__row' : 'nav-mini'}
         onClick={() => setView((shown) => (shown === null ? 'menu' : null))}
         aria-label={t('open')}
         title={t('open')}
         aria-haspopup="dialog"
         aria-expanded={view !== null}
       >
-        <Icon name="help" size={18} />
-        {unread > 0 && <span className="nav-mini__dot" aria-hidden="true" />}
+        {row ? <RowBody icon="help">{t('open')}</RowBody> : <Icon name="help" size={18} />}
+        {row && unread > 0 && <span className="account-menu__row-count" aria-hidden="true">{unread}</span>}
+        {!row && unread > 0 && <span className="nav-mini__dot" aria-hidden="true" />}
       </button>
       {view !== null && <HelpPanel anchorRef={button} view={view} show={setView} close={close} leave={() => { close(); onNavigate?.(); }} />}
     </>

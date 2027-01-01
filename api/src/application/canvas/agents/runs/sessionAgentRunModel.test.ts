@@ -45,7 +45,7 @@ describe('verdictOf', () => {
 });
 
 describe('the run as it is read', () => {
-  const verdict = (children: RunRow[]) => toRunView(run(), children, NOW).checks[0]!.verdict;
+  const verdict = (children: RunRow[]) => toRunView(run(), children, NOW, 0).checks[0]!.verdict;
 
   it('a stored pass without evidence reads as not checked, however it got there', () => {
     expect(verdict([check('succeeded', [])])).toBe('not_checked');
@@ -57,13 +57,13 @@ describe('the run as it is read', () => {
   });
 
   it('a run that stopped reporting is unresponsive, never still working', () => {
-    const at = (ago: number) => toRunView(run({ status: 'running', updatedAt: new Date(NOW.getTime() - ago) }), [], NOW).status;
+    const at = (ago: number) => toRunView(run({ status: 'running', updatedAt: new Date(NOW.getTime() - ago) }), [], NOW, 0).status;
     expect(at(RUN_SILENT_AFTER_MS)).toBe('running');
     expect(at(RUN_SILENT_AFTER_MS + 1)).toBe('unresponsive');
   });
 
   it('says who reported each step and never shows the host\'s event id', () => {
-    const { steps } = toRunDetail(run(), [step(2, 'canvas', { wrote: true }), step(3, 'note')], NOW);
+    const { steps } = toRunDetail(run(), [step(2, 'canvas', { wrote: true }), step(3, 'note')], NOW, 0);
     expect(steps.map(({ id, source, evidence }) => ({ id, source, evidence }))).toEqual([
       { id: 2, source: 'server', evidence: true }, { id: 3, source: 'host', evidence: false },
     ]);

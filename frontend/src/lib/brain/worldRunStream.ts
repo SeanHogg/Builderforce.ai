@@ -26,21 +26,28 @@ function initialRoute(selection: WorldSelection, projectId: number | null): Rout
   return 'connected';
 }
 
-/** A run may lose gateway access, but a login or another tab cannot grant it mid-turn. */
 export function worldRunStream(config: Pick<BrainConfig, 'transport' | 'stream'>, selection: WorldSelection = {}): BrainStreamFn {
+  return bindWorldRun(config, selection).stream;
+}
+
+/** A run may lose gateway access, but a login or another tab cannot grant it mid-turn. */
+export function bindWorldRun(config: Pick<BrainConfig, 'transport' | 'stream'>, selection: WorldSelection) {
   const connected = resolveBrainStream(config);
   const projectId = selection.projectId ?? null;
-  const scope = worldConsentScope(projectId);
   let route = initialRoute(selection, projectId);
+  const scope = route === 'free' ? worldConsentScope(projectId) : null;
   let local: Promise<BrainStreamFn> | undefined;
   let free: Promise<BrainStreamFn> | undefined;
   const allowsFree = () => {
     if (!scope || scope !== worldConsentScope(projectId) || !worldFreeConsent(projectId)) route = 'device';
     return route === 'free';
   };
-  return async (options, handlers) => {
+  const allowsConnected = () => {
     if (route === 'connected' && initialRoute(selection, projectId) !== 'connected') route = 'device';
-    if (route === 'connected') return connected(options, handlers);
+    return route === 'connected';
+  };
+  const stream: BrainStreamFn = async (options, handlers) => {
+    if (allowsConnected()) return connected(options, handlers);
     if (route === 'free' && projectId !== null && allowsFree() && !isLocalModelRef(options.model)) {
       free ??= import('./worldFreeStream').then(({ worldFreeStream }) =>
         worldFreeStream(config.transport, projectId, allowsFree));
@@ -50,4 +57,5 @@ export function worldRunStream(config: Pick<BrainConfig, 'transport' | 'stream'>
       createBrowserLocalFirstStream(config.transport, { deviceOnly: true }));
     return (await local)(options, handlers);
   };
+  return { stream, allowsConnected };
 }

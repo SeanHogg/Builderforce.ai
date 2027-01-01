@@ -47,7 +47,7 @@ describe('freeCompletionProxy', () => {
     expect(result.response.ok).toBe(false);
     expect(result.paidOverflow).not.toBe(true);
     expect(seen.length).toBeGreaterThan(0);
-    expect(seen.every((id) => FREE_MODEL_POOL.includes(id))).toBe(true);
+    expect(seen.every((id) => FREE_MODEL_POOL.includes(id) && id.endsWith(':free'))).toBe(true);
   });
 });
 

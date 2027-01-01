@@ -18,7 +18,7 @@ const input = (over: Record<string, unknown> = {}) => ({
   tenantId: 7, sessionId: 's1', userId: 'u1', tool: 'canvas.objects.update', args: { objectId: 'o1' }, agent: { id: 'writer', runId: run.id }, ...over,
 });
 const call = (over: Record<string, unknown> = {}) => runCanvasToolInRun({} as never, {} as never, input(over), store);
-const steps = async () => toRunDetail(run, await store.children(7, run.id), new Date()).steps;
+const steps = async () => toRunDetail(run, await store.children(7, run.id), new Date(), 0).steps;
 
 beforeEach(async () => {
   store = memoryRunStore();
@@ -41,6 +41,12 @@ describe('a canvas call made inside a run', () => {
   ])('regression: %s cannot use it, and the board is not touched', async (_who, over) => {
     expect(await call(over)).toMatchObject({ status: 'refused', code: 'run_not_active' });
     expect(runTool).not.toHaveBeenCalled();
+  });
+
+  it('regression: a built-in agent\'s run serves it under its seat and under this workspace\'s row, and serves no other workspace\'s', async () => {
+    run = (await store.start(7, 'obj-1', { ...record, agentRef: 'seat:finance', agentKind: 'builtin' }, [], at))!;
+    for (const id of ['seat:finance', 'cfo-t7']) expect(await call({ agent: { id, runId: run.id } })).toMatchObject({ status: 'ok' });
+    for (const id of ['cfo-t8', 'cfo', 'seat:growth']) expect(await call({ agent: { id, runId: run.id } })).toMatchObject({ status: 'refused', code: 'run_not_active' });
   });
 
   it('stops being served the moment the run is cancelled', async () => {

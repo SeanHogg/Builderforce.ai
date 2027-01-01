@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isOpenRun, latestRun, objectBeingTouched, objectsOfStep } from './runSteps';
+import { changedAfter, changedObjects, isOpenRun, latestRun, objectBeingTouched, objectsOfStep } from './runSteps';
 import { agentRun, OBJECT_ID, runStep } from './sessionAgentTestkit';
 
 const OTHER = '22222222-2222-4222-8222-222222222222';
@@ -23,6 +23,20 @@ describe('objectsOfStep', () => {
 it('the object being touched is the newest step\'s that has one', () => {
   expect(objectBeingTouched([runStep({ objectIds: [OBJECT_ID] }), runStep({ objectIds: [OTHER] }), runStep({ type: 'note' })])).toBe(OTHER);
   expect(objectBeingTouched([])).toBeNull();
+});
+
+it('regression: what a run changed is each object it wrote to, once; a read or a note changes nothing', () => {
+  expect(changedObjects([
+    runStep({ objectIds: [OTHER], wrote: true }), runStep({ objectIds: [OBJECT_ID], wrote: false }),
+    runStep({ objectIds: [OTHER], wrote: true }), runStep({ type: 'note', objectIds: [OBJECT_ID], wrote: true }),
+  ])).toEqual([OTHER]);
+});
+
+it('regression: a change allowed after the check is one the check did not see; a read after it is not', () => {
+  const at = '2026-01-01T00:03:00.000Z';
+  const later = '2026-01-01T00:04:00.000Z';
+  expect(changedAfter([runStep({ at: later, wrote: true })], at)).toBe(true);
+  expect(changedAfter([runStep({ wrote: true }), runStep({ at: later, wrote: false }), runStep({ at: later, type: 'check' })], at)).toBe(false);
 });
 
 it('a run that went silent is still open', () => {

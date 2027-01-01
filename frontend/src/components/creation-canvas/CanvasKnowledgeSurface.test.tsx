@@ -25,6 +25,7 @@ vi.mock('@/lib/knowledge/useAgentWorldCopy', async () => {
   return { useAgentWorldCopy: () => copy };
 });
 vi.mock('@/lib/knowledge/webDirectoryProviders', () => ({ webDirectoryProviders: mocks.providers }));
+vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
 
 import { CanvasWorldSurface as CanvasKnowledgeSurface } from './CanvasWorldSurface';
 

@@ -6,6 +6,7 @@ import { runBfiWorker } from './bfiWorker';
 import { createBfiWorkerEngine, type WorkerLike } from './bfiWorkerEngine';
 import { ENGINE_WORKER_FATAL } from './remote/engineWorker';
 import { pageEnginesFetch } from './fetchShim';
+import { gpu } from '../test/fakeBfi';
 
 /**
  * `bfi` in a dedicated Web Worker, both halves joined by an in-memory, asynchronous
@@ -49,17 +50,17 @@ function endpoint() {
 function setup(
   chat: BfiEngineInstance['chat'],
   ready = [REF],
-  extra: { idleMs?: number; pageStore?: boolean; threads?: BfiThreadsSource; relay?: boolean } = {},
+  extra: { idleMs?: number; pageStore?: boolean; threads?: BfiThreadsSource; relay?: boolean; gpu?: boolean } = {},
 ) {
   const instance: BfiEngineInstance & { load: ReturnType<typeof vi.fn> } = {
-    load: vi.fn(async () => ({ arch: 'qwen3', backend: 'cpu' as const, contextTokens: 2304, vocab: 151669, params: 1.7e9 })),
+    load: vi.fn(async () => ({ arch: 'qwen3', backend: extra.gpu ? 'webgpu' as const : 'cpu' as const, contextTokens: 2304, vocab: 151669, params: 1.7e9 })),
     chat: vi.fn(chat),
     unload: vi.fn(),
   };
   const module: BfiModule = {
     BfiEngine: {
       create: vi.fn(async () => instance),
-      support: vi.fn(async () => cpuOnly),
+      support: vi.fn(async () => extra.gpu ? gpu : cpuOnly),
       contextFor: vi.fn((shape: BfiContextShape) => (shape.backend === 'cpu' ? 2304 : 9216)),
     },
   };
@@ -113,6 +114,99 @@ const post = (signal?: AbortSignal): RequestInit => ({
 });
 
 describe('bfi in a Web Worker', () => {
+  it('primes only WebGPU with one private token and lets real chat preempt it', async () => {
+    let started!: () => void;
+    const pending = new Promise<void>((resolve) => { started = resolve; });
+    let cancelled = false;
+    const { engine, instance } = setup(async (json, chunk, signal) => {
+      if (JSON.parse(json).max_tokens !== 1) return streaming(json, chunk, signal);
+      started();
+      await new Promise<void>((resolve) => signal?.addEventListener('abort', () => resolve(), { once: true }));
+      cancelled = true;
+      throw new Error('cancelled');
+    }, [REF], { gpu: true });
+    const prime = engine.prewarm(REF, undefined, { primeGpu: true });
+    await pending;
+    expect(JSON.parse(vi.mocked(instance.chat).mock.calls[0]![0])).toEqual({
+      model: BONSAI, messages: [
+        { role: 'system', content: expect.stringContaining('{"key":"..."}') },
+        { role: 'user', content: '{}' },
+      ],
+      temperature: 0, stream: true, max_tokens: 1, response_format: { type: 'json_object' },
+    });
+    const response = await pageEnginesFetch([engine])(CHAT_URL, post());
+    expect(await response.text()).toContain('"content":"Hel"');
+    await prime;
+    expect(cancelled).toBe(true);
+    expect(instance.load).toHaveBeenCalledTimes(1);
+    engine.dispose();
+  });
+
+  it('skips shader priming if a real turn arrived during loading', async () => {
+    const { engine, instance, store } = setup(streaming, [REF], { gpu: true });
+    let resume!: () => void;
+    instance.load.mockImplementationOnce(() => new Promise((resolve) => {
+      resume = () => resolve({ backend: 'webgpu', contextTokens: 2304 });
+    }));
+    const prime = engine.prewarm(REF, undefined, { primeGpu: true });
+    await vi.waitFor(() => expect(instance.load).toHaveBeenCalledOnce());
+    store.status.mockClear();
+    const response = pageEnginesFetch([engine])(CHAT_URL, post());
+    await vi.waitFor(() => expect(store.status).toHaveBeenCalledWith(REF));
+    resume();
+    await prime;
+    expect(await (await response).text()).toContain('[DONE]');
+    expect(instance.chat).toHaveBeenCalledTimes(1);
+    engine.dispose();
+  });
+
+  it('discards completed prime output and never generates a CPU warmup token', async () => {
+    for (const useGpu of [true, false]) {
+      const { engine, instance } = setup(streaming, [REF], { gpu: useGpu });
+      await engine.prewarm(REF, undefined, { primeGpu: true });
+      expect(instance.chat).toHaveBeenCalledTimes(useGpu ? 1 : 0);
+      engine.dispose();
+    }
+  });
+
+  it('loads a cached pack without generating, keeps it resident and reuses it on the first stream', async () => {
+    const other = 'local/bfi/bonsai-4b-q1_0';
+    const { engine, instance } = setup(streaming, [REF, other], { pageStore: true });
+    await engine.prewarm(REF);
+    expect(instance.load).toHaveBeenCalledTimes(1);
+    await engine.prewarm(other);
+    expect(instance.unload).not.toHaveBeenCalled();
+    expect(instance.chat).not.toHaveBeenCalled();
+    const response = await pageEnginesFetch([engine])(CHAT_URL, post());
+    expect(await response.text()).toContain('"content":"Hel"');
+    expect(instance.load).toHaveBeenCalledTimes(1);
+    expect(instance.chat).toHaveBeenCalledTimes(1);
+    engine.dispose();
+  });
+
+  it('starts no worker for uncached, invalid or cancelled prewarm calls', async () => {
+    const { engine, create } = setup(streaming, [], { pageStore: true });
+    await expect(engine.prewarm(REF)).rejects.toMatchObject({ code: 'model_not_downloaded' });
+    await expect(engine.prewarm('local/ollama/no')).rejects.toMatchObject({ code: 'local_model_not_found' });
+    await expect(engine.prewarm(REF, AbortSignal.abort())).rejects.toMatchObject({ name: 'AbortError' });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('skips prewarm while a real turn is loading, even before a model is resident', async () => {
+    const { engine, instance } = setup(streaming);
+    let resume!: () => void;
+    instance.load.mockImplementationOnce(() => new Promise((resolve) => {
+      resume = () => resolve({ backend: 'cpu', contextTokens: 2304 });
+    }));
+    const response = pageEnginesFetch([engine])(CHAT_URL, post());
+    await vi.waitFor(() => expect(instance.load).toHaveBeenCalledOnce());
+    await engine.prewarm(REF);
+    resume();
+    expect(await (await response).text()).toContain('[DONE]');
+    expect(instance.load).toHaveBeenCalledTimes(1);
+    engine.dispose();
+  });
+
   it('starts no worker until asked, then probes over it with the CPU context, handing it the wasm URL', async () => {
     const { engine, create, loadBfi } = setup(streaming);
     expect(create).not.toHaveBeenCalled();

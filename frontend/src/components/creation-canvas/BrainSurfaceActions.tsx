@@ -7,6 +7,7 @@ import { Icon } from '@/components/ui/Icon';
 import styles from './styles/brain.module.css';
 import { BrainSurfaceMenu } from './BrainSurfaceMenu';
 import { useBrainSurfaceView } from './brainSurfaceView';
+import type { PromptPlacementControlProps } from './chrome/PromptPlacementControl';
 import type { BrainDockSide, BrainDockSize } from './brainDockPreferences';
 
 /*
@@ -27,13 +28,9 @@ export interface BrainSurfaceActionsProps {
   size?: BrainDockSize;
   onSideChange?: (side: BrainDockSide) => void;
   onSizeChange?: (size: BrainDockSize) => void;
-  /**
-   * Put the prompt back on the board. Passed ONLY by the placement that currently holds
-   * it, so the control lives beside the thing it releases and exists in exactly one
-   * place: the way IN is the prompt's own header while it floats, the way OUT is here
-   * once it no longer has a header of its own to carry it.
-   */
-  onUndockPrompt?: () => void;
+  /** Where the prompt sits (docked here, floating, closed) and how to move it: over the World this menu is the one place that
+   *  always can. Omitted where the reader cannot move it. */
+  promptPlacement?: PromptPlacementControlProps;
   /** Open the session's history. Omitted by a placement with no history to open. */
   onHistory?: () => void;
 }

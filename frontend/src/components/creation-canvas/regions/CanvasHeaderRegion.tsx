@@ -1,7 +1,11 @@
+import { useTranslations } from 'next-intl';
+import { useNewCanvas } from '@/components/navigation/useNewCanvas';
 import { useWorldOnStage } from '../stage/useWorldOnStage';
 import { AppHealthPill } from '../chrome/AppHealthPill';
 import { PromptPlacementControl } from '../chrome/PromptPlacementControl';
-import { SessionHeaderParts } from '../chrome/SessionHeaderParts';
+import { CanvasTwilioNotice } from '../chrome/CanvasTwilioNotice';
+import { SessionHeaderParts, SessionShare } from '../chrome/SessionHeaderParts';
+import { CanvasHeaderBrain } from '../chrome/CanvasHeaderBrain';
 import { CanvasTopChrome } from '../chrome/CanvasTopChrome';
 import { CanvasDesktopCommandBar } from '../chrome/CanvasDesktopCommandBar';
 import { CanvasInviteSheet } from '../chrome/CanvasInviteSheet';
@@ -10,21 +14,10 @@ import { useTerminalHotkey } from '../chrome/useTerminalHotkey';
 import { useCanvasLiveSlice, useCanvasNoticeText, useCanvasRefsSlice, useCanvasSurfaceSlice, useCanvasViewSlice } from '../canvasBoardSlices';
 import { useShownBoardName } from '../useShownBoardName';
 import { useCanvasHost } from '../canvasHostContext';
-import { useCanvasComposerRuntime, useCanvasLensScope } from '../canvasRuntimeContext';
+import { useCanvasLensScope } from '../canvasRuntimeContext';
 import { useCanvasHandlers } from '../chrome/useCanvasSessionActionHandlers';
 import { useCanvasChatPlacement } from '../canvasChatContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
-
-/** The Brain button. On a surface that IS the conversation, putting the chat away shows the World. */
-function useHeaderBrain() {
-  const { surfaceDef: { brainIsSurface }, setSurface } = useCanvasSurfaceSlice();
-  const { brainDockDrawn } = useCanvasChatPlacement();
-  const { updateBrainDock } = useCanvasComposerRuntime();
-  return {
-    shown: brainDockDrawn || brainIsSurface,
-    toggle: () => { if (brainIsSurface) setSurface('room'); else updateBrainDock({ open: !brainDockDrawn }); },
-  };
-}
 
 /** Ctrl+` opens the session app's terminal from a desktop's keyboard. A host that keeps the session itself is offered no chord. */
 function useHeaderTerminalKey(offered: boolean) {
@@ -54,14 +47,17 @@ export function CanvasHeaderRegion() {
   const { share } = useCanvasHandlers();
   const { promptControlProps } = useCanvasChatPlacement();
   const worldOnStage = useWorldOnStage();
-  const brain = useHeaderBrain();
+  const t = useTranslations('creationCanvas.studioHeader');
+  const { newCanvas } = useNewCanvas();
   useHeaderTerminalKey(lensDef.chrome.topChrome);
   if (!lensDef.chrome.topChrome) return null;
   const commands = phoneViewport ? <CanvasBoardMenu /> : lensDef.chrome.commandBar && <CanvasDesktopCommandBar />;
   return <CanvasTopChrome worldTools={worldOnStage}
     topChromeRef={topChromeSpaceRef} title={title} setSurface={setSurface} collapsed={barCollapsed}
     session={<SessionHeaderParts saved={!hostSurfaces} />}
-    brain={brain}
+    share={<SessionShare />}
+    create={hostSurfaces ? undefined : { label: t('newApp'), run: () => void newCanvas() }}
+    brain={<CanvasHeaderBrain />}
     onShare={share.available !== false && !share.disabled ? share.run : undefined}
     sheets={<CanvasInviteSheet />}
     sessionId={hostSurfaces ? null : sessionId}
@@ -71,6 +67,7 @@ export function CanvasHeaderRegion() {
     commands={commands}
     promptControl={!phoneViewport && promptControlProps && <PromptPlacementControl {...promptControlProps} />}
     notice={notice}
+    setup={<CanvasTwilioNotice />}
     health={!hostSurfaces && !presentMode && surface !== 'app' && <AppHealthPill onlyProblems={worldOnStage} />}
   />;
 }

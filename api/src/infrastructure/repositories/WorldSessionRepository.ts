@@ -4,11 +4,11 @@
  * segment never share ground holds wherever it is asked.
  */
 import { areasOverlap, isPlacedArea, readSessionArea } from '@builderforce/creation-canvas-contract';
-import { and, asc, count, eq, gt, gte, isNotNull, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, isNotNull, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import { RUN_KIND, RUN_SILENT_AFTER_MS } from '../../application/canvas/agents/runs/sessionAgentRunModel';
 import { SESSION_OBJECT_KIND, boardsOfMember } from '../../application/creation/sessionMemberSql';
 import type { AreaPlacementResult, WorldSessionStore } from '../../application/creation/worldSessions';
-import { CANVAS_EDIT_ACTION } from '../../domain/approval/canvasEditApproval';
+import { canvasEditSessionId, canvasEditWaits } from '../../application/approval/canvasEditRequests';
 import { inTransaction, type Db } from '../database/connection';
 import { approvals, creationSessions, objects, runs } from '../database/schema';
 import { scopedToTenant } from '../database/tenantScope';
@@ -30,19 +30,11 @@ const agentRunning = (now: Date): SQL<boolean> => sql<boolean>`EXISTS (
     AND ${and(eq(runs.kind, RUN_KIND), eq(runs.status, 'running'), gte(runs.updatedAt, new Date(now.getTime() - RUN_SILENT_AFTER_MS)))})`;
 
 export function createWorldSessionStore(db: Db): WorldSessionStore {
-  /**
-   * The agents' changes that wait for a person, counted by session in one pass. `approvals` has no session column and its
-   * metadata is text; the request is written by the server with `sessionId` as its first key, so the first match is the session
-   * itself and never an id inside the change it carries.
-   */
+  /** The agents' changes that wait for a person, counted by session in one pass. */
   const waitingBySession = (tenantId: number, now: Date) => db
-    .select({
-      sessionId: sql<string | null>`substring(${approvals.metadata} from '"sessionId":"([0-9a-f-]{36})"')`.as('waiting_session_id'),
-      requests: count().as('waiting_requests'),
-    })
+    .select({ sessionId: canvasEditSessionId.as('waiting_session_id'), requests: count().as('waiting_requests') })
     .from(approvals)
-    .where(scopedToTenant(approvals, tenantId, eq(approvals.actionType, CANVAS_EDIT_ACTION), eq(approvals.status, 'pending'),
-      or(isNull(approvals.expiresAt), gt(approvals.expiresAt, now))))
+    .where(scopedToTenant(approvals, tenantId, canvasEditWaits(now)))
     .groupBy(sql`1`)
     .as('waiting');
 
@@ -50,7 +42,7 @@ export function createWorldSessionStore(db: Db): WorldSessionStore {
     async sessionsOf({ tenantId, segmentId }, userId, now) {
       const mine = boardsOfMember(userId);
       const waiting = waitingBySession(tenantId, now);
-      return db.select({
+      const newestFirst = await db.select({
         id: creationSessions.id,
         title: creationSessions.title,
         createdAt: creationSessions.createdAt,
@@ -62,8 +54,10 @@ export function createWorldSessionStore(db: Db): WorldSessionStore {
       }).from(creationSessions)
         .leftJoin(waiting, sql`${waiting.sessionId} = ${creationSessions.id}::text`)
         .where(scopedToTenant(creationSessions, tenantId, standsIn(segmentId), mine.isMember))
-        .orderBy(asc(creationSessions.createdAt), asc(creationSessions.id))
+        .orderBy(desc(creationSessions.createdAt), desc(creationSessions.id))
         .limit(WORLD_SESSIONS_MAX);
+      // Past the limit it is the oldest that are left out; the ground is laid oldest first.
+      return newestFirst.reverse();
     },
 
     async takenByOthers({ tenantId, segmentId }, userId) {

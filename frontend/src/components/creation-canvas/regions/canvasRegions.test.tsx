@@ -11,8 +11,7 @@ vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')
 vi.mock('../CanvasAppSurface', () => ({ CanvasAppSurface: () => <div data-testid="app-surface" /> }));
 const topChrome = vi.hoisted(() => vi.fn());
 vi.mock('../chrome/CanvasTopChrome', () => ({ CanvasTopChrome: (props: Record<string, unknown>) => { topChrome(props); return <header data-testid="top-chrome" />; } }));
-vi.mock('../chrome/CanvasDesktopCommandBar', () => ({ CanvasDesktopCommandBar: () => null, boardUsesTwilio: () => false }));
-vi.mock('../chrome/StudioHeaderActions', () => ({ StudioHeaderActions: () => null, StudioPrimaryActions: () => null }));
+vi.mock('../chrome/CanvasDesktopCommandBar', () => ({ CanvasDesktopCommandBar: () => null }));
 vi.mock('../chrome/AppHealthPill', () => ({ AppHealthPill: () => null }));
 vi.mock('../chrome/PromptPlacementControl', () => ({ PromptPlacementControl: () => null }));
 vi.mock('../chrome/CanvasInviteSheet', () => ({ CanvasInviteSheet: () => null }));
@@ -95,7 +94,7 @@ describe('regions render from their providers, with no props', () => {
     expect(screen.getByTestId('top-chrome')).toBeInTheDocument();
     const props = topChrome.mock.calls[0]![0] as Record<string, unknown>;
     expect(props.title).toBe('Plan');
-    expect(props.share).toBe(handlers.share);
+    expect(props.onShare).toBe(handlers.share.run);
     // Prove it is the Ideas panel's (it rides the World panel's bar), not the header's: there is no surface switcher here.
     expect(props).not.toHaveProperty('prove');
     expect(props).not.toHaveProperty('surface');

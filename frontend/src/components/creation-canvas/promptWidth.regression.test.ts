@@ -47,16 +47,15 @@ describe('regression: the floating prompt keeps a usable width', () => {
 });
 
 describe('regression: the wider prompt covers nothing', () => {
-  it('regression: the Brain launcher and the outline stand above the prompt\'s measured edge, whatever its width', () => {
-    expect(base(read('styles/brain.module.css'), '.brainDockLauncher')).toContain('bottom:calc(var(--composer-space) + 8px)');
+  it('regression: the outline stands above the prompt\'s measured edge, whatever its width', () => {
     expect(base(read('styles/panels.module.css'), '.canvasOutline')).toContain('bottom:calc(var(--composer-space) + 8px)');
   });
 
   it('regression: the panels over the board and the pen tray end above the prompt\'s measured edge too', () => {
     const stage = read('styles/stage.module.css');
     expect(base(stage, '.historyPanel')).toContain('bottom:calc(var(--composer-space) + 8px)');
-    expect(base(stage, '.mergePanel')).toContain('inset:var(--canvas-top-chrome-space) 14px calc(var(--composer-space) + 8px) auto');
-    expect(base(stage, '.changeSetPanel')).toContain('max-height:calc(100% - var(--canvas-top-chrome-space) - var(--composer-space) - 8px)');
+    expect(base(stage, '.mergePanel')).toContain('inset:calc(var(--canvas-top-chrome-space) + 8px) 14px calc(var(--composer-space) + 8px) auto');
+    expect(base(stage, '.changeSetPanel')).toContain('max-height:calc(100% - var(--canvas-top-chrome-space) - var(--composer-space) - 16px)');
     expect(base(stage, '.drawingToolbar')).toContain('bottom:max(96px,calc(var(--composer-space) + 8px))');
     expect(mediaDeclarations(stage, '@media(max-width:767px)', '.drawingToolbar')).toContain('bottom:max(120px,calc(var(--composer-space) + 8px))');
     // Known before the prompt is measured; `useChromeSpace` publishes 0px while there is no floating prompt.

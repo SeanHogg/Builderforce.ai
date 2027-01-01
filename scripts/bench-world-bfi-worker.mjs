@@ -2,12 +2,13 @@
 const now = () => performance.now();
 const elapsed = start => Math.round(now() - start);
 
-async function complete(engine, prompt) {
+async function complete(engine, prompt, maxTokens = 24, json = false, system) {
   let firstContentMs = null;
   const start = now();
   const response = JSON.parse(await engine.chat(JSON.stringify({
-    messages: [{ role: 'user', content: prompt }],
-    stream: true, temperature: 0, max_tokens: 24,
+    messages: [...(system ? [{ role: 'system', content: system }] : []), { role: 'user', content: prompt }],
+    stream: true, temperature: 0, max_tokens: maxTokens,
+    ...(json ? { response_format: { type: 'json_object' } } : {}),
   }), chunk => {
     if (JSON.parse(chunk).choices?.[0]?.delta?.content) firstContentMs ??= elapsed(start);
   }, new AbortController().signal));
@@ -18,7 +19,7 @@ async function complete(engine, prompt) {
   };
 }
 
-async function benchmark({ model, threads, backend, prompt, rounds }) {
+async function benchmark({ model, threads, backend, prompt, rounds, fresh, prime, json, system, warmup }) {
   const start = now();
   const bfi = await import(threads > 1 ? '/threads/bfi_web.js' : '/bfi_web.js');
   await bfi.default();
@@ -33,8 +34,14 @@ async function benchmark({ model, threads, backend, prompt, rounds }) {
       kvBudgetBytes: 64 * 1024 ** 2, prefixCacheBudgetBytes: 32 * 1024 ** 2,
     });
     postMessage({ event: 'loaded', initMs, loadMs: elapsed(loading), info });
+    if (prime) {
+      const warm = await complete(engine, warmup?.[1].content ?? (json ? 'Return minified JSON only.' : 'Hello'),
+        1, json, warmup?.[0].content);
+      postMessage({ event: 'warmup', ms: warm.ms });
+    }
     for (let round = 0; round < rounds; round++) {
-      postMessage({ event: 'completion', round, ...await complete(engine, prompt) });
+      const input = fresh ? prompt.replace('blue', fresh[round]) : prompt;
+      postMessage({ event: 'completion', round, ...await complete(engine, input, 24, json, system) });
     }
   } finally {
     engine.unload();

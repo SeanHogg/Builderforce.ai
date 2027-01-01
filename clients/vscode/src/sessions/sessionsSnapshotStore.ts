@@ -1,3 +1,4 @@
+import type { AgentArea } from "@builderforce/agent-world/identity";
 import * as vscode from "vscode";
 import { BfBrainChat, BfCreationSessionSummary, listAgentPool, listBrainChats, listCreationSessions } from "../bfApi";
 import { logLine } from "../diagnostics/errorReporter";
@@ -16,6 +17,8 @@ export type SessionsSnapshot = {
   projectNameById: ReadonlyMap<number, string>;
   /** Participant ref → display name, from the (stable) tenant agent pool. */
   agentNames: ReadonlyMap<string, string>;
+  /** Participant ref → the area the workspace gave it, from the same pool read. */
+  agentAreas: ReadonlyMap<string, AgentArea>;
 };
 type Fetched = Omit<SessionsSnapshot, "ts">;
 
@@ -50,6 +53,7 @@ export class SessionsSnapshotStore implements vscode.Disposable {
   // Carried across fetches: names resolve best-effort, so a failed lookup keeps the last.
   private projectNameById: ReadonlyMap<number, string> = new Map();
   private agentNames: ReadonlyMap<string, string> = new Map();
+  private agentAreas: ReadonlyMap<string, AgentArea> = new Map();
 
   constructor(private readonly secrets: vscode.SecretStorage) {}
 
@@ -113,7 +117,7 @@ export class SessionsSnapshotStore implements vscode.Disposable {
   /** Take a fetched list as the snapshot; returns whether it says something new. */
   private adopt(fetched: Fetched): boolean {
     this.snapshot = { ts: Date.now(), ...fetched };
-    const sig = JSON.stringify([fetched.sessions, fetched.chats, [...fetched.projectNameById], [...fetched.agentNames]]);
+    const sig = JSON.stringify([fetched.sessions, fetched.chats, [...fetched.projectNameById], [...fetched.agentNames], [...fetched.agentAreas]]);
     if (sig === this.sig) return false;
     this.sig = sig;
     return true;
@@ -146,8 +150,9 @@ export class SessionsSnapshotStore implements vscode.Disposable {
     if (nameless) {
       const { agents, failures } = await listAgentPool(this.secrets);
       for (const error of failures) logLine(`[sessions] the names of some agents could not be read: ${messageOf(error)}`);
-      // Part of the pool is missing: keep the names already resolved.
+      // Part of the pool is missing: keep the names and areas already resolved.
       this.agentNames = new Map([...(failures.length ? this.agentNames : []), ...agents.map((a): [string, string] => [a.ref, a.name])]);
+      this.agentAreas = new Map([...(failures.length ? this.agentAreas : []), ...agents.flatMap(({ ref, area }): [string, AgentArea][] => (area ? [[ref, area]] : []))]);
     }
 
     // Unfiltered: resolve project names for the per-row labels (best-effort, cached).
@@ -158,6 +163,6 @@ export class SessionsSnapshotStore implements vscode.Disposable {
         // Keep whatever names we already resolved; the row falls back to the time alone.
       }
     }
-    return { sessions, chats, projectNameById: this.projectNameById, agentNames: this.agentNames };
+    return { sessions, chats, projectNameById: this.projectNameById, agentNames: this.agentNames, agentAreas: this.agentAreas };
   }
 }

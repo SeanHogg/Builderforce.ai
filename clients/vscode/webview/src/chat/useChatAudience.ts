@@ -6,7 +6,7 @@
 
 import { useEffect, useMemo } from 'react';
 import { chatRosterFromParticipants, type BrainMessage, type ChatRosterAgent, type ComposerDraftStore } from '@seanhogg/builderforce-brain-embedded';
-import { useChatActivitySignal, useChatParticipants, useRecipientChoice } from '@seanhogg/builderforce-brain-ui';
+import { participantAreas, useChatActivitySignal, useChatParticipants, useRecipientChoice } from '@seanhogg/builderforce-brain-ui';
 import type { ChatTicketsAdapter } from '@seanhogg/builderforce-brain-ui';
 import { useCapability } from '../platform/useCapability';
 import { childParticipants, useChatChildren, useChatSubagentRoster } from './chatChildren';
@@ -36,6 +36,8 @@ export function useChatAudience({ ticketAdapter, chatId, serverChatId, messages,
   const activitySignal = useChatActivitySignal(messages);
   const railRefresh = ticketRefresh + activitySignal;
   const participants = useChatParticipants(ticketAdapter, serverChatId, railRefresh);
+  // The areas the workspace gave them, for every avatar of the chat.
+  const areas = useMemo(() => participantAreas(participants), [participants]);
   // The chat's live sub-agents are addressable too: `@Ada …` (or a `#ticket` one of them
   // is working) steers that child's run instead of starting a turn of the chat's own.
   const liveChildren = useChatChildren(chatId);
@@ -63,5 +65,5 @@ export function useChatAudience({ ticketAdapter, chatId, serverChatId, messages,
   // pick resets on a chat switch and drops a participant who has since left.
   const { recipient, choose: chooseRecipient } = useRecipientChoice({ participants: mentionable, draftStore, resetKey: chatId });
 
-  return { railRefresh, participants, liveChildren, subagentRoster, mentionable, recipient, chooseRecipient, personaAgents, offline: !connected };
+  return { railRefresh, participants, areas, liveChildren, subagentRoster, mentionable, recipient, chooseRecipient, personaAgents, offline: !connected };
 }

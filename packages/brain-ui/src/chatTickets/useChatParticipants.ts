@@ -1,6 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { DirectedRecipient } from '@seanhogg/builderforce-brain-embedded';
+import type { AgentArea } from '@builderforce/agent-world/identity';
 import type { ChatTicketsAdapter, AgentOptionVM, ChatAgentVM, ChatMemberVM } from './types';
+
+/** A participant, with the area the workspace gave it when it is an agent that has one. */
+export interface ChatParticipant extends DirectedRecipient {
+  area?: AgentArea;
+}
+
+/** The areas of a chat's participants, by ref: what the host's `AgentAreasProvider` is given. */
+export const participantAreas = (participants: readonly ChatParticipant[]): ReadonlyMap<string, AgentArea> =>
+  new Map(participants.flatMap(({ ref, area }) => (area ? [[ref, area] as const] : [])));
 
 /**
  * The invited participants of a chat, resolved to display names, as addressable
@@ -16,7 +26,7 @@ export function useChatParticipants(
   adapter: ChatTicketsAdapter,
   chatId: number | null,
   refreshSignal = 0,
-): DirectedRecipient[] {
+): ChatParticipant[] {
   const [pool, setPool] = useState<AgentOptionVM[]>([]);
   const [invited, setInvited] = useState<ChatAgentVM[]>([]);
   const [members, setMembers] = useState<ChatMemberVM[]>([]);
@@ -54,11 +64,11 @@ export function useChatParticipants(
       // the pool (unhired, archived) still has to render as something a human can read,
       // and a raw uuid in the recipient picker is how a chat's participants became
       // unreadable in the first place.
-      ...invited.map((a) => ({
-        kind: 'agent' as const,
-        ref: a.agentRef,
-        name: a.name || pool.find((p) => p.ref === a.agentRef)?.name || a.agentRef,
-      })),
+      ...invited.map((a) => {
+        const known = pool.find((p) => p.ref === a.agentRef);
+        const area = a.area ?? known?.area;
+        return { kind: 'agent' as const, ref: a.agentRef, name: a.name || known?.name || a.agentRef, ...(area && { area }) };
+      }),
       // Active human members are addressable too (kind='human', ref=user id).
       ...members
         .filter((m) => m.status === 'active' && m.userId)

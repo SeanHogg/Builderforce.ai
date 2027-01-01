@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { CanvasDrawingToolbar } from '../stage/CanvasDrawingToolbar';
 import { CanvasPresentBar } from '../stage/CanvasPresentBar';
-import { CanvasSelectionToolbar } from '../stage/CanvasSelectionToolbar';
 import { CanvasFrameFocusBar, CanvasIntakeNotices, CanvasLargeSessionNotice, CanvasLoadingSkeleton } from '../stage/CanvasBoardNotices';
 import { CanvasBoardStage } from '../stage/CanvasBoardStage';
 import { CanvasSurfaceStage } from '../stage/CanvasSurfaceStage';
@@ -19,7 +18,6 @@ export function CanvasStageRegion({ children }: { children?: ReactNode }) {
       <CanvasIntakeNotices />
       <CanvasDrawingToolbar />
       <CanvasPresentBar />
-      <CanvasSelectionToolbar />
       <CanvasFrameFocusBar />
       <CanvasLoadingSkeleton />
       <CanvasLargeSessionNotice />

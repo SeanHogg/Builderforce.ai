@@ -1,5 +1,6 @@
 // No 'use client' directive: rendered only inside the `CreationCanvas` client boundary.
-import { useContext, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
+import { Avatar } from '@seanhogg/builderforce-brain-ui';
 import { useTranslations } from 'next-intl';
 import { Icon } from '@/components/ui/Icon';
 import { BoardHeaderSlot } from '@/components/shell/BoardHeaderSlot';
@@ -10,12 +11,14 @@ import { useCanvasRoom } from '../canvasRuntimeContext';
 import { useCanvasActionGroup } from '../canvasActionsContext';
 import { memberAvatarClass, memberInitials } from '../rosterAvatar';
 import { CanvasRoster } from './CanvasRoster';
-import { StudioPopover } from './StudioPopover';
+import { PeoplePopover } from './PeoplePopover';
 import chromeStyles from '../styles/chrome.module.css';
 import styles from '../styles/sessionHeader.module.css';
 
 /** Faces on the button before the count takes over. */
 const FACES = 3;
+/** A face's diameter, people and agents alike (`.faces`). */
+const FACE_SIZE = 24;
 const AVATAR_CLASSES = { pink: chromeStyles.avatarPink, orange: chromeStyles.avatarOrange, green: chromeStyles.avatarGreen };
 
 /**
@@ -41,25 +44,29 @@ function useShellControls(): HTMLElement | null {
   return mount ? box : null;
 }
 
-/** WHO IS HERE: the faces and how many more. Opened, everybody to follow, the team to bring in, and the workspace's own controls. */
+/** WHO IS HERE: the faces, people first and always an agent when one is seated, and how many more. Opened, everybody to follow, the team to bring in, and the workspace's own controls. */
 export function HeaderPeople() {
   const t = useTranslations('creationCanvas');
   const { followingUserId, setFollowingUserId } = useCanvasLiveSlice();
   const { currentUserId } = useCanvasRoom();
   const { rosterMembers: members, seatedAgents } = useCanvasActionGroup('brain');
   const shellControls = useShellControls();
-  const more = members.length - FACES;
-  return <StudioPopover
-    label={t('rosterChip', { count: members.length })}
-    trigger={members.length === 0 ? <Icon name="users" size={15} /> : <span className={styles.faces} aria-hidden="true">
-      {members.slice(0, FACES).map((member, index) => <i key={member.userId} className={memberAvatarClass(index, AVATAR_CLASSES)}>{memberInitials(member.displayName)}</i>)}
+  const showControls = useCallback((box: HTMLDivElement | null) => { if (box && shellControls) box.append(shellControls); }, [shellControls]);
+  const agentFaces = Math.min(seatedAgents.length, Math.max(1, FACES - members.length));
+  const peopleFaces = Math.min(members.length, FACES - agentFaces);
+  const more = members.length + seatedAgents.length - peopleFaces - agentFaces;
+  return <PeoplePopover
+    label={[t('rosterChip', { count: members.length }), ...seatedAgents.map((agent) => agent.name)].join(' · ')}
+    trigger={members.length + seatedAgents.length === 0 ? <Icon name="users" size={15} /> : <span className={styles.faces} aria-hidden="true">
+      {members.slice(0, peopleFaces).map((member, index) => <i key={member.userId} className={memberAvatarClass(index, AVATAR_CLASSES)}>{memberInitials(member.displayName)}</i>)}
+      {seatedAgents.slice(0, agentFaces).map((agent) => <Avatar key={agent.objectId} kind="agent" name={agent.name} agentRef={agent.ref ?? undefined} size={FACE_SIZE} />)}
       {more > 0 && <b>{`+${more}`}</b>}
     </span>}
   >
     {() => <div className={styles.people} data-testid="canvas-header-people">
       <CanvasRoster members={members} limit={members.length} followingUserId={followingUserId} currentUserId={currentUserId} setFollowingUserId={setFollowingUserId} />
       <TeamBar variant="bar" onBoard={seatedAgents} />
-      {shellControls && <div ref={(box) => { box?.append(shellControls); }} />}
+      {shellControls && <div ref={showControls} />}
     </div>}
-  </StudioPopover>;
+  </PeoplePopover>;
 }

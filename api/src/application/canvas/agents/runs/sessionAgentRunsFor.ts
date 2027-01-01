@@ -2,11 +2,13 @@
 import type { Db } from '../../../../infrastructure/database/connection';
 import type { Env } from '../../../../env';
 import { createSessionAgentRunStore } from '../../../../infrastructure/repositories/SessionAgentRunRepository';
+import { canvasEditsWaitingByRun } from '../../../approval/canvasEditRequests';
 import { SESSION_OBJECT_KIND } from '../../../creation/sessionMembers';
 import { findObject } from '../../../kernel/ObjectRegistry';
 import { sessionManifestSourceFor } from '../../../workspace/manifestSource';
 import { appProjectIdOfSession } from '../../../workspace/sessionAppProject';
 import { sessionWorkforceOrgOf } from '../../sessionWorkforceOrg';
+import { agentRefsOfTenant } from '../seatedAgents';
 import { findSessionAgents } from '../sessionAgentAssignments';
 import { reviewerFor } from './reviewSessionAgentRun';
 import { assertScheduledStart, type RunStarter } from './scheduledStart';
@@ -25,6 +27,8 @@ export function sessionAgentRunsFor(db: Db, env: Env, starter: RunStarter): Sess
     org: ({ tenantId, sessionId }) => sessionWorkforceOrgOf(env, sessionManifestSourceFor(db, env), tenantId, sessionId),
     projectId: ({ tenantId, sessionId }) => appProjectIdOfSession(db, tenantId, sessionId),
     reviewer: ({ tenantId }, userId, projectId) => reviewerFor(env, { tenantId, userId, projectId }),
+    changesWaiting: ({ tenantId, sessionId }, now) => canvasEditsWaitingByRun(db, tenantId, sessionId, now),
+    agentRefs: ({ tenantId }) => agentRefsOfTenant(db, env, tenantId),
     now: () => new Date(),
   });
 }

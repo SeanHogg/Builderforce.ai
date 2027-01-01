@@ -62,7 +62,7 @@
 @media (max-width: 1100px) {
   .rail[data-compact='true'] .cell[data-active='false'] .label { display: none; }
 }
-/* A phone has the drawer and the bottom bar; the arc is not drawn. */
+/* A phone has the bottom bar; the arc is not drawn. */
 @media (max-width: 640px) {
   .rail[data-compact='true'] { display: none; }
 }

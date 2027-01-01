@@ -30,11 +30,14 @@ const port = (over: Partial<WorldEditing> = {}): WorldEditing => ({
 });
 
 function grips(editing: WorldEditing, rows: ReturnType<typeof row>[], objectAt: () => ReturnType<typeof target> | null = () => null) {
-    const bus = fakeBus(), objects = fieldObjects(rows), preview = fieldPreviewOf(bus), arm = vi.fn();
+    const bus = fakeBus(), preview = fieldPreviewOf(bus), arm = vi.fn();
+    let objects = fieldObjects(rows);
     publishStagePick(bus, { objectAt, groundAt: (x, y) => [(x / 10) * U, (y / 10) * U] });
     const ports = fieldDrags(bus, new Scene(), preview, () => ({ editing, objects }), arm);
     render(<FieldGrips bus={bus} copy={copy} objects={objects} selected={editing.selected} designing={false} hidden={false} armed={null} preview={preview} ports={ports} />);
-    return { arm, preview };
+    /** The ground under the board moved: its objects stand somewhere else now, the grips on show are still the old ones. */
+    const restand = (next: ReturnType<typeof row>[]) => { objects = fieldObjects(next); };
+    return { arm, preview, restand };
 }
 const pointer = (el: Element, type: string, x: number, y: number) => fireEvent(el, new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true }));
 const drag = (el: Element, to: [number, number]) => { pointer(el, 'pointerdown', 100, 100); pointer(el, 'pointermove', ...to); pointer(el, 'pointerup', ...to); };
@@ -64,6 +67,22 @@ describe('the grips', () => {
         expect(editing.move).toHaveBeenCalledTimes(1);
     });
 
+    it('regression: an object somebody else deletes during the drag is left out of the move, and with none left nothing is written', () => {
+        const editing = port({ selected: ['a', 'b'] });
+        const { restand } = grips(editing, [row('a', 10), row('b', 30)]);
+        const grip = screen.getByRole('button', { name: 'Drag to move: The a' });
+        pointer(grip, 'pointerdown', 100, 100); pointer(grip, 'pointermove', 150, 120);
+        restand([row('b', 30)]);
+        pointer(grip, 'pointerup', 150, 120);
+        expect(editing.move).toHaveBeenCalledTimes(1);
+        expect(editing.move).toHaveBeenCalledWith([{ id: 'b', x: expect.closeTo(35), z: expect.closeTo(22) }]);
+        restand([row('a', 10), row('b', 30)]);
+        pointer(grip, 'pointerdown', 100, 100); pointer(grip, 'pointermove', 150, 120);
+        restand([]);
+        pointer(grip, 'pointerup', 150, 120);
+        expect(editing.move).toHaveBeenCalledTimes(1);
+    });
+
     it('moves and resizes from the keyboard, never under the smallest size', () => {
         const editing = port({ selected: ['a'] });
         grips(editing, [row('a', 10, { width: 2, depth: 1, resizable: { width: 2, depth: 1 } })]);
@@ -84,6 +103,18 @@ describe('the grips', () => {
         expect(editing.resize).toHaveBeenLastCalledWith('a', { width: expect.closeTo(10.3), depth: 6, x: expect.closeTo(9.85), z: 20 });
         fireEvent.keyDown(left, { key: 'ArrowUp' });
         expect(editing.resize).toHaveBeenCalledTimes(2);
+    });
+
+    it('regression: a board that is stood elsewhere during a resize is resized where it stands now, by how far the side was taken', () => {
+        const editing = port({ selected: ['a'] }), resizable = { width: 2, depth: 1, allSides: true };
+        const { restand } = grips(editing, [row('a', 10, { resizable })]);
+        const corner = screen.getByRole('button', { name: 'Drag to resize: The a (top left corner)' });
+        pointer(corner, 'pointerdown', 100, 100); pointer(corner, 'pointermove', 80, 90);
+        restand([row('a', 40, { resizable })]);
+        pointer(corner, 'pointerup', 80, 90);
+        expect(editing.resize).toHaveBeenLastCalledWith('a', { width: expect.closeTo(12), depth: expect.closeTo(7), x: expect.closeTo(39), z: expect.closeTo(19.5) });
+        fireEvent.keyDown(screen.getByRole('button', { name: 'Drag to resize: The a (left edge)' }), { key: 'ArrowLeft' });
+        expect(editing.resize).toHaveBeenLastCalledWith('a', { width: expect.closeTo(10.3), depth: 6, x: expect.closeTo(39.85), z: 20 });
     });
 
     it('regression: the grip of a put-away frame opens it and resizes nothing; a locked one has no grip', () => {

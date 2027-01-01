@@ -47,12 +47,8 @@ function RoleOptions() {
 }
 
 /**
- * THE INVITE SHEET — opened by the roster's own trailing chip now (`.rosterInvite`
- * in `CanvasCommandBar`), so it is built by the host and handed down as its own prop
- * rather than nested inside `handoffChrome`: the panel anchors `right:0` against
- * whichever `position:relative` box renders it, and that box has to be the one
- * sitting right under the button that opened it, not the doors-out group at the
- * OTHER end of the bar. It reads its own state: the room (`inRoom` — this account-less board is being shared
+ * THE INVITE SHEET — opened by the header's Share. It hangs from the header's end (`.sheets` in
+ * sessionHeader.module.css), or over the page where the host's World draws the header (`WorldSessionControls`). It reads its own state: the room (`inRoom` — this account-less board is being shared
  * through a guest room right now), the members and the draft.
  */
 export function CanvasInviteSheet() {

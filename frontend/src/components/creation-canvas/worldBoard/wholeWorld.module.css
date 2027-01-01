@@ -1,0 +1,54 @@
+/* The World's header over the page; what opens from it stands over the World under it. */
+.header {
+  position: relative;
+  z-index: 20;
+  flex: none;
+}
+
+/* The World draws the location and what needs you in here, as parts of the header's own row; the app's drawer puts Brain beside the World. */
+.place {
+  display: contents;
+}
+
+.team {
+  display: grid;
+  gap: 8px;
+  max-height: 50vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.team > li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.team > li > span:not(:first-child) {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.team small {
+  flex: none;
+  max-width: 50%;
+  color: var(--canvas-muted);
+}
+
+.world {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.world > * {
+  flex: 1 1 auto;
+}

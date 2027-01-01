@@ -85,6 +85,26 @@ describe('team roster', () => {
     });
   });
 
+  it('regression: an agent hired from another workspace fills no seat here; the workspace\'s own one does', async () => {
+    const row = { title: null, builtinKind: 'cfo', lastUsedAt: null };
+    const [own, bought] = [{ ...row, id: 'cfo-t1', tenantId: 1, name: 'Fin' }, { ...row, id: 'cfo-t99', tenantId: 99, name: 'Bought' }];
+    for (const agentRows of [[own, bought], [bought, own]]) {
+      const roster = await loadTeamRoster(fakeDb(agentRows, [], [], [{ agentId: 'cfo-t99' }]), 1, NOW);
+      expect(roster.find((m) => m.seat === 'CFO')).toMatchObject({ id: 'cfo-t1', locked: false });
+      expect(roster.find((m) => m.id === 'cfo-t99')).toMatchObject({ name: 'Bought', seat: null, alwaysOn: false, hired: true });
+    }
+    const without = await loadTeamRoster(fakeDb([bought], [], [], [{ agentId: 'cfo-t99' }]), 1, NOW);
+    expect(without.find((m) => m.seat === 'CFO')).toMatchObject({ id: 'seat:finance', locked: true });
+  });
+
+  it('regression: an agent carries the area it was given, and a word that is no area is left out', async () => {
+    const row = { title: null, builtinKind: null, lastUsedAt: null };
+    const db = fakeDb([{ ...row, id: 'w-1', name: 'Ada', area: 'reach' }, { ...row, id: 'w-2', name: 'Bo', area: 'sales' }], [], []);
+    const roster = await loadTeamRoster(db, 1, NOW);
+    expect(roster.find((m) => m.id === 'w-1')).toMatchObject({ area: 'reach' });
+    expect(roster.find((m) => m.id === 'w-2')).not.toHaveProperty('area');
+  });
+
   it('keeps a live engagement out of the roster twice over', async () => {
     const db = fakeDb(
       [],

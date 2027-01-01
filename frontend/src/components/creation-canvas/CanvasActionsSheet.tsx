@@ -26,7 +26,8 @@ import commandBarStyles from './styles/commandBar.module.css';
  *
  * So on a phone the "+" in the composer IS the command bar. One sheet, opened
  * deliberately, holding the SAME arc groups under the SAME captions — Idea, Make, Run,
- * Measure, Reach, Board — as 44px worded tiles. Every action in the registry is in it.
+ * Measure, Reach, Board — as 44px worded tiles. Every action in the registry is in it,
+ * but for what the World's own bar has while that is drawn (`CanvasPhoneActions`).
  * Nothing scrolls sideways; the sheet scrolls down, which is the direction a thumb
  * already expects on a phone.
  *
@@ -57,7 +58,7 @@ export function CanvasActionsSheet({ surface, handlers, slots, onClose }: Canvas
 
   return (
     <>
-      {/* The veil, stopping at the canvas app bar: the bar and what is under it stay
+      {/* The veil, stopping at the canvas header: the bar and what is under it stay
           LIVE underneath it, so a reader who opened the actions can still leave the
           canvas or change surface without dismissing them first. Tapping it closes,
           which is the gesture a bottom sheet already teaches. Shared with the Brain

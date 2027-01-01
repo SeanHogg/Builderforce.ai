@@ -161,6 +161,27 @@ describe('AgentAssignmentService', () => {
     expect(bumpVersion).not.toHaveBeenCalled();
   });
 
+  it("regression: answers a conflict and writes nothing with onExisting 'refuse'", async () => {
+    const { db, ops } = fakeDb([[row({ role: 'architect' })]]);
+    await expect(new AgentAssignmentService(db, env).assign(3, {
+      agentKind: 'workforce', agentRef: 'agent-1', scope: 'project', scopeId: '12', role: 'reviewer', onExisting: 'refuse',
+    })).rejects.toMatchObject({ status: 409 });
+    expect(ops.some((o) => o.kind === 'insert' || o.kind === 'update')).toBe(false);
+  });
+
+  it.each([
+    ['a session save', { scope: 'canvas' as const, scopeId: 's-1', session: { taskTemplate: 'Mine', model: null, access: {} } }],
+    ['any other assignment', { scope: 'project' as const, scopeId: '12' }],
+  ])("regression: with 'refuse', %s that lost the insert race is a conflict and leaves the other one as it is", async (_what, over) => {
+    // Nothing was there when it looked; the insert then wrote nothing, because another request's row was first.
+    const { db, ops } = fakeDb([[], [row({ scope: over.scope, scopeId: over.scopeId })]], [[]]);
+    await expect(new AgentAssignmentService(db, env).assign(3, { agentKind: 'workforce', agentRef: 'agent-1', onExisting: 'refuse', ...over }))
+      .rejects.toMatchObject({ status: 409 });
+    expect(ops.filter((o) => o.kind === 'insert')).toHaveLength(1);
+    expect(ops.some((o) => o.kind === 'update')).toBe(false);
+    expect(bumpVersion).not.toHaveBeenCalled();
+  });
+
   it('updates only the fields provided on an existing assignment', async () => {
     const existing = row({ executionScope: 'global', role: 'architect' });
     const { db, ops } = fakeDb([[existing]], [[{ ...existing, role: 'reviewer' }]]);

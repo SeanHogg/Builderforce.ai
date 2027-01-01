@@ -13,7 +13,9 @@
  */
 
 import { ADMIN_GROUP_META } from './adminGroups';
+import { CANVAS_ROUTE } from './canvas/canvasHost';
 import { NAV_GROUPS, activeRouteTabId, findActiveGroup, tabHref, type ArcStage, type NavGroup, type NavTab, type Stage } from './navGroups';
+import { isWorldRoute } from './workbenchPolicy';
 
 export interface NavSectionDef {
   id: string;
@@ -36,8 +38,23 @@ export interface NavPlaceDef {
 
 /** Each area's icon: the towns of the menu. */
 export const AREA_ICONS: Readonly<Record<ArcStage, string>> = {
-  idea: 'sparkles', make: 'tools', run: 'play', measure: 'insights', reach: 'megaphone',
+  idea: 'bulb', make: 'tools', run: 'play', measure: 'insights', reach: 'megaphone',
 };
+
+export interface IdeaRow {
+  id: string;
+  /** Under `nav`. */
+  labelKey: 'group.create' | 'rail.allSessions';
+  icon: string;
+  /** The page it opens; null ⇒ it starts a new session (`useNewCanvas`). */
+  href: string | null;
+}
+
+/** Idea Town's places before the person's own sessions: the ONE list the menu shows and the town on the ground is built of. */
+export const IDEA_ROWS: readonly IdeaRow[] = [
+  { id: 'create', labelKey: 'group.create', icon: AREA_ICONS.idea, href: null },
+  { id: 'sessions', labelKey: 'rail.allSessions', icon: 'folder', href: CANVAS_ROUTE },
+];
 
 const queryViews = (group: string, tabs: readonly string[]): string[] => tabs.map((tab) => (tab ? `${group}:${tab}` : group));
 
@@ -45,6 +62,9 @@ export const NAV_PLACES: readonly NavPlaceDef[] = [
   // ── IDEA
   { id: 'sessions', stage: 'idea', labelKey: 'place.sessions', icon: 'canvas', sections: [
     { id: 'sessions', labelKey: 'place.sessions', icon: 'canvas', views: ['create'] },
+  ] },
+  { id: 'media', stage: 'idea', labelKey: 'group.library', icon: 'folder', sections: [
+    { id: 'media', labelKey: 'group.library', icon: 'folder', views: ['media'] },
   ] },
   // ── MAKE
   { id: 'projects', stage: 'make', labelKey: 'group.projects', icon: 'project', sections: [
@@ -220,9 +240,9 @@ function activeViewId(group: NavGroup, pathname: string, tab: string): string {
   return viewId(group, group.tabs?.find((candidate) => candidate.id === routeTab));
 }
 
-/** The place, section and view on screen. `tab` is the URL's `?tab=`, '' without one. */
+/** The place, section and view on screen; none over the whole World, which holds them all. `tab` is the URL's `?tab=`, '' without one. */
 export function findActivePlace(pathname: string, tab: string, groups: readonly NavGroup[], places: readonly Place[]): ActivePlace {
-  const group = findActiveGroup(pathname, groups);
+  const group = isWorldRoute(pathname) ? undefined : findActiveGroup(pathname, groups);
   if (!group) return { group, place: undefined, section: undefined, view: undefined };
   // An unknown tab renders the group's default view, so the header says that one.
   for (const id of [activeViewId(group, pathname, tab), group.id]) {
@@ -258,6 +278,9 @@ export function railRows(places: readonly Place[], stage: Stage): RailRow[] {
     return [{ id: place.id, placeId: place.id, labelKey: place.labelKey, icon: place.icon, views: shown.flatMap((section) => section.views) }];
   });
 }
+
+/** Idea's rows after its sessions, which the menu and the town on the ground list as `IDEA_ROWS`. */
+export const besideSessions = (rows: readonly RailRow[]): RailRow[] => rows.filter((row) => row.placeId !== 'sessions');
 
 export const isActiveRow = (row: RailRow, active: ActivePlace): boolean =>
   row.placeId === active.place?.id && (row.sectionId === undefined || row.sectionId === active.section?.id);

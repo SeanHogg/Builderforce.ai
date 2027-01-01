@@ -15,6 +15,8 @@ export function useMenuKeys(menu: RefObject<HTMLElement | null>): void {
       if (key === null || !ROW_KEYS.has(key)) return;
       const row = menu.current?.querySelector<HTMLElement>(`[aria-keyshortcuts="${key}"]`);
       if (!row) return;
+      // On a phone's width the rail is not drawn, and neither would be the menu its row opens.
+      if (row.hasAttribute('aria-haspopup') && row.checkVisibility?.() === false) return;
       event.preventDefault();
       // What opens a menu keeps the keyboard, so the next Tab is in it.
       if (row.hasAttribute('aria-haspopup')) row.focus();

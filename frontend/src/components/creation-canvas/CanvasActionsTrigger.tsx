@@ -5,15 +5,17 @@ import { Icon } from '@/components/ui/Icon';
 import styles from './styles/composer.module.css';
 
 /**
- * THE "+" THAT IS THE COMMAND BAR.
+ * THE "+" IN FRONT OF THE COMPOSER, ON A PHONE.
  *
- * On a phone the canvas draws no command bar (see `CanvasActionsSheet` for why), so
- * this one 44px button in front of the composer is how every command is reached. It
- * lives in the composer's `leading` slot rather than floating somewhere on the board
+ * It opens the session's commands that are nowhere else on screen (`CanvasPhoneActions`).
+ * While the World's bar is drawn, that bar and its Tools have adding an object and most of
+ * the actions, and the sheet holds only the others (Share, full screen). With no such bar,
+ * as on a surface drawn on its own, this one 44px button is how every command is reached.
+ * It lives in the composer's `leading` slot rather than floating somewhere on the board
  * because a phone has one place a thumb rests, and the composer already owns it.
  *
  * ── WHY `aria-haspopup="dialog"` AND NOT `menu` ──────────────────────────────────
- * What opens is a sheet with a heading, six captioned sections and controls inside
+ * What opens is a sheet with a heading, captioned sections and controls inside
  * it — not a list of commands one press deep. Announcing it as a menu would promise
  * arrow-key traversal of a flat list that is not what is there.
  *

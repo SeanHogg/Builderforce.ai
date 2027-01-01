@@ -60,12 +60,12 @@ describe('AgentWorldSurface', () => {
         expect(ids).toEqual(['needsYou', 'chats', 'agents', 'selected', 'editor', 'reviews', 'changes'].map(id => `agent-world-tab-${id}`));
     });
 
-    it('puts the HUD slot and the needs chip in the stage top bar', () => {
+    it('puts the HUD slot in the stage top bar, and what needs you in the header', () => {
         render(<AgentWorldSurface worldState={{ asks: [{ id: 'a', agentId: 'x', kind: 'approval' as const, question: 'Approve?', ts: 1, options: [] }], agents: [] }} />);
         const bar = screen.getByTestId('agent-world-topbar');
         expect(bar.closest('.aw-stage')).toBeTruthy();
         expect(bar.contains(screen.getByTestId('agent-world-hud'))).toBe(true);
-        expect(bar.contains(screen.getByTestId('agent-world-needs'))).toBe(true);
+        expect(screen.getByTestId('agent-world-header').contains(screen.getByTestId('agent-world-needs'))).toBe(true);
     });
 
     it('disables play and speed without commits', () => {
@@ -164,7 +164,8 @@ describe('AgentWorldSurface shell parity', () => {
     it('counts asks in a Needs you chip that opens the tab', () => {
         render(<AgentWorldSurface asks={[{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }]} />);
         const chip = screen.getByTestId('agent-world-needs');
-        expect(chip.textContent).toBe('2 need you');
+        expect(chip.getAttribute('aria-label')).toBe('2 need you');
+        expect(chip.textContent).toBe('2Needs you');
         fireEvent.click(screen.getByTestId('agent-world-tab-agents'));
         fireEvent.click(chip);
         expect(screen.getByTestId('agent-world-tab-needsYou').getAttribute('aria-selected')).toBe('true');

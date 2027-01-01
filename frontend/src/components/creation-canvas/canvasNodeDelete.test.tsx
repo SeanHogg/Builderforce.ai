@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations'))
   .realCatalogIntlMock((await import('@/i18n/messages/en.json')).default as Record<string, unknown>));
+vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
 
 import { canvasPlacementFlags } from '@/domains/canvas/domain/canvasObject';
 import { createLocalCreationSession, readLocalCreationSession, writeLocalCreationSession } from '@/lib/pendingWork';

@@ -49,7 +49,6 @@ vi.mock('../stage/CanvasBrainDockHost', async () => {
     },
   };
 });
-vi.mock('../stage/CanvasBrainLauncher', () => ({ CanvasBrainLauncher: () => <div data-testid="launcher" /> }));
 
 const { CanvasTestValues } = await import('../testing/CanvasTestValues');
 const { CanvasShellRegion } = await import('./CanvasShellRegion');
@@ -114,7 +113,7 @@ describe('the stage-side regions render from their providers', () => {
     expect(screen.getByTestId('changeset')).toBeInTheDocument();
   });
 
-  it('regression: the Brain region draws the dock from the chat and places the launcher beside it, read from context (AE-G089)', () => {
+  it('regression: the Brain region draws the dock from the chat and no second Brain control beside it, read from context (AE-G089)', () => {
     const values = (open: boolean) => ({
       boardState: { presentMode: false, surfaceDef: { brainIsSurface: false }, thinking: false, setPresentMode: noop } as never,
       sessionState: { brainDock: { open, side: 'right' } } as never,
@@ -124,7 +123,7 @@ describe('the stage-side regions render from their providers', () => {
     });
     render(<CanvasTestValues {...values(false)}><CanvasBrainRegion /></CanvasTestValues>);
     expect(screen.getByTestId('dock')).toHaveAttribute('data-prompt-in-panel', 'true');
-    expect(screen.getByTestId('launcher')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).toBeNull();
     cleanup();
     render(<CanvasTestValues {...values(true)}><CanvasBrainRegion /></CanvasTestValues>);
     expect(screen.getByTestId('dock')).toHaveAttribute('data-drawn', 'true');

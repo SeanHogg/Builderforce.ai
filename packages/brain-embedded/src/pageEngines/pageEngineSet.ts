@@ -26,6 +26,8 @@ export interface PageEngineSet {
   engines: readonly PageEngine[];
   /** The picker's ONE API over every engine's downloads. */
   store: LocalModelStore;
+  /** Load cached BFI weights into an idle, empty worker. Optionally prime WebGPU with one token. */
+  prewarm?(ref: string, signal?: AbortSignal, options?: { primeGpu?: boolean }): Promise<void>;
   /** Every engine with something to serve. Memoized per engine; never downloads. */
   probe(options?: { fresh?: boolean }): Promise<LocalRuntimeProbe[]>;
   /** The local fetch: page engines answered in the page, everything else via `base`. */
@@ -62,6 +64,7 @@ export function createPageEngineSet(options: PageEngineSetOptions = {}): PageEng
   return {
     engines,
     store,
+    ...(bfi ? { prewarm: bfi.prewarm } : {}),
     probe: (probeOptions) => probePageEngines(engines, probeOptions),
     fetch: (base) => pageEnginesFetch(engines, base),
   };

@@ -9,6 +9,7 @@ import { WorldNoticeRow, notOffered, type BoardWorld, type HostRoom, type HostWo
 
 const board = vi.hoisted(() => ({ conflicts: [] as { id: string }[], resolve: async () => undefined }));
 vi.mock('@/components/canvas/useBoardConflicts', () => ({ useBoardConflicts: () => board }));
+vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
 vi.mock('@/components/canvas/BoardConflictsCard', () => ({
   BoardConflictsCard: ({ conflicts, members }: { conflicts: readonly unknown[]; members?: readonly { displayName: string | null }[] }) =>
     <p data-testid="versions">{conflicts.length} {members?.map(({ displayName }) => displayName).join()}</p>,

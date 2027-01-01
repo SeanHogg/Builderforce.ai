@@ -42,7 +42,6 @@ import {
   FREELANCER_NAV_GROUPS,
   SALES_NAV_GROUPS,
   STAGES,
-  bottomNavFor
 } from '@/lib/navGroups';
 import {
   FOOTER_COLUMNS,
@@ -517,13 +516,6 @@ describe('message catalogs', () => {
   it.each(LOCALES)('%s resolves every registry-backed localization key', (locale) => {
     const t = createTranslator({ locale, messages: CATALOGS[locale] as Pick<typeof en, 'creationCanvas' | 'form'>, onError: () => {} });
     const navGroups = [...NAV_GROUPS, ...FOR_HIRE_NAV_GROUPS, ...FREELANCER_NAV_GROUPS, ...SALES_NAV_GROUPS];
-    const bottomNav = [
-      ...bottomNavFor(false, false),
-      ...bottomNavFor(true, false),
-      ...bottomNavFor(true, true),
-      ...bottomNavFor(true, false, true),
-      ...bottomNavFor(true, false, false, true),
-    ];
     // A kind chip's label may come from either the family bar's copy or the
     // canvas listing vocabulary, so the key is taken from `kindLabelKey` — the
     // same derivation the storefront renders with — rather than assumed to sit
@@ -588,7 +580,6 @@ describe('message catalogs', () => {
         `nav.${group.labelKey}`,
         ...(group.tabs ?? []).map((tab) => `nav.${tab.labelKey}`),
       ]),
-      ...bottomNav.map(({ labelKey }) => `nav.${labelKey}`),
       // A stage's NAME is the rail's (`nav.stage.*`); its QUESTION belongs to
       // the methodology registry, which /features' arc table and
       // <MethodologySection> both read — it used to live under `featuresPage`,

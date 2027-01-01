@@ -1,6 +1,7 @@
 /** What a person is writing about an agent's work in a session, before and after it is saved. Pure. */
 import { CANVAS_AGENT_TOOLS, type CanvasAgentToolKey } from '@builderforce/creation-canvas-contract';
 import type { AcceptanceCriterion, SaveSessionAgent, SessionAgent, SessionAgentAccess } from '@/lib/sessionAgentsApi';
+import { isReadOnlyAccess } from './agentAccess';
 import type { SessionAgentOption } from './sessionAgentRoster';
 
 export interface AgentDuty {
@@ -50,5 +51,4 @@ export function dutyToSave(option: SessionAgentOption, duty: AgentDuty): SaveSes
 }
 
 /** True when the agent can change nothing at all: it can only answer in words. */
-export const isReadOnly = ({ access }: AgentDuty): boolean =>
-  [access.default, ...Object.values(access.objects)].every((level) => level === 'none' || level === 'read');
+export const isReadOnly = ({ access }: AgentDuty): boolean => isReadOnlyAccess(access);

@@ -57,7 +57,7 @@ describe('the World and its towns in the menu', () => {
     const { rerender } = render(<NavAreas collapsed={false} />);
     for (const candidate of rows()) {
       expect(candidate.tagName).toBe('A');
-      expect(candidate.getAttribute('href')).toMatch(/^\/create(\/|$)/);
+      expect(candidate).toHaveAttribute('href', '/create');
     }
     const run = row('nav.stage.run');
     follow(run);
@@ -150,21 +150,9 @@ it('regression: a name being typed beside the narrow rail keeps its list when th
   }
 });
 
-describe('the phone\'s drawer', () => {
-  it('regression: is the full menu whatever the rail is; a town lists its places there and a place closes it', () => {
-    state.pathname = '/projects';
-    const onNavigate = vi.fn();
-    render(<NavAreas collapsed drawer onNavigate={onNavigate} />);
-    fireEvent.click(row('nav.stage.measure'));
-    expect(onNavigate).not.toHaveBeenCalled();
-    follow(listed('nav.stage.measure').getByRole('link', { name: 'nav.group.insights' }));
-    expect(onNavigate).toHaveBeenCalledTimes(1);
-  });
-
-  it('World closes it', () => {
-    const onNavigate = vi.fn();
-    render(<NavAreas collapsed drawer onNavigate={onNavigate} />);
-    fireEvent.click(row('nav.rail.world'));
-    expect(onNavigate).toHaveBeenCalledTimes(1);
-  });
+it('World closes the open menu', () => {
+  const onNavigate = vi.fn();
+  render(<NavAreas collapsed={false} onNavigate={onNavigate} />);
+  fireEvent.click(row('nav.rail.world'));
+  expect(onNavigate).toHaveBeenCalledTimes(1);
 });

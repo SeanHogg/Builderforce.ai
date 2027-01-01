@@ -8,6 +8,7 @@ import { KNOWLEDGE_VIEW_PARAM } from '@/lib/knowledge/knowledgeChipRoute';
 const link = vi.hoisted(() => ({ query: '' }));
 
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(link.query) }));
+vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
 vi.mock('@/lib/knowledge/useAgentWorldCopy', async () => {
   const copy = (await import('@/i18n/messages/en.json')).default.agentWorldShell;
   return { useAgentWorldCopy: () => copy };

@@ -6,6 +6,7 @@ import { render, screen, within } from '@testing-library/react';
 // this file cannot drift from the catalog the app ships.
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations'))
   .realCatalogIntlMock((await import('@/i18n/messages/en.json')).default as Record<string, unknown>));
+vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
 
 import { CANVAS_BAR_GROUP_ORDER, canvasBarGroup, canvasBarGroupIds } from '@/lib/canvasBarGroups';
 import { canvasSessionClusters } from '@/lib/canvasSessionActions';
@@ -19,6 +20,8 @@ import { CANVAS_PHASES } from '@/lib/canvasPhases';
 import { CanvasBarGroup } from './CanvasBarGroup';
 import { CreationCanvas } from './CreationCanvas';
 import { renderWithPhase } from './phase/testPhaseProvider';
+import { OwnSurfaceCanvas } from './testing/OwnSurfaceCanvas';
+import { openPeople } from './testing/worldPlaces';
 
 /**
  * THE BAR IS THE ARC.
@@ -109,7 +112,7 @@ describe('the captioned groups on the bar', () => {
    * name, once as stray text inside it.
    */
   it('captions each group with its stage without naming the group twice', () => {
-    render(<CreationCanvas sessionId="bar-group-caption-test" persistence="local" />);
+    render(<OwnSurfaceCanvas sessionId="bar-group-caption-test" />);
 
     const make = screen.getByRole('group', { name: 'Make — shape what is in the session' });
     // The RAIL's word, not a canvas copy of it.
@@ -122,15 +125,16 @@ describe('the captioned groups on the bar', () => {
     render(<CreationCanvas sessionId="bar-group-idea-test" persistence="local" />);
 
     expect(within(await screen.findByTestId('world-object-bar')).getByTestId('canvas-quick-add')).toBeInTheDocument();
-    expect(within(screen.getByTestId('canvas-command-bar')).queryByTestId('canvas-quick-add')).toBeNull();
+    expect(screen.getAllByTestId('canvas-quick-add')).toHaveLength(1);
+    expect(screen.queryByTestId('canvas-command-bar')).toBeNull();
   });
 
   /** Who is here, how to invite somebody and where the work GOES are in the header. */
   it('regression: the header gathers the people and the doors but no longer offers Publish (moved to the object panel, user decision 2026-12-12)', () => {
     render(<CreationCanvas sessionId="bar-group-reach-test" persistence="local" />);
 
-    const header = screen.getByTestId('studio-header');
-    expect(within(header).getByLabelText('Active collaborators')).toBeInTheDocument();
+    const header = screen.getByTestId('agent-world-header');
+    expect(openPeople()).toBeInTheDocument();
     expect(within(header).getByRole('button', { name: 'Share' })).toBeInTheDocument();
     expect(within(header).queryByRole('button', { name: 'Make it real' })).toBeNull();
     // regression: Publish moved into the object panel's header; the global header carries none.
@@ -143,7 +147,7 @@ describe('the captioned groups on the bar', () => {
    * `Tools` shelf formed.
    */
   it('captions the board group with its own word, not a stage', () => {
-    render(<CreationCanvas sessionId="bar-group-board-test" persistence="local" />);
+    render(<OwnSurfaceCanvas sessionId="bar-group-board-test" />);
 
     expect(canvasBarGroup('board').stage).toBeUndefined();
     const board = screen.getByRole('group', { name: 'This session' });
@@ -162,7 +166,7 @@ describe('the captioned groups on the bar', () => {
    * two toolbars over one canvas is what the left-hand rail was deleted for.
    */
   it('keeps zoom off the bar and inside the board menu', () => {
-    render(<CreationCanvas sessionId="bar-group-view-test" persistence="local" />);
+    render(<OwnSurfaceCanvas sessionId="bar-group-view-test" />);
 
     const bar = screen.getByTestId('canvas-command-bar');
     expect(within(bar).queryByRole('button', { name: 'Zoom in' })).toBeNull();
@@ -200,7 +204,7 @@ describe('the group for the canvas’s phase', () => {
   /** The host wiring: a fresh canvas opens at its frontier (Idea), and the bar says so. */
   it('marks Idea on a fresh canvas', () => {
     window.localStorage.clear();
-    render(<CreationCanvas sessionId="bar-group-current-test" persistence="local" />);
+    render(<OwnSurfaceCanvas sessionId="bar-group-current-test" />);
     const bar = screen.getByTestId('canvas-command-bar');
     const lit = [...bar.querySelectorAll('[data-current="true"]')];
     expect(lit).toHaveLength(1);

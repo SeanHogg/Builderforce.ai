@@ -1,11 +1,12 @@
 /**
  * The World's ground as facts: how far it goes, what of it is dry land, and the ground that is always taken. Whatever is laid out
  * on open land (a session's area, the trees) asks here first. Every rectangle is made from the layout that stands on it
- * (`townSites`, the city's grid, the plaza), never from a second copy of a position. Design units. Pure.
+ * (`townSites`, the city's quarters, the plaza), never from a second copy of a position. Design units. Pure.
  */
 
 import { WORLD_GEOMETRY } from '@builderforce/agent-world/placement';
-import { DISTRICT_GRID } from '../../../compute/tasks/placement/worldModel';
+import { CITY_QUARTERS } from '../../../compute/tasks/placement/cityPlan';
+import { FAR_COLUMN, LOT_ROW } from '../construction/constructionGround';
 import { coastRing, shoreDistance } from './coastline';
 import { TOWN_IDS, TOWN_SITES, townSize, type TownId } from './townSites';
 
@@ -38,15 +39,10 @@ export const WORLD_BOUNDS: GroundRect = coastBounds();
 const between = (west: number, north: number, east: number, south: number): GroundRect => ({ x: west, y: north, w: east - west, h: south - north });
 
 const PLAZA = WORLD_GEOMETRY.plazaRadius;
-/** Half a city district of the usual size. */
-const DISTRICT = WORLD_GEOMETRY.buildingPitch * WORLD_GEOMETRY.districtColumns / 2 + WORLD_GEOMETRY.districtPadding;
-/** The city is kept this many rows of districts; a larger one goes on towards the sea. */
-const CITY_ROWS = 3;
-const CITY_NORTH = DISTRICT_GRID.firstZ - DISTRICT;
-const CITY_SOUTH = DISTRICT_GRID.firstZ + (CITY_ROWS - 1) * DISTRICT_GRID.pitch + DISTRICT;
-/** The city's two columns leave this much free on each side of the HQ, and end this far out. */
-const CITY_NEAR = DISTRICT_GRID.side - DISTRICT;
-const CITY_FAR = DISTRICT_GRID.side + DISTRICT;
+const CITY_NORTH = CITY_QUARTERS.east.y;
+/** The city's two side quarters leave this much free on each side of the HQ, and end this far out. */
+const CITY_NEAR = CITY_QUARTERS.east.x;
+const CITY_FAR = CITY_NEAR + CITY_QUARTERS.east.w;
 /** The kiosks' arcs, the gate and the office in front of the plaza end here. */
 const FORECOURT_SOUTH = 31;
 /** What stands beyond the city on either side (the gateway, the data tank, the test lab, the workshop). */
@@ -70,11 +66,15 @@ const FIXED_SITES: readonly FixedSite[] = [
     { id: 'kiosks', name: 'Kiosks', rect: between(-CITY_NEAR, PLAZA, CITY_NEAR, FORECOURT_SOUTH) },
     { id: 'kiosks-west', name: 'Kiosks', rect: between(-CITY_NEAR, CITY_NORTH, -PLAZA, PLAZA) },
     { id: 'kiosks-east', name: 'Kiosks', rect: between(PLAZA, CITY_NORTH, CITY_NEAR, PLAZA) },
-    { id: 'city-west', name: 'Code city', rect: between(-CITY_FAR, CITY_NORTH, -CITY_NEAR, CITY_SOUTH) },
-    { id: 'city-east', name: 'Code city', rect: between(CITY_NEAR, CITY_NORTH, CITY_FAR, CITY_SOUTH) },
+    { id: 'city-west', name: 'Code city', rect: CITY_QUARTERS.west },
+    { id: 'city-east', name: 'Code city', rect: CITY_QUARTERS.east },
+    { id: 'city-north', name: 'Code city', rect: CITY_QUARTERS.north },
     { id: 'yard-west', name: 'West yard', rect: between(-SIDE_YARD.far, CITY_NORTH, -CITY_FAR, SIDE_YARD.westSouth) },
     { id: 'yard-east', name: 'East yard', rect: between(CITY_FAR, CITY_NORTH, SIDE_YARD.far, SIDE_YARD.eastSouth) },
     { id: 'yard-north', name: 'North yard', rect: between(NORTH_YARD.west, NORTH_YARD.north, NORTH_YARD.east, CITY_NORTH) },
+    { id: 'far-districts', name: 'Districts not on the map', rect: FAR_COLUMN },
+    { id: 'lots-west', name: 'Lots for what is missing', rect: LOT_ROW.west },
+    { id: 'lots-east', name: 'Lots for what is missing', rect: LOT_ROW.east },
 ];
 
 /** The ground that is always taken, whether or not its owner is drawn now. No two of them share any. */

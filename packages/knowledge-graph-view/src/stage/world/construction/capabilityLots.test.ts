@@ -14,12 +14,13 @@ describe('capabilityLots', () => {
         const city = [building(0, 0), building(6, 4, 4)];
         const lots = capabilityLots({ buildings: city }, [{ id: 'health' }, { id: 'backup' }]);
         expect(lots.map((l) => l.id)).toEqual(['health', 'backup']);
-        expect(lots.every((l) => l.top === LOT_HEIGHT && l.foot === 4 && l.key === `ghost:${l.id}`)).toBe(true);
-        // Front edge: the deepest building's far side (4 + 2) plus a lot's width of road (8).
-        expect(lots.map((l) => l.z)).toEqual([14, 14]);
+        // As wide as the city's widest building, and never wider than the row is kept for.
+        expect(lots.every((l) => l.top === LOT_HEIGHT && l.foot === 3.6 && l.key === `ghost:${l.id}`)).toBe(true);
+        // The middle of the row in front of the city's quarters.
+        for (const l of lots) expect(l.z).toBeCloseTo(49.8);
         // No lot overlaps a building's footprint.
         for (const l of lots) for (const b of city) expect(Math.abs(l.z - b.z) >= (l.foot + b.foot) / 2).toBe(true);
-        expect(lots[1]!.x - lots[0]!.x).toBe(8);
+        expect(lots[1]!.x - lots[0]!.x).toBeCloseTo(7.2);
     });
 
     it('regression: a ghost that targets a file stands in front of that file\'s building, and no two lots overlap', () => {
@@ -30,10 +31,19 @@ describe('capabilityLots', () => {
         for (let i = 1; i < xs.length; i++) expect(xs[i]! - xs[i - 1]!).toBeGreaterThanOrEqual(lots[0]!.foot * 2);
     });
 
-    it('centres the row on the origin on a site with no buildings yet', () => {
+    it('regression: on a site with no buildings yet they stand in the same row, not on the HQ', () => {
         const lots = capabilityLots({ buildings: [] }, [{ id: 'health' }, { id: 'rate' }]);
-        expect(lots[0]!.x + lots[1]!.x).toBeCloseTo(0);
-        expect(lots.map((l) => l.z)).toEqual([0, 0]);
+        expect(lots[0]!.x).toBeCloseTo(-33.2);
+        expect(lots[1]!.x).toBeCloseTo(-28.4);
+        for (const l of lots) expect(l.z).toBeCloseTo(49.8);
+    });
+
+    it('regression: more than the row has room for all stand smaller, and none overlaps another', () => {
+        const lots = capabilityLots({ buildings: [building(0, 0, 3.6)] }, Array.from({ length: 30 }, (_, i) => ({ id: `m${i}` })));
+        expect(lots).toHaveLength(30);
+        expect(lots[0]!.foot).toBeLessThan(3.6);
+        const xs = lots.map((l) => l.x).sort((a, b) => a - b);
+        for (let i = 1; i < xs.length; i++) expect(xs[i]! - xs[i - 1]!).toBeGreaterThanOrEqual(lots[0]!.foot * 2 - 1e-6);
     });
 
     it('regression: draws each ghost\'s twelve edges dashed (the mockup\'s 0.35 dash), round the same shell', () => {

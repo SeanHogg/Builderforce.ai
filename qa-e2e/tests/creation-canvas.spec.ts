@@ -1,4 +1,4 @@
-import { chooseLocalModels, expectOpenSession, openNewObject, openObjectPicker, openPlace, prepareCanvasPage, renameAndSync } from '../src/canvasNavigation';
+import { chooseLocalModels, closeProjectMenu, expectOpenSession, expectSessionNamed, openNewObject, openObjectPicker, openPlace, openProjectMenu, prepareCanvasPage, projectButton, renameAndSync } from '../src/canvasNavigation';
 import { requireSyncRole } from '../src/canvasSyncChecks';
 import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
@@ -91,17 +91,76 @@ async function openLocalCanvas(page: import('@playwright/test').Page, prompt = '
   await expect(page.getByTestId('canvas-composer').filter({ visible: true })).toBeVisible();
 }
 
-/** The ONE header (`WorldHeader`), once and inside the page: a phone keeps the project, the place and Brain in sight, and the rest behind •••. */
-async function expectHeader(page: import('@playwright/test').Page, width: 'phone' | 'desktop') {
+/**
+ * The ONE header (`WorldHeader`), once and inside the page. A phone keeps the logo, the project, Search, New and Brain in sight; where
+ * you are, saved, the people and Share are in the menu the project's name opens, and there is no ••• beside it.
+ */
+async function expectHeader(page: import('@playwright/test').Page, width: 'phone' | 'desktop', session: string) {
   const header = activeBoard(page).getByTestId('agent-world-header');
+  const phone = width === 'phone';
   await expect(header).toHaveCount(1);
-  for (const part of ['project', 'location', 'brain']) await expect(header.locator(`[data-header-part="${part}"]`)).toBeVisible();
-  const more = header.getByTestId('agent-world-header-more');
-  for (const part of ['people', 'share']) await expect(header.locator(`[data-header-part="${part}"]`)).toBeVisible({ visible: width === 'desktop' });
-  await expect(more).toBeVisible({ visible: width === 'phone' });
+  const part = (name: string) => header.locator(`[data-header-part="${name}"]`);
+  for (const name of ['project', 'brain']) await expect(part(name), name).toBeVisible();
+  for (const name of ['location', 'people', 'share']) await expect(part(name), name).toBeVisible({ visible: !phone });
+  for (const name of ['search', 'new']) await expect(part(name), name).toBeVisible({ visible: phone });
+  await expect(header.getByTestId('agent-world-header-more')).toHaveCount(0);
+  // A guest has no project; the session's name is said in where you are.
+  await expect(projectButton(page)).toHaveText('All projects');
+  await expectSessionNamed(page, session);
+  if (phone) {
+    await expect(part('logo')).toBeVisible();
+    const folded = await openProjectMenu(page);
+    for (const name of ['location', 'saved', 'people']) await expect(folded.locator(`[data-header-part="${name}"]`), name).toBeVisible();
+    await expect(folded.locator('[data-crumb="world"]')).toBeVisible();
+    await expect(folded.locator('[data-crumb="session"]')).toHaveAttribute('title', 'Session details');
+    await expect(page.getByTestId('project-switcher-share')).toBeVisible();
+    await closeProjectMenu(page);
+  }
   const box = (await header.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+}
+
+/** The menu: the rail on a desktop; on a phone the bar of the World, its five towns and Account, and never both. */
+async function expectMenu(page: import('@playwright/test').Page, width: 'phone' | 'desktop') {
+  const phone = width === 'phone';
+  const bar = page.getByTestId('phone-bar');
+  await expect(bar).toBeVisible({ visible: phone });
+  await expect(page.locator('nav.nav')).toBeVisible({ visible: !phone });
+  if (!phone) return;
+
+  const items = page.locator('[data-testid="phone-bar"] > .nav-item, [data-testid="phone-bar"] > .nav-stage > .nav-item, [data-testid="phone-bar"] .account-menu__trigger');
+  await expect(items).toHaveCount(7);
+  const order = await items.evaluateAll((all) => all.map((item) => (item.matches('.account-menu__trigger') ? 'account' : item.parentElement?.getAttribute('data-stage') ?? 'world')));
+  expect(order).toEqual(['world', 'idea', 'make', 'run', 'measure', 'reach', 'account']);
+  for (const item of await items.all()) {
+    const box = (await item.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  }
+
+  // A town is flown to where the person stands; chosen again, it lists its places over the bar.
+  const { pathname } = new URL(page.url());
+  const make = bar.locator('[data-stage="make"]');
+  const town = make.locator('> .nav-item');
+  await town.click();
+  await expect(town).toHaveAttribute('aria-current', 'true');
+  await expect(make.getByRole('group')).toHaveCount(0);
+  await town.click();
+  await expect(make.getByRole('group')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(make.getByRole('group')).toHaveCount(0);
+  expect(new URL(page.url()).pathname).toBe(pathname);
+
+  const account = bar.locator('.account-menu__trigger');
+  await account.click();
+  const popover = bar.getByRole('dialog');
+  await expect(popover).toBeVisible();
+  // The keyboard goes into it, and back to Account when it closes.
+  await expect(popover.locator(':focus')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(popover).toHaveCount(0);
+  await expect(account).toBeFocused();
 }
 
 for (const theme of ['light', 'dark'] as const) {
@@ -119,7 +178,8 @@ for (const theme of ['light', 'dark'] as const) {
     }, theme);
     await openLocalCanvas(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expectHeader(page, 'phone');
+    await expectHeader(page, 'phone', 'Build a new website');
+    await expectMenu(page, 'phone');
     // regression: there is ONLY the World — no surface strip under the header.
     await expect(activeBoard(page).getByTestId('canvas-surface-strip')).toHaveCount(0);
     await expect(activeBoard(page).getByTestId('canvas-command-bar')).toHaveCount(0);
@@ -141,7 +201,8 @@ for (const theme of ['light', 'dark'] as const) {
     }, theme);
     await openLocalCanvas(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expectHeader(page, 'desktop');
+    await expectHeader(page, 'desktop', 'Build a new website');
+    await expectMenu(page, 'desktop');
     // regression: what acts on the World stands in the World, so the header has no row of commands.
     await expect(activeBoard(page).getByTestId('canvas-command-bar')).toHaveCount(0);
     await expect(activeBoard(page).getByTestId('world-object-bar')).toBeVisible();
@@ -159,7 +220,8 @@ test('phone 360 still draws the one header', async ({ browser, baseURL }) => {
   const page = await context.newPage();
   await prepareCanvasPage(page);
   await openLocalCanvas(page, 'Floor-width canvas');
-  await expectHeader(page, 'phone');
+  await expectHeader(page, 'phone', 'Floor-width canvas');
+  await expectMenu(page, 'phone');
   await expect(activeBoard(page).getByTestId('canvas-command-bar')).toHaveCount(0);
   await context.close();
 });

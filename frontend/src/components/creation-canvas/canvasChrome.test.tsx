@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations'))
   .realCatalogIntlMock((await import('@/i18n/messages/en.json')).default as Record<string, unknown>));
+vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
 
 import {
   canvasChromeShows,
@@ -10,6 +11,8 @@ import {
   writeCanvasBarCollapsed,
 } from '@/lib/canvasChrome';
 import { CreationCanvas } from './CreationCanvas';
+import { OwnSurfaceCanvas } from './testing/OwnSurfaceCanvas';
+import { openPeople } from './testing/worldPlaces';
 
 /**
  * **Collapse hides controls, never status.**
@@ -111,34 +114,34 @@ describe('the collapsed session bar', () => {
     expect(readCanvasBarCollapsed()).toBe(false);
   });
 
-  it('keeps navigation, sharing and presence visible with editing tools collapsed', async () => {
-    // Navigation is the way back to the World: there is no surface switcher (only the World). A surface opens in the
-    // World's object panel, so the way back is that panel's X.
-    render(<CreationCanvas initialSurface="ideas"sessionId="chrome-collapse-test" persistence="local" />);
+  it('keeps navigation, sharing and presence visible with editing tools collapsed', () => {
+    // Navigation is the way back to the World: there is no surface switcher (only the World). Only a surface drawn on its own
+    // has a bar to fold; over the World there is none.
+    render(<OwnSurfaceCanvas sessionId="chrome-collapse-test" />);
 
     // Expanded: the way back to the World and Share are both reachable.
-    expect(await screen.findByTestId('agent-world-object-close')).toBeInTheDocument();
+    expect(screen.getByTestId('surface-tools-world')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Share' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('canvas-bar-collapse'));
 
-    expect(screen.getByTestId('agent-world-object-close')).toBeVisible();
+    expect(screen.getByTestId('surface-tools-world')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Share' })).toBeVisible();
 
     // Navigation, sharing and status stay visible. The roster is the reason the rule exists — the pill
     // itself has nothing to say at rest any more (no ambient "Saved on this device"),
     // so it is not a fixture to assert on here.
-    const roster = screen.getByLabelText('Active collaborators');
+    // The roster survives the collapse in the header, whose faces open it.
+    const roster = openPeople();
     expect(within(roster).getAllByRole('button').length).toBeGreaterThan(0);
-    // The roster survives the collapse in the header, where it is drawn.
-    expect(within(screen.getByTestId('studio-header')).getByLabelText('Active collaborators')).toBe(roster);
+    expect(screen.getAllByLabelText('Active collaborators')).toEqual([roster]);
   });
 
   it('anchors sharing and exporting to the header Share button', () => {
     render(<CreationCanvas sessionId="chrome-roster-invite-test" persistence="local" />);
-    const rosterInvite = within(screen.getByTestId('studio-header')).getByTestId('canvas-roster-invite');
-    fireEvent.click(within(rosterInvite).getByRole('button', { name: 'Share' }));
-    const dialog = within(rosterInvite).getByRole('dialog', { name: 'Invite collaborators' });
+    const header = within(screen.getByTestId('canvas-header'));
+    fireEvent.click(within(header.getByTestId('canvas-roster-invite')).getByRole('button', { name: 'Share' }));
+    const dialog = header.getByRole('dialog', { name: 'Invite collaborators' });
     expect(within(dialog).getByRole('button', { name: 'Export' })).toBeVisible();
     expect(within(dialog).queryByRole('button', { name: 'Publish' })).toBeNull();
   });
@@ -146,7 +149,7 @@ describe('the collapsed session bar', () => {
   /** A collapse with no way back is a one-way door, so the toggle is the one control
    *  that is never folded away — and it says which direction it goes in. */
   it('never folds away its own toggle', () => {
-    render(<CreationCanvas sessionId="chrome-toggle-test" persistence="local" />);
+    render(<OwnSurfaceCanvas sessionId="chrome-toggle-test" />);
     const toggle = () => screen.getByTestId('canvas-bar-collapse');
 
     expect(toggle()).toHaveAttribute('aria-pressed', 'false');

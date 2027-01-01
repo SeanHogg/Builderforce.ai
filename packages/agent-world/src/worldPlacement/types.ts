@@ -49,11 +49,15 @@ export interface WorldDistrictInput {
   label: string;
   x: number;
   z: number;
+  /** How many buildings stand side by side; absent = `districtColumns`. */
+  columns?: number;
   buildings: readonly WorldBuildingInput[];
 }
 
 export interface WorldModel {
   districts: readonly WorldDistrictInput[];
+  /** The size each district is drawn at, round its own middle, with what stands on it; absent = 1. */
+  scale?: number;
 }
 
 export interface WorldViewportInput {

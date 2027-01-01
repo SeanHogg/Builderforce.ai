@@ -1,11 +1,13 @@
 /**
- * The view controls' Views menu (mockup viewsMenuHtml, M:3500-3505), ALWAYS drawn: "Views · the same marks, placed differently"
+ * The World's Views menu (mockup viewsMenuHtml, M:3500-3505), in the session's bar (`WorldViewsInBar`) and, where there is no such
+ * bar, on the right edge (`WorldViewsMenu`), ALWAYS drawn: "Views · the same marks, placed differently"
  * (the knowledge view portals its camera menu in, Data among them; before anything is reviewed the same cameras show, the
  * city current and the rest disabled, with the review action), then "Diagrams" (`WorldDiagramsList`): the families' chips
  * (`DIAGRAM_FAMILIES`, the catalogue), the open diagram's run report and import the stage portals in, and "Ask an agent to draw one…". The button names what is
  * on show. Under 760px the menu is hidden (`hx-760`) and More draws the same Diagrams list in place.
  */
 import { useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon, IconBar } from '@builderforce/design-system/react';
 import { DIAGRAM_ICONS } from './diagramIcons';
 import type { KnowledgeGraphLabels } from '../labels';
@@ -95,25 +97,36 @@ export interface WorldViewsMenuProps {
     menu: MenuContext;
 }
 
-export function WorldViewsMenu({ copy, graph, scene, labels, setViews, setDiagrams, menu }: WorldViewsMenuProps) {
-    const label = viewsLabel(copy, graph, scene);
+/** What the Views menu holds: on the right edge in its own pop-up, and in a session's bar in the bar's (`WorldSession.views`). */
+function WorldViewsList({ copy, graph, scene, labels, setViews, setDiagrams, menu }: WorldViewsMenuProps) {
     const review = MORE_ITEMS.find((item) => item.id === 'review');
     // With a graph the knowledge view portals its camera rows in (`SceneOverlay`: the registry in order, Data disabled with
     // why while there is no schema); before one, the same registry rows with the city alone enabled.
+    return <>
+        <h6>{copy.viewsHeading}</h6>
+        {graph ? <div ref={setViews} className="aw-views__body" /> : <>
+            <CameraMenu items={cameraMenuItems(labels, CAMERAS)} current={CITY_VIEW} onPick={() => undefined}
+                enabled={(id) => id === CITY_VIEW} note={copy.viewsNeedReview} testId="agent-world-view" />
+            <p className="aw-pop__note" data-testid="agent-world-views-note">{copy.viewsNeedReview}</p>
+            {review ? <MenuItem icon={<Icon name={review.icon} size={14} />} testId="agent-world-views-review"
+                onClick={() => review.run(menu, copy.review)}>{copy.review}</MenuItem> : null}
+        </>}
+        <WorldDiagramsList copy={copy} graph={graph} scene={scene} labels={labels} menu={menu} setDiagrams={setDiagrams} />
+    </>;
+}
+
+export function WorldViewsMenu(props: WorldViewsMenuProps) {
+    const label = viewsLabel(props.copy, props.graph, props.scene);
     return (
         <PopMenu className="aw-views hx-760" testId="agent-world-views" label={label} keepMounted
             summary={<><Icon name="layer-guides" size={16} /><span className="aw-sr" data-testid="agent-world-views-label">{label}</span></>}>
-            {() => <>
-                <h6>{copy.viewsHeading}</h6>
-                {graph ? <div ref={setViews} className="aw-views__body" /> : <>
-                    <CameraMenu items={cameraMenuItems(labels, CAMERAS)} current={CITY_VIEW} onPick={() => undefined}
-                        enabled={(id) => id === CITY_VIEW} note={copy.viewsNeedReview} testId="agent-world-view" />
-                    <p className="aw-pop__note" data-testid="agent-world-views-note">{copy.viewsNeedReview}</p>
-                    {review ? <MenuItem icon={<Icon name={review.icon} size={14} />} testId="agent-world-views-review"
-                        onClick={() => review.run(menu, copy.review)}>{copy.review}</MenuItem> : null}
-                </>}
-                <WorldDiagramsList copy={copy} graph={graph} scene={scene} labels={labels} menu={menu} setDiagrams={setDiagrams} />
-            </>}
+            {() => <WorldViewsList {...props} />}
         </PopMenu>
     );
+}
+
+/** The same menu, drawn into the place a session's bar keeps for it. The bar opens and closes it. */
+export function WorldViewsInBar({ mount, ...props }: WorldViewsMenuProps & { mount: HTMLElement }) {
+    const label = viewsLabel(props.copy, props.graph, props.scene);
+    return createPortal(<div className="aw-pop__menu aw-views--bar" role="menu" aria-label={label} data-testid="agent-world-views"><WorldViewsList {...props} /></div>, mount);
 }

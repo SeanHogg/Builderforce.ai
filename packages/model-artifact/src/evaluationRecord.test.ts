@@ -13,6 +13,14 @@ const HEX = 'a'.repeat(64);
 const HEX_B = 'b'.repeat(64);
 const HEX_C = 'c'.repeat(64);
 
+/**
+ * Template for one arm's metrics. Independence requirement: a record must never CARRY this
+ * object — every arm in every fixture is a fresh `{ ...arm }` clone, because tests mutate the
+ * arms of the record they hold (the strictness probe adds an unknown `vibes` key to its
+ * candidate arm). One shared reference leaks that mutation into every later `record()`, and a
+ * polluted arm then reports `arm candidate has unknown key vibes` in tests that never added it,
+ * masking the problem those tests actually assert.
+ */
 const arm = { rows: 4, exact: 0.5, rougeL: 0.6, passes: 2, ttftMsP50: 40, ttftMsP95: 90, decodeTokensPerSec: 18, memoryBytes: 1_000_000, loadMs: 1200 };
 
 function record(): EvaluationRecord {
@@ -33,9 +41,9 @@ function record(): EvaluationRecord {
     hardware: { backend: 'cpu', deviceMemoryBytes: 32 * 1024 ** 3 },
     arms: {
       base: { ...arm, passes: 3 },
-      candidate: arm,
+      candidate: { ...arm },
       retrieval: { ...arm, rougeL: 0.55 },
-      combined: arm,
+      combined: { ...arm },
     },
     counts: { functionalPasses: 2, lostPasses: 1, failures: 1 },
     decision: 'does-not-beat-controls',
@@ -55,7 +63,7 @@ describe('evaluationRecordProblems', () => {
     delete value.baseDigest;
     delete value.adapterArtifactId;
     delete value.adapterDigest;
-    value.arms = { candidate: arm };
+    value.arms = { candidate: { ...arm } };
     value.counts = { functionalPasses: 2, lostPasses: 0, failures: 1 };
     value.decision = 'no-control';
     expect(evaluationRecordProblems(value)).toEqual([]);
@@ -109,7 +117,7 @@ describe('evaluationRecordProblems', () => {
     missing.arms = {};
     expect(evaluationRecordProblems(missing)).toContain('arms.candidate is required');
     const extra = record();
-    extra.arms = { ...extra.arms, turbo: arm } as never;
+    extra.arms = { ...extra.arms, turbo: { ...arm } } as never;
     expect(evaluationRecordProblems(extra)).toContain('unknown arm turbo');
   });
 
@@ -127,7 +135,7 @@ describe('evaluationRecordProblems', () => {
     expect(evaluationRecordProblems(lost)).toContain('counts.lostPasses exceeds the base arm passes');
 
     const noBase = record();
-    noBase.arms = { candidate: arm };
+    noBase.arms = { candidate: { ...arm } };
     noBase.counts = { functionalPasses: 2, lostPasses: 1, failures: 1 };
     expect(evaluationRecordProblems(noBase)).toContain('counts.lostPasses without a base arm must be 0');
   });
@@ -161,6 +169,14 @@ describe('evaluationRecordProblems', () => {
     const counts = record();
     (counts.counts as Record<string, unknown>).extra = 0;
     expect(evaluationRecordProblems(counts)).toContain('unknown counts key extra');
+
+    const limits = record();
+    limits.decisionLimits = { minRows: EVALUATION_MIN_ARM_ROWS, fudge: 1 } as never;
+    expect(evaluationRecordProblems(limits)).toContain('unknown decisionLimits key fudge');
+
+    const generation = record();
+    generation.generation = { temperature: 0, maxTokens: 256, seed: 7 } as never;
+    expect(evaluationRecordProblems(generation)).toContain('unknown generation key seed');
   });
 
   it('bounds the payload: a record over the size cap is refused', () => {
@@ -231,13 +247,19 @@ describe('recomputeEvaluationDecision — the ONE decision rule (floor 10, margi
   });
 
   it('validation refuses a decision that contradicts the arms', () => {
+    // A win the arms support, recorded as a loss: the recompute witness proves the contradiction
+    // is genuine before the exact problem is asserted.
     const lying = winningRecord();
     lying.decision = 'does-not-beat-controls';
+    expect(recomputeEvaluationDecision(lying)).toBe('beats-controls');
     expect(evaluationRecordProblems(lying)).toContain('decision does-not-beat-controls contradicts the per-arm metrics (recomputed beats-controls)');
     expect(isEvaluationRecord(lying)).toBe(false);
 
-    const inflated = record(); // arms do not support a win (under floor, a failure, no margin)
+    // A win claim over arms that cannot support one (a candidate failure, sub-floor rows, no
+    // margin): every other field of the fixture stays valid, so the decision problem is reported.
+    const inflated = record();
     inflated.decision = 'beats-controls';
+    expect(recomputeEvaluationDecision(inflated)).toBe('does-not-beat-controls');
     expect(evaluationRecordProblems(inflated)).toContain('decision beats-controls contradicts the per-arm metrics (recomputed does-not-beat-controls)');
   });
 });

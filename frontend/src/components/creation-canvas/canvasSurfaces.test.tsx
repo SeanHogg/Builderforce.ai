@@ -6,6 +6,7 @@ import { act, fireEvent, render, renderHook, screen, within } from '@testing-lib
 // resolver, so this file cannot quietly drift from the one the app uses.
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations'))
   .realCatalogIntlMock((await import('@/i18n/messages/en.json')).default as Record<string, unknown>));
+vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
 
 import {
   boardCanvasSurfaces,

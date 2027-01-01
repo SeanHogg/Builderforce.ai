@@ -15,6 +15,8 @@
 export interface ComposerCommandChoice {
   value: string;
   label?: string;
+  /** Understood when typed, never offered: what it stands for is not one thing (a name two agents share). */
+  hidden?: boolean;
 }
 
 /** A positional argument, in order. A `multiple` one must be last and takes every remaining value. */
@@ -49,7 +51,10 @@ export interface ComposerCommandFlag {
 }
 
 /** Whether the current host / plan can run a command. Unavailable ⇒ shown disabled with the reason, never hidden. */
-export type ComposerCommandAvailability = { ok: true } | { ok: false; reason: string };
+export type ComposerCommandAvailability =
+  | { ok: true }
+  /** `settling`: its choices are still being read, so what a line means is decided once they are known (`heldCommand`). */
+  | { ok: false; reason: string; settling?: true };
 
 export interface ComposerCommand {
   /** Lowercase `[a-z][a-z-]*` — what follows the `/`. */
@@ -62,7 +67,7 @@ export interface ComposerCommand {
   example: string;
   /** Omitted ⇒ available. */
   availability?: ComposerCommandAvailability;
-  /** Also understood without the `/` when what follows its name is exactly one of its choices (`Assign CMO`). */
+  /** Also understood without the `/` when what follows its name is exactly one of its choices (`Assign CMO`; see `spokenCommandLine`). */
   spoken?: boolean;
 }
 

@@ -191,7 +191,7 @@ describe('a panel open before the server holds the session', () => {
   });
 
   it('regression: the app actions in the project menu get no session to ask about until it is held', () => {
-    const menu = (awaitingServer: AwaitingServer | null) => <Page awaitingServer={awaitingServer}><ProjectSwitcher title="Board" currentId="s1" showProjectActions /></Page>;
+    const menu = (awaitingServer: AwaitingServer | null) => <Page awaitingServer={awaitingServer}><ProjectSwitcher currentId="s1" showProjectActions /></Page>;
     const view = render(menu('saving'));
     expect(appPanel.mock.calls.every(([id]) => id === null)).toBe(true);
     view.rerender(menu(null));

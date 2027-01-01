@@ -83,26 +83,65 @@ describe('an object the agent may not read', () => {
     expect(JSON.stringify(out)).not.toContain(A);
   });
 
-  it('cannot be named by any tool', () => {
+  it('regression: a call that names it is answered as one that names an object that does not exist', () => {
+    const absent = (args: unknown) => JSON.parse(JSON.stringify(args).replaceAll(A, 'dddddddd-0000-4000-8000-000000000009').replaceAll(EDGE, 'dddddddd-0000-4000-8000-000000000008'));
     for (const [tool, args] of writesToA.filter(([, a]) => JSON.stringify(a).includes(A) || JSON.stringify(a).includes(EDGE))) {
-      expect(call(tool, args, { access: blind }).kind).toBe('denied');
+      const out = call(tool, args, { access: blind });
+      expect(out).toMatchObject({ kind: 'unchanged', result: { ok: false } });
+      const other = JSON.stringify(call(tool, absent(args), { access: blind })).replaceAll('dddddddd-0000-4000-8000-000000000008', EDGE);
+      expect(JSON.stringify(out)).toBe(other);
     }
-    expect(call('canvas.objects.read', { objectId: A }, { access: blind }).kind).toBe('denied');
+    expect(call('canvas.objects.read', { objectId: A }, { access: blind })).toEqual(call('canvas.objects.read', { objectId: 'nope' }, { access: blind }));
+    // In a list it is skipped, as an unknown id is.
+    const listed = call('canvas.objects.arrange', { objectIds: [A, B, C] }, { access: blind });
+    expect(listed).toMatchObject({ kind: 'applied', changedIds: expect.not.arrayContaining([A]) });
+    expect(listed).toEqual(call('canvas.objects.arrange', { objectIds: ['nope', B, C] }, { access: blind }));
   });
 
-  it('stops a call that would move or disconnect it without naming it', () => {
-    expect(call('canvas.objects.arrange', {}, { access: blind }).kind).toBe('denied');
+  it('regression: an add is decided on the board the agent can see', () => {
+    const limits = access({ default: 'edit', objects: { [A]: 'none' } });
+    const without = { objects: board().objects.slice(1), connections: [] };
+    for (const [tool, args] of writes.filter(([name]) => ADDS.includes(name))) {
+      for (const title of ['New', 'Secret plan', 'Budget']) {
+        const input: AssignedAgentCall = { tool, args: { ...(args as object), title }, author: { ref: 'agent-1', name: 'Ada' }, access: limits, removalWaits: true };
+        const out = applyAsAssignedAgent(board(), input);
+        const alone = applyAsAssignedAgent(without, input);
+        expect(out.kind).toBe(alone.kind);
+        if (out.kind !== 'applied' || alone.kind !== 'applied') { expect(out).toEqual(alone); continue; }
+        // The new object is the same one, and the full board keeps everything it had.
+        const made = (graph: CanvasBoardGraph) => {
+          const object = graph.objects.at(-1)!;
+          return { ...object, id: '', content: { ...(object.content as Record<string, unknown>), activatedAt: '' } };
+        };
+        expect(made(out.graph)).toEqual(made(alone.graph));
+        expect(out.graph.objects.slice(0, -1)).toEqual(board().objects);
+        expect(out.graph.connections).toEqual(board().connections);
+      }
+    }
+  });
+
+  it('regression: arranging moves what the agent can see and leaves the rest of the board as it was', () => {
+    for (const args of [{}, { objectIds: [B, C] }, { arrangement: 'column' }]) {
+      const out = call('canvas.objects.arrange', args, { access: blind });
+      expect(out).toMatchObject({ kind: 'applied', changedIds: [B, C], result: { arrangedObjects: 2 } });
+      if (out.kind !== 'applied') throw new Error(out.kind);
+      expect(out.graph.objects.map(({ id }) => id)).toEqual([A, B, C]);
+      expect(out.graph.objects[0]).toEqual(board().objects[0]);
+      expect(out.graph.connections).toEqual(board().connections);
+    }
+  });
+
+  it('removing an object that is connected to it is refused, marked or not', () => {
     expect(call('canvas.objects.delete', { objectId: B }, { access: blind }).kind).toBe('denied');
-    expect(call('canvas.objects.arrange', { objectIds: [B, C] }, { access: blind })).toMatchObject({ kind: 'applied' });
+    expect(call('canvas.objects.delete', { objectId: B }, { access: blind, removalWaits: true }).kind).toBe('denied');
+    expect(call('canvas.objects.delete', { objectId: B }, { access: blind, approved: { objectIds: [A, B, C], creates: true } }).kind).toBe('denied');
   });
 
-  it('regression: a refusal counts it and names only objects the agent may read', () => {
-    const hidden = call('canvas.objects.arrange', {}, { access: blind });
-    expect(hidden).toMatchObject({ kind: 'denied', reason: expect.stringContaining('1 object this call would change') });
-    expect(JSON.stringify(hidden)).not.toContain(A);
-    const mixed = call('canvas.objects.arrange', {}, { access: access({ default: 'none', objects: { [B]: 'read', [C]: 'edit' } }) });
-    expect(mixed).toMatchObject({ kind: 'denied', reason: expect.stringContaining(`${B} and 1 more`) });
-    expect(JSON.stringify(mixed)).not.toContain(A);
+  it('regression: a refusal has one fixed wording for it, and names only objects the agent may read', () => {
+    const hidden = call('canvas.objects.delete', { objectId: B }, { access: blind });
+    expect(hidden).toEqual({ kind: 'denied', reason: 'This assignment does not allow this change. Nothing changed. Tell the person which change you would make.' });
+    const mixed = call('canvas.objects.delete', { objectId: B }, { access: access({ default: 'none', objects: { [B]: 'read', [C]: 'edit' } }) });
+    expect(mixed).toEqual({ kind: 'denied', reason: `This assignment does not allow you to edit object ${B}. Nothing changed. Tell the person which change you would make.` });
   });
 
   it('a board it may not add to stays as it is, though it may edit some objects', () => {

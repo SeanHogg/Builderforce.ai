@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 import { foldProtocol, initialWorld, type WorldState } from '@builderforce/agent-world';
-import { isNotOffered, notOffered, type WorldAbsence, type WorldHostContract, type WorldRoom } from '@builderforce/knowledge-graph-view';
+import { isNotOffered, notOffered, type WorldAbsence, type WorldAgentsRequest, type WorldHostContract, type WorldRoom } from '@builderforce/knowledge-graph-view';
 import type { WorldRewindInput } from '@/lib/brain/useWorldRewind';
 import { SessionAgentsTab } from '../agents/SessionAgentsTab';
 import { useSessionAgentWorld } from '../agents/useSessionAgentWorld';
@@ -54,7 +54,7 @@ interface BoardOffer extends Given, Pick<WorldRewindInput, 'log' | 'bindings' | 
   projectId: number | null;
   crew: WorldState;
   canRun: boolean | undefined;
-  agentsRequest: { agentId?: string; nonce: number } | undefined;
+  agentsRequest: WorldAgentsRequest | undefined;
   workforce: ReactNode;
 }
 

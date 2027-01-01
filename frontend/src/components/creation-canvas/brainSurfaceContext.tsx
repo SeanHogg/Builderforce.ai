@@ -27,7 +27,7 @@ export interface BrainSurfaceContextValue {
    * Assistant replies that landed while this surface was NOT on screen. Zero while it
    * is open, because you are reading it.
    *
-   * Published here as well as on the launcher pill so the closed Brain Object can say
+   * Published here as well as on the header's Brain button so the closed Brain Object can say
    * the same thing without counting again: two answers to "did anything arrive" would drift
    * the first time either changed. Computed once by `useBrainUnreadReplies`.
    */

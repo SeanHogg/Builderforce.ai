@@ -1,4 +1,4 @@
-import { AGENT_COLOUR_SLOTS, agentColourSlot } from "@builderforce/agent-world/identity";
+import { AGENT_COLOUR_SLOTS, agentColourSlot, type AgentArea } from "@builderforce/agent-world/identity";
 import { avatarColor, initialsOf } from "@builderforce/design-system/avatar";
 import * as vscode from "vscode";
 import type { BfBrainChat } from "../bfApi";
@@ -241,11 +241,11 @@ export class SessionsTreeProvider implements vscode.TreeDataProvider<SessionTree
     // Agents resolve via the loaded agent-name pool; humans carry their display
     // name inline (kind='human', `name` set server-side) so they never show a raw id.
     const participants = (chat.participants ?? [])
-      .map((p) => ({ ref: p.ref, kind: p.kind, name: this.store.current?.agentNames.get(p.ref) || (p as { name?: string }).name || p.ref }))
+      .map((p) => ({ ref: p.ref, kind: p.kind, area: this.store.current?.agentAreas.get(p.ref), name: this.store.current?.agentNames.get(p.ref) || (p as { name?: string }).name || p.ref }))
       .filter(({ name }) => Boolean(name));
     const names = participants.map(({ name }) => name);
     if (names.length > 0) {
-      const badge = names.slice(0, 3).map(initialsOf).join(" ");
+      const badge = names.slice(0, 3).map((name) => initialsOf(name)).join(" ");
       const extra = names.length > 3 ? ` +${names.length - 3}` : "";
       description = description ? `${description} · ${badge}${extra}` : `${badge}${extra}`;
       item.iconPath = participantAvatarUri(participants);
@@ -359,11 +359,11 @@ function esc(s: string): string {
  * Returned as a `data:` SVG URI — the tree's supported way to render a custom icon.
  * An agent wears its area's colour, by the rule every surface uses; a tree icon cannot read CSS, so it takes the literal.
  */
-function participantAvatarUri(participants: readonly { ref: string; kind: string; name: string }[]): vscode.Uri {
+function participantAvatarUri(participants: readonly { ref: string; kind: string; name: string; area: AgentArea | undefined }[]): vscode.Uri {
   const first = participants.slice(0, 2);
   const R = 8; // 16x16 canvas
-  const discs = first.map(({ ref, kind, name }, i) => {
-    const [fill, ink] = kind === "agent" ? [AGENT_COLOUR_SLOTS[agentColourSlot(ref)]!.hex, "#111111"] : [avatarColor(name), "#ffffff"];
+  const discs = first.map(({ ref, kind, name, area }, i) => {
+    const [fill, ink] = kind === "agent" ? [AGENT_COLOUR_SLOTS[agentColourSlot({ id: ref, area })]!.hex, "#111111"] : [avatarColor(name), "#ffffff"];
     // One disc → centred; two → offset so they overlap (back one first for z-order).
     const cx = first.length === 1 ? 8 : i === 0 ? 6 : 10;
     const glyph = esc(initialsOf(name).slice(0, 1));

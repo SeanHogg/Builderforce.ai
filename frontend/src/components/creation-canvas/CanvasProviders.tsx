@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { DockedBrainProvider } from '@/lib/brain/dockedBrain';
 import { seedCanvasComposer } from '@/lib/brain/canvasComposerSeed';
+import { TeamAgentAreas } from './agents/TeamAgentAreas';
 import { useHostWorldPorts } from './hostWorld/hostWorldContext';
 import { CanvasDiagnosticsProvider } from './canvasDiagnosticsContext';
 import { CanvasSurfaceProvider } from './canvasSurfaceContext';
@@ -16,6 +17,7 @@ import { CanvasSpacePresenceProvider } from './canvasSpacePresence';
  *   to "is there a board to move this conversation into?";
  * - the card-act runner: a card's action button is drawn deep in the inspector;
  * - the board bridge, space presence and diagnostics: read by chrome and panels;
+ * - the areas of the workspace's own agents: every avatar on the canvas wears its area's colour;
  * - the DOCKED Brain: the canvas's Brain has no registered docked composer, so `ask` goes through
  *   `startCanvasTurn` — the canvas's ONE turn door (assistant gate, Stop, hold-while-running) — and
  *   `seedComposer` puts the text in the canvas prompt through its composer-seed channel.
@@ -37,7 +39,7 @@ export function CanvasProviders({ surface, runner, boardBridge, spacePresence, d
           <CanvasSpacePresenceProvider value={spacePresence}>
             <CanvasDiagnosticsProvider value={diagnostics}>
               <DockedBrainProvider reveal={openBrainDock} send={startCanvasTurn} seed={seedCanvasComposer} handsOver={useHostWorldPorts() !== null}>
-                {children}
+                <TeamAgentAreas>{children}</TeamAgentAreas>
               </DockedBrainProvider>
             </CanvasDiagnosticsProvider>
           </CanvasSpacePresenceProvider>

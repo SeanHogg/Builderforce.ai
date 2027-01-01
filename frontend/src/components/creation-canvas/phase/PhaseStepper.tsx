@@ -10,8 +10,6 @@ import styles from '../styles/phase.module.css';
 export interface PhaseStepperProps {
   phase: CanvasPhase;
   onPhaseChange: (phase: CanvasPhase) => void;
-  /** `sheet` gives each step its name, its status line and the surfaces it adds (the phone). */
-  variant?: 'card' | 'sheet';
 }
 
 type StepState = 'now' | 'done' | 'ready' | 'needs';
@@ -25,12 +23,11 @@ function stepState(step: CanvasPhase, phase: CanvasPhase, readiness: CanvasPhase
   return readiness.ready ? 'ready' : 'needs';
 }
 
-/** The arc as a row of steps: each an icon, the one you are in with its name, and a mark saying whether the board holds what it needs. */
-export function PhaseStepper({ phase, onPhaseChange, variant = 'card' }: PhaseStepperProps) {
+/** The arc as a list of steps, in the session's details: each its name, a mark and a line saying whether the board holds what it needs, and the surfaces it adds. */
+export function PhaseStepper({ phase, onPhaseChange }: PhaseStepperProps) {
   const t = useTranslations('nav');
   const tc = useTranslations('creationCanvas');
   const phaseValue = useCanvasPhase();
-  const sheet = variant === 'sheet';
 
   const statusOf = (step: CanvasPhase) => {
     const readiness = phaseValue?.readiness.byPhase[step];
@@ -45,30 +42,30 @@ export function PhaseStepper({ phase, onPhaseChange, variant = 'card' }: PhaseSt
   const item = (step: CanvasPhase): IconBarItem => {
     const { state, readiness, label } = statusOf(step);
     const name = t(`stage.${step}` as 'stage.idea');
-    const adds = sheet ? surfacesAddedByPhase(step) : [];
+    const adds = surfacesAddedByPhase(step);
     return {
       id: step,
       label: name,
       name: `${name}, ${label}`,
       title: `${name}, ${label}`,
       icon: PHASE_ICON[step],
-      shown: sheet,
+      shown: true,
       data: { 'data-stage': step, 'data-ready': readiness ? String(readiness.ready) : undefined, 'data-state': state },
       // Pressing an UNREADY phase still switches: the lock is a sign, not a gate.
       run: () => onPhaseChange(step),
       badge: <>
         {readiness?.done && step !== phase && <i className={styles.phaseStepGlyph} aria-hidden><Icon name="check" size={10} /></i>}
         {readiness && !readiness.ready && <i className={styles.phaseStepGlyph} aria-hidden><Icon name="lock" size={10} /></i>}
-        {sheet && <small className={styles.phaseStepStatus} aria-hidden>
+        <small className={styles.phaseStepStatus} aria-hidden>
           {label}
           {adds.length > 0 && ` · ${tc('phase.adds', {
             surfaces: adds.map((id) => tc(`surface.${id}.label` as 'surface.chat.label')).join(', '),
           })}`}
-        </small>}
+        </small>
       </>,
     };
   };
 
-  // `manual`: a phase re-reads the whole board, and picking one closes the phone's sheet, so an arrow key only moves focus.
-  return <IconBar label={t('journey.label')} className={styles.phaseStepper} orientation={sheet ? 'vertical' : undefined} manual value={phase} items={CANVAS_PHASES.map(item)} />;
+  // `manual`: a phase re-reads the whole board, so an arrow key only moves focus.
+  return <IconBar label={t('journey.label')} className={styles.phaseStepper} orientation="vertical" manual value={phase} items={CANVAS_PHASES.map(item)} />;
 }

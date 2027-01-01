@@ -5,9 +5,11 @@
  * every object the result added, changed, removed or re-wired is compared with the agent's saved access. So the rule holds for
  * every tool in the catalog, and for the next one, without a per-tool table that could miss a path to an object.
  *
- *   - Objects the agent may not read are taken out of the board before a read runs, and a call that names one is refused.
- *   - A change is applied only when EVERY object it touches allows an edit. Removing an object also removes its connections, so
- *     each connected object is touched too. Adding an object needs the default access to allow edits.
+ *   - Every call runs on the board the agent can see, and what it did there is then put on the full board. An object it may not
+ *     read is not on its board, so a call that names one gets the tool's own answer for an object that does not exist.
+ *   - An add needs the default access to allow edits.
+ *   - A change is applied only when EVERY object it touches on the full board allows an edit. Removing an object also removes its
+ *     connections, so each connected object is touched too.
  *   - `ask` objects and `askFirst` tools are not applied: the answer lists what a person must approve. An approved call is
  *     decided again in full, and an `ask` object the person was not shown sends it back to them.
  *
@@ -55,20 +57,6 @@ export function readableGraph(graph: CanvasBoardGraph, access: SessionAgentAcces
   };
 }
 
-/** Every id a call names, whichever argument carries it. */
-function namedIds(args: unknown): Set<string> {
-  const values = args !== null && typeof args === 'object' ? Object.values(args as Record<string, unknown>).flat() : [];
-  return new Set(values.filter((value): value is string => typeof value === 'string'));
-}
-
-/** Whether the call names an object, or a connection of an object, that the agent may not read. */
-function namesHidden(graph: CanvasBoardGraph, visible: CanvasBoardGraph, args: unknown): boolean {
-  if (visible.objects.length === graph.objects.length) return false;
-  const named = namedIds(args);
-  const seen = new Set([...visible.objects, ...visible.connections].map((row) => row.id));
-  return [...graph.objects, ...graph.connections].some((row) => named.has(row.id) && !seen.has(row.id));
-}
-
 const endpoints = (edge: CanvasBoardConnection) => [edge.sourceObjectId, edge.targetObjectId];
 
 /**
@@ -99,13 +87,11 @@ type Verdict = { kind: 'allowed' } | { kind: 'ask'; needs: CanvasTouch } | { kin
 export function decideTouch(access: SessionAgentAccess, tool: CanvasAgentToolKey, touch: CanvasTouch): Verdict {
   const refused = touch.objectIds.filter((id) => !['edit', 'ask'].includes(accessLevelFor(access, id)));
   if (refused.length > 0) {
-    // Only objects the agent may read are named; the rest are counted.
-    const named = refused.filter((id) => accessLevelFor(access, id) !== 'none').slice(0, 5);
-    const others = refused.length - named.length;
-    const which = named.length === 0
-      ? `${others} ${others === 1 ? 'object' : 'objects'} this call would change`
-      : `${refused.length === 1 ? 'object' : 'objects'} ${named.join(', ')}${others > 0 ? ` and ${others} more` : ''}`;
-    return { kind: 'denied', reason: `This assignment does not allow you to edit ${which}. Nothing changed. Tell the person which change you would make.` };
+    // Only objects the agent may read are named. Nothing is said about any other.
+    const readable = refused.filter((id) => accessLevelFor(access, id) !== 'none');
+    const named = readable.slice(0, 5).join(', ');
+    const what = readable.length === 0 ? 'this change' : `you to edit ${readable.length === 1 ? 'object' : 'objects'} ${named}${readable.length > 5 ? ' and others' : ''}`;
+    return { kind: 'denied', reason: `This assignment does not allow ${what}. Nothing changed. Tell the person which change you would make.` };
   }
   if (touch.creates && access.default !== 'edit' && access.default !== 'ask') {
     return { kind: 'denied', reason: 'This assignment does not allow you to add objects to this session. Nothing changed. Tell the person what you would add.' };
@@ -119,28 +105,50 @@ export function decideTouch(access: SessionAgentAccess, tool: CanvasAgentToolKey
 const covers = (approved: CanvasTouch, needs: CanvasTouch): boolean =>
   (approved.creates || !needs.creates) && needs.objectIds.every((id) => approved.objectIds.includes(id));
 
-const HIDDEN = 'This assignment does not allow you to read an object this call names. Nothing changed.';
+/** `rows` with what became of those in `before`: changed in place, gone, or added at the end. A row that is not in `before` is kept. */
+function merged<T extends { id: string }>(rows: readonly T[], before: readonly T[], after: readonly T[]): T[] {
+  const known = new Set(before.map((row) => row.id));
+  const now = new Map(after.map((row) => [row.id, row]));
+  return [
+    ...rows.flatMap((row) => (known.has(row.id) ? now.get(row.id) ?? [] : row)),
+    ...after.filter((row) => !known.has(row.id)),
+  ];
+}
+
+/** The full board once the agent's own part of it, `before`, has become `after`. A removed object takes all its connections with it. */
+function onFullBoard(graph: CanvasBoardGraph, before: CanvasBoardGraph, after: CanvasBoardGraph): CanvasBoardGraph {
+  const objects = merged(graph.objects, before.objects, after.objects);
+  const left = new Set(objects.map((object) => object.id));
+  const removed = new Set(graph.objects.filter((object) => !left.has(object.id)).map((object) => object.id));
+  return {
+    objects,
+    connections: merged(graph.connections, before.connections, after.connections).filter((edge) => !endpoints(edge).some((id) => removed.has(id))),
+  };
+}
+
+/** Whether an object of `before` is gone. */
+function removes(before: CanvasBoardGraph, after: CanvasBoardGraph): boolean {
+  const left = new Set(after.objects.map((object) => object.id));
+  return before.objects.some((object) => !left.has(object.id));
+}
 
 /** Run the call on `graph` under the agent's access. Nothing is applied unless the answer is `applied`. */
 export function applyAsAssignedAgent(graph: CanvasBoardGraph, call: AssignedAgentCall): AssignedAgentOutcome {
   const visible = readableGraph(graph, call.access);
-  if (namesHidden(graph, visible, call.args)) return { kind: 'denied', reason: HIDDEN };
+  const run = (deleteNeedsApproval = false): CanvasBoardToolOutcome => {
+    const out = applyCanvasBoardTool(visible, call.tool, call.args, call.author, { deleteNeedsApproval });
+    return 'unchanged' in out ? out : { graph: onFullBoard(graph, visible, out.graph), result: out.result };
+  };
 
-  const run = (on: CanvasBoardGraph, deleteNeedsApproval = false): CanvasBoardToolOutcome =>
-    applyCanvasBoardTool(on, call.tool, call.args, call.author, { deleteNeedsApproval });
-
-  // On the readable board first: a read ends here, and a refusal can describe only what the agent may see.
-  const onVisible = run(visible);
-  if ('unchanged' in onVisible) return { kind: 'unchanged', result: onVisible.result };
-
-  const full = run(graph);
-  if ('unchanged' in full) return { kind: 'denied', reason: HIDDEN };
+  const full = run();
+  if ('unchanged' in full) return { kind: 'unchanged', result: full.result };
 
   const verdict = decideTouch(call.access, call.tool, touchedBy(graph, full.graph));
   if (verdict.kind === 'denied') return verdict;
   if (verdict.kind === 'ask' && !(call.approved && covers(call.approved, verdict.needs))) return verdict;
 
-  const marked = call.removalWaits && !call.approved ? run(graph, true) : full;
+  // Only a removal is done differently when it waits; any other call is not run a second time, which would make it another change.
+  const marked = call.removalWaits && !call.approved && removes(graph, full.graph) ? run(true) : full;
   return 'unchanged' in marked
     ? { kind: 'unchanged', result: marked.result }
     : { kind: 'applied', graph: marked.graph, result: marked.result, changedIds: changedIds(graph, marked.graph) };

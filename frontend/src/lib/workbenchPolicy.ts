@@ -22,7 +22,7 @@
 
 import { classifyShell, isReferenceSurface, rendersAppShell } from './shellRouting';
 import { CANVAS_ROUTE } from './canvas/canvasHost';
-import { lensForRoute } from './canvasLens';
+import { lensChromeForRoute, lensForRoute } from './canvasLens';
 
 export type RouteBucket = 'stage' | 'workbench' | 'standalone';
 
@@ -73,6 +73,14 @@ export function isStageRoute(pathname: string): boolean {
  */
 export function isWorldRoute(pathname: string): boolean {
   return pathname === CANVAS_ROUTE || pathname === `${CANVAS_ROUTE}/`;
+}
+
+/**
+ * The page draws the World's own header (the whole World, or a board seen through a lens that has one), for everybody: the shell
+ * draws only its brand cell beside it, and no second bar.
+ */
+export function hasWorldHeader(pathname: string): boolean {
+  return isWorldRoute(pathname) || lensChromeForRoute(pathname)?.topChrome === true;
 }
 
 export function classifyRoute(pathname: string): RouteBucket {

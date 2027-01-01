@@ -7,8 +7,9 @@ import es from '@/i18n/messages/es.json';
 import fr from '@/i18n/messages/fr.json';
 import zh from '@/i18n/messages/zh.json';
 import { hrefReachable } from './destinations/useNavPlaces';
-import { FOR_HIRE_NAV_GROUPS, FREELANCER_NAV_GROUPS, NAV_GROUPS, SALES_NAV_GROUPS, STAGES, bottomNavFor, navGroupsForAccountType, type NavGroup } from './navGroups';
+import { FOR_HIRE_NAV_GROUPS, FREELANCER_NAV_GROUPS, NAV_GROUPS, SALES_NAV_GROUPS, STAGES, navGroupsForAccountType, type NavGroup } from './navGroups';
 import {
+  AREA_ICONS,
   NAV_PLACES,
   accountSection,
   findActivePlace,
@@ -22,7 +23,8 @@ import {
   type Place,
 } from './navPlaces';
 
-const EVERY_GROUP: NavGroup[] = [...NAV_GROUPS, ...FOR_HIRE_NAV_GROUPS];
+/** Every destination of every account type, each once: the media kit is the sales menu's alone. */
+const EVERY_GROUP: NavGroup[] = [...NAV_GROUPS, ...FOR_HIRE_NAV_GROUPS, ...SALES_NAV_GROUPS.filter(({ id }) => id === 'media')];
 const placed = NAV_PLACES.flatMap((place) => place.sections.flatMap((section) => section.views.map((view) => ({ view, place }))));
 const offered = (groups: readonly NavGroup[]) => [...viewsOf(groups, true).keys()];
 const viewIds = (places: readonly Place[]) => places.flatMap((place) => place.sections.flatMap((section) => section.views.map((view) => view.id)));
@@ -84,6 +86,13 @@ describe('NAV_PLACES holds the whole registry', () => {
 });
 
 describe('resolvePlaces', () => {
+  it('regression: a sales account has Idea Town, with its sessions and the media kit; nobody else\'s menu has the kit', () => {
+    const idea = (groups: readonly NavGroup[]) => railRows(resolvePlaces(groups, true), 'idea').map((row) => [row.id, row.views[0]!.href]);
+    expect(idea(SALES_NAV_GROUPS)).toEqual([['sessions', '/create'], ['media', '/media']]);
+    expect(idea(NAV_GROUPS)).toEqual([['sessions', '/create']]);
+    expect(idea(FREELANCER_NAV_GROUPS)).toEqual([]);
+  });
+
   it('drops a section and a place that lost every view', () => {
     const places = resolvePlaces(NAV_GROUPS.filter((group) => !['finance', 'reliability'].includes(group.id)), true);
     expect(places.map((place) => place.id)).not.toContain('money');
@@ -91,7 +100,7 @@ describe('resolvePlaces', () => {
   });
 
   it('names a place after the one view it has left', () => {
-    const [marketplace] = resolvePlaces(SALES_NAV_GROUPS, false);
+    const marketplace = resolvePlaces(SALES_NAV_GROUPS, false).find((place) => place.stage === 'reach');
     expect(marketplace).toMatchObject({ id: 'marketplace', stage: 'reach', labelKey: 'group.sales' });
   });
 
@@ -115,6 +124,12 @@ describe('findActivePlace', () => {
     expect(at('/create/abc')).toEqual(['sessions', 'sessions', 'create']);
   });
 
+  it('regression: the whole World is no place: it is not called Sessions, nor put in a town', () => {
+    for (const path of ['/create', '/create/']) {
+      expect(findActivePlace(path, '', EVERY_GROUP, ALL), path).toEqual({ group: undefined, place: undefined, section: undefined, view: undefined });
+    }
+  });
+
   it('places a tab in the area it belongs to, not the one its page sits in', () => {
     expect(at('/projects', 'rfp')).toEqual(['customers', 'deals', 'projects:rfp']);
     expect(at('/workforce', 'qa')).toEqual(['quality', 'errors', 'workforce:qa']);
@@ -130,6 +145,11 @@ describe('findActivePlace', () => {
     expect(at('/finance', 'nope')).toEqual(['money', 'money', 'finance']);
     expect(at('/nowhere')).toEqual([undefined, undefined, undefined]);
   });
+});
+
+it('regression: Idea is a bulb, and every town has an icon of its own', () => {
+  expect(AREA_ICONS.idea).toBe('bulb');
+  expect(new Set(Object.values(AREA_ICONS).map((icon) => iconName(icon))).size).toBe(5);
 });
 
 describe('railRows', () => {
@@ -186,13 +206,5 @@ describe('the other menus use the same names', () => {
     expect(placeLabelKeyOf(projects)).toBe('group.projects');
     expect(placeLabelKeyOf(projects, projects.tabs!.find((tab) => tab.id === 'rfp'))).toBe('place.customers');
     expect(placeLabelKeyOf({ ...projects, id: 'unplaced' })).toBe('group.projects');
-  });
-
-  it('regression: a bottom-bar item is called what its place is called', () => {
-    const items = new Map(bottomNavFor(true, false).map((item) => [item.href, item.labelKey]));
-    for (const href of ['/projects', '/workforce', '/insights']) {
-      expect(items.get(href), href).toBe(findActivePlace(href, '', EVERY_GROUP, ALL).place?.labelKey);
-    }
-    expect(items.get('/create')).toBe('rail.world');
   });
 });

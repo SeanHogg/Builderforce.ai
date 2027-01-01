@@ -1,43 +1,59 @@
 /**
  * The empty lots the missing fundamentals stand on ("What am I missing?", the mockup's `GHOSTS`, M:2054-2059): one lot per
- * ghost, in a row along the city's front edge, one building-width of road clear of it. A ghost that targets a file
- * (`MissingGhost.target`, the mockup's `GHOSTS[].file`) stands in front of that file's building (`at`, its x); the rest
- * fill the row from the left; no two lots overlap. Derived from the site layout every frame (no position table): the lots
- * move with the city. Pure; mockup units, like the rest of the construction plan. Each lot is a `SiteBuilding`, so
- * `ghostBoxes` draws its shell and `writeGhostEdges` its dashed edges, as for any ghost.
+ * ghost, in the row kept for them along the city's front edge (`LOT_ROW`), a building-width of road between two. A ghost that
+ * targets a file (`MissingGhost.target`, the mockup's `GHOSTS[].file`) stands in front of that file's building (`at`, its x), or
+ * as near to it as the row goes; the rest fill the row from the left; no two lots overlap. Pure; mockup units, like the rest of the
+ * construction plan. Each lot is a `SiteBuilding`, so `ghostBoxes` draws its shell and `writeGhostEdges` its dashed edges, as for
+ * any ghost.
  */
 
+import { LOT_FOOT, LOT_ROW } from './constructionGround';
 import type { SiteBuilding, SiteLayout } from './constructionModel';
 
 /** The mockup's ghost height (`GHOSTS[].h`) and the footprint used when the city has no buildings yet. */
 export const LOT_HEIGHT = 4.2;
 const BARE_FOOT = 2.4;
+/** More lots than the row has room for all stand smaller: each try is this much smaller than the last. */
+const SMALLER = 0.9;
+const ROUNDING = 1e-9;
+const STRETCHES = [LOT_ROW.west, LOT_ROW.east];
 
 export interface CapabilityLot extends SiteBuilding { id: string }
 
 /** A ghost to stand: its id, and the x of the building it targets when it has one. */
 export interface LotRequest { id: string; at?: number }
 
+/** The free middle of a lot nearest to where it is wanted; undefined when the row is full. */
+function nearestFree(want: number, foot: number, taken: readonly number[]): number | undefined {
+    const step = foot * 2;
+    const ends = STRETCHES.map(({ x, w }) => [x + foot / 2, x + w - foot / 2] as const);
+    const isFree = (x: number) => ends.some(([from, to]) => x >= from - ROUNDING && x <= to + ROUNDING) && taken.every((t) => Math.abs(t - x) >= step - ROUNDING);
+    // The nearest free one is the wanted one, or lies against the end of a stretch or against a lot that is taken.
+    return [want, ...ends.flat(), ...taken.flatMap((t) => [t - step, t + step])].filter(isFree)
+        .reduce<number | undefined>((best, x) => (best === undefined || Math.abs(x - want) < Math.abs(best - want) ? x : best), undefined);
+}
+
+/** The middle of each ghost's lot, the targeted ones placed first; null when they do not all fit at this size. */
+function standsAt(ghosts: readonly LotRequest[], foot: number): number[] | null {
+    const xs: number[] = [], taken: number[] = [];
+    const wanted = ghosts.map(({ at }, i) => ({ i, at: at ?? LOT_ROW.west.x, targeted: at !== undefined }))
+        .sort((p, q) => Number(q.targeted) - Number(p.targeted) || p.at - q.at || p.i - q.i);
+    for (const { i, at } of wanted) {
+        const x = nearestFree(at, foot, taken);
+        if (x === undefined) return null;
+        xs[i] = x;
+        taken.push(x);
+    }
+    return xs;
+}
+
 export function capabilityLots(layout: Pick<SiteLayout, 'buildings'>, ghosts: readonly LotRequest[]): CapabilityLot[] {
     if (!ghosts.length) return [];
     const b = layout.buildings;
-    const foot = b.length ? Math.max(...b.map((x) => x.foot)) : BARE_FOOT;
-    const step = foot * 2;
-    const left = b.length ? Math.min(...b.map((x) => x.x - x.foot / 2)) + foot / 2 : -((ghosts.length - 1) * step) / 2;
-    const front = b.length ? Math.max(...b.map((x) => x.z + x.foot / 2)) + step : 0;
-    // Targeted lots first, at their building (pushed right off one already taken); the rest take the free spots from the left.
-    const xs: number[] = [];
-    const taken: number[] = [];
-    const free = (x: number) => taken.every((t) => Math.abs(t - x) >= step - 1e-9);
-    const targeted = ghosts.map((g, i) => ({ i, at: g.at })).filter((t): t is { i: number; at: number } => t.at !== undefined).sort((p, q) => p.at - q.at || p.i - q.i);
-    for (const t of targeted) { let x = t.at; while (!free(x)) x += step; xs[t.i] = x; taken.push(x); }
-    let next = left;
-    ghosts.forEach((g, i) => {
-        if (g.at !== undefined) return;
-        while (!free(next)) next += step;
-        xs[i] = next; taken.push(next); next += step;
-    });
-    return ghosts.map((g, i) => ({
-        id: g.id, key: `ghost:${g.id}`, slot: -1 - i, x: xs[i]!, z: front, top: LOT_HEIGHT, foot, files: 0, district: -1,
-    }));
+    const usual = b.length ? Math.min(LOT_FOOT, Math.max(...b.map((x) => x.foot))) : BARE_FOOT;
+    const z = LOT_ROW.west.y + LOT_ROW.west.h / 2;
+    for (let size = 1; ; size *= SMALLER) {
+        const foot = usual * size, xs = standsAt(ghosts, foot);
+        if (xs) return ghosts.map((g, i) => ({ id: g.id, key: `ghost:${g.id}`, slot: -1 - i, x: xs[i]!, z, top: LOT_HEIGHT * size, foot, files: 0, district: -1 }));
+    }
 }

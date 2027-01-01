@@ -1,4 +1,4 @@
-/* The Brain surface on the canvas: dock, transcript host, Brain Object anchor and launcher.
+/* The Brain surface on the canvas: dock, transcript host and Brain Object anchor.
    Split out of CreationCanvas.module.css, which keeps the board shell and the
    canvas palette (`--canvas-*`, light and dark) that every rule here reads. */
 
@@ -99,8 +99,8 @@
 
    THE GRABBER is the gesture a bottom sheet teaches. 24px of ink in a 44px hit area,
    because the bar itself is the affordance and the target has to be a thumb's.
-   THE VEIL stops at `--canvas-top-chrome-space`, so the canvas app bar and the surface
-   strip stay LIVE underneath it: a reader who opened the conversation can still leave
+   THE VEIL stops at `--canvas-top-chrome-space`, so the canvas header stays
+   LIVE underneath it: a reader who opened the conversation can still leave
    the canvas or change surface without dismissing it first. It is SHARED with the
    actions sheet (`.canvasSheetVeil`), because one sheet's veil and another's are the
    same statement about the same surface. */
@@ -150,21 +150,6 @@
 .brainDockTimeline,.brainDockContext { min-height:0; flex:1; overflow:auto; overscroll-behavior:contain; padding:10px; scrollbar-gutter:stable; }
 /* Before the first message: the shared empty state (`.bf-empty--docked`) fills the region with its own scroll and padding. */
 .brainDockTimeline[data-empty] { display:flex; flex-direction:column; padding:0; scrollbar-gutter:auto; }
-.brainDockLauncher { position:absolute; z-index:16; bottom:calc(var(--composer-space) + 8px); display:flex; align-items:center; gap:6px; padding:9px 13px; border:1px solid var(--bf-border); border-radius:var(--radius-full); background:var(--bf-surface); color:var(--bf-accent); box-shadow:0 10px 28px var(--canvas-shadow); font:700 11px var(--font-sans); cursor:pointer; }
-.brainDockLauncher[data-side='left'] { left:16px; }
-.brainDockLauncher[data-side='right'] { right:16px; }
-.brainDockLauncher:hover,.brainDockLauncher:focus-visible { filter:brightness(1.04); box-shadow:0 12px 32px var(--canvas-shadow); }
-/* A turn running behind a closed dock: the pill's own halo breathes with the mark
-   inside it, so "Brain is working" reads from the corner of the eye. The words stay
-   in the shared `LiveActivity` row — this is the shape, not a second copy of the narration. */
-.brainDockLauncher[data-state='running'] { border-color:var(--bf-accent); animation:brainLauncherWorking 1.8s ease-in-out infinite; }
-@keyframes brainLauncherWorking {
-  0%,100% { box-shadow:0 10px 28px var(--canvas-shadow),0 0 0 0 var(--accent-subtle); }
-  50% { box-shadow:0 10px 28px var(--canvas-shadow),0 0 0 5px var(--accent-subtle); }
-}
-@media (prefers-reduced-motion:reduce) {
-  .brainDockLauncher[data-state='running'] { animation:none; box-shadow:0 10px 28px var(--canvas-shadow),0 0 0 3px var(--accent-subtle); }
-}
 
 /* The shared in-flight row (`LiveActivity`, brain-ui) placed off the transcript: the pill
    above the floating prompt, and the card inside the Brain Object's anchor. Only the
@@ -194,24 +179,11 @@
 @media (max-width:767px) {
   :global([data-canvas-shell]:not([data-host='editor'])) .brainDockResizer { display:none; }
   :global([data-canvas-shell]:not([data-host='editor'])) .brainDockGrabber { display:grid; }
-  /* The veil stops at the app bar, deliberately: the bar and the strip stay LIVE, so a
+  /* The veil stops at the header, deliberately: it stays LIVE, so a
        reader who opened the conversation can still leave the canvas or change surface
        without dismissing it first. Tapping the veil closes the sheet, which is the gesture
        a bottom sheet already teaches. */
   :global([data-canvas-shell]:not([data-host='editor'])) .canvasSheetVeil { display:block; top:var(--canvas-top-chrome-space); bottom:var(--composer-space); }
-  /* Centred above the composer rather than pinned to a corner: it carries a COUNT now,
-       which is an announcement and not a corner affordance. */
-  :global([data-canvas-shell]:not([data-host='editor'])) .brainDockLauncher[data-side='left'], :global([data-canvas-shell]:not([data-host='editor'])) .brainDockLauncher[data-side='right'] { left:50%; right:auto; transform:translateX(-50%); min-height:44px; padding:0 16px 0 10px; font-size:13px; }
-  /* While the prompt floats, the pill sits IN the prompt's header row, in place of its name at the left, so
-       it covers neither the World nor its timeline. `--composer-space` is the prompt's measured top edge; the row's middle
-       is 21px below it (1px border, 8px padding, half of a 24px button). Over the prompt (21), under an open sheet (23). For a finger the row and the pill are
-       `--bf-touch-min` high: the margin then lowers the pill to the row's foot (49px below the edge). */
-  :global([data-canvas-shell]:not([data-host='editor'])) .brainDockLauncher[data-prompt='float'] { z-index:22; left:16px; right:auto; bottom:calc(var(--composer-space) - 37px); box-sizing:border-box; width:fit-content; max-width:170px; height:32px; min-height:var(--bf-touch-min, 0px); margin-inline:auto; margin-bottom:min(0px, calc(28px - var(--bf-touch-min, 0px))); padding:0 12px 0 10px; font-size:12px; transform:none; }
-  :global([data-canvas-shell]:not([data-host='editor'])) .brainDockLauncherText { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  /* The prompt's own menus open upward over its header row: the pill steps aside while one is open. */
-  :global([data-canvas-shell]:not([data-host='editor']):has([data-testid='canvas-composer'] :is([aria-expanded='true'], .bf-cmp-typeahead))) .brainDockLauncher[data-prompt='float'] { visibility:hidden; }
-  /* No floating prompt: `--composer-space` is 0 and the World's 64px timeline is the bottom edge. */
-  :global([data-canvas-shell]:not([data-host='editor']):has(.aw-timeline)) .brainDockLauncher:not([data-prompt='float']) { bottom:calc(var(--composer-space) + 72px); }
   /* A phone has no room for a reading measure — the column IS the viewport. The rail
        still owns the left edge, so the transcript starts clear of it. */
   :global([data-canvas-shell]:not([data-host='editor'])) .chatSurface { --chat-surface-width:100%; }

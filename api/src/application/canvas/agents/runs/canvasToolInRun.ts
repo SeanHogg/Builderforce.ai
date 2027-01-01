@@ -12,6 +12,7 @@ import { createSessionAgentRunStore } from '../../../../infrastructure/repositor
 import { refusedRoomsIn } from '../../../creation/storedRoomGuard';
 import { runAgentCanvasTool, type AgentCanvasToolRunResult, type RunAgentCanvasToolInput } from '../../runAgentCanvasTool';
 import { reportCaughtError } from '../../../observability/caughtErrorReporter';
+import { canonicalAgentRef } from '../builtinAgentSpelling';
 import { agentRefsOf } from '../sessionAgentIdentity';
 import { RUN_STEPS_MAX, boundedStep } from './sessionAgentRunModel';
 import type { SessionAgentRunStore } from './sessionAgentRunPorts';
@@ -76,10 +77,11 @@ export async function runCanvasToolInRun(
   if (!input.agent || runId === undefined) return runAgentCanvasTool(db, env, input);
 
   const run = await store.find(input.tenantId, runId);
+  const canonical = (ref: string) => canonicalAgentRef(input.tenantId, ref);
   const mine = run?.status === 'running'
     && run.input.startedBy === input.userId
     && run.input.sessionId === input.sessionId.toLowerCase()
-    && agentRefsOf(input.agent.id).includes(run.input.agentRef);
+    && agentRefsOf(input.agent.id).map(canonical).includes(canonical(run.input.agentRef));
   if (!mine) return OVER;
 
   // A change is made only while it can also be recorded.

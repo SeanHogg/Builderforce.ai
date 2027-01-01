@@ -14,6 +14,7 @@ import type {
   ComposerCommandChoice,
   ComposerCommandProblem,
   ComposerCommandRegistry,
+  ComposerHelpEntry,
   ComposerHelpModel,
   ComposerInput,
 } from './types';
@@ -40,14 +41,36 @@ export function composerCommandName(text: string): string | undefined {
 
 /**
  * The command line a sentence stands for (`Assign CMO` → `/assign CMO`), or undefined. Only a command marked `spoken`, and only
- * when the rest of the line is exactly one of its choices: any other sentence is a message, however it begins.
+ * when the rest of the line is exactly one of its choices: any other sentence is a message, however it begins. Where the choices
+ * could not be read, nothing can tell a name from a sentence: the line is the command, and the person is told why it cannot run.
  */
 export function spokenCommandLine(text: string, help: ComposerHelpModel | undefined): string | undefined {
-  const match = /^([a-z][a-z-]*)\s+(\S.*)$/i.exec(text.trim());
+  const said = spokenEntry(text, help);
+  if (!said || isSettling(said.entry)) return undefined;
+  const choices = said.entry.args[0]?.choices ?? [];
+  const unknown = choices.length === 0 && !said.entry.availability.ok;
+  const value = unknown ? said.rest : matchChoice(said.rest, choices);
+  return value === undefined ? undefined : `/${said.entry.id} ${value}`;
+}
+
+/**
+ * The command a line may stand for, typed or said, while that command's choices are still being read, and why it waits. The
+ * surface keeps such a line in the box and decides it again once they are known: until then it neither runs nor is sent.
+ */
+export function heldCommand(text: string, help: ComposerHelpModel | undefined): { id: string; reason: string } | undefined {
+  const typed = composerCommandName(text);
+  const entry = typed === undefined ? spokenEntry(text, help)?.entry : help?.entries.find((candidate) => candidate.id === typed);
+  return entry && isSettling(entry) && !entry.availability.ok ? { id: entry.id, reason: entry.availability.reason } : undefined;
+}
+
+const isSettling = ({ availability }: ComposerHelpEntry): boolean => !availability.ok && availability.settling === true;
+
+/** The `spoken` command a single line begins with, and the rest of the line. */
+function spokenEntry(text: string, help: ComposerHelpModel | undefined): { entry: ComposerHelpEntry; rest: string } | undefined {
+  const match = /^([a-z][a-z-]*)[^\S\r\n]+(\S.*)$/i.exec(text.trim());
   if (!match) return undefined;
   const entry = help?.entries.find((candidate) => candidate.spoken && candidate.id === match[1]!.toLowerCase());
-  const value = entry && matchChoice(match[2]!, entry.args[0]?.choices ?? []);
-  return value === undefined ? undefined : `/${entry!.id} ${value}`;
+  return entry ? { entry, rest: match[2]! } : undefined;
 }
 
 /** Split on whitespace, keeping `"quoted words"` / `'quoted words'` together. */
@@ -64,10 +87,19 @@ function splitList(value: string): string[] {
   return value.split(',').map((part) => part.trim()).filter(Boolean);
 }
 
-/** The canonical choice value for `value` (case-insensitive), or undefined when it is not allowed. */
+const comparable = (value: string): string => value.trim().replace(/\s+/g, ' ').toLowerCase();
+
+/** The canonical choice value for `value` (whatever its capitals and spacing), or undefined when it is not allowed. */
 function matchChoice(value: string, choices: ComposerCommandChoice[]): string | undefined {
-  const wanted = value.toLowerCase();
-  return choices.find((choice) => choice.value.toLowerCase() === wanted)?.value;
+  const wanted = comparable(value);
+  return choices.find((choice) => comparable(choice.value) === wanted)?.value;
+}
+
+/** The choice the whole line names as typed, for a command whose one argument is the rest of it: a name may hold quotes or dashes. */
+function wholeLineChoice(command: ComposerCommand, rest: string): Record<string, string> | undefined {
+  const [arg, ...others] = command.args;
+  const value = arg?.rest && others.length === 0 ? matchChoice(rest, arg.choices ?? []) : undefined;
+  return value === undefined ? undefined : { [arg!.name]: value };
 }
 
 function checkChoices(
@@ -82,7 +114,7 @@ function checkChoices(
     const canonical = matchChoice(value, choices);
     if (canonical === undefined) {
       if (open) return value;
-      problems.push({ code: 'bad-choice', name, value, choices: choices.map((choice) => choice.value) });
+      problems.push({ code: 'bad-choice', name, value, choices: choices.filter((choice) => !choice.hidden).map((choice) => choice.value) });
       return value;
     }
     return canonical;
@@ -172,6 +204,8 @@ export function parseComposerInput(text: string, registry: Pick<ComposerCommandR
   if (name === 'improve' && trimmed.length > match[0].length) {
     return { kind: 'command', id: name, args: { scope: trimmed.slice(match[0].length).trim() }, raw: trimmed };
   }
+  const named = wholeLineChoice(command, trimmed.slice(match[0].length));
+  if (named) return { kind: 'command', id: command.id, args: named, raw: trimmed };
   const { args, problems } = parseArguments(command, tokenize(trimmed.slice(match[0].length)));
   if (problems.length > 0) return { kind: 'invalid', id: command.id, problems };
   return { kind: 'command', id: command.id, args, raw: trimmed };

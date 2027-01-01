@@ -77,9 +77,11 @@ export function withDirectedMetadata(
   base?: Record<string, unknown>,
 ): string | undefined {
   const meta: Record<string, unknown> = { ...(base ?? {}) };
-  const list: readonly DirectedRecipient[] = recipient == null ? [] : 'kind' in recipient ? [recipient] : recipient;
+  const given: readonly DirectedRecipient[] = recipient == null ? [] : 'kind' in recipient ? [recipient] : recipient;
+  // Only WHO is stored: what a surface also knows about them (an area) is read live.
+  const list = given.map(({ kind, ref, name }): DirectedRecipient => ({ kind, ref, name }));
   if (list.length === 1) meta[ADDRESSED_TO_META_KEY] = list[0];
-  else if (list.length > 1) meta[ADDRESSED_TO_META_KEY] = { kind: 'group', members: [...list] } satisfies DirectedGroup;
+  else if (list.length > 1) meta[ADDRESSED_TO_META_KEY] = { kind: 'group', members: list } satisfies DirectedGroup;
   return Object.keys(meta).length > 0 ? JSON.stringify(meta) : undefined;
 }
 

@@ -19,7 +19,7 @@ export const BOARD_STATE_GROUPS = {
   menus: ['shareOpen', 'setShareOpen', 'closeShareSheet', 'moreOpen', 'setMoreOpen', 'closeMoreMenu', 'toggleMoreMenu', 'actionsOpen', 'closeActionsSheet', 'toggleActionsSheet', 'closeActionMenus'],
   templates: ['templateOpen', 'setTemplateOpen', 'templateBrowser', 'serverTemplates', 'setServerTemplates', 'framePresets', 'setFramePresets', 'inviteDraft'],
   panels: ['openObjectPicker', 'setNodePanel', 'openNodeInspector', 'openNodePanel', 'setObjectPicker', 'openInsertPicker', 'nodePanel', 'anchorFrom', 'objectPicker', 'objectPickerOpen', 'inspectorFocus', 'setInspectorFocus'],
-  focus: ['frameFocus', 'setFrameFocus', 'trainingFocus', 'setTrainingFocus', 'gameShipFocus', 'setGameShipFocus', 'publishFocus', 'setPublishFocus', 'releaseFocus', 'setReleaseFocus', 'talktrackOpen', 'setTalktrackOpen'],
+  focus: ['frameFocus', 'setFrameFocus', 'trainingFocus', 'setTrainingFocus', 'gameShipFocus', 'setGameShipFocus', 'publishFocus', 'setPublishFocus', 'releaseFocus', 'setReleaseFocus', 'talktrackOpen', 'setTalktrackOpen', 'stopTalktrack', 'setStopTalktrack'],
   live: ['liveSession', 'presentMode', 'presentModeRef', 'setPresentMode', 'followingUserId', 'setFollowingUserId', 'liveRoom'],
   drawing: ['drawing', 'setDrawing', 'drawingMode', 'canvasGesture', 'setCanvasGesture', 'connectionKind', 'setConnectionKind', 'connectionStyle', 'setConnectionStyleState'],
   view: ['cameraStored', 'setCameraStored', 'showHidden', 'setShowHidden', 'phoneViewport', 'runnableApp', 'title', 'setTitle', 'scopeMode', 'setScopeMode', 'evermindLiveByNodeId', 'setEvermindLiveByNodeId'],

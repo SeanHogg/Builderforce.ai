@@ -6,6 +6,7 @@ import { BoardAgentWorld } from './BoardAgentWorld';
 import { useHostWorldPorts } from '../hostWorld/hostWorldContext';
 import { WorldObjectBar } from '../worldBoard/WorldObjectBar';
 import { BoardNoticesProvider } from '../worldBoard/boardNotices';
+import { WorldViewsSlotProvider } from '../worldBoard/worldViewsSlot';
 import { WorldRoomDesignTab } from '../canvasLazyPanels';
 import { useCanvasGraph, useCanvasPromptSlice, useCanvasSurfaceSlice } from '../canvasBoardSlices';
 import { useShownBoardName } from '../useShownBoardName';
@@ -78,8 +79,9 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLEl
   const panelView = useSurfacePanelView({ surface, body: panelBody, object: surfaceNode?.data, tools: chrome.tools, onRename: renameSurfaceObject, onClose: exitToBoard });
   // `!worldReading` only narrows the `reading` prop: `worldOnStage` already implies a reading.
   if (!onScreen || !worldOnStage || !worldReading) return routed;
-  // The provider is how a Brain card drawn in the World's panel knows whether the conversation is open.
-  return <BrainSurfaceProvider value={brain.brainSurface}><BoardNoticesProvider><BoardAgentWorld
+  // The providers are how a Brain card drawn in the World's panel knows whether the conversation is open, and how the World's views
+  // reach its bar.
+  return <BrainSurfaceProvider value={brain.brainSurface}><WorldViewsSlotProvider><BoardNoticesProvider><BoardAgentWorld
       reading={worldReading}
       objectView={objectView ?? panelView}
       roomDesigner={<WorldRoomDesignTab />}
@@ -93,5 +95,5 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLEl
       userSaid={userSaid}
       onExit={exitToBoard}
       composeDraft={composeDraft}
-    /></BoardNoticesProvider>{!inHostWorld && <WorldObjectBar />}</BrainSurfaceProvider>;
+    /></BoardNoticesProvider>{!inHostWorld && <WorldObjectBar />}</WorldViewsSlotProvider></BrainSurfaceProvider>;
 }

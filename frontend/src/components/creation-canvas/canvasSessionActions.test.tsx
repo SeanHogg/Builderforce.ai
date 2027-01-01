@@ -6,6 +6,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 // do. One shared resolver, so this file cannot drift from the catalog the app ships.
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations'))
   .realCatalogIntlMock((await import('@/i18n/messages/en.json')).default as Record<string, unknown>));
+vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
 
 import {
   CANVAS_SESSION_ACTIONS,
@@ -16,6 +17,8 @@ import { CANVAS_SURFACES, canvasSurfaceDefinition } from '@/lib/canvasSurfaces';
 import { CANVAS_BAR_GROUP_ORDER, canvasBarGroup } from '@/lib/canvasBarGroups';
 import enMessages from '@/i18n/messages/en.json';
 import { CreationCanvas } from './CreationCanvas';
+import { OwnSurfaceCanvas } from './testing/OwnSurfaceCanvas';
+import { openPeople, openSessionMenu } from './testing/worldPlaces';
 
 /**
  * The other half of the session bar: what you can DO to the canvas you are on.
@@ -183,7 +186,7 @@ describe('the session actions on the canvas', () => {
    * class is not what a future refactor has to keep true.
    */
   it('files each command under the stage of the arc it serves', () => {
-    render(<CreationCanvas initialSurface="room" sessionId="session-actions-cluster-test" persistence="local" />);
+    render(<OwnSurfaceCanvas sessionId="session-actions-cluster-test" />);
 
     // Shaping what is on the board is MAKE.
     const make = screen.getByRole('group', { name: 'Make — shape what is in the session' });
@@ -269,7 +272,7 @@ describe('the session actions on the canvas', () => {
   });
 
   /**
-   * THE CALL IS IN THE BAR, ON EVERY SURFACE — and its dock is not.
+   * THE CALL IS WITH THE OTHER ACTIONS, ON EVERY SURFACE — and its dock is not.
    *
    * Starting a call used to be a dormant band across the bottom of the shell: chrome of
    * its own, on every canvas, for a call almost nobody was about to make, and the one
@@ -280,18 +283,25 @@ describe('the session actions on the canvas', () => {
    * inert rather than absent — "you cannot call from here yet" is a thing the bar should
    * say, and a missing button says nothing.
    */
-  it('offers the call from the command bar on a canvas with no room, and draws no dock', () => {
+  it('offers the call from the World\'s Tools on a canvas with no room, and draws no dock', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="session-actions-call-test" persistence="local" />);
 
-    const call = within(screen.getByTestId('canvas-command-bar')).getByRole('button', { name: 'Start call' });
-    expect(call).toBeDisabled();
-    // Session actions live on the command bar (and the phone's "+" sheet), not in the
+    fireEvent.click(await screen.findByTestId('world-tools-button'));
+    const call = within(screen.getByTestId('world-tools-menu')).getByRole('button', { name: 'Start call' });
+    expect(call).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getAllByRole('button', { name: 'Start call' })).toHaveLength(1);
+    // Session actions live in the World's tools (and the composer's "+" sheet), not in the
     // board menu — that sheet is board errands only. A local canvas with no room still
     // draws the control inert rather than absent.
     expect(screen.queryByTestId('canvas-more-menu')).toBeNull();
     // The dock belongs to a RUNNING call. Nothing about an idle canvas may reserve the
     // band it occupies, which is the whole reason the dormant strip went.
     expect(screen.queryByRole('region', { name: 'Live session' })).toBeNull();
+  });
+
+  it('offers the same call, inert, from the command bar of a surface drawn on its own', () => {
+    render(<OwnSurfaceCanvas sessionId="session-actions-own-call-test" />);
+    expect(within(bar()).getByRole('button', { name: 'Start call' })).toBeDisabled();
   });
 
   /**
@@ -302,7 +312,7 @@ describe('the session actions on the canvas', () => {
   it('opens the invite panel from Share and from nowhere else', () => {
     render(<CreationCanvas initialSurface="room" sessionId="session-actions-share-door-test" persistence="local" />);
 
-    const roster = screen.getByLabelText('Active collaborators');
+    const roster = openPeople();
     expect(within(roster).queryByRole('button', { name: 'Invite collaborator' })).toBeNull();
 
     const share = screen.getByRole('button', { name: 'Share' });
@@ -336,19 +346,17 @@ describe('the session actions on the canvas', () => {
    * the button that would have closed it was underneath the sheet they were reading.
    * Both bar sheets carry the same header now, because it belongs to being a sheet.
    */
-  it('closes either bar sheet from its own header, and on Escape', () => {
+  it('closes the board sheet from its own header, and on Escape', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="session-actions-sheet-close-test" persistence="local" />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'More session actions' }));
-    const sheet = screen.getByTestId('canvas-more-menu');
+    const sheet = await openSessionMenu();
     // The close button names what it closes rather than saying "Close".
     fireEvent.click(within(sheet).getByRole('button', { name: 'Close More session actions' }));
     expect(screen.queryByTestId('canvas-more-menu')).toBeNull();
 
     // Escape leaves the sheet WITHOUT reaching the board's own Escape, which clears the
     // selection — one press must not be two undos.
-    fireEvent.click(screen.getByRole('button', { name: 'More session actions' }));
-    expect(screen.getByTestId('canvas-more-menu')).toBeInTheDocument();
+    expect(await openSessionMenu()).toBeInTheDocument();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByTestId('canvas-more-menu')).toBeNull();
 
@@ -364,7 +372,7 @@ describe('the board rail', () => {
    * the rail — a second door onto the exact same picker the bar's own button already
    * opens — which is the split this seam exists to prevent, so that toggle is gone and
    * the bar's button is the ONE way in. The last thing on the rail was the phone's surface
-   * switcher, and that is a worded STRIP under the canvas app bar now — so there is no
+   * switcher, and every surface is a place in the World now — so there is no
    * floating rail left at any width.
    */
   it('gives add-to-canvas to the bar over the World\'s ground and the view commands to the board menu, and keeps no floating rail', async () => {
@@ -382,8 +390,7 @@ describe('the board rail', () => {
     for (const name of ['Zoom in', 'Zoom out', 'Arrange canvas objects']) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
-    fireEvent.click(screen.getByRole('button', { name: 'More session actions' }));
-    const tools = within(screen.getByTestId('canvas-more-menu')).getByRole('group', { name: 'Canvas view controls' });
+    const tools = within(await openSessionMenu()).getByRole('group', { name: 'Canvas view controls' });
     for (const name of ['Zoom in', 'Zoom out', 'Arrange canvas objects']) {
       expect(within(tools).getByRole('button', { name })).toBeInTheDocument();
     }

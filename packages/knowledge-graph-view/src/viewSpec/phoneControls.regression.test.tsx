@@ -67,7 +67,7 @@ describe('the timeline on a narrow window', () => {
         // Play and speed (2 x 44 px) and the source (34vw and 44 px) leave the lanes the rest of the timeline's row.
         expect(mediaDeclarations(SURFACE, phone, '.aw-timeline')).toContain('grid-template-columns:auto auto minmax(0,1fr)');
         expect(mediaDeclarations(read('worldTimeline.css'), phone, '.aw-srcbtn')).toContain('max-width:34vw');
-        expect(baseDeclarations(read('worldHeader.css'), '.aw-viewtools .aw-header__search--pop.aw-field')).toContain('width:min(18rem, calc(100vw - 96px))');
+        expect(baseDeclarations(read('worldHeader.css'), '.aw-viewtools .aw-header__search--pop.aw-field')).toContain('width:min(18rem,calc(100vw - 96px))');
         expect(baseDeclarations(SURFACE, '.aw-header')).toContain('min-width:0');
     });
 });

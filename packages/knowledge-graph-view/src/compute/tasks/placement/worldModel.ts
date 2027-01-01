@@ -1,5 +1,5 @@
 import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
-import { WORLD_GEOMETRY, sumChanges, type WorldBuildingInput, type WorldChanges, type WorldDistrictInput, type WorldModel, type WorldRoomInput } from '@builderforce/agent-world/placement';
+import { sumChanges, type WorldBuildingInput, type WorldChanges, type WorldModel, type WorldRoomInput } from '@builderforce/agent-world/placement';
 import { pathOf } from '../../../graphModel';
 import { bandTitleIn } from '../../../surface/bands';
 import { layerRank } from '../../../surface/layers';
@@ -9,15 +9,13 @@ import { worldDistrictId, worldPartitions } from '../../../surface/transit/world
 import type { DrillFrame } from '../../../surface/transit/drillView';
 import { heightReadings, NATURAL_HEIGHTS, type BuildingHeight } from './buildingHeight';
 import type { StageModel } from '../stageModel';
+import { planCity } from './cityPlan';
 import type { WorldFileChange } from './request';
-
-/** The first two rows flank the plaza even before any code is mapped (mockup DISTRICTS). */
-export const DISTRICT_GRID = { side: 25, firstZ: -8, pitch: 23 } as const;
 
 interface District { id: string; label: string; buildings: WorldBuildingInput[] }
 
 /** The survey groups real file refs by their station and architectural partition.
- * Districts occupy paired lots around the plaza. Rows grow to fit their largest district.
+ * Each district stands on its lot of the city (`planCity`).
  * A building carries its files' working changes summed (`sumChanges`): its caption reads `orders +12 −3`.
  */
 export function graphWorld(g: KnowledgeGraph, model: StageModel, hidden: ReadonlySet<string>, frame: Pick<DrillFrame, 'ref' | 'level'> | null, metric?: BuildingHeight,
@@ -57,7 +55,6 @@ export function graphWorld(g: KnowledgeGraph, model: StageModel, hidden: Readonl
         });
         districts.set(districtId, district);
     }
-    const result: WorldDistrictInput[] = [];
     const lots = [...districts.values()];
     // A natural reading (Layers) is the building's own storeys: it stands as built, unscaled.
     if (metric && !NATURAL_HEIGHTS.has(metric)) {
@@ -71,14 +68,6 @@ export function graphWorld(g: KnowledgeGraph, model: StageModel, hidden: Readonl
             building.heightScale = 0.5 + (values[index] ?? 0) / peak;
         });
     }
-    let z: number = DISTRICT_GRID.firstZ, previousHalf = 0;
-    for (let i = 0; i < lots.length; i += 2) {
-        const row = lots.slice(i, i + 2);
-        const half = Math.max(...row.map(lot => (Math.ceil(lot.buildings.length / WORLD_GEOMETRY.districtColumns) *
-            WORLD_GEOMETRY.buildingPitch + WORLD_GEOMETRY.districtPadding) / 2));
-        if (i) z += Math.max(DISTRICT_GRID.pitch, previousHalf + half + WORLD_GEOMETRY.buildingPitch);
-        row.forEach((lot, column) => result.push({ ...lot, x: ((column + i / 2) % 2 ? DISTRICT_GRID.side : -DISTRICT_GRID.side), z }));
-        previousHalf = half;
-    }
-    return { districts: result };
+    const plan = planCity(lots.map(lot => lot.buildings.length));
+    return { districts: lots.map((lot, i) => ({ ...lot, ...plan.lots[i]! })), scale: plan.scale };
 }

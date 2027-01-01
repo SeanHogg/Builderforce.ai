@@ -24,7 +24,7 @@
  * would mount unchanged in a second surface.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import {
   talktrackTranscript,
@@ -36,6 +36,7 @@ import { storeCanvasMedia } from '@/lib/boardMediaStore';
 import { uploadCanvasFile } from '@/lib/canvasMediaStore';
 import type { CanvasHostCapture } from '@/lib/canvasHost';
 import { useCanvasTalktrack } from '@/hooks/useCanvasTalktrack';
+import { useLatestRef } from './hooks/useLatestRef';
 import styles from './CanvasTalktrackPanel.module.css';
 
 /** `m:ss`, from seconds. The one place this panel formats a time. */
@@ -57,6 +58,8 @@ export interface CanvasTalktrackPanelProps {
   onCapture: (capture: CanvasHostCapture) => void;
   /** Surface a result through the canvas's own notice channel. */
   onNotice: (message: string) => void;
+  /** What ends the recording and puts it on the board, for as long as one runs; null when it is over. */
+  onRecording?: (stop: (() => void) | null) => void;
 }
 
 export function CanvasTalktrackPanel({
@@ -67,6 +70,7 @@ export function CanvasTalktrackPanel({
   disabled,
   onCapture,
   onNotice,
+  onRecording,
 }: CanvasTalktrackPanelProps) {
   const t = useTranslations('creationCanvas.talktrack');
   // Localized topic openers for the key-moment heuristic — the catalog is the only
@@ -120,6 +124,13 @@ export function CanvasTalktrackPanel({
       setBusy(false);
     }
   };
+
+  const finishNow = useLatestRef(finish);
+  useEffect(() => {
+    if (!capture.recording || !onRecording) return undefined;
+    onRecording(() => void finishNow.current());
+    return () => onRecording(null);
+  }, [capture.recording, finishNow, onRecording]);
 
   return (
     <SlideOutPanel

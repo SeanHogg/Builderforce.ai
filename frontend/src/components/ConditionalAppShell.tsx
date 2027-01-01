@@ -32,8 +32,9 @@ import { EmulationProvider } from '@/lib/EmulationContext';
 import { RolePreviewProvider } from '@/lib/RolePreviewContext';
 import { PermissionDebuggerProvider } from '@/lib/PermissionDebuggerContext';
 import { useAuth } from '@/lib/AuthContext';
-import { useIsFreelancer, useIsSalesAssociate } from '@/lib/rbac';
-import { findActiveGroup, isFreelancerAllowedPath, isSalesAllowedPath } from '@/lib/navGroups';
+import { useIsFreelancer } from '@/lib/rbac';
+import { useRefusal } from '@/lib/accountRoutes';
+import { findActiveGroup } from '@/lib/navGroups';
 import { classifyGuestBrainstormEntry, classifyShell, isFramedEmbed, isLocalFirstAppRoute, isReferenceSurface, rendersAppShell } from '@/lib/shellRouting';
 import { isStageRoute, rendersOperatorShell } from '@/lib/workbenchPolicy';
 import { useRouter } from 'next/navigation';
@@ -148,8 +149,7 @@ function FooterOnlyShell({ children }: { children: React.ReactNode }) {
 function useShellContent(children: React.ReactNode): React.ReactNode {
   const pathname = usePathname() || '';
   const { authReady, isAuthenticated } = useAuth();
-  const isFreelancer = useIsFreelancer();
-  const isSales = useIsSalesAssociate();
+  const refusal = useRefusal();
   const guestRoomCode = useGuestInviteCode();
   // Whether the shell is currently holding a board. Read here — inside the
   // provider — rather than passed down, because it is what decides whether a
@@ -270,20 +270,15 @@ function useShellContent(children: React.ReactNode): React.ReactNode {
       </MarketingShell>
     );
   }
-  // A freelancer/gig account may not view builder app routes. Render the shell WITHOUT
+  // A restricted account (freelancer, sales) may not view every app route. Render the shell WITHOUT
   // the page so the disallowed page never mounts (and never fires its tenant-scoped
-  // fetches, which 401 for a tenantless account) — FreelancerRouteGuard redirects to
-  // /freelancer/profile on the next tick.
+  // fetches, which 401 for a tenantless account) — AccountRouteGuard sends it
+  // to its own home on the next tick.
   // Only `kind === 'app'` reaches here, so this guard covers app routes alone —
   // a reference surface returned above with its page intact. Withholding /soc2
   // from a gig worker who can read it signed out would be a bug, not a
   // permission.
-  if (isFreelancer && !isFreelancerAllowedPath(pathname)) {
-    return <AppShell>{null}</AppShell>;
-  }
-  if (isSales && !isSalesAllowedPath(pathname)) {
-    return <AppShell>{null}</AppShell>;
-  }
+  if (refusal(pathname) !== null) return <AppShell>{null}</AppShell>;
   return (
     <OnboardingGate renderShell={(gated) => <AppShell>{gated}</AppShell>}>
       {children}
@@ -325,34 +320,13 @@ function EmbedShell({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * Redirects a freelancer/gig account away from any builder-app route they aren't
- * allowed to see (IDE, projects, insights, …) to their profile. Renders nothing —
- * the nav already hides those destinations; this closes deep links. Standard
- * accounts are unaffected.
+ * Sends an account away from an app route it may not open (`lib/accountRoutes.ts`) to its own home. Renders nothing: no control
+ * leads to such a route, and this closes deep links. Standard accounts are unaffected.
  */
-function FreelancerRouteGuard() {
-  const isFreelancer = useIsFreelancer();
-  const { isAuthenticated } = useAuth();
-  const pathname = usePathname() || '';
+function AccountRouteGuard() {
+  const home = useRefusal()(usePathname() || '');
   const router = useRouter();
-  useEffect(() => {
-    if (!isAuthenticated || !isFreelancer) return;
-    if (classifyShell(pathname) === 'app' && !isFreelancerAllowedPath(pathname)) {
-      router.replace('/freelancer/dashboard');
-    }
-  }, [isAuthenticated, isFreelancer, pathname, router]);
-  return null;
-}
-
-function SalesRouteGuard() {
-  const isSales = useIsSalesAssociate();
-  const { isAuthenticated } = useAuth();
-  const pathname = usePathname() || '';
-  const router = useRouter();
-  useEffect(() => {
-    if (!isAuthenticated || !isSales) return;
-    if (classifyShell(pathname) === 'app' && !isSalesAllowedPath(pathname)) router.replace('/sales');
-  }, [isAuthenticated, isSales, pathname, router]);
+  useEffect(() => { if (home !== null) router.replace(home); }, [home, router]);
   return null;
 }
 
@@ -507,8 +481,7 @@ function AppBrainShell({ children }: { children: React.ReactNode }) {
                   on your work rather than a dashboard (PRD 21 §6.7 / §6.8).
                   Free for anyone who has never opened a canvas. */}
               <LastBoardBridge />
-              <FreelancerRouteGuard />
-              <SalesRouteGuard />
+              <AccountRouteGuard />
               {/* Audited "click sense" capture — navigations + explicit signals
                   feed the billable-timecard pipeline. Signed-in users only. */}
               <ActivityTracker />

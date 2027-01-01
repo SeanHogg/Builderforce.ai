@@ -19,12 +19,14 @@ import { CanvasRunActivity } from './CanvasRunActivity';
 import { PanelDragHandle } from './PanelDragHandle';
 import { usePanelDragOffset } from './usePanelDragOffset';
 import { MAX_PROMPT_HEIGHT, MIN_PROMPT_HEIGHT, usePromptResize } from './usePromptResize';
+import { useSessionAssign } from './agents/useSessionAssign';
 import { canvasRunKey } from './brainTurn/canvasRunKey';
 import { CanvasScopeChip } from './chrome/CanvasScopeChip';
 import { useCanvasSessionFacts } from './chrome/canvasSessionContext';
 import { useCanvasNextSteps, useCanvasStarters } from './chrome/useCanvasComposerOffers';
 import styles from './styles/composer.module.css';
 import { WorldAutoRouting } from './WorldAutoRouting';
+import { useWorldPrewarm } from './useWorldPrewarm';
 
 /**
  * THE ONE CANVAS PROMPT. One box per screen, whatever surface is under it.
@@ -58,7 +60,7 @@ import { WorldAutoRouting } from './WorldAutoRouting';
 export type CanvasComposerInputProps = Omit<ChatInputProps,
   | 'onSubmit' | 'placeholder' | 'submitLabel' | 'rows' | 'submitOnEnter' | 'showVoice' | 'className'
   | 'above' | 'contextControls' | 'starters' | 'suggestions' | 'memoryUnavailableReason' | 'account' | 'accountSettingsHref'
-  | 'effortMinAnswerTokens'
+  | 'effortMinAnswerTokens' | 'sessionAgents'
   // The canvas copies its ONE diagnostics report from the Brain panel's ••• menu (`BrainSurfaceMenu`), never from the
   // composer: a second "Copy diagnostics" here would be the two-doors problem again.
   | 'getDiagnostics'>;
@@ -111,6 +113,10 @@ export function CanvasComposer({ docked, preferAsk, onAsk, onCaptureIdea, appAge
   const signedIn = persistence === 'server';
   const { offered, active, choose } = useComposerIntent(surfaceDef.composerIntents, editable, preferAsk ? 'ask' : undefined);
   const activeDef = canvasComposerIntent(active);
+  const onFocusCapture = useWorldPrewarm(
+    active === 'ask' && input.modelSelection?.mode === 'auto' && !input.running,
+    signedIn ? memoryProjectId : null,
+  );
   const { clarifier, choice, choose: chooseClarifier } = useComposerClarifier(active === 'captureIdea' ? '' : input.value, { hasAppManifest: appAgents?.hasAppManifest ?? false });
   const resize = usePromptResize();
   // One of the floating cards a reader can pull clear of the board with its own handle.
@@ -147,9 +153,11 @@ export function CanvasComposer({ docked, preferAsk, onAsk, onCaptureIdea, appAge
   // What a line that is not a `/` command does: the one branch above, read at call time so it is never a render behind.
   const { surface: commands, modelSubmitRef } = composerCommands;
   useEffect(() => { modelSubmitRef.current = submit; });
+  // `/assign`, and the same from the menu's Agents tab.
+  const sessionAgents = useSessionAssign(commands.run);
   const toggleDock = () => {
     // Docking puts the prompt in the Brain panel, so it OPENS that panel: a control whose
-    // effect is invisible until you find the launcher reads as one that did nothing.
+    // effect is invisible until you find the Brain button reads as one that did nothing.
     const next = promptPlacement === 'docked' ? 'float' : 'docked';
     setPromptPlacement(next);
     if (next === 'docked' && !brainDockDrawn) updateBrainDock({ open: true });
@@ -160,6 +168,7 @@ export function CanvasComposer({ docked, preferAsk, onAsk, onCaptureIdea, appAge
   // sits — floating on the board as well as docked in a masked surface footer.
   return (
     <div {...REPLAY_MASK}
+      onFocusCapture={onFocusCapture}
       ref={docked ? undefined : dockRef}
       data-testid="canvas-composer"
       className={styles.composerDock}
@@ -212,8 +221,8 @@ export function CanvasComposer({ docked, preferAsk, onAsk, onCaptureIdea, appAge
           {...input}
           above={<>
             <CanvasComposerIntent intents={offered} value={active} onChange={choose} />
-            {signedIn && memoryProjectId != null && input.modelSelection?.mode === 'auto' &&
-              <WorldAutoRouting projectId={memoryProjectId} running={!!input.running} />}
+            <WorldAutoRouting signedIn={signedIn} projectId={memoryProjectId}
+              auto={input.modelSelection?.mode === 'auto'} running={!!input.running} />
             {clarifier && choice && <CanvasComposerClarifier clarifier={clarifier} value={choice.id} onChange={chooseClarifier} />}
           </>}
           {...(pause ? { pause } : {})}
@@ -243,6 +252,7 @@ export function CanvasComposer({ docked, preferAsk, onAsk, onCaptureIdea, appAge
           // neither the Status tab nor the settings link.
           account={signedIn ? { projectId: memoryProjectId } : null}
           agentSessionId={sessionId}
+          sessionAgents={sessionAgents}
           // A board that lives only on this device is a guest's: its Agents tab never gets the pool.
           signedIn={signedIn}
           {...(signedIn ? { accountSettingsHref: '/settings' } : {})}

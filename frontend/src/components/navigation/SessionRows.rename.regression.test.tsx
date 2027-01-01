@@ -21,6 +21,7 @@ vi.mock('@/lib/AuthContext', () => ({ useAuth: () => world.session, useOptionalA
 vi.mock('@/lib/ProjectScopeContext', () => ({ useOptionalProjectScope: () => null }));
 vi.mock('@/lib/builderforceApi', () => ({ creationSessionsApi: { update: (boardId: string, patch: { title?: string }) => world.rest(boardId, patch) } }));
 vi.mock('@/lib/canvas/ActiveCanvasContext', () => ({ useOptionalActiveCanvas: () => null }));
+vi.mock('./useNewCanvas', () => ({ useNewCanvas: () => ({ newCanvas: () => true }) }));
 vi.mock('@/lib/pendingWork', () => ({
   fetchRecentCanvases: async () => [{ id: 'fresh', title: 'Untitled session', lastActivityAt: '2026-12-31T00:00:00.000Z' }],
   invalidateRecentCanvases: vi.fn(),

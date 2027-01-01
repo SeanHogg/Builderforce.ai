@@ -26,6 +26,7 @@ import { UnavailableNode } from './explorer/UnavailableNode';
 import { useNodeExplorer } from './explorer/useNodeExplorer';
 import { useRovingList } from './explorer/useRovingList';
 import { SessionsHere } from './viewSpec/sessions/SessionList';
+import { TownsHere } from './viewSpec/TownList';
 
 export interface ListFallbackProps {
     graph: KnowledgeGraph;
@@ -49,6 +50,7 @@ export function ListFallback({ graph, nodes, lens, labels, selected, onSelect, o
     return (
         <div data-testid="kg-list" style={{ display: 'grid', gap: 16, padding: 12, overflow: 'auto', alignContent: 'start', minWidth: 0 }}>
             <SessionsHere />
+            <TownsHere />
             <NodeQueryBar
                 query={explorer.query} facets={explored.facets} matches={explored.matches.length} total={explored.total} labels={labels}
                 onQuery={explorer.setQuery} onClear={explorer.clear} onShowInGraph={() => onShow(explored.refs)}

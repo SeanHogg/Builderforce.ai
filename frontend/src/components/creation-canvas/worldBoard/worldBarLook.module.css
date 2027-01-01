@@ -5,6 +5,26 @@
 .look :global(.bf-iconbar [data-iconbar-item='add']) { background:var(--bf-accent); color:var(--bf-on-accent); }
 .look :global(.bf-iconbar [data-iconbar-item='add']:is(:hover, [data-selected='true'])) { background:color-mix(in srgb, var(--bf-accent) 85%, var(--bf-text)); color:var(--bf-on-accent); }
 .look :global(.bf-iconbar [data-iconbar-item='add']:focus-visible) { outline-color:var(--bf-on-accent); }
+/* How many are selected, where the words that say so are hidden (below). */
+.count { display:none; }
+@media (max-width:767px) { .count { display:inline; font-size:var(--bf-font-ui-sm); font-weight:700; } }
 /* Fingers. */
 @media (pointer:coarse) { .look { --bf-ctl-size:44px; } }
-@media (max-width:767px) { .hosted { --bf-ctl-size:44px; } }
+@media (max-width:767px) {
+  .hosted { --bf-ctl-size:44px; }
+  /* The icons take the whole row: a text beside one is cut to two letters here, so it stays in the name only. */
+  .look :global(.bf-iconbar .bf-iconbar__label) { position:absolute !important; width:1px !important; height:1px !important; overflow:hidden !important; clip-path:inset(50%) !important; }
+}
+
+/* BESIDE AN OPEN PANEL (the web; a host's World does the same to its own box, `worldHud.css`). Wide enough, the bar stands beside
+   it, as wide as it is (`--aw-panel`, `worldObjectBar.module.css`). Narrower, it is put away for any panel of the World's, and only
+   from sight, so nothing that hangs on it unfolds behind the panel. */
+@media (max-width:1149px) { :global([data-canvas-shell]:has(.aw-shell[data-open])) .web { visibility:hidden; } }
+
+/* What the bar leaves behind where it is put away: the Stop of what is still running, over whatever took its room. It is drawn on
+   the page itself. */
+.stop { position:fixed; z-index:9980; top:104px; left:50%; box-sizing:border-box; display:flex; max-width:calc(100vw - 16px); padding:4px; border:1px solid var(--bf-danger); border-radius:var(--radius-lg); background:var(--bf-surface); color:var(--bf-text); box-shadow:0 9px 28px rgba(0,0,0,.28); transform:translateX(-50%); }
+@media (max-width:767px), (pointer:coarse) { .stop { --bf-ctl-size:44px; } }
+/* The bar is drawn: this stands in only where the rules above hide it. */
+.covered { display:none; }
+@media (max-width:1149px) { :global(body:has(.aw-shell[data-open])) .covered { display:flex; } }

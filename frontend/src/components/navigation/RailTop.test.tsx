@@ -37,7 +37,7 @@ describe('the rail top cluster', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
-  it('folds the drawer over the palette it opens', () => {
+  it('says something was chosen, so the open menu closes behind the palette', () => {
     const onNavigate = vi.fn();
     render(<RailTop onNavigate={onNavigate} />);
     fireEvent.click(screen.getByRole('button', { name: 'commandPalette.openAria' }));

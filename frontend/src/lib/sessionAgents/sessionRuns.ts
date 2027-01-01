@@ -8,7 +8,8 @@ import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { createSharedPoll, useSharedPoll } from '@/hooks/usePolledResource';
 import { sessionAgentRunsApi, type SessionAgentRun, type SessionAgentRunDetail } from '@/lib/sessionAgentsApi';
 import { forgetRun, wasLeftBehind } from './hostedRunMark';
-import { isOpenRun } from './runSteps';
+import { isOpenRun, latestRun } from './runSteps';
+import { forgetUnsaved } from './tabRuns';
 
 const OPEN_LIST_MS = 5_000;
 const IDLE_LIST_MS = 30_000;
@@ -16,7 +17,7 @@ const OPEN_RUN_MS = 2_500;
 const IDLE_RUN_MS = 60_000;
 
 async function asHosted<R extends SessionAgentRun>(run: R): Promise<R> {
-  if (!isOpenRun(run)) { forgetRun(run.id); return run; }
+  if (!isOpenRun(run)) { forgetRun(run.id); forgetUnsaved(run.id); return run; }
   return run.status === 'running' && (await wasLeftBehind(run.id)) ? { ...run, status: 'unresponsive' } : run;
 }
 
@@ -54,6 +55,9 @@ const runPoll = createSharedPoll<string, SessionAgentRunDetail | null>({
   },
   nextDelayMs: (run) => (run === null || isOpenRun(run) ? OPEN_RUN_MS : IDLE_RUN_MS),
 });
+
+/** The agent's newest run at the last read; undefined: none was seen. */
+export const lastKnownRunId = (sessionId: string, agentRef: string): number | undefined => latestRun(lastRuns.get(sessionId) ?? [], agentRef)?.id;
 
 export const refreshSessionRuns = (sessionId: string): void => runsPoll.refresh(sessionId);
 export const refreshSessionRun = (sessionId: string, runId: number): void => runPoll.refresh(runKey(sessionId, runId));

@@ -104,6 +104,30 @@ describe('AnchoredPopover', () => {
     restore();
   });
 
+  it('regression: a layer opened from inside a layer is part of it: a press there closes neither, and Escape closes it first', () => {
+    const inner = vi.fn();
+    const outer = vi.fn();
+    function Nested() {
+      const first = useRef<HTMLButtonElement | null>(null);
+      const second = useRef<HTMLButtonElement | null>(null);
+      const [innerOpen, setInnerOpen] = useState(false);
+      return <>
+        <button type="button" ref={first}>menu</button>
+        <AnchoredPopover open anchorRef={first} onDismiss={outer}><button type="button" ref={second} onClick={() => setInnerOpen(true)}>people</button></AnchoredPopover>
+        <AnchoredPopover open={innerOpen} anchorRef={second} onDismiss={() => { inner(); setInnerOpen(false); }}><span>everybody</span></AnchoredPopover>
+      </>;
+    }
+    render(<Nested />);
+    fireEvent.click(screen.getByText('people'));
+    fireEvent.mouseDown(screen.getByText('everybody'));
+    expect(outer).not.toHaveBeenCalled();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(inner).toHaveBeenCalledTimes(1);
+    expect(outer).not.toHaveBeenCalled();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(outer).toHaveBeenCalledTimes(1);
+  });
+
   it('registers no dismissal at all without an onDismiss — a hover layer owns its own close', () => {
     const restore = measurable();
     function HoverHarness() {

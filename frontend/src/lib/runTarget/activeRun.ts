@@ -11,6 +11,8 @@ import type { TargetDecline } from './runTargetRegistry';
 
 export interface ActiveRun {
   projectId: string;
+  /** The board's card that runs it, when one does: a copied card has the same project. */
+  siteId?: string;
   session: RunSession;
   /** Why other targets did not run it — what `preview_status` reports. */
   declined: TargetDecline[];

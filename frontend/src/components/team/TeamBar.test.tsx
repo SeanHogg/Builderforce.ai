@@ -87,6 +87,20 @@ describe('the canvas team strip overflow', () => {
   });
 });
 
+it('regression: an agent wears the shared face, in its area\'s colour', () => {
+  roster.members = [{ ...seat('CTO'), id: 'cto-t1' }, { ...seat('Ada'), id: 'w-1', seat: null, area: 'reach' }];
+  render(<TeamBar variant="bar" />);
+  const faceOf = (name: RegExp) => screen.getByRole('button', { name }).querySelector('span')!.getAttribute('style');
+  expect(faceOf(/CTO agent/)).toContain('--stage-make');
+  expect(faceOf(/Ada agent/)).toContain('--stage-reach');
+});
+
+it('regression: a seat shows the initials of its agent\'s name, as every other list does', () => {
+  roster.members = [{ ...seat('CFO'), name: 'Ada Lopez' }];
+  render(<TeamBar variant="bar" />);
+  expect(screen.getByRole('button', { name: /Ada Lopez/ }).textContent).toContain('AL');
+});
+
 describe('the canvas team strip on a board', () => {
   /**
    * Three agents on the board and nothing on the strip said which: the ring marks the

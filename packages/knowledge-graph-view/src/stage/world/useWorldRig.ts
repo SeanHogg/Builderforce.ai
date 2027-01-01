@@ -17,7 +17,9 @@ import { WorldHeadingContext } from '../../viewSpec/worldHeading';
 import { AskedGhostsContext } from '../../surface/askedGhosts';
 import type { StageBus } from '../anchor/stageBus';
 import type { Placement } from '../types';
-import { worldCameraOf as groundCameraOf } from './field/worldCamera';
+import type { GroundRect } from '../../viewSpec/worldEditing';
+import { focusGround, surveyGround, worldCameraOf as groundCameraOf, type WorldView } from './field/worldCamera';
+import { WorkspaceSiteContext } from './hq/siteContext';
 
 /** A world placement's camera: the city (or a system, an app) or a building's interior; null for a code level or another camera. */
 export function worldCameraOf(placement: Pick<Placement, 'cacheKey' | 'level' | 'worldFloors'>): { interior: boolean } | null {
@@ -90,6 +92,8 @@ export function useWorldRig({ rig, placement, panZoom, settle, bus }: WorldRigOp
     // A stage outside the knowledge view (the empty lot) publishes through the shell's rig context instead.
     const lotPublish = useContext(WorldRigContext);
     const sinkHeights = shell !== null;
+    // The empty lot is in the shell but in no knowledge view: the site tells both what an open panel covers.
+    const panelShare = useContext(WorkspaceSiteContext)?.panelShare;
     useEffect(() => {
         if (ready) rig.setCameraModel(isWorld ? stageWorldCameraModel(interior, sinkHeights) : null);
     }, [rig, ready, isWorld, interior, sinkHeights]);
@@ -101,13 +105,17 @@ export function useWorldRig({ rig, placement, panZoom, settle, bus }: WorldRigOp
         let last = '';
         // The ground is the city's: inside a building the host comes out first (`useWorldVisit`).
         const ground = isWorld && !interior ? groundCameraOf(bus) : null;
-        const send = () => {
+        const flights = ground && {
+            focus: (rect: GroundRect) => focusGround(bus, rect, panelShare?.()),
+            survey: (rect: GroundRect) => { surveyGround(bus, rect, panelShare?.()); },
+        };
+        const send = (rest?: WorldView) => {
             last = rigFrameKey(rig);
             heading?.set(rig.yaw);
-            publishRig({ ...worldRigChrome(rig, isWorld, panZoom, settle, interior), ...(ground && { focus: ground.focus }) });
+            publishRig({ ...worldRigChrome(rig, isWorld, panZoom, settle, interior), ...flights, ...(rest && rest.width > 0 && { rest }) });
         };
         send();
-        const off = bus.onSettle(send);
+        const off = bus.onSettle(() => send(rig.tweening ? undefined : ground?.view()));
         // Optional: a test's bus may stand in without frames.
         const offFrame = bus.onFrame?.(() => {
             const key = rigFrameKey(rig);
@@ -117,7 +125,7 @@ export function useWorldRig({ rig, placement, panZoom, settle, bus }: WorldRigOp
         });
         // The stage leaving takes its heading with it: the compass faces north again, never the last stage's turn.
         return () => { off?.(); offFrame?.(); heading?.set(0); publishRig(null); };
-    }, [publishRig, heading, rig, isWorld, interior, panZoom, settle, bus]);
+    }, [publishRig, heading, rig, isWorld, interior, panZoom, settle, bus, panelShare]);
     useAskedZoom(rig, isWorld, panZoom, settle);
 }
 

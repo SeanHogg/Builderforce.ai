@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 const seen = vi.hoisted(() => ({ props: undefined as Record<string, unknown> | undefined }));
 
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams('') }));
+vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
 
 vi.mock('@builderforce/knowledge-graph-view', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@builderforce/knowledge-graph-view')>()),

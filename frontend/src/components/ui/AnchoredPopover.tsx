@@ -16,6 +16,7 @@ import {
   type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { useReflow } from './useReflow';
 
 /**
  * THE anchored layer: a panel that belongs to a control but must not be painted by the
@@ -59,6 +60,15 @@ const LAYER_Z = 100000;
 const VIEWPORT_MARGIN = 8;
 /** A layer squeezed below this is not worth flipping into; it scrolls instead. */
 const MIN_USABLE_SPACE = 120;
+
+/** Every layer on show, and the control it belongs to. */
+const openLayers = new Map<Element, RefObject<HTMLElement | null>>();
+
+/** The layers opened from a control inside `layer`, at any depth: they stand elsewhere on the page and are still part of it. */
+function layersFrom(layer: Element | null): Element[] {
+  if (!layer) return [];
+  return [...openLayers].filter(([other, anchor]) => other !== layer && layer.contains(anchor.current)).flatMap(([other]) => [other, ...layersFrom(other)]);
+}
 
 export type AnchoredPlacement = 'below' | 'above' | 'auto';
 /** `start`/`end` align the layer's left/right edge to the anchor's; `stretch` also makes
@@ -113,9 +123,11 @@ export function AnchoredPopover({
   /** One ref internally, published to the caller's if it wants one — rather than a
    *  forwardRef that would take the node away from the positioning that needs it. */
   const holdNode = useCallback((node: HTMLDivElement | null) => {
+    if (layerRef.current) openLayers.delete(layerRef.current);
+    if (node) openLayers.set(node, anchorRef);
     layerRef.current = node;
     if (exposedRef) exposedRef.current = node;
-  }, [exposedRef]);
+  }, [exposedRef, anchorRef]);
   const [mounted, setMounted] = useState(false);
   const [box, setBox] = useState<LayerBox | null>(null);
 
@@ -163,19 +175,7 @@ export function AnchoredPopover({
 
   // Stay glued to the anchor: scrolling any ancestor (capture phase), resizing the window,
   // and the layer's OWN content changing size all move it.
-  useEffect(() => {
-    if (!open || !mounted) return;
-    const reflow = () => measure();
-    window.addEventListener('resize', reflow);
-    window.addEventListener('scroll', reflow, true);
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(reflow);
-    if (observer && layerRef.current) observer.observe(layerRef.current);
-    return () => {
-      window.removeEventListener('resize', reflow);
-      window.removeEventListener('scroll', reflow, true);
-      observer?.disconnect();
-    };
-  }, [open, mounted, measure]);
+  useReflow(layerRef, measure, open && mounted);
 
   // Dismissal, only when the caller owns a close. `mousedown` rather than `click` so the
   // layer is gone before the press lands on whatever is underneath.
@@ -185,9 +185,15 @@ export function AnchoredPopover({
       const target = event.target as Node | null;
       if (!target) return;
       if (layerRef.current?.contains(target) || anchorRef.current?.contains(target)) return;
+      if (layersFrom(layerRef.current).some((layer) => layer.contains(target))) return;
       onDismiss();
     };
-    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') onDismiss(); };
+    const escape = (event: KeyboardEvent) => {
+      // Escape is the topmost layer's first, and it is taken: what is under the layer does not act on it too.
+      if (event.key !== 'Escape' || layersFrom(layerRef.current).length > 0) return;
+      event.preventDefault();
+      onDismiss();
+    };
     document.addEventListener('mousedown', outside);
     document.addEventListener('touchstart', outside);
     document.addEventListener('keydown', escape);

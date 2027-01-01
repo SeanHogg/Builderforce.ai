@@ -10,11 +10,11 @@ import { provenanceTargets } from '@/domains/canvas/domain/canvasProvenance';
 import { leadsToRoom } from '@/lib/canvas/roomCreations';
 import { trackActivity } from '@/lib/activity/tracker';
 import { canvasSurface } from '@/lib/canvasHost';
-import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasRefsSlice, useCanvasSelection, useCanvasSurfaceSlice, useCanvasTurnSlice } from '../canvasBoardSlices';
+import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasRefsSlice, useCanvasSelection, useCanvasSurfaceSlice, useCanvasTurnSlice, useCanvasViewSlice } from '../canvasBoardSlices';
 import { useBoardCamera } from '../boardCamera';
 import { frameCanvasCards } from '../frameCanvasCards';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
-import { useSessionProposalsSlice, useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
+import { useSessionDockSlice, useSessionProposalsSlice, useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
 import { useCanvasHost } from '../canvasHostContext';
 import { useCanvasComposerRuntime, useCanvasLensScope, useCanvasSync } from '../canvasRuntimeContext';
 import { useHostWorldPorts } from '../hostWorld/hostWorldContext';
@@ -44,7 +44,14 @@ export function useCanvasProposalReview({ evaluateCanvas }: { evaluateCanvas: (p
   // A World its host draws has no chat to show a turn in: it starts none by itself. The session's chat does.
   const inHostWorld = useHostWorldPorts() !== null;
   const sendOnce = useOneWindowPrompt(sessionId);
-  const evaluate = useLatestCallback(evaluateCanvas);
+  const { phoneViewport } = useCanvasViewSlice();
+  const { setBrainDock } = useSessionDockSlice();
+  /** The prompt a board was started with: its chat opens beside it to show the answer. Not stored, so the next board opens as the person
+   *  left it, and never on a phone, where the chat would cover the board. */
+  const sendFirstPrompt = useLatestCallback((request: string) => {
+    if (!phoneViewport) setBrainDock((current) => (current.open ? current : { ...current, open: true }));
+    evaluateCanvas(request);
+  });
   useEffect(() => {
     if (inHostWorld || !hydratedRef.current || modelComparisonStartedRef.current || comparisonModelIds.length < 2) return;
     const initial = timeline.find((message) => message.clientMessageId.startsWith('initial:') || message.clientMessageId.startsWith('claim:'));
@@ -135,8 +142,8 @@ export function useCanvasProposalReview({ evaluateCanvas }: { evaluateCanvas: (p
     // Sent as an override and NOT copied into the composer: the turn lands in the
     // transcript as the first message, and a box still holding the same sentence read
     // as a prompt nobody had sent (the override path never clears the composer).
-    sendOnce(initial.clientMessageId, () => evaluate(initial.body));
-  }, [comparisonModelIds.length, entryAppPending, thinking, timeline, evaluate, hydratedRef, inHostWorld, initialPromptSubmittedRef, sendOnce]);
+    sendOnce(initial.clientMessageId, () => sendFirstPrompt(initial.body));
+  }, [comparisonModelIds.length, entryAppPending, thinking, timeline, sendFirstPrompt, hydratedRef, inHostWorld, initialPromptSubmittedRef, sendOnce]);
 
   useEffect(() => {
     const request = initialPrompt?.trim();
@@ -144,8 +151,8 @@ export function useCanvasProposalReview({ evaluateCanvas }: { evaluateCanvas: (p
     if (initialFocusId && selectedId !== initialFocusId) return;
     initialPromptSubmittedRef.current = true;
     // Same as above: the entry prompt is sent, not left standing in the composer.
-    sendOnce(`entry:${request}`, () => evaluate(request));
-  }, [entryAppPending, evaluate, hydratedRef, inHostWorld, sendOnce, initialFocusId, initialPrompt, initialPromptSubmittedRef, selectedId, thinking]);
+    sendOnce(`entry:${request}`, () => sendFirstPrompt(request));
+  }, [entryAppPending, sendFirstPrompt, hydratedRef, inHostWorld, sendOnce, initialFocusId, initialPrompt, initialPromptSubmittedRef, selectedId, thinking]);
 
   const applyProposedChanges = useCallback(async () => {
     const selected = proposedChanges.filter((change) => acceptedProposalIds.has(change.id));

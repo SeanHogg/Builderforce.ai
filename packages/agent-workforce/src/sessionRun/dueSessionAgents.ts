@@ -1,5 +1,5 @@
 /** A session's schedule came due: run every assigned agent that has something to do, each to its end. */
-import { refusalReason } from "../fetchJson.js";
+import { refusalCodeOf, refusalReason } from "../fetchJson.js";
 import { AUTHOR_MAY_NOT_RUN } from "./contract.js";
 
 export interface DueSessionAgent {
@@ -27,12 +27,6 @@ export interface DueSessionAgentsOutcome {
 }
 
 type AgentEnd = { kind: "ran" } | { kind: "failed" | "skipped"; reason: string };
-
-/** The API's refusal code, off either transport's error: in the answer's body, or on the error itself. */
-function refusalCodeOf(error: unknown): unknown {
-  const { body, code } = (error ?? {}) as { body?: { code?: unknown } | null; code?: unknown };
-  return body?.code ?? code;
-}
 
 /** Run one agent to its end. */
 async function runToEnd(port: DueSessionAgentPort, agentRef: string): Promise<AgentEnd> {

@@ -31,6 +31,16 @@ export function objectBeingTouched(steps: readonly SessionAgentRunStep[]): strin
   return null;
 }
 
+/** The board objects a run changed, each once, in the order it first changed them. */
+export function changedObjects(steps: readonly SessionAgentRunStep[]): string[] {
+  return [...new Set(steps.flatMap((step) => (step.type === 'canvas' && step.wrote ? step.objectIds : [])))];
+}
+
+/** A change of the run reached the board after `at`: a person allowed it later. */
+export function changedAfter(steps: readonly SessionAgentRunStep[], at: string): boolean {
+  return steps.some((step) => step.type === 'canvas' && step.wrote === true && Date.parse(step.at) > Date.parse(at));
+}
+
 /** Still open: working, or open with nobody reporting. */
 export const isOpenRun = (run: Pick<SessionAgentRun, 'status'>): boolean => run.status === 'running' || run.status === 'unresponsive';
 

@@ -11,8 +11,13 @@ const world = vi.hoisted(() => ({
   push: vi.fn(),
   hasTenant: true,
   project: null as null | { currentProjectId: number },
-  stage: null as null | { active?: { sessionId: string }; closeBoard?: (board: unknown) => void },
+  stage: null as null | { active?: { sessionId: string }; busy?: boolean; closeBoard?: (board: unknown) => void },
+  newCanvas: vi.fn(() => true),
+  confirm: vi.fn(async (_question: unknown) => true),
 }));
+
+vi.mock('./useNewCanvas', () => ({ useNewCanvas: (onNavigate?: () => void) => ({ newCanvas: () => { onNavigate?.(); return world.newCanvas(); } }) }));
+vi.mock('@/components/ConfirmProvider', () => ({ useConfirm: () => world.confirm }));
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: world.push }), usePathname: () => world.pathname }));
 vi.mock('@/lib/AuthContext', () => {
@@ -104,11 +109,30 @@ describe('the sessions of the device and of the server', () => {
     expect(link).toHaveAttribute('title', 'sessions.draftHint');
   });
 
-  it('regression: has no "new session" of its own (that is the menu\'s top) and leads to the library', async () => {
+  it('regression: lists Create first, which is the menu\'s one New, then the library', async () => {
     world.project = { currentProjectId: 12 };
-    render(<SessionRows />);
+    const onNavigate = vi.fn();
+    const { container } = render(<SessionRows onNavigate={onNavigate} />);
     expect(await screen.findByRole('link', { name: 'nav.rail.allSessions' })).toHaveAttribute('href', '/create');
-    expect(screen.queryByRole('button')).toBeNull();
+    expect([...container.querySelectorAll('.nav-item')].map((row) => row.getAttribute('data-label'))).toEqual(['nav.group.create', 'nav.rail.allSessions']);
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'nav.group.create' }));
+    expect(world.newCanvas).toHaveBeenCalledTimes(1);
+    expect(onNavigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('regression: All sessions asks once before it leaves a board that is still building, and goes once the person agrees', async () => {
+    Object.assign(world, { pathname: '/create/held', stage: { active: { sessionId: 'held' }, busy: true } });
+    const onNavigate = vi.fn();
+    render(<SessionRows onNavigate={onNavigate} />);
+    const library = await screen.findByRole('link', { name: 'nav.rail.allSessions' });
+    // False: the link itself was held.
+    expect(fireEvent.click(library)).toBe(false);
+    expect(world.confirm).toHaveBeenCalledTimes(1);
+    expect(world.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'nav.rail.leaveTitle' }));
+    await waitFor(() => expect(world.push).toHaveBeenCalledTimes(1));
+    expect(world.push).toHaveBeenCalledWith('/create');
+    expect(onNavigate).toHaveBeenCalledTimes(1);
   });
 
   it('lists a device board tied to the chosen project before the others, with no server list', async () => {

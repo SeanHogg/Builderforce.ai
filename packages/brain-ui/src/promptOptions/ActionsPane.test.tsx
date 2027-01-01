@@ -147,6 +147,16 @@ describe('<PromptOptionsMenu> Actions tab', () => {
     full.unmount();
   });
 
+  it('regression: a hidden value is accepted but not listed', () => {
+    const assign = createComposerCommandRegistry(
+      [{ id: 'assign', syntax: '/assign <agent>', args: [{ name: 'agent', required: true, choices: [{ value: 'Ada' }, { value: 'w-1', hidden: true }] }], example: '/assign Ada' }],
+      { describe: (id) => `About ${id}` },
+    );
+    const { el, unmount } = mount(<ActionsPane commands={{ help: assign.help('assign'), onChoose: () => {} }} labels={DEFAULT_PROMPT_OPTIONS_LABELS} />);
+    expect(Array.from(el.querySelectorAll('.bf-pmenu__choices code')).map((node) => node.textContent)).toEqual(['Ada']);
+    unmount();
+  });
+
   it('shows the open note for an open argument', () => {
     const open = createComposerCommandRegistry(
       [{ id: 'run', syntax: '/run [target]', args: [{ name: 'target', required: false, open: true, choices: [{ value: 'dev' }] }], example: '/run dev' }],

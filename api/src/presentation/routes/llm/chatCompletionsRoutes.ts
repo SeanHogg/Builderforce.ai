@@ -39,7 +39,8 @@ import { releaseApiHoldInBackground } from './apiWalletGate';
 import { apiOutcomeOfStatus } from '../../../application/apiWallet/apiCallPricing';
 import { apiAnswerHeaders, apiRouterHeaders } from './apiCallHeaders';
 import { handleGuestChat } from './guestChat';
-import { accessOrRefusal } from './access';
+import type { CreditPolicy } from '../../../application/credits/creditPolicy';
+import { accessOrRefusal, type TenantAccess } from './access';
 import { readChatBody } from './chatBody';
 
 export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
@@ -51,6 +52,41 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
     if (response.ok) response.headers.set('x-builderforce-funding', 'free-only');
     return response;
   });
+}
+
+function traceRequest(c: Context<HonoEnv>) {
+  const consumerRequestId = c.req.header('x-request-id') ?? c.req.header('x-correlation-id') ?? null;
+  const requestIp = getClientIp(c);
+  const reqOrigin = c.req.header('Origin') ?? null;
+  const reqUserAgent = getUserAgent(c);
+  return { consumerRequestId, requestIp, reqOrigin, reqUserAgent };
+}
+
+async function chatRouting(
+  c: Context<HonoEnv>, access: TenantAccess, bodyAny: Record<string, unknown>,
+  tenantCreds: Awaited<ReturnType<typeof resolveTenantLlmCredentials>>, byoVendors: ReadonlySet<string>,
+  creditPolicy: CreditPolicy, freeOnly: boolean,
+) {
+  // The free endpoint accepts no provider selection and must never consult tenant accounts.
+  if (freeOnly) return { proxyOptions: null, byoRotation: {}, unresolvedReasons: {} };
+  const routingMode = requestedRoutingMode(bodyAny.routingMode);
+  if (bodyAny.routingMode != null && routingMode == null) delete bodyAny.routingMode;
+  // Credit policy (Auto-only / no paid overflow), host egress, funding order, credentials —
+  // built ONE way for every completion surface (`proxyCompletionOptions`).
+  const proxyOptions = await proxyCompletionOptions(c, access, tenantCreds, byoVendors, {
+    source: 'presentation/routes/llm/chatCompletionsRoutes.ts',
+    creditPolicy,
+    ...(routingMode ? { routingMode } : {}),
+  });
+  // A host may split the pool around a locally dispatched account. Never forward routing metadata upstream.
+  const requestedVendors = cleanByoVendors(bodyAny.byoVendors);
+  delete bodyAny.byoVendors;
+  const byoRotation = await requestByoRotation(c, access, {
+    source: 'presentation/routes/llm/chatCompletionsRoutes.ts',
+    ...(routingMode ? { requested: routingMode } : {}),
+  });
+  if (routingMode === 'byo_pool' && requestedVendors.length) byoRotation.byoVendors = requestedVendors;
+  return { proxyOptions, byoRotation, unresolvedReasons: proxyOptions.byoDiagnostics.unresolvedReasons };
 }
 
 function completionHandler(freeOnly: boolean) {
@@ -134,28 +170,10 @@ function completionHandler(freeOnly: boolean) {
     }
 
     const traceId = newTraceId();
-    const consumerRequestId = c.req.header('x-request-id') ?? c.req.header('x-correlation-id') ?? null;
-    const requestIp = getClientIp(c);
-    const reqOrigin = c.req.header('Origin') ?? null;
-    const reqUserAgent = getUserAgent(c);
-
-    const routingMode = requestedRoutingMode(bodyAny.routingMode);
-    if (bodyAny.routingMode != null && routingMode == null) delete bodyAny.routingMode;
-    // Credit policy (Auto-only / no paid overflow), host egress, funding order, credentials —
-    // built ONE way for every completion surface (`proxyCompletionOptions`).
-    const proxyOptions = freeOnly ? null : await proxyCompletionOptions(c, access, tenantCreds, byoVendors, {
-      source: 'presentation/routes/llm/chatCompletionsRoutes.ts',
-      creditPolicy,
-      ...(routingMode ? { routingMode } : {}),
-    });
-    // A host may split the pool around a locally dispatched account. Never forward routing metadata upstream.
-    const requestedVendors = cleanByoVendors(bodyAny.byoVendors);
-    delete bodyAny.byoVendors;
-    const byoRotation: Awaited<ReturnType<typeof requestByoRotation>> = freeOnly ? {} : await requestByoRotation(c, access, {
-      source: 'presentation/routes/llm/chatCompletionsRoutes.ts',
-      ...(routingMode ? { requested: routingMode } : {}),
-    });
-    if (routingMode === 'byo_pool' && requestedVendors.length) byoRotation.byoVendors = requestedVendors;
+    const { consumerRequestId, requestIp, reqOrigin, reqUserAgent } = traceRequest(c);
+    const { proxyOptions, byoRotation, unresolvedReasons } = await chatRouting(
+      c, access, bodyAny, tenantCreds, byoVendors, creditPolicy, freeOnly,
+    );
     // What kind of call this is, for the usage row — validated so a client can never write
     // an arbitrary string into the ledger. The proxy reads the same field to order the seed.
     const bodyRole = isModelRole(bodyAny.role) ? bodyAny.role : null;
@@ -232,7 +250,7 @@ function completionHandler(freeOnly: boolean) {
     const upstreamHeaders = await buildCompletionHeaders(c, {
       access, result, traceId, llmProduct, byoVendors,
       // With the providers this call skipped for want of a trusted host, not only the unresolved ones.
-      tenantCreds: { ...tenantCreds, unresolvedReasons: proxyOptions?.byoDiagnostics.unresolvedReasons ?? {} },
+      tenantCreds: { ...tenantCreds, unresolvedReasons },
       body: body as { tools?: unknown }, caps: capResult,
     });
 

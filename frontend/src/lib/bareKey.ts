@@ -9,7 +9,8 @@ const READS_KEYS = '[role="listbox"],[role="combobox"],[role="menu"],[role="appl
 /** What owns the keyboard while it is there: a dialog over the page, and the World while a person walks or designs in it. */
 const HOLDS_KEYS = '[aria-modal="true"],.aw-stage[data-mode]:not([data-mode="look"])';
 
-const shown = (element: Element): boolean => element.checkVisibility?.() ?? true;
+/** A board kept behind another is hidden by `visibility` and keeps its box, so that is asked for by name. */
+const shown = (element: Element): boolean => element.checkVisibility?.({ visibilityProperty: true }) ?? true;
 
 /**
  * The unmodified key a shortcut of the shell's may take, in lower case; null when it is somebody else's: it is being typed, it was

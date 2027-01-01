@@ -35,13 +35,12 @@ export const BRAIN_DOCK_STORAGE_KEY = 'builderforce:create:brain-dock';
 export const BRAIN_DOCK_CHANGED_EVENT = 'builderforce:brain-dock-changed';
 
 export const DEFAULT_BRAIN_DOCK_PREFERENCES: BrainDockPreferences = {
-  // LEFT: the workspace reads Brain on the left, the stage on the right (the one shell both the
-  // canvas and Studio draw). A person's SAVED side always wins — only a stored choice with no
-  // side, or nothing stored, lands here.
-  side: 'left',
+  // RIGHT, and shut: it opens under the header's Brain button. A person's SAVED side and open state always
+  // win — only a stored choice without one, or nothing stored, lands here.
+  side: 'right',
   size: 'slim',
   width: null,
-  open: true,
+  open: false,
 };
 
 /** Preset widths, per size. A drag overrides these; the preset restores them. */
@@ -74,10 +73,10 @@ export function sanitizeBrainDockPreferences(value: unknown): BrainDockPreferenc
   // A stored `mode` ('inline', 'floating', 'docked') is a retired choice: it is dropped here and gone
   // with the next write, and the person's side, size, width and open state are kept.
   return {
-    side: record.side === 'right' ? 'right' : 'left',
+    side: record.side === 'left' ? 'left' : 'right',
     size: record.size === 'expanded' ? 'expanded' : 'slim',
     width: typeof record.width === 'number' && Number.isFinite(record.width) ? clampBrainDockWidth(record.width) : null,
-    open: record.open !== false,
+    open: record.open === true,
   };
 }
 

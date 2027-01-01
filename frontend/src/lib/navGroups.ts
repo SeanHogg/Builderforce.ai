@@ -555,75 +555,6 @@ export const NAV_GROUPS: NavGroup[] = [
  * A projection depends on its source. Never the reverse.
  */
 
-/**
- * The mobile bottom bar — five high-traffic destinations per audience.
- *
- * A curated SUBSET, and it lives in the registry for the same reason everything
- * else does: it was a fifth list of hrefs and labels, and the ratchet found it.
- * `icon` is an id rather than a node so this file stays free of JSX; the one
- * non-emoji id (`mascot`) is resolved by the component that renders it.
- */
-export interface BottomNavItem {
-  href: string;
-  /** i18n key under `nav`. */
-  labelKey: string;
-  icon: string;
-  exactMatch?: boolean;
-  /** Priority CTA treatment (e.g. Sign In when logged out). */
-  accent?: boolean;
-}
-
-export const MASCOT_ICON = 'mascot';
-
-export function bottomNavFor(
-  isAuthenticated: boolean,
-  isSuperadmin: boolean,
-  isFreelancer = false,
-  isSales = false,
-): BottomNavItem[] {
-  if (!isAuthenticated) {
-    return [
-      { href: '/', labelKey: 'tab.home', icon: '🏠', exactMatch: true },
-      { href: '/features', labelKey: 'bottom.product', icon: '✨' },
-      { href: '/marketplace', labelKey: 'group.marketplace', icon: MASCOT_ICON },
-      { href: '/pricing', labelKey: 'bottom.pricing', icon: '💳' },
-      { href: '/login', labelKey: 'bottom.signIn', icon: '🔑', accent: true },
-    ];
-  }
-  // Shared final slot: superadmins manage the platform (Admin), everyone else
-  // manages their own account (Settings). One definition, used by every bar.
-  const accountSlot: BottomNavItem = isSuperadmin
-    ? { href: '/admin', labelKey: 'group.admin', icon: '⚙' }
-    : { href: '/settings', labelKey: 'group.settings', icon: '⚙', exactMatch: true };
-
-  if (isFreelancer) {
-    return [
-      { href: '/freelancer/dashboard', labelKey: 'tab.home', icon: '🏠' },
-      { href: '/freelancer/profile', labelKey: 'group.myProfile', icon: '👤' },
-      { href: '/marketplace', labelKey: 'group.marketplace', icon: MASCOT_ICON },
-      { href: '/freelancer/timecard', labelKey: 'group.timecard', icon: '⏱' },
-      accountSlot,
-    ];
-  }
-  if (isSales) {
-    return [
-      { href: '/sales', labelKey: 'group.sales', icon: '📈' },
-      { href: '/media', labelKey: 'group.library', icon: '🗂' },
-      accountSlot,
-    ];
-  }
-  // Builder: the canvas leads, because the canvas is the front door — the bar's
-  // first slot used to be `/dashboard`, which is the destination §6.8 exists to
-  // stop landing people on.
-  return [
-    { href: CANVAS_ROUTE, labelKey: 'rail.world', icon: 'globe' },
-    { href: '/projects', labelKey: 'group.projects', icon: '📁' },
-    { href: '/workforce', labelKey: 'place.team', icon: MASCOT_ICON },
-    { href: '/insights', labelKey: 'group.insights', icon: '📈' },
-    accountSlot,
-  ];
-}
-
 /** The registry's rows for one stage, in declaration order. */
 export function groupsForStage(groups: readonly NavGroup[], stage: Stage): NavGroup[] {
   return groups.filter((group) => group.stage === stage);
@@ -689,6 +620,9 @@ export const FREELANCER_ALLOWED_EXACT = ['/settings', '/security'];
 
 /** Focused navigation for referral and sales-associate accounts. */
 export const SALES_NAV_GROUPS: NavGroup[] = [
+  // Their own sessions (the guard below lets them into the canvas) and the media kit they sell with.
+  ...NAV_GROUPS.filter((group) => group.id === 'create'),
+  { id: 'media', labelKey: 'group.library', icon: 'folder', href: '/media', match: ['/media'], seat: 'CMO', stage: 'idea' },
   // REACH, not RUN — selling is growing the business, not running day-to-day
   // operations, and RUN is where the operational rows live. Same row, same stage
   // as the one every other account now gets in `NAV_GROUPS`.

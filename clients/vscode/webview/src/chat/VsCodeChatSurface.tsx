@@ -57,7 +57,7 @@ import {
   serverChatIdOf,
   type ChatRosterAgent,
 } from '@seanhogg/builderforce-brain-embedded';
-import { AiSurface, ComposerCommandReply, PendingQuestionBanner, SurfaceFooter, ToolConfirmBar, useUserPromptHistory } from '@seanhogg/builderforce-brain-ui';
+import { AgentAreasProvider, AiSurface, ComposerCommandReply, PendingQuestionBanner, SurfaceFooter, ToolConfirmBar, useUserPromptHistory } from '@seanhogg/builderforce-brain-ui';
 import { usePendingQuestion } from './usePendingQuestion';
 import { usePrefetchChips } from './usePrefetchChips';
 import { authedFetch } from '../bridge/authedFetch';
@@ -227,7 +227,7 @@ export function VsCodeChatSurface({ init }: { init: InitData }) {
     historyOpen, toggleHistory, historyId: HISTORY_ID, openChat, canCopy, copyTranscript, t,
   });
 
-  return (
+  const surface = (
     <AiSurface
       className="bf-app"
       label={t('app.conversation', 'Conversation')}
@@ -391,4 +391,5 @@ export function VsCodeChatSurface({ init }: { init: InitData }) {
       )}
     />
   );
+  return <AgentAreasProvider areas={audience.areas}>{surface}</AgentAreasProvider>;
 }

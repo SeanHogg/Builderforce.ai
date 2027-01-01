@@ -32,7 +32,7 @@ export function SessionDetails() {
     <SessionName key={sessionId} sessionId={sessionId} title={title} />
     {phaseValue && <section>
       <h3>{t('sessionStage')}</h3>
-      <div className={phaseStyles.phaseSheet} data-variant="sheet"><PhaseStepper variant="sheet" phase={phaseValue.phase} onPhaseChange={phaseValue.setPhase} /></div>
+      <div className={phaseStyles.phaseSheet}><PhaseStepper phase={phaseValue.phase} onPhaseChange={phaseValue.setPhase} /></div>
       <CanvasPhasePath />
     </section>}
   </div>;

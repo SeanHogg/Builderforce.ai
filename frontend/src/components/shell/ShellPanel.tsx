@@ -20,6 +20,7 @@
  * Closing the panel is closing the PAGE — the board is what you go back to.
  */
 
+import { useRefusal } from '@/lib/accountRoutes';
 import { CANVAS_ROUTE, canvasSessionPath } from '@/lib/canvas/canvasHost';
 import { useCallback } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
@@ -146,11 +147,12 @@ export function ShellPanel({ children }: { children: React.ReactNode }) {
    * `/create` it read as nothing at all: the push resolved to the route already
    * on screen, so the ✕ and the scrim and Escape were all inert and the only way
    * out of your own canvas list was the browser's Back button. The stage knows
-   * which board it is holding; that is the thing to go back to.
+   * which board it is holding; that is the thing to go back to. An account that may not open the canvas goes to its own home.
    */
+  const home = useRefusal()(CANVAS_ROUTE);
   const close = useCallback(
-    () => router.push(boardSessionId ? canvasSessionPath(boardSessionId) : CANVAS_ROUTE),
-    [boardSessionId, router],
+    () => router.push(home ?? (boardSessionId ? canvasSessionPath(boardSessionId) : CANVAS_ROUTE)),
+    [boardSessionId, home, router],
   );
 
   // A reference page has no nav group — it is an explainer, not a destination —

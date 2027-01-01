@@ -1,11 +1,12 @@
 /**
  * Districts not on the map (the design's far districts, M:2751-2755): a dashed 16.4 plot per top-level folder no district
- * on show covers, past the city's east edge, captioned with its name and how many files it holds. One dashed draw.
+ * on show covers, west of the towns (`FAR_COLUMN`), captioned with its name and how many files it holds. One dashed draw.
  */
 
 import { Html } from '@react-three/drei';
 import type { ThemeColors } from '../../../scene/themeColors';
-import { FAR_SIZE, type FarDistrict } from './constructionModel';
+import { FAR_SIZE } from './constructionGround';
+import type { FarDistrict } from './constructionModel';
 import { rectSegments } from './dashed';
 import { SegmentLines } from './SegmentLines';
 

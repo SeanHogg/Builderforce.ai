@@ -69,8 +69,8 @@ describe('the towns of the menu', () => {
   });
 
   it('locks a row a guest cannot open instead of hiding it', () => {
-    Object.assign(state, { pathname: '/marketplace', signedIn: false });
-    render(<NavAreas collapsed={false} drawer />);
+    Object.assign(state, { pathname: '/create', signedIn: false });
+    render(<NavAreas collapsed={false} />);
     const drawn = LISTED.flatMap((stage) => {
       fireEvent.click(town(stage));
       return rows(stage).map((row) => {
@@ -85,11 +85,10 @@ describe('the towns of the menu', () => {
     expect(drawn.some(([, open]) => !open)).toBe(true);
   });
 
-  it('closes the phone drawer when a place is followed, and not when a town lists its places there', () => {
+  it('closes the open menu when a place is followed, and not when a town is chosen', () => {
+    state.pathname = '/insights';
     const onNavigate = vi.fn();
-    render(<NavAreas collapsed={false} drawer onNavigate={onNavigate} />);
-    fireEvent.click(town('measure'));
-    expect(onNavigate).not.toHaveBeenCalled();
+    render(<NavAreas collapsed={false} onNavigate={onNavigate} />);
     const row = screen.getByRole('link', { name: 'nav.group.insights' });
     row.addEventListener('click', (event) => event.preventDefault());
     fireEvent.click(row);

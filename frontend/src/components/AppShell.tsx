@@ -1,6 +1,7 @@
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { BoardHeaderSlot } from './shell/BoardHeaderSlot';
+import { BoardHeaderAttention, BoardHeaderSlot } from './shell/BoardHeaderSlot';
+import MascotIcon from './MascotIcon';
 import { usePathname } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { optionalSurface, requiredSurface } from './recoverableSurface';
@@ -16,7 +17,6 @@ import QaTelemetry from './QaTelemetry';
 import { useAuth } from '@/lib/AuthContext';
 import { useEmulation } from '@/lib/EmulationContext';
 import { useSidebarCollapse } from '@/lib/useSidebarCollapse';
-import { useMobileNav } from '@/lib/useMobileNav';
 import { NavCountsProvider } from '@/lib/navCounts';
 import { ShellIndex } from './shell/ShellIndex';
 import { ShellPanel } from './shell/ShellPanel';
@@ -25,11 +25,13 @@ import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
 // tells the panel what to call it; the provider is the wire between them and has
 // to sit above BOTH the panel and the page it frames.
 import { ReferenceChromeProvider } from '@/lib/referenceChrome';
-import { isStageRoute, isWorldRoute, panelOpen } from '@/lib/workbenchPolicy';
+import { hasWorldHeader, isStageRoute, isWorldRoute, panelOpen } from '@/lib/workbenchPolicy';
 import { lensChromeForRoute, lensForRoute } from '@/lib/canvasLens';
 
 function CanvasLoading() {
   const t = useTranslations('creationCanvas');
+  // Over the whole World the board waits hidden: it neither says it is loading nor takes half the World's width.
+  if (isWorldRoute(usePathname() ?? '')) return null;
   return <div role="status" style={{ flex: 1, display: 'grid', placeItems: 'center' }}>{t('loading')}</div>;
 }
 
@@ -79,12 +81,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const { emulation } = useEmulation();
   const { isAuthenticated } = useAuth();
 
-  // Project pages force icon-only mode; otherwise use the stored choice.
-  // The collapsed rail keeps the canvas spacious, which §3.2 calls the default
-  // posture for real work; expanding it reveals the session list and search.
+  // Project pages force icon-only mode. Everywhere the collapsed rail keeps the canvas
+  // spacious, which §3.2 calls the default posture for real work; the open menu lies over it.
   const routeCollapsed = isProjectIdPage(pathname);
-  const { collapsed: navCollapsed, toggle: toggleNav } = useSidebarCollapse(routeCollapsed);
-  const { open: navOpen, openNav, closeNav } = useMobileNav();
+  const { collapsed: navCollapsed, toggle: toggleNav, collapse: collapseNav } = useSidebarCollapse(routeCollapsed);
 
   // The board, if one is open. It is mounted HERE rather than by the route, so
   // opening a page no longer throws it away — see CanvasStage.
@@ -93,11 +93,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const onStage = isStageRoute(pathname ?? '');
   // The lens this route presents its board through decides whether the operator rail is
   // drawn at all — read off the registry, never a path comparison here.
-  // Read once: the rail (and the top bar's button that opens it), the phone's bottom nav
+  // Read once: the rail , the phone's bottom nav
   // and the team footer each follow their own flag.
   const lensChrome = lensChromeForRoute(pathname ?? '');
+  // The page brings the World's header: the route says so, so the first frame is already laid out for it.
+  const mergeHeader = hasWorldHeader(pathname ?? '');
   const [headerSlot, setHeaderSlot] = useState<HTMLDivElement | null>(null);
-  const mergeHeader = isAuthenticated && lensChrome?.topChrome && lensChrome.shellSidebar;
+  const [headerAttention, setHeaderAttention] = useState(false);
   const lensHidesSidebar = lensChrome != null && !lensChrome.shellSidebar;
   // A workbench destination is a PANEL, whether or not a board happens to be on
   // the stage yet. Gating this on `stageActive` is what made the same route
@@ -144,46 +146,30 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <QaTelemetry />
       <div
         className={`shell ${navCollapsed ? 'nav-collapsed' : ''}${emulation ? ' emulation-active' : ''}`}
-        // A STAGE ROUTE ON A PHONE IS AN APP SCREEN, and this attribute is how it says so.
-        //
-        // `/create/<id>` at phone width used to get the MARKETING HEADER over the board:
-        // a brand lockup, a theme toggle, Sign in and a green "Keep your work" — 56px of
-        // the top of a 640px screen belonging to the website rather than to the canvas,
-        // above a persistent bottom nav, with the canvas's own chrome floating over
-        // whatever was left. The canvas draws its own 52px header now
-        // (`CanvasTopChrome`), every pixel of it about THIS session, so the shell's
-        // header stands down rather than being drawn twice.
-        //
-        // Declared here and applied in `globals.css` under the SAME `max-width: 767px` the
-        // bottom nav uses, so the header only goes on the widths the canvas has replaced
-        // it at. Desktop is untouched. The sidebar drawer is not needed either: on a phone
-        // stage route the bottom nav IS the navigation, and it stays.
-        {...(onStage ? { 'data-phone-chrome': 'stage' } : {})}
+        // ON A PHONE A STAGE OR THE WORLD IS AN APP SCREEN: the page's own header is the only one, and the
+        // shell draws none, not even the brand cell. Applied in `globals.css` under the SAME
+        // `max-width: 767px` the bottom nav uses, which is the navigation there.
+        {...(onStage || mergeHeader ? { 'data-phone-chrome': 'stage' } : {})}
         // A LENS THAT DRAWS NO RAIL. `globals.css` collapses the nav column and hides the
         // sidebar under this attribute, keeping the header row; the sidebar stays MOUNTED
         // so switching back to the canvas lens does not rebuild it.
         {...(lensHidesSidebar ? { 'data-shell-chrome': 'lens' } : {})}
-        data-board-header={mergeHeader && headerSlot ? 'merged' : undefined}
+        data-board-header={mergeHeader ? 'merged' : undefined}
         style={{ position: 'relative' }}
       >
-        {/* One header per visitor, not one per shell.
-            The operator shell is the SAME surface signed in or out (PRD 21 §0),
-            and a guest reaches it from the marketing site — so arriving on a
-            canvas used to replace the header they had just been navigating with
-            a stub carrying a logo and a Marketplace link. Every way back into
-            the product (Product, Learn, Features, Pricing) vanished at the exact
-            moment somebody was deciding whether to sign up.
-            So the header follows the VISITOR: `MarketingHeader` while signed
-            out, `TopBar` once there is a session to switch scope, canvas and
-            workspace in. Both render in the same grid area — see `.shell > .mh`.
-            The marketing header owns its own mobile drawer, so the Sidebar's is
-            handed over with it rather than left racing a second one open. */}
-        {isAuthenticated ? <TopBar boardSlot={mergeHeader ? headerSlot : null} onMenuClick={lensHidesSidebar ? undefined : openNav} /> : <MarketingHeader />}
+        {/* ONE header per page. Where the page brings the World's (the whole World, a board), it is that one for
+            everybody, and the shell adds only the brand cell over the rail. Sign in, "Keep your work" and the
+            cart are then in the rail's account menu (`GuestAccountMenu`).
+            On every other page the header follows the visitor: a guest keeps the site's, whose Product, Learn
+            and Pricing they came by (with its own mobile drawer), and a signed-in
+            person gets `TopBar`. Both render in the same grid area (`.shell > .mh`). */}
+        {mergeHeader || isAuthenticated
+          ? <TopBar boardSlot={mergeHeader ? headerSlot : undefined} onBoardNews={mergeHeader ? setHeaderAttention : undefined} />
+          : <MarketingHeader />}
         <Sidebar
           collapsed={navCollapsed}
           onToggleCollapsed={toggleNav}
-          mobileOpen={isAuthenticated && navOpen}
-          onMobileClose={closeNav}
+          onCollapse={collapseNav}
         />
         <NavCountsProvider>
           <main
@@ -191,6 +177,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             className={`content${split ? ' app-full-height' : ''}`}
             style={{ width: '100%', paddingLeft: 0 }}
           >
+            {/* Until the World has loaded, its header's ground, line and logo stand where it will be, and it then covers them. */}
+            {mergeHeader && <div className="world-header-ground" data-testid="world-header-ground" aria-hidden="true"><MascotIcon size={22} className="bf-mark-glow" /></div>}
+            {/* The header that takes the shell's controls is the board's or the whole World's page. */}
+            <BoardHeaderSlot.Provider value={mergeHeader ? setHeaderSlot : null}>
+            <BoardHeaderAttention.Provider value={headerAttention}>
             {split ? (
               // Stage + panel. The board keeps its place in the tree in BOTH
               // states, which is the entire mechanism: React only preserves a
@@ -201,9 +192,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               // bridge has a board, would remount the panel and every page
               // inside it.
               <div className="stage-split" data-panel={panelHosted ? 'open' : 'closed'}>
-                <BoardHeaderSlot.Provider value={mergeHeader ? setHeaderSlot : null}>
-                  <CanvasStage />
-                </BoardHeaderSlot.Provider>
+                <CanvasStage />
                 {panelHosted ? (
                   <ShellPanel>
                     {page}
@@ -225,11 +214,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 {page}
               </>
             )}
+            </BoardHeaderAttention.Provider>
+            </BoardHeaderSlot.Provider>
           </main>
         </NavCountsProvider>
       </div>
-      {/* The team, always on the footer — §3.3. It decides its own visibility. */}
-      {(lensChrome?.shellTeamBar ?? true) && <TeamBar />}
+      {/* The team, always on the footer — §3.3. It decides its own visibility. Over the whole World no board is
+          on show for its chips to join, and the team is behind the header's People. */}
+      {(lensChrome?.shellTeamBar ?? !wholeWorld) && <TeamBar />}
       {/* Usage meters and version + Terms/Privacy live in the sidebar
           (`Sidebar`'s own footer row) rather than floating over the board
           here — see its own doc. */}

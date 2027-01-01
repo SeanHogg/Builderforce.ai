@@ -57,6 +57,10 @@ export function townStands(places: readonly AgentWorldRow[]): TownStand[] {
     });
 }
 
+/** The row of the town whose ground holds a point; null on open land. */
+export const townAt = (towns: readonly TownStand[], point: { x: number; z: number }): string | null =>
+    towns.find(({ x, z, width, depth }) => Math.abs(point.x - x) <= width / 2 && Math.abs(point.z - z) <= depth / 2)?.row.id ?? null;
+
 /** The middle of a town's sign on the ground. */
 export const townSignAt = ({ x, z, depth, scale }: TownStand): { x: number; z: number } => ({ x, z: z + depth / 2 - 0.35 * scale });
 

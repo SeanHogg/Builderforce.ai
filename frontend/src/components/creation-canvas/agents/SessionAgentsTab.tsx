@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { takesNoAssignments } from '@/lib/canvas/awaitingServer';
-import { useTeamRoster } from '@/lib/team/useTeamRoster';
-import { figureIdOf, sessionAgentOptions } from '@/lib/sessionAgents/sessionAgentRoster';
-import { useSessionAgents } from '@/lib/sessionAgents/sessionAssignments';
+import { figureIdOf } from '@/lib/sessionAgents/sessionAgentRoster';
 import type { SessionAppRuntime } from '@/lib/sessionAgents/sessionRuntime';
+import { getModality, hasLivePreview } from '@/lib/modality';
+import { cardAddress, sendWorkspaceCommand } from '@/lib/workspace/workspaceCommands';
 import { serverSessionOf, type CanvasBoardBridge } from '../canvasBoardBridge';
 import { useCanvasLensScope } from '../canvasRuntimeContext';
 import { creationObjectName } from '../creationObjectRegistry';
 import { useAwaitingServerText } from '../hooks/useAwaitingServer';
+import { DraftSessionSave } from './DraftSessionSave';
 import { SessionAgentPanel } from './SessionAgentPanel';
 import { SessionAgentPicker } from './SessionAgentPicker';
+import { useSessionRoster } from './useSessionRoster';
 import styles from './sessionAgents.module.css';
 
 interface SessionAgentsTabProps {
@@ -33,6 +35,7 @@ export function SessionAgentsTab({ board, focus, canRun, workforce }: SessionAge
       {sessionId !== null
         ? <SessionAgents board={board} sessionId={sessionId} focus={focus} canRun={canRun} />
         : <p className={styles.hint}>{draft ? t('draftSession') : awaitingText}</p>}
+      {draft && canRun && board.edits !== null && <DraftSessionSave />}
       {workforce && board.agentNodes.length > 0 && (
         // Where no agent can be assigned the app's own agents are the only ones that work; asked for with no agent named, they are what was asked for.
         <AppTeam opened={draft || takesNoAssignments(board.awaitingServer) || (focus !== undefined && focus.agentId === undefined)} request={focus?.nonce}>{workforce}</AppTeam>
@@ -58,14 +61,23 @@ function AppTeam({ opened, request, children }: { opened: boolean; request: numb
 
 function SessionAgents({ board, sessionId, focus, canRun }: Omit<SessionAgentsTabProps, 'workforce'> & { sessionId: string }) {
   const t = useTranslations('sessionAgents');
-  const { agentNodes } = board;
-  const { agents, failed } = useSessionAgents(sessionId);
-  const { members } = useTeamRoster();
+  const { assigned: agents, failed, options } = useSessionRoster(board);
+  const canEdit = board.edits !== null;
+  const mayRun = canRun && canEdit;
   const { sessionApp, showApp } = useCanvasLensScope();
   const projectKey = sessionApp.app ? String(sessionApp.app.store.id) : null;
   const siteId = sessionApp.app?.nodeId ?? null;
-  const app = useMemo<SessionAppRuntime>(() => ({ projectKey, siteId, open: showApp }), [projectKey, siteId, showApp]);
-  const options = useMemo(() => sessionAgentOptions(members, agentNodes.map((node) => node.data.manifestAgent), agents ?? []), [members, agentNodes, agents]);
+  const title = sessionApp.app?.title;
+  const noPreview = sessionApp.app !== null && !hasLivePreview(getModality(sessionApp.app.modality));
+  const app = useMemo<SessionAppRuntime>(() => ({
+    projectKey, siteId, noPreview, ...(title && { title }),
+    open: (nothingToRun) => {
+      showApp();
+      // An app opened for the first time starts itself. One already open that was stopped, or failed, starts only when told; one not
+      // on screen yet is told as soon as it is.
+      if (siteId !== null) sendWorkspaceCommand(cardAddress(siteId), { type: 'run', ...(nothingToRun && { nothingToRun }) }, { whenReady: true });
+    },
+  }), [projectKey, siteId, noPreview, title, showApp]);
   const objects = useMemo(() => board.objects.map((object) => ({ id: object.id, name: creationObjectName(object.data) })), [board.objects]);
 
   const [selected, setSelected] = useState<string | null>(focus?.agentId ?? null);
@@ -78,11 +90,12 @@ function SessionAgents({ board, sessionId, focus, canRun }: Omit<SessionAgentsTa
   if (!agents) return <p role={failed ? 'alert' : 'status'} className={styles.hint}>{t(failed ? 'loadFailed' : 'loading')}</p>;
   // Asked for by its figure, which names a manifest agent by its bare id.
   const option = selected === null ? undefined : options.find(({ ref }) => figureIdOf(ref) === figureIdOf(selected));
-  if (!option) return <SessionAgentPicker sessionId={sessionId} options={options} assigned={agents} onPick={setSelected} />;
+  if (!option) return <SessionAgentPicker sessionId={sessionId} options={options} assigned={agents} canCreate={canEdit} onPick={setSelected} />;
   return (
     <SessionAgentPanel
       key={option.ref} sessionId={sessionId} option={option} assigned={agents.find((agent) => agent.agentRef === option.ref)}
-      objects={objects} app={app} canEdit={canRun && board.edits !== null} onBack={() => setSelected(null)}
+      objects={objects} app={app} canEdit={canEdit} canRun={mayRun} onBack={() => setSelected(null)}
+      onShow={() => board.openWorldAgent?.(option.ref, { onlyFrom: 'app' })} onAnswer={() => board.openWorldAgent?.(option.ref, { tab: 'needsYou' })}
     />
   );
 }

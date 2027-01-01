@@ -1,11 +1,8 @@
 import { useState, useCallback, useEffect } from 'react';
 import { bareKey, isEditableTarget } from './bareKey';
 import { MENU_BARE_KEYS, MENU_CHORD_KEY } from './shellKeys';
-import { readLocal, writeLocal } from './storage';
 
 export { isEditableTarget };
-
-const SIDEBAR_COLLAPSED_KEY = 'builderforce-sidebar-collapsed';
 
 /** Ctrl/Cmd+B, or `M` or `[` alone; not typed into a field (Ctrl+B there is the editor's bold), no other modifier. */
 export function isSidebarHotkey(event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey' | 'target'>): boolean {
@@ -16,31 +13,18 @@ export function isSidebarHotkey(event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | '
 }
 
 /**
- * Shared sidebar collapse state for the app + public shells. The user's manual
- * preference persists to localStorage; pass `routeCollapsed` for routes that
- * force icon-only mode (IDE/project pages). Manual choice is never overwritten
- * except when a route forces collapse. Ctrl/Cmd+B, `M` or `[` toggles it from
- * anywhere that is not a text field.
+ * Whether the menu stands as its narrow rail, for the app + public shells. It always starts there, on the server and on every
+ * load: opened, it lies over the work for one choice, so nothing remembers it (`useOpenMenu` closes it). Pass `routeCollapsed`
+ * for routes that force icon-only mode (IDE/project pages). Ctrl/Cmd+B, `M` or `[` toggles it from anywhere that is not a text
+ * field.
  */
-export function useSidebarCollapse(routeCollapsed = false): { collapsed: boolean; toggle: () => void } {
-  // The narrow rail is the default; only a person who opened the menu keeps it open. `readLocal` is null
-  // on the server and in Safari private mode alike, and both of those draw the default.
-  const [userCollapsed, setUserCollapsed] = useState<boolean>(() => readLocal(SIDEBAR_COLLAPSED_KEY) !== '0');
+export function useSidebarCollapse(routeCollapsed = false): { collapsed: boolean; toggle: () => void; collapse: () => void } {
+  const [open, setOpen] = useState(false);
+  // A route that forces the rail closes the menu: leaving that route does not bring it back.
+  if (routeCollapsed && open) setOpen(false);
 
-  const collapsed = routeCollapsed || userCollapsed;
-
-  // Persist when a route forces collapse (external system → useEffect; no setState).
-  useEffect(() => {
-    if (routeCollapsed) writeLocal(SIDEBAR_COLLAPSED_KEY, '1');
-  }, [routeCollapsed]);
-
-  const toggle = useCallback(() => {
-    setUserCollapsed((prev) => {
-      const next = !prev;
-      writeLocal(SIDEBAR_COLLAPSED_KEY, next ? '1' : '0');
-      return next;
-    });
-  }, []);
+  const toggle = useCallback(() => setOpen((was) => !was), []);
+  const collapse = useCallback(() => setOpen(false), []);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -55,5 +39,5 @@ export function useSidebarCollapse(routeCollapsed = false): { collapsed: boolean
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [toggle]);
 
-  return { collapsed, toggle };
+  return { collapsed: routeCollapsed || !open, toggle, collapse };
 }

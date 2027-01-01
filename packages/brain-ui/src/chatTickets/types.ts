@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { AgentArea } from '@builderforce/agent-world/identity';
 
 /**
  * Shared types for the ChatTicketsPanel — the chat↔ticket surface rendered
@@ -113,6 +114,8 @@ export interface ChatAgentVM {
   name?: string;
   /** `ide_agents.builtin_kind` — 'manager' | 'validator' | … ; null for a user agent. */
   builtinKind?: string | null;
+  /** The area the workspace gave it, which decides its colour. */
+  area?: AgentArea | null;
 }
 
 /**
@@ -180,6 +183,8 @@ export interface AgentOptionVM {
   name: string;
   meta: string;
   kind: string;
+  /** The area the workspace gave it. */
+  area?: AgentArea | null;
 }
 
 /** A pickable ticket for the link form. */

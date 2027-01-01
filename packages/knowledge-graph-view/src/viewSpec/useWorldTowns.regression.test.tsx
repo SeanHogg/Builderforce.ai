@@ -1,20 +1,20 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AGENT_WORLD_COPY_EN as copy } from './agentWorldCopy';
 import type { AgentWorldRow } from './agentWorldTypes';
 import { useWorldTowns } from './useWorldTowns';
-import { WorldCrumbs } from './WorldCrumbs';
+import type { WorldSpot } from './useWorldVisit';
 import { townGround, townRows, type WorldTown } from './worldTowns';
 
-const open = vi.fn();
+const open = vi.fn(), onVisit = vi.fn();
 const towns: readonly WorldTown[] = [
     { id: 'make', name: 'Make', hue: 'areaMake', needs: 2, places: [{ id: 'team', name: 'Team', icon: 'person', open }, { id: 'quality', name: 'Quality', icon: 'check', needs: 2, open }] },
     { id: 'idea', name: 'Idea', hue: 'areaIdea', places: [{ id: 'sessions', name: 'Sessions', icon: 'board', open }] },
 ];
 const host: readonly AgentWorldRow[] = [{ id: 'app', title: 'App', landmark: 'app' }];
-const view = (given?: readonly WorldTown[]) => renderHook(() => useWorldTowns(given, host, 'World'));
-afterEach(() => { cleanup(); open.mockClear(); });
+const view = (given?: readonly WorldTown[], at: WorldSpot | null = null) => renderHook(({ spot }: { spot: WorldSpot | null }) =>
+    useWorldTowns({ towns: given, places: host, worldName: 'World', spot, onVisit }), { initialProps: { spot: at } });
+afterEach(() => { open.mockClear(); onVisit.mockClear(); });
 
 describe('the towns of the World', () => {
     it('regression: they come only from the `towns` capability', () => {
@@ -23,29 +23,38 @@ describe('the towns of the World', () => {
         expect(rows.map(({ title }) => title)).toEqual(['Idea', 'Sessions', 'Make', 'Team', 'Quality']);
     });
 
-    it('regression: the breadcrumb is World › Town › Place, and climbs', () => {
-        const { result } = view(towns);
-        expect(result.current.trail).toEqual([]);
-        act(() => result.current.arrived('make'));
-        expect(result.current.trail.map(({ name }) => name)).toEqual(['World', 'Make']);
-        act(() => result.current.arrived('quality'));
-        render(<WorldCrumbs copy={copy} crumbs={result.current.trail} onCrumb={result.current.climb} named />);
-        expect(screen.getByTestId('agent-world-crumbs').textContent).toBe('World›Make›Quality');
-        act(() => screen.getByRole('button', { name: 'Make' }).click());
-        expect(result.current.asked?.town).toBe('make');
-        act(() => screen.getByRole('button', { name: 'World' }).click());
-        expect(result.current.asked?.town).toBeNull();
+    it('regression: the breadcrumb is World › Town › Place of the host\'s record, and climbs by asking the host', () => {
+        const { result, rerender } = view(towns);
+        const names = () => result.current.trail.map(({ name }) => name);
+        expect(names()).toEqual([]);
+        rerender({ spot: { town: 'make' } });
+        expect(names()).toEqual(['World', 'Make']);
+        rerender({ spot: { town: 'quality', within: 'make' } });
+        expect(names()).toEqual(['World', 'Make', 'Quality']);
+        act(() => result.current.climb(1));
+        act(() => result.current.climb(0));
+        expect(onVisit.mock.calls).toEqual([['make'], [null]]);
+        rerender({ spot: null });
+        expect(names()).toEqual([]);
     });
 
-    it('regression: a town is flown to and opens nothing; a building is flown to and opened', () => {
+    it('regression: a place this account lacks is its town', () => {
+        const { result } = view(towns, { town: 'integrations', within: 'make' });
+        expect(result.current.trail.map(({ name }) => name)).toEqual(['World', 'Make']);
+        expect(result.current.townOf({ town: 'integrations', within: 'make' })).toBe('make');
+        expect(result.current.townOf({ town: 'nowhere' })).toBeNull();
+    });
+
+    it('regression: a town is asked for and opens nothing; a building is asked for and opened', () => {
         const { result } = view(towns);
         act(() => { expect(result.current.go('town:make')).toBe(true); });
-        expect(result.current.asked?.town).toBe('make');
+        expect(onVisit).toHaveBeenLastCalledWith('make');
         expect(open).not.toHaveBeenCalled();
         act(() => { expect(result.current.go('town-place:team')).toBe(true); });
-        expect(result.current.asked?.town).toBe('team');
+        expect(onVisit).toHaveBeenLastCalledWith('team');
         expect(open).toHaveBeenCalledTimes(1);
         act(() => { expect(result.current.go('app')).toBe(false); });
+        expect(onVisit).toHaveBeenCalledTimes(2);
     });
 
     it('a place has its own ground, closer than its town\'s', () => {

@@ -11,9 +11,9 @@ import type { InteriorSource } from './interior/interiorSource';
 import type { WorldNotice } from './worldNotices';
 import type { WorldSessions } from './sessions/worldSessions';
 import type { WorldSession } from './useSessionDetails';
-import type { WorldBrain } from './WorldHeader';
+import type { WorldBrain } from './HeaderBrain';
 import type { WorldFullScreen } from './WorldNavRail';
-import type { WorldVisit } from './useWorldVisit';
+import type { WorldSpot, WorldVisit } from './useWorldVisit';
 import type { TownFacts, WorldTown } from './worldTowns';
 
 export const AGENT_WORLD_TABS = ['needsYou', 'sessions', 'chats', 'agents', 'selected', 'editor', 'reviews', 'changes'] as const;
@@ -188,7 +188,8 @@ export interface AgentWorldSurfaceProps {
     interactive?: boolean;
     /** A host panel is open over the whole World: the first-visit coach waits until it is gone. Absent ⇒ nothing covers it. */
     covered?: boolean;
-    focusTab?: { tab: AgentWorldTab; nonce: number };
+    /** `quiet`: nobody asked for it (a run's changes), so it does not come in front of what is open in the panel. */
+    focusTab?: { tab: AgentWorldTab; nonce: number; quiet?: boolean };
     asks?: readonly AgentWorldRow[];
     chats?: readonly (AgentWorldRow & { watching?: boolean })[];
     agents?: readonly AgentWorldRow[];
@@ -222,6 +223,12 @@ export interface AgentWorldSurfaceProps {
     /** The host's menu asks to visit a town, or the whole World: the camera flies there once per ask, and `onVisited` says so. */
     visit?: WorldVisit;
     onVisited?: (nonce: number) => void;
+    /** The town or place the person is at, by the host's ONE record of it: the breadcrumb says it. Absent or null ⇒ over the whole World. */
+    spot?: WorldSpot | null;
+    /** A sign, a building or the breadcrumb asks for a visit (null ⇒ the whole World): the host records it and answers with `visit`. */
+    onVisit?: (target: string | null) => void;
+    /** The camera came to rest off the town's ground, or a session was entered: the person is at `spot` no longer. */
+    onLeftTown?: () => void;
     /** Projects the person owns; the header's project menu lists them. */
     projects?: readonly { id: string; title: string; current?: boolean }[];
     workspacePicker?: { label: string; projectLabel: string; open(): void };
@@ -258,7 +265,9 @@ export interface AgentWorldSurfaceProps {
     header?: WorldHeaderHost;
     /** What the World has to tell, over its stage (`worldHostContract.tsx`). */
     notices?: readonly WorldNotice[];
-    /** The session's own parts of the shell's header: saved, people, sharing. */
+    /** The product's mark, in the shell's own header: pressed, it shows the whole World. */
+    logo?: ReactNode;
+    /** The session's own parts of the shell's header: saved and people (Share is the session's, `WorldSession.share`). */
     controls?: ReactNode;
     /** The session this World is of: its name in the location, its details in the left panel, its tools at the bottom centre. */
     session?: WorldSession;
@@ -278,7 +287,13 @@ export interface AgentWorldSurfaceProps {
 export type LibraryAction = 'open' | 'new' | 'share';
 
 /** See `AgentWorldSurfaceProps.header`. */
-export type WorldHeaderHost = 'shell' | { tools: HTMLElement | null };
+export type WorldHeaderHost = 'shell' | {
+    tools: HTMLElement | null;
+    /** Where what needs you stands, when it is not beside the location. Null while it is not attached. */
+    needs?: HTMLElement | null;
+    /** Where a phone's Search stands. */
+    search?: HTMLElement | null;
+};
 
 export interface WorldBudget { spent: number; cap: number; period: 'day' | 'month' }
 

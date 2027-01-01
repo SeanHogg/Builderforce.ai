@@ -12,6 +12,7 @@ Run from the Builderforce.ai root. The sibling `builderforce-webcontainers` chec
 
 ```powershell
 node --test scripts/bench-world-bfi.test.mjs
+node scripts/bench-world-bfi.mjs bonsai webgpu 1 1 --routing
 node scripts/bench-world-bfi.mjs bonsai cpu 1 2
 node scripts/bench-world-bfi.mjs bonsai cpu 4 2
 node scripts/bench-world-bfi.mjs qwen cpu 4 2
@@ -20,6 +21,10 @@ node scripts/bench-world-bfi.mjs qwen webgpu 1 2
 ```
 
 The last two arguments are WASM thread count and total calls on one engine. WebGPU uses the single-thread binding. CPU tests used the Playwright headless shell. WebGPU tests used the full Chromium channel in headless mode. The shell offered no adapter. The full browser offered a non-fallback AMD RDNA 2 adapter. No GPU safety settings were overridden.
+
+The optional `--routing` check uses one round and requires the frontend dependencies. It bundles the Agent World routing control, preference store, host stream and Free client. It supplies a synthetic signed-in Hybrid profile and an 8,192-token engine listing to test routing extremes. The page adapter forwards the short user prompt to the real worker and returns its answer through the streaming API. The oversized prompt reaches an intercepted Free URL. After revocation a device-only stub verifies route selection. This check does not measure the true context cutoff. The loaded WebGPU engine reported 512 tokens with this KV budget.
+
+On the saved routing probe the AMD WebGPU engine initialized in 537 ms, loaded in 8,190 ms and generated the correct answer in 7,948 ms. WebContainers returned code 0. There were zero gateway calls during local execution, one simulated Free request on the oversized input and zero after revocation. This independent observation is excluded from the direct speed ratios.
 
 The user message is `Change the selected button color from red to blue. Reply only with a JSON object with one key "color".` Add the Qwen soft switch ` /no_think` to that model only. The decoding configuration is greedy, streaming, with up to 24 tokens. KV budget 64 MiB and prefix cache 32 MiB. Repeat the same text with a warm prefix on round two. Load includes streaming the local file over loopback. First content is measured at the first nonempty delta. Call time excludes engine initialization, file loading and the subsequent verifier.
 

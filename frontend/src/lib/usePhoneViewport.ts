@@ -13,7 +13,7 @@ import { useMediaQuery } from './useMediaQuery';
  * ── WHY A HOOK AND NOT A CSS CLASS ───────────────────────────────────────────────
  * Almost everything about the phone canvas IS a CSS rule and must stay one. Two
  * decisions cannot be: which host renders the board menu (drawing it in both the
- * command bar and the phone app bar would put two of the same sheet in one document,
+ * command bar and a phone's own row would put two of the same sheet in one document,
  * not one hidden copy), and which intent the composer arms when the Brain sheet opens
  * (that is state, and `display:none` cannot change state). Those two ask here.
  *

@@ -1,60 +1,34 @@
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useAuth } from '@/lib/AuthContext';
-import { useIsFreelancer, useIsSalesAssociate } from '@/lib/rbac';
-import { isNavItemActive } from '@/lib/nav';
-import { MASCOT_ICON, bottomNavFor } from '@/lib/navGroups';
-import MascotIcon from './MascotIcon';
-import { Icon } from '@/components/ui/Icon';
-import { useNavigationFeatures } from '@/lib/NavigationFeaturesContext';
-import { navigationFeatureForPath } from '@/lib/navigationFeatures';
+import { ActivePlace } from '@/components/shell/ActivePlace';
+import type { ActivePlace as ActivePlaceModel } from '@/lib/navPlaces';
+import { AccountSeat } from './navigation/AccountSeat';
+import { PhoneTown } from './navigation/PhoneTown';
+import { VisitRow } from './navigation/TownRow';
+import { useTowns } from './navigation/useTowns';
+
+function Towns({ active }: { active: ActivePlaceModel }) {
+  const t = useTranslations('nav');
+  const { onWorld, wholeWorld, current, worldDoor, door, towns, places, needs } = useTowns(active);
+  return (
+    <>
+      {worldDoor && <VisitRow town={null} icon="globe" label={t('rail.world')} here={current === null} isPage={wholeWorld} door={worldDoor} />}
+      {towns.map(({ stage, rows }) => (
+        <PhoneTown key={stage} stage={stage} rows={rows} places={places} active={active} needs={needs} here={current === stage} onWorld={onWorld} door={door} />
+      ))}
+    </>
+  );
+}
 
 /**
- * The item table lives in `lib/navGroups.ts` (the registry) rather than here.
- * It was a fifth list of hrefs and labels, and `check-destinations.mjs` found
- * it — a destination declared beside the component that renders it is exactly
- * how this product arrived at seven of them.
- */
-
-/**
- * Persistent mobile-only bottom navigation (hidden ≥768px via CSS). Self-gating
- * and auth/account-type/role-aware — renders the right five destinations for the
- * current viewer with no props.
+ * THE MENU ON A PHONE (the design's `nav` under 700px), the same signed in or not and on every page: the World, its five towns and
+ * Account, in the rail's own rows; without the World for an account that may not open it. Hidden from 768px up, where the rail stands (globals.css).
  */
 export default function MobileBottomNav() {
-  const pathname = usePathname() || '';
-  const { isAuthenticated, user } = useAuth();
-  const isFreelancer = useIsFreelancer();
-  const isSales = useIsSalesAssociate();
   const t = useTranslations('nav');
-  const { enabled } = useNavigationFeatures();
-  const items = bottomNavFor(isAuthenticated, !!user?.isSuperadmin, isFreelancer, isSales)
-    .filter((item) => {
-      const feature = navigationFeatureForPath(item.href);
-      return !feature || enabled.has(feature);
-    });
-
   return (
-    <nav className="mobile-bottom-nav" aria-label={t('primaryAria')}>
-      {items.map((item) => {
-        const active = isNavItemActive(pathname, item);
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            className={`mbn-item${active ? ' active' : ''}${item.accent ? ' mbn-accent' : ''}`}
-            aria-current={active ? 'page' : undefined}
-            // Stable anchor for a product tour: the first path segment (/workforce → "workforce").
-            data-tour={item.href.replace(/^\//, '').split('/')[0]}
-          >
-            <span className="mbn-icon" aria-hidden="true">
-              {item.icon === MASCOT_ICON ? <MascotIcon size={22} /> : <Icon source={item.icon} size={21} />}
-            </span>
-            <span className="mbn-label">{t(item.labelKey)}</span>
-          </Link>
-        );
-      })}
+    <nav className="mobile-bottom-nav" data-testid="phone-bar" aria-label={t('primaryAria')}>
+      <ActivePlace>{(active) => <Towns active={active} />}</ActivePlace>
+      <AccountSeat variant="bar" />
     </nav>
   );
 }

@@ -11,6 +11,7 @@ vi.mock('@/lib/sessionAgentsApi', () => ({ sessionAgentsApi: { list }, sessionAg
 vi.mock('../canvasRuntimeContext', () => ({ useCanvasLensScope: () => ({ sessionApp: { app: null }, showApp: () => undefined }) }));
 vi.mock('@/lib/team/useTeamRoster', () => ({ useTeamRoster: () => ({ members: [] }) }));
 vi.mock('./SessionAgentPanel', () => ({ SessionAgentPanel: () => null }));
+vi.mock('./DraftSessionSave', () => ({ DraftSessionSave: () => null }));
 vi.mock('./SessionAgentPicker', () => ({ SessionAgentPicker: () => <p>picker</p> }));
 
 import { SessionAgentsTab } from './SessionAgentsTab';

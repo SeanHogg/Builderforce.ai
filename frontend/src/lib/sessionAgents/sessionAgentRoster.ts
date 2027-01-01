@@ -5,14 +5,10 @@
  * An agent is listed whether or not anything is set up behind it: a built-in executive without an agent of its own yet is
  * assigned by its seat. The areas are the table every surface colours agents by (`agentIdentity`).
  */
-import { AGENT_AREAS, BUILTIN_AGENT_AREAS, builtinAgentInSeat, builtinAgentOf, type AgentArea } from '@builderforce/agent-world/identity';
+import { AGENT_AREAS, builtinAgentInSeat, builtinAgentOf, type AgentArea } from '@builderforce/agent-world/identity';
 import { manifestAgentIdOf, manifestAgentRef } from '@builderforce/agent-workforce';
 import type { TeamRosterMember } from '@/lib/kernel/kernelApi';
 import type { SessionAgent, SessionAgentKind } from '@/lib/sessionAgentsApi';
-
-/** Who usually leads each area. A suggestion: any agent can be assigned anywhere. */
-export const SUGGESTED_LEADS: readonly { area: AgentArea; seat: string }[] =
-  BUILTIN_AGENT_AREAS.flatMap(({ area, lead, seat }) => (lead && seat ? [{ area, seat }] : []));
 
 export interface SessionAgentOption {
   kind: SessionAgentKind;
@@ -21,7 +17,9 @@ export interface SessionAgentOption {
   name: string;
   role: string | null;
   area: AgentArea | null;
-  /** It leads its area; the area's others are its specialists. */
+  /** One of the agents every workspace has. Absent: the workspace's own, its app's, or one it hired or registered. */
+  builtin?: true;
+  /** It leads its area; the area's other built-in agents are its specialists. */
   lead?: true;
 }
 
@@ -30,13 +28,8 @@ export const figureIdOf = (agentRef: string): string => manifestAgentIdOf(agentR
 
 const SEAT_REF_PREFIX = 'seat:';
 
-/** The built-in agent a roster row is: by its seat, by its id or, for an executive the roster lists without either (the CTO), by its name. */
-function builtinOf({ id, seat, name }: Pick<TeamRosterMember, 'id' | 'seat' | 'name'>) {
-  const known = builtinAgentInSeat(seat) ?? builtinAgentOf(id);
-  if (known || seat) return known;
-  const named = builtinAgentInSeat(name.trim());
-  return named?.lead ? named : undefined;
-}
+/** The built-in agent a roster row is, by its seat or its id. Never by its name: anybody may call an agent "CTO". */
+const builtinOf = ({ id, seat }: Pick<TeamRosterMember, 'id' | 'seat'>) => builtinAgentInSeat(seat) ?? builtinAgentOf(id);
 
 /** By area, its lead first, then by name; agents of no area last. */
 export function sessionAgentOptions(
@@ -47,11 +40,14 @@ export function sessionAgentOptions(
   const options = new Map<string, SessionAgentOption>();
   for (const member of members) {
     if (member.kind !== 'agent') continue;
-    const builtin = builtinOf(member);
+    const known = builtinOf(member);
+    // Hired from another workspace it is a teammate here, and leads nothing: this workspace has its own.
+    const builtin = member.hired ? undefined : known;
     options.set(member.id, {
       kind: member.id.startsWith(SEAT_REF_PREFIX) ? 'builtin' : 'workforce',
       ref: member.id, name: member.name, role: member.role === member.name ? null : member.role,
-      area: member.area ?? builtin?.area ?? null,
+      area: member.area ?? known?.area ?? null,
+      ...(builtin ? { builtin: true as const } : {}),
       ...(builtin?.lead ? { lead: true as const } : {}),
     });
   }
@@ -61,26 +57,34 @@ export function sessionAgentOptions(
   }
   // An assignment outlives the roster row it was made from, and is the only trace of a registered agent.
   for (const agent of assigned) {
-    if (!options.has(agent.agentRef)) {
-      options.set(agent.agentRef, { kind: agent.agentKind, ref: agent.agentRef, name: agent.name ?? figureIdOf(agent.agentRef), role: null, area: builtinAgentOf(agent.agentRef)?.area ?? null });
-    }
+    if (options.has(agent.agentRef)) continue;
+    const known = builtinAgentOf(agent.agentRef);
+    options.set(agent.agentRef, {
+      kind: agent.agentKind, ref: agent.agentRef, name: agent.name ?? figureIdOf(agent.agentRef), role: null, area: known?.area ?? null,
+      // Only a seat is this workspace's for sure; a row's id may be one that was hired.
+      ...(known && agent.agentKind === 'builtin' ? { builtin: true as const, ...(known.lead ? { lead: true as const } : {}) } : {}),
+    });
   }
   const rank = ({ area }: SessionAgentOption) => (area ? AGENT_AREAS.indexOf(area) : AGENT_AREAS.length);
   return [...options.values()].sort((a, b) => rank(a) - rank(b) || Number(!a.lead) - Number(!b.lead) || a.name.localeCompare(b.name));
 }
 
-export interface AreaGroup {
-  /** Null: the agents whose area nobody has said. */
-  area: AgentArea | null;
-  options: SessionAgentOption[];
-}
+/** The picker's groups, in the order they stand. */
+export const PICKER_GROUPS = ['leads', 'own', 'specialists'] as const;
+export type PickerGroup = (typeof PICKER_GROUPS)[number];
 
-/** The options under the area each works for, in the areas' order; an area with nobody is left out. */
-export function groupByArea(options: readonly SessionAgentOption[]): AreaGroup[] {
-  return [...AGENT_AREAS, null]
-    .map((area) => ({ area, options: options.filter((option) => option.area === area) }))
+const groupOf = ({ lead, builtin }: SessionAgentOption): PickerGroup => (lead ? 'leads' : builtin ? 'specialists' : 'own');
+
+/** The options by group, each in the order given; a group with nobody is left out. */
+export function pickerGroups(options: readonly SessionAgentOption[]): { group: PickerGroup; options: SessionAgentOption[] }[] {
+  return PICKER_GROUPS
+    .map((group) => ({ group, options: options.filter((option) => groupOf(option) === group) }))
     .filter((group) => group.options.length > 0);
 }
+
+/** What each of the workspace's agents is called now, by agent id: an assignment keeps the name it was saved with. */
+export const memberNames = (members: readonly TeamRosterMember[]): ReadonlyMap<string, string> =>
+  new Map(members.flatMap(({ kind, id, name }) => (kind === 'agent' ? [[id, name] as const] : [])));
 
 /** The areas the workspace gave its own agents, by agent id: what the colour rule cannot know by itself. */
 export const memberAreas = (members: readonly TeamRosterMember[]): ReadonlyMap<string, AgentArea> =>

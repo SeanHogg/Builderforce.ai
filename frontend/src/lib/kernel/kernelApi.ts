@@ -223,6 +223,8 @@ export interface TeamRosterMember {
   domain: Domain | null;
   /** The area a person gave one of the workspace's own agents. */
   area?: AgentArea;
+  /** Hired from another workspace: it fills no seat here. */
+  hired?: true;
   alwaysOn: boolean;
   /** Rendered visible and disabled — nothing is provisioned behind the seat yet. */
   locked: boolean;

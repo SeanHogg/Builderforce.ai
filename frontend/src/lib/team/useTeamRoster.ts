@@ -41,7 +41,14 @@ export function invalidateTeamRoster(): void {
   void load(audience).catch(recordedFailure('Refreshing the team roster', undefined));
 }
 
-export function useTeamRoster(): { members: TeamRosterMember[]; loading: boolean } {
+export interface TeamRosterReading {
+  members: TeamRosterMember[];
+  loading: boolean;
+  /** The last read failed: `members` is not the team. */
+  failed: boolean;
+}
+
+export function useTeamRoster(): TeamRosterReading {
   // NOT `useAuth()`: the canvas renders this through `TeamBar` in its command
   // bar, and there is no `AuthProvider` above that tree in the VS Code webview
   // or an embed. The viewer session answers the same question there, and for a
@@ -53,19 +60,28 @@ export function useTeamRoster(): { members: TeamRosterMember[]; loading: boolean
   const [members, setMembers] = useState<TeamRosterMember[]>(cached ?? []);
   const [loading, setLoading] = useState(!fresh);
 
+  const [failed, setFailed] = useState(false);
+
   useEffect(() => {
     let live = true;
-    const notify = (next: TeamRosterMember[]) => { if (live) setMembers(next); };
+    const notify = (next: TeamRosterMember[]) => {
+      if (!live) return;
+      setMembers(next);
+      setFailed(false);
+    };
     subscribers.add(notify);
     setLoading(readClientCached(`${CACHE_PREFIX}${audience}`) == null);
     load(audience)
       .then(notify)
       // A roster that cannot be read leaves the footer empty rather than broken:
       // the shell must not fail because one panel's data did not arrive.
-      .catch(() => undefined)
+      .catch((error: unknown) => {
+        recordedFailure('Reading the team roster', undefined)(error);
+        if (live) setFailed(true);
+      })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; subscribers.delete(notify); };
   }, [audience]);
 
-  return { members, loading };
+  return { members, loading, failed };
 }

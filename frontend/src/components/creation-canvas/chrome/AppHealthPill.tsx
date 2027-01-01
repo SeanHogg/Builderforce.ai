@@ -63,8 +63,7 @@ function AppHealth({ appId, ...rest }: { appId: WorkspaceId } & Omit<HealthPopov
  * workspace, which is not mounted while another view is open. The session app's workspace id (null while the board has no
  * app) keys the failures it records; `showApp` opens the App surface, where the terminal and the problems list live.
  *
- * `onlyProblems` (a phone with the World on screen): nothing while the app is healthy, because a row here pushes the World
- * down. The World's own App and Terminal places open the same panels.
+ * `onlyProblems` (the World on screen): nothing while the app is healthy, because the chip stands over the World. The World's own App and Terminal places open the same panels.
  */
 export function AppHealthPill({ onlyProblems = false }: { onlyProblems?: boolean }) {
   const { sessionApp, showApp: openApp } = useCanvasLensScope();

@@ -1,10 +1,8 @@
 import { useEffect } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen, within } from '@testing-library/react';
-import { CanvasSurfaceProvider } from '../canvasSurfaceContext';
-import { renderWithPhase } from '../phase/testPhaseProvider';
-import { CanvasTopChrome } from './CanvasTopChrome';
-import { useWorldProjectSitesSink, WorldHeaderToolsProvider } from './worldHeaderTools';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { TestTopChrome } from '../testing/topChrome';
+import { useWorldProjectSitesSink } from './worldHeaderTools';
 
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations'))
   .realCatalogIntlMock((await import('@/i18n/messages/en.json')).default as Record<string, unknown>));
@@ -24,43 +22,21 @@ function FakeWorldSites() {
   return null;
 }
 
-function phoneChrome(worldTools: boolean, handlers: { onShare: () => void; onExit: () => void }) {
-  return (
-    <WorldHeaderToolsProvider>
-      <CanvasSurfaceProvider value="knowledge">
-        <CanvasTopChrome
-          worldTools={worldTools}
-          phoneViewport
-          topChromeRef={() => {}}
-          title="Shop"
-          setSurface={vi.fn()}
-          collapsed={false}
-          roster={[]}
-          share={{ available: true, disabled: false, run: handlers.onShare } as never}
-          inviteMenu={null}
-          boardMenu={null}
-          onExitToLibrary={handlers.onExit}
-          notice=""
-          sessionId="s1"
-        />
-      </CanvasSurfaceProvider>
-      <FakeWorldSites />
-    </WorldHeaderToolsProvider>
-  );
-}
+const pickerName = 'Switch app (current: All projects)';
 
-const pickerName = 'Switch app (current: Shop)';
-
-describe('CanvasTopChrome — the World\'s project picker on a phone', () => {
-  it('regression: on a phone with the World on screen the project picker sits in the app bar and lists sites, Share and Back', () => {
+describe('CanvasTopChrome — the ONE project menu, on a phone too', () => {
+  it('regression: the project menu is the header\'s first part and lists sites, Share and Back', () => {
     const onShare = vi.fn();
     const onExit = vi.fn();
-    renderWithPhase(phoneChrome(true, { onShare, onExit }), { phase: 'idea', signals: {} });
-    const bar = screen.getByTestId('canvas-app-bar');
-    const trigger = within(bar).getByRole('button', { name: pickerName });
-    // ONE picker: the desktop header (and its picker) is not mounted on a phone.
+    render(<TestTopChrome worldTools title="Shop" onShare={onShare} onExitToLibrary={onExit}><FakeWorldSites /></TestTopChrome>);
+    const header = screen.getByTestId('agent-world-header');
+    const trigger = within(header).getByRole('button', { name: pickerName });
+    expect(header.querySelector('[data-header-part]')).toContainElement(trigger);
+    // ONE picker at every width.
     expect(screen.getAllByRole('button', { name: pickerName })).toHaveLength(1);
-    // Compact: the app bar already shows the title, so the trigger does not repeat it.
+    // By name at every width, and cut where it does not fit (`.lbl`).
+    expect(within(trigger).getByText('All projects')).toHaveClass('lbl');
+    // regression: with no project chosen it does not say the session's name, which stands where you are.
     expect(trigger).not.toHaveTextContent('Shop');
     fireEvent.click(trigger);
     const menu = screen.getByRole('dialog', { name: pickerName });
@@ -72,9 +48,12 @@ describe('CanvasTopChrome — the World\'s project picker on a phone', () => {
     expect(onExit).toHaveBeenCalledTimes(1);
   });
 
-  it('regression: on a phone off the World there is no project picker in the app bar', () => {
-    renderWithPhase(phoneChrome(false, { onShare: vi.fn(), onExit: vi.fn() }), { phase: 'idea', signals: {} });
-    expect(screen.queryByRole('button', { name: pickerName })).toBeNull();
-    expect(screen.queryByTestId('project-switcher-compact')).toBeNull();
+  it('regression: off the World the same menu stands, with no sites and no Share that cannot be used', () => {
+    render(<TestTopChrome surface="page" title="Shop" />);
+    fireEvent.click(screen.getByRole('button', { name: pickerName }));
+    const menu = within(screen.getByRole('dialog', { name: pickerName }));
+    expect(menu.queryByTestId('project-switcher-sites')).toBeNull();
+    expect(menu.queryByTestId('project-switcher-share')).toBeNull();
+    expect(menu.queryByRole('button', { name: 'Back to your library' })).toBeNull();
   });
 });

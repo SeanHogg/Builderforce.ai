@@ -15,12 +15,6 @@
 .aw-stage[data-mode=walk] { cursor:grab; }
 .aw-iconbtn { display:inline-flex; align-items:center; justify-content:center; }
 
-/* The needs-you pill: red-tinted, full control height, shadowed, pulsing (mockup 89-91, 267). */
-.aw-needs { display:inline-flex; align-items:center; gap:6px; box-sizing:border-box; height:var(--bf-ctl-size,32px); padding:0 10px; border:0; border-radius:999px; color:var(--bf-danger); background:color-mix(in srgb,var(--bf-danger) 16%,var(--bf-surface)); box-shadow:var(--stage-shadow,none); font:inherit; font-size:12px; font-weight:600; white-space:nowrap; cursor:pointer; animation:aw-needs-pulse 1.4s ease-in-out infinite; }
-.aw-needs:hover { background:color-mix(in srgb,var(--bf-danger) 24%,var(--bf-surface)); }
-.aw-needs:focus-visible { outline:2px solid var(--bf-danger); outline-offset:2px; animation:none; }
-@keyframes aw-needs-pulse { 50% { opacity:.55; } }
-
 .aw-crumbs { display:flex; align-items:center; gap:6px; font-size:12px; }
 .aw-crumb { display:inline-flex; align-items:center; padding:0; border:0; color:var(--bf-text-muted); background:transparent; font:inherit; cursor:pointer; }
 .aw-crumb:hover { color:var(--bf-text); text-decoration:underline; }
@@ -43,7 +37,10 @@
 /* The session's tools at the stage's foot, where the host gives them to the World (`WorldSession.tools`). They stand down by
    themselves (the pen, a presentation): no empty box is left. */
 .aw-tools:not(:has(button)) { display:none; }
-.aw-tools { position:absolute; z-index:4; left:50%; bottom:12px; box-sizing:border-box; display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:4px; max-width:calc(100% - 120px); padding:4px; transform:translateX(-50%); background:var(--stage-glass,var(--bf-surface)); border:1px solid var(--bf-border); border-radius:10px; box-shadow:var(--stage-shadow,none); }
+/* Mockup 646-647: wide enough, the bar stands beside an open panel (half its width, `--aw-panel`, to the right of the middle); narrower,
+   it is put away for one, and what is still running has its Stop over the panel (`WorldStopBar`). */
+@media (max-width:1149px) { .aw-shell[data-open] .aw-tools.aw-tools { display:none; } }
+.aw-tools { position:absolute; z-index:4; left:calc(50% + var(--aw-panel,0px) / 2); bottom:12px; box-sizing:border-box; display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:4px; max-width:calc(100% - var(--aw-panel,0px) - 120px); padding:4px; transform:translateX(-50%); background:var(--stage-glass,var(--bf-surface)); border:1px solid var(--bf-border); border-radius:10px; box-shadow:var(--stage-shadow,none); }
 
 /* The control column, top right (mockup 252-257): compass, −, the zoom track, +, fit, Flat / 3D, full screen, ?. */
 .aw-zoomrail { position:absolute; z-index:3; right:12px; top:12px; box-sizing:border-box; width:calc(var(--bf-ctl-size,32px) + 14px); display:flex; flex-direction:column; align-items:center; gap:5px; padding:6px; font-size:11px; color:var(--bf-text-muted); background:var(--stage-glass,var(--bf-surface)); border:1px solid var(--bf-border); border-radius:8px; box-shadow:var(--stage-shadow,none); }
@@ -64,8 +61,6 @@
 .aw-elevator:has(> select) { display:flex; justify-content:flex-end; flex:1 1 0; width:auto; min-width:88px; padding:0; border:0; background:none; box-shadow:none; }
 .aw-elevator > select { box-sizing:border-box; width:100%; min-height:44px; text-overflow:ellipsis; }
 .aw-elevator > select, .aw-elevator option { color:var(--bf-text); background:var(--bf-surface); }
-.aw-townlist { position:absolute; z-index:3; inset:auto 12px 12px; top:calc(50% + 24px); overflow:auto; display:flex; flex-wrap:wrap; justify-content:center; align-content:flex-start; gap:12px; pointer-events:auto; }
-.aw-townlist ul { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 0; padding:0; list-style:none; }
 .aw-nogl {position:absolute; z-index:3; left:50%; top:50%; transform:translate(-50%,-50%); margin:0; color:var(--bf-text-muted); }
 
 /* WP-F's gate-anchored site sign: the stage positions the anchor; the sign flows inside it. */
@@ -112,13 +107,11 @@
   .aw-viewtools > .aw-pop > summary { width:var(--aw-rail-ctl); height:var(--aw-rail-ctl); }
   .aw-zoomrail { right:6px; top:8px; min-height:0; padding:3px; gap:3px; width:calc(var(--aw-rail-ctl) + 8px); max-height:calc(100% - 16px); overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; scrollbar-width:none; }
   .aw-zoomrail .bf-iconbar__item { width:var(--aw-rail-ctl); height:var(--aw-rail-ctl); min-width:32px; min-height:32px; border-radius:7px; }
-  .aw-needs { padding:0 8px; }
 }
 @media (max-width:760px), (pointer:coarse) {
   .aw-coach__steps { grid-template-columns:1fr; }
   .aw-coach__steps > :not([aria-selected=true]):not([aria-pressed=true]):not([aria-current=step]) { display:none; }
 }
 @media (prefers-reduced-motion:reduce) {
-  .aw-needs { animation:none; }
   .aw-zoomrail__compass, .aw-zoomrail__knob, .aw-toast { transition:none; }
 }

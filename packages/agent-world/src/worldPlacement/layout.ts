@@ -61,7 +61,18 @@ export function roofTone(building: Pick<WorldBuildingInput, "editedBy" | "site">
   return building.editedBy ?? worldSiteToken(building.site ?? districtIndex);
 }
 
+/** The design's sizes with the districts and buildings drawn at `scale`. */
+function sizesAt(scale: number): Readonly<Record<keyof typeof WORLD_GEOMETRY, number>> {
+  const { buildingPitch, districtPadding, footprint, doorClearance, storey, storeyBodyHeight, storeySeam, capHeight } = WORLD_GEOMETRY;
+  return scale === 1 ? WORLD_GEOMETRY : {
+    ...WORLD_GEOMETRY,
+    buildingPitch: buildingPitch * scale, districtPadding: districtPadding * scale, footprint: footprint * scale, doorClearance: doorClearance * scale,
+    storey: storey * scale, storeyBodyHeight: storeyBodyHeight * scale, storeySeam: storeySeam * scale, capHeight: capHeight * scale,
+  };
+}
+
 export function layoutWorldGeometry(model: WorldModel, heightFactor = 1): WorldGeometryLayout {
+  const sizes = sizesAt(model.scale ?? 1);
   const hf = clamp(heightFactor, 0, 1);
   const districts: WorldDistrictPlacement[] = [];
   const buildings: WorldBuildingPlacement[] = [];
@@ -73,28 +84,28 @@ export function layoutWorldGeometry(model: WorldModel, heightFactor = 1): WorldG
   model.districts.forEach((district, districtIndex) => {
     if (districtIds.has(district.id)) throw new Error(`Duplicate world district: ${district.id}`);
     districtIds.add(district.id);
-    const columns = WORLD_GEOMETRY.districtColumns;
+    const columns = district.columns ?? sizes.districtColumns;
     const rows = Math.ceil(district.buildings.length / columns);
-    const width = columns * WORLD_GEOMETRY.buildingPitch + WORLD_GEOMETRY.districtPadding;
-    const depth = rows * WORLD_GEOMETRY.buildingPitch + WORLD_GEOMETRY.districtPadding;
+    const width = columns * sizes.buildingPitch + sizes.districtPadding;
+    const depth = rows * sizes.buildingPitch + sizes.districtPadding;
     const length = Math.hypot(district.x, district.z);
     const placed: WorldBuildingPlacement[] = [];
 
     district.buildings.forEach((building, index) => {
       if (buildingIds.has(building.id)) throw new Error(`Duplicate world building: ${building.id}`);
       buildingIds.add(building.id);
-      const x = district.x + ((index % columns) - (columns - 1) / 2) * WORLD_GEOMETRY.buildingPitch;
-      const z = district.z + (Math.floor(index / columns) - (rows - 1) / 2) * WORLD_GEOMETRY.buildingPitch;
+      const x = district.x + ((index % columns) - (columns - 1) / 2) * sizes.buildingPitch;
+      const z = district.z + (Math.floor(index / columns) - (rows - 1) / 2) * sizes.buildingPitch;
       const distance = Math.hypot(x, z);
       const direction: readonly [number, number] = distance === 0 ? [0, 1] : [-x / distance, -z / distance];
       const storeyScale = hf * (building.heightScale ?? 1);
       const storeys: WorldStoreyPlacement[] = building.layers.map((layer, floor) => {
-        const pitch = WORLD_GEOMETRY.storey * storeyScale;
-        const bodyHeight = WORLD_GEOMETRY.storeyBodyHeight * storeyScale;
+        const pitch = sizes.storey * storeyScale;
+        const bodyHeight = sizes.storeyBodyHeight * storeyScale;
         const y = floor * pitch;
         // The mockup centres each body in its storey (M:3582), so the seams above and below meet it with no slit.
-        const bodyCenter: readonly [number, number, number] = [x, WORLD_GEOMETRY.districtHeight + y + pitch / 2, z];
-        const seamY = WORLD_GEOMETRY.districtHeight + y + pitch;
+        const bodyCenter: readonly [number, number, number] = [x, sizes.districtHeight + y + pitch / 2, z];
+        const seamY = sizes.districtHeight + y + pitch;
         const slots = layer.rooms.map((room): WorldRoomSlot => {
           if (rooms.has(room.id)) throw new Error(`Duplicate world room: ${room.id}`);
           const slot: WorldRoomSlot = {
@@ -103,8 +114,8 @@ export function layoutWorldGeometry(model: WorldModel, heightFactor = 1): WorldG
             buildingId: building.id,
             layerId: layer.id,
             floor,
-            position: [x, WORLD_GEOMETRY.districtHeight + (floor + 0.5) * pitch, z],
-            scale: WORLD_GEOMETRY.markScale,
+            position: [x, sizes.districtHeight + (floor + 0.5) * pitch, z],
+            scale: sizes.markScale,
             ...(room.editedBy ? { editedBy: room.editedBy } : {}),
           };
           rooms.set(room.id, slot);
@@ -119,12 +130,12 @@ export function layoutWorldGeometry(model: WorldModel, heightFactor = 1): WorldG
           index: floor,
           body: {
             center: bodyCenter,
-            size: [WORLD_GEOMETRY.footprint, bodyHeight, WORLD_GEOMETRY.footprint],
+            size: [sizes.footprint, bodyHeight, sizes.footprint],
             tone: WORLD_COLOR_TOKENS.envelope,
           },
           seam: {
             center: [x, seamY, z],
-            size: [WORLD_GEOMETRY.footprint + 0.06, WORLD_GEOMETRY.storeySeam, WORLD_GEOMETRY.footprint + 0.06],
+            size: [sizes.footprint + 0.06, sizes.storeySeam, sizes.footprint + 0.06],
             tone: WORLD_COLOR_TOKENS.grid,
           },
           outline: WORLD_COLOR_TOKENS.border,
@@ -132,35 +143,35 @@ export function layoutWorldGeometry(model: WorldModel, heightFactor = 1): WorldG
           rooms: slots,
         };
       });
-      const top = building.layers.length * WORLD_GEOMETRY.storey * storeyScale;
+      const top = building.layers.length * sizes.storey * storeyScale;
       const placedBuilding: WorldBuildingPlacement = {
         id: building.id,
         districtId: district.id,
         label: building.label,
-        position: [x, WORLD_GEOMETRY.districtHeight, z],
-        footprint: WORLD_GEOMETRY.footprint,
+        position: [x, sizes.districtHeight, z],
+        footprint: sizes.footprint,
         direction,
         door: [
-          x + direction[0] * (WORLD_GEOMETRY.footprint / 2 + WORLD_GEOMETRY.doorClearance),
+          x + direction[0] * (sizes.footprint / 2 + sizes.doorClearance),
           0,
-          z + direction[1] * (WORLD_GEOMETRY.footprint / 2 + WORLD_GEOMETRY.doorClearance),
+          z + direction[1] * (sizes.footprint / 2 + sizes.doorClearance),
         ],
         storeys,
         top,
         cap: {
-          center: [x, WORLD_GEOMETRY.districtHeight + top + WORLD_GEOMETRY.capHeight / 2, z],
-          size: [WORLD_GEOMETRY.footprint + 0.1, WORLD_GEOMETRY.capHeight, WORLD_GEOMETRY.footprint + 0.1],
+          center: [x, sizes.districtHeight + top + sizes.capHeight / 2, z],
+          size: [sizes.footprint + 0.1, sizes.capHeight, sizes.footprint + 0.1],
           tone: roofTone(building, districtIndex),
         },
         caption: buildingCaption(building.label, building.changes),
-        labelAt: [x, WORLD_GEOMETRY.districtHeight + top + 0.45, z],
+        labelAt: [x, sizes.districtHeight + top + 0.45, z],
       };
       placed.push(placedBuilding);
       buildings.push(placedBuilding);
-      minX = Math.min(minX, x - WORLD_GEOMETRY.footprint / 2);
-      maxX = Math.max(maxX, x + WORLD_GEOMETRY.footprint / 2);
-      minZ = Math.min(minZ, z - WORLD_GEOMETRY.footprint / 2);
-      maxZ = Math.max(maxZ, z + WORLD_GEOMETRY.footprint / 2);
+      minX = Math.min(minX, x - sizes.footprint / 2);
+      maxX = Math.max(maxX, x + sizes.footprint / 2);
+      minZ = Math.min(minZ, z - sizes.footprint / 2);
+      maxZ = Math.max(maxZ, z + sizes.footprint / 2);
       maxY = Math.max(maxY, placedBuilding.labelAt[1]);
     });
 
@@ -168,8 +179,8 @@ export function layoutWorldGeometry(model: WorldModel, heightFactor = 1): WorldG
       id: district.id,
       label: district.label,
       plate: {
-        center: [district.x, WORLD_GEOMETRY.districtHeight / 2, district.z],
-        size: [width, WORLD_GEOMETRY.districtHeight, depth],
+        center: [district.x, sizes.districtHeight / 2, district.z],
+        size: [width, sizes.districtHeight, depth],
         tone: WORLD_COLOR_TOKENS.district,
       },
       road: {

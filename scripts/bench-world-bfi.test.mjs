@@ -15,6 +15,13 @@ function verify(answers) {
 }
 
 const patch = '{"color":"blue"}';
+test('regression: a deadline requires a fresh correct answer strictly before five seconds', () => {
+  const answer = { expected: 'green', output: '{"color":"green"}', finish: 'stop', firstContentMs: 800, ms: 4999, deadlineMs: 5000 };
+  assert.equal(verify([answer]).code, 0);
+  for (const invalid of [{ ms: 5000 }, { firstContentMs: null }, { ms: 799 }, { output: patch }, { finish: 'length' }]) {
+    assert.equal(verify([answer, { ...answer, ...invalid }]).code, 1);
+  }
+});
 test('regression: the fixture accepts a complete single-property patch only', () => {
   assert.equal(verify([{ output: patch, finish: 'stop' }]).code, 0);
   assert.equal(verify([]).code, 1);

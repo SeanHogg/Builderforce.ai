@@ -28,6 +28,7 @@ export const LINE_ICONS = {
   /* Source control: a trunk and a branch merging back into it. Provider-neutral, like `board`. */
   'branch': '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M6 8.5v7M18 8.5a7 7 0 0 1-7 7H6"/>',
   'briefcase': '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V4h8v3M3 12h18M10 12v2h4v-2"/>',
+  'bulb': '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 11q.5.5.5 1.5h6q0-1 .5-1.5A6 6 0 0 0 12 3Z"/>',
   'calendar': '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/>',
   'camera': '<path d="M4 7h3l1.5-2h7L17 7h3v12H4V7Z"/><circle cx="12" cy="13" r="3.5"/>',
   'canvas': '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 3v18M8 9h13"/>',

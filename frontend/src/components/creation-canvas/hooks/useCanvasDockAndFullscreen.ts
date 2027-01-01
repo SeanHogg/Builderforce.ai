@@ -26,11 +26,11 @@ export function useCanvasDockAndFullscreen() {
   }, [autoApplyRef, setAutoApply]);
 
   useEffect(() => { setBrainDock(readBrainDockPreferences()); }, [setBrainDock]);
-  // BRAIN NEVER AUTO-COVERS A PHONE. The stored (and default) preference is a docked
-  // rail standing open, which is the desktop. At phone width that same preference is a
+  // BRAIN NEVER AUTO-COVERS A PHONE. A preference stored on a desktop may be a docked
+  // rail standing open. At phone width that same preference is a
   // sheet over the board, so the first paint that learns it is a phone closes it without
   // writing — a reload must not cover the surface, and a desktop that last left Brain
-  // open must not find it shut when they come back. The launcher is how it opens.
+  // open must not find it shut when they come back. The header's Brain button opens it.
   useEffect(() => {
     if (!phoneViewport) return;
     setBrainDock((current) => (current.open ? { ...current, open: false } : current));

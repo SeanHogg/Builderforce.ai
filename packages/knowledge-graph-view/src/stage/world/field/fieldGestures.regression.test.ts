@@ -21,7 +21,7 @@ beforeEach(() => {
     document.body.append(box);
     gesture = null;
     rig = null;
-    ports = { onMark: vi.fn(), onMarkEnd: vi.fn(), onBox: vi.fn(), onBoxEnd: vi.fn(), onTap: vi.fn(), onPlaceMove: vi.fn(), onPlace: vi.fn(), onCancel: vi.fn() };
+    ports = { onMarkStart: vi.fn(), onMark: vi.fn(), onMarkEnd: vi.fn(), onBox: vi.fn(), onBoxEnd: vi.fn(), onTap: vi.fn(), onPlaceMove: vi.fn(), onPlace: vi.fn(), onCancel: vi.fn() };
     unbind = bindFieldGestures(box, canvas, () => ({ ...ports, gesture: () => gesture, cameraPointers: () => rig?.pointers ?? null, groundAt: (x, z) => ({ x, z }) }));
     stageDown = vi.fn(); stageClick = vi.fn();
     box.addEventListener('pointerdown', stageDown);

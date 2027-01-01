@@ -5,10 +5,12 @@
  */
 
 import { createContext } from 'react';
+import type { AgentWorldCopy } from '../../../viewSpec/agentWorldCopyTypes';
 import type { AgentWorldRow, ObjectViewModel, WorldRoom } from '../../../viewSpec/agentWorldTypes';
 import type { WorldEditing } from '../../../viewSpec/worldEditing';
 import type { InteriorDoor } from '../../../viewSpec/interior/interiorSource';
 import type { WorldSessions } from '../../../viewSpec/sessions/worldSessions';
+import type { TownId, WorldTown } from '../../../viewSpec/worldTowns';
 import type { HandleTag } from '../../interaction/affordances';
 
 /** A place's run state: a website lot's Running, the App kiosk's screen. Absent from the map ⇒ stopped. */
@@ -53,6 +55,21 @@ export interface WorkspaceSiteValue {
     interior?: InteriorDoor;
     /** The person's sessions, each an area on the ground. Absent ⇒ the World holds one session and draws no areas. */
     sessions?: WorldSessions;
+    /** The towns, for what stands in for the ground (`TownsHere`). Absent ⇒ none stand. */
+    towns?: TownsListed;
+    /** The share of the stage an open panel covers now (0..1); a flight frames its ground beside it. Absent ⇒ none. */
+    panelShare?: () => number;
+    /** The shell's words in the person's language, for what is drawn outside the shell's graph context (the empty lot). */
+    copy?: AgentWorldCopy;
+}
+
+/** The towns as a list shows them. */
+export interface TownsListed {
+    heading: string;
+    list: readonly WorldTown[];
+    /** The town the person asked for where no camera can fly: the list goes to it, then says so. Null ⇒ nothing asked. */
+    goTo: TownId | null;
+    shown: () => void;
 }
 
 export const WorkspaceSiteContext = createContext<WorkspaceSiteValue | null>(null);

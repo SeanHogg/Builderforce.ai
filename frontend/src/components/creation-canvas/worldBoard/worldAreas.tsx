@@ -6,8 +6,8 @@ import { canvasSurface } from '@/lib/canvasHost';
 import { useNavPlaces } from '@/lib/destinations/useNavPlaces';
 import { METHOD_STAGES } from '@/lib/methodology';
 import { findActivePlace, railRows, type Place } from '@/lib/navPlaces';
-import { useFlyToArea } from '@/lib/world/flyToArea';
-import { useWorldTowns } from '@/lib/world/useWorldTowns';
+import { useFlyToArea } from '@/components/navigation/flyToArea';
+import { useWorldTowns } from './useWorldTowns';
 
 /** The World's areas, the towns they are on the ground, and where picking one leads; empty ⇒ the World's own defaults. */
 export type WorldAreas = Pick<AgentWorldSurfaceProps, 'stages' | 'onStage' | 'towns'>;

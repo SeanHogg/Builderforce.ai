@@ -18,6 +18,7 @@ vi.mock('@seanhogg/builderforce-brain-embedded', async (importOriginal) => ({
   startsRun: () => true,
   useChatTurns: () => ({ queued: { submit: () => false }, stop: vi.fn() }),
 }));
+vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
 
 afterEach(cleanup);
 

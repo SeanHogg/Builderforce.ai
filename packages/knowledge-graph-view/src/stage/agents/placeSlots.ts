@@ -18,7 +18,7 @@ import { rowsIn, type PlaceGroup } from '../world/placeRegistry';
  * board's pad, a card's front edge (half `BOARD.cardDepth` and half the gap to the next row, so it never lands on that
  * card), a lot's pad edge (`LOT.padDepth` / 2 and a step). The HQ's door is its front wall.
  */
-export const PLACE_DOOR_REACH: Readonly<Record<PlaceGroup, number>> = { kiosk: 2.2, landmark: 3.2, board: 3, card: 1.7, hq: 5, lot: 5, frame: 1.5, ink: 1.5 };
+export const PLACE_DOOR_REACH: Readonly<Record<PlaceGroup, number>> = { kiosk: 2.2, landmark: 3.2, board: 3, card: 1.7, hq: 5, lot: 5, frame: 1.5, ink: 1.5, town: 2, building: 2 };
 
 /** A place's ground centre and the rows (focus ids) it stands for, world units. */
 export interface PlaceSpot {

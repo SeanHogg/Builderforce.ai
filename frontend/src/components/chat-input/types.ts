@@ -1,6 +1,6 @@
 import type { ChatModeVocabulary } from '@/lib/brain/useChatModeCopy';
 import type { ReactNode } from 'react';
-import type { ChatModelOptions, ChatModelSelection, ComposerAttachment, ComposerOptions, ComposerSuggestion, InferenceModeGate, ModelIdentityContext, PromptOptionsFailover, QueuedTurns } from '@seanhogg/builderforce-brain-ui';
+import type { ChatModelOptions, ChatModelSelection, ComposerAttachment, ComposerOptions, ComposerSuggestion, InferenceModeGate, ModelIdentityContext, PromptOptionsFailover, PromptOptionsSessionAgents, QueuedTurns } from '@seanhogg/builderforce-brain-ui';
 import type { ContextUsage, DirectedRecipient, TicketTag } from '@seanhogg/builderforce-brain-embedded';
 import type { BrainEffort, ChatMode } from '@/lib/brain';
 import type { TemplateEntry } from '@/lib/templates/contract';
@@ -126,6 +126,8 @@ export interface ChatInputProps {
   signedIn?: boolean;
   /** The Canvas session whose app team (workforce agents running in this tab) the Agents tab lists. Omit where there is none. */
   agentSessionId?: string;
+  /** Who has a job in the open session and who can be given one, for the Agents tab. Omit where sessions have no agents. */
+  sessionAgents?: PromptOptionsSessionAgents | undefined;
   /**
    * The first-run gate when the HOST owns it (brain-ui `useInferenceModeGate`) because
    * it also starts turns itself — the guest panel's landing prompt passes the same gate

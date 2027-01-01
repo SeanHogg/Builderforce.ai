@@ -1,7 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { NAV_GROUPS } from '@/lib/navGroups';
 import { findActivePlace, resolvePlaces } from '@/lib/navPlaces';
-import { placeNeeds, townNeeds } from './placeNeeds';
+
+const report = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/reportError', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/lib/reportError')>(),
+  recordedFailure: (what: string, fallback: unknown) => (error: unknown) => { report(what, error); return fallback; },
+}));
+
+const { placeNeeds, townNeeds } = await import('./placeNeeds');
 
 const places = resolvePlaces(NAV_GROUPS, true);
 
@@ -24,5 +31,14 @@ describe('what waits in each town', () => {
 
   it('an alert that opens no place is counted in no town', () => {
     expect(placeNeeds(['/nowhere-at-all'], NAV_GROUPS, places).size).toBe(0);
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it('regression: a link that is no address is reported once, and the other alerts are still counted', () => {
+    const count = () => placeNeeds(['http://[', '/projects'], NAV_GROUPS, places);
+    expect([...count().values()]).toEqual([1]);
+    expect([...count().values()]).toEqual([1]);
+    expect(report).toHaveBeenCalledTimes(1);
+    expect(report).toHaveBeenCalledWith(expect.stringContaining('http://['), expect.anything());
   });
 });

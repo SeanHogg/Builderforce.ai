@@ -7,7 +7,6 @@ import { GROUND_PER_PX, groundCentreToBoard, groundToBoard, groundToBoardLength,
 import { beginStrokePath, endStrokePath, eraserRadius, extendStrokePath, STROKE_MIN_POINT_DISTANCE } from '@/lib/canvasDrawing';
 import { nodeIdOfPlace, objectPlaceId } from '@/lib/canvas/worldPlaceIds';
 import { resolveExportColor } from '@/lib/creation/exportColors';
-import { isSelfConnection } from '@/lib/flowConnection';
 import { useTheme } from '@/lib/useTheme';
 import { useCanvasActionGroup, type CanvasActions } from '../canvasActionsContext';
 import { useCanvasDrawingSlice, useCanvasGraph, useCanvasI18nSlice, useCanvasSelection } from '../canvasBoardSlices';
@@ -19,6 +18,7 @@ import { useLatestRef } from '../hooks/useLatestRef';
 import { useBoardCamera } from '../boardCamera';
 import { usePhaseFocusIds } from '../phase/usePhaseFocusIds';
 import { useBoardPlace } from './boardPlace';
+import { useObjectConnection } from './useObjectConnection';
 import { useWorldCamera } from './useWorldCamera';
 import { cardResizeChange, groundEdges, inkOf } from './worldObjects';
 
@@ -86,7 +86,7 @@ export function useWorldEditing(nodes: readonly CreationFlowNode[], { people, si
   const chosen = useMemo(() => (selectedIds.length ? selectedIds : selectedId ? [selectedId] : []), [selectedId, selectedIds]);
   const selected = useMemo(() => chosen.map(objectPlaceId), [chosen]);
   const { origin } = useBoardPlace();
-  const latest = useLatestRef({ all, chosen, origin });
+  const latest = useLatestRef({ all, chosen });
   const change = interaction?.onCanvasNodesChange;
 
   const select = useCallback<WorldEditing['select']>((places, how) => {
@@ -105,13 +105,14 @@ export function useWorldEditing(nodes: readonly CreationFlowNode[], { people, si
 
   const expandFrame = editing?.expandFrame;
   const arrange = useMemo<Pick<WorldEditing, 'move' | 'resize' | 'carried' | 'expand'>>(() => {
+    // `origin` by value: the World draws later than the board renders, and what it says of the ground is of the places this came with.
     const nodeOf = (place: string) => latest.current.all.find((node) => objectPlaceId(node.id) === place);
     return {
       move: (moves) => {
         const standing = new Map(latest.current.all.map((node) => [objectPlaceId(node.id), node]));
         const changes = moves.flatMap<NodeChange<CreationFlowNode>>(({ id, x, z }) => {
           const node = standing.get(id);
-          return node && canEdit && canvasPlacementUnlocked(node) ? [{ type: 'position', id: node.id, position: groundCentreToBoard({ x, z }, canvasNodeDimensions(node), latest.current.origin), dragging: false }] : [];
+          return node && canEdit && canvasPlacementUnlocked(node) ? [{ type: 'position', id: node.id, position: groundCentreToBoard({ x, z }, canvasNodeDimensions(node), origin), dragging: false }] : [];
         });
         if (changes.length) change?.(changes);
       },
@@ -122,25 +123,20 @@ export function useWorldEditing(nodes: readonly CreationFlowNode[], { people, si
         const { x, z } = size;
         // A far or left side moved: the corner moves with the size, as one change, so one undo takes back both.
         const corner = x !== undefined && z !== undefined && resized.type === 'dimensions' && resized.dimensions
-          ? groundCentreToBoard({ x, z }, resized.dimensions, latest.current.origin) : null;
+          ? groundCentreToBoard({ x, z }, resized.dimensions, origin) : null;
         change?.(corner ? [{ type: 'position', id: node.id, position: corner, dragging: false }, resized] : [resized]);
       },
       ...(expandFrame && canEdit && { expand: (id: string) => { const node = nodeOf(id); if (node) expandFrame(node.id); } }),
       carried: (ids) => [...new Set(nodeIds(ids).flatMap(carriedNodesOf(latest.current.all, memberIdsOf)))].map(objectPlaceId),
     };
-  }, [canEdit, change, expandFrame, latest, memberIdsOf]);
+  }, [canEdit, change, expandFrame, latest, memberIdsOf, origin]);
 
-  const connections = useMemo<Pick<WorldEditing, 'canConnect' | 'connect'>>(() => {
-    const between = (from: string, to: string, outlet?: string) => {
-      const source = nodeIdOfPlace(from), target = nodeIdOfPlace(to);
-      const connection = source && target ? { source, target, sourceHandle: outlet ?? null, targetHandle: null } : null;
-      return connection && canEdit && !isSelfConnection(connection) ? connection : null;
-    };
-    return {
-      canConnect: (from, to) => between(from, to) !== null,
-      connect: (from, to, outlet) => { const connection = between(from, to, outlet); if (connection) interaction?.onConnect(connection); },
-    };
-  }, [canEdit, interaction]);
+  const connection = useObjectConnection();
+  const connections = useMemo<Pick<WorldEditing, 'connectable' | 'canConnect' | 'connect'>>(() => ({
+    connectable: connection.offered,
+    canConnect: (from, to) => { const source = nodeIdOfPlace(from), target = nodeIdOfPlace(to); return source !== null && target !== null && connection.can(source, target); },
+    connect: (from, to, outlet) => { const source = nodeIdOfPlace(from), target = nodeIdOfPlace(to); if (source !== null && target !== null) connection.connect(source, target, outlet); },
+  }), [connection]);
 
   const actions = useCallback<WorldEditing['actions']>((place) => {
     const id = nodeIdOfPlace(place);

@@ -127,6 +127,8 @@ export interface SessionAgentRunView {
   models: string[];
   review: RunOutput['review'] | null;
   checks: RunCheckView[];
+  /** Changes the agent asked for in this run that nobody has answered yet. While there are any, its checks are not final. */
+  waiting: number;
 }
 export interface SessionAgentRunDetail extends SessionAgentRunView {
   steps: RunStepView[];
@@ -182,8 +184,8 @@ export function isSilent(run: Pick<RunRow, 'status' | 'updatedAt'>, now: Date): 
   return run.status === 'running' && now.getTime() - run.updatedAt.getTime() > RUN_SILENT_AFTER_MS;
 }
 
-/** The run as the panel reads it. `children` may hold any of its rows; its checks and their evidence are read from them. */
-export function toRunView(run: SessionRunSummaryRow,children: readonly RunRow[], now: Date): SessionAgentRunView {
+/** The run as the panel reads it. `children` may hold any of its rows; its checks and their evidence are read from them. `waiting` is its unanswered changes. */
+export function toRunView(run: SessionRunSummaryRow, children: readonly RunRow[], now: Date, waiting: number): SessionAgentRunView {
   const own = children.filter((row) => row.parentRunId === run.id);
   const citeable = evidenceIdsOf(own);
   return {
@@ -205,12 +207,13 @@ export function toRunView(run: SessionRunSummaryRow,children: readonly RunRow[],
       const evidence = output.evidence ?? [];
       return { criterionId: input.criterionId, text: input.text, verdict: verdictOf(CLAIMED[row.status] ?? 'not_checked', evidence, citeable), reason: output.reason ?? null, evidence };
     }),
+    waiting,
   };
 }
 
-export function toRunDetail(run: SessionRunRow, children: readonly RunRow[], now: Date): SessionAgentRunDetail {
+export function toRunDetail(run: SessionRunRow, children: readonly RunRow[], now: Date, waiting: number): SessionAgentRunDetail {
   return {
-    ...toRunView(run, children, now),
+    ...toRunView(run, children, now, waiting),
     steps: children.filter((row) => row.parentRunId === run.id && row.kind === STEP_KIND).map((row) => {
       const { eventId: _eventId, ...step } = stepOf(row);
       return {

@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, cleanup } from '@testing-library/react';
+import { act, render, cleanup, fireEvent } from '@testing-library/react';
 
 // Shared, mutable mock state (hoisted so the vi.mock factories can read it).
 const state = vi.hoisted(() => ({ pathname: '/', hasTenant: false, open: true, inlineBrain: false }));
+const setOpen = vi.hoisted(() => vi.fn());
 const takePendingPrompt = vi.hoisted(() => vi.fn((): string | null => null));
 
 vi.mock('next/navigation', () => ({ usePathname: () => state.pathname }));
@@ -14,7 +15,7 @@ vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ hasTenant: state.hasTena
 vi.mock('@/lib/brain', () => ({
   useBrainContext: () => ({
     open: state.open,
-    setOpen: vi.fn(),
+    setOpen,
     projectId: null,
     modality: 'designer',
     extraSystem: undefined,
@@ -29,7 +30,16 @@ vi.mock('@/lib/brain/inlineBrainHost', () => ({ useInlineBrainMounted: () => sta
 vi.mock('./BrainPanel', () => ({ BrainPanel: () => <div data-testid="brain-panel" /> }));
 vi.mock('./GuestBrainPanel', () => ({ GuestBrainPanel: () => <div data-testid="guest-brain-panel" /> }));
 
+import { markWorldBrainPlace } from '@/lib/brain/worldBrainPlace';
 import { FloatingBrain } from './FloatingBrain';
+
+/** The World's page, with its place for Brain under the header. */
+function worldPage(): HTMLElement {
+  const place = document.body.appendChild(document.createElement('div'));
+  place.dataset.testid = 'world-page';
+  markWorldBrainPlace(place);
+  return place;
+}
 
 describe('FloatingBrain visibility + auth gating', () => {
   beforeEach(() => {
@@ -37,10 +47,35 @@ describe('FloatingBrain visibility + auth gating', () => {
     state.hasTenant = false;
     state.open = true;
     state.inlineBrain = false;
+    setOpen.mockClear();
     takePendingPrompt.mockClear();
     takePendingPrompt.mockReturnValue(null);
   });
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    act(() => markWorldBrainPlace(null));
+    document.querySelector('[data-testid="world-page"]')?.remove();
+  });
+
+  it('regression: over the World, Brain is a panel in the page under its header: no dimming, no scroll lock, not modal, and Escape closes it', () => {
+    state.pathname = '/create';
+    const place = worldPage();
+    const { getByRole, queryByRole } = render(<FloatingBrain />);
+    expect(place).toContainElement(getByRole('complementary', { name: 'brainLauncher.title' }));
+    expect(queryByRole('dialog')).toBeNull();
+    expect(document.querySelector('[role="presentation"]')).toBeNull();
+    expect(document.body.style.overflow).not.toBe('hidden');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(setOpen).toHaveBeenCalledWith(false);
+  });
+
+  it('regression: on any other page it is still a modal drawer over a page that does not scroll', () => {
+    const { getByRole } = render(<FloatingBrain />);
+    expect(getByRole('dialog', { name: 'brainLauncher.title' })).toHaveAttribute('aria-modal', 'true');
+    expect(document.body.style.overflow).toBe('hidden');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(setOpen).toHaveBeenCalledWith(false);
+  });
 
   it('renders the guest chat panel (not the authed Brain) when unauthenticated', () => {
     // Logged-out visitors get a real, metered GUEST chat (guest token +
@@ -76,6 +111,19 @@ describe('FloatingBrain visibility + auth gating', () => {
     state.pathname = '/create/local-session';
     const { container } = render(<FloatingBrain />);
     expect(container.firstChild).toBeNull();
+  });
+
+  it('regression: over the whole World the header\'s Brain button is the launcher, and the drawer it opens is this one', () => {
+    state.pathname = '/create';
+    worldPage();
+    const guest = render(<FloatingBrain />);
+    expect(guest.getByTestId('guest-brain-panel')).toBeTruthy();
+    cleanup();
+    state.hasTenant = true;
+    expect(render(<FloatingBrain />).getByTestId('brain-panel')).toBeTruthy();
+    cleanup();
+    state.open = false;
+    expect(render(<FloatingBrain />).container.querySelector('.brain-launcher')).toBeNull();
   });
 
   it('renders nothing on the auth pages where a sign-in CTA would be redundant', () => {

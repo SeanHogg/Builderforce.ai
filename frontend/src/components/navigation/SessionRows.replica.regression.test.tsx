@@ -34,6 +34,7 @@ vi.mock('@/lib/localFirst/studioBoot', () => ({
     store: { subscribe: (listener: () => void) => { world.listeners.add(listener); return () => { world.listeners.delete(listener); }; } },
   }),
 }));
+vi.mock('./useNewCanvas', () => ({ useNewCanvas: () => ({ newCanvas: () => true }) }));
 vi.mock('@/lib/pendingWork', () => ({
   fetchRecentCanvases: async () => world.server,
   invalidateRecentCanvases: vi.fn(),

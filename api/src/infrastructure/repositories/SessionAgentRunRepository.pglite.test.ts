@@ -71,7 +71,7 @@ describe('the narrow reads', () => {
     const read = await store.checksWithEvidence(tenantId, objectId, [first, second]);
     expect(read.map(({ kind }) => kind).sort()).toEqual(['session_agent_check', 'session_agent_check', 'session_agent_step']);
     expect(read.find(({ id }) => id === cited.id)!.input).not.toHaveProperty('detail');
-    expect(toRunView(listed[1]!, read, NOW).checks).toMatchObject([{ verdict: 'passed', evidence: [cited.id] }]);
+    expect(toRunView(listed[1]!, read, NOW, 0).checks).toMatchObject([{ verdict: 'passed', evidence: [cited.id] }]);
   });
 
   it('regression: a heartbeat reads the undelivered messages only, and the host\'s limit counts the host\'s steps only', async () => {

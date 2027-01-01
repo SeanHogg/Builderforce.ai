@@ -9,6 +9,7 @@ import { addWorldObject, findWorldPlaces, openWorldPlace } from './testing/world
 // The card is opened through the World's search, which is found by its real name.
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations'))
   .realCatalogIntlMock((await import('@/i18n/messages/en.json')).default as Record<string, unknown>));
+vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
 
 // Only the model call is replaced — see `canvasTurnRunnerMock`. Every turn stays in flight
 // unless a test answers it, so nothing leaves jsdom.

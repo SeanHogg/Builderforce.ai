@@ -23,10 +23,10 @@
  */
 
 import { useCallback, useRef, useState, type CSSProperties } from 'react';
-import { agentColourCss } from '@builderforce/agent-world/identity';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useViewerSession } from '@/lib/viewerSession';
+import { useReturnPath } from '@/lib/useReturnPath';
 import { signInHref } from '@/lib/auth';
 import type { TeamRosterMember } from '@/lib/kernel/kernelApi';
 import { isTeammateOnBoard, type BoardAgent } from '@/lib/canvas/boardAgents';
@@ -39,9 +39,8 @@ import {
 } from '@/lib/team/teammate';
 import { AnchoredPopover, ButtonLink } from '@/components/ui';
 import { isStageRoute } from '@/lib/workbenchPolicy';
+import { TeammateFace } from './TeammateFace';
 import styles from './TeamBar.module.css';
-import { initialsOf } from '@/lib/initials';
-import { avatarSources } from '@/lib/avatarSources';
 
 /** Identity survives compression; a title does not — the same rule the seat rail
  *  applies to seats, applied to people. */
@@ -53,6 +52,11 @@ const payloadOf = (member: TeamRosterMember): TeammatePayload => ({
   seat: member.seat,
   domain: member.domain,
 });
+
+/** The compact strip's chips are circles as high as the bar they sit in, so the face in one is too, inside its 2px ring. */
+const COMPACT_FACE: CSSProperties = {
+  width: 'calc(var(--canvas-bar-control, 26px) - 4px)', height: 'calc(var(--canvas-bar-control, 26px) - 4px)', flex: 'none', borderRadius: 'var(--radius-full)',
+};
 
 function TeammateChip({ member, locallyAvailable = false, compact = false, onBoard = false }: { member: TeamRosterMember; locallyAvailable?: boolean; compact?: boolean; onBoard?: boolean }) {
   const t = useTranslations('team');
@@ -95,9 +99,7 @@ function TeammateChip({ member, locallyAvailable = false, compact = false, onBoa
       title={label}
       aria-label={label}
     >
-      {member.avatarUrl
-        ? <img className={styles.avatar} {...avatarSources(member.avatarUrl, 20)} alt="" width={20} height={20} />
-        : <span className={styles.initials} style={member.kind === 'agent' ? { '--agent': agentColourCss(member.id) } as CSSProperties : undefined} aria-hidden="true">{initialsOf(member.seat ?? member.name)}</span>}
+      <TeammateFace member={member} title={label} {...(compact ? { style: COMPACT_FACE } : {})} />
       {/* The name and the availability dot are what a BAND has room for. The compact
           strip keeps the accessible name — which already carries both — and drops only
           the drawn text, so nothing is lost to a screen reader. */}
@@ -146,6 +148,7 @@ export function TeamBar({ variant = 'band', onBoard = NO_BOARD_AGENTS }: TeamBar
   const { members, loading } = useTeamRoster();
   const seated = (member: TeamRosterMember) => isTeammateOnBoard(member, onBoard);
   const pathname = usePathname() || '';
+  const back = useReturnPath();
   const [overflowOpen, setOverflowOpen] = useState(false);
   const moreRef = useRef<HTMLButtonElement | null>(null);
   const closeOverflow = useCallback(() => setOverflowOpen(false), []);
@@ -229,8 +232,8 @@ export function TeamBar({ variant = 'band', onBoard = NO_BOARD_AGENTS }: TeamBar
   // both a duplicate action and, for local canvases, a contradiction.
   const canvasOwnsInvites = isStageRoute(pathname);
   const invite = hasTenant
-    ? { href: '/workforce', label: t('invite') }
-    : { href: signInHref(pathname), label: t('inviteSignedOut') };
+    ? { href: '/workforce', label: t('invite'), press: undefined }
+    : { href: signInHref(back.path), label: t('inviteSignedOut'), press: back.press };
 
   return (
     <div className={styles.bar} role="group" aria-label={t('barLabel')}>
@@ -247,7 +250,7 @@ export function TeamBar({ variant = 'band', onBoard = NO_BOARD_AGENTS }: TeamBar
         <div className={styles.chips}>
           {team.map((member) => <TeammateChip key={member.id} member={member} locallyAvailable={canvasOwnsInvites} />)}
         </div>
-        {!canvasOwnsInvites && <ButtonLink href={invite.href} variant="ghost" size="sm" className={styles.invite}>
+        {!canvasOwnsInvites && <ButtonLink href={invite.href} {...invite.press} variant="ghost" size="sm" className={styles.invite}>
           {invite.label}
         </ButtonLink>}
       </div>

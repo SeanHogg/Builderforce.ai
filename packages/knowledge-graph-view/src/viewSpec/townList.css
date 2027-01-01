@@ -1,0 +1,5 @@
+/* In the flow of the list that stands in for the ground (`ListFallback`, the empty lot). */
+.aw-townlist { display:grid; gap:12px; min-width:0; margin-block:12px; color:var(--bf-text); }
+.aw-townlist section { min-width:0; border-radius:8px; }
+.aw-townlist section:focus { outline:2px solid var(--bf-accent); outline-offset:4px; }
+.aw-townlist ul { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 0; padding:0; list-style:none; }

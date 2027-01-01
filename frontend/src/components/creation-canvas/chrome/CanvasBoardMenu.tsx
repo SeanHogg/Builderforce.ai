@@ -14,11 +14,11 @@ import commandBarStyles from '../styles/commandBar.module.css';
 /**
  * THE BOARD MENU'S SHEETS: what is done to the BOARD rather than to the work (how you are looking at it, what it is made of, what
  * it is connected to), and the template browser it opens. `placement` is where the sheet sits: `popover` beside what opened it,
- * `sheet` across a phone. `extras` are commands the host of the sheet adds to it.
+ * `sheet` across a phone. `extras` are commands the host of the sheet adds to it, and `history` is for one with no other way to it.
  *
  * NO SAVE BUTTON HERE: a guest board is kept by taking an account, which the header's Saved chip already offers.
  */
-export function CanvasBoardSheets({ placement, extras }: { placement: 'popover' | 'sheet'; extras?: React.ReactNode }) {
+export function CanvasBoardSheets({ placement, extras, history }: { placement: 'popover' | 'sheet'; extras?: React.ReactNode; history?: boolean }) {
   const t = useTranslations('creationCanvas');
   const { hostSurfaces } = useCanvasHost();
   const { persistence } = useCanvasSessionFacts();
@@ -27,7 +27,7 @@ export function CanvasBoardSheets({ placement, extras }: { placement: 'popover' 
   const { moreOpen: open, closeMoreMenu: onClose } = useCanvasMenusSlice();
   return <>
     {open && <CanvasMenuSheet title={t('moreActions')} testId="canvas-more-menu" placement={placement} onClose={onClose}>
-      <CanvasBoardMenuBody onDismiss={onClose} />
+      <CanvasBoardMenuBody onDismiss={onClose} history={history} />
       {extras}
       {(phoneViewport || hostSurfaces) && persistence === 'server' && <CanvasAppPanel sessionId={sessionId} />}
     </CanvasMenuSheet>}
@@ -46,7 +46,7 @@ export function CanvasBoardMenu() {
   return (
       <span className={commandBarStyles.handoffGroup} data-testid="canvas-board-menu">
           <button type="button" className={styles.sessionActionButton} aria-expanded={open} aria-haspopup="menu" aria-label={t('moreActions')} title={t('moreActions')} onClick={onToggle}><Icon name="more-horizontal" size={null} /></button>
-          <CanvasBoardSheets placement={phoneViewport ? 'sheet' : 'popover'} />
+          <CanvasBoardSheets placement={phoneViewport ? 'sheet' : 'popover'} history />
       </span>
   );
 }

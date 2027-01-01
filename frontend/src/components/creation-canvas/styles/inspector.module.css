@@ -396,6 +396,6 @@
   /* On a phone the panel is the width of the screen and sits under the top chrome; a
        560px wide reading has nowhere to go, so both readings share the same box and only
        the CONTENT changes between them. */
-  :global([data-canvas-shell]:not([data-host='editor'])) .anchoredPanel, :global([data-canvas-shell]:not([data-host='editor'])) .anchoredPanel[data-expanded='true'] { left:8px !important; right:8px; top:var(--canvas-top-chrome-space) !important; width:auto; max-height:calc(100% - var(--canvas-top-chrome-space) - var(--composer-space) - 16px); }
+  :global([data-canvas-shell]:not([data-host='editor'])) .anchoredPanel, :global([data-canvas-shell]:not([data-host='editor'])) .anchoredPanel[data-expanded='true'] { left:8px !important; right:8px; top:calc(var(--canvas-top-chrome-space) + 8px) !important; width:auto; max-height:calc(100% - var(--canvas-top-chrome-space) - var(--composer-space) - 16px); }
   :global([data-canvas-shell]:not([data-host='editor'])) .anchoredPanel::before { display:none; }
 }

@@ -23,6 +23,21 @@ export async function findWorldPlaces(name: string): Promise<HTMLElement[]> {
   return within(tools.querySelector<HTMLElement>('.aw-search-results')!).queryAllByRole('button', { name });
 }
 
+/** The session's own ••• menu over the World: the World bar's Tools, then its last row. Already open ⇒ it is left open. */
+export async function openSessionMenu(): Promise<HTMLElement> {
+  if (!screen.queryByTestId('canvas-more-menu')) {
+    fireEvent.click(await screen.findByTestId('world-tools-button'));
+    fireEvent.click(within(screen.getByTestId('world-tools-menu')).getByRole('button', { name: 'More session actions' }));
+  }
+  return screen.getByTestId('canvas-more-menu');
+}
+
+/** Opens who is here from the header's faces, and gives the roster. */
+export function openPeople(): HTMLElement {
+  fireEvent.click(screen.getByTestId('agent-world-header').querySelector('[data-header-part="people"] button')!);
+  return within(screen.getByTestId('canvas-header-people')).getByLabelText('Active collaborators');
+}
+
 /** Opens the place with this name; the last one added when several share it. */
 export async function openWorldPlace(name: string): Promise<void> {
   const place = (await findWorldPlaces(name)).at(-1);

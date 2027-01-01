@@ -40,6 +40,7 @@ vi.mock('@/components/ConfirmProvider', () => ({ useConfirm: () => vi.fn(async (
 vi.mock('@/lib/viewerSession', () => ({ useViewerSession: () => ({ ready: true, hasTenant: false, tenantId: null }) }));
 const toasts = vi.hoisted(() => ({ show: vi.fn(), success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn(), dismiss: vi.fn() }));
 vi.mock('@/components/ToastProvider', () => ({ useToast: () => toasts }));
+vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
 
 // jsdom draws no 3D, so the objects on the real World's ground are drawn beside it (`WorldCards`).
 vi.mock('./canvasLazyPanels', async (importOriginal) => {

@@ -1,8 +1,11 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TeamRosterMember } from '@/lib/kernel/kernelApi';
 import { publishActiveRun, withdrawActiveRun } from '@/lib/runTarget/activeRun';
-import { fakeAppSession, OBJECT_ID } from '@/lib/sessionAgents/sessionAgentTestkit';
+import { fakeAppSession, OBJECT_ID, runStep } from '@/lib/sessionAgents/sessionAgentTestkit';
+import { reportSiteRun, resetSiteRuns } from '@/lib/workspace/siteRunRegistry';
+import { startFailureOf } from '@/lib/sessionAgents/tabRuns';
+import { cardAddress, useWorkspaceCommands } from '@/lib/workspace/workspaceCommands';
 import type { CanvasBoardBridge } from '../canvasBoardBridge';
 import { createSessionAgentServer } from './sessionAgentServer.testkit';
 
@@ -32,6 +35,12 @@ vi.mock('@/lib/team/useTeamRoster', () => ({ useTeamRoster: () => roster }));
 vi.mock('@/components/llm/ModelSelect', () => ({ ModelSelect: () => null }));
 vi.mock('@/components/creation-sessions/SessionScheduleSettings', () => ({ SessionScheduleSettings: () => null }));
 vi.mock('@/components/ConfirmProvider', () => ({ useConfirm: () => async () => true }));
+const draft = vi.hoisted(() => ({ hasAccount: true, requireAccount: vi.fn(), save: vi.fn(async (_action: string): Promise<string | null> => null) }));
+vi.mock('../chrome/canvasSessionContext', () => ({
+  useCanvasSessionFacts: () => ({ requireAccount: draft.requireAccount }),
+  useCanvasSessionControls: () => ({ hasAccount: draft.hasAccount, claimingDraft: false, setClaimingDraft: () => undefined }),
+}));
+vi.mock('../hooks/useSaveDraftSession', () => ({ useSaveDraftSession: () => draft.save }));
 
 import { SessionAgentsTab } from './SessionAgentsTab';
 
@@ -61,8 +70,11 @@ beforeEach(() => {
   held.showApp = vi.fn();
   roster.members = [member('seat:finance', 'CFO', 'CFO'), member('cto-id', 'CTO', null), member('w-1', 'Ada', null)];
   app = fakeAppSession();
+  draft.hasAccount = true;
+  draft.requireAccount.mockClear();
+  draft.save.mockClear();
 });
-afterEach(() => { cleanup(); withdrawActiveRun('3', app.session); });
+afterEach(() => { cleanup(); withdrawActiveRun('3', app.session); resetSiteRuns(); });
 
 describe('giving an agent work in a session', () => {
   it('goes from describing to a checked result, one named button at a time', async () => {
@@ -139,9 +151,113 @@ describe('the app an agent runs in', () => {
     act(publish);
     await nextSays('CFO is working');
   });
+
+  it('regression: an app that was stopped is told to start, and the agent comes back in front once it has', async () => {
+    const told = vi.fn(), openWorldAgent = vi.fn();
+    // A copy of the card holds the same project: only this card is told.
+    held.app = { ...APP, nodeId: 'told' };
+    const workspace = renderHook(() => useWorkspaceCommands(cardAddress('told'), told));
+    await saveDuty();
+    render(<SessionAgentsTab board={board({ openWorldAgent })} canRun />);
+    fireEvent.click(await screen.findByRole('button', { name: /CFO/ }));
+    fireEvent.click(await screen.findByTestId('session-agent-next'));
+    await nextSays('Starting the app');
+    expect(told).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ type: 'run' }));
+    expect(openWorldAgent).not.toHaveBeenCalled();
+    act(publish);
+    await nextSays('CFO is working');
+    expect(openWorldAgent).toHaveBeenCalledExactlyOnceWith('seat:finance', { onlyFrom: 'app' });
+    workspace.unmount();
+  });
+
+  it('regression: an app with no application manifest can host an agent once it is up', async () => {
+    await saveDuty();
+    await openCfo();
+    fireEvent.click(next());
+    await nextSays('Starting the app');
+    act(() => reportSiteRun('site', 'live'));
+    await nextSays('CFO is working');
+  });
+
+  it('regression: an app of a kind that never runs as an app is said so at once, and nothing offers to start it', async () => {
+    held.app = { ...APP, modality: 'voice' };
+    await saveDuty();
+    await openCfo();
+    expect(next()).toHaveTextContent('CFO cannot run in this app');
+    expect(next()).toBeDisabled();
+    expect(screen.getByText(/never runs as an app/)).toBeInTheDocument();
+    expect(held.showApp).not.toHaveBeenCalled();
+  });
+
+  it('regression: the wait for the app can be cancelled, which is no failure and brings nothing to the front', async () => {
+    const openWorldAgent = vi.fn();
+    await saveDuty();
+    render(<SessionAgentsTab board={board({ openWorldAgent })} canRun />);
+    fireEvent.click(await screen.findByRole('button', { name: /CFO/ }));
+    fireEvent.click(await screen.findByTestId('session-agent-next'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    await nextSays('Start the app and run CFO');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+    act(publish);
+    await nextSays('Run CFO now');
+    expect(server().isHosting()).toBe(false);
+    expect(openWorldAgent).not.toHaveBeenCalled();
+  });
+
+  it('regression: a start that failed while the app covered the panel is what the panel says, not the run before it', async () => {
+    await saveDuty();
+    const checks = [{ criterionId: 'c1', text: 'The budget adds up', verdict: 'passed' as const, reason: null, evidence: [1] }];
+    server().addRun('seat:finance', { status: 'succeeded', checks, review: { at: new Date().toISOString(), model: 'reviewer', problem: null } });
+    await openCfo();
+    expect(screen.getByText('Validated')).toBeInTheDocument();
+    fireEvent.click(next());
+    await nextSays('Starting the app');
+    cleanup();
+    const { start } = server().runsApi;
+    server().runsApi.start = async () => { throw new Error('offline'); };
+    publish();
+    await waitFor(() => expect(startFailureOf(sessionId, 'seat:finance')).not.toBeNull());
+
+    await openCfo();
+    expect(screen.getByText('Did not start')).toHaveAttribute('role', 'status');
+    expect(screen.queryByText('Validated')).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Run' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('alert')).toHaveTextContent('offline');
+
+    server().runsApi.start = start;
+    fireEvent.click(next());
+    await nextSays('CFO is working');
+    expect(screen.queryByText('Did not start')).toBeNull();
+  });
 });
 
 describe('a run', () => {
+  it('regression: the panel says it runs in the agent runtime, what it changed, and that it was validated', async () => {
+    publish();
+    server().verdicts.set('The budget adds up', { verdict: 'passed', evidence: [1] });
+    await saveDuty();
+    await openCfo();
+    expect(screen.getByText('Saved')).toHaveAttribute('role', 'status');
+    fireEvent.click(next());
+    expect(await screen.findByText('Running in the agent runtime')).toHaveAttribute('role', 'status');
+    act(() => server().work({ objectIds: [OBJECT_ID], wrote: true, evidence: true }));
+    expect(await screen.findByText('It changed 1 object: The budget')).toBeInTheDocument();
+    await act(() => server().finish());
+    expect(await screen.findByText('Validated')).toHaveAttribute('role', 'status');
+    expect(screen.getByText('It changed 1 object: The budget')).toBeInTheDocument();
+  });
+
+  it('regression: a failed run says so, with its reason', async () => {
+    publish();
+    await saveDuty();
+    server().addRun('seat:finance', { status: 'failed', error: 'The model gave no answer' });
+    await openCfo();
+    expect(screen.getByText('Run failed')).toHaveAttribute('role', 'status');
+    expect(screen.getByText('The model gave no answer')).toBeInTheDocument();
+    expect(screen.getByText('It changed nothing on the board.')).toBeInTheDocument();
+  });
+
   it('can be steered and stopped while it works', async () => {
     publish();
     await saveDuty();
@@ -187,6 +303,70 @@ describe('a run', () => {
     expect(screen.getByText('Not checked')).toBeInTheDocument();
     expect(screen.queryByText('Passed')).toBeNull();
   });
+
+  const judged = (verdict: 'passed' | 'failed') => ({
+    status: 'succeeded' as const, review: { at: '2026-01-01T00:03:00.000Z', model: 'reviewer', problem: null },
+    checks: [{ criterionId: 'c1', text: 'The budget adds up', verdict, reason: 'The budget was not touched', evidence: [1] }],
+  });
+
+  it('regression: changes that wait for an answer are what the result says, never "changed nothing" or "did not pass"', async () => {
+    publish();
+    const openWorldAgent = vi.fn();
+    await saveDuty();
+    server().ask(server().addRun('seat:finance', judged('failed')));
+    render(<SessionAgentsTab board={board({ openWorldAgent })} canRun />);
+    fireEvent.click(await screen.findByRole('button', { name: /CFO/ }));
+    expect(await screen.findByText('Waiting for your answer')).toHaveAttribute('role', 'status');
+    expect(screen.queryByText('It changed nothing on the board.')).toBeNull();
+    expect(screen.queryByText('The budget was not touched')).toBeNull();
+    expect(await screen.findByText('Not checked')).toBeInTheDocument();
+    expect(next()).toHaveTextContent('Answer what CFO asks');
+    fireEvent.click(screen.getByRole('button', { name: '1 change waits for you' }));
+    expect(openWorldAgent).toHaveBeenCalledExactlyOnceWith('seat:finance', { tab: 'needsYou' });
+  });
+
+  it('regression: a change allowed after the check asks for the check again', async () => {
+    publish();
+    await saveDuty();
+    server().addRun('seat:finance', { ...judged('failed'), steps: [runStep({ at: '2026-01-01T00:05:00.000Z', objectIds: [OBJECT_ID], wrote: true })] });
+    await openCfo();
+    await nextSays('Check the result');
+    expect(screen.getByText(/changed the board after this check/)).toBeInTheDocument();
+    server().verdicts.set('The budget adds up', { verdict: 'passed', evidence: [1] });
+    fireEvent.click(next());
+    expect(await screen.findByText('Validated')).toBeInTheDocument();
+  });
+
+  it('regression: a result that could not be stored says so, and is stored with Try again', async () => {
+    publish();
+    server().verdicts.set('The budget adds up', { verdict: 'passed', evidence: [1] });
+    await saveDuty();
+    await openCfo();
+    fireEvent.click(next());
+    await nextSays('CFO is working');
+    let reachable = false;
+    act(() => server().finishUnsaved(() => reachable));
+    await nextSays('Try again to save the result');
+    expect(screen.getByRole('alert')).toHaveTextContent('could not save the result');
+    expect(screen.queryByText(/stopped reporting/)).toBeNull();
+    fireEvent.click(next());
+    await nextSays('Try again to save the result');
+    reachable = true;
+    fireEvent.click(next());
+    expect(await screen.findByText('Validated')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+it('regression: an editor without the right to run can say what the agent does, and is told what running takes', async () => {
+  publish();
+  render(<SessionAgentsTab board={board()} canRun={false} />);
+  fireEvent.click(await screen.findByRole('button', { name: /CFO/ }));
+  fireEvent.change(await screen.findByRole('textbox', { name: 'What CFO does here' }), { target: { value: 'Check the budget' } });
+  fireEvent.click(next());
+  expect(await screen.findByText(/needs run access/)).toBeInTheDocument();
+  expect(server().agents()).toHaveLength(1);
+  expect(screen.queryByTestId('session-agent-next')).toBeNull();
 });
 
 describe('the list of agents', () => {
@@ -195,6 +375,29 @@ describe('the list of agents', () => {
     expect(await screen.findByRole('button', { name: /CTO.*Leads Make/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /CFO.*Leads Measure/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Ada.*No job here yet/ })).toBeInTheDocument();
+  });
+
+  it('regression: the leads, the workspace\'s own agents and the specialists are three groups, and each row says its area', async () => {
+    roster.members.push(member('designer-t1', 'Dee', null), { ...member('w-2', 'Bo', null), area: 'reach' });
+    show();
+    const leads = await screen.findByRole('region', { name: 'Leads, one for each area' });
+    expect(within(leads).getByRole('button', { name: /CFO.*Leads Measure/ })).toBeInTheDocument();
+    const own = screen.getByRole('region', { name: 'Your agents' });
+    expect(within(own).getByRole('button', { name: /Bo.*Reach/ })).toBeInTheDocument();
+    expect(within(own).getByRole('button', { name: /Ada.*No area yet/ })).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Specialists' })).getByRole('button', { name: /Dee.*Idea/ })).toBeInTheDocument();
+  });
+
+  it('regression: whoever may edit can make a new agent, with or without the right to run, and nobody else', async () => {
+    for (const canRun of [true, false]) {
+      const view = render(<SessionAgentsTab board={board()} canRun={canRun} />);
+      fireEvent.click(await screen.findByRole('button', { name: 'New agent' }));
+      expect(screen.getByRole('form', { name: 'New agent' })).toBeInTheDocument();
+      view.unmount();
+    }
+    render(<SessionAgentsTab board={board({ edits: null })} canRun />);
+    await screen.findByRole('region', { name: 'Your agents' });
+    expect(screen.queryByRole('button', { name: 'New agent' })).toBeNull();
   });
 
   it('opens on the agent somebody asked for, and again when another is', async () => {
@@ -207,6 +410,31 @@ describe('the list of agents', () => {
   it('a draft on this device cannot have working agents, and says what to do', () => {
     render(<SessionAgentsTab board={board({ persistence: 'local' })} canRun />);
     expect(screen.getByText(/Save it to your workspace/)).toBeInTheDocument();
+  });
+
+  it('regression: a draft is saved from here at once by somebody signed in, and through the account prompt by a guest', () => {
+    const view = render(<SessionAgentsTab board={board({ persistence: 'local' })} canRun />);
+    fireEvent.click(screen.getByRole('button', { name: 'Save this session and continue' }));
+    expect(draft.save).toHaveBeenCalledExactlyOnceWith('agents');
+    expect(draft.requireAccount).not.toHaveBeenCalled();
+    draft.hasAccount = false;
+    view.unmount();
+    render(<SessionAgentsTab board={board({ persistence: 'local' })} canRun />);
+    fireEvent.click(screen.getByRole('button', { name: 'Save this session and continue' }));
+    expect(draft.requireAccount).toHaveBeenCalledExactlyOnceWith('agents', 'Create a free account to put agents to work', expect.stringContaining('saved to your workspace'));
+    expect(draft.save).toHaveBeenCalledOnce();
+  });
+
+  it('regression: a draft that could not be saved says why beside its button', async () => {
+    draft.save.mockResolvedValueOnce('This session could not be saved.');
+    render(<SessionAgentsTab board={board({ persistence: 'local' })} canRun />);
+    fireEvent.click(screen.getByTestId('session-agents-save-draft'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('This session could not be saved.');
+  });
+
+  it('somebody who may not edit a draft is offered no save', () => {
+    render(<SessionAgentsTab board={board({ persistence: 'local', edits: null })} canRun />);
+    expect(screen.queryByTestId('session-agents-save-draft')).toBeNull();
   });
 
   it('somebody who may not edit can look, and has nothing to press', async () => {

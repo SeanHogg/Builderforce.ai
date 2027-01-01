@@ -29,6 +29,7 @@ import {
 } from '@seanhogg/builderforce-brain-embedded';
 import type { PromptOptionsCommands } from '../promptOptions/ActionsPane';
 import type { PromptOptionsLabels } from '../promptOptions/types';
+import { useHeldLine } from './useHeldLine';
 import { useCommandRowRenderer } from './ComposerCommandRows';
 import { composerCommandRowLabels, type ComposerCommandRowLabels } from './labels';
 
@@ -106,9 +107,13 @@ export function useComposerCommands({
     return runCommandLine(line, { record, ask, runs, newRunId: () => crypto.randomUUID() }, refused);
   }, [ask, runs, refused]);
 
+  const hold = useHeldLine({
+    help, draftStore, activeChatId, setNotice: setFailure,
+    again: (queueAfter) => (queueAfter ? latest.current.queueOr(queueAfter)() : latest.current.submitLine()),
+  });
   const actions = composerCommandActions({
     draft: draftStore, submit, seed, runCommand, ask: (line) => ask({ text: line }), showFailure: setFailure,
-    spoken: (line) => spokenCommandLine(line, help),
+    spoken: (line) => spokenCommandLine(line, help), hold,
   });
   // The actions close over this render's props; the ones handed out below are stable so memoized rows are not re-rendered.
   const latest = useRef(actions);

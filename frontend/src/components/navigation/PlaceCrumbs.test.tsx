@@ -41,7 +41,8 @@ describe('the top bar over real places', () => {
   it('regression: World › town › place, in that order, and no strip of stages', () => {
     show('/finance');
     const crumbs = screen.getByTestId('place-crumbs');
-    expect(crumbs).toHaveTextContent('nav.crumbs.world›nav.stage.run›nav.place.money');
+    expect(crumbs).toHaveTextContent(/^nav\.crumbs\.worldnav\.stage\.runnav\.place\.money$/);
+    expect(crumbs.querySelectorAll('span[aria-hidden] svg')).toHaveLength(2);
     expect(within(crumbs).getAllByRole('button')).toHaveLength(1);
     expect(screen.queryByRole('navigation', { name: 'nav.journey.label' })).toBeNull();
   });

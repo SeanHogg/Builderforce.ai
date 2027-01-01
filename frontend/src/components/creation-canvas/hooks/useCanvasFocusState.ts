@@ -47,8 +47,11 @@ export function useCanvasFocusState() {
   }, []);
   const [releaseFocus, setReleaseFocus] = useState<string | null>(null);
   const [talktrackOpen, setTalktrackOpen] = useState(false);
+  // Set while a walkthrough is being recorded, its panel open or shut: what ends it. The recorder itself stays in its panel.
+  const [stopTalktrack, setStopTalktrack] = useState<(() => void) | null>(null);
   return {
     frameFocus, setFrameFocus, trainingFocus, setTrainingFocus, gameShipFocus, setGameShipFocus,
     publishFocus, setPublishFocus, releaseFocus, setReleaseFocus, talktrackOpen, setTalktrackOpen,
+    stopTalktrack, setStopTalktrack,
   };
 }

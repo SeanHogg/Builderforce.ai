@@ -4,29 +4,22 @@
  * drawn, all areas in one draw. A click on another area enters it.
  */
 
-import { useContext, useEffect, useMemo, useRef } from 'react';
+import { useContext, useMemo } from 'react';
 import { Html } from '@react-three/drei';
-import { useThree } from '@react-three/fiber';
 import type { CSSProperties } from 'react';
 import { U } from '../../../compute/tasks/placement/levelGeometry';
 import { AGENT_WORLD_COPY_EN } from '../../../viewSpec/agentWorldCopy';
 import { sessionTone, standsOnGround, type StandingSession, type WorldSessions } from '../../../viewSpec/sessions/worldSessions';
-import { WorldGraphContext } from '../../../viewSpec/worldGraph';
-import { WorldModeContext } from '../../../viewSpec/worldMode';
+import { wholeGround } from '../../../viewSpec/worldTowns';
 import { StageBusContext, type StageBus } from '../../anchor/stageBus';
-import { groundUse } from '../../interaction/groundUse';
-import { stageBoxOf } from '../../interaction/stageBox';
-import { stagePickOf } from '../../interaction/stagePick';
-import { HQ_YARD } from '../field/groundOnShow';
-import { boundsOf } from '../field/placedSlots';
 import { toneOf, type Ribbons } from '../field/ribbons';
 import { useRibbonMesh } from '../field/useRibbonMesh';
-import { worldCameraOf } from '../field/worldCamera';
+import { useWholeView } from '../field/useWholeView';
 import { WorkspaceSiteContext } from '../hq/siteContext';
 import type { WorldLayerProps } from '../worldLayers';
-import { bindSessionClicks, type SessionClickPorts } from './sessionClicks';
 import { groundRectOfArea, sessionAt } from './sessionGround';
 import { SessionPlates } from './SessionPlates';
+import { useGroundClicks } from './useGroundClicks';
 
 /** Over the land, under what stands or is drawn on it. */
 const AREA_Y = 0.02;
@@ -54,32 +47,16 @@ const CLICK_THROUGH: CSSProperties = { pointerEvents: 'none' };
 
 function Areas({ bus, sessions }: { bus: StageBus; sessions: WorldSessions }) {
     const site = useContext(WorkspaceSiteContext);
-    const { mode } = useContext(WorldModeContext);
-    const copy = useContext(WorldGraphContext)?.copy ?? AGENT_WORLD_COPY_EN;
-    const { gl } = useThree();
+    const copy = site?.copy ?? AGENT_WORLD_COPY_EN;
     const { entered, list } = sessions;
     const standing = useMemo(() => list.filter(standsOnGround), [list]);
     const mesh = useRibbonMesh((ribbons) => { for (const session of standing) drawArea(ribbons, session, session.id === entered); }, [standing, entered], AREA_ORDER);
-    useSessionCamera(bus, standing, entered);
-
-    const ports = useRef<SessionClickPorts>(null!);
-    ports.current = {
-        taken: (x, y) => {
-            if (mode === 'walk' || groundUse(site?.editing)) return true;
-            const box = gl.domElement.getBoundingClientRect();
-            return stagePickOf(bus)?.objectAt(x, y) != null || bus.pick(x - box.left, y - box.top) != null;
-        },
-        sessionAt: (x, y) => {
-            const at = stagePickOf(bus)?.groundAt(x, y);
-            const id = at && sessionAt({ x: at[0] / U, z: at[1] / U }, standing.map((session) => ({ id: session.id, area: session.stand.area })));
-            return id && id !== entered ? id : null;
-        },
-        enter: sessions.enter,
-    };
-    useEffect(() => {
-        const box = stageBoxOf(gl.domElement);
-        return box ? bindSessionClicks(box, gl.domElement, () => ports.current) : undefined;
-    }, [gl]);
+    const places = site?.places;
+    useWholeView(bus, useMemo(() => wholeGround(places ?? [], list), [places, list]), entered, site?.panelShare);
+    useGroundClicks(bus, (point) => {
+        const id = sessionAt(point, standing.map((session) => ({ id: session.id, area: session.stand.area })));
+        return id && id !== entered ? id : null;
+    }, sessions.enter);
 
     return <>
         <group scale={U}><primitive object={mesh} /></group>
@@ -87,32 +64,4 @@ function Areas({ bus, sessions }: { bus: StageBus; sessions: WorldSessions }) {
             <SessionPlates bus={bus} sessions={standing} entered={entered} copy={copy} onEnter={sessions.enter} />
         </Html>
     </>;
-}
-
-/**
- * Entering a session flies to it, leaving one flies out over all of them. The board of the entered session may then show the view it
- * was left with: it asks the camera later, so its view wins. A camera somebody already moved is not taken from them by a list that
- * only now arrived.
- */
-function useSessionCamera(bus: StageBus, standing: readonly StandingSession[], entered: string | null): void {
-    const shown = useRef<string | null>(null);
-    const opening = useRef<{ x: number; z: number; width: number } | null>(null);
-    useEffect(() => { opening.current = worldCameraOf(bus).view(); }, [bus]);
-    const area = standing.find(({ id }) => id === entered)?.stand.area;
-    const known = entered === null ? standing.length > 0 : area !== undefined;
-    useEffect(() => {
-        const key = entered ?? '';
-        if (!known || shown.current === key) return;
-        const first = shown.current === null;
-        shown.current = key;
-        const camera = worldCameraOf(bus);
-        if (first && entered === null) {
-            const now = camera.view(), then = opening.current;
-            if (then && (then.x !== now.x || then.z !== now.z || then.width !== now.width)) return;
-        }
-        const rect = area ? groundRectOfArea(area) : boundsOf([HQ_YARD, ...standing.map(({ stand }) => groundRectOfArea(stand.area))]);
-        if (rect) camera.focus(rect);
-        // The area as it is when the session is entered: one that is moved later does not pull the camera along.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [bus, entered, known]);
 }

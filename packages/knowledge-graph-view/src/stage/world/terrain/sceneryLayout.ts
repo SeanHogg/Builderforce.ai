@@ -31,8 +31,9 @@ const TRIES_PER_PINE = 24;
 const TREE_BELT = { from: 8, to: 30 };
 const TREE_ROOM = 1.6;
 
-const isInside = (x: number, z: number, { x: left, y: top, w, h }: GroundRect, room: number): boolean =>
-    x > left - room && x < left + w + room && z > top - room && z < top + h + room;
+/** A point stands on one of these rectangles, or nearer to it than `room`. */
+const isOn = (x: number, z: number, rects: readonly GroundRect[], room: number): boolean =>
+    rects.some(({ x: left, y: top, w, h }) => x > left - room && x < left + w + room && z > top - room && z < top + h + room);
 
 function pine(x: number, z: number, size: number): ScenerySolid[] {
     return [
@@ -47,7 +48,7 @@ function pines(count: number, taken: readonly GroundRect[]): ScenerySolid[] {
     const { x, y, w, h } = WORLD_BOUNDS;
     for (let tries = count * TRIES_PER_PINE, left = count; tries > 0 && left > 0; tries -= 1) {
         const px = x + random() * w, pz = y + random() * h, size = 0.8 + random() * 1.1, inland = shoreDistance(px, pz);
-        if (inland < TREE_BELT.from || inland > TREE_BELT.to || taken.some((rect) => isInside(px, pz, rect, TREE_ROOM))) continue;
+        if (inland < TREE_BELT.from || inland > TREE_BELT.to || isOn(px, pz, taken, TREE_ROOM)) continue;
         out.push(...pine(px, pz, size));
         left -= 1;
     }
@@ -70,16 +71,19 @@ function edgeOf(site: TownSite, dx: number, dz: number): number {
     return Math.min(width / 2 / Math.max(Math.abs(dx), 1e-6), depth / 2 / Math.max(Math.abs(dz), 1e-6));
 }
 
-function road(from: TownSite, to: TownSite): ScenerySolid[] {
+/** A road is laid in one length per lamp; a length that would cross taken ground is left out with its lamp. */
+function road(from: TownSite, to: TownSite, taken: readonly GroundRect[]): ScenerySolid[] {
     const across = to.x - from.x, along = to.z - from.z, far = Math.hypot(across, along), dx = across / far, dz = along / far;
     const start = edgeOf(from, dx, dz), length = far - start - edgeOf(to, dx, dz);
     if (length <= 0) return [];
     const at = (run: number) => ({ x: from.x + dx * (start + run), z: from.z + dz * (start + run) });
-    const middle = at(length / 2);
-    const out: ScenerySolid[] = [{ shape: 'box', ...middle, y: 0, w: ROAD.width, h: ROAD.height, d: length, turn: Math.atan2(dx, dz), tone: 'sandWet' }];
-    const lamps = Math.max(1, Math.round(length / ROAD.lampEvery));
+    const out: ScenerySolid[] = [];
+    const lamps = Math.max(1, Math.round(length / ROAD.lampEvery)), piece = length / lamps;
     for (let i = 0; i < lamps; i += 1) {
-        const { x, z } = at(((i + 0.5) / lamps) * length), side = i % 2 ? ROAD.lampSide : -ROAD.lampSide;
+        const spots = [0, 0.25, 0.5, 0.75, 1].map((share) => at((i + share) * piece));
+        if (spots.some((spot) => isOn(spot.x, spot.z, taken, ROAD.lampSide))) continue;
+        const { x, z } = at((i + 0.5) * piece), side = i % 2 ? ROAD.lampSide : -ROAD.lampSide;
+        out.push({ shape: 'box', x, y: 0, z, w: ROAD.width, h: ROAD.height, d: piece, turn: Math.atan2(dx, dz), tone: 'sandWet' });
         out.push(...lampAt(x + dz * side, z - dx * side));
     }
     return out;
@@ -89,13 +93,14 @@ function road(from: TownSite, to: TownSite): ScenerySolid[] {
 
 const PIER = { x: -12, width: 2.2, plank: 0.9, gap: 0.12, from: 2, planks: 12, deck: 0.35 } as const;
 
-function pier(): ScenerySolid[] {
+function pier(taken: readonly GroundRect[]): ScenerySolid[] {
     const out: ScenerySolid[] = [];
     // From the sand on the south shore, out over the water.
     let shore = 0;
     while (isDryLand(PIER.x, shore)) shore += 0.5;
     for (let i = 0; i < PIER.planks; i += 1) {
         const z = shore - PIER.from + i * (PIER.plank + PIER.gap);
+        if (isOn(PIER.x, z, taken, PIER.width / 2)) continue;
         out.push({ shape: 'box', x: PIER.x, y: PIER.deck, z, w: PIER.width, h: 0.12, d: PIER.plank, tone: 'bark' });
         if (i % 4 === 0) {
             for (const side of [-1, 1]) out.push({ shape: 'cyl', x: PIER.x + (side * PIER.width) / 2, y: 0, z, w: 0.2, h: 0.9, d: 0.2, tone: 'bark' });
@@ -104,9 +109,9 @@ function pier(): ScenerySolid[] {
     return out;
 }
 
-/** Everything on the open ground at this level; `taken` is ground that trees must leave free beside the fixed sites. */
+/** Everything on the open ground at this level. All of it leaves `taken` free (the sessions' areas); the trees leave the fixed sites free too. */
 export function sceneryLayout(level: SceneryLevel, taken: readonly GroundRect[] = []): ScenerySolid[] {
     if (level === 'off') return [];
     const clear = [...fixedSites().map(({ rect }) => rect), ...taken];
-    return [...TOWN_ROADS.flatMap(([from, to]) => road(TOWN_SITES[from], TOWN_SITES[to])), ...pier(), ...pines(PINES[level], clear)];
+    return [...TOWN_ROADS.flatMap(([from, to]) => road(TOWN_SITES[from], TOWN_SITES[to], taken)), ...pier(taken), ...pines(PINES[level], clear)];
 }

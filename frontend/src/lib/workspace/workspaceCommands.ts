@@ -20,7 +20,13 @@ export type WorkspaceCommand =
   /** Open a bottom-panel tab, or close the panel when that tab is already showing. */
   | { type: 'togglePanel'; panel: BottomPanelTab }
   /** Open a file in the Code view (a chat's "files changed" card). */
-  | { type: 'openFile'; path: string };
+  | { type: 'openFile'; path: string }
+  /** Start the app, unless it is up or coming up (an agent needs it running). Sent to its card. `nothingToRun`: it has no files to start from. */
+  | { type: 'run'; nothingToRun?: () => void };
+
+/** Who a command is for: a workspace, or ONE card of a board. Cards copied from one another hold the same workspace. */
+export type CommandAddress = WorkspaceId | `card:${string}`;
+export const cardAddress = (siteId: string): CommandAddress => `card:${siteId}`;
 
 /** One terminal (run, checks, publish build and the shell share its scrollback), then Problems and Console. */
 export type BottomPanelTab = 'terminal' | 'problems' | 'console';
@@ -29,13 +35,13 @@ const EVENT = 'bf:workspace-command';
 const bus = typeof EventTarget === 'undefined' ? null : new EventTarget();
 
 interface Envelope {
-  projectId: WorkspaceId;
+  projectId: CommandAddress;
   command: WorkspaceCommand;
 }
 
 /** How many handlers each workspace has mounted, and what is waiting for the first. */
-const listening = new Map<WorkspaceId, number>();
-const waiting = new Map<WorkspaceId, WorkspaceCommand[]>();
+const listening = new Map<CommandAddress, number>();
+const waiting = new Map<CommandAddress, WorkspaceCommand[]>();
 
 /**
  * Send `command` to the workspace of `projectId`.
@@ -45,7 +51,7 @@ const waiting = new Map<WorkspaceId, WorkspaceCommand[]>();
  * mounted yet, so a plain send would reach nobody; a waiting command is delivered once the
  * workspace's handlers are subscribed (after the commit that mounted them).
  */
-export function sendWorkspaceCommand(projectId: WorkspaceId, command: WorkspaceCommand, options: { whenReady?: boolean } = {}): void {
+export function sendWorkspaceCommand(projectId: CommandAddress, command: WorkspaceCommand, options: { whenReady?: boolean } = {}): void {
   if (options.whenReady && !listening.get(projectId)) {
     waiting.set(projectId, [...(waiting.get(projectId) ?? []), command]);
     return;
@@ -53,7 +59,7 @@ export function sendWorkspaceCommand(projectId: WorkspaceId, command: WorkspaceC
   bus?.dispatchEvent(new CustomEvent<Envelope>(EVENT, { detail: { projectId, command } }));
 }
 
-function deliverWaiting(projectId: WorkspaceId): void {
+function deliverWaiting(projectId: CommandAddress): void {
   const commands = waiting.get(projectId);
   if (!commands) return;
   waiting.delete(projectId);
@@ -61,7 +67,7 @@ function deliverWaiting(projectId: WorkspaceId): void {
 }
 
 /** Handle commands addressed to the workspace of `projectId`. */
-export function useWorkspaceCommands(projectId: WorkspaceId, handle: (command: WorkspaceCommand) => void): void {
+export function useWorkspaceCommands(projectId: CommandAddress, handle: (command: WorkspaceCommand) => void): void {
   const handleRef = useRef(handle);
   useEffect(() => {
     handleRef.current = handle;

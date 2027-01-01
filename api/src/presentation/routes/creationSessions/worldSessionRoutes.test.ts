@@ -37,6 +37,7 @@ vi.mock('../../../application/creation/sessionAccess', async (original) => {
 const store = vi.hoisted(() => ({ sessionsOf: vi.fn(), takenByOthers: vi.fn(), place: vi.fn() }));
 vi.mock('../../../infrastructure/repositories/WorldSessionRepository', () => ({ createWorldSessionStore: () => store }));
 
+import { buildPreview } from '../../../application/creation/creationGraphWriter';
 import { errorHandler } from '../../middleware/errorHandler';
 import { createCreationSessionRoutes } from '../creationSessionRoutes';
 
@@ -90,12 +91,19 @@ describe('GET /world', () => {
     expect(status).toBe(200);
     expect(body).toEqual({
       sessions: [
-        { id: SESSION, title: 'Budget', createdAt: '2026-12-01T00:00:00.000Z', worldArea: AREA, objectCount: 20, extent: { minX: -5, minY: 50, maxX: 10, maxY: 70 }, needsYou: 2, running: true, canEdit: true },
+        { id: SESSION, title: 'Budget', createdAt: '2026-12-01T00:00:00.000Z', worldArea: AREA, objectCount: 20, extent: { minX: -5, minY: 50, maxX: 350, maxY: 370 }, needsYou: 2, running: true, canEdit: true },
         { id: 'viewed', title: 'Budget', createdAt: '2026-12-01T00:00:00.000Z', worldArea: null, objectCount: 0, extent: null, needsYou: 0, running: false, canEdit: false },
       ],
       taken: [{ x: 40, y: 0, w: 14, h: 10 }],
     });
     expect(store.sessionsOf.mock.calls[0]!.slice(0, 2)).toEqual([{ tenantId: TENANT, segmentId: SEGMENT } satisfies WorldGround, 'ann']);
+  });
+
+  it('regression: a board of more objects than its preview keeps is listed with the size of all of them', async () => {
+    const objects = Array.from({ length: 20 }, (_, i) => ({ id: `o${i}`, kind: 'note', canvasData: { x: i * 100, y: 0, w: 300, h: 200 } }));
+    store.sessionsOf.mockResolvedValue([stored({ preview: buildPreview(objects) })]);
+    const { body } = await send('GET', '/world');
+    expect(body).toMatchObject({ sessions: [{ objectCount: 20, extent: { minX: 0, minY: 0, maxX: 2200, maxY: 200 } }] });
   });
 
   it('is cached for the person, and for nobody else', async () => {

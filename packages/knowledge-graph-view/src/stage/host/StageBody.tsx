@@ -57,6 +57,7 @@ import { StagePins } from './StagePins';
 import { useDrillIdentity } from './useDrillIdentity';
 import { useHeldFrame } from './useHeldFrame';
 import { useSideMask } from './useSideMask';
+import { marksNotInView } from './marksNotInView';
 import { holdsForNestBasis, useNestBasis } from './useNestBasis';
 import { useStageStrings } from './stageStrings';
 import { useRenderTrace } from '../../renderTrace';
@@ -263,8 +264,8 @@ export function StageBody({ renderer, onLost, onRenderError, onComputeError, cam
     useEffect(() => {
         const model = notation?.model;
         publishScene?.({ crumbs, climb: (depth) => drill.climb(depth), diagram: diagramName ? { name: diagramName, where, mermaid: () => (model ? diagramToMermaid(model) : ''), close: diagram.close } : null,
-            showDiagram: (id) => { const named = diagramIdOf(id); if (named) pickDiagram.current(named); return !!named; }, code: hasCode });
-    }, [publishScene, crumbKey, diagramName, where, notation, hasCode]); // eslint-disable-line react-hooks/exhaustive-deps
+            showDiagram: (id) => { const named = diagramIdOf(id); if (named) pickDiagram.current(named); return !!named; }, code: hasCode, notInView });
+    }, [publishScene, crumbKey, diagramName, where, notation, hasCode, notInView]); // eslint-disable-line react-hooks/exhaustive-deps
     useEffect(() => () => publishScene?.(null), [publishScene]);
     // The world's blueprint sheet reads the diagram on show from the bus, anchored at the pick (else the city's centre).
     const worldCopy = world?.copy;

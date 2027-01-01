@@ -36,15 +36,27 @@ import {
 import { wrapStreamForTrace } from '../../../application/llm/streamTrace';
 import { requestDb } from '../../../application/shared/dbHandle';
 import { GuestChatService } from '../../../application/guest/GuestChatService';
-import { freeCompletionProxy } from '../../../application/llm/gatewayCompletionProxy';
 import { guestProxy } from '../../../application/guest/guestProxy';
 import { consumeGuestRoundTrip } from '../../../application/guest/guestRoundTrips';
 import { GuestPromptService } from '../../../application/marketing/GuestPromptService';
 import { verifyGuestToken, guestBrainEnabled } from '../../../application/guest/guestToken';
 import { guestRoomTurn } from '../../../application/guest/guestRoomClient';
 import { restrictGuestTools } from '../../../application/guest/guestCanvasTools';
-import { isAgenticToolTurn } from '../../../application/llm/gatewayCompletionProxy';
+import { freeCompletionProxy, isAgenticToolTurn } from '../../../application/llm/gatewayCompletionProxy';
 import { logFailovers } from '../../../application/llm/gatewayUsageLog';
+
+async function identifyGuestTurn(body: ChatCompletionRequest) {
+  const metadata = (body as unknown as { metadata?: Record<string, unknown> }).metadata;
+  const suppliedTurnId = typeof metadata?.guestTurnId === 'string' && /^[A-Za-z0-9:_-]{1,128}$/.test(metadata.guestTurnId)
+    ? metadata.guestTurnId
+    : null;
+  const originalUserInput = typeof metadata?.guestTurnInput === 'string' ? metadata.guestTurnInput : undefined;
+  const turnFingerprint = await guestTurnFingerprint(body.messages, originalUserInput);
+  // Fingerprint fallback keeps older clients from charging each appended tool
+  // continuation during a rolling deploy. New clients always send a unique id.
+  const turnId = suppliedTurnId ?? turnFingerprint;
+  return { metadata, originalUserInput, turnFingerprint, turnId };
+}
 
 async function guestTurnFingerprint(messages: ChatCompletionRequest['messages'], originalUserInput?: string): Promise<string> {
   // Tool-loop continuations append assistant/tool messages, while the system and
@@ -79,15 +91,7 @@ export async function handleGuestChat(c: Context<HonoEnv>, freeOnly = false): Pr
 
   const ip = getClientIp(c);
   const guest = new GuestChatService(requestDb(c));
-  const metadata = (body as unknown as { metadata?: Record<string, unknown> }).metadata;
-  const suppliedTurnId = typeof metadata?.guestTurnId === 'string' && /^[A-Za-z0-9:_-]{1,128}$/.test(metadata.guestTurnId)
-    ? metadata.guestTurnId
-    : null;
-  const originalUserInput = typeof metadata?.guestTurnInput === 'string' ? metadata.guestTurnInput : undefined;
-  const turnFingerprint = await guestTurnFingerprint(body.messages, originalUserInput);
-  // Fingerprint fallback keeps older clients from charging each appended tool
-  // continuation during a rolling deploy. New clients always send a unique id.
-  const turnId = suppliedTurnId ?? turnFingerprint;
+  const { metadata, originalUserInput, turnFingerprint, turnId } = await identifyGuestTurn(body);
 
   // The room's COMBINED allowance is checked first, and its numbers are the ones
   // the shared UI counts down — "3 free messages left" must mean the same thing to

@@ -56,9 +56,9 @@ export interface CanvasMenuSheetProps {
    *
    * `popover` (the default) is what the bar's sheets have always been: anchored above
    * the button that opened them, 250px wide, in a positioned span of the caller's.
-   * `sheet` is the phone form — full width, from under the canvas app bar down to the
+   * `sheet` is the phone form — full width, from under the canvas header down to the
    * composer, scrolling — for a sheet that is not opened from a bar because at that
-   * width there is no bar (`CanvasActionsSheet`, the canvas app bar's own menus).
+   * width there is no bar (`CanvasActionsSheet`, the canvas header's own menus).
    *
    * A declared value rather than a class the caller passes: a sheet is responsible for
    * how it is dismissed (see above), and a sheet drawn from a corner that has no anchor

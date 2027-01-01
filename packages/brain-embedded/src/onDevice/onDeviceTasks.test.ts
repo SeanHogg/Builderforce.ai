@@ -1,8 +1,30 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { BuiltInAdapter } from '../builtInAi/taskSession';
 import { completionOnDeviceTasks } from './completionOnDeviceTasks';
-import { pageOnDeviceTasks } from './pageOnDeviceTasks';
+import { pageEngineCompletion, pageOnDeviceTasks } from './pageOnDeviceTasks';
 import { ON_DEVICE_TASK_ROUTES } from './taskRoutes';
+import { jsonPrompt, jsonWarmupMessages } from './taskPrompts';
+
+it('regression: only closed required string records use a compact example', () => {
+  const schema = { type: 'object', required: ['title'], properties: { title: { type: 'string' } }, additionalProperties: false };
+  const options = { system: 'Keep field names', user: 'Set a title', schema };
+  const pair = jsonPrompt(options, true);
+  expect(pair.user).toBe(options.user);
+  expect(pair.system).toContain(options.system);
+  expect(pair.system).toContain('{"title":"..."}');
+  const [instruction, sample] = jsonWarmupMessages();
+  expect(instruction!.role).toBe('system');
+  const common = instruction!.content.split('{"key"')[0]!;
+  expect(common.length).toBeGreaterThan(0);
+  expect(pair.system.startsWith(common + '{"title"')).toBe(true);
+  expect(sample).toEqual({ role: 'user', content: '{}' });
+  expect(instruction!.content).not.toContain(options.system);
+  for (const change of [{ required: [] }, { additionalProperties: true }, { properties: { title: { type: 'string', enum: ['a'] } } }]) {
+    const constrained = { ...schema, ...change };
+    expect(jsonPrompt({ ...options, schema: constrained }, true).system).toContain(JSON.stringify(constrained));
+  }
+  expect(jsonPrompt(options, false)).toEqual({ system: options.system, user: options.user });
+});
 
 const adapter = (id: BuiltInAdapter['id'], answer: string | null, calls: string[]): BuiltInAdapter => ({
   id,
@@ -81,6 +103,26 @@ describe('pageOnDeviceTasks', () => {
 });
 
 describe('completionOnDeviceTasks', () => {
+  it('regression: only object tasks on BFI request JSON-constrained decoding', async () => {
+    const formats: unknown[] = [];
+    for (const provider of ['bfi', 'webllm'] as const) {
+      const complete = pageEngineCompletion({
+        probe: async () => [{
+          provider, endpoint: { baseUrl: 'http://engine.local' }, reachable: true,
+          models: [{ ref: `local/${provider}/test`, provider, model: 'test', contextTokens: 8192, tools: true }],
+        }],
+        fetch: async (_url, init) => {
+          formats.push(JSON.parse(String(init.body)).response_format);
+          return Response.json({ choices: [{ message: { content: '{"verdict":"keep"}' } }] });
+        },
+      });
+      const tasks = completionOnDeviceTasks({ complete, available: async () => true });
+      const input = { system: 'Classify', user: 'Example' };
+      expect(await tasks.json({ ...input, schema })).toEqual({ verdict: 'keep' });
+      expect(await tasks.json({ ...input, schema: { type: 'array' } })).toBeNull();
+    }
+    expect(formats).toEqual([{ type: 'json_object' }, undefined, undefined, undefined]);
+  });
   const schema = { type: 'object', required: ['verdict'], properties: { verdict: { enum: ['keep', 'drop'] } } };
   const make = (reply: string | null) =>
     completionOnDeviceTasks({ complete: async () => reply, available: async () => true });

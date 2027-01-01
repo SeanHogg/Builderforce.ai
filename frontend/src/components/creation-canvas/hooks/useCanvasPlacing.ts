@@ -2,7 +2,7 @@
 import { useCallback, useState } from 'react';
 import type { PaletteChoice } from '@/lib/canvasStencils';
 import type { CreationObjectKind } from '../types';
-import { canvasKindFootprint } from '../creationCanvasLayout';
+import { canvasKindFootprint } from '@builderforce/creation-canvas-contract';
 
 export interface CanvasPlacing {
   choice: PaletteChoice;

@@ -77,7 +77,7 @@ export function CanvasTestValues({ board, boardState, session, sessionState, con
   if (chat) regions = <CanvasChatValueProvider value={groupFlat(CHAT_GROUPS, chat) as unknown as CanvasChat}>{regions}</CanvasChatValueProvider>;
   if (actions?.handlers) regions = <CanvasHandlersValueProvider value={actions.handlers}>{regions}</CanvasHandlersValueProvider>;
   if (actions) regions = <CanvasActionsValueProvider value={actions as CanvasActions}>{regions}</CanvasActionsValueProvider>;
-  if (runtime) regions = <CanvasRuntimeValueProvider value={groupFlat(RUNTIME_GROUPS, runtime) as unknown as CanvasRuntime}>{regions}</CanvasRuntimeValueProvider>;
+  if (runtime) regions = <CanvasRuntimeValueProvider value={groupFlat(RUNTIME_GROUPS, { effectiveSelectedIds: [], ...runtime }) as unknown as CanvasRuntime}>{regions}</CanvasRuntimeValueProvider>;
   if (host) regions = <CanvasHostValueProvider value={{ hostSurfaces: undefined, initialSurface: undefined, initialFocusId: null, initialPrompt: null, stageActive: true, onExitToLibrary: undefined, workspaceSwitcher: null, ...host }}>{regions}</CanvasHostValueProvider>;
   const inner = (
     <CanvasHistoryValueProvider value={historyValue}>

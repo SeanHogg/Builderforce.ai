@@ -45,7 +45,7 @@ export interface CanvasLensDef {
   /** Lowest phase the lens needs offered (so its surface has a tab). */
   phaseFloor: CanvasPhase | null;
   /** Brain dock forced on entry — a presentation, never written to the person's stored preference.
-   *  Null for both shipped lenses: the dock's DEFAULT is the left edge (`brainDockPreferences`),
+   *  Null for both shipped lenses: the dock's DEFAULT is shut, at the right edge (`brainDockPreferences`),
    *  and a person's own saved side wins in either. */
   brainDock: { side: CanvasLensDockSide; open: true } | null;
   /** Composer placement forced while the lens is active (wins over the stored preference while the dock is drawn). */

@@ -23,6 +23,12 @@
   flex-direction: column;
 }
 
+/* The stage may reach past the top bar's row (the page's own header stands in it), so the canvas fills the board
+   and is not as high as the window under a top bar. */
+.board > :global([data-canvas-shell]) {
+  flex: 1 1 auto;
+}
+
 .board[data-active='false'] {
   position: absolute;
   inset: 0;
@@ -48,7 +54,8 @@
 
 .outOfScope {
   position: absolute;
-  top: 8px;
+  /* Under the World's header (`worldHeader.css` has the height). */
+  top: calc(var(--aw-header-height, 52px) + 8px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 8;

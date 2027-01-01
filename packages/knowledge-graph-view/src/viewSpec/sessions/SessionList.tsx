@@ -8,7 +8,6 @@ import { fillTemplate } from '../../template';
 import { WorkspaceSiteContext } from '../../stage/world/hq/siteContext';
 import { AGENT_WORLD_COPY_EN } from '../agentWorldCopy';
 import type { AgentWorldCopy } from '../agentWorldCopyTypes';
-import { WorldGraphContext } from '../worldGraph';
 import { sessionTone, standsOnGround, type WorldSessionEntry, type WorldSessions } from './worldSessions';
 import './sessionList.css';
 
@@ -52,7 +51,6 @@ export function SessionList({ sessions, copy }: { sessions: WorldSessions; copy:
 
 /** The list for what stands in for the ground; nothing where the host offers no sessions. */
 export function SessionsHere() {
-    const sessions = useContext(WorkspaceSiteContext)?.sessions;
-    const copy = useContext(WorldGraphContext)?.copy ?? AGENT_WORLD_COPY_EN;
-    return sessions?.list.length ? <SessionList sessions={sessions} copy={copy} /> : null;
+    const site = useContext(WorkspaceSiteContext);
+    return site?.sessions?.list.length ? <SessionList sessions={site.sessions} copy={site.copy ?? AGENT_WORLD_COPY_EN} /> : null;
 }

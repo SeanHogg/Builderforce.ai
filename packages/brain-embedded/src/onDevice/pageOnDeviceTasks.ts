@@ -54,13 +54,14 @@ export function pageEngineCompletion(page: {
   probe(): Promise<readonly LocalRuntimeProbe[]>;
   fetch: LocalFetch;
 }): OnDeviceCompletion {
-  return async (messages, signal, onServed) => {
+  return async (messages, signal, onServed, jsonObject) => {
     try {
       const reply = await completeLocalFirst({
         probes: await page.probe(),
         messages,
         cloud: null,
         fetch: page.fetch,
+        ...(jsonObject ? { jsonObject } : {}),
         ...(signal ? { signal } : {}),
         ...(onServed
           ? { onAttempt: (r) => { if (r.outcome === 'served' && r.attempt.kind === 'local') onServed(r.attempt.ref); } }

@@ -218,7 +218,8 @@ export {
   revealsModelId,
 } from '@seanhogg/builderforce-brain-embedded';
 
-export { Avatar, RecipientsBadge, initialsOf, avatarColor } from './ParticipantBadge';
+export type { PromptOptionsSessionAgents, SessionAgentChoice } from './promptOptions/agentsTypes';
+export { AgentAreasProvider, Avatar, RecipientsBadge, initialsOf, avatarColor } from './ParticipantBadge';
 export type { AvatarProps } from './ParticipantBadge';
 
 // The composer's "who" controls — ONE recipient ("To") and ONE persona ("Acting as")
@@ -264,7 +265,7 @@ export type { ChatTicketsExtension } from './chatTickets/types';
 export { chatSwitcherLabel } from './chatTickets/chatSwitcherLabel';
 export { chatQuestionsReader, createChatTicketsRestAdapter } from './chatTickets/restAdapter';
 export type { ChatTicketsRequest, ChatTicketsRestOptions } from './chatTickets/restAdapter';
-export { useChatParticipants } from './chatTickets/useChatParticipants';
+export { participantAreas, useChatParticipants, type ChatParticipant } from './chatTickets/useChatParticipants';
 export { useChatActivitySignal } from './chatTickets/useChatActivitySignal';
 export { useHideDoneTickets } from './chatTickets/useHideDoneTickets';
 export { useMentionAutocomplete } from './mention/MentionAutocomplete';

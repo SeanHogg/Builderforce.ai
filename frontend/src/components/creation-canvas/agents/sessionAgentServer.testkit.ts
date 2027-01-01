@@ -1,7 +1,7 @@
 /** The session-agent API in memory, and a host whose work the test drives: what the panel's tests run against. */
 import { agentRun, assignment, runStep } from '@/lib/sessionAgents/sessionAgentTestkit';
 import type { HostedRun, HostedRunDeps } from '@/lib/sessionAgents/runAgentInRuntime';
-import type { SaveSessionAgent, SessionAgent, SessionAgentRunCheck, SessionAgentRunDetail, SessionAgentRunStep } from '@/lib/sessionAgentsApi';
+import type { SaveSessionAgent, SessionAgent, SessionAgentRunCheck, SessionAgentRunDetail, SessionAgentRunStep, SessionApproval } from '@/lib/sessionAgentsApi';
 
 /** One id per run for the whole file: what a tab remembers about a run is kept by its id. */
 let lastRunId = 100;
@@ -9,6 +9,7 @@ let lastRunId = 100;
 export function createSessionAgentServer() {
   let agents: SessionAgent[] = [];
   let runs: SessionAgentRunDetail[] = [];
+  const waiting: SessionApproval[] = [];
   const steered: string[] = [];
   /** What the check will say, by the criterion's text. */
   const verdicts = new Map<string, Pick<SessionAgentRunCheck, 'verdict' | 'evidence'>>();
@@ -33,6 +34,7 @@ export function createSessionAgentServer() {
       return saved;
     },
     remove: async (_session: string, agentRef: string) => { agents = agents.filter((agent) => agent.agentRef !== agentRef); },
+    approvals: async () => [...waiting],
   };
   const runsApi = {
     list: async () => [...runs],
@@ -50,11 +52,16 @@ export function createSessionAgentServer() {
   };
 
   /** Stands in for `runAgentInRuntime`: the test says what the agent does. */
-  let hosting: { id: number; stored: () => void; done: () => void } | null = null;
-  const host = ({ brief, onStored }: HostedRunDeps): HostedRun => ({
+  let hosting: { id: number; stored: () => void; unsaved: HostedRunDeps['onUnsaved']; done: () => void } | null = null;
+  const host = ({ brief, onStored, onUnsaved }: HostedRunDeps): HostedRun => ({
     hear: async () => undefined,
-    over: new Promise<void>((done) => { hosting = { id: brief.runId, stored: onStored, done }; }),
+    over: new Promise<void>((done) => { hosting = { id: brief.runId, stored: onStored, unsaved: onUnsaved, done }; }),
   });
+  /** The run ends, and its work is checked. */
+  const end = async (id: number) => {
+    change(id, { status: 'succeeded', finishedAt: now(), models: ['worker'] });
+    await runsApi.review('', id);
+  };
 
   return {
     agentsApi, runsApi, host, steered, verdicts, addRun,
@@ -69,11 +76,25 @@ export function createSessionAgentServer() {
     /** The agent finished, and its work was checked. */
     async finish() {
       const { id, stored, done } = hosting!;
-      change(id, { status: 'succeeded', finishedAt: now(), models: ['worker'] });
-      await runsApi.review('', id);
+      await end(id);
       stored();
       hosting = null;
       done();
+    },
+    /** The agent finished, and the API would not store it until `reachable` says so. */
+    finishUnsaved(reachable: () => boolean) {
+      const { id, unsaved, done } = hosting!;
+      unsaved!(async () => { if (!reachable()) return false; await end(id); return true; });
+      hosting = null;
+      done();
+    },
+    /** A change of the run waits for a person's answer. */
+    ask(run: SessionAgentRunDetail) {
+      waiting.push({
+        id: `p${waiting.length + 1}`, source: 'canvas', kind: 'approval', actionType: 'canvas.edit', description: 'Change an object', status: 'pending',
+        agentRef: run.agentRef, agentName: run.agentName, createdAt: now(), expiresAt: null, executionId: null, taskId: null, projectId: null,
+        canvasEdit: { tool: 'canvas.objects.update', args: {}, objectIds: [], creates: false, runId: run.id },
+      });
     },
   };
 }

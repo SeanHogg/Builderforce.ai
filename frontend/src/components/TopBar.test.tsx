@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useTownVisit } from '@/lib/canvas/worldTown';
 
 /**
  * The top bar is brand | project | place | right actions — nothing else. The account
@@ -17,7 +18,6 @@ vi.mock('@/lib/AuthContext', () => ({
 vi.mock('@/lib/RolePreviewContext', () => ({ useRolePreview: () => ({ previewRole: null, startPreview: vi.fn(), exitPreview: vi.fn() }) }));
 vi.mock('@/lib/EmulationContext', () => ({ useEmulation: () => ({ emulation: null }) }));
 vi.mock('@/lib/onboarding', () => ({ useOnboardingPrompt: () => ({ show: false }) }));
-vi.mock('@/components/ThemeToggleButton', () => ({ ThemeToggleButton: () => <button type="button">theme</button> }));
 vi.mock('./ShoppingCart', () => ({ default: () => null }));
 vi.mock('./messages/MessageHub', () => ({ MessageHubPanel: () => null }));
 vi.mock('./account/NotificationsPanel', () => ({ NotificationsPanel: () => null }));
@@ -39,7 +39,7 @@ beforeEach(() => {
 
 describe('the top bar', () => {
   it('regression: carries no account menu, no search trigger, no Marketplace link and no hamburger', () => {
-    render(<TopBar onMenuClick={() => {}} />);
+    render(<TopBar />);
     expect(screen.queryByTestId('account-menu')).toBeNull();
     expect(screen.queryByTestId('palette')).toBeNull();
     expect(document.querySelector('a[href="/marketplace"]')).toBeNull();
@@ -69,29 +69,45 @@ describe('the top bar', () => {
     const view = render(<TopBar boardSlot={slot} />);
     expect(slot.querySelector('[data-testid="manager"]')).toBeTruthy();
     expect(screen.queryByTestId('manager')).toBeNull();
-    expect(screen.getByRole('link', { name: 'topbar.brandAlt' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'nav.crumbs.worldTitle' })).toBeInTheDocument();
     view.rerender(<TopBar />);
     expect(screen.getByTestId('manager')).toBeInTheDocument();
     expect(slot.childElementCount).toBe(0);
   });
 
-  it('regression: on a phone the brand opens the drawer instead of navigating', () => {
-    state.phone = true;
-    const onMenuClick = vi.fn();
-    render(<TopBar onMenuClick={onMenuClick} />);
-    const brand = screen.getByRole('link', { name: 'topbar.brandAlt' });
-    const notPrevented = fireEvent.click(brand);
-    expect(onMenuClick).toHaveBeenCalledTimes(1);
-    expect(notPrevented).toBe(false);
+  it.each(['/create', '/create/board'])('regression: beside the World\'s header it is the brand cell alone on %s, also before that header takes the controls', (pathname) => {
+    state.pathname = pathname;
+    render(<TopBar boardSlot={null} />);
+    expect(screen.getByRole('link', { name: 'nav.crumbs.worldTitle' })).toBeInTheDocument();
+    for (const part of ['crumb', 'place', 'canvas-actions', 'manager']) expect(screen.queryByTestId(part), part).toBeNull();
   });
 
-  it('keeps the brand a plain home link on a desktop width', () => {
-    state.phone = false;
-    const onMenuClick = vi.fn();
-    render(<TopBar onMenuClick={onMenuClick} />);
-    const brand = screen.getByRole('link', { name: 'topbar.brandAlt' });
-    expect(brand).toHaveAttribute('href', '/dashboard');
+  it('regression: Share and Saved never stand over the whole World, whose board waits hidden behind it', () => {
+    state.pathname = '/create';
+    const slot = document.createElement('div');
+    render(<TopBar boardSlot={slot} />);
+    expect(slot.querySelector('[data-testid="manager"]')).toBeTruthy();
+    expect(slot.querySelector('[data-testid="canvas-actions"]')).toBeNull();
+    expect(screen.queryByTestId('canvas-actions')).toBeNull();
+  });
+
+  it('regression: a guest beside the World\'s header gets the brand cell and no second way to sign in or up', () => {
+    state.authed = false;
+    state.pathname = '/create/board';
+    render(<TopBar boardSlot={null} />);
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it.each([true, false])('regression: the brand shows the whole World, and says so (phone: %s)', (phone) => {
+    state.phone = phone;
+    const visit = renderHook(() => useTownVisit(true));
+    render(<TopBar />);
+    const brand = screen.getByRole('link', { name: 'nav.crumbs.worldTitle' });
+    expect(brand).toHaveAttribute('href', '/create');
+    expect(brand).toHaveAttribute('title', 'nav.crumbs.worldTitle');
     fireEvent.click(brand);
-    expect(onMenuClick).not.toHaveBeenCalled();
+    // Already over the World, the camera still goes back out.
+    expect(visit.result.current).toMatchObject({ town: null });
   });
 });

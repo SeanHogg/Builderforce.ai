@@ -32,6 +32,7 @@ import MascotIcon from '@/components/MascotIcon';
 export function BrandLockup({
   href,
   label,
+  title,
   size = 30,
   className,
   markClassName = 'bf-mark-glow',
@@ -42,6 +43,8 @@ export function BrandLockup({
   href: string;
   /** Accessible name — the mark is decorative, so the link must carry one. */
   label: string;
+  /** Its tooltip, where the mark stands without its wordmark. */
+  title?: string;
   size?: number;
   className?: string;
   /** The mark's own styling, when a surface needs more than the glow — the
@@ -57,6 +60,7 @@ export function BrandLockup({
     <Link
       href={href}
       aria-label={label}
+      title={title}
       className={className}
       onClick={onClick}
       style={

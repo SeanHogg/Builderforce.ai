@@ -3,7 +3,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 import { BUILTIN_AGENTS, BUILTIN_AGENT_CATALOGUE } from './provisionBuiltinAgents';
 import { listBuiltinTools } from '../llm/builtinMcpService';
-import { SEAT_AGENT_KIND } from '../kernel/TeamRoster';
+import { builtinAgentInSeat } from '@builderforce/agent-world/identity';
+import { seatRoster } from '../kernel/TeamRoster';
 
 /**
  * A PERSISTED PROMPT MAY NOT NAME A TOOL.
@@ -126,8 +127,9 @@ describe('seat personas · seed ⇄ migration 0436 parity', () => {
    *  roster's map and this seed list are two halves of one fact. */
   it('covers every seat the roster maps to a built-in kind', () => {
     const seeded = new Set(BUILTIN_AGENTS.map((a) => a.kind));
-    for (const kind of Object.values(SEAT_AGENT_KIND)) {
-      expect(seeded, `roster maps a seat to unseeded kind '${kind}'`).toContain(kind);
+    for (const { seat } of seatRoster()) {
+      const kind = builtinAgentInSeat(seat)?.kind;
+      expect(seeded, `roster maps seat '${seat}' to unseeded kind '${kind}'`).toContain(kind);
     }
   });
 });

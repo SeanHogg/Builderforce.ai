@@ -1,8 +1,13 @@
-/** Up to two initials from a display name (e.g. "Bob Developer" → "BD"). */
-export function initialsOf(name: string): string {
-  const [first, second] = name.trim().replace(/[()[\]{}]/g, ' ').split(/\s+/).filter(Boolean);
-  if (!first) return '?';
-  return (second ? first.charAt(0) + second.charAt(0) : first.slice(0, 2)).toUpperCase();
+/**
+ * Initials for an avatar or a chip, from a display name. ONE rule for every surface: first and last word, two letters of a
+ * single word, a placeholder for no name; brackets are not letters. "Bob Developer" → "BD", "Alice" → "AL", "" → "?".
+ */
+export function initialsOf(name: string | null | undefined, placeholder = '?'): string {
+  const words = (name ?? '').replace(/[()[\]{}]/g, ' ').split(/\s+/).filter(Boolean);
+  const first = words[0];
+  if (!first) return placeholder;
+  const last = words.length > 1 ? words[words.length - 1]! : undefined;
+  return (last ? first.charAt(0) + last.charAt(0) : first.slice(0, 2)).toUpperCase();
 }
 
 // A small, WCAG-friendly palette; every colour carries white text at ≥4.5:1.

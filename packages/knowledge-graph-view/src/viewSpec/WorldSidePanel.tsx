@@ -2,6 +2,7 @@ import { Icon } from '@builderforce/design-system/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { readRaw, remember, SHELL_KEYS } from './shellStorage';
 import type { AgentWorldCopy } from './agentWorldTypes';
+import { usePanelWidth } from './usePanelWidth';
 
 /**
  * How wide a drag may make the drawer: an object panel (wide) keeps 380px for its page and 120px of world beside it (mockup 3380);
@@ -41,6 +42,7 @@ export function WorldSidePanel({ copy, open, wide, onToggle, children }: {
     children: ReactNode;
 }) {
     const drawer = useRef<HTMLDivElement>(null);
+    usePanelWidth(drawer, open);
     const [widths, setWidths] = useState<DrawerWidths>(readDrawerWidths);
     const [resizing, setResizing] = useState(false);
     // The dragged width is the person's: it is kept for the next object they open, and the next visit.

@@ -5,22 +5,14 @@ import { BrandLockup } from '@/components/BrandLockup';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { ThemeToggleButton } from '@/components/ThemeToggleButton';
-import {
-  LEARN_COLUMNS,
-  PRODUCT_STAGES,
-  PUBLIC_NAV,
-  columnOf,
-  destTaglineKey,
-  destTitleKey,
-  productFacesFor
-} from '@/lib/publicDestinations';
-import { seatHueVar, type SeatOrPlatform } from '@/lib/seats';
+import { PUBLIC_NAV, destTitleKey } from '@/lib/publicDestinations';
+import { learnColumns, productColumns, type PublicMenuColumn, type PublicMenuRow } from '@/lib/publicMenus';
+import { seatHueVar } from '@/lib/seats';
 import { isNavItemActive } from '@/lib/nav';
-import { registerHref } from '@/lib/auth';
 import { rendersAppShell } from '@/lib/shellRouting';
+import { useKeepWorkOffer } from '@/lib/useKeepWorkOffer';
 import { useMobileNav } from '@/lib/useMobileNav';
 import { useDismissOnOutsidePress } from '@/lib/useDismissable';
-import { listLocalCreationSessions, reportStudioFailure } from '@/lib/pendingWork';
 import { Icon } from '@/components/ui/Icon';
 import { HeaderCartButton } from './HeaderCartButton';
 
@@ -54,21 +46,7 @@ import { HeaderCartButton } from './HeaderCartButton';
 const isActive = (pathname: string, href: string) =>
   isNavItemActive(pathname, { href, exactMatch: href === '/' });
 
-/** One row of a mega-menu — title, one line of what it is for, and the owning
- *  seat's own hue on the marker, so the menu, the features card and the roster
- *  chip agree about who is behind the domain. */
-interface MegaRow {
-  id: string;
-  href: string;
-  icon: string;
-  seat: SeatOrPlatform;
-  /** Full-path i18n keys — a row's copy lives in one of three namespaces and the
-   *  renderer must not need to know which. */
-  titleKey: string;
-  taglineKey: string;
-}
-
-function MegaLink({ row, onNavigate }: { row: MegaRow; onNavigate?: () => void }) {
+function MegaLink({ row, onNavigate }: { row: PublicMenuRow; onNavigate?: () => void }) {
   const t = useTranslations();
   return (
     <Link href={row.href} className="mh-mega-link" onClick={onNavigate}>
@@ -85,48 +63,6 @@ function MegaLink({ row, onNavigate }: { row: MegaRow; onNavigate?: () => void }
       </span>
     </Link>
   );
-}
-
-/** The Product menu: the RAIL, stage by stage. Same rows, same names, same
- *  order as the left panel — which is the whole point of it. */
-function productColumns(): MegaColumn[] {
-  return PRODUCT_STAGES.map((stage) => ({
-    key: stage,
-    headingKey: `nav.stage.${stage}`,
-    stageVar: `--stage-${stage}`,
-    rows: productFacesFor(stage).map((face) => ({
-      id: face.group.id,
-      href: face.href,
-      icon: face.group.icon,
-      seat: face.group.seat,
-      titleKey: `nav.${face.titleKey}`,
-      taglineKey: face.taglineKey,
-    })),
-  }));
-}
-
-/** The Learn menu: the public pages that are not the product itself. */
-function learnColumns(): MegaColumn[] {
-  return LEARN_COLUMNS.map((column) => ({
-    key: column,
-    headingKey: `marketingNav.column.${column}`,
-    stageVar: `--stage-${column}`,
-    rows: columnOf(column).map((entry) => ({
-      id: entry.id,
-      href: entry.marketingHref,
-      icon: entry.icon,
-      seat: entry.seat,
-      titleKey: destTitleKey(entry),
-      taglineKey: destTaglineKey(entry),
-    })),
-  }));
-}
-
-interface MegaColumn {
-  key: string;
-  headingKey: string;
-  stageVar: string;
-  rows: MegaRow[];
 }
 
 /**
@@ -158,7 +94,7 @@ function MegaMenu({
   footNoteKey,
   onNavigate,
 }: {
-  columns: MegaColumn[];
+  columns: PublicMenuColumn[];
   footNoteKey: string;
   onNavigate?: () => void;
 }) {
@@ -312,49 +248,19 @@ export default function MarketingHeader() {
   // or under `marketingNav.dest.*`. `destTitleKey` decides which; the renderer
   // does not need to know, and cannot get it wrong.
   const tRoot = useTranslations();
-  // Sign In is the SAME offer the operator shell's TopBar makes to a signed-out
-  // visitor, so the copy lives in `common.*` once rather than twice. The primary
+  // Sign In is offered by more than this header, so the copy lives in `common.*`. The primary
   // CTA does NOT: it is the canvas offer, and it is this header's own.
   const tc = useTranslations('common');
 
   // "Open the canvas" is an invitation into the product, so it has nothing to
-  // say to somebody already standing in it. This header now renders inside the
-  // operator shell for logged-out visitors (AppShell), and there the CTA pointed
-  // at `/create/new` — a route that MINTS A NEW SESSION, so the most prominent
-  // control on a guest's own board was "throw this board away and start again".
+  // say to somebody already standing in it: this header also renders inside the
+  // operator shell, over the pages a signed-out visitor may see (AppShell).
   const inProduct = rendersAppShell(pathname, false);
 
-  /**
-   * Whether THIS browser already has real canvas work — checked once and held in
-   * state rather than on every render, since `listLocalCreationSessions` reads
-   * the device's board list. Only meaningful `inProduct`; a marketing page keeps
-   * its unconditional "Open the canvas" invitation regardless of what some OTHER
-   * tab's guest board holds.
-   *
-   * ── WHY THE CTA CHANGES AT ALL ────────────────────────────────────────────────
-   * "Get Started" is an invitation; once there is a real, local-first board behind
-   * it, the honest offer is "keep this", not "start something" — the offer only
-   * exists once there is something to lose, and it replaces the bottom-left
-   * "Sign in to keep your work" strip this same review removed from the rail.
-   *
-   * ── AND WHY IT IS THE ONLY ONE ────────────────────────────────────────────────
-   * The canvas used to float its own "Save & collaborate" in the top-right card, so
-   * a guest board carried two controls, in two bars, one screen apart, both offering
-   * to save the same thing — and the canvas one was unreachable from anywhere else
-   * in the product. That button is gone (`lib/canvasChrome.ts` no longer has a
-   * `save` slot) and this is what it consolidated into. Which makes the `next` below
-   * load-bearing: this is now the door, so it has to come back to the board.
-   */
-  const [hasLocalWork, setHasLocalWork] = useState(false);
-  useEffect(() => {
-    if (!inProduct) { setHasLocalWork(false); return undefined; }
-    let cancelled = false;
-    void Promise.resolve(listLocalCreationSessions())
-      .then((sessions) => { if (!cancelled) setHasLocalWork(sessions.length > 0); })
-      .catch((error: unknown) => void reportStudioFailure('MarketingHeader.localWork', error));
-    return () => { cancelled = true; };
-  }, [inProduct, pathname]);
-  const keepingWork = inProduct && hasLocalWork;
+  // The same offer as the signed-out account menu's. A marketing page keeps its "Open the canvas"
+  // invitation, whatever board this browser holds.
+  const offer = useKeepWorkOffer(inProduct);
+  const offerClass = `mh-cta${offer.keeping ? ' mh-cta-keep' : ''}`;
 
   return (
     <header className="mh">
@@ -399,7 +305,7 @@ export default function MarketingHeader() {
           <ThemeToggleButton />
           <Link href="/login" className="mh-signin">{tc('signIn')}</Link>
           {inProduct
-            ? <Link href={registerHref(pathname)} className={`mh-cta${keepingWork ? ' mh-cta-keep' : ''}`}>{tc(keepingWork ? 'keepYourWork' : 'getStarted')}</Link>
+            ? <Link href={offer.href} {...offer.press} className={offerClass}>{tc(offer.labelKey)}</Link>
             : <Link href={CANVAS_NEW_ROUTE} className="mh-cta">{t('openCanvas')}</Link>}
           <button type="button" className="mh-hamburger" onClick={open ? closeNav : openNav} aria-label={t('toggleMenu')} aria-expanded={open}>
             {open ? (
@@ -443,7 +349,7 @@ export default function MarketingHeader() {
         <div className="mh-drawer-cta">
           <Link href="/login" className="mh-signin" onClick={closeNav}>{tc('signIn')}</Link>
           {inProduct
-            ? <Link href={registerHref(pathname)} className={`mh-cta${keepingWork ? ' mh-cta-keep' : ''}`} onClick={closeNav}>{tc(keepingWork ? 'keepYourWork' : 'getStarted')}</Link>
+            ? <Link href={offer.href} {...offer.press} className={offerClass} onClick={closeNav}>{tc(offer.labelKey)}</Link>
             : <Link href={CANVAS_NEW_ROUTE} className="mh-cta" onClick={closeNav}>{t('openCanvas')}</Link>}
         </div>
       </div>

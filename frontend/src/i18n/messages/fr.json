@@ -1159,7 +1159,6 @@
     "menu": "Menu",
     "expandSidebar": "Ouvrir le menu complet",
     "collapseSidebar": "Replier le menu",
-    "closeMenu": "Fermer le menu",
     "help": {
       "open": "Aide, commentaires et nouveautés",
       "docs": "Guides et documentation",
@@ -1188,8 +1187,6 @@
       "leaveConfirm": "Quitter quand même"
     },
     "bottom": {
-      "product": "Produit",
-      "pricing": "Tarifs",
       "signIn": "Se connecter"
     },
     "group": {
@@ -15717,7 +15714,6 @@
     "exitPreview": "Quitter l’aperçu de rôle",
     "previewSelectTitle": "Aperçu en tant que rôle (frontend uniquement)",
     "previewPlaceholder": "Aperçu de rôle…",
-    "brandAlt": "Builderforce",
     "brandName": "Builderforce.ai",
     "betaBadge": "BETA"
   },
@@ -15735,6 +15731,7 @@
     "themeDark": "Sombre",
     "themeLight": "Clair",
     "themeSystem": "Système",
+    "signedOut": "Non connecté",
     "signOut": "Se déconnecter"
   },
   "managerStatus": {
@@ -24189,12 +24186,46 @@
     "loadFailed": "Impossible de charger les agents de cette session. Nouvel essai en cours.",
     "draftSession": "Cette session est un brouillon sur cet appareil. Enregistrez-la dans votre espace de travail pour que des agents puissent y travailler.",
     "appTeam": "Les agents propres à l’app : lancement, validation et événements",
+    "assign": {
+      "inSession": "Dans {session}",
+      "toSession": "Affecter à {session}",
+      "done": "{name} est affecté à {session}.",
+      "already": "{name} a déjà une tâche dans {session}.",
+      "failed": "{name} n’a pas été affecté : {reason}",
+      "unknown": "Aucun agent ne s’appelle {name} ici.",
+      "which": "Plusieurs agents s’appellent {name}. Aucun n’a été affecté. Choisissez-en un :",
+      "loading": "Vos agents sont encore en cours de chargement. Une ligne « Assign » recevra sa réponse dès qu’ils seront là.",
+      "notLoaded": "Vos agents n’ont pas pu être chargés. Rechargez la page et réessayez."
+    },
+    "create": {
+      "title": "Nouvel agent",
+      "name": "Nom",
+      "namePlaceholder": "p. ex. analyste tarifaire",
+      "does": "Ce qu’il fait",
+      "area": "Domaine",
+      "submit": "Créer et affecter",
+      "creating": "Création…",
+      "cancel": "Annuler",
+      "failed": "L’agent n’a pas été créé : {reason}",
+      "kept": "{name} est dans votre espace de travail, sans tâche ici pour l’instant."
+    },
     "picker": {
       "title": "Agents",
       "intro": "Choisissez un agent pour dire ce qu’il fait dans cette session, l’exécuter et vérifier son travail.",
       "search": "Trouver un agent",
-      "leads": "Responsables suggérés",
-      "others": "Tous les autres",
+      "section": {
+        "idea": "Idée",
+        "make": "Création",
+        "run": "Exploitation",
+        "measure": "Mesure",
+        "reach": "Diffusion"
+      },
+      "group": {
+        "leads": "Responsables, un par domaine",
+        "own": "Vos agents",
+        "specialists": "Spécialistes"
+      },
+      "noArea": "Pas encore de domaine",
       "assigned": "A une tâche ici",
       "free": "Pas encore de tâche ici",
       "none": "Aucun agent ne correspond.",
@@ -24226,7 +24257,34 @@
         "validate": "Valider"
       },
       "viewOnly": "Vous pouvez consulter cet agent. Pour le modifier ou l’exécuter, il faut pouvoir modifier la session.",
-      "stale": "Impossible de charger le dernier état. Nouvel essai en cours."
+      "cannotRun": "Vous pouvez modifier ce que {name} fait ici. Pour exécuter {name}, il faut le droit d’exécution dans la session.",
+      "cancelStart": "Annuler",
+      "stale": "Impossible de charger le dernier état. Nouvel essai en cours.",
+      "status": {
+        "starting": "Démarrage",
+        "notStarted": "Pas démarré",
+        "waiting": "Attend votre réponse",
+        "unsaved": "Résultat non enregistré",
+        "running": "En cours dans l’environnement des agents",
+        "unresponsive": "Ne répond pas",
+        "checking": "Vérification du résultat",
+        "validated": "Validé",
+        "rejected": "N’a pas réussi ses vérifications",
+        "unvalidated": "Terminé, non validé",
+        "failed": "Échec de l’exécution",
+        "cancelled": "Exécution arrêtée"
+      }
+    },
+    "changes": {
+      "some": "{count, plural, one {# objet modifié} other {# objets modifiés}} : {objects}",
+      "waiting": "{count, plural, one {# modification vous attend} other {# modifications vous attendent}}",
+      "none": "Rien n’a été modifié sur le tableau."
+    },
+    "draft": {
+      "save": "Enregistrer cette session et continuer",
+      "saving": "Enregistrement de la session…",
+      "gateTitle": "Créez un compte gratuit pour mettre des agents au travail",
+      "gateBody": "Les agents travaillent dans une session enregistrée. Créez un compte gratuit : cette session et tout son contenu seront enregistrés dans votre espace de travail."
     },
     "next": {
       "describe": "Décrire ce que {name} fait ici",
@@ -24243,6 +24301,10 @@
       "seeResult": "Voir ce que {name} a fait",
       "checking": "Vérification du résultat…",
       "check": "Vérifier le résultat",
+      "cannotRun": "{name} ne peut pas s’exécuter dans cette app",
+      "answer": "Répondre à ce que demande {name}",
+      "saveResult": "Réessayer d’enregistrer le résultat",
+      "savingResult": "Enregistrement du résultat…",
       "addCriteria": "Dire quand le travail est terminé, pour le faire vérifier"
     },
     "describe": {
@@ -24266,17 +24328,14 @@
       "title": "Ce qu’il peut toucher",
       "default": "Tout ce qui est dans la session",
       "level": {
-        "none": "Ne peut pas le voir",
-        "read": "Lecture seule",
-        "edit": "Lire et modifier",
-        "ask": "Me demander avant chaque modification"
+        "none": "Ne peut pas voir",
+        "read": "Lire",
+        "edit": "Modifier",
+        "ask": "Modifier, en vous demandant d’abord"
       },
       "gone": "Un objet qui n’est plus dans la session",
       "objectLevel": "Accès à {object}",
-      "removeObject": "Retirer la règle propre à {object}",
-      "remove": "Retirer",
-      "choose": "Choisir un objet avec sa propre règle",
-      "add": "Ajouter",
+      "ask": "Me demander avant toute modification",
       "askFirst": "{count, plural, =0 {Toujours me demander avant de…} one {Toujours me demander avant de… (# choix)} other {Toujours me demander avant de… (# choix)}}",
       "tool": {
         "board_read": "Lire la session",
@@ -24316,6 +24375,7 @@
       "app": {
         "none": "Les agents travaillent dans l’app de la session, et cette session n’en a pas encore. Créez-en une d’abord.",
         "stopped": "{name} travaille dans l’app de la session, qui n’est pas démarrée. Exécuter {name} démarre d’abord l’app.",
+        "noPreview": "{name} travaille dans une app en marche. L’app affichée est une voix ou un modèle, qui ne s’exécute jamais comme une app. Ouvrez ou créez un site web ou une app mobile dans cette session, puis exécutez-y {name}.",
         "running": "L’app est démarrée. {name} y travaillera."
       },
       "phase": {
@@ -24331,6 +24391,8 @@
         "not_yours": "Vous ne pouvez pas exécuter {name} dans cette session.",
         "app_failed": "{name} n’a pas démarré : l’app n’a pas pu démarrer. Ouvrez l’app pour voir pourquoi.",
         "timed_out": "{name} n’a pas démarré : l’app a mis trop de temps à démarrer. Ouvrez l’app pour voir pourquoi.",
+        "no_preview": "{name} n’a pas démarré : cette app est une voix ou un modèle, qui ne s’exécute jamais comme une app.",
+        "nothing_to_run": "{name} n’a pas démarré : l’app n’a encore rien à exécuter. Construisez-y d’abord quelque chose.",
         "other": "Pas de démarrage : {reason}"
       },
       "schedule": "Exécuter selon un horaire",
@@ -24369,6 +24431,8 @@
     "validate": {
       "nothing": "{name} n’a pas encore travaillé ici : il n’y a rien à vérifier.",
       "stillOpen": "{name} n’a pas terminé. Le résultat sera vérifié à la fin.",
+      "unsaved": "{name} a terminé, mais le résultat n’a pas pu être enregistré. Gardez cette fenêtre ouverte et réessayez.",
+      "changedSince": "{name} a modifié le tableau après cette vérification. Vérifiez à nouveau le résultat.",
       "ended": {
         "succeeded": "{name} a terminé.",
         "failed": "{name} a échoué.",
@@ -24378,6 +24442,7 @@
       "totals": "{passed} réussies, {failed} échouées, {unchecked} non vérifiées.",
       "error": {
         "runtime_stopped": "L’app où {name} travaillait a été arrêtée.",
+        "report_refused": "{name} a été arrêté : son travail ne pouvait plus être enregistré. Reconnectez-vous et vérifiez que vous pouvez encore exécuter des agents ici.",
         "step_limit": "{name} a utilisé toutes les étapes permises pour une exécution."
       },
       "noCriteria": "Il n’y a rien pour vérifier ce travail. Ajoutez une liste « Terminé quand » et exécutez à nouveau.",
@@ -24405,6 +24470,7 @@
     },
     "ask": {
       "change": "{action} : {objects}",
+      "declined": "Vous avez dit non à {name}, qui peut redemander.",
       "failed": "Votre réponse n’a pas été enregistrée : {reason}"
     }
   },
@@ -26550,9 +26616,6 @@
       "removeStep": "Supprimer l’étape"
     },
     "canvasOutline": "Plan accessible de la toile",
-    "canvasGestureToggle": "Glisser pour sélectionner",
-    "canvasGesturePanActive": "Le glissement déplace le monde — touchez pour sélectionner par glissement",
-    "canvasGestureSelectActive": "Le glissement sélectionne des objets — touchez pour déplacer",
     "closeCanvasOutline": "Fermer le plan de la toile",
     "canvasOutlineEmpty": "Cette toile ne contient encore aucun objet.",
     "focusObject": "Cibler {title}",
@@ -26575,7 +26638,6 @@
       "veil": "Fermer le panneau Brain et revenir au canevas",
       "grabber": "Fermer le panneau Brain"
     },
-    "openBrainDock": "Afficher le chat Brain",
     "openBrainDockBusy": "Brain travaille — afficher le chat Brain",
     "closeBrain": "Fermer le chat Brain",
     "dockBrainLeft": "Ancrer Brain à gauche",
@@ -31355,10 +31417,17 @@
       "add": "Ajouter un objet",
       "select": "En sélectionner plusieurs",
       "draw": "Dessiner",
-      "fit": "Tout voir",
       "map": "Carte vue du dessus",
       "tools": "Questions et chronologie",
-      "toolsMenu": "Outils"
+      "toolsMenu": "Outils",
+      "connectHint": "Sélectionnez deux objets pour les relier",
+      "connectPair": "Relier {from} à {to}",
+      "connected": "Une connexion va déjà de {from} à {to}",
+      "clear": "Effacer la sélection",
+      "running": "Toujours en cours",
+      "groupWorld": "Monde",
+      "groupSession": "Session",
+      "groupWorkspace": "Espace de travail"
     },
     "outlineAct": {
       "add": "Ajouter un objet",
@@ -32721,6 +32790,7 @@
     "studioHeader": {
       "savedInBrowser": "Enregistré dans <b>ce navigateur</b>",
       "projectSwitcher": "Changer d’application (actuelle : {title})",
+      "peopleAttention": "{people} · état de l’espace de travail à consulter",
       "yourApps": "Vos applications",
       "newApp": "Nouvelle application",
       "noApps": "Aucune autre application pour l’instant.",
@@ -45080,6 +45150,7 @@
   "composerCommands": {
     "describe": {
       "help": "Liste toutes les commandes, ou une commande en détail.",
+      "assign": "Donne une tâche à un agent dans cette session. Vous pouvez aussi taper simplement « Assign » et son nom.",
       "starterKit": "Écrit une application de départ (frontend, backend et extras) et son manifeste, {manifest}, dans cet espace de travail.",
       "manifest": "Détecte cette application et écrit son manifeste, {manifest}, après vous avoir montré les différences. /manifest move y déplace un builderforce.json situé à la racine.",
       "scan": "Analyse ce dossier avec le Visualizer et les règles ESLint configurées.",
@@ -45397,7 +45468,6 @@
     "brainTitle": "Afficher ou masquer le chat de Brain",
     "chatPanel": "Chat",
     "chatPanelTitle": "Afficher le chat",
-    "headerMore": "Enregistrement, personnes et partage",
     "location": "Où vous êtes",
     "worldCrumb": "Monde",
     "worldCrumbTitle": "Afficher le monde entier",
@@ -45672,7 +45742,6 @@
     "offerSessionAgents": "les agents de la session",
     "offerTowns": "les villes",
     "townsHeading": "Villes",
-    "townBack": "Retour à {name}",
     "offerControls": "annuler, partager et le menu de la session",
     "offerSessions": "vos sessions sur le terrain",
     "absentOnWeb": "Ouvrez builderforce.ai pour l’utiliser.",

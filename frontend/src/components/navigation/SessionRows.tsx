@@ -2,13 +2,16 @@ import { useMemo } from 'react';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { avatarColor } from '@/components/Avatar';
+import { Icon } from '@/components/ui/Icon';
 import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
-import { CANVAS_ROUTE, canvasSegmentOf, canvasSessionPath, DEVICE_BOARD_ROUTE } from '@/lib/canvas/canvasHost';
+import { canvasSegmentOf, canvasSessionPath, DEVICE_BOARD_ROUTE } from '@/lib/canvas/canvasHost';
+import { IDEA_ROWS } from '@/lib/navPlaces';
 import { useOptionalProjectScope } from '@/lib/ProjectScopeContext';
 import { NavRow } from './NavRow';
 import { OpenSessionRow } from './OpenSessionRow';
 import { useBoardRenames } from './useBoardRenames';
 import { useLeaveBoardGuard } from './useLeaveBoardGuard';
+import { useNewCanvas } from './useNewCanvas';
 import { useRecentBoards } from './useRecentBoards';
 
 /** More than this is what "All sessions" is for. */
@@ -34,11 +37,11 @@ function SessionEnd({ draft, count }: { draft: boolean; count: number | null | u
 }
 
 /**
- * Idea Town's places: every session, then the person's own. Each session is its colour dot, its name and how many objects stand
+ * Idea Town's places (`IDEA_ROWS`, the town's buildings too), then the person's own sessions. Each session is its colour dot, its name and how many objects stand
  * in it. The open one is renamed and put away here (`OpenSessionRow`); the others in All sessions.
  */
 export function SessionRows({ onNavigate }: { onNavigate?: (() => void) | undefined }) {
-  const t = useTranslations('nav.rail');
+  const tn = useTranslations('nav');
   const ts = useTranslations('sessions');
   const pathname = usePathname() || '';
   const projectId = useOptionalProjectScope()?.currentProjectId ?? null;
@@ -49,11 +52,20 @@ export function SessionRows({ onNavigate }: { onNavigate?: (() => void) | undefi
   const { entries, recent } = boards;
   // The library is outside the stage: going there while a turn is building asks first.
   const leaveForLibrary = useLeaveBoardGuard(onNavigate);
+  const { newCanvas } = useNewCanvas(onNavigate);
   const objects = useMemo(() => new Map(recent.map((session) => [session.id, session.preview?.objectCount])), [recent]);
 
   return (
     <>
-      <NavRow href={CANVAS_ROUTE} icon="folder" label={t('allSessions')} active={pathname === CANVAS_ROUTE} onNavigate={leaveForLibrary} />
+      {IDEA_ROWS.map(({ id, labelKey, icon, href }) => {
+        const label = tn(labelKey);
+        return href !== null ? <NavRow key={id} href={href} icon={icon} label={label} active={pathname === href} onNavigate={leaveForLibrary} /> : (
+          <button key={id} type="button" className="nav-item flex items-center" onClick={newCanvas} title={label} data-label={label}>
+            <span className="nav-item-icon"><Icon source={icon} /></span>
+            <span className="nav-item-label">{label}</span>
+          </button>
+        );
+      })}
       {shownSessions(entries, currentId).map(({ id, title, draft }) => {
         const row = {
           dot: avatarColor(id),

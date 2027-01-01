@@ -65,6 +65,8 @@ export interface ComposerCommandContext {
    * `{ ok: false, reason }` (disabled with its reason, never hidden); it wins over the workspace availability.
    */
   unavailable?: Readonly<Record<string, string>>;
+  /** Of those, the ids whose choices are still being read: a line for one waits until they are known. */
+  settling?: readonly string[];
 }
 
 /** Every kit `/starter-kit` accepts: the agent kits first, then the named kits, every frontend × backend pair, then each frontend alone. */
@@ -87,7 +89,8 @@ export function buildComposerCommands(context: ComposerCommandContext): Composer
   // A command the host marked unavailable is listed disabled with its reason (never hidden); that wins over the workspace answer.
   const availabilityOf = (id: string, base: ComposerCommandAvailability): ComposerCommandAvailability => {
     const reason = context.unavailable?.[id];
-    return reason === undefined ? base : { ok: false, reason };
+    if (reason === undefined) return base;
+    return { ok: false, reason, ...(context.settling?.includes(id) ? { settling: true as const } : {}) };
   };
   const kits = starterKitChoices();
   const extras = starterKitExtraChoices();
@@ -106,7 +109,7 @@ export function buildComposerCommands(context: ComposerCommandContext): Composer
     id: ASSIGN_COMMAND_ID,
     syntax: "/assign <agent>",
     args: [{ name: "agent", required: true, rest: true, choices: [...context.agents] }],
-    example: `/assign ${context.agents[0]?.value ?? "CMO"}`,
+    example: `/assign ${context.agents.find((agent) => !agent.hidden)?.value ?? "CMO"}`,
     availability: availabilityOf(ASSIGN_COMMAND_ID, { ok: true }),
     spoken: true,
   }] : [];

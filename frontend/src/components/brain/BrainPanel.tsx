@@ -11,6 +11,7 @@
  */
 
 import '@seanhogg/builderforce-brain-ui/styles.css';
+import { TeamAgentAreas } from '../creation-canvas/agents/TeamAgentAreas';
 import { AssigneeProfilesProvider } from '../workforce/AssigneeProfilesContext';
 import { useBrainPanelController } from './hooks/useBrainPanelController';
 import { BrainPanelContext } from './panel/BrainPanelContext';
@@ -29,9 +30,12 @@ export function BrainPanel(props: BrainPanelProps) {
     // hovercard in the composer costs no per-render request and self-hides for anyone
     // with no personality on file.
     <AssigneeProfilesProvider>
-      <BrainPanelContext.Provider value={controller}>
-        {controller.isPage ? <BrainPageLayout /> : <BrainDockedLayout />}
-      </BrainPanelContext.Provider>
+      {/* The chat's avatars wear their agents' area colours here as on the canvas; the roster read is the shared, cached one. */}
+      <TeamAgentAreas>
+        <BrainPanelContext.Provider value={controller}>
+          {controller.isPage ? <BrainPageLayout /> : <BrainDockedLayout />}
+        </BrainPanelContext.Provider>
+      </TeamAgentAreas>
     </AssigneeProfilesProvider>
   );
 }

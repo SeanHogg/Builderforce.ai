@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { assessmentGate, liveAssessmentMode, type AssessmentGate } from '@/lib/academic/assessment';
 import { canvasProjectId, canvasProjectNodes } from '@/lib/canvasProjectRef';
+import { useHostsRuns } from '@/lib/sessionAgents/tabRuns';
 import { useClock } from '@/lib/useClock';
 import type { CreationNodeData } from '@/components/creation-canvas/types';
 import { useOptionalActiveCanvas } from './ActiveCanvasContext';
@@ -21,8 +22,8 @@ const ASSESSMENT_CLOCK_MS = 30_000;
  *   • the strictest assessment being SAT on it right now — read by every composer
  *     in the shell through `useAssistantGate`, so a closed-book exam closes the
  *     floating Brain as well as the canvas prompt;
- *   • whether a Brain turn is in flight on it — read by the stage's retention bound
- *     (`boardRetention.ts`), which never releases a board whose turn is still streaming.
+ *   • whether a Brain turn is in flight on it, or it hosts an agent's run — read by the leave guard, and by the stage's
+ *     retention bound (`boardRetention.ts`), which never releases a board that still works.
  *
  * Returns the board's OWN gate too, for the turns the board starts without a
  * composer (per-object actions, replays), which must refuse exactly as the
@@ -38,9 +39,12 @@ export function usePublishBoardToShell(
   const publishAssessmentMode = activeCanvas?.publishAssessmentMode;
   const publishBusy = activeCanvas?.publishBusy;
 
+  // Said by the board, so the shell's own modules carry nothing of the agents' runs.
+  const hostsRuns = useHostsRuns(sessionId);
+  const working = busy || hostsRuns;
   useEffect(() => {
-    publishBusy?.(sessionId, busy);
-  }, [busy, publishBusy, sessionId]);
+    publishBusy?.(sessionId, working);
+  }, [publishBusy, sessionId, working]);
 
   const boardProjectIds = useMemo(
     () => [...new Set(canvasProjectNodes(nodes).flatMap((node) => { const id = canvasProjectId(node.data); return id == null ? [] : [id]; }))],

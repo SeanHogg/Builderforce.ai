@@ -1,4 +1,4 @@
-import { addObject, chooseModels, expectOpenSession, openPlace, openSessionMenu, prepareCanvasPage, renameAndSync, scriptBrainRemoval } from '../src/canvasNavigation';
+import { addObject, chooseModels, expectOpenSession, expectSessionNamed, openBrain, openPlace, openSessionMenu, prepareCanvasPage, projectButton, renameAndSync, scriptBrainRemoval, sessionCrumb } from '../src/canvasNavigation';
 import { expectDrained, requireSyncRole, serverBoardsTitled } from '../src/canvasSyncChecks';
 import type { Page, Request } from '@playwright/test';
 import { expect, test } from '../src/sessionFixture';
@@ -41,7 +41,7 @@ async function addVoice(page: Page) {
 async function openLocalCanvas(page: Page) {
   await page.goto('/create/new');
   await expect(page).toHaveURL(/\/create\/(?:local-)?[a-f0-9-]+/);
-  // A guest has no menu on a phone, so the board's prompt says it is open at any width.
+  await expectSessionNamed(page, 'Untitled session');
   await expect(page.getByTestId('canvas-composer').filter({ visible: true })).toBeVisible();
 }
 
@@ -148,13 +148,13 @@ test.describe('Creation Canvas deployed product matrix', () => {
     await prepareCanvasPage(page);
     await openLocalCanvas(page);
 
-    await page.getByRole('button', { name: /more session actions/i }).click();
+    await openSessionMenu(page);
     await page.getByRole('button', { name: /tutorial/i }).click();
     await page.getByRole('button', { name: 'Start tour', exact: true }).click();
     await expect(page.getByText(/1 of 6/i)).toBeVisible();
     await page.getByRole('button', { name: 'Close tour', exact: true }).click();
 
-    await page.getByRole('button', { name: /more session actions/i }).click();
+    await openSessionMenu(page);
     await page.getByRole('button', { name: /^templates$/i }).click();
     await expect(page.getByText('Campaign studio', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: /^Product discovery Marketplace/i }).click();
@@ -191,7 +191,7 @@ test.describe('Creation Canvas deployed product matrix', () => {
     await openLocalCanvas(page);
 
     // A new board holds only Brain; the Campaign studio template places a workflow, as a section with its steps.
-    await page.getByRole('button', { name: /more session actions/i }).click();
+    await openSessionMenu(page);
     await page.getByRole('button', { name: /^templates$/i }).click();
     await page.getByRole('button', { name: /^Campaign studio Marketplace/i }).click();
     // The workflow editor focuses a section of the same board, opened from the section itself.
@@ -231,11 +231,34 @@ test.describe('Creation Canvas deployed product matrix', () => {
     await openLocalCanvas(page);
     await page.evaluate(() => { document.body.style.zoom = '200%'; });
 
-    const tools = page.getByTestId('world-tools-button');
-    await expect(tools).toBeVisible();
-    await tools.focus();
+    // The project menu's button (a guest has no project) is a stop for the keyboard: Tab leaves it for something in sight, and
+    // Shift+Tab is on it again.
+    const project = projectButton(page);
+    await expect(project).toHaveText('All projects');
+    await project.focus();
+    await expect(project).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.locator(':focus')).toBeVisible();
+    await expect(project).not.toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(project).toBeFocused();
+    // By the keyboard alone from there to the session's own row: Enter is in the menu, on World, and Tab goes down where you are.
+    await page.keyboard.press('Enter');
+    const folded = page.getByTestId('agent-world-header-fold');
+    await expect(folded.locator('[data-crumb="world"]')).toBeFocused();
+    const town = folded.locator('[data-crumb="town"]');
+    if (await town.isVisible()) {
+      await page.keyboard.press('Tab');
+      await expect(town).toBeFocused();
+    }
+    await page.keyboard.press('Tab');
+    const name = sessionCrumb(page);
+    await expect(name).toBeFocused();
+    await expect(name).toBeVisible();
+    await expect(name).toHaveText('Untitled session');
+    await page.keyboard.press('Escape');
+    await expect(folded).toHaveCount(0);
+    await expect(project).toBeFocused();
     await expect(page.getByTestId('canvas-composer').filter({ visible: true }).getByRole('textbox')).toBeVisible();
     await openOutline(page);
     await expect(page.getByRole('complementary', { name: 'Accessible canvas outline' })).toBeVisible();
@@ -306,6 +329,7 @@ test.describe('Creation Canvas deployed product matrix', () => {
     await composer.getByRole('button', { name: /send to brain/i }).click();
     await chooseModels(page, 'Hybrid');
     await answered;
+    await openBrain(page);
     const transcript = page.getByRole('log', { name: 'Brain chat history' });
     // A finished reply is the only assistant row with a Copy button. A failure is a row of its own, or the banner's.
     const reply = transcript.locator('.bf-tl__item--assistant').filter({ has: page.getByRole('button', { name: 'Copy', exact: true }) });

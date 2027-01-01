@@ -31,7 +31,7 @@
  */
 
 import { and, eq, sql } from 'drizzle-orm';
-import { isCreationConnectionKind, isCreationObjectKind } from '@builderforce/creation-canvas-contract';
+import { boardExtentOf, isCreationConnectionKind, isCreationObjectKind, storedObjectBox } from '@builderforce/creation-canvas-contract';
 import type { Db } from '../../infrastructure/database/connection';
 import {
   annotations,
@@ -121,6 +121,8 @@ export function buildPreview(objects: GraphObjectInput[]) {
   return {
     objectCount: objects.length,
     kinds: [...new Set(objects.map((object) => object.kind))].slice(0, 8),
+    /** Round ALL of them, which the few below do not tell: the size of its session's ground in the World. */
+    extent: boardExtentOf(objects.map(storedObjectBox)),
     objects: objects.slice(0, 12).map((object) => ({
       id: object.id, kind: object.kind,
       x: Number((object.canvasData as { x?: number } | undefined)?.x ?? 0),

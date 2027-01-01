@@ -143,7 +143,7 @@ export async function recordClientEval(deps: RecordClientEvalDeps, input: Record
     // The dataset the split was taken from: digest, seed and ratio are its manifest's.
     const dataset = await deps.datasets.datasets.findForTenant(input.tenantId, input.datasetId);
     if (!dataset) return fail('dataset_not_found', `dataset ${input.datasetId}: dataset not found`);
-    const manifest = parseDatasetManifest(dataset.r2Key ? await deps.blobs.getText(datasetManifestKey(dataset.r2Key)) : null);
+    const manifest = parseDatasetManifest(dataset.r2Key ? await deps.datasets.blobs.getText(datasetManifestKey(dataset.r2Key)) : null);
     if (!manifest || typeof manifest.digest !== 'string') return refuse('the dataset has no manifest to bind the record to');
     const { seed, evalRatio } = datasetSplitParams(dataset.id, manifest);
     if (record.dataset.seed !== seed || Math.abs(record.dataset.evalRatio - evalRatio) > 1e-9) {

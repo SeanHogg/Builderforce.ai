@@ -13,7 +13,6 @@ vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')
 // The region's test reads what the region hands the chrome as `health`, drawn on its own.
 vi.mock('./CanvasTopChrome', () => ({ CanvasTopChrome: ({ health }: { health: ReactElement | false }) => <div data-testid="chrome">{health}</div> }));
 vi.mock('./CanvasDesktopCommandBar', () => ({ CanvasDesktopCommandBar: () => null }));
-vi.mock('./StudioHeaderActions', () => ({ StudioHeaderActions: () => null, StudioPrimaryActions: () => null }));
 vi.mock('./CanvasInviteSheet', () => ({ CanvasInviteSheet: () => null }));
 vi.mock('./CanvasBoardMenu', () => ({ CanvasBoardMenu: () => null }));
 const world = vi.hoisted(() => ({ onStage: true }));
@@ -23,7 +22,7 @@ const { CanvasHeaderRegion } = await import('../regions/CanvasHeaderRegion');
 
 /*
  * regression: on a phone the World's health chip was a full-width row holding only a tick, and it pushed the World down.
- * There it is drawn only when the app has problems, at its own width with its count; everywhere else it is always drawn.
+ * Over the World it is drawn only when the app has problems, at its own width with its count; on a surface drawn on its own it is always drawn.
  */
 
 const APP_ID = 4711;
@@ -34,9 +33,9 @@ function renderHeader({ phone, onStage, app = true }: { phone: boolean; onStage:
   render(
     <CanvasTestValues
       host={{}}
-      boardState={{ title: 'Plan', surface: 'room', setSurface: vi.fn(), barCollapsed: false, phoneViewport: phone, presentMode: false } as never}
+      boardState={{ title: 'Plan', surface: 'room', surfaceDef: {}, setSurface: vi.fn(), barCollapsed: false, phoneViewport: phone, presentMode: false } as never}
       runtime={{ lensDef: { chrome: { topChrome: true, commandBar: false } }, showApp: vi.fn(), sessionApp: { app: app ? { store: { id: APP_ID } } : null } } as never}
-      actions={{ handlers: {}, brain: { rosterMembers: [] } } as never}
+      actions={{ handlers: { share: { run: vi.fn() } }, brain: { rosterMembers: [] } } as never}
       chat={{ promptControlProps: null } as never}
     ><CanvasHeaderRegion /></CanvasTestValues>,
   );
@@ -45,15 +44,15 @@ function renderHeader({ phone, onStage, app = true }: { phone: boolean; onStage:
 
 afterEach(() => { cleanup(); clearBuildFailures(APP_ID); });
 
-describe('regression: the health chip on a phone with the World on screen', () => {
-  it('regression: draws nothing at all while the app is healthy, or while there is no app', () => {
-    expect(renderHeader({ phone: true, onStage: true })).toBeEmptyDOMElement();
+describe('regression: the health chip with the World on screen', () => {
+  it.each([['a phone', true], ['a desktop', false]])('regression: %s draws nothing at all while the app is healthy, or while there is no app', (_name, phone) => {
+    expect(renderHeader({ phone, onStage: true })).toBeEmptyDOMElement();
     cleanup();
-    expect(renderHeader({ phone: true, onStage: true, app: false })).toBeEmptyDOMElement();
+    expect(renderHeader({ phone, onStage: true, app: false })).toBeEmptyDOMElement();
   });
 
-  it('regression: comes with its count when a problem is recorded, and goes when it is cleared', () => {
-    const chrome = renderHeader({ phone: true, onStage: true });
+  it.each([['a phone', true], ['a desktop', false]])('regression: on %s it comes with its count when a problem is recorded, and goes when it is cleared', (_name, phone) => {
+    const chrome = renderHeader({ phone, onStage: true });
     act(() => { fail('first'); fail('second'); });
     const chip = screen.getByRole('button', { name: /Problems \(2\)/ });
     expect(chip).toHaveTextContent('Problems (2)');
@@ -73,10 +72,9 @@ describe('regression: the health chip on a phone with the World on screen', () =
   });
 });
 
-describe('regression: the health chip everywhere else is unchanged', () => {
+describe('regression: the health chip over a surface drawn on its own is unchanged', () => {
   it.each([
     ['a phone on another surface', { phone: true, onStage: false }],
-    ['a desktop with the World', { phone: false, onStage: true }],
     ['a desktop on another surface', { phone: false, onStage: false }],
   ])('regression: %s draws the bare chip, healthy or not', (_name, where) => {
     const chrome = renderHeader(where);

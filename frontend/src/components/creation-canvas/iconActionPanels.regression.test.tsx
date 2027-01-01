@@ -221,23 +221,19 @@ describe('the panels', () => {
 });
 
 describe('the phase stepper', () => {
-  it('regression: names only the phase you are in, and an arrow key does not change the phase', () => {
+  it('regression: names every phase, and an arrow key does not change the phase', () => {
     const change = vi.fn();
     renderWithPhase(<PhaseStepper phase="make" onPhaseChange={change} />, { phase: 'make', signals: ALL_SIGNALS });
-    expectItem(screen.getByRole('tab', { name: /^Make, / }), true);
+    const steps = screen.getAllByRole('tab');
+    expect(steps).toHaveLength(5);
+    for (const step of steps) expectItem(step, true);
     const run = screen.getByRole('tab', { name: /^Run, / });
-    expectItem(run, false);
     screen.getByRole('tab', { name: /^Make, / }).focus();
-    fireEvent.keyDown(screen.getByRole('tab', { name: /^Make, / }), { key: 'ArrowRight' });
+    fireEvent.keyDown(screen.getByRole('tab', { name: /^Make, / }), { key: 'ArrowDown' });
     expect(run).toHaveFocus();
     expect(change).not.toHaveBeenCalled();
     fireEvent.click(run);
     expect(change).toHaveBeenCalledExactlyOnceWith('run');
-  });
-
-  it('regression: the phone sheet has room, so it names every phase', () => {
-    renderWithPhase(<PhaseStepper phase="make" onPhaseChange={vi.fn()} variant="sheet" />, { phase: 'make', signals: ALL_SIGNALS });
-    for (const step of screen.getAllByRole('tab')) expectItem(step, true);
   });
 });
 

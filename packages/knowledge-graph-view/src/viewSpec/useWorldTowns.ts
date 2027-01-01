@@ -1,49 +1,55 @@
 /**
- * The towns in the shell: their rows beside the host's other places, which of them the camera is at, and the way to one. A town
- * that is pressed is flown to; a building is flown to and its place opened. Every flight is a `WorldVisit`, the host's own or this
- * one's, so there is one way to fly (`useWorldVisit`).
+ * The towns in the shell: their rows beside the host's other places, which of them the person is at, and the way to one. A town that
+ * is pressed is flown to; a building is flown to and its place opened. Where the person is, and the flight a choice owes, are the
+ * host's to keep (`spot`, `visit`): this only asks (`onVisit`), so the menu and the World never say two things.
  */
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import type { AgentWorldRow } from './agentWorldTypes';
-import type { WorldVisit } from './useWorldVisit';
+import type { WorldSpot } from './useWorldVisit';
 import type { WorldCrumb } from './worldGraph';
-import { townRows, type WorldTown } from './worldTowns';
+import { townRows, type TownId, type WorldTown } from './worldTowns';
 
 const NO_TOWNS: readonly WorldTown[] = [];
 
 export interface WorldTownsView {
     /** The host's places, then the towns and theirs. */
     places: readonly AgentWorldRow[];
-    /** The flight asked for in the World itself. */
-    asked: WorldVisit | undefined;
     /** Opens a town's row or a building's; false when the row is neither. */
     go(rowId: string): boolean;
-    /** The camera went to this town or place, or back over the whole World. */
-    arrived(target: string | null): void;
+    /** The town a spot is in, where it stands here. */
+    townOf(spot: Pick<WorldSpot, 'within'> & { town: string | null }): TownId | null;
     /** World › Town › Place; empty over the whole World. */
     trail: readonly WorldCrumb[];
     /** Climbs the trail: 0 is the World, 1 the town. */
     climb(depth: number): void;
 }
 
-export function useWorldTowns(towns: readonly WorldTown[] = NO_TOWNS, hostPlaces: readonly AgentWorldRow[], worldName: string): WorldTownsView {
+export interface WorldTownsInputs {
+    towns: readonly WorldTown[] | undefined;
+    places: readonly AgentWorldRow[];
+    worldName: string;
+    /** Where the person is. */
+    spot: WorldSpot | null | undefined;
+    onVisit: ((target: string | null) => void) | undefined;
+}
+
+export function useWorldTowns({ towns = NO_TOWNS, places: hostPlaces, worldName, spot, onVisit }: WorldTownsInputs): WorldTownsView {
     const rows = useMemo(() => townRows(towns), [towns]);
     const places = useMemo(() => (rows.length ? [...hostPlaces, ...rows] : hostPlaces), [hostPlaces, rows]);
-    const [asked, setAsked] = useState<WorldVisit>();
-    const [at, arrived] = useState<string | null>(null);
-    const flyTo = useCallback((target: string | null) => setAsked((last) => ({ town: target, nonce: (last?.nonce ?? 0) + 1 })), []);
     const go = useCallback((rowId: string) => {
         const facts = rows.find((row) => row.id === rowId)?.town;
         if (!facts) return false;
-        flyTo(facts.place ?? facts.town);
+        onVisit?.(facts.place ?? facts.town);
         if (facts.place) towns.flatMap((town) => town.places).find(({ id }) => id === facts.place)?.open();
         return true;
-    }, [rows, towns, flyTo]);
+    }, [rows, towns, onVisit]);
 
-    const here = at === null ? undefined : rows.find(({ town }) => (town?.place ?? town?.town) === at);
-    const town = here && rows.find((row) => row.town?.town === here.town?.town && !row.town?.place);
+    const rowAt = useCallback((target: string | null | undefined) =>
+        (target == null ? undefined : rows.find(({ town }) => (town?.place ?? town?.town) === target)), [rows]);
+    const townOf: WorldTownsView['townOf'] = ({ town, within }) => (rowAt(town) ?? rowAt(within))?.town?.town ?? null;
+    const here = spot ? rowAt(spot.town) ?? rowAt(spot.within) : undefined, town = rowAt(here?.town?.town);
     const trail = useMemo<readonly WorldCrumb[]>(() => (here && town
         ? [worldName, town.title, ...(here === town ? [] : [here.title])].map((name, depth) => ({ depth, name })) : []), [here, town, worldName]);
-    const climb = (depth: number) => flyTo(depth === 0 ? null : town?.town?.town ?? null);
-    return { places, asked, go, arrived, trail, climb };
+    const climb = (depth: number) => onVisit?.(depth === 0 ? null : town?.town?.town ?? null);
+    return { places, go, townOf, trail, climb };
 }

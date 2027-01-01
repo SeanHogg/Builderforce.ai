@@ -5,8 +5,8 @@ import { useEffect } from 'react';
 
 /**
  * In the World's object panel: ONE above the World's own layer (`.worldHost`, z-index 7, `surfaces.module.css`) so the element
- * covers the panel's empty frame, and under every layer drawn over the World — the Brain launcher (16) and dock (17), the header
- * (20 / 22), the composer (21), the object picker (41) — and every app-level dialog, menu and toast. The canvas shell is no
+ * covers the panel's empty frame, and under every layer drawn over the World — the Brain dock (17), the header
+ * (20 / 23), the composer (21), the object picker (41) — and every app-level dialog, menu and toast. The canvas shell is no
  * stacking context, so a larger number here competes with the whole page: 10000 drew the board over the Brain and the modals.
  */
 const PANEL_Z_INDEX = 8;

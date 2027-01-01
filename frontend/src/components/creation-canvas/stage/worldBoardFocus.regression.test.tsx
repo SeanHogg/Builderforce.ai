@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { useLayoutEffect, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { CanvasWorldSurfaceProps } from '../CanvasWorldSurface';
@@ -39,6 +39,7 @@ vi.mock('../stage/CanvasSurfaceStage', async () => {
 const { CanvasTestValues } = await import('../testing/CanvasTestValues');
 const { CanvasDockContent } = await import('./CanvasDockContent');
 const { CanvasStageRegion } = await import('../regions/CanvasStageRegion');
+const { WorldToolsMenu } = await import('../worldBoard/WorldToolsMenu');
 const { useCanvasDockPanel } = await import('../hooks/useCanvasDockPanel');
 const { useCanvasFiles } = await import('../hooks/useCanvasFiles');
 const { CanvasActionsValueProvider } = await import('../canvasActionsContext');
@@ -64,8 +65,10 @@ function Actions({ children }: { children: ReactNode }) {
   } as never}>{children}</CanvasActionsValueProvider>;
 }
 
-function Canvas({ start = 'room', hostedChat = false }: { start?: string; hostedChat?: boolean }) {
+/** `tools`: the bar's Tools menu is open too, where the actions on a selection are. */
+function Canvas({ start = 'room', hostedChat = false, tools = false }: { start?: string; hostedChat?: boolean; tools?: boolean }) {
   const dock = useCanvasDockPanel();
+  const toolsButton = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => { panel = dock; });
   const [surface, setSurface] = useState(start);
   const [nodes, setNodes] = useState([CARD]);
@@ -79,7 +82,7 @@ function Canvas({ start = 'room', hostedChat = false }: { start?: string; hosted
     runtime={{ effectiveSelectedIds: selected, sessionApp: { apps: [], selectApp: noop, startNewApp: noop } } as never}
     actions={{ handlers: {} as never }}
     chat={{ brainDockDrawn: false } as never}
-  ><Actions><CanvasStageRegion />{hostedChat && <CanvasDockContent />}</Actions></CanvasTestValues>;
+  ><Actions><CanvasStageRegion />{hostedChat && <CanvasDockContent />}{tools && <WorldToolsMenu open ground anchorRef={toolsButton} onClose={noop} />}</Actions></CanvasTestValues>;
 }
 
 const toolbar = () => screen.queryByLabelText('Selection actions');
@@ -118,7 +121,7 @@ it('regression: a second reveal replaces the first while the ground is not up ye
 });
 
 it('regression: the selection toolbar is drawn once over the ground, and goes while a surface is open over it', () => {
-  render(<Canvas />);
+  render(<Canvas tools />);
   act(() => board.setSelected(['n1', 'n2']));
   expect(screen.getAllByLabelText('Selection actions')).toHaveLength(1);
   expect(within(toolbar()!).getByText('2 selected')).toBeInTheDocument();

@@ -5,9 +5,9 @@ import { useHostWorldPorts } from '../hostWorld/hostWorldContext';
 import type { CanvasWorldSurfaceProps } from '../CanvasWorldSurface';
 import { useTranslations } from 'next-intl';
 import { boardCanvasSurfaces } from '@/lib/canvasSurfaces';
-import { useCanvasSurfaceSlice } from '../canvasBoardSlices';
+import { useCanvasGraph, useCanvasSurfaceSlice } from '../canvasBoardSlices';
 import { useShownBoardName } from '../useShownBoardName';
-import { useCanvasLensScope } from '../canvasRuntimeContext';
+import { useCanvasLensScope, useCanvasSync } from '../canvasRuntimeContext';
 import { useCanvasActionGroup, type CanvasActions } from '../canvasActionsContext';
 import { creationObjectSurface } from '../creationObjectSurfaces';
 import { useCanvasSessionControls } from '../chrome/canvasSessionContext';
@@ -18,12 +18,15 @@ import { notOffered, SURFACE_LANDMARKS, TOUR_LANDMARK, type AgentWorldLandmark }
 import { BoardWorldRoomProvider, privatePlaceIds, useBoardWorldRoom } from '../room/boardWorldRoom';
 import { creationObjectName } from '../creationObjectRegistry';
 import { openAppPanel } from '../chrome/openAppPanel';
+import { CanvasTwilioNotice } from '../chrome/CanvasTwilioNotice';
 import { SessionDetails } from '../chrome/SessionDetails';
-import { BoardPlaceProvider } from '../worldBoard/boardPlace';
+import { SessionShare } from '../chrome/SessionHeaderParts';
+import { BoardPlaceProvider, useBoardExtent } from '../worldBoard/boardPlace';
 import { useWorldEditing } from '../worldBoard/useWorldEditing';
 import { useWorldGround } from '../worldBoard/useWorldGround';
 import { createPeopleStore, WorldPeopleFeed } from '../worldBoard/WorldPeopleFeed';
 import { WorldObjectBar } from '../worldBoard/WorldObjectBar';
+import { useWorldViewsPlace } from '../worldBoard/worldViewsSlot';
 import { usePhaseGhost } from '../phase/PhaseGhostCard';
 import { useCanvasInterior } from '../interior/useCanvasInterior';
 import { useBoardCardPanelView } from './useBoardCardPanelView';
@@ -33,6 +36,12 @@ import { useObjectRename } from './useObjectRename';
 import { useWorldPresentationPanel } from './useWorldPresentationPanel';
 import { TERMINAL_PLACE_ID, objectPlaceId } from '@/lib/canvas/worldPlaceIds';
 import { idsKey, idsOfKey, type WorldToolPlaces } from '@/lib/brain/worldToolPlace';
+
+/** What a host that draws the World takes from the board for it: the bar at its foot (and Twilio's setup while it is needed), and Share for its header. */
+const HOSTED = {
+  tools: <><WorldObjectBar hosted /><CanvasTwilioNotice /></>,
+  share: <SessionShare />,
+};
 
 const CARD_LANDMARK: AgentWorldLandmark = 'card';
 const TERMINAL_LANDMARK: AgentWorldLandmark = 'terminal';
@@ -54,7 +63,9 @@ type BoardAgentWorldProps = CanvasWorldSurfaceProps & { reading: 'room' | 'knowl
 
 /** The board in the World, its objects inside its session's area. */
 export function BoardAgentWorld(props: BoardAgentWorldProps) {
-  return <BoardPlaceProvider sessionId={props.sessionId}><PlacedBoardWorld {...props} /></BoardPlaceProvider>;
+  const extent = useBoardExtent(useCanvasGraph().nodes);
+  const loaded = useCanvasSync().boardLoaded === true;
+  return <BoardPlaceProvider sessionId={props.sessionId} extent={extent} loaded={loaded}><PlacedBoardWorld {...props} /></BoardPlaceProvider>;
 }
 
 /** Resolve doors against the currently open board and the same action handlers as its menus. */
@@ -190,7 +201,9 @@ function PlacedBoardWorld(props: BoardAgentWorldProps) {
   // The session's name in the header opens its details; full screen stands with the other ways to look (the World's right edge).
   // A host that draws the World itself gets the bar with it; on the web the bar stands over the canvas (`CanvasSurfaceStage`).
   const inHost = openChat !== undefined;
-  const session = useMemo(() => ({ name: title, details: <SessionDetails />, ...(inHost && { tools: <WorldObjectBar hosted /> }) }), [title, inHost]);
+  // Either way the bar has the World's views.
+  const views = useWorldViewsPlace();
+  const session = useMemo(() => ({ name: title, details: <SessionDetails />, ...(views && { views }), ...(inHost && HOSTED) }), [title, views, inHost]);
   const wide = handlers.fullscreen;
   const shown = {
     ...props, canRun, room: worldRoom.room, siteName: title, places, interior, toolPlaces, objectView, onPlace: openPlace, onClosePlace: closePlace, privatePlaces, session,

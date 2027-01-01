@@ -1,9 +1,12 @@
 // No 'use client' directive: rendered only inside the `CreationCanvas` client boundary.
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { AnchoredPopover } from '@/components/ui/AnchoredPopover';
+import { useMenuFocus } from '@/components/ui/useMenuFocus';
 import { useCanvasPhase } from '../phase/CanvasPhaseContext';
 import shellStyles from '../CreationCanvas.module.css';
 import styles from '../styles/studioHeader.module.css';
+
+const FIRST_CONTROL = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled)';
 
 export interface StudioPopoverProps {
   /** The trigger's accessible name, tooltip and the panel's own name. */
@@ -23,7 +26,7 @@ export interface StudioPopoverProps {
 
 /**
  * A header control that opens a panel. Positioning and dismissal are `AnchoredPopover`'s;
- * this adds the trigger and carries the canvas palette (and the phase hue) across the portal.
+ * this adds the trigger, the keyboard (`useMenuFocus`) and carries the canvas palette (and the phase hue) across the portal.
  */
 export function StudioPopover({ label, trigger, tone, children, align = 'end', dismissible = true, open: openProp, onOpenChange }: StudioPopoverProps) {
   const anchorRef = useRef<HTMLButtonElement | null>(null);
@@ -31,6 +34,8 @@ export function StudioPopover({ label, trigger, tone, children, align = 'end', d
   const open = openProp ?? ownOpen;
   const setOpen = useCallback((next: boolean) => (onOpenChange ?? setOwnOpen)(next), [onOpenChange]);
   const close = useCallback(() => setOpen(false), [setOpen]);
+  const layerRef = useRef<HTMLDivElement | null>(null);
+  useMenuFocus(open, layerRef, anchorRef, FIRST_CONTROL, dismissible ? close : undefined);
   const phase = useCanvasPhase()?.phase;
   return <>
     <button
@@ -49,6 +54,7 @@ export function StudioPopover({ label, trigger, tone, children, align = 'end', d
     <AnchoredPopover
       open={open}
       anchorRef={anchorRef}
+      layerRef={layerRef}
       onDismiss={dismissible ? close : undefined}
       align={align}
       role="dialog"

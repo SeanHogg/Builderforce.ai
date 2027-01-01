@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { useContext, useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { baseDeclarations } from '../testCss';
 import { AgentWorldSurface } from './AgentWorldSurface';
 import { AGENT_WORLD_COPY_EN as copy } from './agentWorldCopy';
 import { afterStageEscape, escapeStep, type WorldKeySteps } from './useWorldKeys';
@@ -117,27 +118,23 @@ describe('control column', () => {
     });
 });
 
-describe('needs-you pill', () => {
-    it('regression: is red-tinted, full control height and pulsing', () => {
-        const pill = rule('.aw-needs');
-        expect(pill).toMatch(/color:var\(--bf-danger\)/);
-        expect(pill).toMatch(/background:color-mix\(in srgb,var\(--bf-danger\) 16%,var\(--bf-surface\)\)/);
-        expect(pill).toMatch(/height:var\(--bf-ctl-size/);
-        expect(pill).toMatch(/box-shadow:var\(--stage-shadow/);
-        expect(pill).toMatch(/animation:aw-needs-pulse 1\.4s/);
-        expect(css).toMatch(/@keyframes aw-needs-pulse/);
+describe('what needs you', () => {
+    const header = readFileSync(join(here, 'worldHeader.css'), 'utf8');
+
+    it('regression: is a still button whose count wears the one needs-you colour', () => {
+        const count = baseDeclarations(header, '.aw-needs__count');
+        expect(count).toContain('background:var(--needs-you,var(--bf-danger))');
+        expect(count).toContain('color:var(--on-needs-you,var(--bf-surface))');
+        expect(baseDeclarations(header, '.aw-header__framed')).toContain('border-color:var(--bf-border)');
+        expect(header).not.toMatch(/animation/);
+        expect(css).not.toContain('aw-needs');
     });
 
-    it('regression: stops pulsing under reduced motion', () => {
-        const reduced = /@media \(prefers-reduced-motion:reduce\) \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
-        expect(reduced).toMatch(/\.aw-needs \{ animation:none; \}/);
-    });
-
-    it('regression: keeps its count text as the chip text', () => {
+    it('regression: says its count and its words, and the whole sentence is its name', () => {
         render(<AgentWorldSurface asks={[{ id: 'a', title: 'A' }]} />);
-        const pill = screen.getByTestId('agent-world-needs');
-        expect(pill.classList.contains('aw-needs')).toBe(true);
-        expect(pill.textContent).toBe('1 need you');
+        const button = screen.getByRole('button', { name: '1 need you' });
+        expect(button).toBe(screen.getByTestId('agent-world-needs'));
+        expect(button.textContent).toBe('1Needs you');
     });
 
     it('regression: colours come from tokens only', () => {

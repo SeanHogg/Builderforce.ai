@@ -1145,7 +1145,6 @@
     "menu": "Menu",
     "expandSidebar": "Open the full menu",
     "collapseSidebar": "Close the menu",
-    "closeMenu": "Close menu",
     "help": {
       "open": "Help, feedback and what’s new",
       "docs": "Guides and docs",
@@ -1174,8 +1173,6 @@
       "leaveConfirm": "Leave anyway"
     },
     "bottom": {
-      "product": "Product",
-      "pricing": "Pricing",
       "signIn": "Sign In"
     },
     "group": {
@@ -15688,7 +15685,6 @@
     "exitPreview": "Exit role preview",
     "previewSelectTitle": "Preview as role (frontend-only)",
     "previewPlaceholder": "Preview role…",
-    "brandAlt": "Builderforce",
     "brandName": "Builderforce.ai",
     "betaBadge": "BETA"
   },
@@ -15706,6 +15702,7 @@
     "themeDark": "Dark",
     "themeLight": "Light",
     "themeSystem": "System",
+    "signedOut": "Signed out",
     "signOut": "Sign out"
   },
   "managerStatus": {
@@ -24164,12 +24161,46 @@
     "loadFailed": "The agents of this session could not be loaded. Trying again.",
     "draftSession": "This session is a draft on this device. Save it to your workspace, and agents can work in it.",
     "appTeam": "The app’s own agents: launch, review and events",
+    "assign": {
+      "inSession": "In {session}",
+      "toSession": "Assign to {session}",
+      "done": "{name} is assigned to {session}.",
+      "already": "{name} already has a job in {session}.",
+      "failed": "{name} was not assigned: {reason}",
+      "unknown": "No agent here is called {name}.",
+      "which": "More than one agent is called {name}. Nobody was assigned. Choose one:",
+      "loading": "Your agents are still loading. An “Assign” line is answered as soon as they are here.",
+      "notLoaded": "Your agents could not be loaded. Reload the page and try again."
+    },
+    "create": {
+      "title": "New agent",
+      "name": "Name",
+      "namePlaceholder": "e.g. Pricing analyst",
+      "does": "What it does",
+      "area": "Area",
+      "submit": "Create and assign",
+      "creating": "Creating…",
+      "cancel": "Cancel",
+      "failed": "The agent was not created: {reason}",
+      "kept": "{name} is in your workspace, without a job here yet."
+    },
     "picker": {
       "title": "Agents",
       "intro": "Pick an agent to say what it does in this session, run it and check its work.",
       "search": "Find an agent",
-      "leads": "Suggested leads",
-      "others": "Everyone else",
+      "section": {
+        "idea": "Idea",
+        "make": "Make",
+        "run": "Run",
+        "measure": "Measure",
+        "reach": "Reach"
+      },
+      "group": {
+        "leads": "Leads, one for each area",
+        "own": "Your agents",
+        "specialists": "Specialists"
+      },
+      "noArea": "No area yet",
       "assigned": "Has a job here",
       "free": "No job here yet",
       "none": "No agent matches that.",
@@ -24201,7 +24232,34 @@
         "validate": "Validate"
       },
       "viewOnly": "You can look at this agent. Changing or running it needs edit access to the session.",
-      "stale": "The latest state could not be loaded. Trying again."
+      "cannotRun": "You can change what {name} does here. Running {name} needs run access to the session.",
+      "cancelStart": "Cancel",
+      "stale": "The latest state could not be loaded. Trying again.",
+      "status": {
+        "starting": "Starting",
+        "notStarted": "Did not start",
+        "waiting": "Waiting for your answer",
+        "unsaved": "Result not saved",
+        "running": "Running in the agent runtime",
+        "unresponsive": "Not responding",
+        "checking": "Checking the result",
+        "validated": "Validated",
+        "rejected": "Did not pass its checks",
+        "unvalidated": "Finished, not validated",
+        "failed": "Run failed",
+        "cancelled": "Run stopped"
+      }
+    },
+    "changes": {
+      "some": "It changed {count, plural, one {# object} other {# objects}}: {objects}",
+      "waiting": "{count, plural, one {# change waits for you} other {# changes wait for you}}",
+      "none": "It changed nothing on the board."
+    },
+    "draft": {
+      "save": "Save this session and continue",
+      "saving": "Saving the session…",
+      "gateTitle": "Create a free account to put agents to work",
+      "gateBody": "Agents work in a saved session. Create a free account, and this session is saved to your workspace with everything on it."
     },
     "next": {
       "describe": "Describe what {name} does here",
@@ -24218,6 +24276,10 @@
       "seeResult": "See what {name} did",
       "checking": "Checking the result…",
       "check": "Check the result",
+      "cannotRun": "{name} cannot run in this app",
+      "answer": "Answer what {name} asks",
+      "saveResult": "Try again to save the result",
+      "savingResult": "Saving the result…",
       "addCriteria": "Say when the work is done, to have it checked"
     },
     "describe": {
@@ -24241,17 +24303,14 @@
       "title": "What it may touch",
       "default": "Everything in the session",
       "level": {
-        "none": "Cannot see it",
-        "read": "Read only",
-        "edit": "Read and edit",
-        "ask": "Ask me before each change"
+        "none": "Cannot see",
+        "read": "Read",
+        "edit": "Change",
+        "ask": "Change, asking you first"
       },
       "gone": "An object no longer in the session",
       "objectLevel": "Access to {object}",
-      "removeObject": "Remove the separate rule for {object}",
-      "remove": "Remove",
-      "choose": "Choose an object with its own rule",
-      "add": "Add",
+      "ask": "Ask me before it changes anything",
       "askFirst": "{count, plural, =0 {Always ask me first before…} one {Always ask me first before… (# chosen)} other {Always ask me first before… (# chosen)}}",
       "tool": {
         "board_read": "Read the session",
@@ -24291,6 +24350,7 @@
       "app": {
         "none": "Agents work inside the session’s app, and this session has no app yet. Make one first.",
         "stopped": "{name} works inside the session’s app, which is not running. Running {name} starts the app first.",
+        "noPreview": "{name} works inside a running app. The app in front is a voice or a model, which never runs as an app. Open or make a website or a mobile app in this session, then run {name} there.",
         "running": "The app is running. {name} will work inside it."
       },
       "phase": {
@@ -24306,6 +24366,8 @@
         "not_yours": "You cannot run {name} in this session.",
         "app_failed": "{name} did not start: the app failed to start. Open the app to see why.",
         "timed_out": "{name} did not start: the app took too long to start. Open the app to see why.",
+        "no_preview": "{name} did not start: this app is a voice or a model, which never runs as an app.",
+        "nothing_to_run": "{name} did not start: the app has nothing to run yet. Build something in it first.",
         "other": "It did not start: {reason}"
       },
       "schedule": "Run on a schedule",
@@ -24344,6 +24406,8 @@
     "validate": {
       "nothing": "{name} has not run here yet, so there is nothing to check.",
       "stillOpen": "{name} has not finished. The result is checked when it does.",
+      "unsaved": "{name} finished, but we could not save the result. Keep this window open and try again.",
+      "changedSince": "{name} changed the board after this check. Check the result again.",
       "ended": {
         "succeeded": "{name} finished.",
         "failed": "{name} failed.",
@@ -24353,6 +24417,7 @@
       "totals": "{passed} passed, {failed} failed, {unchecked} not checked.",
       "error": {
         "runtime_stopped": "The app {name} worked in was stopped.",
+        "report_refused": "{name} was stopped: its work could not be recorded any more. Sign in again and check that you may still run agents here.",
         "step_limit": "{name} used every step a run may take."
       },
       "noCriteria": "There is nothing to check this against. Add a “Done when” list and run again.",
@@ -24380,6 +24445,7 @@
     },
     "ask": {
       "change": "{action}: {objects}",
+      "declined": "{name} was told no; it can ask again.",
       "failed": "Your answer was not recorded: {reason}"
     }
   },
@@ -26525,9 +26591,6 @@
       "removeStep": "Remove step"
     },
     "canvasOutline": "Accessible canvas outline",
-    "canvasGestureToggle": "Drag to select",
-    "canvasGesturePanActive": "Dragging moves the World — tap to drag-select instead",
-    "canvasGestureSelectActive": "Dragging selects objects — tap to pan instead",
     "closeCanvasOutline": "Close canvas outline",
     "canvasOutlineEmpty": "This canvas has no objects yet.",
     "focusObject": "Focus {title}",
@@ -26550,7 +26613,6 @@
       "veil": "Close the Brain sheet and return to the canvas",
       "grabber": "Close the Brain sheet"
     },
-    "openBrainDock": "Show Brain chat",
     "openBrainDockBusy": "Brain is working — show Brain chat",
     "closeBrain": "Close Brain chat",
     "dockBrainLeft": "Dock Brain to the left",
@@ -30613,10 +30675,17 @@
       "add": "Add object",
       "select": "Select several",
       "draw": "Draw",
-      "fit": "See everything",
       "map": "Map from above",
       "tools": "Questions and timeline",
-      "toolsMenu": "Tools"
+      "toolsMenu": "Tools",
+      "connectHint": "Select two objects to connect them",
+      "connectPair": "Connect {from} to {to}",
+      "connected": "{from} is already connected to {to}",
+      "clear": "Clear selection",
+      "running": "Still running",
+      "groupWorld": "World",
+      "groupSession": "Session",
+      "groupWorkspace": "Workspace"
     },
     "outlineAct": {
       "add": "Add object",
@@ -31983,6 +32052,7 @@
     "studioHeader": {
       "savedInBrowser": "Saved in <b>this browser</b>",
       "projectSwitcher": "Switch app (current: {title})",
+      "peopleAttention": "{people} · workspace status to check",
       "yourApps": "Your apps",
       "newApp": "New app",
       "noApps": "No other apps yet.",
@@ -44135,6 +44205,7 @@
   "composerCommands": {
     "describe": {
       "help": "List every command, or one command in full.",
+      "assign": "Give an agent a job in this session. You can also just type Assign and its name.",
       "starterKit": "Write a starter app (frontend, backend and extras) and its manifest, {manifest}, into this workspace.",
       "manifest": "Detect this app and write its manifest, {manifest}, after showing you the diff. /manifest move moves a root builderforce.json there.",
       "scan": "Scan this folder with the Visualizer and configured ESLint rules.",
@@ -44452,7 +44523,6 @@
     "brainTitle": "Show or hide the Brain chat",
     "chatPanel": "Chat",
     "chatPanelTitle": "Show the chat",
-    "headerMore": "Saving, people and sharing",
     "location": "Where you are",
     "worldCrumb": "World",
     "worldCrumbTitle": "Show the whole world",
@@ -44727,7 +44797,6 @@
     "offerSessionAgents": "the session's agents",
     "offerTowns": "the towns",
     "townsHeading": "Towns",
-    "townBack": "Back to {name}",
     "offerControls": "undo, sharing and the session menu",
     "offerSessions": "your sessions on the ground",
     "absentOnWeb": "Open builderforce.ai to use this.",

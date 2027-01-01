@@ -4,7 +4,6 @@ import MobileBottomNav from './MobileBottomNav';
 import AppFooter from './AppFooter';
 import BetaBanner from './beta/BetaBanner';
 import { useSidebarCollapse } from '@/lib/useSidebarCollapse';
-import { useMobileNav } from '@/lib/useMobileNav';
 
 /**
  * Shell for public marketing + browse pages. Reuses the same `.shell` grid +
@@ -13,12 +12,10 @@ import { useMobileNav } from '@/lib/useMobileNav';
  * pre-auth). The Sidebar and TopBar are auth-aware, so this one shell serves
  * both: marketing nav when logged out, app nav when signed in.
  *
- * Mobile: the Sidebar is an off-canvas drawer (hamburger in TopBar) and a
- * persistent bottom bar carries the high-traffic destinations.
+ * Mobile: the Sidebar is not drawn; the bottom bar is the menu (`MobileBottomNav`).
  */
 export default function PublicShell({ children }: { children: React.ReactNode }) {
-  const { collapsed, toggle } = useSidebarCollapse();
-  const { open: navOpen, openNav, closeNav } = useMobileNav();
+  const { collapsed, toggle, collapse } = useSidebarCollapse();
 
   return (
     <div className="app-frame">
@@ -26,8 +23,8 @@ export default function PublicShell({ children }: { children: React.ReactNode })
           is still someone who can join the beta. Renders nothing when signed out. */}
       <BetaBanner />
       <div className={`shell ${collapsed ? 'nav-collapsed' : ''}`} style={{ position: 'relative' }}>
-        <TopBar onMenuClick={openNav} />
-        <Sidebar collapsed={collapsed} onToggleCollapsed={toggle} mobileOpen={navOpen} onMobileClose={closeNav} />
+        <TopBar />
+        <Sidebar collapsed={collapsed} onToggleCollapsed={toggle} onCollapse={collapse} />
         <main id="main-content" className="content">
           {children}
           {/* One canonical site footer for every marketing/browse route. */}

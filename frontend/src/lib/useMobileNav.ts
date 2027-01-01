@@ -2,8 +2,7 @@ import { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 
 /**
- * Mobile off-canvas drawer state, shared by the app + public shells. Opens from
- * the TopBar hamburger; auto-closes on route change and Escape, and locks body
+ * The marketing header's drawer on a phone. Opens from its hamburger; auto-closes on route change and Escape, and locks body
  * scroll while open.
  */
 export function useMobileNav(): { open: boolean; openNav: () => void; closeNav: () => void } {

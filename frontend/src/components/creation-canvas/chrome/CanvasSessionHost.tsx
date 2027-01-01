@@ -1,10 +1,11 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import type { ProposedCanvasChange } from '@/domains/canvas/domain/canvasChange';
 import type { CreationSessionSummary } from '@/lib/builderforceApi';
 import { canEditSession } from '@/lib/creationSessionTypes';
 import { NEW_CHAT_MODE, type ChatMode } from '@/lib/brain';
 import { canvasLensDefinition, canvasLensSessionPath, type CanvasLens } from '@/lib/canvasLens';
+import { cancelStartsOf } from '@/lib/sessionAgents/tabRuns';
 import { useCanvasNoticeWriters, useCanvasPromptSlice } from '../canvasBoardSlices';
 import { DEFAULT_BRAIN_DOCK_PREFERENCES } from '../brainDockPreferences';
 import type { AccountGate, CanvasTimelineMessage } from '../canvasBoardTypes';
@@ -81,5 +82,7 @@ export function CanvasSessionHost({ sessionId, persistence, lens, children }: { 
   );
   // Re-built when the host renders — i.e. when the state it owns changes — which is exactly when its readers must.
   const state = useSessionState({ sessionId, persistence, prompt });
+  // An agent waiting for the app of a board that is gone would wait for nothing.
+  useEffect(() => () => cancelStartsOf(sessionId), [sessionId]);
   return <CanvasSessionProvider value={facts}><CanvasSessionControlsProvider value={controls}><CanvasSessionStateProvider value={state}>{children}</CanvasSessionStateProvider></CanvasSessionControlsProvider></CanvasSessionProvider>;
 }

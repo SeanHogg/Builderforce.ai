@@ -204,6 +204,8 @@ const DATASET_KEYS: readonly string[] = ['id', 'digest', 'split', 'seed', 'evalR
 const HARDWARE_KEYS: readonly string[] = ['backend', 'deviceMemoryBytes', 'gpu'];
 const ARM_KEYS: readonly string[] = ['rows', 'exact', 'rougeL', 'passes', 'ttftMsP50', 'ttftMsP95', 'decodeTokensPerSec', 'memoryBytes', 'loadMs'];
 const COUNTS_KEYS: readonly string[] = ['functionalPasses', 'lostPasses', 'failures'];
+const LIMITS_KEYS: readonly string[] = ['minRows', 'minRougeLMargin', 'pairedRows'];
+const GENERATION_KEYS: readonly string[] = ['temperature', 'maxTokens'];
 
 /** The keys of `value` the contract does not name; a strict record carries nothing else. */
 function unknownKeys(value: Record<string, unknown>, allowed: readonly string[]): string[] {
@@ -268,6 +270,7 @@ export function evaluationRecordProblems(value: unknown): string[] {
       out.push('decisionLimits is not an object');
     } else {
       const limits = value.decisionLimits;
+      for (const key of unknownKeys(limits, LIMITS_KEYS)) out.push(`unknown decisionLimits key ${key}`);
       if (limits.minRows !== undefined && !isNonNegativeInt(limits.minRows)) out.push('decisionLimits.minRows must be a non-negative integer');
       if (limits.minRougeLMargin !== undefined && !isUnitInterval(limits.minRougeLMargin)) out.push('decisionLimits.minRougeLMargin must be between 0 and 1');
       if (limits.pairedRows !== undefined && !isNonNegativeInt(limits.pairedRows)) out.push('decisionLimits.pairedRows must be a non-negative integer');
@@ -277,6 +280,7 @@ export function evaluationRecordProblems(value: unknown): string[] {
     if (!isRecord(value.generation)) {
       out.push('generation is not an object');
     } else {
+      for (const key of unknownKeys(value.generation, GENERATION_KEYS)) out.push(`unknown generation key ${key}`);
       if (!isNonNegativeNumber(value.generation.temperature)) out.push('generation.temperature must be a non-negative number');
       if (!isNonNegativeInt(value.generation.maxTokens) || (value.generation.maxTokens as number) === 0) out.push('generation.maxTokens must be a positive integer');
     }

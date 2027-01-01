@@ -14,7 +14,7 @@ export type ComposerOptionProps = Pick<ChatInputProps,
   | 'modelSelection' | 'modelOptions' | 'onModelSelectionChange' | 'effectiveModel' | 'modelIdentity' | 'composerId' | 'failover'
   | 'chatMode' | 'onChatModeChange' | 'memoryEnabled' | 'onMemoryChange' | 'memoryUnavailableReason'
   | 'canConsolidate' | 'consolidating' | 'forking' | 'onConsolidate' | 'onFork'
-  | 'autoMode' | 'onAutoModeChange' | 'commands' | 'signedIn' | 'agentSessionId'
+  | 'autoMode' | 'onAutoModeChange' | 'commands' | 'signedIn' | 'agentSessionId' | 'sessionAgents'
 >;
 
 /** Takes a signed-out visitor to sign-in (the Agents tab's banner). */
@@ -32,7 +32,7 @@ export function useComposerOptions(p: ComposerOptionProps): ComposerOptions {
     chatMode, onChatModeChange, memoryEnabled, onMemoryChange, memoryUnavailableReason,
     canConsolidate = false, consolidating = false, forking = false, onConsolidate, onFork,
     // A surface that omits `signedIn` is signed out: the Agents tab never offers it the pool.
-    autoMode, onAutoModeChange, commands, signedIn = false,
+    autoMode, onAutoModeChange, commands, signedIn = false, sessionAgents,
   } = p;
   // Where models run (Hybrid · Local only · Specific) rides the Agents tab, so it is offered
   // wherever a model is: the surfaces that run Brain turns. Signed in and never asked,
@@ -75,7 +75,7 @@ export function useComposerOptions(p: ComposerOptionProps): ComposerOptions {
           inferenceMode: { value: inference.value, onChange: inference.onChange, needsChoice: inference.needsChoice },
           // The Agents tab: who is signed in decides what BuilderForce can run on. No `coordinator`: the web has no installed
           // agent that could lead, and the canvas app team arrives through `webAgents`.
-          agents: { signedIn, ...(signedIn ? { ...webAgents } : { onSignIn: goToSignIn }) },
+          agents: { signedIn, ...(signedIn ? { ...webAgents, ...(sessionAgents ? { sessionAgents } : {}) } : { onSignIn: goToSignIn }) },
           ...(openMenu ? { openMenu } : {}),
         }
       : {}),
@@ -87,6 +87,6 @@ export function useComposerOptions(p: ComposerOptionProps): ComposerOptions {
     modelSelection, modelOptions, onModelSelectionChange, effectiveModel, modelIdentity, failover,
     chatMode, onChatModeChange, memoryEnabled, onMemoryChange, memoryUnavailableReason,
     canConsolidate, consolidating, forking, onConsolidate, onFork, autoMode, onAutoModeChange,
-    offersModel, inference, openMenu, commands, signedIn, webAgents,
+    offersModel, inference, openMenu, commands, signedIn, webAgents, sessionAgents,
   ]);
 }

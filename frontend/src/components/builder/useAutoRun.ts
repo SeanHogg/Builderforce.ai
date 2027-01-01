@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
 import type { FileEntry } from '@/lib/types';
+import { useWorkspaceCommands, type CommandAddress } from '@/lib/workspace/workspaceCommands';
 import type { RunPhase } from './useWorkspaceRun';
 
 /** Long enough to let a burst of agent writes land as one run, short enough to feel immediate. */
@@ -57,4 +58,23 @@ export function useAutoRun({ enabled, files, phase, run }: {
     }, AUTO_RUN_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
   }, [enabled, files, phase]);
+}
+
+/**
+ * Start the preview when a surface around the workspace asks (`{ type: 'run' }`): an agent needs the app up. The auto-run
+ * does not start an app that was stopped, or that failed with these same files; this does. One that is up is left alone, and
+ * one with nothing to start from says so to who asked.
+ */
+export function useRunOnCommand({ address, runnable, phase, run }: {
+  address: CommandAddress;
+  /** It has a live preview, and files one can start from. */
+  runnable: boolean;
+  phase: RunPhase;
+  run: () => Promise<void>;
+}): void {
+  useWorkspaceCommands(address, (command) => {
+    if (command.type !== 'run' || phase === 'starting' || phase === 'live') return;
+    if (runnable) void run();
+    else command.nothingToRun?.();
+  });
 }

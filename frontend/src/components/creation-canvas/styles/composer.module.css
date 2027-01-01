@@ -166,8 +166,6 @@
        nowhere on a 360px screen to drag a full-width card TO, and no Brain panel beside
        the board to dock it into. Closing stays — it is the way to see the whole surface. */
   :global([data-canvas-shell]:not([data-host='editor'])) .composerDock [data-testid='canvas-panel-drag-handle'] { display:none; }
-  /* While the Brain pill is in this row (`.brainDockLauncher[data-prompt='float']`, at the left), keep only the spacer before the controls. */
-  :global([data-canvas-shell]:not([data-host='editor']):has([data-testid='canvas-brain-launcher'][data-prompt='float'])) .promptChromeName { visibility:hidden; min-width:0; max-width:0px; margin-inline-end:auto; overflow:hidden; }
   :global([data-canvas-shell]:not([data-host='editor'])) .composerActionsTrigger { display:grid; }
   :global([data-canvas-shell]:not([data-host='editor'])) .composerIntent { min-height:44px; }
   :global([data-canvas-shell]:not([data-host='editor'])) .composerIntentSegment { height:40px; padding:0 12px 0 10px; font-size:13px; }
@@ -177,7 +175,7 @@
   :global([data-canvas-shell]:not([data-host='editor'])) .scopeChip { max-width:120px; padding:0 8px; }
   :global([data-canvas-shell]:not([data-host='editor'])) .scopeChip select { width:100%; max-width:none; }
 }
-/* A finger: the grip is the free middle of the header row, between the Brain pill (170px at most) and the row's two buttons. Under
+/* A finger: the grip is the free middle of the header row, between the prompt's name and the row's two buttons. Under
    a run's own row it stays the thin strip: there is no free middle there. */
 @media (max-width:767px) and (pointer:coarse) {
   .promptChrome + .composerCard > .promptResizeHandle { top:-44px; right:94px; left:180px; height:44px; }

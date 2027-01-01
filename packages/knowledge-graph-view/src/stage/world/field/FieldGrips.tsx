@@ -47,7 +47,7 @@ const ARROW_KEYS = Object.keys(ARROWS).join(' ');
 type GripCopy = Pick<AgentWorldCopy, 'gripLabel' | 'resizeLabel' | 'resizeSideLabel' | 'expandToResize' | 'connectLabel' | 'connectOutletLabel'> & Partial<AgentWorldCopy>;
 
 /** Which grips stand where: pure, so what a locked, a resizable, a put-away and a deciding object offer is one rule. */
-export function gripsOf(objects: FieldObjects, selected: readonly string[], designing: boolean, copy: GripCopy): Grip[] {
+export function gripsOf(objects: FieldObjects, selected: readonly string[], designing: boolean, copy: GripCopy, connectable = true): Grip[] {
     const grips: Grip[] = [];
     for (const id of designing ? new Set([...selected, ...objects.keys()]) : selected) {
         const object = objects.get(id);
@@ -60,6 +60,7 @@ export function gripsOf(objects: FieldObjects, selected: readonly string[], desi
             grips.push({ key: `resize:${id}:${side.id}`, kind: 'resize', object, icon: 'maximize', side, slot: 0, of: 1,
                 label: fillTemplate(label, { name, side: side.name ? copy[side.name] : undefined }) });
         }
+        if (!connectable) continue;
         const outlets = object.at.outlets?.length ? object.at.outlets : [undefined];
         outlets.forEach((outlet, slot) => grips.push({ key: `connect:${id}:${outlet?.id ?? ''}`, kind: 'connect', object, icon: 'link', slot, of: outlets.length,
             ...(outlet ? { outlet: outlet.id } : {}),
@@ -99,11 +100,11 @@ function gripPoint(projector: Projector, grip: Grip, box: ScreenBox, size: numbe
     };
 }
 
-export function FieldGrips({ bus, copy, objects, selected, designing, hidden, armed, preview, ports }: {
-    bus: StageBus; copy: AgentWorldCopy; objects: FieldObjects; selected: readonly string[]; designing: boolean; hidden: boolean;
+export function FieldGrips({ bus, copy, objects, selected, designing, hidden, connectable, armed, preview, ports }: {
+    bus: StageBus; copy: AgentWorldCopy; objects: FieldObjects; selected: readonly string[]; designing: boolean; hidden: boolean; connectable?: boolean | undefined;
     armed: { from: string; outlet?: string } | null; preview: FieldPreview; ports: FieldGripPorts;
 }) {
-    const grips = hidden ? [] : gripsOf(objects, selected, designing, copy);
+    const grips = hidden ? [] : gripsOf(objects, selected, designing, copy, connectable);
     const els = useRef(new Map<string, HTMLButtonElement>());
     const root = useRef<HTMLDivElement>(null);
     const kept = useFocusKept(root, hidden);

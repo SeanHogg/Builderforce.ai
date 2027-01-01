@@ -54,6 +54,24 @@ export function parseSessionAgentAccess(raw: unknown): SessionAgentAccess | null
   return parsed.success ? parsed.data : null;
 }
 
+/** The levels from what allows least to what allows most. */
+const LEAST_FIRST: readonly ObjectAccessLevel[] = ['none', 'read', 'ask', 'edit'];
+const stricterLevel = (a: ObjectAccessLevel, b: ObjectAccessLevel): ObjectAccessLevel =>
+  (LEAST_FIRST.indexOf(a) <= LEAST_FIRST.indexOf(b) ? a : b);
+
+/** What BOTH stored accesses allow, with the criteria of `b`. Null, which grants nothing, when either cannot be read. */
+export function stricterAccess(a: unknown, b: unknown): SessionAgentAccess | null {
+  const [one, two] = [parseSessionAgentAccess(a), parseSessionAgentAccess(b)];
+  if (!one || !two) return null;
+  const named = new Set([...Object.keys(one.objects), ...Object.keys(two.objects)]);
+  return {
+    objects: Object.fromEntries([...named].map((id) => [id, stricterLevel(accessLevelFor(one, id), accessLevelFor(two, id))])),
+    default: stricterLevel(one.default, two.default),
+    askFirst: [...new Set([...one.askFirst, ...two.askFirst])],
+    acceptance: two.acceptance,
+  };
+}
+
 /** What `access` allows on one object of the board. */
 export function accessLevelFor(access: SessionAgentAccess, objectId: string): ObjectAccessLevel {
   const id = objectId.toLowerCase();

@@ -1,9 +1,11 @@
 /* THE ONE header over the World (`WorldHeader`), the same on every host, and the World's search (`WorldViewTools`).
    One row that never wraps: the crumbs take the room that is left and are cut. Colours are design-system tokens only (dark and
    light). It measures itself (`aw-header` container), so a narrow editor panel and a phone read the same rules. */
+/* The header's height, once: what stands under or beside it starts here too (`CreationCanvas.module.css`). */
+:root { --aw-header-height:52px; }
 .aw-header {
   container:aw-header / inline-size;
-  display:flex; align-items:center; gap:8px; box-sizing:border-box; width:100%; height:52px; padding:0 12px;
+  display:flex; align-items:center; gap:8px; box-sizing:border-box; width:100%; height:var(--aw-header-height, 52px); padding:0 12px;
   color:var(--bf-text); background:var(--bf-surface); border-bottom:1px solid var(--bf-border); font-size:13px;
 }
 .aw-header__btn {
@@ -14,13 +16,30 @@
 .aw-header__btn::-webkit-details-marker { display:none; }
 .aw-header__btn:hover { background:var(--bf-surface-2); }
 .aw-header__btn:focus-visible, .aw-header__crumb:focus-visible { outline:2px solid var(--stage-focus, var(--bf-accent)); outline-offset:1px; }
-.aw-header__btn[aria-pressed=true] { border-color:var(--bf-accent); background:color-mix(in srgb, var(--bf-accent) 14%, var(--bf-surface)); }
+/* Pressed in (the design's `.btn[aria-pressed]`): the hover ground and a stronger line, no colour of its own. */
+.aw-header__btn[aria-pressed=true] { border-color:color-mix(in srgb, var(--bf-text-muted) 45%, var(--bf-border)); background:var(--bf-surface-2); }
 .aw-header__btn > svg { flex:none; }
+/* A plain bordered button: what needs you, and Brain. */
+.aw-header__framed { border-color:var(--bf-border); }
+.aw-header__logo { padding:0 4px; }
+.aw-header__phone { display:none; }
 .aw-header__project { flex:0 1 auto; min-width:0; }
 
+/* What needs you: still, with the count on the one "needs you" colour (the menu's counts wear it too). */
+.aw-needs__count {
+  display:inline-grid; flex:none; place-items:center; box-sizing:border-box; min-width:18px; height:18px; padding:0 5px; border-radius:999px;
+  color:var(--on-needs-you, var(--bf-surface)); background:var(--needs-you, var(--bf-danger)); font-size:11px; font-weight:700; line-height:1;
+}
+/* News nobody has to answer, on Brain: the accent, not the "needs you" colour. */
+.aw-needs__count[data-tone=unread] { color:var(--bf-on-accent, var(--bf-surface)); background:var(--bf-accent); }
+/* Brain at work behind a chat that is shut. */
+.aw-header__brain[data-working] > svg { color:var(--bf-accent); animation:aw-header-working 1.8s ease-in-out infinite; }
+@keyframes aw-header-working { 50% { opacity:.4; } }
+@media (prefers-reduced-motion:reduce) { .aw-header__brain[data-working] > svg { animation:none; } }
+
 /* Where you are. */
-.aw-header__crumbs { display:flex; flex:1 1 0; align-items:center; gap:2px; min-width:0; overflow:hidden; order:1; }
-.aw-header__sep { flex:none; color:var(--bf-text-muted); opacity:.6; }
+.aw-header__crumbs { display:flex; flex:1 1 0; align-items:center; gap:2px; min-width:0; overflow:hidden; }
+.aw-header__sep { display:inline-flex; flex:none; color:var(--bf-text-muted); }
 .aw-header__crumb {
   flex:0 1 auto; min-width:0; box-sizing:border-box; height:max(34px, var(--bf-touch-min, 0px)); padding:0 7px; border:0; border-radius:8px; overflow:hidden;
   color:var(--bf-text-muted); background:transparent; font:inherit; line-height:max(34px, var(--bf-touch-min, 0px)); text-overflow:ellipsis; white-space:nowrap;
@@ -29,35 +48,29 @@ button.aw-header__crumb { cursor:pointer; }
 button.aw-header__crumb:hover { color:var(--bf-text); background:var(--bf-surface-2); }
 .aw-header__crumb[aria-current] { color:var(--bf-text); font-weight:600; }
 
-/* Then, in the design's order: saved, people, what needs you, Share, Brain. */
-.aw-header__session, .aw-header__parts { display:contents; }
-.aw-header__more { display:none; }
-.aw-header [data-header-part=saved], .aw-header [data-header-part=controls] { order:2; }
-.aw-header [data-header-part=people] { order:3; }
-.aw-header [data-header-part=needs] { order:4; flex:none; }
-.aw-header [data-header-part=share] { order:5; }
-.aw-header__more { order:6; }
-.aw-header__brain { order:7; }
+.aw-header__share { display:contents; }
 
-@container aw-header (max-width:1100px) {
-  .aw-header__brain > span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+@container aw-header (max-width:860px) {
+  .aw-header__label { display:none; }
+  /* The project menu has Share too. */
+  .aw-header__share { display:none; }
 }
-/* A phone or a narrow panel: the project, where you are, what needs you and Brain. Saved, people and Share are behind •••. */
+/* A phone or a narrow panel: the logo, the project, Search, New, what needs you and Brain. The rest is in the project menu. */
 @container aw-header (max-width:700px) {
-  .aw-header__project .lbl { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-  .aw-header__crumb:not([aria-current]), .aw-header__sep { display:none; }
+  .aw-header__project { flex:1 1 0; }
+  .aw-header__phone { display:inline-flex; }
   .aw-header__btn { min-width:44px; height:44px; padding:0 8px; }
-  .aw-header__crumb { height:44px; line-height:44px; }
-  .aw-header__session { display:block; order:6; position:relative; }
-  .aw-header__more { display:inline-flex; }
-  .aw-header__parts { display:none; }
-  .aw-header__session[data-open] .aw-header__parts {
-    position:absolute; z-index:2; top:calc(100% + 6px); inset-inline-end:-52px; display:flex; flex-direction:column; align-items:stretch; gap:6px;
-    box-sizing:border-box; width:max-content; max-width:min(20rem, 92cqw); padding:8px;
-    background:var(--bf-surface); border:1px solid var(--bf-border); border-radius:10px; box-shadow:var(--stage-shadow, 0 8px 24px rgba(0,0,0,.25));
-  }
-  .aw-header .aw-needs { height:44px; padding:0 10px; }
+  .aw-header__project .aw-header__btn { max-width:100%; }
+  .aw-header__project .aw-project .lbl { max-width:none; }
 }
+
+/* The folded parts at the head of the project menu: one row each. */
+.aw-header-fold { margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid var(--bf-border); }
+.aw-header-fold > div { display:flex; flex-direction:column; align-items:stretch; gap:4px; }
+.aw-header-fold .aw-header__crumbs { flex:none; flex-direction:column; align-items:stretch; }
+.aw-header-fold .aw-header__sep { display:none; }
+.aw-header-fold .aw-header__crumb { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; height:44px; line-height:normal; text-align:start; }
+.aw-header-fold button[data-crumb=session]::after { content:attr(title); flex:none; color:var(--bf-text-muted); font-size:11px; font-weight:400; }
 
 /* The search is ONE row: the magnifier inside the input's start and Pinpoint inside its end. It also wears `.aw-field` (a
    stacked label column); the double class outranks that rule whatever order the stylesheets load in. */
@@ -81,6 +94,6 @@ button.aw-header__crumb:hover { color:var(--bf-text); background:var(--bf-surfac
 
 /* Narrow screens: the search's hits never run wider than the screen. */
 @media (max-width:760px) {
-  .aw-header { gap:5px; padding:0 6px; }
+  .aw-header { gap:2px; padding:0 6px; }
   .aw-header__search.aw-field .aw-search-results:not(:empty) { min-width:min(12rem, calc(100vw - 16px)); }
 }

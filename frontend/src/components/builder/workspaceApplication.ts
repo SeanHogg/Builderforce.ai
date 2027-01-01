@@ -30,6 +30,8 @@ interface WorkspaceApplicationOptions {
   openProgress?: () => RunProgress;
   /** The lazy loaders (a test injects failing ones). */
   modules?: WorkspaceApplicationModules;
+  /** The board's card this application is, published with its run. */
+  siteId?: string;
 }
 
 /**
@@ -40,7 +42,7 @@ interface WorkspaceApplicationOptions {
 export function createWorkspaceApplication(
   store: WorkspaceFileStore,
   changed: (session: RunSession | undefined) => void,
-  { openProgress, modules: load = LAZY_MODULES }: WorkspaceApplicationOptions = {},
+  { openProgress, modules: load = LAZY_MODULES, siteId }: WorkspaceApplicationOptions = {},
 ) {
   const projectId = String(store.id);
   let session: RunSession | undefined;
@@ -109,7 +111,7 @@ export function createWorkspaceApplication(
       return { ok: false as const, code: 'superseded' as const };
     }
     session = result.session;
-    publishActiveRun({ projectId, session, declined: result.declined, blueprint: null });
+    publishActiveRun({ projectId, ...(siteId !== undefined && { siteId }), session, declined: result.declined, blueprint: null });
     const unserve = serveRuntimeToolsFromThisTab();
     const unregister = registerRunRestart(projectId, { restart: restartForAgents, manifestFiles: readManifestFiles, stop: async () => { await stopRun(); } });
     hosting = () => { unserve(); unregister(); };

@@ -1,5 +1,5 @@
 import React from 'react';
-import { agentColourCss } from '@builderforce/agent-world/identity';
+import { agentColourCss, type AgentArea } from '@builderforce/agent-world/identity';
 import { avatarColor, initialsOf } from '@builderforce/design-system/avatar';
 import type { DirectedRecipient } from '@seanhogg/builderforce-brain-embedded';
 export { avatarColor, initialsOf } from '@builderforce/design-system/avatar';
@@ -17,14 +17,23 @@ export interface AvatarProps {
   kind?: DirectedRecipient['kind'];
   /** An agent's own id (`cto-t12`, `seat:finance`, `manifest:seo`): what its area and colour are decided from. */
   agentRef?: string | undefined;
+  /** The area the workspace gave the agent, when the caller holds it; else the host's `AgentAreasProvider` is asked. */
+  area?: AgentArea | null | undefined;
   /** Diameter in px (default 18). */
   size?: number;
   title?: string;
   style?: React.CSSProperties;
 }
 
-function agentPaint(agentId: string): React.CSSProperties {
-  const colour = agentColourCss(agentId);
+const AgentAreasContext = React.createContext<ReadonlyMap<string, AgentArea>>(new Map());
+
+/** The areas a workspace gave its own agents, by agent id: every avatar under it wears them. A built-in agent's needs no telling. */
+export function AgentAreasProvider({ areas, children }: { areas: ReadonlyMap<string, AgentArea>; children: React.ReactNode }) {
+  return <AgentAreasContext.Provider value={areas}>{children}</AgentAreasContext.Provider>;
+}
+
+function agentPaint(id: string, area: AgentArea | null | undefined): React.CSSProperties {
+  const colour = agentColourCss({ id, area });
   return {
     background: `color-mix(in srgb, ${colour} 22%, var(--bf-surface, transparent))`,
     color: 'var(--text-primary, var(--bf-text, inherit))',
@@ -34,8 +43,10 @@ function agentPaint(agentId: string): React.CSSProperties {
 }
 
 /** A single participant avatar: initials on a coloured disc (a person) or tile (an agent). */
-export function Avatar({ name, kind = 'agent', agentRef, size = 18, title, style }: AvatarProps) {
-  const paint = kind === 'human' ? { background: avatarColor(name), color: '#fff' } : agentPaint(agentRef ?? name);
+export function Avatar({ name, kind = 'agent', agentRef, area, size = 18, title, style }: AvatarProps) {
+  const areas = React.useContext(AgentAreasContext);
+  const id = agentRef ?? name;
+  const paint = kind === 'human' ? { background: avatarColor(name), color: '#fff' } : agentPaint(id, area ?? areas.get(id));
   return (
     <span
       aria-hidden

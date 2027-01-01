@@ -217,6 +217,35 @@ describe('regression: More lists the Views (mockup moreMenuHtml)', () => {
     });
 });
 
+describe('regression: a session\'s bar takes the Views menu, and no copy of it stays on the right edge', () => {
+    const barOf = (graph: GraphChrome, open?: () => void) => {
+        const mount = document.createElement('div');
+        document.body.append(mount);
+        render(<AgentWorldSurface session={{ name: 'Shop', views: { mount, ...(open && { open }) } }} stage={<FakeStage graph={graph} />} />);
+        return mount;
+    };
+
+    it('regression: the menu is drawn into the bar\'s place, once, and More lists neither the views nor the diagrams', () => {
+        const mount = barOf(graphChrome());
+        expect(screen.getAllByTestId('agent-world-views')).toHaveLength(1);
+        expect(mount.contains(screen.getByTestId('agent-world-views'))).toBe(true);
+        expect(within(mount).getByText(copy.diagramsHeading)).toBeTruthy();
+        expect(screen.getByTestId('agent-world-view-tools').querySelector('.aw-views')).toBeNull();
+        const more = openMenu('agent-world-more');
+        expect(more.queryByTestId('agent-world-more-view-graph')).toBeNull();
+        expect(more.queryByTestId('agent-world-more-diagrams')).toBeNull();
+        mount.remove();
+    });
+
+    it('regression: a pick there still reaches the stage', () => {
+        const graph = graphChrome();
+        const mount = barOf(graph);
+        fireEvent.click(within(mount).getByText(L.surface.code.sequenceDiagram));
+        expect(graph.showView).toHaveBeenLastCalledWith('sequence');
+        mount.remove();
+    });
+});
+
 describe('drawRequest', () => {
     it('names the diagram on show and its district, else asks for a diagram of where you are', () => {
         expect(drawRequest(copy, sceneChrome({ diagram: { name: 'ERD', where: 'orders', mermaid: () => '', close: vi.fn() } })))

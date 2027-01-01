@@ -3,7 +3,7 @@
  * ONE World: the web canvas, and a host that draws the World itself (the editor), given the same board, both put the same
  * capabilities in the World, or tell the person the same reason. A capability added to the contract fails here until both supply it.
  */
-import { useMemo, useState, type ReactElement } from 'react';
+import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emptyReplayLog, initialWorld } from '@builderforce/agent-world';
@@ -29,18 +29,34 @@ vi.mock('@builderforce/knowledge-browser', async (importOriginal) => ({
   createKnowledgeSource: () => ({ dispose: vi.fn() }),
 }));
 vi.mock('./WorldSessionControls', () => ({ WorldSessionControls: () => <p>controls</p> }));
+/** What the page round the web canvas gives its World: the person's sessions while a board is open, and the towns always. */
+const onGround = vi.hoisted(() => ({ list: [], towns: [] }));
+vi.mock('@/lib/canvas/WorldSessionsContext', () => ({
+  useWorldSessions: (entered: string | null) => (entered === null ? null : { list: onGround.list, entered, taken: [], enter: () => undefined, setArea: () => undefined }),
+}));
+vi.mock('../worldBoard/worldAreas', () => ({ useWorldAreas: () => ({ towns: onGround.towns }) }));
+vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
 
 import { CanvasWorldSurface } from '../CanvasWorldSurface';
 import { HostedWorldSurface, type HostedWorldSurfaceProps } from './HostedWorldSurface';
 import { HostWorldProvider } from './hostWorldContext';
 
-type Shown = Partial<Pick<AgentWorldSurfaceProps, 'editing' | 'people' | 'interior' | 'room' | 'recorded' | 'placePanels' | 'tabPanels' | 'controls' | 'absent'>>;
+type Shown = Partial<Pick<AgentWorldSurfaceProps, 'editing' | 'people' | 'interior' | 'room' | 'recorded' | 'placePanels' | 'tabPanels' | 'controls' | 'sessions' | 'towns' | 'absent'>>;
 /** Where each capability arrives in the World. */
 const IN_WORLD: Record<keyof WorldCapabilities, (props: Shown) => unknown> = {
   editing: ({ editing }) => editing, people: ({ people }) => people, interior: ({ interior }) => interior, room: ({ room }) => room,
   roomTab: ({ placePanels }) => placePanels?.room, recorded: ({ recorded }) => recorded, sessionAgents: ({ tabPanels }) => tabPanels?.agents,
-  controls: ({ controls }) => controls,
+  controls: ({ controls }) => controls, sessions: ({ sessions }) => sessions, towns: ({ towns }) => towns,
 };
+/** What the editor does not offer, and says is on the web: it keeps a list of sessions of its own, and has no pages to stand in towns. */
+const ON_THE_WEB: readonly (keyof WorldCapabilities)[] = ['sessions', 'towns'];
+/** What is said to be missing at one place: each reason with its words. */
+function toldAt(place: ReactNode): (string | null | undefined)[][] {
+  render(<>{place}</>);
+  const lines = [...screen.getByTestId('agent-world-not-offered').children].map((line) => [(line as HTMLElement).dataset.reason, line.textContent]);
+  cleanup();
+  return lines;
+}
 
 const room = { design: defaultCanvasRoomDesign(), onChange: vi.fn(), readModel: async () => new ArrayBuffer(0), modelProblem: () => null } as HostRoom;
 const board = { sessionId: 's1', title: 'One', persistence: 'local', settled: true, objects: [], agentNodes: [], edits: null, viewer: null, notice: vi.fn() } as unknown as CanvasBoardBridge;
@@ -90,26 +106,31 @@ describe('regression: one World in every host', () => {
       expect(IN_WORLD[name], `${name}: say where it arrives in the World`).toBeTypeOf('function');
       // The web page has the session's controls in its own header.
       if (name === 'controls' && host === 'web') expect(props.controls).toBeUndefined();
+      else if (ON_THE_WEB.includes(name) && host === 'editor') expect(IN_WORLD[name](props), name).toBeUndefined();
       else expect(IN_WORLD[name](props), name).toBeTruthy();
     }
-    expect(props.absent).toBeUndefined();
+    if (host === 'web') { expect(props.absent).toBeUndefined(); return; }
+    const { more, ...elsewhere } = props.absent!;
+    expect(elsewhere).toEqual({});
+    cleanup();
+    const told = toldAt(more);
+    expect(told.map(([reason]) => reason)).toEqual(['onWeb']);
+    for (const words of [AGENT_WORLD_COPY_EN.offerSessions, AGENT_WORLD_COPY_EN.offerTowns]) expect(told[0]![1]).toContain(words);
   });
 
   it('regression: with no session both hosts leave out the same things, and tell the same reason in the same places', async () => {
     const told = async (host: keyof typeof HOSTS) => {
       const { placePanels, absent, ...props } = await shownBy(host, null);
       cleanup();
-      const reasons = [placePanels?.room, absent?.more, absent?.timeline].map((place) => {
-        render(<>{place}</>);
-        const lines = [...screen.getByTestId('agent-world-not-offered').children].map((line) => [(line as HTMLElement).dataset.reason, line.textContent]);
-        cleanup();
-        return lines;
-      });
-      return { reasons, missing: (['editing', 'people', 'interior', 'room', 'recorded', 'controls'] as const).filter((name) => !props[name]) };
+      const reasons = [placePanels?.room, absent?.more, absent?.timeline].map(toldAt);
+      return { reasons, towns: props.towns, missing: (['editing', 'people', 'interior', 'room', 'recorded', 'controls', 'sessions'] as const).filter((name) => !props[name]) };
     };
     const web = await told('web');
     expect(web.reasons.flat().map(([reason]) => reason)).toEqual(['noSession', 'noSession', 'noSession']);
-    expect(web.missing).toHaveLength(6);
+    expect(web.missing).toHaveLength(7);
+    // The towns are the web app's own pages: they stand there without a session too, and never in the editor.
+    expect(web.towns).toBe(onGround.towns);
+    expect((await told('editor')).towns).toBeUndefined();
     expect((await told('editor')).missing).toEqual(web.missing);
     expect((await told('editor')).reasons.flat().map(([reason]) => reason)).toEqual(['noSession', 'noSession', 'noSession']);
   });

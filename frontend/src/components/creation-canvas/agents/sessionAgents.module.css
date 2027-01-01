@@ -9,9 +9,11 @@
 .head h3 small { display: block; color: var(--text-secondary); font-size: var(--font-size-small); font-weight: 400; }
 .next { white-space: normal; }
 
-.state { flex: none; color: var(--text-secondary); font-size: var(--font-size-small); }
-.state[data-state='unsaved'] { color: var(--warning-text); }
-.state[data-state='saved'] { color: var(--success-text); }
+.state { flex: 0 1 auto; max-width: 50%; color: var(--text-secondary); font-size: var(--font-size-small); text-align: end; overflow-wrap: anywhere; }
+.state[data-state='unsaved'], .state[data-state='unresponsive'], .state[data-state='unvalidated'], .state[data-state='waiting'] { color: var(--warning-text); }
+.state[data-state='saved'], .state[data-state='validated'] { color: var(--success-text); }
+.state[data-state='failed'], .state[data-state='rejected'], .state[data-state='notStarted'] { color: var(--error-text); }
+.state[data-state='starting'], .state[data-state='running'], .state[data-state='checking'] { color: var(--text-primary); font-weight: 650; }
 .hint { color: var(--text-secondary); font-size: var(--font-size-small); }
 .bad { color: var(--error-text); }
 .good { color: var(--success-text); }
@@ -24,12 +26,10 @@
 .rows, .steps { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .addRow { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .addRow > :first-child { flex: 1; min-width: 0; min-height: 44px; }
-.objectRow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, auto) auto; align-items: center; gap: var(--space-2); }
+/* A board can hold hundreds of objects: the list scrolls in its own box, and the switch under it stays in reach. */
+.objects { display: grid; gap: var(--space-2); max-height: 320px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.objectRow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 45%); align-items: center; gap: var(--space-2); }
 .objectName { overflow-wrap: anywhere; }
-@container (max-width: 340px) {
-  .objectRow { grid-template-columns: minmax(0, 1fr) auto; }
-  .objectName { grid-column: 1 / -1; }
-}
 
 .more > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--text-secondary); }
 .more > summary::before { content: '▸'; width: 1.2em; }
@@ -38,9 +38,13 @@
 .check { min-height: 44px; display: flex; align-items: center; gap: var(--space-2); cursor: pointer; }
 .danger { --bf-ctl-size: 44px; padding-top: var(--space-2); border-top: 1px solid var(--border-default); }
 
+.newAgent { display: grid; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--border-default); border-radius: var(--radius-md); }
+.newAgent p { margin: 0; overflow-wrap: anywhere; }
+.formActions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .section { margin: var(--space-2) 0; color: var(--text-secondary); font-size: var(--font-size-small); }
 .agentRow { width: 100%; min-height: 44px; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2); border: 1px solid var(--border-default); border-radius: var(--radius-md); background: var(--surface-raised); color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.agentRow:hover { background: var(--surface-interactive); }
+.agentRow:hover:enabled { background: var(--surface-interactive); }
+.agentRow:disabled { cursor: default; opacity: .6; }
 .agentName { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .agentName small { display: block; color: var(--text-secondary); font-size: var(--font-size-small); }
 

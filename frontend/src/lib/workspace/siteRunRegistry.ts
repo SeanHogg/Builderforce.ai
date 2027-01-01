@@ -48,14 +48,15 @@ export function siteRunIsActive(phase: SiteRunPhase): boolean {
   return phase === 'live' || phase === 'starting';
 }
 
-function subscribe(listener: () => void): () => void {
+/** Hear any site's phase change. */
+export function subscribeSiteRuns(listener: () => void): () => void {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 }
 
 /** One site's phase; re-renders only when THAT site's phase changes (a primitive snapshot). */
 export function useSiteRunPhase(siteId: string): SiteRunPhase {
-  return useSyncExternalStore(subscribe, () => siteRunPhase(siteId), () => 'idle');
+  return useSyncExternalStore(subscribeSiteRuns, () => siteRunPhase(siteId), () => 'idle');
 }
 
 /** Test seam: forget every site. */

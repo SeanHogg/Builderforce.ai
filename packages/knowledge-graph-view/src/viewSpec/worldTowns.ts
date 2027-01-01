@@ -5,11 +5,14 @@
  * towns given, none stand, and a town is the ground round the landmark its stage opens. Pure.
  */
 import type { WorldTone } from '../scene/themeTokens';
+import { HQ_YARD } from '../stage/world/field/groundOnShow';
 import { boundsOf } from '../stage/world/field/placedSlots';
 import type { HqRoomSize } from '../stage/world/hq/hqLayout';
 import { placeAnchors } from '../stage/world/placeAnchors';
+import { groundRectOfArea } from '../stage/world/sessions/sessionGround';
 import { TOWN_IDS, TOWN_LOT, TOWN_SITES, townSize, type TownId } from '../stage/world/terrain/townSites';
 import type { AgentWorldLandmark, AgentWorldRow } from './agentWorldTypes';
+import { standsOnGround, type WorldSessionEntry } from './sessions/worldSessions';
 import type { GroundRect } from './worldEditing';
 
 export type { TownId };
@@ -73,6 +76,14 @@ export const TOWN_LANDMARK: Readonly<Record<string, AgentWorldLandmark>> = {
 const TOWN_SPAN = 18;
 /** The ground shown round one building, in lots. */
 const PLACE_LOTS = 2.6;
+
+/** All the ground the whole World shows: the HQ, every town that stands and every session on the ground. Null with the HQ alone. */
+export function wholeGround(places: readonly AgentWorldRow[], sessions: readonly WorldSessionEntry[] = []): GroundRect | null {
+    const towns = places.flatMap(({ town }) => (town && !town.place ? [town.town] : []));
+    const areas = sessions.filter(standsOnGround).map(({ stand }) => groundRectOfArea(stand.area));
+    if (!towns.length && !areas.length) return null;
+    return boundsOf([HQ_YARD, ...areas, ...towns.map((town) => ({ x: TOWN_SITES[town].x, z: TOWN_SITES[town].z, ...townSize(TOWN_SITES[town]) }))]);
+}
 
 /** The ground the camera shows of a town or, by the host's id, of a place in one; null when it does not stand in this World. */
 export function townGround(target: string, places: readonly AgentWorldRow[], room?: HqRoomSize): GroundRect | null {

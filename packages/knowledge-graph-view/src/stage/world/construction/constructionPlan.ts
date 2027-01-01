@@ -72,9 +72,6 @@ export function planConstruction(input: ConstructionInputs): ConstructionPlan {
     }));
     const scanGhosts = ghostBuildings(layout, scenery, fraction);
     const ghosts = lots.length ? [...scanGhosts, ...lots] : scanGhosts;
-    const bounds = input.placement
-        ? { maxX: input.placement.bounds.max[0] / input.unit, minZ: input.placement.bounds.min[2] / input.unit }
-        : { maxX: 0, minZ: 0 };
     return {
         scenery,
         plots: scenery.plots ? layout.buildings : [],
@@ -85,7 +82,7 @@ export function planConstruction(input: ConstructionInputs): ConstructionPlan {
         scaffolds: cranes.flatMap((site) => (site.building ? [site.building] : [])),
         streets: scenery.streets ? streetPairs(layout, input.incident) : [],
         outlines: layout.buildings.filter((b) => changed.has(b.slot)),
-        far: scenery.far && layout.buildings.length ? farDistrictsOf(input.marks && { keys: input.keys, slotKind: input.marks.slotKind }, layout, bounds) : [],
+        far: scenery.far && layout.buildings.length ? farDistrictsOf(input.marks && { keys: input.keys, slotKind: input.marks.slotKind }, layout) : [],
         courier: scenery.courier && !!input.depot,
         crates: input.depot ? crateCount(input.upload) : 0,
     };

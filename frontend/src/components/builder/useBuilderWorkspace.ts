@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useCollaboration } from '@/hooks/useCollaboration';
 import { useLazyShell } from '@/hooks/useLazyShell';
-import { useWorkspaceCommands } from '@/lib/workspace/workspaceCommands';
+import { cardAddress, useWorkspaceCommands } from '@/lib/workspace/workspaceCommands';
 import { getModality, hasLivePreview, type RightTab } from '@/lib/modality';
 import { useModalityCopy } from '@/lib/useModalityCopy';
 import { useIsMobile } from '@/lib/useIsMobile';
@@ -15,7 +15,7 @@ import { centerViewsFor, type CenterView } from './CenterViewSwitch';
 import { useWorkspaceLogs } from './useWorkspaceLogs';
 import { useWorkspaceRun } from './useWorkspaceRun';
 import { useWorkspaceFiles } from './useWorkspaceFiles';
-import { hasRunnableEntry, useAutoRun } from './useAutoRun';
+import { hasRunnableEntry, useAutoRun, useRunOnCommand } from './useAutoRun';
 import { previewFramingFor, usePreviewChrome } from './usePreviewChrome';
 import { usePointAndEdit } from './usePointAndEdit';
 import { useMediaStudio } from './media/useMediaStudio';
@@ -39,6 +39,8 @@ export interface BuilderWorkspaceSubject {
   modality: string | null | undefined;
   initialFiles: FileEntry[];
   autoRun?: boolean;
+  /** The card on a board this workspace is, where it is one: what starts it is addressed to the card. */
+  siteId?: string;
 }
 
 /**
@@ -51,7 +53,7 @@ export interface BuilderWorkspaceSubject {
  * the controls go into the session bar and the canvas Brain does the talking. Neither
  * layout re-derives a capability decision: it is made here, once.
  */
-export function useBuilderWorkspace({ store, name, modality: requestedModality, initialFiles, autoRun = true }: BuilderWorkspaceSubject) {
+export function useBuilderWorkspace({ store, name, modality: requestedModality, initialFiles, autoRun = true, siteId }: BuilderWorkspaceSubject) {
   // Modality is fixed at creation, not switchable in-session, so it's derived (and
   // clamped) rather than state. Layout comes from the registry, not `modality === '…'`.
   const modalityDef = getModality(requestedModality);
@@ -131,13 +133,15 @@ export function useBuilderWorkspace({ store, name, modality: requestedModality, 
   const logs = useWorkspaceLogs();
   const runner = useWorkspaceRun({
     store, modality, files, setFiles, fileContents, setFileContents,
-    log: logs.log,
+    log: logs.log, ...(siteId !== undefined && { siteId }),
   });
+  const runnable = hasRunnableEntry(files);
   useAutoRun({ enabled: livePreview && autoRun, files, phase: runner.phase, run: runner.run });
+  useRunOnCommand({ address: siteId === undefined ? store.id : cardAddress(siteId), runnable: livePreview && runnable, phase: runner.phase, run: runner.run });
   const edit = usePointAndEdit({ store, appName: name, previewUrl: runner.previewUrl });
   // The preview's toolbar state lives here so the host can draw it where it wants (Studio: above the preview; the canvas: the object panel's header).
   const previewChrome = usePreviewChrome({
-    projectId: store.id, projectName: name, url: runner.previewUrl, phase: runner.previewPhase, runnable: hasRunnableEntry(files),
+    projectId: store.id, projectName: name, url: runner.previewUrl, phase: runner.previewPhase, runnable,
     onRestart: () => { void runner.run(); }, edit, framing: previewFramingFor(modalityDef), hasAgents: runner.hasAgents,
   });
   const editor = useWorkspaceFiles({

@@ -1,5 +1,5 @@
 /** Every code the session-agent panels word by a built key has its sentence in every language. */
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { LOCALES } from '@/i18n/config';
 import de from '@/i18n/messages/de.json';
 import en from '@/i18n/messages/en.json';
@@ -7,17 +7,25 @@ import es from '@/i18n/messages/es.json';
 import fr from '@/i18n/messages/fr.json';
 import zh from '@/i18n/messages/zh.json';
 import { ASKABLE_TOOLS, toolLabelKey } from '@/lib/sessionAgents/agentDuty';
-import { AGENT_STEPS, NEXT_ACTIONS } from '@/lib/sessionAgents/agentSteps';
-import { RUNTIME_STOPPED, STEP_LIMIT } from '@builderforce/agent-workforce/session-run/contract';
-import { SUGGESTED_LEADS } from '@/lib/sessionAgents/sessionAgentRoster';
+import { AGENT_STEPS, NEXT_ACTIONS, WORK_STATUSES } from '@/lib/sessionAgents/agentSteps';
+import { AGENT_AREAS } from '@builderforce/agent-world/identity';
+import { PICKER_GROUPS } from '@/lib/sessionAgents/sessionAgentRoster';
+import { START_FAILURES } from './AgentRunPane';
+import { WORDED_ERRORS } from './AgentValidatePane';
+
+vi.mock('@/components/creation-sessions/SessionScheduleSettings', () => ({ SessionScheduleSettings: () => null }));
 
 const CATALOGS = { en, zh, es, fr, de } as Record<string, { sessionAgents: unknown }>;
 const KEYS = [
   ...AGENT_STEPS.map((step) => `panel.step.${step}`),
   ...NEXT_ACTIONS.map((action) => `next.${action}`),
+  ...WORK_STATUSES.map((status) => `panel.status.${status}`),
   ...ASKABLE_TOOLS.map((tool) => `access.tool.${toolLabelKey(tool)}`),
-  ...SUGGESTED_LEADS.map(({ area }) => `picker.area.${area}`),
-  ...[RUNTIME_STOPPED, STEP_LIMIT].map((code) => `validate.error.${code}`),
+  ...PICKER_GROUPS.map((group) => `picker.group.${group}`),
+  ...AGENT_AREAS.flatMap((area) => [`picker.area.${area}`, `picker.section.${area}`]),
+  ...WORDED_ERRORS.map((code) => `validate.error.${code}`),
+  ...START_FAILURES.map((code) => `run.failure.${code}`),
+  ...['none', 'noPreview', 'stopped', 'running'].map((app) => `run.app.${app}`),
   ...['running', 'unresponsive', 'succeeded', 'failed', 'cancelled'].flatMap((status) => [`picker.run.${status}`, `watch.status.${status}`]),
 ];
 

@@ -98,11 +98,13 @@ export async function completeLocal(
   messages: readonly LocalChatMessage[],
   signal?: AbortSignal,
   fetchImpl: LocalFetch = globalFetch,
+  jsonObject = false,
 ): Promise<string> {
   const res = await fetchLocal(endpoint, fetchImpl, localChatCompletionsUrl(endpoint.baseUrl), {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...localAuthHeaders(endpoint) },
-    body: JSON.stringify({ model, messages, stream: false }),
+    body: JSON.stringify({ model, messages, stream: false,
+      ...(jsonObject ? { response_format: { type: 'json_object' } } : {}) }),
     ...(signal ? { signal } : {}),
   });
   if (!res.ok) {

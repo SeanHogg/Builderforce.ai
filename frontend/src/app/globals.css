@@ -105,6 +105,9 @@
   /* The menu: a narrow rail always beside the work; opened, it lies over the work at the full width. */
   --shell-nav-width: 300px;
   --shell-nav-width-collapsed: 76px;
+  /* Its two rows that never scroll away: what opens over them stands clear of both. */
+  --nav-account-height: 48px;
+  --nav-foot-height: 48px;
   --shell-topbar-height: 56px;
   /* Aliases for BuilderForceAgentsLink class names */
   --bg: var(--bg-deep);
@@ -240,6 +243,10 @@
   --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.18);
   --shadow-sm: 0 8px 24px rgba(0, 0, 0, 0.2);
   --shadow-lg: 0 24px 70px rgba(0, 0, 0, 0.3);
+
+  /* "Needs you": a count of what waits for the person, and the text on it */
+  --needs-you: #ff7a72;
+  --on-needs-you: #2b0705;
 
   /* Semantic: error / success (contrast-safe in both themes) */
   --error: #f87171;
@@ -516,6 +523,9 @@ html[data-theme='light'] {
   /* Chrome sits on slate-50 so nav reads as a sheet over the page */
   --chrome: rgba(248, 250, 252, 0.92);
   --chrome-strong: rgba(255, 255, 255, 0.98);
+
+  --needs-you: #c62828;
+  --on-needs-you: #ffffff;
 
   /* Semantic: error / success on cool slate ground */
   --error: #b91c1c;
@@ -1078,29 +1088,50 @@ html[data-theme='light'] .nebula {
   z-index: 1;
 }
 
+/* The page brings the World's header (`hasWorldHeader`): the top bar is only the brand cell over the rail, as high as
+   that header (`--aw-header-height`, `worldHeader.css`, which loads with the World) and on its ground, and the page
+   takes the whole height beside it. */
 @media (min-width: 768px) {
   .shell[data-board-header='merged'] {
-    --shell-topbar-height: 45px;
+    --shell-topbar-height: var(--aw-header-height, 52px);
     grid-template-areas: "topbar content" "nav content";
   }
   .shell[data-board-header='merged'] > .topbar { padding-inline-end: 0; gap: 0; }
+  .shell[data-board-header='merged'] > .topbar:not(.topbar--role-preview) { background: var(--bf-surface); }
+}
+/* That header's ground, until the World has loaded and draws its own over it: first in the page, so everything after it covers it. */
+.shell[data-board-header='merged'] > .content { position: relative; }
+.world-header-ground {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--aw-header-height, 52px);
+  /* The logo's own place in the header: its row's 6px, and the middle of a 44px target. */
+  padding-inline-start: 17px;
+  background: var(--bf-surface);
+  border-bottom: 1px solid var(--bf-border);
+}
+/* Beside the rail the brand cell has the logo. */
+@media (min-width: 768px) {
+  .world-header-ground > img { display: none; }
 }
 
 /* A canvas LENS that draws no operator rail (the Studio lens, `lib/canvasLens.ts`):
-   the nav column collapses to nothing and the sidebar (and its phone drawer
-   backdrop) is not drawn. The header row stays — the Studio lens keeps the site
+   the nav column collapses to nothing and the sidebar is not drawn. The header row stays — the Studio lens keeps the site
    header — and the phone rules for stage routes (`data-phone-chrome`) still apply.
    Set by `AppShell` from the lens registry, so both themes and every width follow it. */
 .shell[data-shell-chrome='lens'] {
   grid-template-columns: 0 minmax(0, 1fr);
 }
-.shell[data-shell-chrome='lens'] > .nav,
-.shell[data-shell-chrome='lens'] > .nav-backdrop {
+.shell[data-shell-chrome='lens'] > .nav {
   display: none;
 }
 
 /* The marketing header, seated in the shell's topbar row.
-   A logged-out visitor keeps the header they arrived with (see AppShell), and
+   A logged-out visitor keeps the header they arrived with, except where the page
+   brings the World's (see AppShell), and
    `.mh` is written for a marketing PAGE — a 1320px centred column at 66px. In
    the shell it is chrome: it spans the frame, matches the shell's own topbar
    height, and takes the shell's gutter so the brand lines up with the rail
@@ -1158,6 +1189,8 @@ html[data-theme='light'] .nebula {
   .shell .topbar-left .brand-badge {
     display: none;
   }
+  /* The mark alone stands on the rail's own centre line: the cell is as wide as the rail, the bar's padding included. */
+  .shell .topbar-left { width: var(--shell-nav-width-collapsed); margin-inline-start: -12px; justify-content: center; }
 }
 
 .topbar-crumb {
@@ -1195,7 +1228,7 @@ html[data-theme='light'] .nebula {
   text-decoration: none;
   cursor: pointer;
 }
-.topbar-crumbs > :is(a, button):is(:hover, :focus-visible) { color: var(--text-primary); background: var(--surface-hover); }
+.topbar-crumbs > :is(a, button):is(:hover, :focus-visible) { color: var(--text-primary); background: var(--bg-hover); }
 .topbar-crumbs > :is(a, button):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .topbar-crumbs > b { padding: 0 7px; color: var(--text-primary); font-weight: 600; }
 @media (pointer: coarse) { .topbar-crumbs > :is(a, button) { min-height: 44px; line-height: 44px; } }
@@ -1331,6 +1364,9 @@ html[data-theme='light'] .nebula {
   color: var(--text-muted);
 }
 
+.account-menu__row--locked { opacity: .48; cursor: not-allowed; }
+.account-menu__row--locked:hover { background: none; }
+
 .account-menu__row--danger:hover {
   color: var(--red-bright);
 }
@@ -1386,7 +1422,7 @@ html[data-theme='light'] .nebula {
 
 .account-menu--rail .account-menu__trigger {
   width: 100%;
-  min-height: 48px;
+  min-height: var(--nav-account-height);
   padding: 5px 12px;
   gap: 12px;
   justify-content: flex-start;
@@ -1411,11 +1447,22 @@ html[data-theme='light'] .nebula {
 .account-menu__who strong { color: var(--text-primary); font-weight: 600; font-size: var(--font-size-small); }
 .account-menu__who small { color: var(--text-muted); font-size: var(--font-size-field-label); }
 
+/* Placed and measured by the menu itself (`.nav`), whose height is what there is: the headers, the footer and the
+   live dock are already out of it, whatever they measure. */
+.account-menu--rail { position: static; }
 .account-menu--rail .account-menu__popover {
   top: auto;
-  bottom: 0;
+  bottom: 8px;
   left: calc(100% + 8px);
   right: auto;
+  max-height: calc(100% - 16px);
+}
+
+/* The person is in My account: as a town they are in is marked (`.nav-item.active`). */
+:is(.account-menu--rail, .account-menu--bar) > .account-menu__trigger[aria-current] {
+  color: var(--text-strong);
+  background: color-mix(in srgb, var(--stage-admin) 16%, var(--bg-surface));
+  font-weight: 650;
 }
 
 /* The icon rail's name for it, under the face. */
@@ -1884,7 +1931,7 @@ html[data-theme='light'] .nebula {
   align-items: center;
   justify-content: center;
   gap: 2px;
-  min-height: 48px;
+  min-height: var(--nav-foot-height);
   border-top: 1px solid var(--border);
 }
 
@@ -1937,6 +1984,8 @@ html[data-theme='light'] .nebula {
   box-shadow: 0 12px 32px var(--shadow-color, rgba(0, 0, 0, 0.28));
 }
 .nav-help .account-menu__row { min-height: 44px; }
+.nav-help__heading { margin: 0; padding: 8px 10px 2px; color: var(--text-muted); font-size: var(--font-size-field-label); font-weight: 600; }
+.nav-help__site { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--border); }
 .nav-help__legal { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--border); }
 .nav-help__versions { margin: 0; padding: 6px 10px; color: var(--text-muted); font-size: var(--font-size-field-label); }
 .nav-help__keys { margin: 0; padding: 4px 10px; font-size: var(--font-size-small); }
@@ -2182,8 +2231,8 @@ html[data-theme='light'] .nebula {
   margin-left: auto;
   padding: 0 5px;
   border-radius: var(--radius-full);
-  background: var(--coral-bright);
-  color: var(--text-on-accent);
+  background: var(--needs-you);
+  color: var(--on-needs-you);
   font-size: var(--font-size-field-label);
   font-weight: 700;
   line-height: 18px;
@@ -2252,7 +2301,7 @@ html[data-theme='light'] .nebula {
   line-height: 1;
 }
 
-/* The icon rail: each icon over its name. The phone's drawer is always the full menu, so none of this reaches it.
+/* The icon rail: each icon over its name. A phone has the bar instead (`.mobile-bottom-nav`).
    Only the rail's own rows (`>`): a town's places beside the rail stay full rows. */
 @media (min-width: 768px) {
   .nav.collapsed :is(.nav-rail-top, .nav-section, .nav-stage, .nav-rail-bottom) > .nav-item {
@@ -3837,58 +3886,12 @@ select.input option {
 }
 
 /* ── Mobile / responsive ── */
-/* ── Mobile nav chrome: hidden on desktop (the rail is docked) ── */
-.nav-backdrop,
-.nav-mobile-head,
-.mobile-bottom-nav {
-  display: none;
-}
-
-/* Mobile bottom-bar item styling (only visible when the bar is shown <768px) */
-.mbn-item {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  min-height: 44px;
-  text-decoration: none;
-  color: var(--muted);
-  font-weight: 500;
-  transition: color var(--duration-fast) ease;
-}
-.mbn-item:hover { color: var(--text); }
-.mbn-item.active { color: var(--accent); }
-.mbn-icon { font-size: 1.25rem; line-height: 1; }
-/* At 200% zoom a phone is 180px wide: a long name wraps inside its own share, so the last item ("Sign In") is not cut off. */
-.mbn-label { max-width: 100%; font-size: 10px; line-height: 1; text-align: center; overflow-wrap: anywhere; }
-
-/* Sign In (logged-out) gets a raised, filled CTA pill so it's unmistakably the
-   primary action — not just blue text like the .active state. The gradient +
-   ring + glow read as a button in BOTH light and dark mode (the ring uses the
-   bar background so it carves the badge out of whatever surface it sits on). */
-.mbn-accent { color: var(--accent); font-weight: 700; }
-.mbn-accent:hover { color: var(--accent); }
-.mbn-accent .mbn-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  margin-top: -6px;
-  border-radius: var(--radius-full);
-  background: linear-gradient(135deg, var(--coral-bright), var(--coral-mid));
-  color: #fff;
-  box-shadow: 0 3px 10px color-mix(in srgb, var(--coral-bright) 45%, transparent);
-  border: 2px solid color-mix(in srgb, var(--bg) 88%, transparent);
-}
-.mbn-accent .mbn-label { font-weight: 700; }
+/* The phone's menu: not drawn where the rail stands. */
+.mobile-bottom-nav { display: none; }
 
 @media (max-width: 767px) {
   /* The bar exists from here down, so this is where it starts costing space. */
-  :root { --mobile-nav-height: calc(56px + env(safe-area-inset-bottom, 0px)); }
+  :root { --mobile-nav-height: calc(60px + env(safe-area-inset-bottom, 0px)); }
 
   /* The operator shell reserves it ONCE, at the frame — so the last thing in
      the column clears the bar whatever that thing is. It was the roster footer
@@ -3900,24 +3903,14 @@ select.input option {
      so nothing to clear — and the docked panels' bottom follows it to the edge. */
   .app-frame[data-shell-mobile-nav='off'] { --mobile-nav-height: 0px; --footer-height: 0px; }
 
-  /* ── A STAGE ROUTE ON A PHONE IS AN APP SCREEN ─────────────────────────────
-     `/create/<id>` used to get the MARKETING HEADER over the board — a brand
-     lockup, a theme toggle, Sign in and a green "Keep your work" — 56px of a
-     640px screen belonging to the website rather than to the canvas, above a
-     persistent bottom nav, with the canvas's own chrome floating over what was
-     left. Three layers of chrome competing for the space around the work.
+  /* ── A STAGE OR THE WORLD ON A PHONE IS AN APP SCREEN ──────────────────────
+     Its one header is the page's own (the World's, `WorldHeader`), so the shell
+     draws none here, not even the brand cell, and the topbar ROW goes with it.
 
-     The canvas draws its own 52px header at every width (`CanvasTopChrome`),
-     every pixel of it about THIS session: back to the library, the session's
-     name, its stage, who is in it and the board's errands. So the shell's header
-     stands down here rather than being drawn twice, and the topbar ROW collapses
-     with it — hiding the header while the grid still reserved its 56px would have
-     traded a useless header for a useless gap.
-
-     `AppShell` sets the attribute (`isStageRoute`); the breakpoint is the SAME
-     `767px` the bottom nav uses, which is also the one the canvas chrome uses
-     (`usePhoneViewport`, `CreationCanvas.module.css`) — one number, three files,
-     no band where a phone gets the nav and the desktop canvas.
+     `AppShell` sets the attribute (`isStageRoute`, `hasWorldHeader`); the
+     breakpoint is the SAME `767px` the bottom nav and the canvas use
+     (`usePhoneViewport`, `CreationCanvas.module.css`), so no width gets the phone's
+     nav with the desktop canvas.
 
      The bottom nav STAYS. It is the navigation on a phone, and it is what makes
      leaving a canvas one tap; the canvas reserves its height at `.app-frame`
@@ -3926,17 +3919,12 @@ select.input option {
   .shell[data-phone-chrome='stage'] > .mh,
   .shell[data-phone-chrome='stage'] > .topbar { display: none; }
 
-  /* The brand opens the drawer on a phone (TopBar); the brand cell stops tracking
-     the rail's width, which is zero here. */
+  /* The brand cell stops tracking the rail's width, which is zero here. */
   .topbar-left,
   .shell.nav-collapsed .topbar-left { width: auto; }
 
-  /* The docked rail column collapses to zero — the sidebar becomes a drawer.
-     BOTH width vars must zero out: the shell keeps the `nav-collapsed` class on
-     mobile when the user's desktop preference is "collapsed", and that variant
-     reads --shell-nav-width-collapsed. Leaving it at 52px left a dead rail
-     column (the "wide left gap") on mobile. The off-canvas drawer doesn't use
-     the grid column at all, so both go to 0 and content runs full width. */
+  /* No rail on a phone: the bar is the menu. BOTH width vars must zero out: the shell keeps the `nav-collapsed` class when
+     the person's desktop preference is "collapsed", and that variant reads --shell-nav-width-collapsed. */
   :root {
     --shell-nav-width: 0px;
     --shell-nav-width-collapsed: 0px;
@@ -3947,74 +3935,10 @@ select.input option {
     --footer-height: var(--mobile-nav-height);
   }
 
-  .nav {
-    position: fixed;
-    top: 0;
-    left: 0;
-    bottom: 0;
-    width: min(86vw, 320px);
-    padding: 0;
-    transform: translateX(-100%);
-    transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
-    z-index: 1002;
-    background: var(--bg);
-  }
-  .nav.mobile-open { transform: translateX(0); }
+  .nav { display: none; }
 
-  /* Drawer header with the X close button */
-  .nav-mobile-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    height: var(--shell-topbar-height);
-    padding: 0 8px 0 16px;
-    border-bottom: 1px solid var(--border);
-    flex-shrink: 0;
-  }
-  .nav-mobile-title { font-weight: 700; font-size: 15px; color: var(--text-strong); }
-  .nav-mobile-close {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 40px;
-    height: 40px;
-    border: none;
-    border-radius: var(--radius-md);
-    background: transparent;
-    color: var(--muted);
-    cursor: pointer;
-  }
-  .nav-mobile-close:hover { background: var(--bg-hover); color: var(--text); }
-
-  /* The drawer is always the full menu: every icon-rail rule is scoped to a desktop width. */
-  .nav-main { padding: 6px 8px; }
-  .nav-rail-top { padding: 8px 8px 6px; }
-  .nav-rail-bottom { padding: 0 8px 8px; }
-  .nav-mini { width: 44px; height: 44px; }
-  /* In the drawer the account menu opens UPWARD over the list, not beside it. */
-  .account-menu--rail .account-menu__popover {
-    bottom: calc(100% + 8px);
-    left: 0;
-    width: min(280px, calc(100vw - 24px));
-  }
-
-  /* Hide the desktop collapse chevron in the drawer — the X closes it */
-  .nav-collapse-toggle { display: none; }
-
-  /* Backdrop behind the open drawer */
-  .nav-backdrop {
-    display: block;
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.5);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.25s ease;
-    z-index: 1001;
-  }
-  .nav-backdrop.open { opacity: 1; pointer-events: auto; }
-
-  /* Persistent bottom bar */
+  /* The World, its towns and Account, each its icon over its name. Seven stand at 360px, 44px wide or more, and take their
+     name's width: a longer name has more of the bar. */
   .mobile-bottom-nav {
     display: flex;
     position: fixed;
@@ -4022,13 +3946,75 @@ select.input option {
     right: 0;
     bottom: 0;
     z-index: 900;
+    box-sizing: border-box;
     height: var(--mobile-nav-height);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
     background: color-mix(in srgb, var(--bg) 82%, transparent);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     border-top: 1px solid var(--border);
   }
+  .mobile-bottom-nav > :is(.nav-item, .nav-stage, .account-menu) {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: min(44px, calc(100% / 7));
+  }
+  .mobile-bottom-nav > .nav-item,
+  .mobile-bottom-nav > .nav-stage > .nav-item,
+  .account-menu--bar > .account-menu__trigger {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    width: 100%;
+    height: 100%;
+    min-height: 44px;
+    padding: 2px 1px;
+    border: 0;
+    border-radius: var(--radius-md);
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: var(--font-size-eyebrow);
+    font-weight: 550;
+    line-height: 1.1;
+    text-align: center;
+  }
+  .mobile-bottom-nav > .nav-item { width: auto; }
+  .mobile-bottom-nav > .nav-item.active,
+  .mobile-bottom-nav > .nav-stage > .nav-item.active { color: var(--text-strong); font-weight: 650; }
+  .mobile-bottom-nav > .nav-item > .nav-item-label,
+  .mobile-bottom-nav > .nav-stage > .nav-item > .nav-item-label,
+  .account-menu--bar .account-menu__short { display: block; max-width: 100%; }
+  .mobile-bottom-nav > .nav-stage > .nav-item > .nav-count {
+    position: absolute;
+    top: 1px;
+    right: 2px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    line-height: 16px;
+  }
+  .account-menu--bar { position: static; display: block; }
+  .account-menu--bar .account-menu__who { display: none; }
+
+  /* What an item opens stands over the bar, as wide as the phone. */
+  .account-menu--bar .account-menu__popover,
+  .mobile-bottom-nav .nav-flyout {
+    position: absolute;
+    top: auto;
+    right: 8px;
+    bottom: calc(100% + 8px);
+    left: 8px;
+    width: auto;
+    max-height: 72dvh;
+    overscroll-behavior: contain;
+  }
+  .account-menu--bar .account-menu__popover :is(.account-menu__row, .nav-item) { min-height: 44px; }
+  .account-menu--bar .nav-rail-top { margin: 0; padding: 0; border: 0; }
+  .account-menu--bar .nav-rail-top .nav-item { gap: 7px; padding: 0 10px 0 8px; color: var(--text-primary); font-size: var(--font-size-small); font-weight: 400; }
+  .account-menu--bar .nav-rail-top .nav-item-icon { color: var(--text-muted); }
+  .account-menu--bar .nav-item__kbd { display: none; }
 
   /* Tighter content padding. The bar's clearance is NOT repeated here — the
      frame reserves it above, and doing it in both places pushed every mobile
@@ -4075,6 +4061,21 @@ select.input option {
   .tenant-chip__sep { display: none; }
   .tenant-chip { max-width: 46vw; padding: 4px 8px; }
 }
+/* At 200% zoom a phone is 180px wide: seven names do not fit, so the icons stand alone. Each name is out of sight, not
+   gone: it is what a screen reader says. */
+@media (max-width: 299px) {
+  .mobile-bottom-nav > .nav-item > .nav-item-label,
+  .mobile-bottom-nav > .nav-stage > .nav-item > .nav-item-label,
+  .account-menu--bar .account-menu__short {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 
 /* =========================================================================
    Emulation Bar — Super Admin impersonation session indicator

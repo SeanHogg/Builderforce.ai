@@ -5,7 +5,15 @@ import type { PreviewRuntime } from '@seanhogg/builderforce-webcontainers';
 import type { RuntimeState } from '@/lib/types';
 import { useErrorText } from '@/i18n/useErrorMessage';
 // Every process is tracked: when a browser run takes the runtime, the workspace's stop with it.
-import { bootSharedPreviewRuntime, replaceProjectFiles, trackWorkspaceProcess } from '@/lib/browserRuntime/previewRuntime';
+import { bootSharedPreviewRuntime, onWorkspaceRevoked, replaceProjectFiles, trackWorkspaceProcess } from '@/lib/browserRuntime/previewRuntime';
+
+/** A dev server that was up has ended. */
+export interface DevServerExit {
+  /** Its exit code and output, as the error a start that failed rejects with. */
+  error: Error;
+  /** It was stopped because another run took the runtime: nothing went wrong in it. */
+  taken: boolean;
+}
 
 /** Pipe a process's output to `onOutput` (if any) without holding the stream open. */
 function forward(output: ReadableStream<string>, onOutput?: (data: string) => void): void {
@@ -49,9 +57,9 @@ export function useProjectRuntime(projectId: string = 'workspace') {
   /**
    * `npm run dev`, resolving with the URL to preview once the server listens.
    * Rejects with the output when the script exits before it is ready, so the
-   * caller can show (and the agent can read) why.
+   * caller can show (and the agent can read) why. `onExit` hears one that ends after that.
    */
-  const startDevServer = useCallback(async (onOutput?: (data: string) => void): Promise<string> => {
+  const startDevServer = useCallback(async (onOutput?: (data: string) => void, onExit?: (exit: DevServerExit) => void): Promise<string> => {
     const booted = await runtime();
     return new Promise<string>((resolve, reject) => {
       let output = '';
@@ -64,10 +72,18 @@ export function useProjectRuntime(projectId: string = 'workspace') {
       });
       const process = trackWorkspaceProcess(booted.run('npm', ['run', 'dev']));
       forward(process.combinedOutput, (data) => { output += data; onOutput?.(data); });
+      let taken = false;
+      const offRevoked = onWorkspaceRevoked(() => { taken = true; });
       void process.wait().then((code) => {
-        if (ready) return;
+        offRevoked();
+        const error = new Error(`Dev server exited with code ${code}. output:\n${output}`);
+        if (ready) {
+          setState((current) => ({ ...current, url: undefined }));
+          onExit?.({ error, taken });
+          return;
+        }
         stop();
-        reject(new Error(`Dev server exited with code ${code}. output:\n${output}`));
+        reject(error);
       });
     });
   }, [runtime]);

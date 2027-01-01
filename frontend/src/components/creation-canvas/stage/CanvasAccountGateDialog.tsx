@@ -2,14 +2,11 @@ import { useTranslations } from 'next-intl';
 import { Icon } from '@/components/ui/Icon';
 import { GuestSignupCta } from '@/components/GuestSignupCta';
 import { trackActivity } from '@/lib/activity/tracker';
-import { canvasNavigate, canvasSurface } from '@/lib/canvasHost';
-import { bindLocalBoard, whenBoardAccepted } from '@/lib/pendingWork';
-import { mayPushBoards } from '@/lib/localFirst/syncPushRole';
-import { faultText } from '@/lib/apiClient';
+import { canvasSurface } from '@/lib/canvasHost';
 import type { AccountGate } from '../canvasBoardTypes';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useSaveDraftSession } from '../hooks/useSaveDraftSession';
 import styles from '../styles/stage.module.css';
-import { canvasLensSessionPath } from '@/lib/canvasLens';
 
 export interface CanvasAccountGateDialogProps {
   gate: AccountGate | null;
@@ -32,7 +29,8 @@ export interface CanvasAccountGateDialogProps {
  */
 export function CanvasAccountGateDialog({ gate, onClose, hasAccount, claimingDraft, setClaimingDraft }: CanvasAccountGateDialogProps) {
   const t = useTranslations('creationCanvas');
-  const { sessionId, notify, lens, boardPath } = useCanvasSessionFacts();
+  const { sessionId, boardPath } = useCanvasSessionFacts();
+  const saveDraft = useSaveDraftSession(setClaimingDraft);
   if (!gate) return null;
   return <div className={styles.accountGateBackdrop} role="presentation">
         <section className={styles.accountGate} role="dialog" aria-modal="true" aria-labelledby="canvas-account-gate-title">
@@ -44,16 +42,7 @@ export function CanvasAccountGateDialog({ gate, onClose, hasAccount, claimingDra
           <div className={styles.accountGateBenefits}><span>{`✓ ${t('gateBenefitKeep')}`}</span><span>{`✓ ${t('gateBenefitUnlock')}`}</span><span>{`✓ ${t('gateBenefitCollaborate')}`}</span></div>
           {hasAccount ? (
             <div className={styles.accountGateActions}>
-              <button type="button" className={styles.primaryButton} disabled={claimingDraft} onClick={() => {
-                trackActivity('creation_account_gate_accepted', { sessionId, metadata: { clientSurface: canvasSurface(), action: gate.action } });
-                setClaimingDraft(true);
-                void bindLocalBoard(sessionId)
-                  // The saved board opens through the lens it was being seen through (Studio stays Studio).
-                  // Share and invite are server actions: they wait for the server to have the board (the button shows its pending state meanwhile).
-                  .then(async (claimed) => { const id = claimed?.sessionId ?? sessionId; if (await whenBoardAccepted(id)) canvasNavigate(canvasLensSessionPath(lens, id)); else notify(mayPushBoards() ? t('noticeSaveToAccountFailed') : t('sync.state.needsRole')); })
-                  .catch((error) => notify(faultText(error, t('noticeSaveToAccountFailed'))))
-                  .finally(() => { setClaimingDraft(false); onClose(); });
-              }}>{claimingDraft ? t('noticeSavingToAccount') : t('gateSaveToAccount')}</button>
+              <button type="button" className={styles.primaryButton} disabled={claimingDraft} onClick={() => { void saveDraft(gate.action).then(onClose); }}>{claimingDraft ? t('noticeSavingToAccount') : t('gateSaveToAccount')}</button>
             </div>
           ) : (
             // The SAME pair of buttons the Brain surface offers a guest who ran out

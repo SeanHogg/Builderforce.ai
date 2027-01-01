@@ -105,13 +105,13 @@ Furniture has a height field but no control for it, turns on one axis only, cann
 
 The menu holds, in this order: **New** and **Search**; a line; **World** and its five towns, **Idea, Make, Run, Measure, Reach**, which scroll; **Account**; and the foot.
 
-- **Two widths.** It stands as a narrow rail, each icon over its name. The toggle at its foot (also `M`, `[` or Ctrl/Cmd+B) opens the full menu over the work, and the choice is remembered.
-- **World** shows the whole World. **A town flies the World's camera to its ground**; it never opens a list page. From a page, either one goes to the World first: the board on stage, else the last one open, else the page that starts one.
+- **Two widths.** It stands as a narrow rail, each icon over its name. The toggle at its foot (also `M`, `[` or Ctrl/Cmd+B) opens the full menu over the work. Pressing the work, Escape or choosing a place closes it, and it is never open when the app starts.
+- **World** shows the whole World. **A town flies the World's camera to its ground**; it never opens a list page. From a page, either one opens the whole World (`/create`), never the board last open; over a World, a session's included, they fly where the person is.
 - **Places.** The town the person is in lists its places under it in the open menu. On the narrow rail, resting the mouse or the keyboard on a town lists the same places beside it. A place opens its page; a page has sections, and a section with several views shows them as a second row.
-- **Idea** lists All sessions and up to eight sessions, the open one first, then the chosen project's, each with its colour and its number of objects. A session kept in this browser only is marked **Draft**. The open one's name is changed in its row, which also says its connection and puts it away.
+- **Idea** lists Create (a new session), All sessions and up to eight sessions, the open one first, then the chosen project's, each with its colour and its number of objects. A session kept in this browser only is marked **Draft**. The open one's name is changed in its row, which also says its connection and puts it away.
 - **Keys.** `0` shows the World, `1` to `5` the towns, `6` opens the account. They choose the row, so they do what a click there does, and are silent while someone types, walks or designs, or has a dialog open. Help lists them (`lib/shellKeys.ts`).
 - **Needs you.** A town's badge counts the unread alerts whose link opens one of its places.
-- **Account** is the person's face with "My account", name and plan in the open menu. Its menu holds their own places, billing, the workspace switch and usage. Signed out, the same row leads to sign-in.
+- **Account** is the person's face with "My account", name and plan in the open menu. Its menu holds their own places, billing, the workspace switch and usage. Signed out, the same row opens the same menu, which offers sign-in and shows the account's places locked.
 - **The foot** is copyright and version (open menu only), Help and the toggle. Help holds docs, feedback, support, what's new, shortcuts, and the Terms and Privacy documents with their versions.
 
 | Area | Place | Sections › views |
@@ -139,8 +139,9 @@ The menu holds, in this order: **New** and **Search**; a line; **World** and its
 3. Account type, role and feature switches filter views. A section or place with nothing left is not shown.
 4. A place with one section shows no section row. A section with one view shows no second row.
 5. The World's own area flyouts read the same data, so the rail and the World cannot disagree. Which ground each town is, is one table (`worldTowns.ts`).
-6. There is one header over the World on every host (`WorldHeader`), in one row: project menu, location (World › session › what is open), saved, people, what needs you, Share and Brain (Chat in the editor). Nothing else stands in it. How you look at the World (views, search, fit, full screen) is on its right edge; what you do there (add, draw, undo, redo, play, present, and Tools with record, standup, history, metrics, call, publish and the session's own menu) is in the bar at its foot; the name, phase and next step are in Session details, opened from the session's name. On a phone the project, the location, what needs you and Brain stay in the row, and the rest is behind •••. Off the World, the page bar has the project, World › town › place, and no stage strip.
-7. On phones, the rail becomes the existing bottom bar and drawer, from the same data. The drawer is always the full menu; off the World, a town there lists its places without leaving the page.
+6. There is one header over the World on every host (`WorldHeader`), in one row as wide as the page, which stays still when Brain opens: logo, project menu, location (World › town › place, or the session, › what is open; the HUD does not repeat it), saved, people and agents, what needs you, Share and Brain (Chat in the editor). On the web the shell draws the logo beside it; on a phone, where the shell draws nothing there, the header holds the logo. Nothing else stands in it. How you look at the World (search, zoom, fit, Flat / 3D, full screen) is on its right edge. The bar at its foot is the mockup's: Add object, Map, Connect (the two selected objects), Tools ("N selected" while several objects are, with what can be done to them first), Agents, Views, undo, redo. Tools holds the rest by name: the World (select several, history, present), the session (run, its app, publish, outcomes, walkthrough, talk track, call, standup, prove, draw) and the workspace (the session's own menu). The mockup's Build and Systems are not built yet. Beside an open panel the bar keeps all but what acts on the ground; under 1150 px it is put away, and a running recording or standup keeps a Stop in sight. On a phone the composer's + has only what the bar does not; the name, phase and next step are in Session details, opened from the session's name. As the header narrows, "Saved" becomes its dot (1100 px), the button words go and Share is the project menu's own row (860 px). On a phone (700 px) the row is the logo, the project's name, Search, New, the count of what needs you and Brain; the location with Session details, saved and people stand in the project menu. Off the World, Session details open in the one left slide-out and the history is in the surface's own menu. Off the World, the page bar has the project, World › town › place, and no stage strip.
+7. On phones, the rail becomes the bar at the foot (`MobileBottomNav`), from the same data and the same rows: World, Idea, Make, Run, Measure, Reach, Account. It is the same signed in or not, on every page, and there is no drawer. World and a town fly there, going to the World first from a page. Choosing the town the person is in flies there again and also stands its places and sessions over the bar, so each stays reachable. Account opens the account menu over the bar, or a visitor's rows signed out; on a phone that menu also holds Search, Help and feedback, and New where the page has no World header.
+8. No control leads where the account's route guard turns back (`lib/accountRoutes.ts`, the guard's own rule). An account that may not open the canvas (a freelancer) has no World and no New; its logo leads to its own home, and its towns open their lists in place. A sales account has Idea, with its sessions and the media kit.
 
 ## 5. The World replaces the board
 
@@ -149,13 +150,13 @@ The menu holds, in this order: **New** and **Search**; a line; **World** and its
 | Add | **Add object** in the bottom bar, then click the ground; an outline shows where it lands |
 | Drag | Drag the object's grip; its place is saved |
 | Select several | Shift-click, or drag a box over the ground |
-| Connect | Drag from an object's connect handle to another object |
+| Connect | Drag from an object's connect handle to another object, or select two and press **Connect** in the bottom bar |
 | Edges | Drawn as paths on the ground, labelled |
 | Frames | Fenced ground areas that hold objects |
 | Lock, hide, duplicate, delete | The object's action bar; keyboard shortcuts act only on a visible selection |
 | Drawing | Ink on the ground in Flat |
 | Fit, zoom, minimap | The World's navigation rail and Map |
-| Run, Outcomes, Prove | Place icons in the header |
+| Run, Outcomes, Prove | By name in the bottom bar's **Tools** |
 | Walkthrough | Points at World handles |
 
 Rules:
@@ -171,15 +172,33 @@ Every session is a named, coloured area on the one ground, and its objects stand
 
 | Part | What it is |
 |---|---|
-| Storage | `creation_sessions.world_area` (migration 1439): `{x, y, w, h, hue}` in ground units, or `{off: true}` when a person took it off the ground. Null means nobody placed it; the spot it is given is not stored. A draft on this device has no stored area yet |
+| Storage | `creation_sessions.world_area` (migration 1439): `{x, y, w, h, hue}` in ground units, or `{off: true}` when a person took it off the ground. Null means nobody placed it; the spot it is given is not stored. A draft's area is kept in the board's own record on this device; it is not taken along when the draft is saved to a workspace. No side is longer than 96 units. `preview.extent` is the box round all of the board's objects, by which its area is sized (`objectFootprint.ts` in the contract package, for the API and the client) |
 | Shape | `SessionArea` and its one reader, `packages/creation-canvas-contract/src/sessionArea.ts`, used by the API and the World |
-| Rule | `packages/knowledge-graph-view/src/stage/world/sessions/sessionGround.ts`: may an area stand here (edge, water, taken and by whom), the nearest free spot, how far a resize may go, and the spots of sessions nobody placed |
+| Rule | `packages/knowledge-graph-view/src/stage/world/sessions/sessionGround.ts`: may an area stand here (edge, water, taken and by whom), the nearest free spot, how far a resize may go, and the spots of sessions nobody placed. An open board is measured, and its area holds all of it: it grows in place where the ground beside it is free; else an area nobody placed goes to the nearest free ground and holds it (`boardFit.ts`). The other areas are laid by the size the list first told, so nobody moves because a board turned out larger. Only when ground runs short does the entered session get its ground first and the areas nobody placed shrink; a board with no ground stands out at sea. The server refuses ground another session has; it does not check water, the edge or the towns yet |
 | Contract | The `sessions` capability of `worldHostContract.tsx`: the list, `enter(id)` and `setArea(id, area)`. VS Code does not offer it yet and says so |
 | Layer | `session-areas` in `worldLayers.ts`. The entered session is highlighted; the others show their area, name and number of objects, and a click enters one. Without 3D the same sessions are a list |
 | API | `GET /api/creation-sessions/world` lists the sessions and the ground taken by sessions the person cannot open, without names. `PATCH /api/creation-sessions/:id/world-area` needs the permission renaming needs, and answers 409 with the session in the way |
 | Routes | `/create` is the whole World, with the canvas library as All sessions in its left panel. `/create/<id>` is the World with that session entered |
 
 Entering a session from `/create` goes to another mount of the same World, so the 3D stage starts again. One stage kept across both routes is still to be built.
+
+### 5.2 Terrain, towns and places
+
+The World is an island. The product's areas are towns on it, and the places of an area are that town's buildings.
+
+| Part | What it is |
+|---|---|
+| Facts | `packages/knowledge-graph-view/src/stage/world/terrain/worldTerrain.ts`: `WORLD_BOUNDS`, `isDryLand(x, z)` and `fixedSites()`. Anything laid out on open land asks here first, and what always stands on the island reserves its ground here: no two reservations meet, for a city of any size. That includes the plots of districts not on the map (west of the towns) and the lots for what is missing (along the city's front edge), from `construction/constructionGround.ts` |
+| Ground | The `terrain` layer: coast, water, shoreline and instanced trees, lamps and roads. Weak devices get fewer, or none |
+| Town data | `packages/knowledge-graph-view/src/viewSpec/worldTowns.ts`: what a host says of its towns, their rows, and the ground the camera shows of one |
+| Contract | The `towns` capability of `worldHostContract.tsx`. The web app fills it from `navPlaces.ts` (`frontend/src/components/creation-canvas/worldBoard/useWorldTowns.ts`), so a town's buildings are the menu's rows; Idea's are `IDEA_ROWS` in both. VS Code does not offer it yet and says so |
+| City | `cityPlan.ts`: the code city keeps to its west, east and north quarters whatever its size, and stands smaller last of all. The quarters are fixed ground |
+| Layer | The `towns` layer in `worldLayers.ts`. Without 3D the same towns and places are a list (`TownsHere`), and a visit goes to the town in it |
+| Flying | One path, `visitTown` and `useWorldVisit`. `useFlyToArea()` (`frontend/src/components/navigation/flyToArea.ts`) takes a town or a place, and opens the World first where it is not on screen. My account is a town too. A place the account lacks is flown to as its town. A flight frames its ground beside an open panel |
+| The whole World | The HQ, every town and every session (`wholeGround`), framed for the stage it is on (`overview.ts`): on opening, and from the World crumb |
+| Location | World › Town › Place, each level a way back. `frontend/src/lib/canvas/worldTown.ts` is the one record of where the person is: the menu and the World write it, and it clears when the camera leaves the town or a session is entered |
+
+Pressing a town's sign or its ground flies there. Pressing a building flies there and opens its place. That place still opens as its own page in `ShellPanel`; showing it in the World's left panel is still to be built.
 
 ## 6. One icon toolbar
 
@@ -255,6 +274,10 @@ Audience → email → click → landing page → lead → revenue. Audience to 
 
 - **Areas and colour.** `packages/agent-world/src/agentIdentity.ts` holds the one table of the 17 built-in agents and their areas, and the one colour rule. An agent wears its area's `--stage-*` token; an agent whose area nobody knows keeps a palette colour from its id. Figures, timeline lanes, chat avatars, the Agents tab, the team bar and the VS Code session list all use it.
 - **Access per object.** Each object can be `none` (cannot see it), `read`, `edit` or `ask`. The API stores the level and enforces it on every agent call. An object set to `none` is in no read and cannot be changed. The agent's brief says that some objects are hidden, never which ones.
+- **Choosing access.** The Describe step has one list: "Everything in the session", then every object, each to change, read or not see. One switch, "Ask me before it changes anything", turns `edit` into `ask` for all of them; the single actions to ask about are folded under it (`agentAccess.ts`). A rule whose object is not on the board stays in the list.
+- **The list of agents.** The Agents tab has three groups: "Leads, one for each area", "Your agents" and "Specialists". Each row says the agent's area, or that it has none yet (`sessionAgentRoster.ts`).
+- **New agent.** A person who may edit makes one from the list: its name, what it does (several lines, up to 120 characters) and its area. It becomes a workspace agent (`ide_agents`, with a nullable `area`) and gets its job in the session at once. The area decides its place in the lists and its colour.
+- **Assigning from the chat.** The `/` menu's Agents tab lists who has a job in the session and who can get one. A pick there, `/assign CMO` and the plain sentence "Assign CMO" are one command: it stands in the chat's history, then runs. "Assign" is a command only when the rest of the line is exactly an agent's name; any other sentence is a message. While the agents are still loading the line waits in the box and is decided when their names are known; if they cannot be loaded, it is answered with the reason. An agent that has a job keeps it as it is saved (`assignAgent.ts`).
 
 ## 9. 3D models and the digital twin
 
@@ -358,8 +381,8 @@ A capability that is not there gives its reason, and the World shows it where th
 it is the board's: the host adds only its dialogs and agents to the office (`HostWorldPorts.office`, §9.2), its own pages, and the World and log of
 its runs.
 
-- **Controls.** Where no page header stands above the World, its own header has them: whether the session is saved, undo, redo, invite, and the
-  session's menu with its history (`WorldSessionControls`). They are the page header's own parts.
+- **Controls.** Where no page header stands above the World, its own header has them: whether the session is saved and who is
+  here (`WorldSessionControls`), and Share (`WorldSession.share`). Undo, redo and the session's menu stand in the World's own bar. They are the page header's own parts.
 - **Notices.** A save that failed, a conflict, a board that could not be opened and objects that cannot be shown stay in the World until they are
   put right, each with **Try again** or the two versions to choose from (`useBoardNotices`). The contract requires them, so every host shows them.
 - **The last edit.** An edit that still waits to be saved is saved when its board or its page closes.

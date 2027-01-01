@@ -74,6 +74,16 @@ it('regression: an answer that was not recorded is never shown as given', async 
   expect(notice).toHaveBeenCalledWith(expect.stringContaining('offline'));
 });
 
+it('regression: "Not now" refuses that one change, and says who was told no and that it can ask again', async () => {
+  const result = inbox();
+  await waitFor(() => expect(result.current.worldState.asks).toHaveLength(2));
+  await act(async () => { await result.current.onAnswer({ askId: 'approval:p1', approved: false }); });
+  expect(decide).toHaveBeenCalledExactlyOnceWith('p1', { status: 'rejected' });
+  expect(notice).toHaveBeenCalledExactlyOnceWith('Content was told no; it can ask again.');
+  await act(async () => { await result.current.onAnswer({ askId: 'approval:p1', approved: true }); });
+  expect(notice).toHaveBeenCalledOnce();
+});
+
 it('does not ask somebody who may not edit the board', () => {
   expect(inbox(null).current.worldState.asks).toEqual([]);
   expect(approvals).not.toHaveBeenCalled();

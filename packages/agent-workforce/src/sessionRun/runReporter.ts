@@ -4,6 +4,7 @@
  * Events are sent in small batches, soon after they happen; with none, a report goes out anyway so the run is not taken for
  * one whose host has gone. Each answer carries the run's status and the messages people left for the agent.
  */
+import { isFinalRefusal } from "../fetchJson.js";
 import type { SessionAgentRunEvent, SessionAgentRunReport } from "./contract.js";
 
 export const BATCH_MS = 1_000;
@@ -11,12 +12,17 @@ export const HEARTBEAT_MS = 15_000;
 /** The API takes this many events in one report. */
 const BATCH_MAX = 100;
 
+/** `over`: the API holds the run as ended. `refused`: it does not take this host's reports, and the run may still be open. */
+export type ReportingEnd = "over" | "refused";
+
 export interface RunReporterDeps {
   send(events: SessionAgentRunEvent[], delivered: number[]): Promise<SessionAgentRunReport>;
-  /** Give the agent a person's message. It is acknowledged once this returns. */
+  /** Give the agent a person's message. Rejects when the agent cannot take it. */
   onMessage(message: string): Promise<void>;
-  /** The run is over for the API (someone stopped it, or it is not this host's): stop working. */
-  onEnded(): void;
+  /** The agent did not take this message, and it is not offered again: whoever sent it must hear so. */
+  onUnread(message: string, error: unknown): void;
+  /** No report will be taken any more: stop working. */
+  onEnded(why: ReportingEnd): void;
   /** Something was stored: whoever shows the run may read it again. */
   onStored(): void;
   /** The run goes on, but the API did not keep these: it holds as many as it takes. They are not sent again. */
@@ -25,15 +31,11 @@ export interface RunReporterDeps {
 
 export interface RunReporter {
   push(event: Omit<SessionAgentRunEvent, "eventId">): void;
-  /** Send what is waiting, and hear what people asked, now. */
-  flush(): Promise<void>;
+  /** Send what is waiting, and hear what people asked, now. False: the report failed and goes out again later. */
+  flush(): Promise<boolean>;
+  /** Events not stored yet that still can be. */
+  pending(): number;
   stop(): void;
-}
-
-/** A 4xx answer will not change by asking again; anything else may. Every host's transport error carries its `status`. */
-function isFinal(error: unknown): boolean {
-  const status = error instanceof Error ? (error as { status?: unknown }).status : undefined;
-  return typeof status === "number" && status >= 400 && status < 500 && status !== 408 && status !== 429;
 }
 
 export function createRunReporter(deps: RunReporterDeps): RunReporter {
@@ -43,7 +45,7 @@ export function createRunReporter(deps: RunReporterDeps): RunReporter {
   const delivered = new Set<number>();
   let acknowledge: number[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let sending: Promise<void> | null = null;
+  let sending: Promise<boolean> | null = null;
   let stopped = false;
 
   let dueAt = Infinity;
@@ -57,14 +59,14 @@ export function createRunReporter(deps: RunReporterDeps): RunReporter {
     timer = setTimeout(() => void flush(), ms);
   };
 
-  const end = () => {
+  const end = (why: ReportingEnd) => {
     if (stopped) return;
     stopped = true;
     clearTimeout(timer);
-    deps.onEnded();
+    deps.onEnded(why);
   };
 
-  async function send(): Promise<void> {
+  async function send(): Promise<boolean> {
     clearTimeout(timer);
     dueAt = Infinity;
     const batch = waiting.slice(0, BATCH_MAX);
@@ -75,27 +77,30 @@ export function createRunReporter(deps: RunReporterDeps): RunReporter {
       acknowledge = acknowledge.filter((id) => !heard.includes(id));
       if (batch.length > 0 && answer.accepted) deps.onStored();
       // A run that is over keeps nothing more, by design: that is its end, not a loss.
-      if (answer.status !== "running") { end(); return; }
+      if (answer.status !== "running") { end("over"); return true; }
       if (batch.length > 0 && !answer.accepted) deps.onDropped(batch);
       for (const control of answer.controls) {
         if (delivered.has(control.id)) continue;
-        await deps.onMessage(control.message);
         delivered.add(control.id);
         acknowledge.push(control.id);
+        // The report itself went through: a message the agent does not take must not make it count as failed.
+        await deps.onMessage(control.message).catch((error: unknown) => deps.onUnread(control.message, error));
       }
       schedule(waiting.length > 0 || acknowledge.length > 0 ? BATCH_MS : HEARTBEAT_MS);
+      return true;
     } catch (error) {
       // error-logging: the host's transport has reported the failed request. The events stay queued, under the same ids.
-      if (isFinal(error)) end();
-      else schedule(HEARTBEAT_MS);
+      if (isFinalRefusal(error)) { end("refused"); return true; }
+      schedule(HEARTBEAT_MS);
+      return false;
     }
   }
 
-  async function flush(): Promise<void> {
+  async function flush(): Promise<boolean> {
     while (sending) await sending;
-    if (stopped) return;
+    if (stopped) return true;
     sending = send().finally(() => { sending = null; });
-    await sending;
+    return sending;
   }
 
   schedule(HEARTBEAT_MS);
@@ -105,6 +110,7 @@ export function createRunReporter(deps: RunReporterDeps): RunReporter {
       schedule(BATCH_MS);
     },
     flush,
+    pending: () => (stopped ? 0 : waiting.length),
     stop() {
       stopped = true;
       clearTimeout(timer);

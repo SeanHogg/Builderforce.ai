@@ -97,8 +97,58 @@ async function pointAtSessions(page: Page): Promise<Locator> {
 /** Puts the list of sessions away, which lies over the left of the World. */
 const pointAway = (page: Page) => page.mouse.move(640, 240);
 
+/** What every plain `expect` of the suite waits (`expect.timeout` in the Playwright configs); `toPass` has no default of its own. */
+const EXPECT_TIMEOUT = 10_000;
+
+/** The widest header that puts where you are, saved and the people into the project menu (`headerFold.tsx`). */
+const HEADER_FOLDS_AT = 700;
+
+/** The open session's name among where you are: in the header's row, or on a phone in the open project menu (`openProjectMenu`). */
+export const sessionCrumb = (page: Page): Locator =>
+  page.getByTestId('agent-world-location').locator('[data-crumb="session"]').filter({ visible: true });
+
+/** The project's name in the header, which opens its menu. With no project chosen, as for a guest, it says `All projects`; the session's name is `sessionCrumb`. */
+export const projectButton = (page: Page): Locator => page.getByTestId('project-menu').filter({ visible: true }).getByRole('button');
+
+/** The chat beside the World, opened by the header's Brain if it is not: on a board it starts closed. */
+export async function openBrain(page: Page): Promise<void> {
+  const brain = page.getByTestId('agent-world-brain').filter({ visible: true });
+  await expect(brain).toBeVisible();
+  if (await brain.getAttribute('aria-pressed') !== 'true') await brain.click();
+  await expect(brain).toHaveAttribute('aria-pressed', 'true');
+}
+
+/** On a phone: opens the project menu, and returns what the header folded into it. */
+export async function openProjectMenu(page: Page): Promise<Locator> {
+  const project = projectButton(page);
+  const folded = page.getByTestId('agent-world-header-fold').filter({ visible: true });
+  await expect(project).toBeVisible();
+  await expect(async () => {
+    // An invitation dismissed meanwhile is a press outside the menu, which closes it.
+    if (await project.getAttribute('aria-expanded') !== 'true') await project.click({ timeout: 2_000 });
+    await expect(folded).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: EXPECT_TIMEOUT });
+  return folded;
+}
+
+/** Puts the project menu away again, by the button that opened it. */
+export async function closeProjectMenu(page: Page): Promise<void> {
+  const project = projectButton(page);
+  if (await project.getAttribute('aria-expanded') === 'true') await project.click();
+  await expect(page.getByTestId('agent-world-header-fold')).toHaveCount(0);
+}
+
+/** The open session is named on screen, at any width: in the header's row, or on a phone one press away in the project menu. */
+export async function expectSessionNamed(page: Page, title: string): Promise<void> {
+  const folds = page.viewportSize()!.width <= HEADER_FOLDS_AT;
+  if (folds) await openProjectMenu(page);
+  await expect(sessionCrumb(page)).toBeVisible();
+  await expect(sessionCrumb(page)).toHaveText(title);
+  if (folds) await closeProjectMenu(page);
+}
+
 /** A session is open, by this name when one is given, as the menu's list of sessions says it. For a desktop width. */
-export async function expectOpenSession(page: Page, title?: string, timeout = 30_000): Promise<void> {
+export async function expectOpenSession(page: Page, title?: string, timeout = EXPECT_TIMEOUT): Promise<void> {
   await expect(async () => {
     const name = await pointAtSessions(page);
     if (title === undefined) await expect(name).toBeVisible({ timeout: 2_000 });

@@ -13,9 +13,17 @@ function activeScope(projectId: number) {
   return worldConsentScope(projectId);
 }
 
-export function WorldAutoRouting({ projectId, running }: { projectId: number; running: boolean }) {
-  const scope = useSyncExternalStore(subscribeWorldAuto, () => activeScope(projectId), () => null);
-  if (!scope) return null;
+interface RoutingProps {
+  signedIn: boolean;
+  auto: boolean;
+  projectId?: number | null;
+  running: boolean;
+}
+
+export function WorldAutoRouting({ signedIn, auto, projectId, running }: RoutingProps) {
+  const scope = useSyncExternalStore(subscribeWorldAuto,
+    () => signedIn && auto && projectId != null ? activeScope(projectId) : null, () => null);
+  if (!scope || projectId == null) return null;
   return <RoutingChoice key={scope} projectId={projectId} scope={scope} running={running} />;
 }
 

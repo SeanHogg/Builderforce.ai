@@ -15,7 +15,7 @@ import { canvasDraftPersona } from '@/lib/canvasAiSystemPrompt';
 import { canvasProjectId, canvasProjectNodes } from '@/lib/canvasProjectRef';
 import { runCanonicalCanvasGroupTurn } from '@/lib/creationAgentChat';
 import { runCreationCanvasAi } from '@/lib/creationCanvasAi';
-import { worldRunStream } from '@/lib/brain/worldRunStream';
+import { bindWorldRun } from '@/lib/brain/worldRunStream';
 import { brainConfig } from '@/lib/brain/runtime';
 import { guestBrainConfig } from '@/lib/brain/guestRuntime';
 import { readChosenCanvasPhase } from '@/lib/canvasPhases';
@@ -83,17 +83,20 @@ export async function runCanvasGroupTurn(ctx: CanvasGroupTurnContext): Promise<s
   }
 }
 
+function ownerPickFor(selection: CanvasGroupTurnContext['modelSelection']) {
+  if (selection.mode === 'model') return { model: selection.model, modelStrict: true };
+  const routingMode = routingModeForSelection(selection);
+  return routingMode ? { routingMode } : {};
+}
+
 async function sequenceGroupTurn(ctx: CanvasGroupTurnContext, stopSignal: AbortSignal): Promise<string> {
   const { appendTimeline, autoApplyRef, brainId, canvasActions, canvasNotices, connectedAgentNodes, describeTurnError, evermindProjectId, journalRef, memoryEnabled, modelSelection, runShaping, nodes, persistence, request, requestMessageId, resolvedScopeMode, scopedNodeIds, sessionId, sessionMode, setActiveAgentIds, setNodes, stage, t, timeline, title, turnSnapshot, turnToolCallsRef, settleBrainRun, windowSources, pickFallbackModel } = ctx;
   // The phase someone CHOSE for this canvas is the arc stage the gateway nudges its role/cost ordering by; undefined sends nothing.
   const arcStage = readChosenCanvasPhase(sessionId);
   const runKey = canvasRunKey(sessionId);
-  const ownerSelection = {
-    ...(modelSelection.mode === 'model' ? { model: modelSelection.model, modelStrict: true } : {}),
-    routingMode: routingModeForSelection(modelSelection),
-  };
+  const ownerSelection = ownerPickFor(modelSelection);
   // Every specialist, clone and synthesis shares one permission ceiling, even across login.
-  const stream = worldRunStream(persistence === 'server' ? brainConfig : guestBrainConfig, {
+  const { stream, allowsConnected } = bindWorldRun(persistence === 'server' ? brainConfig : guestBrainConfig, {
     ...ownerSelection, persistence, projectId: evermindProjectId,
   });
   const runIdOf = (part: string) => `canvas:${requestMessageId}:${part}`;
@@ -158,7 +161,8 @@ async function sequenceGroupTurn(ctx: CanvasGroupTurnContext, stopSignal: AbortS
   const directed = workforce ? directMentionedAgents(request, workforce.org.agents, workforce.workforce) : [];
   const { agents: canonicalAgents, objectIds: canonicalObjectIds } = canonicalTurnAgents(connectedAgentNodes);
   ensureNotStopped();
-  if (persistence === 'server' && canonicalAgents.length) {
+  // Canonical replies run on a separate server runtime with no Free funding guarantee.
+  if (persistence === 'server' && canonicalAgents.length && allowsConnected()) {
     try {
       const existingChatId = nodes.find((node) => node.data.kind === 'chat')?.data.resourceId?.match(/^chat:(\d+)$/)?.[1];
       const projectId = canvasProjectNodes(nodes).map((node) => canvasProjectId(node.data))[0] ?? null;
@@ -221,7 +225,7 @@ async function sequenceGroupTurn(ctx: CanvasGroupTurnContext, stopSignal: AbortS
   // Auto Flow: a Work turn names who executes and who reviews, and may spawn them (the shared spawn_agent, bound to this tab). Absent ⇒ the Brain alone.
   const flow = await webFlowTurn({
     sessionId, sessionMode, runKey,
-    ownerPick: modelSelection.mode === 'model' ? { model: modelSelection.model, modelStrict: true } : { ...(routingModeForSelection(modelSelection) ? { routingMode: routingModeForSelection(modelSelection) } : {}) },
+    ownerPick: ownerSelection,
     childKey: (n) => childRunKey(runKey, n),
     signal: stopSignal,
     onSameModelReview: (model) => appendTimeline('system', t('noticeReviewSameModel', { model }), { ...scope }, `${requestMessageId}:review-same-model:${model}`),

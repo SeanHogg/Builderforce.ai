@@ -126,9 +126,8 @@ function useCanvasSessionActionHandlers(): Record<CanvasSessionActionId, CanvasS
       // PROVE. Hands this board's own idea to the proof picker and names the
       // session, which is what lets the loop — Read, Prove, Build, Measure — be
       // recorded against it. A local-only board withdraws instead of gating: the
-      // header's own CTA already becomes "Keep your work" the moment this browser
-      // holds one (`MarketingHeader`), and a second button opening its own sign-up
-      // gate for the same board was the same offer twice at the top of the screen.
+      // account menu already offers "Keep your work" the moment this browser holds
+      // one (`useKeepWorkOffer`), and a second sign-up gate is the same offer twice.
       prove: {
         ...act(() => {
           const seed = timeline.find((message) => message.messageRole === 'user')?.body?.trim() || title;

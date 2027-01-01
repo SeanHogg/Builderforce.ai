@@ -55,6 +55,8 @@ export const RUN_STEP_TOOLS = {
   said: "agent.said",
   /** A person's message reached the agent. */
   message: "person.message",
+  /** A person's message the agent never read: it had finished. The API says it too, of one still queued when the run ended. */
+  unread: "person.message_unread",
   /** The state of one of the app's services. */
   service: "runtime.service",
 } as const;
@@ -63,6 +65,14 @@ export const RUN_STEP_TOOLS = {
 export const RUNTIME_STOPPED = "runtime_stopped";
 /** The agent used every step a run may take. */
 export const STEP_LIMIT = "step_limit";
+/** The API stopped taking this host's reports (its sign-in ended, or it may no longer run agents here), so the agent was stopped. */
+export const REPORT_REFUSED = "report_refused";
+
+/** The API's code for a request about a run that is already over. */
+export const NOT_RUNNING = "not_running";
+
+/** The API's code for a check of a run whose changes still wait for a person: it is checked once they are answered. */
+export const CHANGES_WAITING = "changes_waiting";
 
 /** The API's code for an agent a schedule does not start, because whoever last changed it may not run agents on the board. */
 export const AUTHOR_MAY_NOT_RUN = "author_may_not_run";

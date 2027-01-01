@@ -194,21 +194,13 @@
    `height`, so the widget still grows with its own content instead of clipping it. */
 .canvasShell { --canvas-top-card-h:44px; }
 
-/* ── WHERE ANYTHING UNDER THE TOP CHROME STARTS ───────────────────────────────────
-   The remaining two cards on this line float at z-index 20. Everything that opens
-   beneath them, or draws full-bleed from the shell's own top edge, has to know how
-   far down that goes — the conversation surface is where it bit hardest: with nothing
-   reserved, it drew its own header underneath the floating session pill, the
-   session's name painted over by the same session's name.
-
-   `--canvas-top-chrome-space` is the fused phase/surface widget's real bottom edge
-   plus its clearance, MEASURED by `useChromeSpace` and written onto the shell as an
-   inline style (see `CreationCanvas.tsx`) — its height is not a number this file can
-   state, because a surface can be added to `CANVAS_SURFACES` and the widget grows a
-   phase's worth of buttons wider than another's. What stays here is the value used
-   before the first measurement lands (server render, and any browser without
-   `ResizeObserver`); the inline property wins the moment it does. */
-.canvasShell { --canvas-top-chrome-space:64px; }
+/* ── WHERE ANYTHING UNDER THE HEADER STARTS ───────────────────────────────────────
+   `--canvas-top-chrome-space` is the bottom edge of the header (and of the row of tools
+   a surface may have under it), MEASURED by `useChromeSpace` and written onto the shell
+   as an inline style (`useCanvasChromeBands`). A full-bleed surface starts exactly there;
+   a floating panel or notice adds its own 8px. What stays here is the value used before
+   the first measurement lands: the header's own height. */
+.canvasShell { --canvas-top-chrome-space:var(--aw-header-height, 52px); }
 .secondaryButton {
   border-radius:var(--radius-md); padding:8px 13px; border:1px solid var(--canvas-line); cursor:pointer; font-family:inherit; font-size:12px; font-weight:650;
 }
@@ -226,7 +218,7 @@
 .hostActions .secondaryButton[aria-busy='true'] { opacity:.6; }
 
 /* --composer-space is the band the centred prompt owns at the bottom of the board.
-   Anything else that sits low (the canvas outline, the Brain launcher) clears it
+   Anything else that sits low (the canvas outline) clears it
    from this ONE number instead of each guessing its own offset. */
 .flowWrap {
   height:100%; position:relative; background:var(--canvas-board-background); --composer-space:112px;
@@ -248,9 +240,12 @@
 }
 @media (max-width:720px) { .appWorkspace { margin:0; border-radius:0; border-inline:0; } }
 
-.brainDock { position:absolute; z-index:17; top:0; bottom:0; box-sizing:border-box; display:flex; flex-direction:column; width:var(--brain-dock-size,330px); border:1px solid var(--bf-border); background:var(--bf-surface); color:var(--canvas-ink); box-shadow:0 0 44px var(--canvas-shadow); }
-.brainDock[data-side='left'] { left:0; border-left:0; border-radius:0 var(--radius-lg) var(--radius-lg) 0; }
-.brainDock[data-side='right'] { right:0; border-right:0; border-radius:var(--radius-lg) 0 0 var(--radius-lg); }
+.brainDock { position:absolute; z-index:17; top:0; bottom:0; box-sizing:border-box; display:flex; flex-direction:column; width:var(--brain-dock-size,330px); border:0; background:var(--bf-surface); color:var(--canvas-ink); box-shadow:0 0 44px var(--canvas-shadow); }
+/* The header stays whole and still over the chat, which starts under it (`worldHeader.css` has the height). */
+.canvasShell:has([data-testid='canvas-header']) .brainDock { top:var(--aw-header-height, 52px); }
+/* A column of the page: one line towards the board, and square, so it meets the header's own line. */
+.brainDock[data-side='left'] { left:0; border-right:1px solid var(--bf-border); }
+.brainDock[data-side='right'] { right:0; border-left:1px solid var(--bf-border); }
 @media (max-width:767px) {
   /* Phone layout is a WEB canvas. An embedding host (VS Code) sets
      `data-host="editor"` from the first paint — it is a prop, not a media query —
@@ -278,21 +273,18 @@
       --brain-dock-left:0px !important;
       --brain-dock-right:0px !important;
   }
-  /* With no floating prompt the Brain pill (44px, 8px above the timeline) stands at the bottom of the
-       World: the site card, which must be read in full, stands above it. */
-  .flowWrap:has([data-testid='canvas-brain-launcher']:not([data-prompt='float'])) :global(.aw-stage > .aw-sign[data-guidance]) { bottom:60px; }
   /* BRAIN NEVER COVERS THE SURFACE UNINVITED, and on a phone that means a SHEET with a
        declared top and bottom rather than a card with a height.
 
        `height: min(58%, 420px)` was the bug: 58% of a 640px viewport is 371px of
        conversation starting wherever the arithmetic put it — over the surface's heading on
        a short screen, three lines tall on a tall one, and in neither case related to what
-       was above it. The sheet now starts UNDER the app bar and what is under it
+       was above it. The sheet now starts UNDER the header and what is under it
        (`--canvas-top-chrome-space`, measured) and ends ON the composer
        (`--composer-space`, measured), so the two things a reader must keep — which canvas
        this is, and the box they type in — are never underneath it. `[data-size]` goes with
        the height: a sheet between two measured edges has one size. */
-  .brainDock { top:calc(var(--canvas-top-chrome-space) + 8px); left:0; right:0; bottom:var(--composer-space); width:auto; height:auto; max-height:none; border-radius:var(--radius-lg) var(--radius-lg) 0 0; border-left:0; border-right:0; border-bottom:0; box-shadow:0 -10px 34px var(--canvas-shadow); }
+  .brainDock { top:calc(var(--canvas-top-chrome-space) + 8px); left:0; right:0; bottom:var(--composer-space); width:auto; height:auto; max-height:none; border-radius:var(--radius-lg) var(--radius-lg) 0 0; border:0; border-top:1px solid var(--bf-border); box-shadow:0 -10px 34px var(--canvas-shadow); }
   }
   /* Capture actions in a narrow editor still scroll rather than pushing the title. */
   .canvasShell[data-host='editor'] .hostActions { max-width:34vw; overflow-x:auto; scrollbar-width:none; }

@@ -45,6 +45,20 @@
  * got easier; only the noise around it went away.
  *
  * Deliberate raises, so a name in the baseline always has an argument:
+ *   +1 file (2027-01-01, the World has no site header, so Help lists the site's pages) — `lib/publicMenus.ts`, a split of
+ *     `MarketingHeader`, which draws those menus at first paint. Help's own rows (`navigation/HelpSite.tsx`) load when it opens.
+ *   +1 file (2027-01-01, the Account and Help menus return the keyboard) — `ui/useMenuFocus.ts`, the one focus rule of the World's
+ *     menus, which both now use in place of their own; 50 lines and no imports but React.
+ *   +2 files (2027-01-01, no control leads where the route guard turns back) — `lib/accountRoutes.ts` (the guard's own rule, out of
+ *     `ConditionalAppShell`, which the menu now reads too) and `navigation/useBrandDoor.ts` (where the logo leads, out of `TopBar`).
+ *   +5 files (2027-01-01, the phone's bar is the World, its towns and Account) — splits of what the menu already held:
+ *     `navigation/useTowns.ts` (out of `NavAreas`), `navigation/AccountSeat.tsx` (out of `RailBottom`) and `legal/Copyright.tsx`
+ *     (out of `LegalStrip`). New: `navigation/PhoneTown.tsx` (a town in the bar, drawn on first paint of every page) and
+ *     `lib/useReturnPath.ts` (the address a sign-in leads back to).
+ *   +8 files (2027-01-01, the review of that menu) — splits of what the menu already held: `account/AccountMenuShell.tsx` and
+ *     `AccountAppearance.tsx` (out of `AccountMenu`), `navigation/TownList.tsx` (out of `TownRow`), `navigation/flyToArea.ts` (the
+ *     flight, out of `NavAreas`) and `ui/useReflow.ts` (out of `AnchoredPopover`). New: `account/GuestAccountMenu.tsx` with
+ *     `lib/useKeepWorkOffer.ts` (the same Account row, signed out) and `navigation/useOpenMenu.ts` (what puts the open menu away).
  *   +12 files, 17 in and 5 out (2027-01-01, the menu is the World and its five towns) — the session list and its resizer left the
  *     rail (`SessionList`, `CanvasSyncBadge`, `sessionListPreferences`, `usePointerResize`), and so did `useAreaCollapse`. In:
  *     its keys, which must answer at once (`lib/bareKey.ts`, `lib/shellKeys.ts`, `useMenuKeys`), `lib/content/useCopyrightYear.ts`,

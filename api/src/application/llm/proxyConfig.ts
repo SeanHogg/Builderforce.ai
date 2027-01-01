@@ -10,7 +10,7 @@
 import { FREE_ATTEMPT_BUDGET, FREE_MODEL_POOL, GUARANTEED_BACKSTOP_MODEL, PREFERRED_POOL_SIZE } from './modelPool';
 import { connectionModelRefs, type OpenRouterConnection } from './openRouterConnectionService';
 import type { TenantVendorKeys } from './tenantProviderKeyService';
-import type { VendorEgress } from './vendors';
+import { vendorForModel, type VendorEgress } from './vendors';
 import type { ByoDiagnostics, LlmProxyOptions, ProductName, ProxyEnv, ProxyResult } from './proxyTypes';
 import type { ProxyFunding } from './proxyFunding';
 import type { ProxyDispatcher } from './proxyDispatcher';
@@ -51,8 +51,17 @@ export interface ProxyConfig {
   readonly tenantRouting: TenantSeedRouting | null;
 }
 
+function dispatchPool(options?: LlmProxyOptions): readonly string[] {
+  const pool = options?.modelPool ?? FREE_MODEL_POOL;
+  if (!options?.operatorFreeOnly) return pool;
+  // The Web endpoint requires the operator's OpenRouter free key. Select its
+  // catalogued :free slugs BEFORE the attempt budget so vendors without keys
+  // can't consume the whole budget and return a zero-attempt 429.
+  return pool.filter((id) => id.endsWith(':free') && vendorForModel(id) === 'openrouter' && FREE_MODEL_POOL.includes(id));
+}
+
 export function resolveProxyConfig(env: ProxyEnv, options?: LlmProxyOptions): ProxyConfig {
-  const modelPool = options?.modelPool ?? FREE_MODEL_POOL;
+  const modelPool = dispatchPool(options);
   const productName = options?.productName ?? 'builderforceLLM';
   const openRouterConnections = options?.openRouterConnections ?? [];
   return {

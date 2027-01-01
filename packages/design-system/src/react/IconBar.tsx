@@ -51,6 +51,8 @@ export interface IconBarItem {
   onLabel?: string | undefined;
   /** `actions`: it opens something while it is the row's `value`, so it also says when that is closed (`aria-expanded="false"`). */
   expands?: boolean | undefined;
+  /** `actions`, with `expands`: what it opens is open, for a row where several things can be open at once (the row's `value` is one). */
+  open?: boolean | undefined;
   /** What picking this item does, for a row whose items do different things. Runs before the row's `onPick`. */
   run?: (() => void) | undefined;
   /** `danger` stops something; `unset` is offered but not set up yet (dashed). */
@@ -166,7 +168,7 @@ export function IconBar({ label, items, value, onPick, mode = 'tabs', orientatio
       }}
     >
       {items.map((item, index) => {
-        const open = item.id === value;
+        const open = item.id === value || (mode === 'actions' && item.open === true);
         const selected = open || item.pressed === true;
         // A fixed `name` is what a screen reader hears, so nothing it hears flips and the state still needs `aria-pressed`.
         const flips = item.onLabel !== undefined && item.name === undefined;

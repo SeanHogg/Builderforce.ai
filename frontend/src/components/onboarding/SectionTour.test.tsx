@@ -24,6 +24,30 @@ function renderTour(overrides: Partial<React.ComponentProps<typeof SectionTour>>
   return handlers;
 }
 
+/** jsdom lays nothing out: what is on show says so itself. */
+function laidOut(shown: (element: HTMLElement) => boolean) {
+  const parent = vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(function (this: HTMLElement) { return shown(this) ? document.body : null; });
+  const scrolled = vi.fn();
+  const scroll = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+  Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: function (this: Element) { scrolled(this.id); } });
+  const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ top: 0, left: 0, right: 40, bottom: 40, width: 40, height: 40, x: 0, y: 0, toJSON: () => ({}) } as DOMRect);
+  return { scrolled, restore: () => {
+    parent.mockRestore(); rect.mockRestore();
+    if (scroll) Object.defineProperty(Element.prototype, 'scrollIntoView', scroll); else delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  } };
+}
+
+describe('a stop whose target a phone has put away', () => {
+  it.each([['the control itself', true, 'share'], ['the menu it stands in', false, 'menu']])('regression: points at %s', async (_name, onShow, pointedAt) => {
+    const { scrolled, restore } = laidOut((element) => element.id === 'menu' || (onShow && element.id === 'share'));
+    try {
+      render(<><button type="button" id="menu" /><button type="button" id="share" /></>);
+      renderTour({ phase: 'active', steps: [{ title: 'Share', body: 'Body', target: '#share', fallback: '#menu' }] });
+      await vi.waitFor(() => expect(scrolled).toHaveBeenCalledWith(pointedAt));
+    } finally { restore(); }
+  });
+});
+
 describe('SectionTour — a non-modal card', () => {
   it('regression: renders a labelled region, not a modal dialog, and blocks nothing', () => {
     renderTour();

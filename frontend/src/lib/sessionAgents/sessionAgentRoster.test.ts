@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { BUILTIN_AGENT_AREAS } from '@builderforce/agent-world/identity';
 import type { TeamRosterMember } from '@/lib/kernel/kernelApi';
-import { figureIdOf, sessionAgentOptions, SUGGESTED_LEADS } from './sessionAgentRoster';
+import { figureIdOf, sessionAgentOptions } from './sessionAgentRoster';
 import { assignment } from './sessionAgentTestkit';
 
 const member = (id: string, name: string, patch: Partial<TeamRosterMember> = {}) => ({
@@ -9,17 +10,24 @@ const member = (id: string, name: string, patch: Partial<TeamRosterMember> = {})
 
 describe('the agents a session may give work to', () => {
   it('suggests one lead for each area', () => {
-    expect(SUGGESTED_LEADS.map(({ area, seat }) => `${seat} ${area}`)).toEqual(['CEO idea', 'CTO make', 'CRO run', 'CFO measure', 'CMO reach']);
+    expect(BUILTIN_AGENT_AREAS.filter(({ lead }) => lead).map(({ area, seat }) => `${seat} ${area}`)).toEqual(['CEO idea', 'CTO make', 'CRO run', 'CFO measure', 'CMO reach']);
   });
 
   it('regression: lists the executives with nothing set up behind them, the CTO without a seat included, leads first', () => {
     const options = sessionAgentOptions([
-      member('w-1', 'Ada'), member('cto-id', 'CTO'), member('seat:finance', 'CFO', { seat: 'CFO', locked: true }), member('seat:ceo', 'CEO', { seat: 'CEO' }),
+      member('w-1', 'Ada'), member('cto-t1', 'CTO'), member('seat:finance', 'CFO', { seat: 'CFO', locked: true }), member('seat:ceo', 'CEO', { seat: 'CEO' }),
       member('p1', 'Person', { kind: 'human' }),
     ], [], []);
     expect(options.map(({ name, kind, area }) => [name, kind, area])).toEqual([
       ['CEO', 'builtin', 'idea'], ['CTO', 'workforce', 'make'], ['CFO', 'builtin', 'measure'], ['Ada', 'workforce', null],
     ]);
+  });
+
+  it('regression: an agent somebody called "CTO" leads nothing, and a renamed CTO still does', () => {
+    expect(sessionAgentOptions([member('w-1', 'CTO'), member('cto-t12', 'Grace')], [], [])).toMatchObject([
+      { ref: 'cto-t12', name: 'Grace', area: 'make', lead: true }, { ref: 'w-1', name: 'CTO', area: null },
+    ]);
+    expect(sessionAgentOptions([member('w-1', 'CTO')], [], [])[0]).not.toHaveProperty('lead');
   });
 
   it('adds the app\'s own agents, and an assigned agent no list knows any more', () => {

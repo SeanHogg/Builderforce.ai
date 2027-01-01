@@ -5,11 +5,16 @@ import { canvasRunKey } from './canvasRunKey';
 import { runCanvasGroupTurn, type CanvasGroupTurnContext } from './runCanvasGroupTurn';
 
 const mocks = vi.hoisted(() => ({
+  chosen: true,
   runCreationCanvasAi: vi.fn(),
   runCanonicalCanvasGroupTurn: vi.fn(),
   canonicalTurnAgents: vi.fn(),
 }));
 
+vi.mock('@/lib/localFirst/webRequestGate', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/lib/localFirst/webRequestGate')>(),
+  webInferencePolicyFor: () => ({ chosen: mocks.chosen, mode: 'hybrid', snapshot: { gatewayInference: true } }),
+}));
 vi.mock('@/lib/creationCanvasAi', () => ({ runCreationCanvasAi: mocks.runCreationCanvasAi }));
 vi.mock('@/lib/creationAgentChat', () => ({ runCanonicalCanvasGroupTurn: mocks.runCanonicalCanvasGroupTurn }));
 vi.mock('@/lib/knowledge/canvasMemoryPorts', () => ({ canvasMemoryPorts: () => ({}) }));
@@ -54,6 +59,7 @@ function context(overrides: Partial<CanvasGroupTurnContext> = {}): CanvasGroupTu
 }
 
 beforeEach(() => {
+  mocks.chosen = true;
   mocks.runCreationCanvasAi.mockReset();
   mocks.runCanonicalCanvasGroupTurn.mockReset();
   mocks.canonicalTurnAgents.mockReset();
@@ -61,6 +67,15 @@ beforeEach(() => {
 });
 
 describe('runCanvasGroupTurn Stop', () => {
+  it('regression: device-first Auto does not invoke a separate server agent', async () => {
+    mocks.chosen = false;
+    mocks.canonicalTurnAgents.mockReturnValue({ agents: [{ ref: 'cmo', name: 'CMO' }], objectIds: new Set(['cmo']) });
+    mocks.runCreationCanvasAi.mockResolvedValue('local');
+    await runCanvasGroupTurn(context({ persistence: 'server', connectedAgentNodes: [specialist('cmo')] }));
+    expect(mocks.runCanonicalCanvasGroupTurn).not.toHaveBeenCalled();
+    expect(mocks.runCreationCanvasAi).toHaveBeenCalledTimes(1);
+  });
+
   it('regression: a Stop between two specialist turns ends the sequence - no further specialist and no Brain turn starts', async () => {
     mocks.runCreationCanvasAi.mockImplementation(async () => {
       // The first specialist settles, and the Stop lands in the gap before the next turn starts (no run is live there).

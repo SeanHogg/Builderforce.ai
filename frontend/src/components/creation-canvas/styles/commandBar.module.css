@@ -5,8 +5,7 @@
 .handoffGroup { position:relative; display:flex; align-items:center; gap:6px; }
 /* The menus keep their own plate, and it must sit ABOVE the bar's own stacking
    context rather than inside it — a sheet that opens behind the row that spawned it
-   is worse than one that does not open. The invite sheet gets the same rule from
-   `.rosterInviteAnchor` now that Share opens beside the roster instead of here. */
+   is worse than one that does not open. */
 .handoffGroup > .moreMenu,
 .handoffGroup > .templateMenu { z-index:60; }
 .headerCommands {
@@ -101,53 +100,6 @@
    And whatever the shell, the row is ONE height, so a group holding an avatar or a
    worded segment lines up with the group of glyphs next to it. */
 .barGroupRow { min-height:var(--canvas-bar-row,36px); }
-/* The one worded action. It opens a panel rather than acting on the board, and
-   "Share" is a promise a glyph cannot make. */
-.sessionActionLabelled {
-  display:inline-flex; flex:none; align-items:center; gap:6px; min-height:34px; padding:8px 11px;
-  border:1px solid var(--canvas-line); border-radius:var(--radius-md); background:var(--canvas-panel);
-  color:var(--canvas-ink); font-family:inherit; font-size:12px; font-weight:650; cursor:pointer;
-}
-.sessionActionLabelled > svg { display:block; width:15px; height:15px; color:var(--canvas-muted); }
-.sessionActionLabelled i { display:block; color:var(--canvas-muted); }
-.sessionActionLabelled i > svg { display:block; width:12px; height:12px; transition:transform .15s ease; }
-.sessionActionLabelled:hover,.sessionActionLabelled:focus-visible { border-color:var(--canvas-accent); color:var(--canvas-accent); outline:none; }
-.sessionActionLabelled:hover > svg,.sessionActionLabelled:focus-visible > svg { color:var(--canvas-accent); }
-/* The disclosure marker points at the sheet it opened, so the button says "this is
-   mine" while the invite panel is on screen. */
-.sessionActionLabelled[aria-expanded='true'] { border-color:var(--canvas-accent); color:var(--canvas-accent); background:color-mix(in srgb,var(--canvas-accent) 10%,var(--canvas-panel)); }
-.sessionActionLabelled[aria-expanded='true'] > svg,.sessionActionLabelled[aria-expanded='true'] i { color:var(--canvas-accent); }
-.sessionActionLabelled[aria-expanded='true'] i > svg { transform:rotate(180deg); }
-@media (prefers-reduced-motion:reduce) { .sessionActionLabelled i > svg { transition:none; } }
-/* A worded action INSIDE a trough is a segment, not a button sitting in a box. Share and
-   Publish became a pair the moment Publish was declared beside it, and a pair of fully
-   chromed buttons inside a chromed shell draws three borders and stands 6px taller than
-   the icon troughs next to it. Same trade the surface tabs make: the trough carries the
-   shell, the segment carries only the word and its lit state. */
-/* Matched THROUGH `.handoffGroup` as well as directly. `Make it real` has to be wrapped
-   in a positioned anchor — its menu opens `right:0` against whatever box renders it — and
-   that wrapper was enough to miss this rule, so the one worded control on the bar drew
-   its own full border and read as a group of its own sitting beside Reach rather than as
-   the last segment IN it. */
-.barGroupRow[data-shell='trough'] > .sessionActionLabelled,
-.barGroupRow[data-shell='trough'] > .handoffGroup > .sessionActionLabelled {
-  height:var(--canvas-bar-control,28px); min-height:0; padding:0 9px; border:0; border-radius:var(--radius-sm);
-  background:transparent; color:var(--canvas-muted);
-}
-.barGroupRow[data-shell='trough'] > .sessionActionLabelled:hover,
-.barGroupRow[data-shell='trough'] > .sessionActionLabelled:focus-visible,
-.barGroupRow[data-shell='trough'] > .handoffGroup > .sessionActionLabelled:hover,
-.barGroupRow[data-shell='trough'] > .handoffGroup > .sessionActionLabelled:focus-visible { background:var(--canvas-hover); color:var(--canvas-ink); }
-.barGroupRow[data-shell='trough'] > .sessionActionLabelled[aria-expanded='true'],
-.barGroupRow[data-shell='trough'] > .handoffGroup > .sessionActionLabelled[aria-expanded='true'] {
-  background:var(--canvas-panel); color:var(--canvas-accent); box-shadow:0 1px 2px var(--canvas-shadow);
-}
-
-/* No `.iconAction` here any more. It sized a 34px bordered square and had exactly one
-   consumer left - the board menu's trigger - which sat in the Board trough at 34px beside
-   a 28px full-screen glyph and drew its own border inside a shell that already has one.
-   It wears `.sessionActionButton` now, the class every other glyph on this bar wears, so
-   the trigger's height, its hover and its lit state come from where theirs do. */
 /* Anchored to the END of the action row, not to a hard-coded offset from it. The two
    menus used to sit at `right:76px` and `right:150px`, which were measurements of the
    buttons that happened to follow them — so both drifted the moment the save button was
@@ -209,7 +161,7 @@
    `CanvasMenuSheet` draws) and re-lays its body: the captioned arc groups stacked down
    the sheet, each a two-column grid of 44px worded tiles.
 
-   It STOPS under the canvas app bar and SITS ON the composer, both from the measured
+   It STOPS under the canvas header and SITS ON the composer, both from the measured
    bands, so the two things a reader must keep — which canvas this is, and the box they
    type in — are never underneath it. */
 .actionsSheetBody { display:flex; flex-direction:column; gap:14px; grid-column:1 / -1; }
@@ -273,13 +225,13 @@
        phone the trough gives that padding back, so the bare row has to give back the
        same or it becomes the one group inset from the rest. */
   :global([data-canvas-shell]:not([data-host='editor'])) .barGroupRow[data-shell='bare'] { padding:0; border:0; }
-  /* A SHEET, not a popover. `placement='sheet'` is what the actions sheet and the app
-       bar's own menus declare: they are not opened from a bar (there is no bar at this
+  /* A SHEET, not a popover. `placement='sheet'` is what the actions sheet and the board
+       menu declare: they are not opened from a bar (there is no bar at this
        width), so "above the button that opened me" has no anchor to mean anything against.
-       It starts under the canvas app bar (measured), ends above the bottom navigation, and
+       It starts under the canvas header (measured), ends above the bottom navigation, and
        scrolls between them. It covers the prompt while it is open (`.region` in
        sessionHeader.module.css raises it): at 200% zoom the prompt fills everything between the
-       app bar and the navigation, so a sheet that stopped at the prompt had no height.
+       header and the navigation, so a sheet that stopped at the prompt had no height.
 
        THE TRIGGERS ARE NOT ITS BOX. Both wrappers are `position:relative` for the desktop
        popovers; left like that here, a sheet with `left:0; right:0` was as wide as the

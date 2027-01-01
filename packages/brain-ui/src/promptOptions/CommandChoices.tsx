@@ -28,11 +28,12 @@ function openNoteOf(openHint: string | undefined, labels: CommandChoicesProps['l
 function groupsOf(entry: CommandChoicesProps['entry'], labels: CommandChoicesProps['labels']): ChoiceGroup[] {
   const groups: ChoiceGroup[] = [];
   for (const arg of entry.args) {
-    if (arg.choices?.length) {
+    const choices = arg.choices?.filter((choice) => !choice.hidden) ?? [];
+    if (choices.length > 0) {
       groups.push({
         key: `arg:${arg.name}`,
         heading: labels.commandValues.replace('{name}', arg.name),
-        choices: arg.choices,
+        choices,
         ...(arg.open === true ? { openNote: openNoteOf(arg.openHint, labels) } : {}),
       });
     }

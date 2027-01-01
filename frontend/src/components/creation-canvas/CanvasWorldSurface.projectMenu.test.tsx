@@ -15,6 +15,7 @@ vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(''), useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/components/navigation/useRecentBoards', () => ({ useRecentBoards: () => ({ entries: [], loading: false, failed: false }) }));
 vi.mock('@/components/navigation/useNewCanvas', () => ({ useNewCanvas: () => ({ newCanvas: vi.fn() }) }));
+vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
 vi.mock('../workforce/useWorldWorkforce', () => ({ useWorldWorkforce: () => ({ world: seen.world, onAnswer: undefined, controls: null }) }));
 
 vi.mock('@builderforce/knowledge-graph-view', async (importOriginal) => {
@@ -44,12 +45,12 @@ import { useWorldHeaderToolsMount, WorldHeaderToolsProvider } from './chrome/wor
 function TopBar({ onShare, onExit }: { onShare?: () => void; onExit?: () => void }) {
   const mount = useWorldHeaderToolsMount();
   return <header>
-    <ProjectSwitcher title="Shop" currentId="s1" onShare={onShare} onExitToLibrary={onExit} />
+    <ProjectSwitcher currentId="s1" onShare={onShare} onExitToLibrary={onExit} />
     <div ref={mount} data-testid="top-bar-tools" />
   </header>;
 }
 
-const pickerName = 'Switch app (current: Shop)';
+const pickerName = 'Switch app (current: All projects)';
 
 beforeEach(() => { seen.props = undefined; seen.world = undefined; seen.selectRoot.mockReset(); });
 

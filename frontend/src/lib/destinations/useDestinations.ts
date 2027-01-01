@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { useOptionalAuth } from '@/lib/AuthContext';
 import { getStoredTenant } from '@/lib/auth';
 import { useConsumption } from '@/lib/useConsumption';
+import { useRefusal } from '@/lib/accountRoutes';
 import { useAvailableForHire, useIsFreelancer, useIsSalesAssociate } from '@/lib/rbac';
 import { navGroupsForAccountType, type NavGroup } from '@/lib/navGroups';
 import { useEnabledNavigationFeatures } from '@/lib/NavigationFeaturesContext';
@@ -82,11 +83,12 @@ export function useDestinations(): GatedDestination[] {
   const consumption = useConsumption();
   const features = consumption?.features;
   const groups = useNavGroups();
+  const refusal = useRefusal();
 
   return useMemo(() => {
     const isOwner = getStoredTenant()?.role === 'owner';
     return listDestinations(groups)
-      .filter((destination) => !destination.ownerOnly || isOwner)
+      .filter((destination) => (!destination.ownerOnly || isOwner) && refusal(destination.href.split('?')[0] ?? '') === null)
       .map((destination) => {
         // No feature declared, or no snapshot yet → nothing is KNOWN to be
         // locked. Defaulting to locked would flash every gated row as
@@ -100,5 +102,5 @@ export function useDestinations(): GatedDestination[] {
             : {}),
         };
       });
-  }, [features, groups]);
+  }, [features, groups, refusal]);
 }

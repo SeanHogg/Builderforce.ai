@@ -1,24 +1,10 @@
 import { canvasGridColumns, canvasLayoutViewport, DEFAULT_CANVAS_LAYOUT_WIDTH, MAX_CANVAS_GRID_COLUMNS, type CanvasLayoutViewport } from '@/lib/canvasGridFit';
+import { canvasKindFootprint } from '@builderforce/creation-canvas-contract';
 import type { CreationFlowNode } from './CreationNode';
 
 export type CanvasArrangement = 'grid' | 'row' | 'column';
 
 type CreationObjectKind = CreationFlowNode['data']['kind'];
-
-const DEFAULT_WIDTH_BY_KIND: Partial<Record<CreationObjectKind, number>> = {
-  agent: 285,
-  chat: 280,
-  evaluation: 650,
-  diagnostics: 720,
-  staff: 245,
-};
-
-const WIDE_KINDS = new Set<CreationObjectKind>([
-  'workflow', 'website', 'prototype', 'dashboard', 'chart', 'report', 'roadmap',
-  'slides', 'document', 'diagram', 'prd', 'code', 'table', 'spreadsheet', 'featureSummary',
-  'mockupSet', 'evermind', 'projectComparison', 'frame',
-  'pitch', 'pitchScorecard', 'pitchQa', 'pitchApplication',
-]);
 
 /** The breathing room between two objects that must not touch. */
 export const CANVAS_OBJECT_GAP = 40;
@@ -36,21 +22,6 @@ const DEFAULT_AUTHORED_Y = 280;
  * exact edge of the board puts its final card half under the inspector panel.
  */
 const CANVAS_BOARD_MARGIN = 120;
-
-/**
- * The footprint an object of this kind takes before anything has measured it.
- *
- * Used both for a card React Flow has not rendered yet and for one that is about
- * to be authored, so a brand-new object is placed against a realistic rectangle
- * rather than a generic one — an evaluation is 650px wide and would otherwise be
- * dropped straight on top of its neighbour.
- */
-export function canvasKindFootprint(kind: CreationObjectKind): { width: number; height: number } {
-  return {
-    width: DEFAULT_WIDTH_BY_KIND[kind] ?? (WIDE_KINDS.has(kind) ? 455 : 260),
-    height: kind === 'chat' || kind === 'frame' ? 300 : 180,
-  };
-}
 
 /** Return the actual rendered footprint when React Flow has measured it. */
 export function canvasNodeDimensions(node: CreationFlowNode): { width: number; height: number } {
