@@ -3,6 +3,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { canvasRoomDesignFrom, roomLayoutDesign, type CanvasRoomDesign } from '@builderforce/creation-canvas-contract';
+import { MODEL_LIMITS, type ModelRefusal } from '@builderforce/stage3d/models';
 import { building, piece as made } from './buildingFixture';
 import { stlFile } from './railFixture';
 import { button, chooseFile, importFile, isOff, openRail, press } from './railDriver.test-util';
@@ -121,6 +122,37 @@ describe('an office in a file', () => {
         const { now } = await openOffice(async () => { throw new Error('offline'); });
         expect(await screen.findByText(words.uploadFailed)).toBeTruthy();
         expect(now().design).toEqual(roomLayoutDesign('kitchen'));
+    });
+});
+
+describe('a model over a limit', () => {
+    const limits = { ...MODEL_LIMITS };
+    afterEach(() => { Object.assign(MODEL_LIMITS, limits); });
+    /** The refusal as it starts, up to its first number. */
+    const said = (code: ModelRefusal) => words.refusal[code].split('{')[0]!;
+
+    it('regression: that a saved room already holds keeps its piece, which says why it is a plain box', async () => {
+        Object.assign(MODEL_LIMITS, { triangles: 0 });
+        const { piece } = openRail(modelled, { picked: 'part-1', ports: { readModel: () => stlFile().arrayBuffer() } });
+        expect(await screen.findByText((text) => text.startsWith(said('too-many-triangles')))).toBeTruthy();
+        expect(piece('part-1').model?.url).toBe('https://files.example/part.stl');
+        expect(isOff(button(words.remove))).toBe(false);
+    });
+
+    it('regression: an office with more parts than one piece may have is not stored as a piece, and can still be opened', async () => {
+        const { file, unmount } = await exported({ readModel: () => stlFile().arrayBuffer() });
+        unmount();
+        // The model in it has one part.
+        Object.assign(MODEL_LIMITS, { nodes: 1 });
+        const upload = vi.fn<Upload>(async () => 'https://files.example/office.glb');
+        const { now } = openRail(room, { ports: { upload } });
+        importFile(file);
+        await screen.findByRole('button', { name: words.importPlace });
+        press(words.importPlace);
+        expect(await alertText()).toContain(said('too-many-nodes'));
+        expect(upload).not.toHaveBeenCalled();
+        expect(now().design).toBe(room);
+        await waitFor(() => expect(isOff(button(words.importOffice))).toBe(false));
     });
 });
 

@@ -32,6 +32,8 @@ function modelWords(): Record<string, string> {
     "refusal.too-large": t("This file is {actual} MB. A model may be at most {limit} MB.", gaps("actual", "limit")),
     "refusal.too-many-triangles": t("This model has {actual} triangles. A model may have at most {limit}. Simplify it in your 3D tool and export it again.", gaps("actual", "limit")),
     "refusal.too-many-nodes": t("This model has {actual} parts. A model may have at most {limit}. Join some of them in your 3D tool and export it again.", gaps("actual", "limit")),
+    "refusal.too-many-file-parts": t("This file would have {actual} parts. A file may have at most {limit}. Its largest models are: {subject}. Take one out, or join its parts in your 3D tool, and export again.", gaps("actual", "limit", "subject")),
+    "refusal.too-many-pictures": t("This model has {actual} pictures. A model may have at most {limit}. Combine some of them in your 3D tool and export it again.", gaps("actual", "limit")),
     "refusal.texture-too-large": t("A picture in this model is {actual} pixels wide or high. The most is {limit}.", gaps("actual", "limit")),
     "refusal.external-reference": t("This file points to other files. Export it as one file (GLB) and try again."),
     "refusal.unsupported-extension": t("This file uses {subject}, which cannot be read here. Export it without compression and try again.", gaps("subject")),

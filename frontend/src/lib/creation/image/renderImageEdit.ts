@@ -6,7 +6,7 @@
  * window — all come from `imageEdit.ts`, which is where they are tested.
  */
 import { resolveExportColor } from '@/lib/creation/exportColors';
-import { HIGHLIGHTER_OPACITY, HIGHLIGHTER_WIDTH_FACTOR, strokeRect, type CanvasStroke } from '@/lib/canvasDrawing';
+import { HIGHLIGHTER_OPACITY, HIGHLIGHTER_WIDTH_FACTOR, strokeRect, strokeTextSize, type CanvasStroke } from '@/lib/canvasDrawing';
 import {
   IMAGE_ANNOTATION_SPAN,
   cropWindow,
@@ -37,7 +37,7 @@ function paintStroke(ctx: CanvasRenderingContext2D, stroke: CanvasStroke): void 
   ctx.lineWidth = stroke.tool === 'highlighter' ? stroke.strokeWidth * HIGHLIGHTER_WIDTH_FACTOR : stroke.strokeWidth;
   if (stroke.tool === 'highlighter') ctx.globalAlpha = HIGHLIGHTER_OPACITY;
   if (stroke.tool === 'text') {
-    ctx.font = `${Math.max(12, stroke.strokeWidth * 5)}px system-ui, sans-serif`;
+    ctx.font = `${strokeTextSize(stroke)}px system-ui, sans-serif`;
     ctx.fillText(stroke.text ?? '', stroke.points[0]!.x, stroke.points[0]!.y);
   } else if (stroke.tool === 'rect') {
     const box = strokeRect(stroke);

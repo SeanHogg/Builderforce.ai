@@ -98,12 +98,14 @@ function RoomRail({ design, unavailable, change, applyPreset, title, rooms, prev
     // A layout replaces every piece, and a locked one may not be deleted.
     const presetsLocked = lockedRoomPieces(design).size > 0;
 
+    /** The ONE way a file replaces the whole room, whatever kind of file it is: the room before it is kept, and can be brought back. */
+    const replaceRoom = (next: CanvasRoomDesign, dropped: number) => { opened.take(next, dropped); selection.select(null); };
     const takeDesign = (parsed: unknown) => {
         const next = roomDesignFromUpload(parsed);
         if (!next) setError(labels.uploadDesignFailed);
         // Taking it would write back only the part of it this version understands.
         else if (isRoomDesignReadOnly(next)) setError(labels.newerVersion);
-        else change(next);
+        else replaceRoom(next, 0);
     };
     const uploadDesign = async (file: File) => {
         setError(null);
@@ -153,7 +155,7 @@ function RoomRail({ design, unavailable, change, applyPreset, title, rooms, prev
     if (page) return <aside ref={rail} className="aw-rd" aria-label={labels.rail} data-testid="room-designer">
         {page === 'import'
             ? <RoomImportPage designer={designer} palette={palette} labels={labels} ports={ports} onClose={close}
-                onOpened={(office, dropped) => { opened.take(office, dropped); selection.select(null); close(); }} />
+                onOpened={(office, dropped) => { replaceRoom(office, dropped); close(); }} />
             : <RoomExportPage design={design} title={name} picked={designer.selected?.id ?? null} surroundings={surroundings} palette={palette} labels={labels} ports={ports} onClose={close} />}
     </aside>;
 

@@ -12,22 +12,30 @@ export const STEP_ITEMS = 4_096;
 /** Characters of text read between two stops. */
 export const STEP_CHARACTERS = 65_536;
 /** How long the page may be held at a time: less than a frame. */
-const SLICE_MS = 10;
+export const SLICE_MS = 10;
 
 /** Do it all now. */
 export function finish<T>(steps: Steps<T>): T {
   for (let step = steps.next(); ; step = steps.next()) if (step.done) return step.value;
 }
 
-/** Do it a slice at a time, giving the page a turn between two. Once `signal` aborts, nothing more is done and its reason is thrown. */
+/**
+ * Do it a slice at a time, giving the page a turn between two. Once `signal` aborts, nothing more is done but the work's own `finally`,
+ * and the signal's reason is thrown.
+ */
 export async function finishInSlices<T>(steps: Steps<T>, signal?: AbortSignal): Promise<T> {
-  signal?.throwIfAborted();
-  const budget = createTimeBudget({ budgetMs: SLICE_MS });
-  for (let step = steps.next(); ; step = steps.next()) {
-    if (step.done) return step.value;
-    if (!budget.due()) continue;
-    await budget.pause();
+  try {
     signal?.throwIfAborted();
+    const budget = createTimeBudget({ budgetMs: SLICE_MS });
+    for (let step = steps.next(); ; step = steps.next()) {
+      if (step.done) return step.value;
+      if (!budget.due()) continue;
+      await budget.pause();
+      signal?.throwIfAborted();
+    }
+  } finally {
+    // Only matters to work that was left halfway: it frees what it holds.
+    steps.return(undefined as never);
   }
 }
 

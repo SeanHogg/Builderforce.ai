@@ -43,6 +43,8 @@ export interface IconBarItem {
   shown?: boolean | undefined;
   /** `actions` and `toggle`: on or off on its own (`aria-pressed`), so several can be on at once (bold and italic). */
   pressed?: boolean | undefined;
+  /** `actions`: it opens something while it is the row's `value`, so it also says when that is closed (`aria-expanded="false"`). */
+  expands?: boolean | undefined;
   /** What picking this item does, for a row whose items do different things. Runs before the row's `onPick`. */
   run?: (() => void) | undefined;
   /** `danger` stops something; `unset` is offered but not set up yet (dashed). */
@@ -93,13 +95,13 @@ function sharedGlyphs(items: readonly IconBarItem[]): ReadonlySet<string> {
 /** The ARIA state an item carries: by the row it is in (its mode, a row of links, a row of steps), and by whether it is open or pressed. */
 function stateProps(
   { mode, asLinks, steps }: { mode: IconBarMode; asLinks: boolean; steps: boolean },
-  { open, pressed }: { open: boolean; pressed: boolean | undefined },
+  { open, pressed, expands }: { open: boolean; pressed: boolean | undefined; expands: boolean | undefined },
 ): Record<string, string | boolean | undefined> {
   if (asLinks) return { 'aria-current': open ? 'page' : undefined };
   if (mode === 'tabs') return { role: 'tab', 'aria-selected': open };
   if (mode === 'toggle' && steps) return { 'aria-current': open ? 'step' : undefined };
   if (mode === 'toggle') return { 'aria-pressed': open || pressed === true };
-  return { 'aria-expanded': open ? true : undefined, 'aria-pressed': pressed };
+  return { 'aria-expanded': open || (expands ? false : undefined), 'aria-pressed': pressed };
 }
 
 export function IconBar({ label, items, value, onPick, mode = 'tabs', orientation = 'horizontal', manual = false, steps = false, linkAs: LinkTag = 'a', className, data }: IconBarProps) {
@@ -174,7 +176,7 @@ export function IconBar({ label, items, value, onPick, mode = 'tabs', orientatio
           title: item.title ?? item.label,
           tabIndex: !roving || item.id === tabStop ? 0 : -1,
           onFocus: () => setFocusedId(item.id),
-          ...stateProps({ mode, asLinks, steps }, { open, pressed: item.pressed }),
+          ...stateProps({ mode, asLinks, steps }, { open, pressed: item.pressed, expands: item.expands }),
         };
         const body = (
           <>

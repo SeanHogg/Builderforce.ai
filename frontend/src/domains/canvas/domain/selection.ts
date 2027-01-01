@@ -22,10 +22,17 @@ export type Selection = readonly string[];
  * drops objects and leaves the selection for a later effect to tidy has a window
  * — one render — in which the inspector is asked to draw an object that is gone,
  * and the crash lands in the renderer rather than at the site of the mistake.
+ *
+ * The SAME selection comes back when the board holds all of it, and the walk over the
+ * board stops at the last selected object: it is asked on every change of the board.
  */
-export function selectionWithinBoard(selection: Selection, nodes: readonly CanvasObject[]): string[] {
-  const present = new Set(nodes.map((node) => node.id));
-  return selection.filter((id) => present.has(id));
+export function selectionWithinBoard<S extends Selection>(selection: S, nodes: readonly CanvasObject[]): S | string[] {
+  const missing = new Set<string>(selection);
+  for (const node of nodes) {
+    if (!missing.size) break;
+    missing.delete(node.id);
+  }
+  return missing.size ? selection.filter((id) => !missing.has(id)) : selection;
 }
 
 /** Whether a selection already satisfies the invariant, for a test or an assert. */

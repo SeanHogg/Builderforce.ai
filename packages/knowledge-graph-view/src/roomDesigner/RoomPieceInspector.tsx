@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { Suspense, lazy, useRef, useState } from 'react';
 import { ROOM_FURNITURE_SPECS, ROOM_ROTATE_STEP, roomPieceChildren, type CanvasRoomDesign, type RoomFurniture } from '@builderforce/creation-canvas-contract';
 import { hexColor } from '@builderforce/design-system/tokens';
 import { FURNITURE_ROLE } from '@builderforce/stage3d/kit';
@@ -11,6 +11,8 @@ import { roomPieceNames } from './roomWords';
 import type { RoomView } from './roomView';
 import type { FurnitureDesigner } from './useFurnitureDesigner';
 import type { RoomDesignerLabels, RoomDesignerPorts } from './roomDesignerTypes';
+
+const ModelProblem = lazy(() => import('./PieceModelProblem'));
 
 interface PieceProps {
     item: RoomFurniture;
@@ -88,7 +90,7 @@ export function RoomPieceInspector({ designer, design, view, palette, labels, po
     view?: RoomView | undefined;
     palette: RoomPalette;
     labels: RoomDesignerLabels;
-    ports: Pick<RoomDesignerPorts, 'upload' | 'bindings'>;
+    ports: Pick<RoomDesignerPorts, 'upload' | 'bindings' | 'readModel'>;
 }) {
     const inside = useRef<HTMLSelectElement>(null);
     const item = designer.selected;
@@ -98,6 +100,7 @@ export function RoomPieceInspector({ designer, design, view, palette, labels, po
     return <>
         <strong>{names.get(item.id)}</strong>
         {designer.locked && <p className="aw-rd-warn" role="status">{labels.pieceLocked}</p>}
+        {item.model && ports.readModel && <Suspense fallback={null}><ModelProblem model={item.model} readModel={ports.readModel} labels={labels} /></Suspense>}
         <PieceActions {...piece} design={design} view={view} onPutInside={() => inside.current?.focus()} />
         {/* Keyed by the piece: a number half typed, or a refusal, is not the next piece's. */}
         <PiecePlacementFields key={item.id} {...piece} design={design} names={names} insideRef={inside} />

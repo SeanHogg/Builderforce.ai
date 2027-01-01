@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IconBar, nextIconBarIndex, type IconBarItem } from './IconBar';
+import { IconBarDanger } from './IconBarDanger';
 
 afterEach(cleanup);
 
@@ -134,6 +135,27 @@ describe('<IconBar> toggle and actions', () => {
     expect(publish.getAttribute('data-selected')).toBe('true');
     expect(publish.getAttribute('aria-expanded')).toBeNull();
     expect(screen.getByRole('button', { name: 'Quiet' }).getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('regression: an action that opens something says it is closed too, and no other action speaks of opening', () => {
+    const items: IconBarItem[] = [{ id: 'e', label: 'Export', icon: 'download', expands: true }, { id: 'p', label: 'Print', icon: 'printer' }];
+    const expanded = () => screen.getAllByRole('button').map((button) => button.getAttribute('aria-expanded'));
+    const { rerender } = render(<IconBar mode="actions" label="Tools" items={items} value={null} />);
+    expect(expanded()).toEqual(['false', null]);
+    rerender(<IconBar mode="actions" label="Tools" items={items} value="e" />);
+    expect(expanded()).toEqual(['true', null]);
+  });
+
+  it('regression: a dangerous action waits folded away at the end of its row, drawn as dangerous', () => {
+    const run = vi.fn();
+    const { container } = render(<IconBarDanger label="Danger zone" items={[{ id: 'x', label: 'Delete', icon: 'trash', run }]} />);
+    const fold = container.querySelector('details')!;
+    expect(fold.open).toBe(false);
+    expect(fold.querySelector('summary')!.textContent).toBe('Danger zone');
+    const remove = fold.querySelector<HTMLButtonElement>('[data-iconbar-item="x"]')!;
+    expect(remove.dataset.tone).toBe('danger');
+    fireEvent.click(remove);
+    expect(run).toHaveBeenCalledTimes(1);
   });
 
   it('regression: an item carries its host hooks, its own name and a live drawing', () => {

@@ -16,9 +16,12 @@ function pngSize(bytes: Uint8Array, view: DataView): ImageSize | null {
 /** The start-of-frame markers, which carry the size; C4, C8 and CC in the same range are tables. */
 const isFrame = (marker: number): boolean => marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker);
 
+/** Segments looked at before the one with the size: far more than a camera or an editor writes. */
+const JPEG_SEGMENTS = 4_096;
+
 function jpegSize(bytes: Uint8Array, view: DataView): ImageSize | null {
   if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
-  for (let at = 2; at + 9 <= bytes.length;) {
+  for (let at = 2, seen = 0; at + 9 <= bytes.length && seen < JPEG_SEGMENTS; seen += 1) {
     if (bytes[at] !== 0xff) return null;
     const marker = bytes[at + 1]!;
     if (marker === 0xff) { at += 1; continue; }

@@ -11,10 +11,11 @@ import {
 import { furnitureDims, furnitureFace, furniturePaints, furnitureParts, type FurniturePaint, type FurniturePart } from '../../room/furnitureShapes';
 import type { RoomPalette } from '../../room/roomSeating';
 import { WORLD_SURFACE } from '../../kit/surface';
+import type { Steps } from '../mesh/steps';
 import type { TwinDocument, TwinPiece } from './twinDocument';
 import { TWIN_EXTRAS, TWIN_FORMAT, TWIN_VERSION, type TwinNodeExtras, type TwinSceneExtras } from './twinFile';
 import type { MaterialSources } from './twinMaterialWriter';
-import { twinModelObject } from './twinModelObject';
+import { twinModelBuilder } from './twinModelObject';
 
 const marked = <T extends Object3D>(object: T, extras: TwinNodeExtras | TwinSceneExtras): T => {
   object.userData = { [TWIN_EXTRAS]: extras };
@@ -75,22 +76,22 @@ function furnitureBuilder(palette: RoomPalette) {
   };
 }
 
-/** Builds each embedded model once; every further use shares its geometry and materials. */
+/** Builds the embedded models: all uses of one share its geometry and materials. */
 function modelBuilder(twin: TwinDocument, sources: MaterialSources) {
   const models = new Map(twin.models.map((model) => [model.id, model]));
-  const object = once<Group>();
-  return (piece: TwinPiece): Group | null => {
+  const builder = once<ReturnType<typeof twinModelBuilder>>();
+  return function* (piece: TwinPiece): Steps<Group | null> {
     const model = piece.mesh === undefined ? undefined : models.get(piece.mesh);
     if (!model) return null;
-    const body = object(model.id, () => twinModelObject(model, (made, material) => { sources.set(made, { material, images: model.images }); })).clone();
+    const body = yield* builder(model.id, () => twinModelBuilder(model, (made, material) => { sources.set(made, { material, images: model.images }); }))();
     body.name = model.name;
     body.scale.fromArray(piece.scale);
     return marked(body, { model: model.id });
   };
 }
 
-/** The tree, and what its embedded materials stand for. The twin's nesting must be sound (`withSoundRoomStructure`). */
-export function twinScene(twin: TwinDocument, palette: RoomPalette): { scene: Scene; sources: MaterialSources } {
+/** The tree, and what its embedded materials stand for, built in steps. The twin's nesting must be sound (`withSoundRoomStructure`). */
+export function* twinSceneSteps(twin: TwinDocument, palette: RoomPalette): Steps<{ scene: Scene; sources: MaterialSources }> {
   const sources: MaterialSources = new Map();
   const furniture = furnitureBuilder(palette);
   const modelOf = modelBuilder(twin, sources);
@@ -108,15 +109,17 @@ export function twinScene(twin: TwinDocument, palette: RoomPalette): { scene: Sc
     scene.add(group);
     return [level.id, group] as const;
   }));
-  const groups = new Map(pieces.map((piece, order) => {
+  const groups = new Map<string, Group>();
+  for (const [order, piece] of pieces.entries()) {
     const group = marked(new Group(), { piece, order });
     group.name = piece.name ?? piece.id;
     group.position.fromArray(piece.position);
     group.rotation.y = piece.yaw;
-    const model = modelOf(piece);
+    const model = yield* modelOf(piece);
     group.add(...(model ? [model] : furniture.shape(piece)));
-    return [piece.id, group] as const;
-  }));
+    groups.set(piece.id, group);
+    yield;
+  }
   for (const piece of pieces) {
     const inside = piece.parentId === undefined ? levels.get(piece.levelId ?? '') : groups.get(piece.parentId);
     (inside ?? scene).add(groups.get(piece.id)!);

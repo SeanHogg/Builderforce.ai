@@ -22,9 +22,12 @@ export interface UploadedModelWords {
   failed: string;
 }
 
-/** The model for a file: undefined while it loads, null when it cannot be drawn. */
-function useModel(readFile: ReadModelFile, { url, format }: RoomFurnitureModelArgs['model']): ImportedModel | null | undefined {
-  const [loaded, setLoaded] = useState<{ of: string; model: ImportedModel | null } | null>(null);
+/** A model that was read, or why it cannot be drawn (the engine's refusal, or whatever else went wrong). */
+type ReadModel = { model: ImportedModel } | { model: null; error: unknown };
+
+/** The model for a file, shared with every piece that shows it; null while it loads. */
+export function useUploadedModel(readFile: ReadModelFile, { url, format }: RoomFurnitureModelArgs['model']): ReadModel | null {
+  const [loaded, setLoaded] = useState<({ of: string } & ReadModel) | null>(null);
   const of = `${format}|${url}`;
   useEffect(() => {
     let live = true;
@@ -33,9 +36,9 @@ function useModel(readFile: ReadModelFile, { url, format }: RoomFurnitureModelAr
       (model) => { if (live) setLoaded({ of, model }); },
       (error: unknown) => {
         if (!live) return;
-        // The room says that it failed; the reason is for whoever looks into it.
+        // The room says that it failed, and the Room designer why, for the picked piece; here it is for whoever looks into it.
         console.error('[stage3d] the uploaded model could not be drawn', url, error);
-        setLoaded({ of, model: null });
+        setLoaded({ of, model: null, error });
       },
     );
     return () => {
@@ -44,7 +47,7 @@ function useModel(readFile: ReadModelFile, { url, format }: RoomFurnitureModelAr
     };
   }, [readFile, url, format, of]);
   // A model only counts while it is the one being asked for, so a stale one is never drawn.
-  return loaded?.of === of ? loaded.model : undefined;
+  return loaded?.of === of ? loaded : null;
 }
 
 const notPicked = (): void => undefined;
@@ -87,13 +90,13 @@ function ModelInstance({ model, paint, scale }: { model: ImportedModel; paint: F
 }
 
 export function UploadedModel({ readFile, words, model, paint, fallback, scale, height }: RoomFurnitureModelArgs & { readFile: ReadModelFile; words: UploadedModelWords }) {
-  const loaded = useModel(readFile, model);
-  if (loaded) return <ModelInstance model={loaded} paint={paint} scale={scale} />;
+  const loaded = useUploadedModel(readFile, model);
+  if (loaded?.model) return <ModelInstance model={loaded.model} paint={paint} scale={scale} />;
   return (
     <>
       {fallback}
-      <RoomItemCaption position={[0, height + 0.25, 0]} title={loaded === null ? words.failed : words.loading}
-        testId={loaded === null ? 'uploaded-model-failed' : 'uploaded-model-loading'} />
+      <RoomItemCaption position={[0, height + 0.25, 0]} title={loaded ? words.failed : words.loading}
+        testId={loaded ? 'uploaded-model-failed' : 'uploaded-model-loading'} />
     </>
   );
 }

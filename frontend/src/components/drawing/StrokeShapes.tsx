@@ -1,4 +1,4 @@
-import { HIGHLIGHTER_OPACITY, HIGHLIGHTER_WIDTH_FACTOR, strokePathD, strokeRect, type CanvasStroke } from '@/lib/canvasDrawing';
+import { HIGHLIGHTER_OPACITY, HIGHLIGHTER_WIDTH_FACTOR, strokePathD, strokeRect, strokeTextSize, type CanvasStroke } from '@/lib/canvasDrawing';
 
 /**
  * Every stroke as SVG, in the tool that made it. The ONE stroke renderer: the
@@ -18,7 +18,7 @@ export function StrokeShapes({ strokes, minTextSize = 12 }: { strokes: readonly 
         fill: 'none',
         ...(stroke.tool === 'highlighter' ? { opacity: HIGHLIGHTER_OPACITY } : {}),
       };
-      if (stroke.tool === 'text') return <text key={key} x={stroke.points[0]!.x} y={stroke.points[0]!.y} fill={stroke.stroke} fontSize={Math.max(minTextSize, stroke.strokeWidth * 5)}>{stroke.text || ''}</text>;
+      if (stroke.tool === 'text') return <text key={key} x={stroke.points[0]!.x} y={stroke.points[0]!.y} fill={stroke.stroke} fontSize={strokeTextSize(stroke, minTextSize)}>{stroke.text || ''}</text>;
       if (stroke.tool === 'rect') { const box = strokeRect(stroke); return <rect key={key} x={box.x} y={box.y} width={box.width} height={box.height} {...common} />; }
       if (stroke.tool === 'ellipse') { const box = strokeRect(stroke); return <ellipse key={key} cx={box.x + box.width / 2} cy={box.y + box.height / 2} rx={box.width / 2} ry={box.height / 2} {...common} />; }
       return <path key={key} d={strokePathD(stroke)} {...common} />;

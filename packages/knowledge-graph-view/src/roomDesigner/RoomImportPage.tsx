@@ -62,6 +62,8 @@ function ImportChoices({ file, model, office, designer, palette, labels, ports, 
         setBusy(false);
     };
     const place = () => attempt(async (signal) => {
+        // A file of ours may be larger than any one piece: said before it is stored, not by a box in the room afterwards.
+        (await import('@builderforce/stage3d/models')).withinOnePiece(model.report);
         const url = await ports.upload(file);
         if (!url || signal.aborted) return false;
         const { format, size } = model.report;

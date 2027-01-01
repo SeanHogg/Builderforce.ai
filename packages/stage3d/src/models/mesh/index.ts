@@ -30,11 +30,11 @@ export function sniffMeshFormat(data: ArrayBuffer): MeshFormat | null {
   return data.byteLength >= 84 ? 'stl' : null;
 }
 
-/** The formats that are only triangles, each read in steps into what the caller keeps them in. */
-export const TRIANGLE_READERS: Readonly<Record<Exclude<MeshFormat, 'glb' | 'gltf'>, (data: ArrayBuffer, sink: TriangleSink) => Steps<void>>> = {
-  obj: (data, sink) => readObj(decodeText(data), sink),
-  step: (data, sink) => readStep(decodeText(data), sink),
-  stl: (data, sink) => (isBinaryStl(data) ? readBinaryStl(data, sink) : readAsciiStl(decodeText(data), sink)),
+/** The formats that are only triangles, each read in steps into what the caller keeps them in. `text`: the file, if it is decoded already. */
+export const TRIANGLE_READERS: Readonly<Record<Exclude<MeshFormat, 'glb' | 'gltf'>, (data: ArrayBuffer, sink: TriangleSink, text?: string) => Steps<void>>> = {
+  obj: (data, sink, text = decodeText(data)) => readObj(text, sink),
+  step: (data, sink, text = decodeText(data)) => readStep(text, sink),
+  stl: (data, sink, text) => (text === undefined && isBinaryStl(data) ? readBinaryStl(data, sink) : readAsciiStl(text ?? decodeText(data), sink)),
 };
 
 /** One reader per format. */

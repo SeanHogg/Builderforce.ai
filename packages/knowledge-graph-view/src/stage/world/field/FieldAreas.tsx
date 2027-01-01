@@ -10,8 +10,11 @@ import { Part, useInstances } from '../landmarks/parts';
 import { placeHandle } from '../placeHandle';
 import { useWorldMaterial } from '../worldMaterial';
 import { UNIT_BOX, useShapeGeometry } from '../worldShapes';
+import { FAINT, faintly } from './faint';
 import type { FieldObject } from './fieldObjects';
+import { FieldWords } from './FieldWords';
 import { fenceBoxes } from './fence';
+import { isWords } from './inkWords';
 import { toneOf } from './ribbons';
 import { useRibbonMesh } from './useRibbonMesh';
 
@@ -20,10 +23,11 @@ const FLOOR_HEIGHT = 0.03;
 const INK_Y = 0.1;
 const INK_ORDER = 3;
 const FLOOR_SURFACE = { transparent: true, opacity: 0.55, depthWrite: false } as const;
+const FAINT_FENCE = { transparent: true, opacity: FAINT } as const;
 
 export function FieldFrame({ object: { row, at }, colors, world }: { object: FieldObject; colors: ThemeColors; world: WorldColors | null }) {
     const boxes = useMemo(() => fenceBoxes(at.width, at.depth), [at.width, at.depth]);
-    const fence = useInstances(useShapeGeometry(UNIT_BOX), useWorldMaterial(world?.placeTrim ?? colors.muted), boxes.length);
+    const fence = useInstances(useShapeGeometry(UNIT_BOX), useWorldMaterial(world?.placeTrim ?? colors.muted, at.hidden ? FAINT_FENCE : undefined), boxes.length);
     useLayoutEffect(() => {
         boxes.forEach(({ at: [x, y, z], size: [w, h, d] }, i) => writeInstance(fence, i, x, y, z, 0, w, h, d));
         finishInstances(fence, boxes.length);
@@ -32,7 +36,7 @@ export function FieldFrame({ object: { row, at }, colors, world }: { object: Fie
     }, [fence, boxes]);
     return <group userData={placeHandle(row)}>
         <group position={[at.x, 0, at.z]}>
-            <Part shape={['box', at.width, FLOOR_HEIGHT, at.depth]} color={colors.accentSoft} at={[0, FLOOR_HEIGHT / 2, 0]} surface={FLOOR_SURFACE} shadow="receive" />
+            <Part shape={['box', at.width, FLOOR_HEIGHT, at.depth]} color={colors.accentSoft} at={[0, FLOOR_HEIGHT / 2, 0]} surface={{ ...FLOOR_SURFACE, opacity: faintly(at, FLOOR_SURFACE.opacity) }} shadow="receive" />
             <primitive object={fence} />
         </group>
     </group>;
@@ -40,9 +44,12 @@ export function FieldFrame({ object: { row, at }, colors, world }: { object: Fie
 
 export function FieldInk({ object: { row, at } }: { object: FieldObject }) {
     const mesh = useRibbonMesh((ribbons) => {
-        for (const mark of at.ink ?? []) ribbons.strip(mark.points, mark.width / 2, INK_Y, toneOf(mark.colour, mark.opacity));
-    }, [at.ink], INK_ORDER);
-    return <group userData={placeHandle(row)}><group position={[at.x, 0, at.z]}><primitive object={mesh} /></group></group>;
+        for (const mark of at.ink ?? []) if (!mark.text) ribbons.strip(mark.points, mark.width / 2, INK_Y, toneOf(mark.colour, faintly(at, mark.opacity)));
+    }, [at.ink, at.hidden], INK_ORDER);
+    return <group userData={placeHandle(row)}><group position={[at.x, 0, at.z]}>
+        <primitive object={mesh} />
+        {at.ink?.map((mark, index) => isWords(mark) && <FieldWords key={index} mark={mark} y={INK_Y} order={INK_ORDER} opacity={faintly(at, mark.opacity)} />)}
+    </group></group>;
 }
 
 /** The ground reaches this far from the middle of the world; objects further out stand on a sheet of their own. */

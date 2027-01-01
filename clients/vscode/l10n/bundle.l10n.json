@@ -2200,6 +2200,8 @@
   "This file is {actual} MB. A model may be at most {limit} MB.": "This file is {actual} MB. A model may be at most {limit} MB.",
   "This model has {actual} triangles. A model may have at most {limit}. Simplify it in your 3D tool and export it again.": "This model has {actual} triangles. A model may have at most {limit}. Simplify it in your 3D tool and export it again.",
   "This model has {actual} parts. A model may have at most {limit}. Join some of them in your 3D tool and export it again.": "This model has {actual} parts. A model may have at most {limit}. Join some of them in your 3D tool and export it again.",
+  "This file would have {actual} parts. A file may have at most {limit}. Its largest models are: {subject}. Take one out, or join its parts in your 3D tool, and export again.": "This file would have {actual} parts. A file may have at most {limit}. Its largest models are: {subject}. Take one out, or join its parts in your 3D tool, and export again.",
+  "This model has {actual} pictures. A model may have at most {limit}. Combine some of them in your 3D tool and export it again.": "This model has {actual} pictures. A model may have at most {limit}. Combine some of them in your 3D tool and export it again.",
   "A picture in this model is {actual} pixels wide or high. The most is {limit}.": "A picture in this model is {actual} pixels wide or high. The most is {limit}.",
   "This file points to other files. Export it as one file (GLB) and try again.": "This file points to other files. Export it as one file (GLB) and try again.",
   "This file uses {subject}, which cannot be read here. Export it without compression and try again.": "This file uses {subject}, which cannot be read here. Export it without compression and try again.",

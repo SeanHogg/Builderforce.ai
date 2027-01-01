@@ -352,6 +352,8 @@ export interface AgentWorldCopy extends InteriorCopy {
     actLock: string;
     actUnlock: string;
     actHide: string;
+    /** The same chip on an object that is hidden. */
+    actShow: string;
     actDuplicate: string;
     actCopy: string;
     actDelete: string;

@@ -50,10 +50,10 @@ export function WorldObjectBar() {
   };
   return <div ref={row} className={styles.bar} data-testid="world-object-bar" data-tour="creation-object-palette">
     <IconBar
-      label={t('label')} mode="toggle" value={objectPickerOpen ? 'add' : canvasGesture === 'select' ? 'select' : null} onPick={(id) => tools[id]?.()}
+      label={t('label')} mode="toggle" value={null} onPick={(id) => tools[id]?.()}
       items={[
-        ...(cardsEditable ? [{ id: 'add', label: t('add'), icon: 'add-object', data: { 'data-testid': 'canvas-quick-add' } }] : []),
-        { id: 'select', label: t('select'), icon: 'marquee-select' },
+        ...(cardsEditable ? [{ id: 'add', label: t('add'), icon: 'add-object', pressed: objectPickerOpen, data: { 'data-testid': 'canvas-quick-add' } }] : []),
+        { id: 'select', label: t('select'), icon: 'marquee-select', pressed: canvasGesture === 'select' },
         ...(cardsEditable ? [{ id: 'draw', label: t('draw'), icon: 'draw' }] : []),
       ]}
     />

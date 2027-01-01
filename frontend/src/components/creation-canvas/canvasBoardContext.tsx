@@ -33,6 +33,7 @@ import type { CanvasScopeMode } from './chrome/CanvasScopeChip';
 import { useInviteDraft } from './chrome/CanvasInviteSheet';
 import { useCanvasTemplateBrowser } from './chrome/CanvasTemplateMenu';
 import { useCanvasChromeMenus } from './chrome/useCanvasChromeMenus';
+import { useBoardSelection } from './hooks/useBoardSelection';
 import { useBrainRunStartedAt } from './hooks/useBrainRunStartedAt';
 import { useCanvasChromeBands } from './hooks/useCanvasChromeBands';
 import { useCanvasFocusState } from './hooks/useCanvasFocusState';
@@ -129,7 +130,7 @@ function useBoardState({ sessionId, persistence, initialShareOpen, initialPresen
   const [connectionKind, setConnectionKind] = useState<CreationConnectionKind>('reference');
   /**
    * How the next connector LOOKS — a separate axis from what it MEANS (`connectionKind` is semantics the board computes over).
-   * Changing it restyles whatever edges are SELECTED as well as arming the next draw. See `lib/canvasConnectionStyle.ts`.
+   * Changing it restyles the connections BETWEEN the selected objects as well as arming the next draw. See `lib/canvasConnectionStyle.ts`.
    */
   const [connectionStyle, setConnectionStyleState] = useState<ConnectionStyle>(DEFAULT_CONNECTION_STYLE);
   const [title, setTitle] = useState('Untitled session');
@@ -199,15 +200,13 @@ function useBoardState({ sessionId, persistence, initialShareOpen, initialPresen
 const NO_MODEL_COMPARISON: readonly string[] = [];
 
 /**
- * The board itself: the objects and connections and their writers, what is selected (`selectedNode` is derived, never stored beside
- * the id), the pill, and the World's camera with the element it is measured through and the placement helpers built on both.
+ * The board itself: the objects and connections and their writers, what is selected of them (`useBoardSelection`), the pill, and the World's camera with the element it is measured through and the placement helpers built on both.
  */
 function useBoardGraph(sessionId: string, persistence: 'local' | 'server') {
   const { canvasText } = useCanvasTranslators();
   const [nodes, setNodes, onNodesChange, setNodesOnScreen] = useSessionNodesState<CreationFlowNode>(sessionId, persistence, persistence === 'local' ? initialNodes(canvasText) : []);
   const [edges, setEdges, onEdgesChange, setEdgesOnScreen] = useSessionEdgesState<Edge>(sessionId, persistence, persistence === 'local' ? initialEdges(canvasText) : []);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const selection = useBoardSelection(nodes);
   const { notice, setNotice, noteSaveState } = useCanvasNotice();
   /** The World's camera over the ground, in board terms, while the World is on show (`useWorldCamera`). */
   const worldCameraRef = useRef<BoardCamera | null>(null);
@@ -229,10 +228,9 @@ function useBoardGraph(sessionId: string, persistence: 'local' | 'server') {
   const placeAppendedRef = useLatestRef<(current: readonly CreationFlowNode[], additions: readonly CreationFlowNode[]) => CreationFlowNode[]>(
     (current, additions) => placeAppendedCanvasNodes(current, additions, layoutViewport()),
   );
-  const selectedNode = useMemo(() => nodes.find((node) => node.id === selectedId) ?? null, [nodes, selectedId]);
   return {
     graph: { nodes, setNodes, onNodesChange, setNodesOnScreen, edges, setEdges, onEdgesChange, setEdgesOnScreen },
-    selection: { selectedId, setSelectedId, selectedIds, setSelectedIds, selectedNode },
+    selection,
     noticeText: { notice }, noticeWriters: { setNotice, noteSaveState }, flow: { worldCameraRef, flowWrapRef, layoutViewportRef, placeAppendedRef },
   };
 }

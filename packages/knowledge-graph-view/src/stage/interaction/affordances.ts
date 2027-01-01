@@ -119,7 +119,7 @@ export interface ActionPorts {
      */
     pause?: AgentPausePort;
     /** What the host lets a person do to an object they placed (lock, hide, duplicate, copy, delete). Absent ⇒ no such chip. */
-    object?: { actions(id: string): Partial<Record<ObjectAction, () => void>>; locked(id: string): boolean };
+    object?: { actions(id: string): Partial<Record<ObjectAction, () => void>>; locked(id: string): boolean; /** Hidden, and on show only among the hidden ones. */ hidden?(id: string): boolean };
 }
 
 type CopyKey = keyof AgentWorldCopy;
@@ -166,7 +166,7 @@ export const ACTIONS: Readonly<Record<ActionId, ActionRow>> = {
     turnRight: { label: 'actTurnRight', icon: 'rotate', route: none },
     remove: { label: 'actRemove', icon: 'trash', route: none },
     lock: { label: 'actLock', onLabel: 'actUnlock', icon: 'lock', on: (t, p) => !!p.object?.locked(t.ref), route: onObject('lock') },
-    hide: { label: 'actHide', icon: 'eye', route: onObject('hide') },
+    hide: { label: 'actHide', onLabel: 'actShow', icon: 'eye', on: (t, p) => !!p.object?.hidden?.(t.ref), route: onObject('hide') },
     duplicate: { label: 'actDuplicate', icon: 'density-expanded', route: onObject('duplicate') },
     copy: { label: 'actCopy', icon: 'copy', route: onObject('copy') },
     delete: { label: 'actDelete', icon: 'trash', route: onObject('delete') },

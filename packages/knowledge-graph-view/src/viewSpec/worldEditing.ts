@@ -1,7 +1,7 @@
 /**
  * The World's editing port: how a host lets a person arrange its objects on the ground (select, move, resize, connect, draw,
  * add, lock, hide, duplicate, delete). The World draws and points; the HOST owns every rule and every write, so its undo,
- * offline store and collaboration keep working. Absent (the VS Code host) ⇒ the World only shows and opens its places.
+ * offline store and collaboration keep working. Absent ⇒ the World only shows and opens its places.
  *
  * Ground points and sizes are DESIGN units (`GroundRect` is centre and size); `boardGround.ts` is the one mapping a board host
  * turns its stored pixels through. Objects are named by their place id (`AgentWorldRow.id`).
@@ -18,12 +18,16 @@ export interface GroundStroke {
     /** Design units. */
     width: number;
     opacity: number;
+    /** A text mark: these words, their first letter's foot at the first point. `height` is the letters' size, design units. Absent ⇒ a line. */
+    text?: { words: string; height: number };
 }
 
 /** Where a place row stands because a person put it there, and how it may be changed. Absent ⇒ the layer's own slot. */
 export interface WorldObjectPlacement extends GroundRect {
     /** It can be selected, copied and unlocked, but not moved, resized or deleted. */
     locked?: boolean;
+    /** It is hidden, and on show only because hidden objects are being shown: drawn faint, and its Hide chip says Show. */
+    hidden?: boolean;
     /** It can be resized, down to this size. */
     resizable?: { width: number; depth: number; /** From every edge and corner. Absent ⇒ from the near right corner only. */ allSides?: boolean };
     /** It is put away as a chip: its resize grip first opens it (`WorldEditing.expand`), and then it can be resized. */

@@ -47,6 +47,23 @@ describe('a board object on the World\'s ground', () => {
     expect(object.ink![0]!.points[1]!.z).toBeCloseTo(100 * GROUND_PER_PX);
   });
 
+  it('regression: the words written in a mixed drawing are among its marks, and a drawing of words only is still a card', () => {
+    const words = { id: 't', tool: 'text', text: 'Ship it', points: [{ x: 150, y: 100 }], stroke: '#00ff00', strokeWidth: 4 };
+    const line = { id: 's', tool: 'pen', points: [{ x: 0, y: 0 }, { x: 300, y: 200 }], stroke: '#ff0000', strokeWidth: 10 };
+    const { object, landmark } = groundObjectOf(node({ kind: 'drawing', strokes: [line, words] }), same)!;
+    expect(landmark).toBe('ink');
+    expect(object.ink).toHaveLength(2);
+    expect(object.ink![1]).toMatchObject({ colour: '#00ff00', points: [{ x: 0, z: 0 }], text: { words: 'Ship it', height: 20 * GROUND_PER_PX } });
+    const only = groundObjectOf(node({ kind: 'drawing', strokes: [words] }), same)!;
+    expect(only.landmark).toBeUndefined();
+    expect(only.object.ink).toBeUndefined();
+  });
+
+  it('regression: a hidden object on show among the hidden ones says so', () => {
+    expect(groundObjectOf(node({ kind: 'note', placementHidden: true }), same)!.object.hidden).toBe(true);
+    expect(groundObjectOf(node({ kind: 'note' }), same)!.object.hidden).toBeUndefined();
+  });
+
   it('regression: a drawing is resized with its marks, below the smallest card, and a locked one is not', () => {
     const marks = { kind: 'drawing', drawingWidth: 300, drawingHeight: 156, strokes: [{ id: 's', tool: 'pen', points: [{ x: 8, y: 8 }, { x: 292, y: 148 }], stroke: '#ff0000', strokeWidth: 10 }] };
     const drawn = { ...node(marks), width: undefined, height: undefined, style: { width: 300, height: 200 } } as CreationFlowNode;

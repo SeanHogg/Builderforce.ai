@@ -329,6 +329,7 @@ export const AGENT_WORLD_COPY_EN: AgentWorldCopy = {
     actLock: 'Lock',
     actUnlock: 'Unlock',
     actHide: 'Hide',
+    actShow: 'Show',
     actDuplicate: 'Duplicate',
     actCopy: 'Copy',
     actDelete: 'Delete',

@@ -6,7 +6,7 @@
  */
 
 import { useEffect, useRef, type KeyboardEvent } from 'react';
-import { Icon, IconBar, type IconBarItem } from '@builderforce/design-system/react';
+import { Icon, IconBar, IconBarDanger, type IconBarItem } from '@builderforce/design-system/react';
 import type { AgentWorldCopy } from '../../viewSpec/agentWorldTypes';
 import type { StageBus } from '../anchor/stageBus';
 import { ACTIONS, AFFORD, actionIcon, actionLabel, actionOn, barActions, routeOf, type ActionPorts, type Target } from './affordances';
@@ -68,11 +68,7 @@ export function ActionBar({ bus, copy, ports, target, live, focusFirst, onClose 
         data-testid="aw-actbar" data-key={target.key} onKeyDown={onKey}>
         <span className="aw-actbar__name"><Icon name={AFFORD[target.kind].icon} size={13} /><span>{target.name}</span></span>
         {items.length ? <IconBar mode="actions" label={copy.actionBar} value={null} items={items} /> : null}
-        {remove ? <details key={`danger:${target.key}`} className="aw-actbar__danger">
-            <summary className="aw-btn aw-actbar__chip"><Icon name="warning" size={13} /><span>{copy.dangerZone}</span></summary>
-            <button type="button" className="aw-btn aw-actbar__chip aw-actbar__delete" data-act="delete" onClick={remove}>
-                <Icon name={ACTIONS.delete.icon} size={13} /><span>{copy.actDelete}</span>
-            </button>
-        </details> : null}
+        {remove ? <IconBarDanger key={`danger:${target.key}`} label={copy.dangerZone}
+            items={[{ id: 'delete', label: copy.actDelete, icon: ACTIONS.delete.icon, data: { 'data-act': 'delete' }, run: remove }]} /> : null}
     </div>;
 }

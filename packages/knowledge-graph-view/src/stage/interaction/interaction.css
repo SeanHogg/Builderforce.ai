@@ -21,6 +21,8 @@
 .aw-handle[data-m='dot'] > i { width: 10px; min-width: 10px; height: 10px; padding: 0; background: var(--stage-focus); box-shadow: none; }
 .aw-handle:hover > i, .aw-handle:focus-visible > i, .aw-handle[aria-pressed='true'] > i { background: var(--stage-focus); color: var(--stage-bg); }
 .aw-handle:focus-visible { outline: none; }
+/* The next press is the ground's (`groundUse`): a badge lets the pointer through to it, and stays there for the keyboard. */
+.aw-handles[data-ground-use] .aw-handle { pointer-events: none; }
 
 .aw-grip { transform: translate(-50%, -50%); cursor: grab; touch-action: none; }
 .aw-grip:active { cursor: grabbing; }
@@ -39,13 +41,6 @@
 /* A long name gives way before the icons do. */
 .aw-actbar > .aw-actbar__name { flex: 0 100 auto; min-width: 60px; max-width: 100%; box-sizing: border-box; }
 .aw-actbar > .aw-actbar__name > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.aw-actbar__chip { display: inline-flex; align-items: center; gap: 5px; }
-.aw-actbar__danger { position: relative; display: inline-flex; flex: none; }
-.aw-actbar__danger > summary { list-style: none; cursor: pointer; }
-.aw-actbar__danger > summary::-webkit-details-marker { display: none; }
-.aw-actbar__danger[open] { gap: 4px; flex-wrap: wrap; }
-.aw-actbar__delete { border-color: var(--bf-danger); color: var(--bf-danger); }
-.aw-actbar__danger :is(button, summary):focus-visible { outline: 2px solid var(--stage-focus); outline-offset: 2px; }
 
 .aw-tip {
   position: absolute; pointer-events: none; max-width: 300px; padding: 7px 10px; font-size: 12px; color: var(--bf-text);
@@ -57,5 +52,4 @@
 
 @media (pointer: coarse) {
   .aw-handle { min-width: 44px; min-height: 44px; }
-  .aw-actbar__chip { min-width: 44px; min-height: 44px; }
 }

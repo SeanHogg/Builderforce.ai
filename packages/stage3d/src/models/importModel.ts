@@ -9,11 +9,11 @@ import type { MeshFormat } from '@builderforce/creation-canvas-contract';
 import { loadPackedGlb, packedGlb } from './gltfScene';
 import { finish, finishInSlices, type Steps } from './mesh/steps';
 import { atRest, disposeModel, modelRest, type ModelRest } from './modelObject';
-import type { ModelWarning } from './modelLimits';
+import { withinModelLimit, type ModelWarning } from './modelLimits';
 import { openModelSteps, type ModelFile, type ModelUnit, type OpenedModel } from './openModel';
 import type { TwinDocument } from './twin/twinDocument';
 import type { TwinModel } from './twin/twinModel';
-import { twinModelObject } from './twin/twinModelObject';
+import { twinModelBuilder, twinModelObject } from './twin/twinModelObject';
 import { readModelParts } from './twin/twinModelRead';
 import { readTwinSteps } from './twin/twinRead';
 
@@ -25,6 +25,8 @@ export interface ModelReport {
   unit: ModelUnit;
   triangles: number;
   nodes: number;
+  /** Its parts when it stands as one piece (`MODEL_LIMITS.nodes`), which an office of ours may exceed. */
+  partsAsOne: number;
   textures: number;
   warnings: ModelWarning[];
 }
@@ -43,12 +45,20 @@ export interface ImportedModel {
 }
 
 const reportOf = ({ format, unit, facts }: OpenedModel, bytes: number, { size }: ModelRest, more: Iterable<ModelWarning> = []): ModelReport => ({
-  format, bytes, size, unit, triangles: facts.triangles, nodes: facts.nodes, textures: facts.textures, warnings: [...new Set([...facts.warnings, ...more])],
+  format, bytes, size, unit, triangles: facts.triangles, nodes: facts.nodes, partsAsOne: facts.partsAsOne, textures: facts.textures,
+  warnings: [...new Set([...facts.warnings, ...more])],
 });
 
-/** Import a model file, letting the page draw and answer meanwhile. Once `signal` aborts, the work ends and its reason is thrown. */
-export async function importModel(file: ModelFile, { signal }: { signal?: AbortSignal } = {}): Promise<ImportedModel> {
+/** Refuse a file that may be opened as an office but has more parts than one piece of a room may. */
+export const withinOnePiece = ({ partsAsOne }: Pick<ModelReport, 'partsAsOne'>): void => withinModelLimit('nodes', partsAsOne);
+
+/**
+ * Import a model file, letting the page draw and answer meanwhile. Once `signal` aborts, the work ends and its reason is thrown.
+ * `asPiece`: it is to stand as one piece, whatever arrangement it holds.
+ */
+export async function importModel(file: ModelFile, { signal, asPiece = false }: { signal?: AbortSignal; asPiece?: boolean } = {}): Promise<ImportedModel> {
   const opened = await finishInSlices(openModelSteps(file), signal);
+  if (asPiece) withinOnePiece(opened.facts);
   const { content } = opened;
   // Read first: a broken arrangement is refused before its geometry is built.
   const { twin, warnings } = content.kind === 'gltf' ? await finishInSlices(readTwinSteps(content.source), signal) : { twin: null, warnings: [] };
@@ -85,9 +95,13 @@ function* twinModelSteps(file: ModelFile, as: { id: string; name: string }): Ste
   const { content } = opened;
   const warnings = new Set<ModelWarning>();
   const parts = content.kind === 'gltf' ? yield* readModelParts(content.source, content.roots, (warning) => { warnings.add(warning); }) : content.parts;
-  const measured = twinModelObject(parts);
-  const rest = yield* modelRest(measured, opened.fit);
-  disposeModel(measured);
+  const measured = yield* twinModelBuilder(parts)();
+  let rest: ModelRest;
+  try {
+    rest = yield* modelRest(measured, opened.fit);
+  } finally {
+    disposeModel(measured);
+  }
   const { position, scale, size } = rest;
   return {
     model: {

@@ -15,6 +15,7 @@ import { FieldFrame, FieldInk, FieldSheet, fieldSheet } from './FieldAreas';
 import { FieldEditing } from './FieldEditing';
 import { FieldEdges, FieldOutlines } from './FieldLines';
 import { PeopleSelections } from './FieldPeople';
+import { FieldVeils } from './FieldVeils';
 import { FieldWaiting } from './FieldWaiting';
 import { fieldObjects } from './fieldObjects';
 import { fieldPreviewOf } from './fieldPreview';
@@ -46,6 +47,7 @@ function Field({ bus, site, colors, world }: WorldLayerProps & { bus: StageBus; 
             {sheet && <FieldSheet bounds={sheet} colour={world?.ground ?? colors.plaza} />}
             {on('frame').map((object) => <FieldFrame key={object.row.id} object={object} colors={colors} world={world} />)}
             {on('ink').map((object) => <FieldInk key={object.row.id} object={object} />)}
+            <FieldVeils objects={objects} colour={world?.ground ?? colors.plaza} />
             {editing && <FieldEdges edges={editing.edges} objects={objects} preview={preview} colour={colors.edge} strong={colors.worldAccent} />}
             {editing?.people && <PeopleSelections people={editing.people} objects={objects} preview={preview} />}
             {editing && <FieldOutlines editing={editing} objects={objects} preview={preview} focus={world?.worldFocus ?? colors.worldAccent} blocked={colors.errorText} />}

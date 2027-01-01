@@ -49,6 +49,21 @@ describe('an uploaded model in the room', () => {
     expect(errors.mock.calls.some((call: unknown[]) => call.some((part) => part instanceof Error && part.message === 'HTTP 404'))).toBe(true);
   });
 
+  it('regression: a room saved with a model that is over the limit now still opens: that piece is a box that says so, the rest is drawn', async () => {
+    const nodes = Array.from({ length: 5_001 }, () => ({ mesh: 0 }));
+    const large = triangleGlb({ nodes, scenes: [{ nodes: nodes.map((_, index) => index) }] });
+    const largeUrl = 'https://files.example/large.glb';
+    const { container } = draw(
+      room([piece('large', { model: { url: largeUrl, format: 'glb' } }), piece('tower', { model, position: [3, 0, 0] })]),
+      async (at) => (at === largeUrl ? large : triangleGlb()),
+    );
+    expect((await screen.findByTestId('uploaded-model-failed')).textContent).toBe(words.failed);
+    await waitFor(() => expect(container.querySelectorAll('primitive')).toHaveLength(1));
+    // The box that stands in for the one, and the unseen one to pick the other by.
+    expect(container.querySelectorAll('boxgeometry').length).toBeGreaterThan(1);
+    expect(errors.mock.calls.some((call: unknown[]) => call.some((part) => (part as { code?: string } | null)?.code === 'too-many-nodes'))).toBe(true);
+  });
+
   it('reads a file once for every piece that shows it', async () => {
     const readFile = vi.fn(async () => triangleGlb());
     const { container } = draw(room([piece('a', { model }), piece('b', { model, position: [2, 0, 0] })]), readFile);

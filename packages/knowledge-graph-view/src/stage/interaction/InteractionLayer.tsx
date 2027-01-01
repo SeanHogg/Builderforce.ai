@@ -155,7 +155,11 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
         ...(activity ? { selectAgent: (id: string) => activity.selectAgent(id), focusAsk: (id: string) => activity.focusAsk(id) } : {}),
         // The host's Pause / Resume (an agent's run held at its next step boundary): the agent bar's chip, only where it is passed.
         ...(activity?.pause ? { pause: activity.pause } : {}),
-        ...(editing ? { object: { actions: editing.actions, locked: (id: string) => !!places.find((row) => row.id === id)?.object?.locked } } : {}),
+        ...(editing ? { object: {
+            actions: editing.actions,
+            locked: (id: string) => !!places.find((row) => row.id === id)?.object?.locked,
+            hidden: (id: string) => !!places.find((row) => row.id === id)?.object?.hidden,
+        } } : {}),
         follow: { following, toggle: (id) => setFollowing((cur) => (cur === id ? null : id)) },
     }), [site, editing, places, bus, graph, activity, following]);
 

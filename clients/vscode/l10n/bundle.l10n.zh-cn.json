@@ -2200,6 +2200,8 @@
   "This file is {actual} MB. A model may be at most {limit} MB.": "此文件为 {actual} MB。模型最大为 {limit} MB。",
   "This model has {actual} triangles. A model may have at most {limit}. Simplify it in your 3D tool and export it again.": "此模型有 {actual} 个三角形，最多允许 {limit} 个。请在 3D 工具中简化后重新导出。",
   "This model has {actual} parts. A model may have at most {limit}. Join some of them in your 3D tool and export it again.": "此模型有 {actual} 个部件，最多允许 {limit} 个。请在 3D 工具中合并部分部件后重新导出。",
+  "This file would have {actual} parts. A file may have at most {limit}. Its largest models are: {subject}. Take one out, or join its parts in your 3D tool, and export again.": "此文件将有 {actual} 个部件，最多允许 {limit} 个。其中最大的模型是：{subject}。请移除其中一个，或在 3D 工具中合并其部件后重新导出。",
+  "This model has {actual} pictures. A model may have at most {limit}. Combine some of them in your 3D tool and export it again.": "此模型有 {actual} 张图片，最多允许 {limit} 张。请在 3D 工具中合并部分图片后重新导出。",
   "A picture in this model is {actual} pixels wide or high. The most is {limit}.": "此模型中有一张图片的宽或高为 {actual} 像素，最大为 {limit}。",
   "This file points to other files. Export it as one file (GLB) and try again.": "此文件引用了其他文件。请导出为单个文件（GLB）后重试。",
   "This file uses {subject}, which cannot be read here. Export it without compression and try again.": "此文件使用了 {subject}，无法在此读取。请不压缩导出后重试。",

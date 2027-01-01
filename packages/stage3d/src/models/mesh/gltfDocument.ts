@@ -133,10 +133,10 @@ function* readAccessor<T extends Float32Array | Uint32Array>(source: GltfSource,
   const count = whole(accessor?.count, -1);
   if (!accessor || !component || !width || count === null || count < 0) return null;
   const sparse = isObject(accessor.sparse) ? accessor.sparse : null;
-  // A count the file cannot back is not a mesh, it is a demand for memory: refused before allocating. A sparse accessor may have no
-  // base bytes at all, so only the limit for one list bounds it.
+  // Judged before allocating: no list is longer than one may be, and only a sparse one may lack bytes of its own.
+  if (count > MODEL_LIMITS.points) return null;
   const elements = elementsOf(source, { bufferView: accessor.bufferView, byteOffset: accessor.byteOffset, component, width, count });
-  if (!elements && (accessor.bufferView !== undefined || !sparse || count > MODEL_LIMITS.points)) return null;
+  if (!elements && (accessor.bufferView !== undefined || !sparse)) return null;
 
   const values = allocate(count * width);
   const scaled = accessor.normalized === true ? (value: number): number => Math.max(-1, value / component.max) : (value: number): number => value;
@@ -180,6 +180,19 @@ export function triangleCountOf(mode: unknown, corners: number): number {
   if (mode === undefined || mode === TRIANGLES) return Math.floor(corners / 3);
   return mode === TRIANGLE_STRIP || mode === TRIANGLE_FAN ? Math.max(0, corners - 2) : 0;
 }
+
+export const primitivesOf = (mesh: GltfObject | undefined): GltfObject[] => (Array.isArray(mesh?.primitives) ? (mesh.primitives as unknown[]).filter(isObject) : []);
+
+/** The corners a primitive walks, as its accessors declare them. */
+export function cornersOf(source: GltfSource, primitive: GltfObject): number {
+  const attributes = isObject(primitive.attributes) ? primitive.attributes : {};
+  const accessor = gltfEntry(source.accessors, primitive.indices ?? attributes.POSITION);
+  return Number(accessor?.count) || 0;
+}
+
+/** The primitives of a mesh that draw a triangle: the only ones that count as parts, are read for an export or show in a preview. */
+export const drawnPrimitives = (source: GltfSource, mesh: GltfObject | undefined): GltfObject[] =>
+  primitivesOf(mesh).filter((primitive) => triangleCountOf(primitive.mode, cornersOf(source, primitive)) > 0);
 
 /** A strip's or fan's corners as plain triangles, wound alike. `corner` maps a position in the walk to a vertex. */
 export function* cornersSteps(mode: unknown, corners: number, corner: (at: number) => number): Steps<Uint32Array> {

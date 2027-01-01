@@ -10,6 +10,7 @@ import { gltfJson } from './mesh/gltfTriangles';
 import { sniffMeshFormat, TRIANGLE_READERS } from './mesh/index';
 import { MESH_FRAMES, stepUnitMetres } from './mesh/meshFrame';
 import { finish, type Steps } from './mesh/steps';
+import { isBinaryStl } from './mesh/triangles';
 import { ModelRefused, withinModelLimit, type ModelWarning } from './modelLimits';
 import { checkGltf, checkObj, checkStl, type GltfFacts } from './modelPreflight';
 import { shapeWriter, type ShapeWriter } from './shapeWriter';
@@ -42,8 +43,13 @@ const STEP_USUAL_UNIT = 0.001;
 
 const textOf = (data: ArrayBuffer): string => new TextDecoder().decode(data);
 
-/** The checks a format allows before it is read. */
-const COUNTED: Partial<Record<MeshFormat, (data: ArrayBuffer) => Steps<void>>> = { stl: checkStl, obj: checkObj };
+type MeshOnly = Exclude<MeshFormat, 'glb' | 'gltf'>;
+
+/** The check a format allows before it is read, if any. `text`: null for a binary STL. */
+function countFirst(data: ArrayBuffer, text: string | null, format: MeshOnly): Steps<void> | null {
+  if (format === 'stl') return checkStl(data, text);
+  return format === 'obj' && text !== null ? checkObj(text) : null;
+}
 
 /** A whole file that is one shape. */
 function meshParts(shape: ShapeWriter): TwinModelParts {
@@ -55,28 +61,32 @@ function meshParts(shape: ShapeWriter): TwinModelParts {
   };
 }
 
-function openGltf(data: ArrayBuffer, format: 'glb' | 'gltf'): OpenedModel {
+function* openGltf(data: ArrayBuffer, format: 'glb' | 'gltf'): Steps<OpenedModel> {
   const parts = format === 'glb' ? readGlb(data) : { json: textOf(data), bin: null };
+  yield;
   const document = parts && gltfJson(parts.json);
   if (!document) throw new ModelRefused('malformed');
-  const { source, roots, facts } = checkGltf(document, parts.bin);
+  yield;
+  const { source, roots, facts } = yield* checkGltf(document, parts.bin);
   return { format, unit: 'declared', fit: null, facts, content: { kind: 'gltf', source, roots } };
 }
 
-function* openMesh(data: ArrayBuffer, format: Exclude<MeshFormat, 'glb' | 'gltf'>): Steps<OpenedModel> {
-  const counting = COUNTED[format]?.(data);
+function* openMesh(data: ArrayBuffer, format: MeshOnly): Steps<OpenedModel> {
+  // Decoded once: it is counted, asked for its unit and read from the same text.
+  const text = format === 'stl' && isBinaryStl(data) ? null : textOf(data);
+  const counting = countFirst(data, text, format);
   if (counting) yield* counting;
   yield;
   const frame = MESH_FRAMES[format];
-  const said = frame.metres === 'declared' ? stepUnitMetres(textOf(data)) : frame.metres;
+  const said = frame.metres === 'declared' ? stepUnitMetres(text ?? '') : frame.metres;
   const unit: ModelUnit = said !== null ? 'declared' : frame.metres === 'declared' ? 'assumed' : 'none';
   const shape = shapeWriter(frame.up === 'y', said ?? (unit === 'assumed' ? STEP_USUAL_UNIT : 1));
-  yield* TRIANGLE_READERS[format](data, shape);
+  yield* TRIANGLE_READERS[format](data, shape, text ?? undefined);
   if (shape.count() === 0) throw new ModelRefused('no-geometry');
   const warnings: ModelWarning[] = [...(frame.axisIsSpecified ? [] : ['axis-assumed' as const]), ...(unit === 'declared' ? [] : ['no-units' as const])];
   return {
     format, unit, fit: unit === 'none' ? UNKNOWN_SIZE : null,
-    facts: { triangles: shape.count(), nodes: 1, textures: 0, warnings },
+    facts: { triangles: shape.count(), nodes: 1, partsAsOne: 1, textures: 0, warnings },
     content: { kind: 'mesh', parts: meshParts(shape) },
   };
 }
@@ -84,12 +94,12 @@ function* openMesh(data: ArrayBuffer, format: Exclude<MeshFormat, 'glb' | 'gltf'
 /** Open a model file at once. Throws `ModelRefused` with the reason it may not be used. */
 export const openModel = (file: ModelFile): OpenedModel => finish(openModelSteps(file));
 
-/** The same in steps, for a page that stays alive meanwhile. A glTF is judged in one: its triangles are read by three. */
+/** The same in steps, for a page that stays alive meanwhile. A glTF is only judged: its triangles are read by three. */
 export function* openModelSteps({ data, format, fileName }: ModelFile): Steps<OpenedModel> {
   withinModelLimit('bytes', data.byteLength);
   const sniffed = sniffMeshFormat(data);
   // A GLB says so in its first bytes, whatever its name claims.
   const known = sniffed === 'glb' ? sniffed : format ?? (fileName ? meshFormatFromFileName(fileName) : null) ?? sniffed;
   if (!known) throw new ModelRefused('unsupported-format');
-  return known === 'glb' || known === 'gltf' ? openGltf(data, known) : yield* openMesh(data, known);
+  return known === 'glb' || known === 'gltf' ? yield* openGltf(data, known) : yield* openMesh(data, known);
 }

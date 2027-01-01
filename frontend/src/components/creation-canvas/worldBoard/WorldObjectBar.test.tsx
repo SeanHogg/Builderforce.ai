@@ -14,10 +14,10 @@ const setCanvasGesture = vi.fn();
 const camera = { fit: vi.fn(), fromAbove: vi.fn() };
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
-function bar({ surface = 'room', editable = true, drawing = null as object | null, phone = false, openCardId = null as string | null } = {}) {
+function bar({ surface = 'room', editable = true, drawing = null as object | null, phone = false, openCardId = null as string | null, objectPickerOpen = false, canvasGesture = 'pan' } = {}) {
   render(<CanvasTestValues
     board={{ worldCameraRef: { current: camera } } as never}
-    boardState={{ surface, surfaceOrigin: null, phoneViewport: phone, presentMode: false, objectPickerOpen: false, setObjectPicker, setNodePanel: vi.fn(), drawing, setDrawing, canvasGesture: 'pan', setCanvasGesture } as never}
+    boardState={{ surface, surfaceOrigin: null, phoneViewport: phone, presentMode: false, objectPickerOpen, setObjectPicker, setNodePanel: vi.fn(), drawing, setDrawing, canvasGesture, setCanvasGesture } as never}
     sessionState={{ dockPanel: null, openCardId } as never}
     runtime={{ cardsEditable: editable } as never}
     host={{}}
@@ -39,6 +39,13 @@ describe('the bar over the World\'s ground', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Map from above' }));
     expect(camera.fromAbove).toHaveBeenCalledTimes(2);
     expect(camera.fit).toHaveBeenCalledTimes(2);
+  });
+
+  it('regression: Select several stays pressed while the picker that Add opened is open too', () => {
+    bar({ objectPickerOpen: true, canvasGesture: 'select' });
+    expect(screen.getByRole('button', { name: 'Add object' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Select several' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Draw' })).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('offers a reader who cannot edit only looking and selecting', () => {

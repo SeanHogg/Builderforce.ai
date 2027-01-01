@@ -12,6 +12,8 @@ const REFUSAL = {
     'too-large': 'This file is {actual} MB. A model may be at most {limit} MB.',
     'too-many-triangles': 'This model has {actual} triangles. A model may have at most {limit}. Simplify it in your 3D tool and export it again.',
     'too-many-nodes': 'This model has {actual} parts. A model may have at most {limit}. Join some of them in your 3D tool and export it again.',
+    'too-many-file-parts': 'This file would have {actual} parts. A file may have at most {limit}. Its largest models are: {subject}. Take one out, or join its parts in your 3D tool, and export again.',
+    'too-many-pictures': 'This model has {actual} pictures. A model may have at most {limit}. Combine some of them in your 3D tool and export it again.',
     'texture-too-large': 'A picture in this model is {actual} pixels wide or high. The most is {limit}.',
     'external-reference': 'This file points to other files. Export it as one file (GLB) and try again.',
     'unsupported-extension': 'This file uses {subject}, which cannot be read here. Export it without compression and try again.',

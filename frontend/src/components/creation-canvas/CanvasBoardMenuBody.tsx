@@ -56,7 +56,7 @@ import { useSessionDockSlice, useSessionPanelsSlice } from './chrome/canvasSessi
  * Two view commands are about the World's ground alone — what a drag on it does, and which phase's objects it marks — so
  * they stand down while a surface is open over it. Two axes of connector, two controls: `kind` says what a connector MEANS (the board folds
  * `blocks` into a critical path and `verifies` into coverage, so it must never be chosen for how it looks) and `style`
- * says how it is DRAWN, restyling whatever edges are selected as well as arming the next draw.
+ * says how it is DRAWN, restyling the connections between the selected objects as well as arming the next draw.
  */
 
 /** The side panels the board can put up (the shared dock list, `CANVAS_DOCK_IDS`). One at a time, so this is a value, not a set. */

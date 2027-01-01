@@ -4,7 +4,7 @@ import type { Edge, NodeChange } from '@/domains/canvas/domain/boardGraph';
 import { GROUND_PER_PX, boardRectToGround, type AgentWorldLandmark, type GroundRect, type GroundStroke, type WorldObjectEdge, type WorldObjectPlacement } from '@builderforce/knowledge-graph-view';
 import { canvasPendingRemoval } from '@builderforce/creation-canvas-contract';
 import { readConnectionStyle } from '@/lib/canvasConnectionStyle';
-import { canvasStrokes, HIGHLIGHTER_OPACITY, HIGHLIGHTER_WIDTH_FACTOR, strokeRect, type CanvasStroke } from '@/lib/canvasDrawing';
+import { canvasStrokes, HIGHLIGHTER_OPACITY, HIGHLIGHTER_WIDTH_FACTOR, strokeRect, strokeTextSize, type CanvasStroke } from '@/lib/canvasDrawing';
 import { objectPlaceId } from '@/lib/canvas/worldPlaceIds';
 import { isMultiOutletKind, stepOutlets } from '@/domains/workflow/domain/stepOutlets';
 import { stepConfigOf, stepKindOf } from '@/domains/workflow/domain/flowStepObject';
@@ -44,17 +44,21 @@ export function inkOf(pen: { tool: string; width: number }): { width: number; op
   return pen.tool === 'highlighter' ? { width: pen.width * HIGHLIGHTER_WIDTH_FACTOR, opacity: HIGHLIGHTER_OPACITY } : { width: pen.width, opacity: 1 };
 }
 
+/** A drawing's marks; none for one of text marks only, which has no line to draw: it lies there as a card, and its text is read in it. */
 function inkStrokes(node: CreationFlowNode, colourOf: (colour: string) => string): GroundStroke[] {
   const size = canvasNodeDimensions(node);
-  return canvasStrokes(node.data).flatMap((stroke) => {
-    const line = strokeLine(stroke);
-    if (line.length < 2) return [];
+  const marks = canvasStrokes(node.data).flatMap<GroundStroke>((stroke) => {
+    const words = stroke.tool === 'text' ? stroke.text?.trim() : undefined;
+    const line = words ? stroke.points.slice(0, 1) : strokeLine(stroke);
+    if (!words && line.length < 2) return [];
     const { width, opacity } = inkOf({ tool: stroke.tool, width: stroke.strokeWidth });
     return [{
       points: line.map((point) => ({ x: (point.x - size.width / 2) * GROUND_PER_PX, z: (point.y - size.height / 2) * GROUND_PER_PX })),
       colour: colourOf(stroke.stroke), width: width * GROUND_PER_PX, opacity,
+      ...(words && { text: { words, height: strokeTextSize(stroke) * GROUND_PER_PX } }),
     }];
   });
+  return marks.some((mark) => !mark.text) ? marks : [];
 }
 
 /** The named ways out of a step that decides; null for every other object, which has one. */
@@ -121,13 +125,13 @@ export function groundObjectOf(node: CreationFlowNode, colourOf: (colour: string
   const object: WorldObjectPlacement = {
     ...groundRectOf(node),
     ...(!canvasPlacementUnlocked(node) && { locked: true }),
+    ...(node.data.placementHidden === true && { hidden: true }),
     ...(sizeFixed(node) ? { collapsed: true }
       : { resizable: { width: least.width * GROUND_PER_PX, depth: least.height * GROUND_PER_PX, ...(kind === 'frame' && { allSides: true }) } }),
     ...(removal && { waiting: askedToRemove(removal.name) }),
     ...(outlets && { outlets }),
     ...(ink.length > 0 && { ink }),
   };
-  // A drawing of text marks only has no line to draw: it lies there as a card, and its text is read in it.
   if (kind === 'frame') return { object, landmark: 'frame' };
   return ink.length > 0 ? { object, landmark: 'ink' } : { object };
 }

@@ -5,7 +5,7 @@ export { PeerAvatar, type PeerAvatarProps, type PeerFaceArgs, type RenderPeerFac
 export { AvatarFigure } from './PlayerAvatar';
 export { PeerSpeechBubble, type PeerSpeechBubbleProps } from './PeerSpeechBubble';
 export { furnitureDims } from './furnitureShapes';
-export { uploadedModelRenderer, type UploadedModelWords } from './UploadedModel';
+export { uploadedModelRenderer, useUploadedModel, type UploadedModelWords } from './UploadedModel';
 export type { ReadModelFile } from './modelCache';
 export {
   RoomFurnitureMesh,

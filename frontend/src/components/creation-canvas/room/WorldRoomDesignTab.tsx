@@ -56,7 +56,8 @@ export function WorldRoomDesignTab() {
   const ports = useMemo<RoomDesignerPorts>(() => ({
     upload: async (file) => (await uploadCanvasFile(file))?.url ?? null,
     download: (design, fileName) => downloadJson(design, fileName),
-    readModel: (url, signal) => readCanvasMediaBytes(url, signal),
+    // The very reader the World's room has (`boardWorldRoom.tsx`), so a model shown there is not read a second time here.
+    readModel: readCanvasMediaBytes,
     saveFile: (data, fileName) => downloadBlob(new Blob([data], { type: MODEL_MIME }), fileName),
     bindings,
     // A designed room goes on sale through the same publish panel as any card, for a viewer who may edit the board.

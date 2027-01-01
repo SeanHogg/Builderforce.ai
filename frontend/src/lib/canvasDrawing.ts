@@ -347,6 +347,11 @@ export function drawingPatch(strokes: readonly CanvasStroke[]): Partial<Creation
   } as Partial<CreationNodeData>;
 }
 
+/** How large a text mark's letters are, board px: everywhere it is drawn. `least`: the smallest that is still read there. */
+export function strokeTextSize(stroke: Pick<CanvasStroke, 'strokeWidth'>, least = 12): number {
+  return Math.max(least, stroke.strokeWidth * 5);
+}
+
 function svgAttribute(value: string): string {
   return value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
@@ -358,7 +363,7 @@ export function strokesSvg(strokes: readonly CanvasStroke[], width: number, heig
     const color = svgAttribute(stroke.stroke);
     const common = `stroke="${color}" stroke-width="${stroke.tool === 'highlighter' ? stroke.strokeWidth * HIGHLIGHTER_WIDTH_FACTOR : stroke.strokeWidth}" stroke-linecap="round" stroke-linejoin="round"${stroke.tool === 'highlighter' ? ` opacity="${HIGHLIGHTER_OPACITY}"` : ''}`;
     if (stroke.tool === 'text') {
-      return `<text x="${stroke.points[0]!.x}" y="${stroke.points[0]!.y}" fill="${color}" font-size="${Math.max(12, stroke.strokeWidth * 5)}" font-family="system-ui, sans-serif">${svgAttribute(stroke.text ?? '')}</text>`;
+      return `<text x="${stroke.points[0]!.x}" y="${stroke.points[0]!.y}" fill="${color}" font-size="${strokeTextSize(stroke)}" font-family="system-ui, sans-serif">${svgAttribute(stroke.text ?? '')}</text>`;
     }
     if (stroke.tool === 'rect') {
       const box = strokeRect(stroke);

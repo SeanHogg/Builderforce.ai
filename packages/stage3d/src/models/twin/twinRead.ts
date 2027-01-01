@@ -9,14 +9,14 @@ import {
   roomLevelsFrom, roomPieceBindingFrom, roomSafeUrl, roomStructureId, withSoundRoomStructure,
   type DataClassification, type RoomFurnitureKind,
 } from '@builderforce/creation-canvas-contract';
-import { gltfEntry, gltfList, isObject, numbers, type GltfObject, type GltfSource } from '../mesh/gltfDocument';
+import { gltfList, isObject, numbers, type GltfObject, type GltfSource } from '../mesh/gltfDocument';
 import { nodeChildren, sceneRoots } from '../mesh/gltfTriangles';
 import { finish, type Steps } from '../mesh/steps';
-import type { ModelWarning } from '../modelLimits';
+import { readingBudget, type ModelWarning } from '../modelLimits';
 import { TWIN_PIECE_PRIVATE, type TwinClassified, type TwinDocument, type TwinField, type TwinPiece } from './twinDocument';
-import { TWIN_EXTRAS, TWIN_FORMAT, TWIN_VERSION } from './twinFile';
+import { twinExtrasOf, twinSceneIn } from './twinFile';
 import type { TwinModel } from './twinModel';
-import { nodePlace, readingBudget, readModelParts } from './twinModelRead';
+import { nodePlace, readModelParts } from './twinModelRead';
 
 const MAX_TEXT = 2_000;
 const MAX_FIELDS = 100;
@@ -47,9 +47,6 @@ function withClassifiedNames<T extends { id: string }>(read: T[], raw: unknown):
   const marks = new Map((Array.isArray(raw) ? raw as unknown[] : []).filter(isObject).map((entry) => [entry.id, entry.classified]));
   return read.map((entry) => ({ ...entry, ...classifiedFrom(marks.get(entry.id), ['name']) }));
 }
-
-const extrasOf = (thing: GltfObject | undefined): GltfObject | null =>
-  (isObject(thing?.extras) && isObject(thing.extras[TWIN_EXTRAS]) ? thing.extras[TWIN_EXTRAS] : null);
 
 /** Where the piece stands: our exact numbers while the node still agrees with them, else the node's own. */
 function placeOf(node: GltfObject, raw: GltfObject): Pick<TwinPiece, 'position' | 'yaw' | 'scale'> {
@@ -96,7 +93,7 @@ function ourNodes(source: GltfSource): { node: GltfObject; raw: GltfObject; pare
   const pending = sceneRoots(source.document).map((index) => ({ index, parentId: undefined as string | undefined }));
   for (let next = pending.pop(); next; next = pending.pop()) {
     const node = nodes[next.index]!;
-    const raw = extrasOf(node);
+    const raw = twinExtrasOf(node);
     if (raw) found.push({ node, raw, parentId: next.parentId });
     const own = raw && isObject(raw.piece) ? roomStructureId(raw.piece.id) : undefined;
     for (const child of nodeChildren(node)) pending.push({ index: child, parentId: own ?? next.parentId });
@@ -111,7 +108,7 @@ function ourNodes(source: GltfSource): { node: GltfObject; raw: GltfObject; pare
 function* modelsFrom(source: GltfSource, listed: unknown, ours: ReturnType<typeof ourNodes>, warn: (warning: ModelWarning) => void): Steps<TwinModel[]> {
   const bodies = new Map<unknown, GltfObject>();
   for (const { node, raw } of ours) if (raw.model !== undefined && !bodies.has(raw.model)) bodies.set(raw.model, node);
-  const options = { spend: readingBudget(), skip: (node: GltfObject) => extrasOf(node)?.model !== undefined };
+  const options = { spend: readingBudget(), skip: (node: GltfObject) => twinExtrasOf(node)?.model !== undefined };
   const models = new Map<string, TwinModel>();
   for (const entry of (Array.isArray(listed) ? listed as unknown[] : []).filter(isObject)) {
     const id = roomStructureId(entry.id);
@@ -141,10 +138,9 @@ export const readTwin = (source: GltfSource): ReadTwin => finish(readTwinSteps(s
 
 /** The same in steps, for a page that stays alive meanwhile. */
 export function* readTwinSteps(source: GltfSource): Steps<ReadTwin> {
-  const scene = gltfEntry(gltfList(source.document, 'scenes'), source.document.scene ?? 0);
-  const raw = extrasOf(scene);
-  if (raw?.format !== TWIN_FORMAT || typeof raw.version !== 'number') return { twin: null, warnings: [] };
-  if (raw.version > TWIN_VERSION) return { twin: null, warnings: ['newer-twin'] };
+  const scene = twinSceneIn(source.document);
+  if (!scene?.readable) return { twin: null, warnings: scene ? ['newer-twin'] : [] };
+  const { raw } = scene;
 
   const warnings = new Set<ModelWarning>();
   const ours = ourNodes(source);

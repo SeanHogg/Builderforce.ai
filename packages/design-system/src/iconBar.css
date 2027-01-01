@@ -88,6 +88,11 @@
 .bf-iconbar__item[data-tone='danger'] { color: var(--bf-danger); }
 .bf-iconbar__item[data-tone='unset'] { border: 1px dashed var(--bf-text-muted); }
 
+/* The fold at the end of a row (react/IconBarDanger.tsx): its own button, without the browser's triangle. */
+.bf-iconbar__danger { flex: none; }
+.bf-iconbar__danger > summary { list-style: none; }
+.bf-iconbar__danger > summary::-webkit-details-marker { display: none; }
+
 /* A column. It does not scroll, so an action's text opens beside it and the column keeps its width. */
 .bf-iconbar[data-orientation='vertical'] {
   flex-direction: column;

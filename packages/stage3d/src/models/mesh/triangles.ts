@@ -161,18 +161,41 @@ export const parseObj = (source: string): GeometryTriangle[] => listed((sink) =>
 
 /* ---------- STEP ---------- */
 
-/** A stop between two entries, for the reader to pass on (`steps.ts`). */
+/** A stop on the way, for the reader to pass on (`steps.ts`). */
 type Stop = null;
+const QUOTE = "'".charCodeAt(0);
+
+/** Every place of a mark from `start` on, except inside quoted text, which may hold anything. Two quotes there are one that is meant. */
+function* placesOf(source: string, mark: string, start = 0): Generator<number | Stop, void, void> {
+  const wanted = mark.charCodeAt(0);
+  let quoted = false;
+  for (let at = start; at < source.length; at += 1) {
+    if ((at - start) % STEP_ITEMS === STEP_ITEMS - 1) yield null;
+    const code = source.charCodeAt(at);
+    // Two in a row end the text and start it again, which leaves it where it was.
+    if (code === QUOTE) quoted = !quoted;
+    else if (code === wanted && !quoted) yield at;
+  }
+}
+
+/** What a pattern finds at each place of the mark it starts with, outside quoted text. */
+function* matchesAt(source: string, mark: string, pattern: RegExp): Generator<RegExpExecArray | Stop, void, void> {
+  const here = new RegExp(pattern, 'y');
+  for (const place of placesOf(source, mark)) {
+    if (place === null) { yield null; continue; }
+    here.lastIndex = place;
+    const match = here.exec(source);
+    if (match) yield match;
+  }
+}
 
 /** Where the entry whose list opens before `start` closes: its `)` and the place after its `;`. Null when nothing closes it. */
 function* entryEnd(source: string, start: number): Generator<Stop, { close: number; next: number } | null, void> {
-  let passed = 0;
-  for (let semicolon = source.indexOf(';', start); semicolon >= 0; semicolon = source.indexOf(';', semicolon + 1)) {
+  for (const semicolon of placesOf(source, ';', start)) {
+    if (semicolon === null) { yield null; continue; }
     let close = semicolon - 1;
     while (close > start && isBlank(source, close)) close -= 1;
     if (close >= start && source[close] === ')') return { close, next: semicolon + 1 };
-    passed += 1;
-    if (passed % STEP_ITEMS === 0) yield null;
   }
   return null;
 }
@@ -226,14 +249,14 @@ export function* readStep(source: string, sink: TriangleSink, limit: number = MO
   for (const entry of stepEntries(source, /COORDINATES_LIST\s*\(/, true)) {
     if (!entry) { yield; continue; }
     const points: number[] = [];
-    for (const triple of entry.body.matchAll(/\(\s*(-?[\d.eE+-]+)\s*,\s*(-?[\d.eE+-]+)\s*,\s*(-?[\d.eE+-]+)\s*\)/g)) {
+    for (const triple of matchesAt(entry.body, '(', /\(\s*(-?[\d.eE+-]+)\s*,\s*(-?[\d.eE+-]+)\s*,\s*(-?[\d.eE+-]+)\s*\)/)) {
+      if (!triple) { yield; continue; }
       // A point that is not a number is left out, but it was listed and read like any other.
       listedPoints += 1;
       if (listedPoints > MODEL_LIMITS.points) {
         sink.points?.(listedPoints);
         return;
       }
-      if (listedPoints % STEP_ITEMS === 0) yield;
       const point = [Number(triple[1]), Number(triple[2]), Number(triple[3])];
       if (point.every(Number.isFinite)) points.push(...point);
     }
@@ -242,19 +265,22 @@ export function* readStep(source: string, sink: TriangleSink, limit: number = MO
   if (!coordinateLists.size) return;
 
   let triangles = 0;
-  let read = 0;
   for (const entry of stepEntries(source, /TRIANGULATED_FACE_SET\s*\(/, false)) {
     if (!entry) { yield; continue; }
     const { body } = entry;
-    const reference = /#(\d+)/.exec(body)?.[1];
+    let reference: string | undefined;
+    for (const found of matchesAt(body, '#', /#(\d+)/)) {
+      if (!found) { yield; continue; }
+      reference = found[1];
+      break;
+    }
     const points = reference ? coordinateLists.get(reference) : coordinateLists.values().next().value;
     if (!points) continue;
     // The face set's last list of integer triples is its triangle table; the
     // lists before it are normals and per-point indices, which a shaded preview
     // recomputes for itself.
-    for (const group of body.matchAll(/\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/g)) {
-      read += 1;
-      if (read % STEP_ITEMS === 0) yield;
+    for (const group of matchesAt(body, '(', /\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/)) {
+      if (!group) { yield; continue; }
       const [a, b, c] = [Number(group[1]) - 1, Number(group[2]) - 1, Number(group[3]) - 1];
       if (Math.min(a, b, c) < 0 || Math.max(a, b, c) >= points.length / 3) continue;
       addCorners(sink, points, a, b, c);

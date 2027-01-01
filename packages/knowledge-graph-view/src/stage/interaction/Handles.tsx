@@ -11,6 +11,7 @@ import type { AgentWorldCopy } from '../../viewSpec/agentWorldTypes';
 import { fillTemplate } from '../../template';
 import type { StageBus } from '../anchor/stageBus';
 import { AFFORD, verbLabel, type ActionPorts, type Target } from './affordances';
+import type { GroundUse } from './groundUse';
 import { plateHeightOf } from '../world/signs/plateHeights';
 import { fitHandles, plateClearance, type HandleSpot } from './handleLayout';
 import { screenOf, useStageFrame } from './project';
@@ -31,6 +32,8 @@ export interface HandlesProps {
     /** Hovered or focused keys: their verb shows whenever it fits. */
     asked: ReadonlySet<string>;
     hidden: boolean;
+    /** A tool is in hand: the badges let the pointer through, and the picked object keeps its badge because it has no bar. */
+    use?: GroundUse | null;
     onPick(t: Target, how: PickHow): void;
     onOver(key: string | null): void;
     onFocusKey(key: string | null): void;
@@ -44,14 +47,14 @@ export function handleLabel(t: Target, ports: ActionPorts, copy: AgentWorldCopy)
     return fillTemplate(copy.handleLabel, { name: t.name, verb: verbLabel(t, ports, copy) });
 }
 
-export function Handles({ bus, copy, ports, targets, live, picked, asked, hidden, onPick, onOver, onFocusKey, onClear }: HandlesProps) {
+export function Handles({ bus, copy, ports, targets, live, picked, asked, hidden, use = null, onPick, onOver, onFocusKey, onClear }: HandlesProps) {
     const els = useRef(new Map<string, HTMLButtonElement>());
     const widths = useRef(new Map<string, number>());
 
     useStageFrame(bus, (projector) => {
         const spots: HandleSpot[] = [];
         if (!hidden) for (const t of live()) {
-            if (t.key === picked || !els.current.has(t.key)) continue;
+            if ((t.key === picked && !use) || !els.current.has(t.key)) continue;
             // A place's badge stands on its name plate's anchor, lifted clear of the plate: the chip above, the name under it.
             const at = screenOf(projector, badgeAnchorOf(t));
             if (at) spots.push({ key: t.key, x: at.x, y: at.y, verbWidth: widths.current.get(t.key) ?? VERB_WIDTH, asked: asked.has(t.key),
@@ -77,7 +80,7 @@ export function Handles({ bus, copy, ports, targets, live, picked, asked, hidden
         else if (e.key === 'Escape') { e.preventDefault(); onClear(); }
     };
 
-    return <div className="aw-handles" data-testid="aw-handles">{targets.map((t) => {
+    return <div className="aw-handles" data-testid="aw-handles" data-ground-use={use ?? undefined}>{targets.map((t) => {
         const label = handleLabel(t, ports, copy);
         return <button key={t.key} type="button" className="aw-handle" data-handle={t.key} data-kind={t.kind} data-m="icon" hidden
             aria-label={label} title={label} aria-pressed={picked === t.key}

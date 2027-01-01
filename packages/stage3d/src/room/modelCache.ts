@@ -29,7 +29,7 @@ const byReader = new WeakMap<ReadModelFile, Map<string, Entry>>();
 
 async function load(readFile: ReadModelFile, { url, format }: RoomFurnitureModel, signal: AbortSignal): Promise<ImportedModel> {
   const [{ importModel }, data] = await Promise.all([import('../models/index'), readFile(url, signal)]);
-  return importModel({ data, format }, { signal });
+  return importModel({ data, format }, { signal, asPiece: true });
 }
 
 function newEntry(readFile: ReadModelFile, model: RoomFurnitureModel): Entry {

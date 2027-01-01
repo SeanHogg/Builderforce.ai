@@ -64,7 +64,7 @@ function withSurroundings(twin: TwinDocument, { places, privateIds }: RoomSurrou
     return { twin: { ...twin, pieces: [...twin.pieces, piece], models: [...twin.models, model] }, unnamed };
 }
 
-/** Write the file. Stopping (`signal`) ends the download or the reading of a model, and rejects before the writing starts. */
+/** Write the file. Stopping (`signal`) ends whatever is under way: the download or the reading of a model, or the writing. */
 export async function exportRoom(request: RoomExportRequest, signal: AbortSignal, onProgress: (at: RoomExportProgress) => void): Promise<RoomExportFile> {
     const { design, scope, name, pieceNames, palette, surroundings } = request;
     const twinWith = (models: ReadonlyMap<string, TwinModel>) => twinOfRoomDesign(design, {
@@ -73,12 +73,12 @@ export async function exportRoom(request: RoomExportRequest, signal: AbortSignal
     const bare = twinWith(new Map());
     const models = await readModels(request, bare, signal, onProgress);
     onProgress({ step: 'writing' });
-    // Writing holds the page for a moment: let it say so first.
+    // A small file is written in one go: let the page say so first.
     await new Promise((resolve) => { setTimeout(resolve, 0); });
     signal.throwIfAborted();
     const office = twinWith(models);
     const { twin, unnamed } = surroundings ? withSurroundings(office, surroundings, design) : { twin: office, unnamed: 0 };
-    const { data, triangles, omitted } = await exportTwin(twin, { palette });
+    const { data, triangles, omitted } = await exportTwin(twin, { palette, signal });
     signal.throwIfAborted();
     const standing = new Set(bare.pieces.map(({ id }) => id));
     const unread = design.furniture.filter(({ id, model }) => model && !models.has(model.url) && standing.has(id)).map(({ id }) => id);

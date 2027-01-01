@@ -26,6 +26,8 @@ export interface InteractionDomProps {
     over: string | null;
     focus: string | null;
     mode: 'look' | 'walk' | 'design';
+    /** A tool is in hand (the pen, or an object waiting for its spot): only the badges stay, and they let the pointer through. */
+    use?: GroundUse | null;
     pointer(): { x: number; y: number } | null;
     groundAt(clientX: number, clientY: number, height?: number): [number, number] | null;
     onPick(t: Target, how: PickHow): void;

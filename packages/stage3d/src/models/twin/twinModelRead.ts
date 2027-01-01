@@ -6,14 +6,15 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { imageHeader } from '../imageSize';
 import {
-  accessorNumbers, cornersSteps, floatsSteps, gltfEntry, gltfList, isObject, numbers, readFloats, triangleCountOf, TRIANGLES, wholesSteps,
+  accessorNumbers, cornersSteps, drawnPrimitives, floatsSteps, gltfEntry, gltfList, isObject, numbers, readFloats, TRIANGLES, wholesSteps,
   type GltfNumbers, type GltfObject, type GltfSource,
 } from '../mesh/gltfDocument';
 import { nodeChildren } from '../mesh/gltfTriangles';
 import { STEP_ITEMS, type Steps } from '../mesh/steps';
-import { copiesOf, cornersOf, embeddedImage, instancingOf, partsBeside } from '../modelPreflight';
-import { ModelRefused, withinModelLimit, type ModelWarning } from '../modelLimits';
+import { containersAround, copiesOf, embeddedImage, instancingOf, partsBeside } from '../modelPreflight';
+import { ModelRefused, readingBudget, withinModelLimit, type ModelWarning } from '../modelLimits';
 import { defaultTwinMaterial, type TwinMaterial, type TwinMesh, type TwinModelParts, type TwinNode, type TwinTexture, type TwinTextureSlot } from './twinModel';
+import { addMorphs, morphWeights } from './twinMorph';
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 const number = (value: unknown, fallback: number): number => (typeof value === 'number' && Number.isFinite(value) ? value : fallback);
@@ -66,12 +67,22 @@ function* unitNormals(values: Float32Array): Steps<Float32Array> {
   return values;
 }
 
-/** What may still be read, asked before each list or picture is copied. Models read with the same one share `MODEL_LIMITS.numbers`. */
-export function readingBudget(): (numbers: number) => void {
-  let total = 0;
-  return (numbers) => {
-    total += numbers;
-    withinModelLimit('numbers', total);
+/** A primitive as a node shows it: with its morph targets as strong as that node has them. */
+interface Shape {
+  primitive: GltfObject;
+  weights: readonly number[];
+}
+
+/** One `Shape` for each way a primitive is shown, so nodes that show it alike share it. */
+function shapesSeen(): (primitive: GltfObject, weights: readonly number[]) => Shape {
+  const seen = new Map<GltfObject, Map<string, Shape>>();
+  return (primitive, weights) => {
+    const ways = seen.get(primitive) ?? new Map<string, Shape>();
+    seen.set(primitive, ways);
+    const key = weights.join();
+    const shape = ways.get(key) ?? { primitive, weights };
+    ways.set(key, shape);
+    return shape;
   };
 }
 
@@ -145,7 +156,11 @@ export function* readModelParts(
   });
 
   // The nodes only number the shapes they use; each is read once, after them.
-  const shapes = numbering((primitive: GltfObject) => primitive);
+  const shapeOf = shapesSeen();
+  const shapes = numbering((shape: Shape) => shape);
+  const around = containersAround(
+    roots, (index) => nodeChildren(documentNodes[index] ?? {}).filter((child) => !skip(documentNodes[child] ?? {})), (index) => documentNodes[index]?.mesh !== undefined,
+  );
 
   const nodes: TwinNode[] = [];
   const pending = [...roots].reverse().map((index) => ({ index, parent: null as number | null }));
@@ -157,23 +172,26 @@ export function* readModelParts(
     const made: TwinNode = { name: text(node.name), parent: next.parent, ...nodePlace(node) };
     nodes.push(made);
     const mesh = gltfEntry(documentMeshes, node.mesh);
-    const drawn = (Array.isArray(mesh?.primitives) ? mesh.primitives as unknown[] : []).filter(isObject)
-      .filter((primitive) => triangleCountOf(primitive.mode, cornersOf(source, primitive)) > 0);
-    withinModelLimit('nodes', nodes.length + partsBeside(drawn.length, copiesOf(source, node)));
+    const drawn = drawnPrimitives(source, mesh);
+    withinModelLimit('nodes', nodes.length - around + partsBeside(drawn.length, copiesOf(source, node)));
     const copies = drawn.length ? instancePlaces(source, node, spend) : null;
+    const [own, ...further] = drawn.map((primitive) => shapes.of(shapeOf(primitive, copies ? [] : morphWeights(primitive, node, mesh))));
     // Every copy is a part of its own here; its vertices were counted with the document.
-    if (copies) for (const place of copies) for (const primitive of drawn) nodes.push({ name: '', parent: at, ...place, mesh: shapes.of(primitive) });
+    if (copies) for (const place of copies) for (const shape of [own!, ...further]) nodes.push({ name: '', parent: at, ...place, mesh: shape });
     else {
       // One part per material: each further primitive is a part of its own inside this one.
-      const [own, ...further] = drawn;
-      if (own) made.mesh = shapes.of(own);
-      for (const primitive of further) nodes.push({ name: '', parent: at, position: [0, 0, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1], mesh: shapes.of(primitive) });
+      if (own !== undefined) made.mesh = own;
+      for (const shape of further) nodes.push({ name: '', parent: at, position: [0, 0, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1], mesh: shape });
     }
     for (const child of nodeChildren(node).reverse()) pending.push({ index: child, parent: at });
     yield;
   }
   const meshes: TwinMesh[] = [];
-  for (const primitive of shapes.list) meshes.push(yield* readMesh(source, primitive, materials.of, spend));
+  for (const shape of shapes.list) {
+    meshes.push(yield* readMesh(source, shape, materials.of, spend));
+    // A small mesh ends before its own first stop.
+    yield;
+  }
   return { nodes, meshes, materials: materials.list, images: images.list };
 }
 
@@ -195,7 +213,7 @@ function instancePlaces(source: GltfSource, node: GltfObject, spend: (numbers: n
   return Array.from({ length: count }, (_, copy) => ({ position: position(copy), rotation: rotation(copy), scale: scale(copy) }));
 }
 
-function* readMesh(source: GltfSource, primitive: GltfObject, materialOf: (index: number) => number, spend: (numbers: number) => void): Steps<TwinMesh> {
+function* readMesh(source: GltfSource, { primitive, weights }: Shape, materialOf: (index: number) => number, spend: (numbers: number) => void): Steps<TwinMesh> {
   const attributes = isObject(primitive.attributes) ? primitive.attributes : {};
   for (const index of [attributes.POSITION, attributes.NORMAL, attributes.TEXCOORD_0, attributes.COLOR_0, primitive.indices]) {
     spend(accessorNumbers(gltfEntry(source.accessors, index)) ?? 0);
@@ -217,6 +235,9 @@ function* readMesh(source: GltfSource, primitive: GltfObject, materialOf: (index
   const normals = yield* attribute('NORMAL', [3]);
   const uvs = yield* attribute('TEXCOORD_0', [2]);
   const colors = yield* attribute('COLOR_0', [3, 4]);
+  yield* addMorphs(source, primitive, weights, 'POSITION', positions, spend);
+  if (normals) yield* addMorphs(source, primitive, weights, 'NORMAL', normals, spend);
+  if (colors) yield* addMorphs(source, primitive, weights, 'COLOR_0', colors, spend);
   const directions = normals && (yield* unitNormals(normals.values));
   return {
     positions: positions.values,

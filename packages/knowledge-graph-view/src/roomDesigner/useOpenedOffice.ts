@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { settleRoomDesignVersion, type CanvasRoomDesign } from '@builderforce/creation-canvas-contract';
+import { isRoomDesignReadOnly, settleRoomDesignVersion, type CanvasRoomDesign } from '@builderforce/creation-canvas-contract';
 import type { RoomPrevious } from './roomDesignerTypes';
 
 interface Opened {
@@ -21,7 +21,9 @@ const storedAs = (design: CanvasRoomDesign): string => JSON.stringify(design, (_
 export function useOpenedOffice(design: CanvasRoomDesign, editRoom: (edit: (design: CanvasRoomDesign) => CanvasRoomDesign) => void, kept?: RoomPrevious) {
     const [opened, setOpened] = useState<Opened | null>(null);
     const fresh = opened && storedAs(design) === opened.after ? opened : null;
-    const before = fresh?.before ?? kept?.design ?? null;
+    // A kept room that a newer version wrote can be shown but not stored from here, so it is not offered. The host still has it.
+    const stored = kept?.design && !isRoomDesignReadOnly(kept.design) ? kept.design : null;
+    const before = fresh?.before ?? stored;
     const notice = before && { fresh: fresh !== null, dropped: fresh?.dropped ?? 0 };
     const take = useCallback((office: CanvasRoomDesign, dropped: number) => editRoom((current) => {
         // As the writer will store it: at the version it needs.

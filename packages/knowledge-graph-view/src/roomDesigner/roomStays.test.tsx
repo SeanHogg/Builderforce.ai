@@ -133,6 +133,26 @@ it('regression: the room a file replaced can be brought back after the tab was c
     expect(second.result.current.notice).toBeNull();
 });
 
+it('regression: a room design that is uploaded keeps the room it replaces, and Undo brings that one back', async () => {
+    const { now } = twoRooms();
+    const design = new File([JSON.stringify(roomLayoutDesign('boardroom'))], 'board.room.json', { type: 'application/json' });
+    pickFile(words.uploadDesign, design);
+    await screen.findByText(words.importOpened);
+    expect(now.designs.a.layout).toBe('boardroom');
+    press(words.undo);
+    expect(now.designs).toEqual(ROOMS);
+});
+
+it('regression: a kept room that a newer version wrote is not offered, as it could not be stored again', () => {
+    const { store, open } = keptRoom();
+    store.before = { ...roomLayoutDesign('kitchen'), schemaVersion: 99 };
+    const { result } = open();
+    expect(result.current.notice).toBeNull();
+    act(() => result.current.undo());
+    expect(store.design).toEqual(roomLayoutDesign('standup'));
+    expect(store.before.schemaVersion).toBe(99);
+});
+
 it('Undo straight after the opening keeps nothing: there is nothing to lose', () => {
     const { store, open } = keptRoom();
     const { result, rerender } = open();
