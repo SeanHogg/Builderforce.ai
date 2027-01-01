@@ -116,6 +116,12 @@ The shared kernel groups the original 16 steps into six phases. Phase timers ove
 
 </details>
 
+## Timing limits and machine speed
+
+CI machines differ in speed by almost a factor of two, and the replay timings move with them. Each run therefore also times a small fixed CPU workload that uses none of the pipeline code. Its median divided by `machineReferenceMs` in [baseline.json](../../packages/pipeline-bench/baseline.json) is the machine factor, kept between 1 and 1.5. Limits in milliseconds are multiplied by it. Turn, token and byte limits are not.
+
+The report shows the factor, the samples and the CPU model. Without `machineReferenceMs` the factor is 1 and the report says "not calibrated". Changing the workload in [machineSpeed.ts](../../packages/pipeline-bench/src/machineSpeed.ts) means the reference must be measured again.
+
 ## Reproduce
 
 Run `pnpm --dir packages/pipeline-bench bench --mode replay` for all seven hosts. For live timing, use the [benchmark workflow](../../.github/workflows/pipeline-bench.yml) with `mode=live`, `surface=vscode,canvas`, `prompt=plan-only`, `model=claude-haiku-5-5` and `runs=3`.

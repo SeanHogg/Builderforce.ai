@@ -9,6 +9,7 @@ import type { Baseline, BudgetBreach } from "./baseline.js";
 import type { ConsistencyFinding } from "./consistency.js";
 import { efficiencySummary } from "./efficiencyFindings.js";
 import type { FindingRatchet } from "./knownFindings.js";
+import { MAX_MACHINE_FACTOR, pastMachineCap, type MachineSpeed } from "./machineSpeed.js";
 import { dist, type BenchReport, type CellReport, type Distribution } from "./report.js";
 
 /** A GitHub markdown table; `|` inside a cell is escaped. */
@@ -90,6 +91,26 @@ function consistencySection(findings: readonly ConsistencyFinding[], ratchet: Fi
     : [table];
 }
 
+const oneDecimal = (value: number): number => Math.round(value * 10) / 10;
+const twoDecimals = (value: number): number => Math.round(value * 100) / 100;
+
+/** The machine the run was measured on, and what its speed did to the ms budgets. */
+function machineLine(machine: MachineSpeed | undefined): string {
+  if (!machine) return "Machine speed not measured: the ms budgets are not scaled.";
+  const measured = `${machine.cpuModel} · workload median ${oneDecimal(machine.medianMs)} ms (samples ${machine.samplesMs.map(oneDecimal).join(", ")})`;
+  if (machine.ratio === undefined) return `${measured} · not calibrated: baseline.json has no machineReferenceMs, so the ms budgets are not scaled.`;
+  const scaled = `${measured} · reference ${oneDecimal(machine.referenceMs ?? 0)} ms · ms budgets × ${twoDecimals(machine.factor)}`;
+  return pastMachineCap(machine)
+    ? `${scaled}. This machine is ${twoDecimals(machine.ratio)} times slower than the reference, past the cap of ${MAX_MACHINE_FACTOR}: a breach may be the machine, so rerun before reading it as a slowdown.`
+    : scaled;
+}
+
+/** Breaches: the budget as `baseline.json` has it, then the factor and the scaled limit (× 1 for a count, or on a machine at full speed). */
+const breachTable = (breaches: readonly BudgetBreach[]): string => markdownTable(
+  ["prompt", "surface", "metric", "budget", "measured", "machine factor", "scaled limit"],
+  breaches.map((b) => [b.promptId, b.surface, b.metric, b.budget, oneDecimal(b.measured), twoDecimals(b.factor ?? 1), oneDecimal(b.limit ?? b.budget)]),
+);
+
 export function renderMarkdown(report: BenchReport, findings: readonly ConsistencyFinding[], breaches: readonly BudgetBreach[], ratchet?: FindingRatchet, baseline?: Baseline): string {
   const parts = [
     `# Pipeline bench (${report.mode})`,
@@ -108,8 +129,10 @@ export function renderMarkdown(report: BenchReport, findings: readonly Consisten
     "",
     "## Budget",
     "",
+    machineLine(report.machine),
+    "",
     breaches.length
-      ? markdownTable(["prompt", "surface", "metric", "budget", "measured"], breaches.map((b) => [b.promptId, b.surface, b.metric, b.budget, Math.round(b.measured)]))
+      ? breachTable(breaches)
       : report.mode === "replay" ? "Inside budget." : "Not gated in this mode.",
   ];
   for (const c of report.cells) {

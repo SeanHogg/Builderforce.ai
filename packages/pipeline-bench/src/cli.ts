@@ -13,7 +13,8 @@
  * a vocabulary with no reference refuses a selection that covers its surfaces only in part. It records into a staging root and
  * swaps a (prompt, vocabulary) cassette into place only when its whole group recorded cleanly (accepted task, no run or turn error, no gap in a
  * lane's ordinals), so a failed recording leaves the committed cassette as it was. `--update-baseline` refuses a
- * `--surface`/`--prompt` that narrows the matrix, and refuses to write after any suite failed. All I/O is a port, so the
+ * `--surface`/`--prompt` that narrows the matrix, and refuses to write after any suite failed or on a machine too slow to normalise.
+ * The machine's speed is sampled around the suites and scales the ms budgets (`machineSpeed.ts`). All I/O is a port, so the
  * orchestration is tested whole.
  */
 
@@ -29,6 +30,7 @@ import { consistencyRules, type StepOwners, type SurfaceProfile } from "./consis
 import type { BenchMode, BenchPrompt } from "./contract.js";
 import { acceptanceFailures } from "./fingerprint.js";
 import { updatedKnownFindings } from "./knownFindings.js";
+import { machineReference, machineSampler, machineSpeed, pastMachineCap, type MachinePort } from "./machineSpeed.js";
 import type { BenchRecord } from "./report.js";
 import { loadSuite, runsOn } from "./suite.js";
 import { recordingPlan, type RecordingGroup } from "./vocabulary.js";
@@ -62,6 +64,8 @@ export interface CliPorts {
   /** Record mode: stage a recording for the committed cassettes at the (absolute) `root` (`fileCassetteStaging`). */
   stageRecording(root: string): CassetteStaging;
   log(line: string): void;
+  /** The machine's clock and CPU name; without it the run is reported as not measured and its ms budgets are not scaled. */
+  machine?: MachinePort;
 }
 
 const MODES: readonly BenchMode[] = ["replay", "record", "live"];
@@ -226,22 +230,28 @@ async function measure(
   options: CliOptions, ports: CliPorts,
   { prompts, targets, profile, staging, recording }: { prompts: BenchPrompt[]; targets: [string, BenchTarget][]; profile: SurfaceProfile; staging?: CassetteStaging; recording: RecordingGroup[] },
 ): Promise<number> {
+  // Read and checked first: a bad reference must fail before a suite runs or a cassette is swapped.
+  const baselineFile = pkg(ports, "baseline.json");
+  const baseline = ports.readJson<Baseline>(baselineFile);
+  const referenceMs = machineReference(baseline.machineReferenceMs);
   ports.resetDir(options.out);
 
   const env = suiteEnv(options);
   const suiteFailures: string[] = [];
   const failedSurfaces = new Set<string>();
+  const { machine: machinePort } = ports;
+  const sampleMachine = machinePort && machineSampler(machinePort.now);
+  const machineSamples: number[] = sampleMachine ? [sampleMachine()] : [];
   for (const [surface, target] of targets) {
     ports.log(`pipeline-bench: ${surface} (${target.dir}, ${options.mode}, ${options.runs} run(s))`);
     const code = await ports.run("pnpm", ["exec", "vitest", "run", target.suite, "--maxWorkers=1"], { cwd: join(ports.repoRoot, target.dir), env });
+    if (sampleMachine) machineSamples.push(sampleMachine());
     if (code !== 0) {
       failedSurfaces.add(surface);
       suiteFailures.push(`${surface}: its bench suite exited ${code} (${target.dir}/${target.suite})`);
     }
   }
 
-  const baselineFile = pkg(ports, "baseline.json");
-  const baseline = ports.readJson<Baseline>(baselineFile);
   const rules = consistencyRules(profile, ports.readJson<StepOwners>(pkg(ports, "src", "stepOwners.json")));
   const nonParity = new Set(targets.filter(([, t]) => t.parity === false).map(([s]) => s));
   const records = readRecords(options.out);
@@ -255,7 +265,8 @@ async function measure(
   }
   const recordingFailed = staging && !promoteRecorded(staging, recording, records, prompts, failedSurfaces, ports.log);
   const surfaces = targets.map(([s]) => s);
-  const verdict = analyze({ mode: options.mode, records, prompts, rules, baseline, nonParity, surfaces });
+  const machine = machinePort && machineSpeed(machineSamples, machinePort.cpuModel(), referenceMs);
+  const verdict = analyze({ mode: options.mode, records, prompts, rules, baseline, nonParity, surfaces, ...(machine ? { machine } : {}) });
 
   const markdown = suiteFailures.length ? `${verdict.markdown}\n## Suites that did not run\n\n${suiteFailures.map((f) => `- ${f}`).join("\n")}\n` : verdict.markdown;
   const { known, unknown, closed } = verdict.ratchet;
@@ -267,6 +278,11 @@ async function measure(
     // A baseline is measured from a whole run: a suite that failed would write budgets and findings from a partial one.
     if (suiteFailures.length) {
       ports.log(`pipeline-bench: --update-baseline refused: ${suiteFailures.length} suite(s) failed, so baseline.json is unchanged. Fix them and re-run.`);
+      return 1;
+    }
+    // Past the cap the stage times no longer follow the workload's ratio closely enough to normalise by it.
+    if (pastMachineCap(machine)) {
+      ports.log("pipeline-bench: --update-baseline refused: this machine is slower than the cap the budgets can be normalised for (see the report's Budget section), so baseline.json is unchanged. Re-run on a faster machine.");
       return 1;
     }
     const knownFindings = updatedKnownFindings(verdict.findings, baseline.knownFindings, options.triage);

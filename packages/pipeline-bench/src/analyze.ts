@@ -12,6 +12,7 @@ import { consistencyFindings, durableStoreFindings, missingSurfaceFindings, reco
 import type { BenchMode, BenchPrompt, Fingerprint } from "./contract.js";
 import { fingerprint } from "./fingerprint.js";
 import { ratchetFindings, type FindingRatchet } from "./knownFindings.js";
+import type { MachineSpeed } from "./machineSpeed.js";
 import { buildReport, recordCells, type BenchRecord, type BenchReport } from "./report.js";
 import { renderMarkdown } from "./reportMarkdown.js";
 import { runsOn } from "./suite.js";
@@ -87,9 +88,11 @@ export function analyze(input: {
   nonParity?: ReadonlySet<string>;
   /** The surfaces that were selected to run: each must have a cell for every prompt it runs. */
   surfaces?: readonly string[];
+  /** The machine the run was measured on: its speed factor scales the ms budgets. */
+  machine?: MachineSpeed;
 }): BenchVerdict {
   const compared = (surface: string) => !input.nonParity?.has(surface);
-  const report = buildReport(input.mode, input.records);
+  const report: BenchReport = { ...buildReport(input.mode, input.records), ...(input.machine ? { machine: input.machine } : {}) };
   const repeats = repeatFingerprints(input.records, input.prompts, input.rules);
   const fingerprints = repeats.map(cellFingerprint);
   const parityFingerprints = fingerprints.filter((fp) => compared(fp.surface));

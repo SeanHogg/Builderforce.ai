@@ -18,5 +18,6 @@ export * from "./stats.js";
 export * from "./analyze.js";
 export * from "./stopTrigger.js";
 export * from "./knownFindings.js";
+export * from "./machineSpeed.js";
 export * from "./realModel.js";
 export * from "./stepBoundaries.js";

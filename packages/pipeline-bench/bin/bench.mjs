@@ -6,6 +6,7 @@
  */
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpus } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { rerunWithTsx } from '../../../scripts/lib/rerunWithTsx.mjs';
@@ -49,6 +50,7 @@ const ports = {
   resetDir: (dir) => { rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true }); },
   stageRecording: (root) => fileCassetteStaging(root),
   log,
+  machine: { now: () => performance.now(), cpuModel: () => cpus()[0]?.model.trim() || 'unknown CPU' },
 };
 
 try {

@@ -10,6 +10,7 @@ import { answeredBy, isDeterministicFinishSpan, orderedSpans, totalTurns } from 
 import { cellStandardsFails } from "./standardsFails.js";
 import { cellEfficiency } from "./efficiencyFindings.js";
 import { percentile } from "@builderforce/code/measure";
+import type { MachineSpeed } from "./machineSpeed.js";
 import type { StopOutcome } from "./stopTrigger.js";
 
 /** One run as the CLI collected it: the driver's run, the model's request drift and, for a `stop` prompt, what the Stop saw. */
@@ -99,6 +100,8 @@ export interface BenchReport {
   schemaVersion: 1;
   mode: BenchMode;
   cells: CellReport[];
+  /** The machine the run was measured on (`machineSpeed.ts`); absent when it was not measured, and on a report written before this field. */
+  machine?: MachineSpeed;
 }
 
 export const dist = (values: readonly number[]): Distribution => ({ p50: percentile(values, 50), p95: percentile(values, 95) });
