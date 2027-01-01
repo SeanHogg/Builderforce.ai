@@ -19,6 +19,11 @@ process.stdout.write(
   + `Slowest: ${slowest.map((r) => `${r.name} ${(r.ms / 1000).toFixed(1)}s`).join(', ')}.\n`,
 );
 if (failed.length) {
+  // On GitHub each failed guard is an annotation too, so the reason can be read without opening the log.
+  if (process.env.GITHUB_ACTIONS) {
+    const escaped = (text) => text.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
+    for (const { name, output } of failed) process.stdout.write(`::error title=${name}::${escaped(output.slice(-6000).trim()) || 'failed without output'}\n`);
+  }
   process.stdout.write(`Failed: ${failed.map((r) => r.name).join(', ')}\n`);
   process.exit(1);
 }

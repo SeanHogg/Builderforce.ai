@@ -34513,6 +34513,9 @@
       "freelancer-earnings": {
         "description": "Un único extracto de todos los espacios de trabajo que te han pagado: bruto, la comisión de la plataforma y por qué es la que es, neto, lo que sigue en depósito y cada transacción detrás de esas cifras, además de adónde nos has dicho que enviemos el dinero."
       },
+      "media": {
+        "description": "La presentación de ventas en PDF listo para imprimir o PowerPoint, con cada diapositiva como imagen para compartir con tus clientes potenciales."
+      },
       "learning": {
         "description": "Rutas de aprendizaje sobre tus cursos, los requisitos previos que las desbloquean y el Learning Record Store xAPI del propio espacio de trabajo."
       }

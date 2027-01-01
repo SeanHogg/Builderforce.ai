@@ -1620,9 +1620,10 @@ jobs:
           # .next/types, which tsconfig includes, so this checks what the build checked.
           - name: type-check
             run: pnpm exec next typegen && npm run type-check
-          # The same lint `next build` ran (its directories, its errors-only failure).
+          # The same lint `next build` ran (its directories, its errors-only failure). `stylish` is the format
+          # setup-node's matcher turns into annotations.
           - name: lint
-            run: pnpm exec next lint
+            run: pnpm exec next lint --format stylish
           # The Brain and Rovr adapter cases are covered by the oracle jobs below.
           # Run the frontend-specific Canvas and outcome cases once here.
           - name: conformance (brain-embedded + canvas)

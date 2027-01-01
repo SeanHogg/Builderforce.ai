@@ -27,6 +27,7 @@ vi.mock('@/lib/knowledge/useAgentWorldCopy', async () => {
 vi.mock('@/lib/knowledge/webDirectoryProviders', () => ({ webDirectoryProviders: mocks.providers }));
 vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
 
+import { openWorldSearch } from './testing/worldPlaces';
 import { CanvasWorldSurface as CanvasKnowledgeSurface } from './CanvasWorldSurface';
 
 const REF = 'src:p::a.md';
@@ -142,7 +143,7 @@ describe('CanvasKnowledgeSurface', () => {
     render(<CanvasKnowledgeSurface projectId={7} onExit={onExit} />);
     const region = screen.getByTestId('canvas-knowledge-surface');
     await openList({ screen, fireEvent });
-    fireEvent.keyDown(await screen.findByRole('searchbox', { name: 'Search' }), { key: 'Escape' });
+    fireEvent.keyDown(await openWorldSearch(), { key: 'Escape' });
     expect(onExit).not.toHaveBeenCalled();
     fireEvent.keyDown(region, { key: 'Escape' });
     expect(onExit).toHaveBeenCalledTimes(1);

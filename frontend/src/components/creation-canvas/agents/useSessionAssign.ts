@@ -36,7 +36,7 @@ export function useSessionAssign(run: (line: string) => void): PromptOptionsSess
           : team === 'failed' ? t('assign.notLoaded')
             : undefined;
 
-  const contribution = useMemo<ComposerCommandContribution | null>(() => {
+  const contribution = useMemo((): ComposerCommandContribution | null => {
     if (!onBoard) return null;
     // None while the team is not known: an "Assign …" line then waits for it, or is answered with the reason it could not be read.
     const agents = team !== 'ready' ? [] : [

@@ -57,7 +57,7 @@ export const UNMAPPED = [
       'set-function-length 1.2.2', 'signal-exit 3.0.7', 'slice-ansi 10.0.0', 'slice-ansi 9.0.0', 'smol-toml 1.9.1',
       'space-separated-tokens 2.0.2', 'stack-utils 2.0.6', 'state-local 1.0.7', 'string-width 8.3.0', 'strip-ansi 7.2.0', 'stylis 4.4.0',
       'sucrase 3.35.1', 'suspend-react 0.1.3', 'terminal-size 4.0.1', 'to-buffer 1.2.2', 'trim-lines 3.0.1', 'troika-three-utils 0.52.5',
-      'troika-worker-utils 0.52.0', 'trough 2.2.0', 'ts-interface-checker 0.1.13', 'tslib 2.8.1', 'tslib 2.9.1', 'typed-array-buffer 1.0.3',
+      'troika-worker-utils 0.52.0', 'trough 2.2.0', 'ts-interface-checker 0.1.13', 'tslib 1.14.1', 'tslib 2.8.1', 'tslib 2.9.1', 'typed-array-buffer 1.0.3',
       'unified 11.0.5', 'unist-util-is 6.0.1', 'unist-util-position 5.0.0', 'unist-util-stringify-position 4.0.0', 'unist-util-visit 5.1.0',
       'unist-util-visit 5.2.0', 'unist-util-visit-parents 6.0.2', 'unist-util-visit-parents 6.1.0', 'use-intl 4.14.9', 'use-intl 4.15.1',
       'use-sync-external-store 1.7.0', 'vfile-message 4.0.3', 'vfile-message 4.0.4', 'web-namespaces 2.0.1',

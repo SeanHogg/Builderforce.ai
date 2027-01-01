@@ -27,7 +27,9 @@ const owed = () => renderHook(() => useTownVisit(true)).result.current;
 beforeEach(() => {
   state.confirm.mockClear();
   act(() => visitTown(null, ''));
-  act(() => townVisited(owed()!.nonce));
+  // Read outside `act`: a hook rendered inside one has no result until it ends.
+  const { nonce } = owed()!;
+  act(() => townVisited(nonce));
 });
 
 it.each([

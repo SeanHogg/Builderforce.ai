@@ -34513,6 +34513,9 @@
       "freelancer-earnings": {
         "description": "Un seul relevé pour tous les espaces de travail qui vous ont payé : le brut, la commission de la plateforme et pourquoi elle vaut ce qu'elle vaut, le net, ce qui reste sous séquestre, et chaque transaction derrière ces chiffres — ainsi que l'endroit où vous nous avez demandé d'envoyer l'argent."
       },
+      "media": {
+        "description": "La présentation commerciale en PDF prêt à imprimer ou PowerPoint, avec chaque diapositive en image à partager avec vos prospects."
+      },
       "learning": {
         "description": "Des parcours d’apprentissage sur vos cours, les prérequis qui les déverrouillent, et le Learning Record Store xAPI de l’espace de travail."
       }

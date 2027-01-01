@@ -12,15 +12,20 @@ export async function addWorldObject(kind: CreationObjectKind): Promise<void> {
   fireEvent.click(screen.getByTestId(`canvas-picker-${kind}`));
 }
 
-/** The places the World's search lists under exactly this name. It opens from More, among the view controls. */
-export async function findWorldPlaces(name: string): Promise<HTMLElement[]> {
+/** Opens the World's search from More, among the view controls, and gives its field. Already open ⇒ it is left open. */
+export async function openWorldSearch(): Promise<HTMLElement> {
   const tools = await screen.findByTestId('agent-world-view-tools');
   if (!within(tools).queryByRole('searchbox')) {
     if (!within(tools).queryByTestId('agent-world-more-search')) fireEvent.click(within(tools).getByTestId('agent-world-more').querySelector('summary')!);
     fireEvent.click(await within(tools).findByTestId('agent-world-more-search'));
   }
-  fireEvent.change(within(tools).getByRole('searchbox'), { target: { value: name } });
-  return within(tools.querySelector<HTMLElement>('.aw-search-results')!).queryAllByRole('button', { name });
+  return within(tools).getByRole('searchbox');
+}
+
+/** The places the World's search lists under exactly this name. */
+export async function findWorldPlaces(name: string): Promise<HTMLElement[]> {
+  fireEvent.change(await openWorldSearch(), { target: { value: name } });
+  return within(screen.getByTestId('agent-world-view-tools').querySelector<HTMLElement>('.aw-search-results')!).queryAllByRole('button', { name });
 }
 
 /** The session's own ••• menu over the World: the World bar's Tools, then its last row. Already open ⇒ it is left open. */

@@ -34513,6 +34513,9 @@
       "freelancer-earnings": {
         "description": "Eine Abrechnung über alle Workspaces hinweg, die dich bezahlt haben: brutto, die Plattformgebühr und warum sie so hoch ist, netto, was noch treuhänderisch gehalten wird, und jede Transaktion hinter diesen Zahlen — dazu der Weg, den du für die Auszahlung angegeben hast."
       },
+      "media": {
+        "description": "Die Vertriebspräsentation als druckfertiges PDF oder PowerPoint, dazu jede Folie als Bild zum Teilen mit Ihren Interessenten."
+      },
       "learning": {
         "description": "Lernpfade über deine Kurse, die Voraussetzungen, die sie freischalten, und der eigene xAPI Learning Record Store des Workspace."
       }

@@ -33771,6 +33771,9 @@
       "freelancer-earnings": {
         "description": "One statement across every workspace that has paid you: gross, the platform fee and why it is what it is, net, what is still held in escrow, and every transaction behind those numbers — plus where you have told us to send the money."
       },
+      "media": {
+        "description": "The sales deck as a print-ready PDF or PowerPoint, with every slide as an image to share with the people you sell to."
+      },
       "learning": {
         "description": "Learning paths over your courses, the prerequisites that gate them, and the workspace’s own xAPI Learning Record Store."
       }

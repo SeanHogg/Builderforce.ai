@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import type { BrainRunSnapshot, RunKey } from '@seanhogg/builderforce-brain-embedded';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import { roomStationInstances } from '@/lib/canvas/roomStations';
-import type { CanvasBoardBridge } from '../canvasBoardBridge';
+import type { CanvasBoardBridge, OpenWorldAgent } from '../canvasBoardBridge';
 import { appManifestAgentNodes } from '@/lib/canvas/manifestAgents';
 
 /**
@@ -74,7 +74,7 @@ const RECOVERED: Partial<BrainRunSnapshot> = {
   ],
 };
 
-function renderPanel(openWorldAgent?: (id: string) => void) {
+function renderPanel(openWorldAgent?: OpenWorldAgent) {
   const bridge: CanvasBoardBridge = {
     sessionId: SESSION, title: 'Agents', persistence: 'server', settled: true, objects: OBJECTS, appManifest: null, agentNodes: appManifestAgentNodes(OBJECTS),
     openWorldAgent, viewer: { userId: 'u1', displayName: 'Ada' }, edits: null, notice: vi.fn(),

@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import type { AuthUser } from './auth';
+import type { AuthUser } from './types';
 import { useAuth } from './AuthContext';
 import { isFreelancerAllowedPath, isSalesAllowedPath } from './navGroups';
 import { classifyShell } from './shellRouting';
