@@ -36,7 +36,7 @@ export interface AgentWorldHubOptions {
 export interface AgentWorldHub {
   /** Number, keep and broadcast these events. */
   emit(bodies: readonly ProtocolBody[]): void;
-  /** The kept events, oldest first: a copy built at call time, so a caller cannot change the log. */
+  /** The kept events that were reported, oldest first: a copy built at call time, so a caller cannot change the log. */
   history(): readonly ProtocolEvent[];
   /** Feed the sink every new event (no replay). Returns the detach. */
   attach(sink: AgentWorldSink): () => void;
@@ -84,23 +84,51 @@ export function createAgentWorldHub(options: AgentWorldHubOptions): AgentWorldHu
     return missing.length === 0 ? body : { ...body, ...Object.fromEntries(missing) };
   };
 
+  /** What the hub said itself: no source reported it. */
+  const own = new WeakSet<ProtocolEvent>();
+  const numbered = (body: ProtocolBody): ProtocolEvent => ({ ...body, v: PROTOCOL_VERSION, seq: ++seq, ts: now(), stream: AGENT_WORLD_STREAM }) as ProtocolEvent;
+
+  const publish = (event: ProtocolEvent): void => {
+    if (size < capacity) {
+      ring[(head + size) % capacity] = event;
+      size += 1;
+    } else {
+      ring[head] = event;
+      head = (head + 1) % capacity;
+    }
+    for (const sink of [...sinks]) deliver(sink, event);
+  };
+  const publishOwn = (body: ProtocolBody): ProtocolEvent => {
+    const event = numbered(body);
+    own.add(event);
+    publish(event);
+    return event;
+  };
+  /** An open World drops an agent when the pins do, as one opened now would not show it. The pins are not told: they may have set it aside. */
+  const sayLeft = (agentIds: readonly string[]): void => agentIds.forEach((agentId) => publishOwn({ type: "agent.left", agentId }));
+
+  /** An agent that is heard from again after it was set aside: an open World, which let it go, is told who it is first. */
+  const sayBack = (body: ProtocolBody): void => {
+    if (!("agentId" in body) || body.type === "agent.left") return;
+    for (const fact of pins.setAside(body.agentId)) {
+      // Not a new run again: that would clear the files it wrote meanwhile.
+      const said = publishOwn(fact.type === "agent.status" ? { ...fact, newRun: undefined } : fact);
+      sayLeft(pins.keep(said, [body]));
+    }
+  };
+
   return {
     emit(bodies) {
       for (const reported of bodies) {
         const body = withKnownFacts(reported);
-        const event = { ...body, v: PROTOCOL_VERSION, seq: ++seq, ts: now(), stream: AGENT_WORLD_STREAM } as ProtocolEvent;
-        pins.keep(event, bodies);
-        if (size < capacity) {
-          ring[(head + size) % capacity] = event;
-          size += 1;
-        } else {
-          ring[head] = event;
-          head = (head + 1) % capacity;
-        }
-        for (const sink of [...sinks]) deliver(sink, event);
+        sayBack(body);
+        const event = numbered(body);
+        const dropped = pins.keep(event, bodies);
+        publish(event);
+        sayLeft(dropped);
       }
     },
-    history: () => kept(),
+    history: () => kept().filter((event) => !own.has(event)),
     attach(sink) {
       sinks.add(sink);
       return () => sinks.delete(sink);

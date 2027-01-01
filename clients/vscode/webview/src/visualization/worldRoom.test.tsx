@@ -127,7 +127,14 @@ describe('useWorldRoom', () => {
     async function refused() {
       let found: typeof kitchen = kitchen;
       let reload = true;
-      host.answer = (type) => (type === 'agentWorld.room.write' ? { reload } : { design: found });
+      let last = kitchen;
+      // The host compares an edit with the room it last read, and hands it back with the next one.
+      host.answer = (type, payload) => {
+        if (type === 'agentWorld.room.write') return { reload };
+        const on = last;
+        last = found;
+        return { design: found, ...(payload?.made ? { unsaved: { on, made: payload.made } } : {}) };
+      };
       const { result } = renderHook(() => useWorldRoom(pieceName));
       await act(async () => {});
       vi.useFakeTimers();
@@ -171,6 +178,73 @@ describe('useWorldRoom', () => {
       expect(result.current.design.floor.width).toBe(kitchen.floor.width);
       expect(sent()).toHaveLength(1);
     });
+  });
+
+  it('regression: a save sent as the World closes asks the host to keep an edit it cannot save, and the next World offers that edit', async () => {
+    const wide = { ...kitchen, floor: { ...kitchen.floor, width: 30 } };
+    const first = renderHook(() => useWorldRoom(pieceName));
+    await act(async () => {});
+    act(() => { first.result.current.change(wide); });
+    first.unmount();
+    expect(writes().map(({ payload }) => payload)).toEqual([expect.objectContaining({ keep: true, design: expect.objectContaining({ floor: wide.floor }) })]);
+
+    const tall = { ...kitchen, wall: { ...kitchen.wall, height: 5 } };
+    host.answer = (type) => (type === 'agentWorld.room.write' ? { reload: false } : { design: tall, unsaved: { on: kitchen, made: wide } });
+    const { result } = renderHook(() => useWorldRoom(pieceName));
+    await act(async () => {});
+    expect(result.current.design.floor.width).toBe(kitchen.floor.width);
+    act(() => { result.current.refused!.apply(); });
+    expect(result.current.design).toMatchObject({ floor: { width: 30 }, wall: { height: 5 } });
+    expect(result.current.refused).toBeNull();
+  });
+
+  it('regression: an applied edit is sent at once and marked, and nothing tells the host to forget it; a discarded one is forgotten and the next is offered', async () => {
+    const wide = { ...kitchen, floor: { ...kitchen.floor, width: 30 } };
+    const tall = { ...kitchen, wall: { ...kitchen.wall, height: 5 } };
+    const kept = (made: typeof kitchen) => ({ unsaved: { on: kitchen, made } });
+    host.answer = (type) => (type === 'agentWorld.room.read' ? { design: kitchen, ...kept(wide) } : type === 'agentWorld.room.write' ? { reload: false, ...kept(tall) } : {});
+    const { result } = renderHook(() => useWorldRoom(pieceName));
+    await act(async () => {});
+    vi.useFakeTimers();
+    act(() => { result.current.refused!.apply(); });
+    // No time has passed.
+    expect(writes().map(({ payload }) => payload)).toEqual([expect.objectContaining({ applied: true, keep: true, design: expect.objectContaining({ floor: wide.floor }) })]);
+    const forgotten = () => [...host.requests, ...host.posts].filter(({ type }) => type === 'agentWorld.room.forget');
+    await act(settled);
+    act(() => { vi.advanceTimersByTime(WORLD_ROOM_WRITE_MS); });
+    expect([writes().length, forgotten().length]).toEqual([1, 0]);
+
+    expect(result.current.refused).not.toBeNull();
+    await act(async () => { result.current.refused!.discard(); await settled(); });
+    expect(forgotten()).toHaveLength(1);
+    expect(result.current.refused).toBeNull();
+    expect(writes()).toHaveLength(1);
+  });
+
+  it('regression: the host has an edit at once, before it is written, because a tab that closes can send nothing any more', async () => {
+    const { result } = renderHook(() => useWorldRoom(pieceName));
+    await act(async () => {});
+    vi.useFakeTimers();
+    act(() => { result.current.applyPreset('boardroom'); });
+    expect(writes()).toHaveLength(0);
+    expect(host.posts).toEqual([{ type: 'agentWorld.room.draft', payload: { design: expect.objectContaining({ layout: 'boardroom' }) } }]);
+  });
+
+  it('regression: after a refused save the host is given the room on screen, so an earlier save that failed is in the edit too', async () => {
+    let reload = false;
+    host.answer = (type) => (type === 'agentWorld.room.write' ? { reload } : { design: kitchen });
+    const { result } = renderHook(() => useWorldRoom(pieceName));
+    await act(async () => {});
+    vi.useFakeTimers();
+    const save = () => act(async () => { vi.advanceTimersByTime(WORLD_ROOM_WRITE_MS); await settled(); });
+    act(() => { result.current.change({ ...kitchen, floor: { ...kitchen.floor, width: 30 } }); });
+    await save();
+    reload = true;
+    act(() => { result.current.change({ ...result.current.design, wall: { ...kitchen.wall, height: 5 } }); });
+    await save();
+    const reads = host.requests.filter(({ type }) => type === 'agentWorld.room.read');
+    expect(reads).toHaveLength(2);
+    expect(reads[1]!.payload!.made).toMatchObject({ floor: { width: 30 }, wall: { height: 5 } });
   });
 
   it('a save that failed for another reason keeps the edit on screen, for the next save to carry', async () => {

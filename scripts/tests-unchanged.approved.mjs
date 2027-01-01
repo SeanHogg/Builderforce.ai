@@ -403,7 +403,7 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'clients/vscode/src/panels/visualizationPanel.test.ts',
-    blob: 'b2f45db4e764635996ae9c1a1ffe109b07dd6f96',
+    blob: '764288cb2404e131668ea928844f4a0845b140df',
     // Exercise World places without a selected project, message routing, visibility and disposal.
     // Re-bound 2026-12-31: appends two regression cases, an object opening on its own canvas and Insights without a project.
     changed: "Adds regressions for project labels and deep links, board authorization and historical audit source revisions; adds a regression that a failed gitContext import on Open on GitHub is surfaced (mocks gain workspace and surfaceError).",

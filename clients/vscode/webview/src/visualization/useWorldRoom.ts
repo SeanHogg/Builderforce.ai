@@ -2,8 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { canvasRoomDesignFrom, defaultCanvasRoomDesign, isRoomDesignReadOnly, reapplyRoomEdit, roomLayoutDesign, type CanvasRoomDesign, type RoomLayoutId } from '@builderforce/creation-canvas-contract';
 import type { WorldRoom } from '@builderforce/knowledge-graph-view';
 import { useRoomView, type RoomPieceSelection, type RoomPrevious, type RoomUnavailable } from '@builderforce/knowledge-graph-view/room-designer';
-import { request } from '../bridge/bridgeTransport';
-import { AGENT_WORLD_ROOM_READ, AGENT_WORLD_ROOM_WRITE, type AgentWorldRoomReply, type AgentWorldRoomSaveReply } from '../../../src/panels/agentWorldFrames';
+import { post, request } from '../bridge/bridgeTransport';
+import {
+  AGENT_WORLD_ROOM_DRAFT, AGENT_WORLD_ROOM_FORGET, AGENT_WORLD_ROOM_READ, AGENT_WORLD_ROOM_WRITE,
+  type AgentWorldRoomForgetReply, type AgentWorldRoomReply, type AgentWorldRoomSaveReply, type UnsavedRoomEdit,
+} from '../../../src/panels/agentWorldFrames';
 import { messageOf } from '../../../src/shared/messageOf';
 
 /** How long an edit settles before it is written to `.builderforce/hq.room.json`: a drag is many edits, one write. */
@@ -12,7 +15,11 @@ export const WORLD_ROOM_WRITE_MS = 400;
 /** The stored room is being read. */
 const READING: RoomUnavailable = {};
 
-/** A change that was not saved because the stored room had changed: it waits for the person. */
+/** An edit the host kept, as the contract reads it. */
+const unsavedEdit = (kept: UnsavedRoomEdit | undefined): UnsavedRoomEdit<CanvasRoomDesign> | null =>
+  (kept ? { on: canvasRoomDesignFrom(kept.on), made: canvasRoomDesignFrom(kept.made) } : null);
+
+/** A change that was not saved, in this World or the one before it: it waits for the person. */
 export interface RefusedRoomEdit {
   /** Make it again on the room shown now. */
   apply(): void;
@@ -36,10 +43,12 @@ export interface WorldRoomState {
 /**
  * THE VS CODE WORLD'S HQ ROOM — the design the World's Design mode and its Room design tab edit, kept in the workspace at
  * `.builderforce/hq.room.json` (`agentWorld/worldRoomHost.ts`): read when the World opens, written after each edit (debounced,
- * and flushed when the World closes). One writer (`change`) for the stage's grips and the tab's buttons, as on the web canvas.
+ * and flushed when the World leaves the page; the host has each edit at once as a draft, because a closed tab can send nothing).
+ * One writer (`change`) for the stage's grips and the tab's buttons, as on the web canvas.
  * Until the stored room was read there is nothing to change: an edit of the default room would be written over it. When the host
- * answers that the stored room is not the one this World read, that one is read and shown, and the edit is kept until the person
- * makes it again on that room (which can be refused again) or discards it. Nothing of it is written meanwhile.
+ * answers that the stored room is not the one this World read, that one is read and shown. The host keeps every edit that was not
+ * saved (`worldRoomUnsaved.ts`), also when the World closes, and the read hands it back: it waits until the person makes it again on
+ * the room shown then or discards it. Made again it is saved at once, and the host lets go of it only when that save is through.
  */
 export function useWorldRoom(pieceName: (kind: string) => string, readModel?: WorldRoom['readModel']): WorldRoomState {
   const [design, setDesign] = useState<CanvasRoomDesign>(defaultCanvasRoomDesign);
@@ -56,11 +65,10 @@ export function useWorldRoom(pieceName: (kind: string) => string, readModel?: Wo
   const unsaved = useRef<CanvasRoomDesign | null | undefined>(undefined);
   const shown = useRef(design);
   shown.current = design;
-  /** The room as the disk last had it, as far as this World knows: what a refused edit was made on. */
-  const stored = useRef(design);
-  const [edit, setEdit] = useState<{ on: CanvasRoomDesign; made: CanvasRoomDesign } | null>(null);
+  const [edit, setEdit] = useState<UnsavedRoomEdit<CanvasRoomDesign> | null>(null);
 
-  const read = useCallback(() => {
+  /** `made`: the room on screen, whose last save was refused. */
+  const read = useCallback((made?: CanvasRoomDesign) => {
     const mine = ++reads.current;
     writable.current = false;
     setUnavailable(READING);
@@ -68,12 +76,12 @@ export function useWorldRoom(pieceName: (kind: string) => string, readModel?: Wo
     if (pending.current) clearTimeout(pending.current.timer);
     pending.current = null;
     unsaved.current = undefined;
-    request<AgentWorldRoomReply>(AGENT_WORLD_ROOM_READ)
+    request<AgentWorldRoomReply>(AGENT_WORLD_ROOM_READ, made && { made })
       .then((reply) => {
         if (mine !== reads.current) return;
         const found = reply?.design != null ? canvasRoomDesignFrom(reply.design) : null;
-        stored.current = found ?? shown.current;
         if (found) setDesign(found);
+        setEdit(unsavedEdit(reply?.unsaved));
         setBefore(reply?.before != null ? canvasRoomDesignFrom(reply.before) : null);
         writable.current = found === null || !isRoomDesignReadOnly(found);
         setUnavailable(null);
@@ -84,22 +92,19 @@ export function useWorldRoom(pieceName: (kind: string) => string, readModel?: Wo
       });
   }, []);
 
-  const flush = useCallback(() => {
+  /** `applied`: the pending design holds the edit that was offered. */
+  const flush = useCallback((applied = false) => {
     const next = pending.current;
     if (!next) return;
     clearTimeout(next.timer);
     pending.current = null;
     const from = reads.current;
     // The room this one replaces goes in the same message: the host stores it first.
-    request<AgentWorldRoomSaveReply>(AGENT_WORLD_ROOM_WRITE, { design: next.design, ...(unsaved.current === undefined ? {} : { before: unsaved.current }) })
+    request<AgentWorldRoomSaveReply>(AGENT_WORLD_ROOM_WRITE, { design: next.design, keep: true, ...(applied ? { applied } : {}), ...(unsaved.current === undefined ? {} : { before: unsaved.current }) })
       .then((reply) => {
         if (from !== reads.current) return;
-        if (!reply?.reload) { stored.current = next.design; return; }
-        const on = stored.current;
-        const made = pending.current?.design ?? shown.current;
-        // One refused before and not decided yet goes with it: the person decides on both.
-        setEdit((last) => ({ on, made: last ? reapplyRoomEdit(last.on, last.made, made) : made }));
-        read();
+        if (reply?.reload) read(pending.current?.design ?? shown.current);
+        else if (applied) setEdit(unsavedEdit(reply?.unsaved));
       })
       .catch((error: unknown) => console.warn('[agent world] the HQ room\'s save was not answered', error));
     unsaved.current = undefined;
@@ -113,6 +118,7 @@ export function useWorldRoom(pieceName: (kind: string) => string, readModel?: Wo
   const schedule = useCallback((next: CanvasRoomDesign) => {
     if (pending.current) clearTimeout(pending.current.timer);
     pending.current = { design: next, timer: setTimeout(flush, WORLD_ROOM_WRITE_MS) };
+    post(AGENT_WORLD_ROOM_DRAFT, { design: next, ...(unsaved.current === undefined ? {} : { before: unsaved.current }) });
   }, [flush]);
 
   const change = useCallback((next: CanvasRoomDesign) => {
@@ -128,7 +134,18 @@ export function useWorldRoom(pieceName: (kind: string) => string, readModel?: Wo
     // Goes out with the next write, which an edit that follows at once takes over.
     schedule(pending.current?.design ?? shown.current);
   }, [schedule]);
-  const discard = useCallback(() => setEdit(null), []);
+  const discard = useCallback(() => {
+    setEdit(null);
+    const from = reads.current;
+    request<AgentWorldRoomForgetReply>(AGENT_WORLD_ROOM_FORGET)
+      .then((reply) => { if (from === reads.current) setEdit(unsavedEdit(reply?.unsaved)); })
+      .catch((error: unknown) => console.warn('[agent world] the discarded edit was not answered', error));
+  }, []);
+  const apply = useCallback((kept: UnsavedRoomEdit<CanvasRoomDesign>) => {
+    setEdit(null);
+    change(reapplyRoomEdit(kept.on, kept.made, shown.current));
+    flush(true);
+  }, [change, flush]);
   const previous = useMemo<RoomPrevious>(() => ({ design: before, keep }), [before, keep]);
 
   // Where the person is in the building, the same one on the stage and in the tab.
@@ -141,7 +158,7 @@ export function useWorldRoom(pieceName: (kind: string) => string, readModel?: Wo
   const selection = useMemo<RoomPieceSelection>(() => ({ id: picked, select: setPicked, view }), [picked, view]);
   // On a room that cannot be changed there is nothing to make it again on; it is still kept.
   const refused = useMemo<RefusedRoomEdit | null>(() => (edit && !fixed
-    ? { apply: () => { change(reapplyRoomEdit(edit.on, edit.made, shown.current)); discard(); }, discard }
-    : null), [edit, fixed, change, discard]);
+    ? { apply: () => apply(edit), discard }
+    : null), [edit, fixed, apply, discard]);
   return { room, design, unavailable, change, applyPreset, previous, selection, refused };
 }

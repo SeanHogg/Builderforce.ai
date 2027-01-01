@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import {
-  AGENT_WORLD_ROOM_BINDINGS, AGENT_WORLD_ROOM_DOWNLOAD, AGENT_WORLD_ROOM_EXPORT, AGENT_WORLD_ROOM_OPEN, AGENT_WORLD_ROOM_READ,
+  AGENT_WORLD_ROOM_BINDINGS, AGENT_WORLD_ROOM_DOWNLOAD, AGENT_WORLD_ROOM_DRAFT, AGENT_WORLD_ROOM_EXPORT, AGENT_WORLD_ROOM_FORGET, AGENT_WORLD_ROOM_OPEN, AGENT_WORLD_ROOM_READ,
   AGENT_WORLD_ROOM_SELL, AGENT_WORLD_ROOM_UPLOAD, AGENT_WORLD_ROOM_WRITE, WORLD_ROOM_FILE,
   type AgentWorldRoomReply, type AgentWorldRoomSaveReply, type AgentWorldRoomUploadReply,
 } from "../panels/agentWorldFrames";
@@ -10,7 +10,8 @@ import { logLine } from "../diagnostics/errorReporter";
 import { ASSET_MAX_MODEL_BYTES } from "@builderforce/asset-limits";
 import { byteSizeText } from "../shared/byteSizeText";
 import { messageOf } from "../shared/messageOf";
-import { StoredRoomKept, jsonBytes, nameOf, readRoom, readRoomFile, saveRoom, workspaceFolder } from "./worldRoomStore";
+import { jsonBytes, nameOf, readRoomFile, workspaceFolder } from "./worldRoomFiles";
+import { StoredRoomKept, discardUnsaved, readRoom, saveRoom } from "./worldRoomStore";
 
 export { worldRoomUri } from "./worldRoomStore";
 
@@ -34,15 +35,27 @@ type RoomMessage = { type: string; id?: string } & Record<string, unknown>;
 const ROOM_FILTERS = (): Record<string, string[]> => ({ [vscode.l10n.t("Room design")]: ["json"] });
 
 /** Save an edit. The person is told of one that did not go through; `reload`: the disk holds another room, which the World has to show. */
-async function writeRoom(design: unknown, before: unknown): Promise<AgentWorldRoomSaveReply> {
+async function writeRoom({ design, before, keep, applied }: Record<string, unknown>): Promise<AgentWorldRoomSaveReply> {
   try {
-    await saveRoom(design, before);
-    return { reload: false };
+    const unsaved = await saveRoom(design, before, { keep: keep === true, applied: applied === true });
+    return { reload: false, ...(unsaved && { unsaved }) };
   } catch (error) {
     logLine(`[agent world] ${WORLD_ROOM_FILE} could not be written: ${messageOf(error)}`);
     void vscode.window.showWarningMessage(vscode.l10n.t("{0} could not be saved: {1}", WORLD_ROOM_FILE, messageOf(error)));
     return { reload: error instanceof StoredRoomKept };
   }
+}
+
+/** The World's edit that it has not sent a save for yet: a closed tab can send nothing any more. */
+let draft: RoomMessage | undefined;
+/** The last save, which the editor waits for when it closes. */
+let lastSave: Promise<unknown> = Promise.resolve();
+/** Save the edit that was still settling when its World closed. Resolves once the saves before it are through too. */
+export async function saveRoomDraft(): Promise<void> {
+  const last = draft;
+  draft = undefined;
+  if (last) lastSave = writeRoom({ design: last.design, before: last.before, keep: true });
+  await lastSave;
 }
 
 /** Where the person wants a file, offered as `name` in the workspace; undefined when they cancel. */
@@ -149,7 +162,10 @@ export async function handleWorldRoomMessage(secrets: vscode.SecretStorage, msg:
   switch (msg.type) {
     case AGENT_WORLD_ROOM_READ:
       try {
-        respond(msg.id, true, await readRoom());
+        // The room that comes with it holds the draft. Without one, this is a World that starts again.
+        if (msg.made === undefined) await saveRoomDraft();
+        draft = undefined;
+        respond(msg.id, true, await readRoom(msg.made));
       } catch (error) {
         // The stage shows a room that cannot be changed; the Room design tab, which says why, may not be open.
         logLine(`[agent world] the stored room could not be read: ${messageOf(error)}`);
@@ -157,9 +173,21 @@ export async function handleWorldRoomMessage(secrets: vscode.SecretStorage, msg:
         respond(msg.id, false, undefined, messageOf(error));
       }
       return true;
-    case AGENT_WORLD_ROOM_WRITE:
-      respond(msg.id, true, await writeRoom(msg.design, msg.before));
+    case AGENT_WORLD_ROOM_DRAFT:
+      draft = msg;
       return true;
+    case AGENT_WORLD_ROOM_WRITE: {
+      draft = undefined;
+      const saved = writeRoom(msg);
+      lastSave = saved;
+      respond(msg.id, true, await saved);
+      return true;
+    }
+    case AGENT_WORLD_ROOM_FORGET: {
+      const unsaved = await discardUnsaved();
+      respond(msg.id, true, unsaved ? { unsaved } : {});
+      return true;
+    }
     case AGENT_WORLD_ROOM_DOWNLOAD:
       await downloadRoom(msg.design, msg.fileName);
       return true;

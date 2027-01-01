@@ -82,6 +82,8 @@ vi.mock("vscode", () => ({
   workspace: { workspaceFolders: [] },
 }));
 vi.mock("./worldBoard", () => ({ projectBoard: vi.fn() }));
+const saveRoomDraft = vi.hoisted(() => vi.fn(async () => undefined));
+vi.mock("../agentWorld/worldRoomHost", () => ({ handleWorldRoomMessage: async () => false, saveRoomDraft }));
 vi.mock("./worldPlaceActions", () => ({ projectPlaceAction: vi.fn() }));
 vi.mock("../audit/openAuditSource", () => ({ openAuditSource: vi.fn() }));
 vi.mock("../gateway/gateway", () => ({ getBaseUrl: () => "https://api.example" }));
@@ -156,6 +158,12 @@ describe("VisualizationPanel after its panel is disposed", () => {
     await flush();
     expect(respond).toHaveBeenCalledWith(expect.objectContaining({ type: "response", id: "k1", ok: true }));
     respond.mockRestore();
+  });
+
+  it("regression: closing the panel saves the office edit that was still settling", () => {
+    saveRoomDraft.mockClear();
+    host.panel.dispose();
+    expect(saveRoomDraft).toHaveBeenCalledTimes(1);
   });
 
   it("regression: a message dispatched after teardown is dropped, never handed to the subclass", async () => {

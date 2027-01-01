@@ -32,6 +32,21 @@ describe('an edit made again on a room that changed', () => {
     expect(again.furniture.find(({ id }) => id === 'lamp-1')?.parentId).toBe('desk-5');
   });
 
+  it('regression: an edit the room already holds changes nothing when it is made again', () => {
+    const layers = [{ id: 'layer-1', name: 'Network', visible: true, locked: false }];
+    const mine = room([...base.furniture, piece('desk-4', 1, { layerId: 'layer-1' }), piece('lamp-1', 0, { kind: 'lamp', parentId: 'desk-4' })], { schemaVersion: 3, layers });
+    const once = reapplyRoomEdit(base, mine, room([piece('desk-1', 5), piece('desk-2'), piece('desk-3')]));
+    expect(once.furniture).toHaveLength(5);
+    expect(reapplyRoomEdit(base, mine, once)).toEqual(once);
+  });
+
+  it('regression: a piece like the one in the other room is still renamed when what it is nested in is', () => {
+    const lamp = piece('lamp-1', 0, { kind: 'lamp', parentId: 'desk-4' });
+    const mine = room([...base.furniture, lamp, piece('desk-4', 1)], { schemaVersion: 3 });
+    const again = reapplyRoomEdit(base, mine, room([...base.furniture, piece('desk-4', 7), lamp], { schemaVersion: 3 }));
+    expect(again.furniture.filter(({ kind }) => kind === 'lamp').map(({ id, parentId }) => [id, parentId])).toEqual([['lamp-1', 'desk-4'], ['lamp-2', 'desk-5']]);
+  });
+
   it('a level or a layer that is gone takes no piece with it', () => {
     const layers = [{ id: 'layer-1', name: 'Network', visible: true, locked: false }];
     const before = room([piece('desk-1', 0, { layerId: 'layer-1' })], { schemaVersion: 3, layers });

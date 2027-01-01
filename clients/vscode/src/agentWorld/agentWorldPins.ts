@@ -16,16 +16,28 @@ export const PINNED_AGENTS_MAX = 200;
 type EventOf<T extends ProtocolEvent["type"]> = Extract<ProtocolEvent, { type: T }>;
 type Joined = EventOf<"agent.joined">;
 
+type Status = EventOf<"agent.status">;
+
 interface PinnedAgent {
   joined?: Joined;
-  status?: EventOf<"agent.status">;
+  /** The last status, after those that said something the later ones leave open. */
+  statuses?: readonly Status[];
   /** It joined only to ask: nothing else says it is at work. */
   onlyAsks: boolean;
 }
 
+/** What a status may leave open, which means that it stays as it was (a model call's tokens say nothing of the state). */
+const LASTING = ["state", "task", "paused"] as const;
+/** At most one status for each of {@link LASTING}, and the last. A new run is never held, so it tells of `paused` too. */
+const stillTold = (statuses: readonly Status[]): Status[] =>
+  statuses.filter((status, at) => at === statuses.length - 1 || LASTING.some((field) => status[field] !== undefined
+    && statuses.slice(at + 1).every((later) => later[field] === undefined && !(field === "paused" && later.newRun))));
+
 export interface AgentWorldPins {
-  /** Take in an event; `batch` is what was reported together with it. */
-  keep(event: ProtocolEvent, batch: readonly ProtocolBody[]): void;
+  /** Take in an event; `batch` is what was reported together with it. The agents it dropped that did not say they left. */
+  keep(event: ProtocolEvent, batch: readonly ProtocolBody[]): readonly string[];
+  /** What was known of an agent that is set aside. */
+  setAside(agentId: string): readonly ProtocolEvent[];
   /** The agent's last join, while it is pinned or set aside. */
   joined(agentId: string): Joined | undefined;
   events(): ProtocolEvent[];
@@ -46,6 +58,10 @@ export function createAgentWorldPins(max = PINNED_AGENTS_MAX): AgentWorldPins {
     setAside.delete(agentId);
   };
 
+  /** The agents dropped by the event that is being taken in. */
+  let dropped: string[] = [];
+  const factsOf = ({ joined, statuses = [] }: PinnedAgent): ProtocolEvent[] => [...(joined ? [joined] : []), ...statuses];
+
   const put = (agentId: string, agent: PinnedAgent): void => {
     forget(agentId);
     agents.set(agentId, agent);
@@ -54,6 +70,7 @@ export function createAgentWorldPins(max = PINNED_AGENTS_MAX): AgentWorldPins {
     for (const [id, silent] of agents) {
       if (id === agentId || asking.has(id)) continue;
       agents.delete(id);
+      dropped.push(id);
       setAside.set(id, silent);
       break;
     }
@@ -72,11 +89,14 @@ export function createAgentWorldPins(max = PINNED_AGENTS_MAX): AgentWorldPins {
   const answered = (askId: string): void => {
     const agentId = asks.get(askId)?.agentId;
     asks.delete(askId);
-    if (agentId !== undefined && agents.get(agentId)?.onlyAsks && !isAsking(agentId)) agents.delete(agentId);
+    if (agentId === undefined || !agents.get(agentId)?.onlyAsks || isAsking(agentId)) return;
+    agents.delete(agentId);
+    dropped.push(agentId);
   };
 
   return {
     keep(event, batch) {
+      dropped = [];
       switch (event.type) {
         case "agent.joined": {
           const last = known(event.agentId);
@@ -87,7 +107,10 @@ export function createAgentWorldPins(max = PINNED_AGENTS_MAX): AgentWorldPins {
         case "agent.status":
           // A settled status is a run's end (done, failed or cancelled). A chat never emits `agent.left`.
           if (event.settled) forget(event.agentId);
-          else put(event.agentId, { ...known(event.agentId), status: event, onlyAsks: false });
+          else {
+            const last = known(event.agentId);
+            put(event.agentId, { ...last, statuses: stillTold([...(last?.statuses ?? []), event]), onlyAsks: false });
+          }
           break;
         // A call is work, whatever the agent was first seen for.
         case "agent.tool": heard(event.agentId, { onlyAsks: false }); break;
@@ -100,9 +123,11 @@ export function createAgentWorldPins(max = PINNED_AGENTS_MAX): AgentWorldPins {
         case "agent.left": forget(event.agentId); break;
         default: if ("agentId" in event) heard(event.agentId);
       }
+      return dropped;
     },
+    setAside: (agentId) => { const agent = setAside.get(agentId); return agent ? factsOf(agent) : []; },
     joined: (agentId) => known(agentId)?.joined,
-    events: () => [...[...agents.values()].flatMap(({ joined, status }) => [joined, status].filter((event) => event !== undefined)), ...asks.values()],
+    events: () => [...[...agents.values()].flatMap(factsOf), ...asks.values()],
     clear() {
       agents.clear();
       setAside.clear();

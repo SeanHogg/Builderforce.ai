@@ -221,7 +221,7 @@ export function AgentWorldHost({init, ports, copy: sharedCopy, stageLabels, stag
       <button type="button" className="ds-btn sm" onClick={destinations.retryPlaces}>{t('world.retry', 'Try again')}</button>
     </div>}
     {worldRoom.refused && <div className="bf-notice" role="status">
-      <span>{t('world.roomEditRefused', 'The office was changed somewhere else, so your change was not saved. Apply it to the office you see now, or discard it.')}</span>
+      <span>{t('world.roomEditRefused', 'Your change to the office was not saved. Apply it to the office you see now, or discard it.')}</span>
       <button type="button" className="ds-btn sm" onClick={worldRoom.refused.apply}>{t('world.roomEditApply', 'Apply my change')}</button>
       <button type="button" className="ds-btn sm" onClick={worldRoom.refused.discard}>{t('world.roomEditDiscard', 'Discard')}</button>
     </div>}

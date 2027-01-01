@@ -205,6 +205,60 @@ describe("AgentWorldHub", () => {
     expect(shown).toEqual(expect.arrayContaining(["report:0", "report:1"]));
   });
 
+  /** An open World, which folds every event as it comes. */
+  const openWorld = (hub: AgentWorldHub) => {
+    let world = initialWorld();
+    hub.attach({ post: ({ event }) => { world = reduceWorld(world, event as ProtocolEvent); } });
+    return { agent: (id: string) => world.agents.find((agent) => agent.id === id), count: () => world.agents.length };
+  };
+
+  it("regression: an open World lets go of an agent that only asked once it is answered, and keeps one at work", () => {
+    const hub = createAgentWorldHub({ log: vi.fn() });
+    const open = openWorld(hub);
+    hub.emit(asking("agent:Tester", "one"));
+    hub.emit([{ type: "agent.joined", agentId: "child:-1", role: "child", source: "child" }]);
+    hub.emit(asking("child:-1", "two"));
+    expect(open.count()).toBe(2);
+    hub.emit(["one", "two"].map((askId) => ({ type: "agent.approved", askId, approved: true, by: "person" }) as ProtocolBody));
+    expect([open.agent("agent:Tester"), open.agent("child:-1")?.id]).toEqual([undefined, "child:-1"]);
+    // A World opened now, while the ring still holds all of it, shows the same.
+    const late = sinkOf();
+    hub.replay(late.sink);
+    expect(late.frames.reduce((state, frame) => reduceWorld(state, frame.event as ProtocolEvent), initialWorld()).agents.map(({ id }) => id)).toEqual(["child:-1"]);
+  });
+
+  it("regression: an open World lets go of an agent there is no more room for, and shows it whole when it is heard from again", () => {
+    const hub = createAgentWorldHub({ log: vi.fn() });
+    const open = openWorld(hub);
+    const join = (n: number): ProtocolBody => ({ type: "agent.joined", agentId: `report:${n}`, role: "agent", name: `Agent ${n}`, source: "acp" });
+    hub.emit([join(0), { type: "agent.status", agentId: "report:0", state: "executing" }]);
+    for (let n = 1; n <= PINNED_AGENTS_MAX; n += 1) hub.emit([join(n)]);
+    expect([open.count(), open.agent("report:0")]).toEqual([PINNED_AGENTS_MAX, undefined]);
+    hub.emit([{ type: "agent.said", agentId: "report:0", text: "Still here" }]);
+    expect(open.agent("report:0")).toMatchObject({ name: "Agent 0", state: "executing" });
+    expect([open.count(), open.agent("report:1")]).toEqual([PINNED_AGENTS_MAX, undefined]);
+  });
+
+  it.each([["an open World it comes back to", false], ["a World opened after the ring overflowed", true]])("regression: a status without a state does not take the agent's state away in %s", (_where, late) => {
+    const hub = createAgentWorldHub({ limit: 3, log: vi.fn() });
+    const open = openWorld(hub);
+    hub.emit([
+      { type: "agent.joined", agentId: "chat:9", role: "chat", source: "chat" },
+      { type: "agent.status", agentId: "chat:9", state: "executing", task: "Fix it" },
+      { type: "agent.status", agentId: "chat:9", paused: true },
+      { type: "agent.status", agentId: "chat:9", tokens: 5 },
+    ]);
+    if (!late) {
+      for (let n = 0; n < PINNED_AGENTS_MAX; n += 1) hub.emit([{ type: "agent.joined", agentId: `report:${n}`, role: "agent", source: "acp" }]);
+      expect(open.agent("chat:9")).toBeUndefined();
+      hub.emit([{ type: "agent.said", agentId: "chat:9", text: "Back" }]);
+    } else hub.emit(Array.from({ length: 5 }, (_, i) => said(String(i))));
+    const frames = sinkOf();
+    hub.replay(frames.sink);
+    const replayed = frames.frames.reduce((state, frame) => reduceWorld(state, frame.event as ProtocolEvent), initialWorld()).agents.find(({ id }) => id === "chat:9");
+    expect(late ? replayed : open.agent("chat:9")).toMatchObject({ state: "executing", task: "Fix it", paused: true, tokens: 5 });
+  });
+
   it("forgets everything on dispose", () => {
     const hub = createAgentWorldHub({ log: vi.fn() });
     const one = sinkOf();

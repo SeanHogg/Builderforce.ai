@@ -104,6 +104,7 @@ import { registerStallDiagnostics } from "./diagnostics/stallDiagnosticsHost";
 // The SAME bundled-React HTML shell every other React surface here boots — only its `<title>` differs. Used by the Visualization panel.
 import { renderWebviewHtml } from "./panels/webviewShared";
 import { VisualizationPanel } from "./panels/visualizationPanel";
+import { saveRoomDraft } from "./agentWorld/worldRoomHost";
 import { installAgentWorld } from "./agentWorld/agentWorldSources";
 import { watchAgentWorldInbox } from "./agentWorld/agentWorldConnectHost";
 import { registerKnowledgeCommands } from "./knowledge/knowledgeCommands";
@@ -1420,7 +1421,7 @@ let activeRunHost: BrainRunHost | undefined;
 export async function deactivate(): Promise<void> {
   // No run outlives the editor: every background shell job (a dev server, a watcher) dies here.
   // …and no `/launch` loopback server: every local launcher is closed, and awaited.
-  await Promise.all([auditExecution?.flushClose(), killAllJobs(), closeComposerLaunchers()]);
+  await Promise.all([auditExecution?.flushClose(), killAllJobs(), closeComposerLaunchers(), saveRoomDraft()]);
   // A child that settled during close has its persist queued: land it, or the parent's
   // journal record still says `running` and the resume offers a dead child (chat #61651).
   await activeRunHost?.flush?.();

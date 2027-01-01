@@ -27,7 +27,7 @@ import {
 } from "./agentWorldFrames";
 import { connectAgentSourceInEditor } from "../agentWorld/agentWorldConnectHost";
 import { commitUrlOnGithub } from "../agentWorld/commitOnGithub";
-import { handleWorldRoomMessage } from "../agentWorld/worldRoomHost";
+import { handleWorldRoomMessage, saveRoomDraft } from "../agentWorld/worldRoomHost";
 
 export { EDITOR_FEED_MS } from "./knowledgeEditorFeed";
 
@@ -355,13 +355,18 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
         }
         return true;
       }
-      default:
+      default: {
         // The World's HQ room (`.builderforce/hq.room.json`, its dialogs, uploads and Sell).
-        return handleWorldRoomMessage(this.ctx.secrets, msg, (id, ok, data, error) => this.respond(id, ok, data, error));
+        const handled = await handleWorldRoomMessage(this.ctx.secrets, msg, (id, ok, data, error) => this.respond(id, ok, data, error));
+        // An edit that was on its way when the panel closed.
+        if (this.isDisposed) await saveRoomDraft();
+        return handled;
+      }
     }
   }
 
   protected onDispose(): void {
+    void saveRoomDraft();
     this.editorFeed.dispose();
     for (const part of this.parts) part.dispose?.();
     this.approvals?.dispose();

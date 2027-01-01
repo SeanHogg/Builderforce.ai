@@ -30,9 +30,14 @@ export const AGENT_WORLD_GO = 'agentWorld.go' as const;
  * THE WORLD ROOM (the HQ room the person designs in Design mode, mockup M:773/M:859): WEBVIEW → HOST, handled by
  * `agentWorld/worldRoomHost.ts`. The design lives in the workspace at `.builderforce/hq.room.json` (a building: `hq.room.v3.json`),
  * the same `.room.json` the web canvas downloads and uploads.
- *  - `read` (request): the stored design, `{ design: unknown | null, before? }` (null: none yet).
- *  - `write` (request): `{ design, before? }`, the whole design after an edit (the webview debounces). `before`: the room it replaces,
- *    stored first so the way back is never lost (null: forget the one that is kept). Answered {@link AgentWorldRoomSaveReply}.
+ *  - `read` (request): the stored design, {@link AgentWorldRoomReply}. After a refused save it carries `{ made }`, the room as it is on
+ *    screen, which is kept as the unsaved edit.
+ *  - `draft`: `{ design, before? }`, each edit at once, in memory only: what the host saves when the World closes before its `write`.
+ *  - `write` (request): `{ design, before?, keep?, applied? }`, the whole design after an edit (the webview debounces). `before`: the room it replaces,
+ *    stored first so the way back is never lost (null: forget the one that is kept). `keep`: an edit that is not saved is kept, for the
+ *    next `read` to hand back. `applied`: the design holds the edit that was offered, which is kept until this save is through.
+ *    Answered {@link AgentWorldRoomSaveReply}.
+ *  - `forget` (request): the person discarded the edit that was offered. Answered {@link AgentWorldRoomForgetReply}.
  *  - `download`: `{ design, fileName }`, saved where the person picks (save dialog).
  *  - `open` (request): a `.room.json` the person picks (open dialog), `{ design: unknown | null }` (null: cancelled).
  *  - `upload` (request): `{ name, mime, base64 }`, a model or picture stored in the account, `{ url: string | null }`.
@@ -42,6 +47,8 @@ export const AGENT_WORLD_GO = 'agentWorld.go' as const;
  */
 export const AGENT_WORLD_ROOM_READ = 'agentWorld.room.read' as const;
 export const AGENT_WORLD_ROOM_WRITE = 'agentWorld.room.write' as const;
+export const AGENT_WORLD_ROOM_DRAFT = 'agentWorld.room.draft' as const;
+export const AGENT_WORLD_ROOM_FORGET = 'agentWorld.room.forget' as const;
 export const AGENT_WORLD_ROOM_DOWNLOAD = 'agentWorld.room.download' as const;
 export const AGENT_WORLD_ROOM_OPEN = 'agentWorld.room.open' as const;
 export const AGENT_WORLD_ROOM_UPLOAD = 'agentWorld.room.upload' as const;
@@ -49,7 +56,7 @@ export const AGENT_WORLD_ROOM_EXPORT = 'agentWorld.room.export' as const;
 export const AGENT_WORLD_ROOM_BINDINGS = 'agentWorld.room.bindings' as const;
 export const AGENT_WORLD_ROOM_SELL = 'agentWorld.room.sell' as const;
 export const AGENT_WORLD_ROOM_MESSAGES = [
-  AGENT_WORLD_ROOM_READ, AGENT_WORLD_ROOM_WRITE, AGENT_WORLD_ROOM_DOWNLOAD, AGENT_WORLD_ROOM_OPEN, AGENT_WORLD_ROOM_UPLOAD,
+  AGENT_WORLD_ROOM_READ, AGENT_WORLD_ROOM_DRAFT, AGENT_WORLD_ROOM_WRITE, AGENT_WORLD_ROOM_FORGET, AGENT_WORLD_ROOM_DOWNLOAD, AGENT_WORLD_ROOM_OPEN, AGENT_WORLD_ROOM_UPLOAD,
   AGENT_WORLD_ROOM_EXPORT, AGENT_WORLD_ROOM_BINDINGS, AGENT_WORLD_ROOM_SELL,
 ] as const;
 
@@ -59,17 +66,34 @@ export const WORLD_ROOM_FILE = '.builderforce/hq.room.json' as const;
 export const WORLD_ROOM_STRUCTURE_FILE = '.builderforce/hq.room.v3.json' as const;
 /** The room as it was before a file replaced it, beside it: what the designer's Undo brings back. */
 export const WORLD_ROOM_BEFORE_FILE = '.builderforce/hq.room.before.json' as const;
+/** The person's own edit that was not saved, until they decide on it (further ones: `.2.json` and on). In the cache folder: it is theirs, not the repository's. */
+export const WORLD_ROOM_UNSAVED_FILE = '.builderforce/cache/hq.room.unsaved.json' as const;
+
+/** An edit that was not saved: the room it was made on, and what it made of it. */
+export interface UnsavedRoomEdit<Design = unknown> {
+  on: Design;
+  made: Design;
+}
 
 export interface AgentWorldRoomReply {
   design: unknown | null;
   /** `read` only: the room a file replaced, while it is kept. */
   before?: unknown;
+  /** `read` only: the edit that was not saved, also when the World was closed since. */
+  unsaved?: UnsavedRoomEdit;
 }
 
 /** The host tells the person itself when a save did not go through. */
 export interface AgentWorldRoomSaveReply {
   /** Nothing was saved: another window or a pull changed the stored room, or it cannot be read. Read it again and show that. */
   reload: boolean;
+  /** After an applied edit was saved: the next one that is kept. */
+  unsaved?: UnsavedRoomEdit;
+}
+
+export interface AgentWorldRoomForgetReply {
+  /** The next edit that is kept. */
+  unsaved?: UnsavedRoomEdit;
 }
 
 export interface AgentWorldRoomUploadReply {

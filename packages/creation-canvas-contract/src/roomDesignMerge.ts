@@ -22,26 +22,39 @@ function items<T extends Item>(base: readonly T[] = [], mine: readonly T[] = [],
   return [...new Set([...t!.keys(), ...m!.keys()])].flatMap((id) => picked(b!.get(id), m!.get(id), t!.get(id)) ?? []);
 }
 
-/** New names for what the edit added under an id the other side gave to something else of its own (both count on from the same room). */
-function renames(base: readonly Item[] = [], mine: readonly Item[] = [], theirs: readonly Item[] = []): Map<string, string> {
+/**
+ * New names for what the edit added under an id the other side gave to something else of its own (both count on from the same room).
+ * What the other room holds just like it is the edit itself, already made there: it keeps its id, unless it `refersTo` a renamed thing.
+ */
+function renames<T extends Item>(
+  base: readonly T[] = [], mine: readonly T[] = [], theirs: readonly T[] = [], refersTo: (item: T, renamed: ReadonlyMap<string, string>) => boolean = () => false,
+): Map<string, string> {
   const had = new Set(base.map(({ id }) => id));
-  const given = new Set(theirs.map(({ id }) => id));
+  const given = new Map(theirs.map((item) => [item.id, item]));
+  const added = mine.filter(({ id }) => !had.has(id) && given.has(id));
   const taken: Item[] = [...mine, ...theirs];
   const renamed = new Map<string, string>();
-  for (const { id } of mine) {
-    if (had.has(id) || !given.has(id)) continue;
-    const next = nextKindId(taken, id.replace(/-\d+$/, '').replace(/[^\w-]/g, '') || 'item');
-    renamed.set(id, next);
-    taken.push({ id: next });
-  }
+  let before: number;
+  // A new name can reach a thing that came earlier in the list, so until nothing more is renamed.
+  do {
+    before = renamed.size;
+    for (const item of added) {
+      const { id } = item;
+      if (renamed.has(id) || (same(item, given.get(id)) && !refersTo(item, renamed))) continue;
+      const next = nextKindId(taken, id.replace(/-\d+$/, '').replace(/[^\w-]/g, '') || 'item');
+      renamed.set(id, next);
+      taken.push({ id: next });
+    }
+  } while (renamed.size > before);
   return renamed;
 }
 
 /** `mine` was made from `base`; the room is `theirs` now. */
 export function reapplyRoomEdit(base: CanvasRoomDesign, mine: CanvasRoomDesign, theirs: CanvasRoomDesign): CanvasRoomDesign {
-  const pieces = renames(base.furniture, mine.furniture, theirs.furniture);
   const levels = renames(base.levels, mine.levels, theirs.levels);
   const layers = renames(base.layers, mine.layers, theirs.layers);
+  const pieces = renames(base.furniture, mine.furniture, theirs.furniture, ({ parentId, levelId, layerId }, renamed) =>
+    (!!parentId && renamed.has(parentId)) || (!!levelId && levels.has(levelId)) || (!!layerId && layers.has(layerId)));
   const named = (names: ReadonlyMap<string, string>) => <T extends Item>(item: T): T => (names.has(item.id) ? { ...item, id: names.get(item.id)! } : item);
   const furniture = mine.furniture.map(named(pieces)).map((piece): RoomFurniture => {
     const parentId = piece.parentId && pieces.get(piece.parentId);
