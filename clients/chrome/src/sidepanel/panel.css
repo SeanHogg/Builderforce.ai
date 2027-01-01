@@ -46,6 +46,7 @@
   --bf-ctl-size: 32px;
   --bf-ctl-pad-x: 8px;
   --bf-font-ui-xs: 11px;
+  --bf-font-ui-sm: 12px;
   --bf-font-ui-md: 13px;
   --bf-motion-fast: 120ms;
   --bf-ease: cubic-bezier(0.2, 0, 0, 1);
