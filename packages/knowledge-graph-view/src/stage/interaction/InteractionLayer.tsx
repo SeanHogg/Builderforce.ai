@@ -26,6 +26,7 @@ import { StageBusContext, type StageBus } from '../anchor/stageBus';
 import type { WorldLayerProps } from '../world/worldLayers';
 import { AFFORD, routeOf, type ActionPorts, type Target } from './affordances';
 import { DesignGizmo } from './DesignGrips';
+import { groundUse } from './groundUse';
 import type { PickHow } from './Handles';
 import { HoverRim, rimTarget } from './HoverRim';
 import { InteractionDom } from './InteractionDom';
@@ -235,7 +236,7 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
     const hovered = markHover ?? objectHover;
     const hover = rimTarget(roster, over, focus, hovered);
     useOverlayRoot(host, <InteractionDom bus={bus} copy={copy} ports={ports} roster={roster} live={() => live.current} picked={picked}
-        hover={hover} over={over} focus={focus} mode={mode} pointer={() => pointer.current} groundAt={groundAt}
+        hover={hover} over={over} focus={focus} mode={mode} use={groundUse(editing)} pointer={() => pointer.current} groundAt={groundAt}
         onPick={pick} onOver={setOver} onFocusKey={setFocus} onClear={() => setPicked(null)} />);
 
     const byKey = (key: string | null) => (key ? live.current.find((t) => t.key === key) ?? null : null);

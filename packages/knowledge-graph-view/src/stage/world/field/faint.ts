@@ -18,7 +18,7 @@ const VEIL_HEIGHT: Partial<Record<PlaceGroup, number>> = { card: 0.09, kiosk: 3.
 /** A veil reaches this far past its object, so its edges are under it too. */
 const VEIL_MARGIN = 0.1;
 
-export interface Veil { id: string; at: readonly [number, number, number]; size: readonly [number, number, number] }
+export interface Veil { id: string; at: [number, number, number]; size: readonly [number, number, number] }
 
 const veilOf = ({ row, at }: FieldObject): Veil | null => {
     const height = VEIL_HEIGHT[placeEntryOf(row).group];

@@ -8,6 +8,8 @@ import type { CanvasRoomDesign, RoomFurniture } from '@builderforce/creation-can
 // Outside a scene drei's DOM overlay cannot mount: its words are drawn in place.
 vi.mock('@react-three/drei', () => ({ Html: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 
+// The room loads the reader on demand; loading it here keeps that first load out of the time each case waits.
+import '../models/index';
 import { triangleGlb } from '../models/__fixtures__/modelFiles';
 import { holdModel, type ReadModelFile } from './modelCache';
 import { RoomFurnitureLayer } from './RoomFurnitureLayer';

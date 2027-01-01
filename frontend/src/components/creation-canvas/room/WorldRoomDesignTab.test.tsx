@@ -22,7 +22,7 @@ vi.mock('@builderforce/stage3d', async () => ({
 }));
 vi.mock('../chrome/canvasSessionContext', () => ({ useCanvasSessionFacts: () => ({ canEdit: session.canEdit }) }));
 vi.mock('../canvasActionsContext', () => ({ useCanvasActionGroup: (group: string) => group === 'publishing' ? publish : undefined }));
-vi.mock('@/lib/canvasMediaStore', () => ({ uploadCanvasFile: vi.fn() }));
+vi.mock('@/lib/canvasMediaStore', () => ({ uploadCanvasFile: vi.fn(), readCanvasMediaBytes: vi.fn() }));
 vi.mock('@/lib/download', () => ({ downloadJson: vi.fn() }));
 
 const { WorldRoomDesignTab } = await import('./WorldRoomDesignTab');
