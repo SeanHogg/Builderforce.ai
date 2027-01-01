@@ -1,24 +1,39 @@
 import { useCallback, useMemo, useRef } from 'react';
 import {
-    ROOM_FURNITURE_SPECS, addRoomFurniture, moveRoomFurniture, removeRoomFurniture, resizeRoomFloorInWorld, settleRoomDesignVersion, turnRoomFurniture,
-    updateRoomFurniture, type CanvasRoomDesign, type RoomFurniture, type RoomFurnitureKind, type RoomFurnitureModel,
+    ROOM_FURNITURE_SPECS, addRoomFurniture, isRoomPieceLocked, moveRoomFurniture, nestRoomFurniture, removeRoomFurniture, resizeRoomFloorInWorld,
+    settleRoomDesignVersion, turnRoomFurniture, updateRoomFurniture,
+    type CanvasRoomDesign, type RoomFurniture, type RoomFurnitureKind, type RoomFurnitureModel, type RoomNestingProblem,
 } from '@builderforce/creation-canvas-contract';
 import type { RoomPieceSelection } from './roomDesignerTypes';
 
-export type RoomPiecePatch = Partial<Omit<RoomFurniture, 'id' | 'kind'>>;
+/** What a piece is nested in is not a field to set: `nestSelected`. */
+export type RoomPiecePatch = Partial<Omit<RoomFurniture, 'id' | 'kind' | 'parentId'>>;
 
 export interface FurnitureDesigner {
     selected: RoomFurniture | null;
+    /** The picked piece is on a locked layer, or joined to one that is: it can be looked at, not changed. */
+    locked: boolean;
     add(kind: RoomFurnitureKind, extra?: { imageUrl?: string; model?: RoomFurnitureModel }): void;
     patchSelected(patch: RoomPiecePatch): void;
     /** Patch one piece by id — what an upload that resolves later uses, so it lands on the piece it started on. */
     patchPiece(id: string, patch: RoomPiecePatch): void;
     rotateSelected(delta: number): void;
+    /** Put the picked piece inside another, or take it out (null). Answers why it cannot be. */
+    nestSelected(parentId: string | null): RoomNestingProblem | null;
     removeSelected(): void;
     /** Resize the floor through the contract's rule (`resizeRoomFloorInWorld`): a piece outside HQ is never walled in. */
     resizeFloor(patch: Partial<CanvasRoomDesign['floor']>): void;
     /** Any other edit of the room (wall height, colours), made on the latest design and written by the ONE settling writer. */
     editRoom(edit: (design: CanvasRoomDesign) => CanvasRoomDesign): void;
+}
+
+/** A new piece goes where the person is: inside the piece they entered, or on the level they look at. */
+function putWhereLooked(design: CanvasRoomDesign, id: string, view: RoomPieceSelection['view']): CanvasRoomDesign {
+    if (view?.inside) {
+        const { design: nested, problem } = nestRoomFurniture(design, id, view.inside);
+        if (!problem) return updateRoomFurniture(nested, id, { position: [0, 0, 0] });
+    }
+    return typeof view?.level === 'string' ? updateRoomFurniture(design, id, { levelId: view.level }) : design;
 }
 
 /**
@@ -32,12 +47,16 @@ export interface FurnitureDesigner {
  * Every edit starts from the LATEST design (a ref, refreshed each render and by each commit), never the one a callback closed over:
  * an upload that resolves after the person changed something else adds to their change instead of writing over it. Every commit
  * settles the design's version (`settleRoomDesignVersion`), so removing the last piece standing outside HQ writes a v1 room again.
+ * A piece on a locked layer is changed by none of them.
  */
 export function useFurnitureDesigner(design: CanvasRoomDesign, commit: (next: CanvasRoomDesign) => void, selection: RoomPieceSelection): FurnitureDesigner {
-    const { id: activeId, select } = selection;
+    const { id: activeId, select, view } = selection;
     const latest = useRef(design);
     latest.current = design;
+    const looked = useRef(view);
+    looked.current = view;
     const selected = useMemo(() => design.furniture.find((item) => item.id === activeId) ?? null, [design, activeId]);
+    const locked = useMemo(() => selected !== null && isRoomPieceLocked(design, selected.id), [design, selected]);
 
     const write = useCallback((next: CanvasRoomDesign) => {
         if (next === latest.current) return;
@@ -51,30 +70,34 @@ export function useFurnitureDesigner(design: CanvasRoomDesign, commit: (next: Ca
         const { design: withPiece, furniture } = addRoomFurniture(current, { kind, ...extra });
         // Put it down through the placement rule: a wall piece goes onto the back wall, a floor piece in front of the table.
         const z = ROOM_FURNITURE_SPECS[kind].wallMounted ? -current.floor.depth / 2 : Math.min(2, current.floor.depth / 2 - 1);
-        write(moveRoomFurniture(withPiece, furniture.id, 0, z));
+        write(putWhereLooked(moveRoomFurniture(withPiece, furniture.id, 0, z), furniture.id, looked.current));
         select(furniture.id);
     }, [write, select]);
 
-    const patchPiece = useCallback((id: string, patch: RoomPiecePatch) => {
-        if (latest.current.furniture.some((item) => item.id === id)) write(updateRoomFurniture(latest.current, id, patch));
+    /** An edit of one piece that is there and not locked. */
+    const editPiece = useCallback((id: string | null, edit: (design: CanvasRoomDesign, id: string) => CanvasRoomDesign): boolean => {
+        const current = latest.current;
+        if (!id || !current.furniture.some((item) => item.id === id) || isRoomPieceLocked(current, id)) return false;
+        write(edit(current, id));
+        return true;
     }, [write]);
 
-    const patchSelected = useCallback((patch: RoomPiecePatch) => {
-        if (activeId) patchPiece(activeId, patch);
-    }, [activeId, patchPiece]);
-
-    const rotateSelected = useCallback((delta: number) => {
-        if (activeId) write(turnRoomFurniture(latest.current, activeId, delta));
-    }, [activeId, write]);
-
-    const removeSelected = useCallback(() => {
-        if (!activeId) return;
-        write(removeRoomFurniture(latest.current, activeId));
-        select(null);
-    }, [activeId, write, select]);
+    const patchPiece = useCallback((id: string, patch: RoomPiecePatch) => { editPiece(id, (current) => updateRoomFurniture(current, id, patch)); }, [editPiece]);
+    const patchSelected = useCallback((patch: RoomPiecePatch) => { if (activeId) patchPiece(activeId, patch); }, [activeId, patchPiece]);
+    const rotateSelected = useCallback((delta: number) => { editPiece(activeId, (current, id) => turnRoomFurniture(current, id, delta)); }, [activeId, editPiece]);
+    const nestSelected = useCallback((parentId: string | null) => {
+        let problem: RoomNestingProblem | null = null;
+        editPiece(activeId, (current, id) => {
+            const nested = nestRoomFurniture(current, id, parentId);
+            problem = nested.problem;
+            return nested.design;
+        });
+        return problem;
+    }, [activeId, editPiece]);
+    const removeSelected = useCallback(() => { if (editPiece(activeId, removeRoomFurniture)) select(null); }, [activeId, editPiece, select]);
 
     const editRoom = useCallback((edit: (current: CanvasRoomDesign) => CanvasRoomDesign) => write(edit(latest.current)), [write]);
     const resizeFloor = useCallback((patch: Partial<CanvasRoomDesign['floor']>) => editRoom((current) => resizeRoomFloorInWorld(current, patch)), [editRoom]);
 
-    return { selected, add, patchSelected, patchPiece, rotateSelected, removeSelected, resizeFloor, editRoom };
+    return { selected, locked, add, patchSelected, patchPiece, rotateSelected, nestSelected, removeSelected, resizeFloor, editRoom };
 }
