@@ -21,7 +21,7 @@ describe('useTerminalHotkey', () => {
 
   it('opens the App surface on the terminal from another view', () => {
     const openApp = vi.fn();
-    renderHook(() => useTerminalHotkey({ enabled: true, appId: 7, surface: 'graph', openApp }));
+    renderHook(() => useTerminalHotkey({ enabled: true, appId: 7, surface: 'room', openApp }));
     press({ metaKey: true });
     expect(openApp).toHaveBeenCalledTimes(1);
     expect(send).toHaveBeenCalledWith(7, { type: 'showPanel', panel: 'terminal' }, { whenReady: true });

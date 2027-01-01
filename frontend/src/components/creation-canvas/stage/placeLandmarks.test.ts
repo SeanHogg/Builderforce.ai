@@ -13,7 +13,7 @@ describe('canvas place landmarks', () => {
   it('regression: each board door stands as its design place instead of a flat box', () => {
     const doors = Object.fromEntries(boardCanvasSurfaces().map(({ id }) => [id, SURFACE_LANDMARKS[id]]));
     expect(doors).toMatchObject({
-      chat: 'hq', graph: 'board', ideas: 'board', knowledge: 'knowledge', room: 'hq', app: 'app',
+      chat: 'hq', ideas: 'board', knowledge: 'knowledge', room: 'hq', app: 'app',
       operate: 'ops', insights: 'insights', sessions: 'insights', launch: 'launch',
     });
     expect(TOUR_LANDMARK).toBe('launch');

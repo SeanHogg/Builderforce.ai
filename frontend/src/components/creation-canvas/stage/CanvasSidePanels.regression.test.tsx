@@ -48,8 +48,8 @@ describe('CanvasSidePanels — the dock beside the board', () => {
   it.each([
     ['room', null],
     ['knowledge', null],
-    ['graph', null],
-    ['page', 'graph'],
+    ['ideas', null],
+    ['page', 'ideas'],
   ])('regression: while the World is the stage (%s from %s) the dock is not mounted beside it', (surface, origin) => {
     panels(surface, origin);
     expect(screen.queryByTestId('dock-body')).toBeNull();
@@ -61,7 +61,7 @@ describe('CanvasSidePanels — the dock beside the board', () => {
   });
 
   it('regression: a surface the host draws itself replaces the World, so the dock mounts beside it', () => {
-    panels('graph', null, { graph: <p /> });
+    panels('chat', null, { chat: <p /> });
     expect(screen.getAllByTestId('dock-body')).toHaveLength(1);
   });
 });

@@ -55,8 +55,8 @@ it('regression: people use distinct self and peer plate colours independent of a
 });
 
 it('regression: the walk figure and desk occupy a separate obstacle for place labels', () => {
-    expect(MODE_BUTTONS.find(b => b.id === 'walk')?.circle).toEqual([13, 4, 2]);
-    expect(MODE_BUTTONS.find(b => b.id === 'design')?.path).toContain('M9 9V6h6v3');
+    expect(MODE_BUTTONS.find(b => b.id === 'walk')?.icon).toBe('walk');
+    expect(MODE_BUTTONS.find(b => b.id === 'design')?.icon).toBe('design-desk');
     const bus = new StageBus();
     const { container } = render(<div className="aw-stage">
         <div className="aw-modes" />

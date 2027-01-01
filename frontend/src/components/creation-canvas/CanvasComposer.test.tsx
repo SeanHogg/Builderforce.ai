@@ -112,7 +112,7 @@ describe('the one composer, read from context (AE-G089)', () => {
     // One verb: nothing to choose, so nothing is drawn. A segmented control with one
     // segment is a label wearing a control's chrome — the placeholder already says what
     // the field is for.
-    rerender({ surface: 'graph' });
+    rerender({ surface: 'room' });
     expect(screen.queryByTestId('canvas-composer-intent')).toBeNull();
   });
 
@@ -227,7 +227,7 @@ describe('the one composer, read from context (AE-G089)', () => {
     fireEvent.click(screen.getByTestId('canvas-composer-intent-ask'));
     expect(screen.getByTestId('canvas-composer-intent-ask')).toHaveAttribute('aria-checked', 'true');
 
-    rerender({ surface: 'graph' });
+    rerender({ surface: 'room' });
     expect(screen.queryByTestId('canvas-composer-intent')).toBeNull();
 
     rerender({ surface: 'ideas' });
@@ -251,7 +251,7 @@ describe('the one composer, read from context (AE-G089)', () => {
 
   it('regression: the composer takes the surface, editability and the actions sheet from context, so its props carry none of them', () => {
     const onToggle = vi.fn();
-    renderComposer({ surface: 'graph', editable: false, actions: { open: true, onToggle } });
+    renderComposer({ surface: 'room', editable: false, actions: { open: true, onToggle } });
     expect(screen.queryByTestId('canvas-composer-intent')).toBeNull();
     fireEvent.click(screen.getByTestId('canvas-actions-trigger'));
     expect(onToggle).toHaveBeenCalledTimes(1);
@@ -303,7 +303,7 @@ describe('the one composer, read from context (AE-G089)', () => {
   it('hands an agent request to the app declaration when the reader picks the feature', () => {
     const onDefine = vi.fn();
     const { onAsk } = renderComposer({
-      surface: 'graph',
+      surface: 'room',
       appAgents: { hasAppManifest: true, onDefine },
       input: { value: 'Add an agent that triages issues', onChange: vi.fn() },
     });
@@ -341,13 +341,13 @@ describe('the one composer, read from context (AE-G089)', () => {
   };
 
   it('regression: the Canvas composer mounts the failover control in its Agents tab', () => {
-    renderComposer({ surface: 'graph', input: modelListInput({ settings: { autoSelectOnFailover: false, failoverModels: [] }, onChange: vi.fn() }) });
+    renderComposer({ surface: 'room', input: modelListInput({ settings: { autoSelectOnFailover: false, failoverModels: [] }, onChange: vi.fn() }) });
     openModelList();
     expect(screen.getByRole('switch')).toBeInTheDocument();
   });
 
   it('shows no failover control where the host passes none', () => {
-    renderComposer({ surface: 'graph', input: modelListInput() });
+    renderComposer({ surface: 'room', input: modelListInput() });
     openModelList();
     expect(screen.queryByRole('switch')).toBeNull();
   });

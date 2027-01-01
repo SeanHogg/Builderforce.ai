@@ -7,6 +7,8 @@ import { CanvasOutlinePanel } from '../CanvasOutlinePanel';
 import { EnvironmentsPanel } from '../canvasLazyPanels';
 import { useCanvasGraph, useCanvasPanelsSlice } from '../canvasBoardSlices';
 import { useCanvasActionGroup } from '../canvasActionsContext';
+import { useCanvasSync } from '../canvasRuntimeContext';
+import { KEEP_PENDING_REMOVAL_PATCH } from '../PendingRemovalNotice';
 import { useCanvasSessionControls, useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
 import { useCanvasPhase } from '../phase/CanvasPhaseContext';
@@ -23,6 +25,7 @@ export function CanvasDockContent({ inPlace = false }: { inPlace?: boolean }) {
   const intake = useCanvasActionGroup('intake');
   const editing = useCanvasActionGroup('editing');
   const interaction = useCanvasActionGroup('interaction');
+  const { updateNodeData } = useCanvasSync();
   const phase = useCanvasPhase();
   return <>
         {dockPanel === 'files' && <CanvasFilesPanel
@@ -71,6 +74,9 @@ export function CanvasDockContent({ inPlace = false }: { inPlace?: boolean }) {
             onResize={(one, size) => { const resized = cardResizeChange(one, size); if (resized) interaction.onCanvasNodesChange([resized]); }}
             onDuplicate={(id) => editing.duplicateObjects([id])}
             onDelete={(id) => editing.deleteObjects([id])}
+            onToggleLock={(id) => editing.toggleObjectsLock([id])}
+            onToggleHidden={(id) => editing.toggleObjectsHidden([id])}
+            onKeep={(id) => updateNodeData(id, KEEP_PENDING_REMOVAL_PATCH)}
             onSettings={(id) => { files.revealObject(id); openNodeInspector(id); }}
           /> })}
         />}

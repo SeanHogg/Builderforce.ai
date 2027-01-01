@@ -1,6 +1,9 @@
+import type { ComponentProps } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CreationCanvas } from './CreationCanvas';
+import { WorldCards, worldEdgePairs } from './testing/worldCards';
+import { addWorldObject } from './testing/worldPlaces';
 
 /**
  * Builder objects — the in-browser website/app builder, on the Canvas.
@@ -38,45 +41,11 @@ vi.mock('@/lib/viewerSession', () => ({ useViewerSession: () => ({ ready: true, 
 const toasts = vi.hoisted(() => ({ show: vi.fn(), success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn(), dismiss: vi.fn() }));
 vi.mock('@/components/ToastProvider', () => ({ useToast: () => toasts }));
 
-vi.mock('@xyflow/react', async () => {
-  const React = await import('react');
-  const inert = () => null;
-  return {
-    ReactFlowProvider: ({ children }: { children: React.ReactNode }) => React.createElement(React.Fragment, null, children),
-    ReactFlow: ({ nodes, edges = [], nodeTypes, onNodeClick, children }: { nodes: Array<{ id: string; type?: string; data: unknown; style?: { width?: number; height?: number } }>; edges?: Array<{ source: string; target: string }>; nodeTypes: Record<string, React.ComponentType<Record<string, unknown>>>; onNodeClick?: (event: unknown, node: unknown) => void; children?: React.ReactNode }) => React.createElement('div', { 'data-testid': 'flow', 'data-edge-pairs': edges.map((edge) => `${edge.source}:${edge.target}`).join(',') }, children, nodes.map((node) => {
-      const Component = nodeTypes[node.type || 'creation'];
-      return Component ? React.createElement('div', { key: node.id, onClick: (event: React.MouseEvent<HTMLDivElement>) => onNodeClick?.(event, node) }, React.createElement(Component, { id: node.id, data: node.data, selected: false, width: node.style?.width, height: node.style?.height })) : null;
-    })),
-    useNodesState: (initial: unknown[]) => { const [nodes, setNodes] = React.useState(initial); return [nodes, setNodes, inert] as const; },
-    useEdgesState: (initial: unknown[]) => { const [edges, setEdges] = React.useState(initial); return [edges, setEdges, inert] as const; },
-    addEdge: (edge: unknown, edges: unknown[]) => [...edges, edge],
-    Background: inert,
-    // The board now draws remote cursors inside the viewport (`RemoteCursors`),
-    // so the mock has to offer the portal — rendering children in place is all a
-    // board test needs from it, and omitting it would crash any test that gives
-    // the canvas a collaborator with a live pointer.
-    ViewportPortal: ({ children }: { children?: React.ReactNode }) => React.createElement('div', { 'data-testid': 'viewport-portal' }, children),
-    Controls: ({ children }: { children?: React.ReactNode }) => React.createElement('div', null, children),
-    ControlButton: ({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) => React.createElement('button', props, children),
-    MiniMap: inert,
-    BackgroundVariant: { Dots: 'dots' }, MarkerType: { ArrowClosed: 'arrowclosed' }, Position: { Left: 'left', Right: 'right' },
-    ConnectionMode: { Strict: 'strict', Loose: 'loose' },
-  };
+// jsdom draws no 3D, so the objects on the real World's ground are drawn beside it (`WorldCards`).
+vi.mock('./canvasLazyPanels', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./canvasLazyPanels')>();
+  return { ...actual, CanvasWorldSurface: (props: ComponentProps<typeof actual.CanvasWorldSurface>) => <><actual.CanvasWorldSurface {...props} /><WorldCards /></> };
 });
-
-/**
- * By TESTID, not by role+name. Every object-picker entry carries
- * `data-testid="canvas-picker-<kind>"` for exactly this, and a name-filtered role
- * query has to build an accessible name for every button on a mounted canvas —
- * the whole picker, once it is open — which is most of what these four tests
- * were spending. The picker is closed until the board's toggle opens it, unlike
- * the legacy palette aside this replaced.
- */
-async function addBuilder() {
-  // The add door is on the Board's World object panel bar, drawn once the World loads.
-  fireEvent.click(await screen.findByTestId('canvas-quick-add'));
-  fireEvent.click(screen.getByTestId('canvas-picker-build'));
-}
 
 // No suite-level timeout override — see the note in `CreationCanvas.test.tsx`:
 // the 15s cap was a mitigation for a render loop that no longer exists, and it
@@ -84,13 +53,13 @@ async function addBuilder() {
 // `src/components` rather than on its own.
 describe('Builder objects on the Canvas', () => {
   // The App surface is a remembered place (`writeCanvasSurface`), so a test that opens
-  // it would otherwise start the next render there instead of on the board.
+  // it would otherwise start the next render there instead of on the World's ground.
   beforeEach(() => localStorage.clear());
 
   it('offers exactly the IDE project types and reports that no workspace exists yet', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="builder-type-test" persistence="local" />);
 
-    await addBuilder();
+    await addWorldObject('build');
 
     expect(screen.getAllByText('Not created').length).toBeGreaterThan(0);
     const chooser = screen.getByLabelText('What are you building') as HTMLSelectElement;
@@ -107,7 +76,7 @@ describe('Builder objects on the Canvas', () => {
   it('carries the chosen type onto the object', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="builder-modality-test" persistence="local" />);
 
-    await addBuilder();
+    await addWorldObject('build');
     fireEvent.change(screen.getByLabelText('What are you building'), { target: { value: 'mobile' } });
 
     expect((screen.getByLabelText('What are you building') as HTMLSelectElement).value).toBe('mobile');
@@ -119,7 +88,7 @@ describe('Builder objects on the Canvas', () => {
   it('gives an anonymous session a browser-held workspace and opens the App surface', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="builder-guest-test" persistence="local" />);
 
-    await addBuilder();
+    await addWorldObject('build');
     fireEvent.click(screen.getByRole('button', { name: 'Create the workspace' }));
 
     expect(await screen.findByTestId('canvas-app-surface')).toBeInTheDocument();
@@ -129,12 +98,11 @@ describe('Builder objects on the Canvas', () => {
   it('grows an authored Website into a connected Builder that builds a website', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="builder-from-website-test" persistence="local" />);
 
-    fireEvent.click(await screen.findByTestId('canvas-quick-add'));
-    fireEvent.click(screen.getByTestId('canvas-picker-website'));
+    await addWorldObject('website');
     fireEvent.click(screen.getByRole('button', { name: 'Build this site with code' }));
 
     await waitFor(() => expect(screen.getByText(/Builder added/)).toBeInTheDocument());
     expect((screen.getByLabelText('What are you building') as HTMLSelectElement).value).toBe('designer');
-    expect(screen.getByTestId('flow').getAttribute('data-edge-pairs')).toMatch(/.+:.+/);
+    expect(worldEdgePairs().length).toBeGreaterThan(0);
   });
 });

@@ -101,4 +101,8 @@ test.describe('Canvas offline and outage acceptance', () => {
     await openDropped('offline-figure.docx');
     await expect(figure).toBeVisible({ timeout: PAGE_LOAD });
     await expect.poll(() => figure.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
-    await openDro
+    await openDropped('offline-image.png');
+    await expect.poll(paintedWidth).toBe(1);
+    expect(fetchedUploads.length).toBeGreaterThan(0);
+  });
+});

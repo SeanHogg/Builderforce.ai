@@ -28,6 +28,40 @@ it('regression: frames it where it stands, and hands the keyboard to its handle 
   expect(document.activeElement).toBe(handle);
 });
 
+const put = (tag: string, set: (one: HTMLElement) => void) => { const one = document.createElement(tag); set(one); document.body.append(one); return one; };
+
+it('regression: with no handle drawn, the keyboard goes to the object\'s row in the Outline, without waiting for the camera', () => {
+  put('section', (one) => { one.className = 'aw-shell'; });
+  put('button', (one) => { one.dataset.handle = 'object:n1'; one.hidden = true; });
+  const row = put('button', (one) => { one.dataset.outlineRow = 'n1'; });
+  reveal('room', null);
+  vi.advanceTimersByTime(0);
+  expect(document.activeElement).toBe(row);
+  vi.runAllTimers();
+  expect(document.activeElement).toBe(row);
+});
+
+it('regression: with the Outline closed the World itself holds the keyboard, until the handle is drawn', () => {
+  const ground = put('section', (one) => { one.className = 'aw-shell'; });
+  const handle = put('button', (one) => { one.dataset.handle = 'object:n1'; one.hidden = true; });
+  reveal('room', { focusObjects });
+  vi.advanceTimersByTime(0);
+  expect(document.activeElement).toBe(ground);
+  handle.hidden = false;
+  vi.runAllTimers();
+  expect(document.activeElement).toBe(handle);
+  expect(ground).not.toHaveAttribute('tabindex');
+});
+
+it('regression: a control that is still there keeps the keyboard', () => {
+  const asking = put('button', () => undefined);
+  put('section', (one) => { one.className = 'aw-shell'; });
+  asking.focus();
+  reveal('room', null);
+  vi.runAllTimers();
+  expect(document.activeElement).toBe(asking);
+});
+
 it('steps out of a surface open over the ground first', () => {
   reveal('ideas', { focusObjects });
   expect(setSurface).toHaveBeenCalledWith('room');

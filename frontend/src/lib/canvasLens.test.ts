@@ -23,10 +23,10 @@ describe('canvas lenses — the registry', () => {
     expect(canvasLensDefinition('studio' as never).id).toBe('canvas');
   });
 
-  it('presents Media as the board with chrome kept, opening a video in the timeline', () => {
+  it('presents Media in the World with chrome kept, opening a video in the timeline', () => {
     expect(canvasLensDefinition('media')).toMatchObject({
       chrome: { topChrome: true, commandBar: true, shellSidebar: true, shellMobileNav: true, shellTeamBar: true },
-      initialView: 'board', holdsSurface: false, appModality: null, phaseFloor: 'make',
+      initialView: 'room', holdsSurface: false, appModality: null, phaseFloor: 'make',
       brainDock: null, promptPlacement: null,
       tours: true, entryObject: { kind: 'video', surface: 'timeline' },
     });

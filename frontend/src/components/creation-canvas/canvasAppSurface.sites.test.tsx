@@ -81,6 +81,6 @@ describe('the app surface — each site is its own', () => {
     const nodes = [site('e', 'site-e-files')];
     renderSurface(<CanvasAppSurface nodes={nodes} session={sessionOn(nodes, 'e')} persistence="local" sessionTitle="" />);
     await screen.findByTestId('workspace-e');
-    expect(screen.queryByRole('button', { name: 'Back to the board' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Back to the (board|world)$/ })).toBeNull();
   });
 });

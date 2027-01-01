@@ -68,10 +68,10 @@ describe('CanvasSceneGeneratorPanel', () => {
     expect(screen.getByPlaceholderText(/fox running through autumn forest/i)).toBeDisabled();
   });
 
-  it('exits back to the board', () => {
+  it('exits back to the world', () => {
     const onExit = vi.fn();
     render(<CanvasSceneGeneratorPanel objectId="n1" data={sceneData()} onExit={onExit} onEdit={() => {}} />);
-    fireEvent.click(screen.getByText(/back to the board/i));
+    fireEvent.click(screen.getByText(/back to the world/i));
     expect(onExit).toHaveBeenCalled();
   });
 });

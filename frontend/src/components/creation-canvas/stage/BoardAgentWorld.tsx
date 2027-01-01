@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { boardCanvasSurfaces } from '@/lib/canvasSurfaces';
 import { useCanvasSurfaceSlice, useCanvasViewSlice } from '../canvasBoardSlices';
 import { useCanvasLensScope } from '../canvasRuntimeContext';
+import { useCanvasActionGroup, type CanvasActions } from '../canvasActionsContext';
 import { creationObjectSurface } from '../creationObjectSurfaces';
 import { useCanvasSessionControls } from '../chrome/canvasSessionContext';
 import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
@@ -59,6 +60,8 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
   const { setSurface } = useCanvasSurfaceSlice();
   const { connectedAccountGate, canRun } = useCanvasSessionControls();
   const handlers = useCanvasHandlers();
+  // Undefined where the board publishes no actions: a Brain object then opens as any other card does.
+  const openBrainDock = (useCanvasActionGroup('interaction') as CanvasActions['interaction'] | undefined)?.openBrainDock;
   const { sessionApp, showApp } = useCanvasLensScope();
   const { apps, selectApp, startNewApp } = sessionApp;
   const appWorkspaceId = sessionApp.app?.store.id ?? null;
@@ -113,6 +116,12 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
         title: node.data.title || t(`surface.${surface}.label` as 'surface.page.label'),
         landmark: SURFACE_LANDMARKS[surface],
         open: () => setSurface(surface, node.id, props.reading),
+      } : node.data.kind === 'chat' && openBrainDock ? {
+        // The Brain object opens the conversation itself, never a second reading of it in the panel.
+        id: objectPlaceId(node.id),
+        title: creationObjectName(node.data),
+        landmark: CARD_LANDMARK,
+        open: openBrainDock,
       } : {
         // The card IS the object: it lies on the ground and opens in the object panel (`cardView`).
         id: objectPlaceId(node.id),
@@ -145,7 +154,7 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
     }
     if (handlers.present) destinations.push({ id: 'tour', title: t('presentSequence'), landmark: TOUR_LANDMARK, open: handlers.present.run });
     return destinations;
-  }, [appWorkspaceId, connectedAccountGate, dockTitle, handlers.present, nodes, apps, props.reading, selectApp, setDockPanel, setOpenCardId, setSurface, showApp, startNewApp, t, tApp]);
+  }, [appWorkspaceId, connectedAccountGate, dockTitle, handlers.present, nodes, openBrainDock, apps, props.reading, selectApp, setDockPanel, setOpenCardId, setSurface, showApp, startNewApp, t, tApp]);
   const places = useMemo(() => standOnGround(destinations), [destinations, standOnGround]);
   // THE ONE open of a place, whoever asks: a click in the world, its plate, its Open chip, or the presentation's step. Opening a
   // place closes the card or dock the panel showed unless it is that same kind of place (which replaces it).

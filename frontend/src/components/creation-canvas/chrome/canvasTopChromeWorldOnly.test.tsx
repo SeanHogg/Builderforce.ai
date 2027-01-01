@@ -49,8 +49,8 @@ describe('regression: no surface switcher strip on the World Canvas', () => {
     expectNoSurfaceSwitcher();
   });
 
-  it.each([false, true])('regression: the flat board draws no surface strip, only the way back to the World (phone: %s)', (phone) => {
-    const setSurface = chrome('graph', false, phone);
+  it.each([false, true])('regression: a surface drawn on its own has no surface strip, only the way back to the World (phone: %s)', (phone) => {
+    const setSurface = chrome('page', false, phone);
     expectNoSurfaceSwitcher();
     fireEvent.click(screen.getByTestId('surface-tools-world'));
     expect(setSurface).toHaveBeenCalledWith('room');

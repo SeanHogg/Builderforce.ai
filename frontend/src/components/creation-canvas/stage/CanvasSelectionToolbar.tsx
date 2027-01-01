@@ -4,6 +4,7 @@ import { useCanvasLensScope } from '../canvasRuntimeContext';
 import { useCanvasActionGroup } from '../canvasActionsContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useGroundOnStage } from './useGroundOnStage';
+import { usePhoneGroundCovered } from './usePhoneGroundCovered';
 import styles from '../styles/stage.module.css';
 
 /**
@@ -18,7 +19,8 @@ export function CanvasSelectionToolbar() {
   const { effectiveSelectedIds: selectedIds } = useCanvasLensScope();
   const { focusSelection: onFocus, duplicateSelection: onDuplicate, alignSelection: onAlign, frameSelection: onFrame, togglePlacementLock: onTogglePlacementLock, toggleHidden: onToggleHidden, deleteSelection: onDelete } = useCanvasActionGroup('editing');
   const onGround = useGroundOnStage();
-  if (!onGround || presentMode || selectedIds.length < 2) return null;
+  const covered = usePhoneGroundCovered();
+  if (!onGround || presentMode || covered || selectedIds.length < 2) return null;
   return <div className={styles.selectionToolbar} aria-label={t('selectionActions')}>
           <span>{t('selectedCount', { count: selectedIds.length })}</span>
           <button onClick={onFocus}>{t('focus')}</button>

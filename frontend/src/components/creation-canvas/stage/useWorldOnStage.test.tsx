@@ -17,8 +17,8 @@ function onStage(surface: string, surfaceOrigin: string | null, hostSurfaces?: R
 it('is true for every board surface and for an object opened from one', () => {
   expect(onStage('room', null)).toBe(true);
   expect(onStage('knowledge', null)).toBe(true);
-  expect(onStage('graph', null)).toBe(true);
-  expect(onStage('page', 'graph')).toBe(true);
+  expect(onStage('ideas', null)).toBe(true);
+  expect(onStage('page', 'ideas')).toBe(true);
 });
 
 it('is false for an object opened with no board origin', () => {
@@ -26,6 +26,6 @@ it('is false for an object opened with no board origin', () => {
 });
 
 it('is false for a surface the host draws itself', () => {
-  expect(onStage('graph', null, { graph: <p /> })).toBe(false);
-  expect(onStage('graph', null, { room: <p /> })).toBe(true);
+  expect(onStage('chat', null, { chat: <p /> })).toBe(false);
+  expect(onStage('chat', null, { room: <p /> })).toBe(true);
 });

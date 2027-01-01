@@ -34,7 +34,7 @@ function renderHeader({ phone, onStage, app = true }: { phone: boolean; onStage:
   render(
     <CanvasTestValues
       host={{}}
-      boardState={{ title: 'Plan', surface: 'graph', setSurface: vi.fn(), barCollapsed: false, phoneViewport: phone, presentMode: false } as never}
+      boardState={{ title: 'Plan', surface: 'room', setSurface: vi.fn(), barCollapsed: false, phoneViewport: phone, presentMode: false } as never}
       runtime={{ lensDef: { chrome: { topChrome: true, commandBar: false } }, showApp: vi.fn(), sessionApp: { app: app ? { store: { id: APP_ID } } : null } } as never}
       actions={{ handlers: {}, brain: { rosterMembers: [] } } as never}
       chat={{ promptControlProps: null } as never}

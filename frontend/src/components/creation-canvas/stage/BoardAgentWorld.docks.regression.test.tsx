@@ -69,7 +69,7 @@ it('regression: opening any other place closes the open dock; opening another do
   const setDockPanel = world('files');
   fireEvent.click(screen.getByTestId('dock:outline'));
   expect(setDockPanel.mock.calls).toEqual([['outline']]);
-  fireEvent.click(screen.getByTestId('canvas:graph'));
+  fireEvent.click(screen.getByTestId('canvas:ideas'));
   expect(setDockPanel).toHaveBeenLastCalledWith(null);
 });
 

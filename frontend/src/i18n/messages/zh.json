@@ -31030,7 +31030,7 @@
       "media": {
         "defaultVideoTitle": "未命名视频"
       },
-      "backToBoard": "返回画板",
+      "backToBoard": "返回世界",
       "objectLabel": "{title}（全屏）",
       "enterFullscreen": "全屏",
       "exitFullscreen": "退出全屏",
@@ -31220,6 +31220,7 @@
       "height": "高度",
       "resize": "调整大小",
       "choose": "选择对象",
+      "show": "显示",
       "duplicate": "复制",
       "delete": "删除"
     },
@@ -31528,6 +31529,7 @@
       "tablet": "平板",
       "mobile": "手机"
     },
+    "cursorTyping": "· 输入中…",
     "sharedCallLabel": "共享会话",
     "startCall": "发起通话",
     "startCallTitle": "就此画布发起通话",
@@ -37923,7 +37925,7 @@
     "anonymousYes": "匿名 —— 你的答案不会与你关联",
     "answerFirst": "请先选择答案再提交。",
     "answerPlaceholder": "你的答案",
-    "backToBoard": "返回画布",
+    "backToBoard": "返回世界",
     "changeVote": "修改我的答案",
     "chooseAny": "选择所有适用项",
     "chooseOne": "选择一项",
@@ -37998,7 +38000,7 @@
     "send": "发送",
     "post": "发布",
     "close": "关闭",
-    "exit": "返回看板",
+    "exit": "返回世界",
     "unpublishedHint": "发布此表单即可获得一个手机也能作答的地址。作答无需账号。",
     "readOnlyHint": "你对此看板只有只读权限，因此无法发布或关闭此表单。",
     "shareUrl": "分享",

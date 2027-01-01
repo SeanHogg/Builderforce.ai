@@ -28,7 +28,7 @@ describe('regression: the zoom rail fits a 360px phone', () => {
     it('regression: the compact control size caps a coarse pointer at 36px but never drops below a 32px tap target', () => {
         expect(phoneBlock).not.toBe('');
         expect(phoneBlock).toMatch(/--aw-rail-ctl:max\(32px, min\(var\(--bf-ctl-size,32px\), 36px\)\)/);
-        const button = phoneRule('.aw-zoomrail .ds-btn');
+        const button = phoneRule('.aw-zoomrail .bf-iconbar__item');
         expect(button).toMatch(/width:var\(--aw-rail-ctl\)/);
         expect(button).toMatch(/height:var\(--aw-rail-ctl\)/);
         expect(button).toMatch(/min-width:32px/);

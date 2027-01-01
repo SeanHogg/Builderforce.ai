@@ -71,8 +71,9 @@ describe('deleting an object from its card', () => {
   /** A selection of twelve objects has no single card to press a trash on; one object alone has its own bar beside it. */
   it('offers Delete in the toolbar of a selection of several', () => {
     const deleteSelection = vi.fn();
-    const toolbar = (selected: string[]) => <CanvasTestValues
-      boardState={{ surface: 'room', surfaceOrigin: null, presentMode: false } as never}
+    const toolbar = (selected: string[], phone: { openCardId?: string; dockPanel?: string } | null = null) => <CanvasTestValues
+      boardState={{ surface: 'room', surfaceOrigin: null, presentMode: false, phoneViewport: phone !== null } as never}
+      sessionState={{ dockPanel: null, openCardId: null, ...phone } as never}
       host={{}}
       runtime={{ effectiveSelectedIds: selected } as never}
       actions={{ editing: { deleteSelection } as never }}
@@ -83,6 +84,14 @@ describe('deleting an object from its card', () => {
 
     rerender(toolbar(['a']));
     expect(screen.queryByTestId('canvas-selection-delete')).toBeNull();
+
+    // regression: on a phone an open card or dock covers the ground, and the toolbar steps aside as the World's bar does.
+    rerender(toolbar(['a', 'b'], {}));
+    expect(screen.getByTestId('canvas-selection-delete')).toBeInTheDocument();
+    for (const open of [{ openCardId: 'a' }, { dockPanel: 'outline' }]) {
+      rerender(toolbar(['a', 'b'], open));
+      expect(screen.queryByTestId('canvas-selection-delete')).toBeNull();
+    }
   });
 });
 

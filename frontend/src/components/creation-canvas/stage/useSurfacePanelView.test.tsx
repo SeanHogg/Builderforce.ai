@@ -128,7 +128,7 @@ describe('regression: renaming the object a surface panel shows', () => {
   });
 
   it('a board surface keeps its fixed name: no rename', () => {
-    renderWith('graph', vi.fn());
+    renderWith('ideas', vi.fn());
     expect(screen.queryByTestId('agent-world-object-rename')).toBeNull();
   });
 });

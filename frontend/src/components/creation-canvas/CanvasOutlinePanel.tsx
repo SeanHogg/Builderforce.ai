@@ -156,7 +156,7 @@ export function CanvasOutlinePanel({
             <ol>{visible.map((node) => <li key={node.id}>
               {/* Named through the shared rule, so a blank-by-design object (a new
                   sticky note) is still a control with a name rather than "Focus ". */}
-              <button type="button" aria-label={t('focusObject', { title: creationObjectName(node.data) })} onClick={(event) => onFocus(node.id, event.currentTarget.getBoundingClientRect())}>{creationObjectName(node.data)} ({node.data.kind})</button>
+              <button type="button" data-outline-row={node.id} aria-label={t('focusObject', { title: creationObjectName(node.data) })} onClick={(event) => onFocus(node.id, event.currentTarget.getBoundingClientRect())}>{creationObjectName(node.data)} ({node.data.kind})</button>
               <span>{String(agentStatusLabel(node.data) || t('canvasObject'))}{node.data.placementLocked === true ? ` · ${t('placementLocked')}` : ''}</span>
               <ul>{outgoing.get(node.id)?.map((edge) => <li key={edge.id}>
                 {t('outlineConnection', {

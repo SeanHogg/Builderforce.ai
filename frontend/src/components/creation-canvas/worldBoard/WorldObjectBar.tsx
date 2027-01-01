@@ -3,11 +3,11 @@ import { useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { IconBar } from '@builderforce/design-system/react';
 import { useBoardCamera } from '../boardCamera';
-import { useCanvasDrawingSlice, useCanvasLiveSlice, useCanvasPanelsSlice, useCanvasViewSlice } from '../canvasBoardSlices';
+import { useCanvasDrawingSlice, useCanvasLiveSlice, useCanvasPanelsSlice } from '../canvasBoardSlices';
 import { useCanvasSync } from '../canvasRuntimeContext';
-import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
 import { readDrawingPreferences } from '../drawingPreferences';
 import { useGroundOnStage } from '../stage/useGroundOnStage';
+import { usePhoneGroundCovered } from '../stage/usePhoneGroundCovered';
 import styles from './worldObjectBar.module.css';
 
 /** The picker's width plus a margin: it opens over the bar, never off screen. */
@@ -25,12 +25,11 @@ export function WorldObjectBar() {
   const onGround = useGroundOnStage();
   const camera = useBoardCamera();
   const { cardsEditable } = useCanvasSync();
-  const { phoneViewport } = useCanvasViewSlice();
+  const covered = usePhoneGroundCovered();
   const { presentMode } = useCanvasLiveSlice();
-  const { openCardId, dockPanel } = useSessionDockSlice();
   const { objectPickerOpen, setObjectPicker, setNodePanel } = useCanvasPanelsSlice();
   const { drawing, setDrawing, canvasGesture, setCanvasGesture } = useCanvasDrawingSlice();
-  if (!onGround || drawing || presentMode || (phoneViewport && (openCardId || dockPanel))) return null;
+  if (!onGround || drawing || presentMode || covered) return null;
 
   const add = () => {
     if (objectPickerOpen) { setObjectPicker(null); return; }

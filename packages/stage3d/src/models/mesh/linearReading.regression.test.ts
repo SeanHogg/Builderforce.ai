@@ -8,7 +8,7 @@ afterEach(() => { vi.restoreAllMocks(); });
 const uri = (payload: string): string => `data:application/octet-stream;base64,${payload}`;
 
 it('reads base64 with blanks and with or without padding, and nothing else', () => {
-  for (const payload of ['AQI=', 'AQI', 'AQ I=\n', ' AQI = '.replace(' = ', '= ')]) expect([...dataUriBytes(uri(payload))!.bytes]).toEqual([1, 2]);
+  for (const payload of ['AQI=', 'AQI', 'AQ I=\n', ' AQI= ']) expect([...dataUriBytes(uri(payload))!.bytes]).toEqual([1, 2]);
   expect(dataUriBytes(uri(''))!.bytes).toHaveLength(0);
   for (const payload of ['AQI=x', 'A=QI', 'AQ!I', 'AQ===', 'AQIDB']) expect(dataUriBytes(uri(payload))).toBeNull();
 });

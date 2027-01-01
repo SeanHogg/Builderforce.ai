@@ -1,9 +1,13 @@
 // No 'use client' directive: rendered only inside the `CreationCanvas` client boundary.
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
+import { IconBar } from '@builderforce/design-system/react';
+import { ReadAloud } from '@/components/ReadAloud';
+import { canvasProseText } from '@/lib/canvasProse';
 import { canvasNodeDimensions, canvasPlacementUnlocked } from './creationCanvasLayout';
 import { creationObjectName } from './creationObjectRegistry';
 import type { CreationFlowNode } from './CreationNode';
+import { PendingRemovalNotice } from './PendingRemovalNotice';
 import { cardResizable, leastSizeOf, stepOutletsOf } from './worldBoard/worldObjects';
 import styles from './styles/panels.module.css';
 
@@ -20,16 +24,22 @@ export interface CanvasOutlineActionsProps {
   onResize: (node: CreationFlowNode, size: { width: number; height: number }) => void;
   onDuplicate: (id: string) => void;
   onDelete: (id: string) => void;
+  /** Locks the object in place, or unlocks it. */
+  onToggleLock: (id: string) => void;
+  /** Hides the object from the ground, or shows it again. A hidden object is still listed here. */
+  onToggleHidden: (id: string) => void;
   /** Opens the object's settings. An object that opens as an editor (a website, a video) has no card to open them from. */
   onSettings?: (id: string) => void;
+  /** Keeps an object an agent asked to remove. The question is asked here too, for an object with no card to ask it on. */
+  onKeep?: (id: string) => void;
   /** The board's connections, and how one is removed: this list is where a connection is taken away. */
   connections?: readonly { id: string; source: string; target: string; label?: unknown }[];
   onDisconnect?: (connectionId: string) => void;
 }
 
 /**
- * What can be done to one object without pointing at it: connect and disconnect it, put it in a frame, resize it, duplicate it, delete
- * it. This is the whole of the board's editing for a person with no 3D view, a phone, or a screen reader. The choices are drawn only once
+ * What can be done to one object without pointing at it: connect and disconnect it, put it in a frame, resize it, lock it, hide it,
+ * duplicate it, delete it. This is the whole of the board's editing for a person with no 3D view, a phone, or a screen reader. The choices are drawn only once
  * opened, so a board of hundreds of objects does not list every object under every other one.
  */
 export function CanvasOutlineActions(props: CanvasOutlineActionsProps) {
@@ -38,6 +48,7 @@ export function CanvasOutlineActions(props: CanvasOutlineActionsProps) {
   const body = useId();
   const title = creationObjectName(props.node.data);
   return <div className={styles.outlineActions}>
+    {props.onKeep && <PendingRemovalNotice id={props.node.id} data={props.node.data} onAccept={props.onDelete} onKeep={props.onKeep} />}
     <button type="button" aria-expanded={open} aria-controls={open ? body : undefined} aria-label={t('menu', { title })} title={t('menu', { title })} onClick={() => setOpen((was) => !was)}>⋯</button>
     {open && <OpenActions {...props} id={body} title={title} />}
   </div>;
@@ -65,7 +76,19 @@ function SizeForm({ node, title, onResize }: Pick<CanvasOutlineActionsProps, 'no
   </form>;
 }
 
-function OpenActions({ id, title, node, nodes, connections = [], onConnect, onDisconnect, onMoveIntoFrame, onResize, onDuplicate, onDelete, onSettings }: CanvasOutlineActionsProps & { id: string; title: string }) {
+/** Lock and hide, as the World's own bar offers them. The one that is on shows its text, which is how it is turned off. */
+function PlacementBar({ node, title, onToggleLock, onToggleHidden }: Pick<CanvasOutlineActionsProps, 'node' | 'onToggleLock' | 'onToggleHidden'> & { title: string }) {
+  const t = useTranslations('creationCanvas');
+  const locked = !canvasPlacementUnlocked(node);
+  const hidden = node.data.placementHidden === true;
+  const toggles: Record<string, (id: string) => void> = { lock: onToggleLock, hide: onToggleHidden };
+  return <IconBar label={t('outlineAct.menu', { title })} mode="actions" value={null} onPick={(id) => toggles[id]?.(node.id)} items={[
+    { id: 'lock', label: t(locked ? 'unlock' : 'lock'), icon: 'lock', shown: locked },
+    { id: 'hide', label: t(hidden ? 'outlineAct.show' : 'hide'), icon: hidden ? 'eye-off' : 'eye', shown: hidden },
+  ]} />;
+}
+
+function OpenActions({ id, title, node, nodes, connections = [], onConnect, onDisconnect, onMoveIntoFrame, onResize, onDuplicate, onDelete, onToggleLock, onToggleHidden, onSettings }: CanvasOutlineActionsProps & { id: string; title: string }) {
   const t = useTranslations('creationCanvas.outlineAct');
   const cardT = useTranslations('creationCanvas.node');
   const own = onDisconnect ? connections.filter((one) => one.source === node.id || one.target === node.id) : [];
@@ -101,6 +124,9 @@ function OpenActions({ id, title, node, nodes, connections = [], onConnect, onDi
       </select>
     </label>}
     {cardResizable(node) && <SizeForm node={node} title={title} onResize={onResize} />}
+    {/* An object that opens as an editor (a document) has no card to be listened to from. */}
+    <ReadAloud text={canvasProseText(node.data)} />
+    <PlacementBar node={node} title={title} onToggleLock={onToggleLock} onToggleHidden={onToggleHidden} />
     <button type="button" onClick={() => onDuplicate(node.id)}>{t('duplicate')}</button>
     {unlocked && <button type="button" data-danger="" onClick={() => onDelete(node.id)}>{t('delete')}</button>}
   </div>;

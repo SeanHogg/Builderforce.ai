@@ -30294,7 +30294,7 @@
       "media": {
         "defaultVideoTitle": "Untitled video"
       },
-      "backToBoard": "Back to the board",
+      "backToBoard": "Back to the world",
       "objectLabel": "{title}, at full size",
       "enterFullscreen": "Full screen",
       "exitFullscreen": "Exit full screen",
@@ -30484,6 +30484,7 @@
       "height": "Height",
       "resize": "Resize",
       "choose": "Choose an object",
+      "show": "Show",
       "duplicate": "Duplicate",
       "delete": "Delete"
     },
@@ -30792,6 +30793,7 @@
       "tablet": "Tablet",
       "mobile": "Phone"
     },
+    "cursorTyping": "· typing…",
     "sharedCallLabel": "Shared session",
     "startCall": "Start call",
     "startCallTitle": "Start a call about this canvas",
@@ -37181,7 +37183,7 @@
     "anonymousYes": "Anonymous — your answer is not recorded against you",
     "answerFirst": "Choose an answer before sending it.",
     "answerPlaceholder": "Your answer",
-    "backToBoard": "Back to the board",
+    "backToBoard": "Back to the world",
     "changeVote": "Change my answer",
     "chooseAny": "Choose any that apply",
     "chooseOne": "Choose one",
@@ -37267,7 +37269,7 @@
     "send": "Send",
     "post": "Post",
     "close": "Close",
-    "exit": "Back to the board",
+    "exit": "Back to the world",
     "unpublishedHint": "Publish this form to get an address people can answer from a phone. No account is needed to answer.",
     "readOnlyHint": "You have read-only access to this board, so you cannot publish or close this form.",
     "shareUrl": "Share",

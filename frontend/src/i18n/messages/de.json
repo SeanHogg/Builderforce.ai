@@ -31036,7 +31036,7 @@
       "media": {
         "defaultVideoTitle": "Unbenanntes Video"
       },
-      "backToBoard": "Zurück zum Board",
+      "backToBoard": "Zurück zur Welt",
       "objectLabel": "{title}, in voller Größe",
       "enterFullscreen": "Vollbild",
       "exitFullscreen": "Vollbild beenden",
@@ -31226,6 +31226,7 @@
       "height": "Höhe",
       "resize": "Größe ändern",
       "choose": "Objekt wählen",
+      "show": "Einblenden",
       "duplicate": "Duplizieren",
       "delete": "Löschen"
     },
@@ -31534,6 +31535,7 @@
       "tablet": "Tablet",
       "mobile": "Handy"
     },
+    "cursorTyping": "· tippt…",
     "sharedCallLabel": "Geteilte Sitzung",
     "startCall": "Anruf starten",
     "startCallTitle": "Einen Anruf zu diesem Canvas starten",
@@ -37923,7 +37925,7 @@
     "anonymousYes": "Anonym – deine Antwort wird dir nicht zugeordnet",
     "answerFirst": "Wähle eine Antwort, bevor du sie abschickst.",
     "answerPlaceholder": "Deine Antwort",
-    "backToBoard": "Zurück zum Board",
+    "backToBoard": "Zurück zur Welt",
     "changeVote": "Meine Antwort ändern",
     "chooseAny": "Wähle alles Zutreffende",
     "chooseOne": "Wähle eine Antwort",
@@ -38009,7 +38011,7 @@
     "send": "Senden",
     "post": "Posten",
     "close": "Schließen",
-    "exit": "Zurück zur Tafel",
+    "exit": "Zurück zur Welt",
     "unpublishedHint": "Veröffentliche dieses Formular, um eine Adresse zu erhalten, unter der man vom Telefon aus antworten kann. Zum Antworten ist kein Konto nötig.",
     "readOnlyHint": "Du hast nur Lesezugriff auf diese Tafel, daher kannst du dieses Formular nicht veröffentlichen oder schließen.",
     "shareUrl": "Teilen",

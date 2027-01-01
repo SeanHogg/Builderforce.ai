@@ -37,7 +37,7 @@ function chrome(surface: CanvasSurfaceId, phoneViewport = false, workspaceSwitch
 const paths = () => screen.queryAllByTestId('canvas-phase-path');
 
 it('puts the workspace picker and the stage stepper in the same desktop header', () => {
-  renderWithPhase(chrome('graph', false, <button type="button">Workspace picker</button>), { phase: 'idea', signals: {} });
+  renderWithPhase(chrome('ideas', false, <button type="button">Workspace picker</button>), { phase: 'idea', signals: {} });
   const header = within(screen.getByTestId('studio-header'));
   const breadcrumb = within(header.getByRole('navigation'));
   expect(breadcrumb.getByRole('button', { name: 'Workspace picker' })).toBeInTheDocument();
@@ -46,15 +46,15 @@ it('puts the workspace picker and the stage stepper in the same desktop header',
 });
 
 it('puts a single workspace picker in the phone canvas chrome', () => {
-  renderWithPhase(chrome('graph', true, <button type="button">Workspace picker</button>), { phase: 'idea', signals: {} });
+  renderWithPhase(chrome('ideas', true, <button type="button">Workspace picker</button>), { phase: 'idea', signals: {} });
   const picker = screen.getByRole('button', { name: 'Workspace picker' });
   expect(screen.getByTestId('canvas-app-bar').parentElement).toContainElement(picker);
   expect(screen.queryByTestId('studio-header')).toBeNull();
 });
 
 describe('CanvasTopChrome — the path card', () => {
-  it('opens from the header badge on the board in an unready phase', () => {
-    renderWithPhase(chrome('graph'), { phase: 'measure', signals: {} });
+  it('opens from the header badge on a surface other than the Room in an unready phase', () => {
+    renderWithPhase(chrome('ideas'), { phase: 'measure', signals: {} });
     expect(paths()).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: /away/ }));
     expect(paths()).toHaveLength(1);

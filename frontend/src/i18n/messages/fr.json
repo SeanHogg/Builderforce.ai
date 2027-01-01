@@ -31036,7 +31036,7 @@
       "media": {
         "defaultVideoTitle": "Vidéo sans titre"
       },
-      "backToBoard": "Retour au tableau",
+      "backToBoard": "Retour au monde",
       "objectLabel": "{title}, en grand",
       "enterFullscreen": "Plein écran",
       "exitFullscreen": "Quitter le plein écran",
@@ -31226,6 +31226,7 @@
       "height": "Hauteur",
       "resize": "Redimensionner",
       "choose": "Choisir un objet",
+      "show": "Afficher",
       "duplicate": "Dupliquer",
       "delete": "Supprimer"
     },
@@ -31534,6 +31535,7 @@
       "tablet": "Tablette",
       "mobile": "Mobile"
     },
+    "cursorTyping": "· saisie…",
     "sharedCallLabel": "Session partagée",
     "startCall": "Démarrer un appel",
     "startCallTitle": "Démarrer un appel à propos de ce canevas",
@@ -37923,7 +37925,7 @@
     "anonymousYes": "Anonyme — votre réponse n'est pas associée à vous",
     "answerFirst": "Choisissez une réponse avant de l'envoyer.",
     "answerPlaceholder": "Votre réponse",
-    "backToBoard": "Retour au tableau",
+    "backToBoard": "Retour au monde",
     "changeVote": "Changer ma réponse",
     "chooseAny": "Choisissez toutes les réponses qui conviennent",
     "chooseOne": "Choisissez une réponse",
@@ -38009,7 +38011,7 @@
     "send": "Envoyer",
     "post": "Publier",
     "close": "Fermer",
-    "exit": "Retour au tableau",
+    "exit": "Retour au monde",
     "unpublishedHint": "Publiez ce formulaire pour obtenir une adresse depuis laquelle on peut répondre au téléphone. Aucun compte n’est requis pour répondre.",
     "readOnlyHint": "Vous n’avez qu’un accès en lecture à ce tableau, vous ne pouvez donc ni publier ni fermer ce formulaire.",
     "shareUrl": "Partager",

@@ -12,7 +12,7 @@ const { cardResizeChange } = await import('./worldBoard/worldObjects');
 
 const node = (id: string, kind: string, title: string, data: Record<string, unknown> = {}) => ({ id, type: 'creation', position: { x: 0, y: 0 }, data: { kind, title, ...data } }) as unknown as CreationFlowNode;
 const BOARD = [node('a', 'note', 'Brief'), node('b', 'task', 'Ship it'), node('f', 'frame', 'Plan'), node('s', 'flowStep', 'Decide', { stepKind: 'branch' }), node('l', 'note', 'Fixed', { placementLocked: true })];
-const acts = { onConnect: vi.fn(), onMoveIntoFrame: vi.fn(), onResize: vi.fn(), onDuplicate: vi.fn(), onDelete: vi.fn() };
+const acts = { onConnect: vi.fn(), onMoveIntoFrame: vi.fn(), onResize: vi.fn(), onDuplicate: vi.fn(), onDelete: vi.fn(), onToggleLock: vi.fn(), onToggleHidden: vi.fn() };
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 const open = (id: string) => {
@@ -67,6 +67,47 @@ describe('what the outline can do without pointing at the board', () => {
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
     expect(screen.queryByRole('combobox', { name: 'Move Fixed into' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Duplicate' })).toBeInTheDocument();
+  });
+
+  it('regression: with no World to press it in, a locked object is unlocked here, and can then be deleted', () => {
+    const { rerender } = render(<CanvasOutlineActions node={BOARD[4]!} nodes={BOARD} {...acts} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Fixed' }));
+    const unlock = screen.getByRole('button', { name: 'Unlock' });
+    // What is on shows its text beside the icon.
+    expect(unlock).toHaveAttribute('data-shown', 'true');
+    fireEvent.click(unlock);
+    expect(acts.onToggleLock).toHaveBeenCalledWith('l');
+    rerender(<CanvasOutlineActions node={node('l', 'note', 'Fixed', { placementLocked: false })} nodes={BOARD} {...acts} />);
+    expect(screen.getByRole('button', { name: 'Lock' })).not.toHaveAttribute('data-shown');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(acts.onDelete).toHaveBeenCalledWith('l');
+  });
+
+  it('regression: an object is hidden here, and a hidden one is shown again', () => {
+    const { rerender } = render(<CanvasOutlineActions node={BOARD[0]!} nodes={BOARD} {...acts} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Brief' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hide' }));
+    expect(acts.onToggleHidden).toHaveBeenCalledWith('a');
+    rerender(<CanvasOutlineActions node={node('a', 'note', 'Brief', { placementHidden: true })} nodes={BOARD} {...acts} />);
+    const show = screen.getByRole('button', { name: 'Show' });
+    expect(show).toHaveAttribute('data-shown', 'true');
+    fireEvent.click(show);
+    expect(acts.onToggleHidden).toHaveBeenCalledTimes(2);
+  });
+
+  it('regression: an object with no card can be listened to here, and an agent\'s request to remove it answered', () => {
+    vi.stubGlobal('speechSynthesis', { cancel: vi.fn(), speak: vi.fn() });
+    const onKeep = vi.fn();
+    const report = node('d', 'document', 'Report', { markdown: 'The launch went well and every team met the date it had set itself.', pendingRemoval: { by: 'a1', name: 'Ada', at: '' } });
+    try {
+      render(<CanvasOutlineActions node={report} nodes={[report]} {...acts} onKeep={onKeep} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Keep Report on the board' }));
+      expect(onKeep).toHaveBeenCalledWith('d');
+      fireEvent.click(screen.getByRole('button', { name: 'Accept removal of Report' }));
+      expect(acts.onDelete).toHaveBeenCalledWith('d');
+      fireEvent.click(screen.getByRole('button', { name: 'Actions for Report' }));
+      expect(screen.getByRole('button', { name: 'Read aloud' })).toBeInTheDocument();
+    } finally { cleanup(); vi.unstubAllGlobals(); }
   });
 
   it('regression: an object is resized here, by the rule the World resizes by', () => {

@@ -32,8 +32,8 @@ it('regression: World places open the current board and its objects through thei
 
   fireEvent.click(screen.getByRole('button', { name: 'Yard' }));
   expect(setSurface).toHaveBeenCalledWith('site', 'yard', 'knowledge');
-  fireEvent.click(screen.getByTestId('canvas:graph'));
-  expect(setSurface).toHaveBeenCalledWith('graph', null, 'knowledge');
+  fireEvent.click(screen.getByTestId('canvas:ideas'));
+  expect(setSurface).toHaveBeenCalledWith('ideas', null, 'knowledge');
   fireEvent.click(screen.getByTestId('dock:files'));
   fireEvent.click(screen.getByTestId('dock:social'));
   expect(setDockPanel.mock.calls).toEqual([['files']]);

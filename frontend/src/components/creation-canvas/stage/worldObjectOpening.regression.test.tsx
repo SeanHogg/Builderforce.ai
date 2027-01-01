@@ -82,7 +82,7 @@ describe('regression: every object the World places opens — in 3D or in the ON
       expect(world?.objectView).toBeUndefined();
       return;
     }
-    // A panel with something in it: the surface as its body, or the page frame the kept-alive App or Board is laid over.
+    // A panel with something in it: the surface as its body, or the page frame the kept-alive App is laid over.
     const view = world?.objectView;
     expect(view).toBeDefined();
     expect(view?.title).toBeTruthy();
@@ -95,22 +95,10 @@ describe('regression: every object the World places opens — in 3D or in the ON
     expect(view?.chromeless).toBeFalsy();
   });
 
-  it('regression: the Board opens in the ONE object panel over the still-drawn World — its page frame, never a flat editor in its place', () => {
-    expect(canvasWorldOpening('graph')).toBe('panel');
-    const world = openFromWorld('graph');
-    // The World is still the stage (its reading unchanged) and the Board is its panel...
-    expect(world?.reading).toBe('room');
-    const view = world?.objectView;
-    expect(view?.title).toBeTruthy();
-    // ...whose page frame the stage's ONE kept-mounted board is laid over (`BoardPanelFrame`): no second board as a body.
-    expect(typeof view?.bodySlot).toBe('function');
-    expect(view?.body ?? null).toBeNull();
-  });
-
-  it('regression: the Board reads in the World whoever opened it, and an object opened from the Board stays in the World', () => {
-    expect(canvasWorldReading('graph', null)).toBe('room');
-    expect(canvasWorldReading('graph', 'knowledge')).toBe('knowledge');
-    expect(canvasWorldReading('site', 'graph')).toBe('room');
+  it('regression: a board surface reads in the World whoever opened it, and an object opened from one stays in the World', () => {
+    expect(canvasWorldReading('ideas', null)).toBe('room');
+    expect(canvasWorldReading('ideas', 'knowledge')).toBe('knowledge');
+    expect(canvasWorldReading('site', 'ideas')).toBe('room');
     expect(canvasWorldReading('page', null)).toBeNull();
   });
 

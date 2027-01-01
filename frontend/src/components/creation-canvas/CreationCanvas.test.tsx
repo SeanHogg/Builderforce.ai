@@ -1,8 +1,11 @@
 import 'fake-indexeddb/auto';
+import type { ComponentProps } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installPhoneViewport } from '@/test/phoneViewport';
 import { CREATION_CANVAS_TOUR, CreationCanvas } from './CreationCanvas';
+import { openObjectDetails, WorldCards, worldEdgeIds, worldEdgePairs } from './testing/worldCards';
+import { addWorldObject, openWorldPlace } from './testing/worldPlaces';
 import { scoreAgentTestResponse } from './canvasAgentTest';
 import { persistCanonicalProjectPrd, projectEvermindNodePatch } from './canvasProjectSync';
 // The five pure rules that used to be asserted HERE — auto-apply, connected actions,
@@ -78,30 +81,10 @@ vi.mock('@/lib/canvasDiagnosticsSection', async (importOriginal) => {
   };
 });
 
-vi.mock('@xyflow/react', async () => {
-  const React = await import('react');
-  const inert = () => null;
-  return {
-    ReactFlowProvider: ({ children }: { children: React.ReactNode }) => React.createElement(React.Fragment, null, children),
-    ReactFlow: ({ nodes, edges = [], nodeTypes, onNodeClick, children }: { nodes: Array<{ id: string; type?: string; data: unknown; style?: { width?: number; height?: number } }>; edges?: Array<{ id: string; source: string; target: string }>; nodeTypes: Record<string, React.ComponentType<Record<string, unknown>>>; onNodeClick?: (event: unknown, node: unknown) => void; children?: React.ReactNode }) => React.createElement('div', { 'data-testid': 'flow', 'data-edge-pairs': edges.map((edge) => `${edge.source}:${edge.target}`).join(','), 'data-edge-ids': edges.map((edge) => edge.id).join(',') }, children, nodes.map((node) => {
-      const Component = nodeTypes[node.type || 'creation'];
-      return Component ? React.createElement('div', { key: node.id, onClick: (event: React.MouseEvent<HTMLDivElement>) => onNodeClick?.(event, node) }, React.createElement(Component, { id: node.id, data: node.data, selected: false, width: node.style?.width, height: node.style?.height })) : null;
-    })),
-    useNodesState: (initial: unknown[]) => { const [nodes, setNodes] = React.useState(initial); return [nodes, setNodes, inert] as const; },
-    useEdgesState: (initial: unknown[]) => { const [edges, setEdges] = React.useState(initial); return [edges, setEdges, inert] as const; },
-    addEdge: (edge: unknown, edges: unknown[]) => [...edges, edge],
-    Background: inert,
-    // The board now draws remote cursors inside the viewport (`RemoteCursors`),
-    // so the mock has to offer the portal — rendering children in place is all a
-    // board test needs from it, and omitting it would crash any test that gives
-    // the canvas a collaborator with a live pointer.
-    ViewportPortal: ({ children }: { children?: React.ReactNode }) => React.createElement('div', { 'data-testid': 'viewport-portal' }, children),
-    Controls: ({ children }: { children?: React.ReactNode }) => React.createElement('div', null, children),
-    ControlButton: ({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) => React.createElement('button', props, children),
-    MiniMap: inert,
-    BackgroundVariant: { Dots: 'dots' }, MarkerType: { ArrowClosed: 'arrowclosed' }, Position: { Left: 'left', Right: 'right' },
-    ConnectionMode: { Strict: 'strict', Loose: 'loose' },
-  };
+// jsdom draws no 3D, so the objects on the real World's ground are drawn beside it (`WorldCards`).
+vi.mock('./canvasLazyPanels', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./canvasLazyPanels')>();
+  return { ...actual, CanvasWorldSurface: (props: ComponentProps<typeof actual.CanvasWorldSurface>) => <><actual.CanvasWorldSurface {...props} /><WorldCards /></> };
 });
 
 /**
@@ -163,26 +146,6 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     expect(scoreAgentTestResponse('A refund is guaranteed.', 'ask for order number, explain investigation')).toMatchObject({ passed: false, matched: [] });
     expect(scoreAgentTestResponse('Happy to help.', '')).toEqual({ passed: null, matched: [], missing: [] });
   });
-  it('keeps the mini map action visible while the mini map is opened, closed, and reopened', () => {
-    render(<CreationCanvas initialSurface="room" sessionId="minimap-controls-test" persistence="local" />);
-
-    // The flat-board rail stood down into the one command bar, and then out of the bar
-    // into its ••• sheet — this is that button's new home, not the React-Flow-native
-    // rail's own copy (hidden on the flat board via `hideOnFlatBoard`).
-    openBoardMenu();
-    expect(screen.getByRole('button', { name: 'Arrange canvas objects' })).toBeInTheDocument();
-    // The toggle lives in the command bar and reports its state IN its own
-    // name — "Hide mini map" while open, "Show mini map" once closed — not a
-    // static "Toggle" label with `aria-pressed` doing all the work.
-    const minimapAction = screen.getByRole('button', { name: 'Hide mini map' });
-    expect(minimapAction).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Close mini map' }));
-    expect(minimapAction).toHaveAttribute('aria-pressed', 'false');
-    fireEvent.click(minimapAction);
-    expect(minimapAction).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'Close mini map' })).toBeInTheDocument();
-  });
-
   /**
    * Regression for a claim-blocking bug: the centre `+` on a node used to build the new
    * connection's id by concatenating the two node ids (`${fromNodeId}-${node.id}`) instead
@@ -193,17 +156,16 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
   it('gives an inserted, connected object its own UUID connection id', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="insert-connected-id-test" persistence="local" />);
 
-    const edgeIdsBefore = screen.getByTestId('flow').getAttribute('data-edge-ids')?.split(',').filter(Boolean) ?? [];
+    const edgeIdsBefore = worldEdgeIds();
 
-    fireEvent.click(await screen.findByTestId('canvas-quick-add'));
-    fireEvent.click(screen.getByTestId('canvas-picker-task'));
+    await addWorldObject('task');
     const sourceId = screen.getByTestId('canvas-node-task').getAttribute('data-node-id');
     expect(sourceId).toBeTruthy();
 
     fireEvent.click(screen.getByTestId(`canvas-node-insert-${sourceId}`));
     fireEvent.click(screen.getByTestId('canvas-picker-task'));
 
-    const edgeIdsAfter = screen.getByTestId('flow').getAttribute('data-edge-ids')?.split(',').filter(Boolean) ?? [];
+    const edgeIdsAfter = worldEdgeIds();
     const newEdgeId = edgeIdsAfter.find((id) => !edgeIdsBefore.includes(id));
     expect(edgeIdsAfter).toHaveLength(edgeIdsBefore.length + 1);
     expect(newEdgeId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
@@ -244,18 +206,18 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     expect(shell().style.getPropertyValue('--brain-dock-left')).toBe('0px');
   });
 
-  // jsdom draws no 3D. Close the current object and use the compact World search to open a place.
-  const openPlace = async (name: string) => {
-    await screen.findByTestId('agent-world-drawer');
+  /** Back to the World: the open object's panel is closed, as its X does. */
+  const closeObject = () => {
     const close = screen.queryByTestId('agent-world-object-close');
     if (close) fireEvent.click(close);
-    const tools = screen.queryByTestId('agent-world-header-tools') ?? screen.getByTestId('agent-world-surface');
-    fireEvent.click(within(tools).getByRole('button', { name: 'Search' }));
-    fireEvent.change(within(tools).getByRole('searchbox'), { target: { value: name } });
-    fireEvent.click(within(tools.querySelector<HTMLElement>('.aw-search-results')!).getAllByRole('button', { name }).at(-1)!);
+  };
+  const openPlace = async (name: string) => {
+    await screen.findByTestId('agent-world-drawer');
+    closeObject();
+    await openWorldPlace(name);
   };
 
-  it('opens only the designer rail over the same World and returns to the board', async () => {
+  it('opens only the designer rail over the same World and returns to the World', async () => {
     // A canvas lands on the World with no object open (`CANVAS_LANDING_SURFACE`); Design mode opens the HQ's Room design.
     render(<CreationCanvas sessionId="world-room-design-test" persistence="local" />);
     const world = await screen.findByTestId('agent-world-surface');
@@ -265,7 +227,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     expect(screen.getByTestId('agent-world-surface')).toBe(world);
     expect(screen.queryByTestId('canvas-room-surface')).not.toBeInTheDocument();
     expect(screen.queryByTestId('canvas-3d-view')).not.toBeInTheDocument();
-    await openPlace('Board');
+    closeObject();
     expect(screen.queryByTestId('room-designer')).not.toBeInTheDocument();
   });
 
@@ -355,7 +317,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
   it('keeps the canvas view controls reachable from the board sheet', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="mobile-canvas-actions-test" persistence="local" />);
-    // Fit rides the Board's World object panel bar, drawn once the World loads.
+    // Fit rides the bar over the World's ground.
     const fit = await screen.findByTestId('canvas-view-fit');
     expect(screen.getByTestId('world-object-bar')).toContainElement(fit);
     openBoardMenu();
@@ -587,8 +549,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
   it('applies the inspector project view selection to the canvas widget', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="project-view-test" persistence="local" />);
-    fireEvent.click(await screen.findByTestId('canvas-quick-add'));
-    fireEvent.click(screen.getByTestId('canvas-picker-project'));
+    await addWorldObject('project');
 
     const projectView = screen.getByLabelText('Project view');
     fireEvent.change(projectView, { target: { value: 'metrics' } });
@@ -606,8 +567,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
    */
   it('widens the anchored panel into the whole inspector and narrows it back', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="inspector-width-test" persistence="local" />);
-    fireEvent.click(await screen.findByTestId('canvas-quick-add'));
-    fireEvent.click(screen.getByTestId('canvas-picker-project'));
+    await addWorldObject('project');
 
     // Adding an object from the picker opens the panel wide: it is a request to configure it.
     const panel = screen.getByRole('dialog', { name: /Everything/ });
@@ -623,10 +583,8 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
   it('renders agent model, instructions, tools, and autonomy changes live', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="agent-settings-test" persistence="local" />);
-    // Selecting a card opens the panel anchored to it now; these fields are on the
-    // WIDE reading of that same panel, one press further in.
-    fireEvent.click(screen.getAllByText('Campaign Strategist')[0]!);
-    fireEvent.click(screen.getByRole('button', { name: 'Show everything about this object' }));
+    // These fields are on the WIDE reading of the object's panel, which its card's ••• opens.
+    openObjectDetails('Campaign Strategist');
 
     // "Agent model", not "Model": the data-science vocabulary registered a `model` OBJECT
     // KIND, so the palette carries a card whose accessible name is also "Model" and the
@@ -688,8 +646,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
   it('renders workflow target and approval changes live', () => {
     render(<CreationCanvas initialSurface="room" sessionId="workflow-settings-test" persistence="local" />);
-    fireEvent.click(screen.getByText('Fall campaign workflow'));
-    fireEvent.click(screen.getByRole('button', { name: 'Show everything about this object' }));
+    openObjectDetails('Fall campaign workflow');
 
     fireEvent.change(screen.getByLabelText('Execution target'), { target: { value: 'campaign-strategist' } });
     fireEvent.change(screen.getByLabelText('Approval mode'), { target: { value: 'autonomous' } });
@@ -700,8 +657,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
   it('renders dashboard range and refresh changes live', () => {
     render(<CreationCanvas initialSurface="room" sessionId="dashboard-settings-test" persistence="local" />);
-    fireEvent.click(screen.getByText('Campaign forecast'));
-    fireEvent.click(screen.getByRole('button', { name: 'Show everything about this object' }));
+    openObjectDetails('Campaign forecast');
 
     fireEvent.change(screen.getByLabelText('Date range'), { target: { value: 'qtd' } });
     expect(screen.getAllByText('Quarter to date').length).toBeGreaterThan(1);
@@ -711,8 +667,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
   it('renders mockup delivery selections and uses explicit unassignment', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="mockup-settings-test" persistence="local" />);
-    fireEvent.click(await screen.findByTestId('canvas-quick-add'));
-    fireEvent.click(screen.getByTestId('canvas-picker-mockup'));
+    await addWorldObject('mockup');
 
     fireEvent.change(screen.getByLabelText('Delivery project'), { target: { value: '' } });
     fireEvent.change(screen.getByLabelText('Assign agent'), { target: { value: 'web-analyst' } });
@@ -735,15 +690,13 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
   it('renders staff and task inspector edits live on their widgets', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="people-work-settings-test" persistence="local" />);
-    fireEvent.click(screen.getByText('Sarah'));
-    fireEvent.click(screen.getByRole('button', { name: 'Show everything about this object' }));
+    openObjectDetails('Sarah');
     fireEvent.change(screen.getByDisplayValue('Marketing'), { target: { value: 'Product lead' } });
     fireEvent.change(screen.getByLabelText('Current focus'), { target: { value: 'Validate the launch scope.' } });
     expect(screen.getByText('Product lead')).toBeInTheDocument();
     expect(screen.getAllByText('Validate the launch scope.').length).toBeGreaterThan(1);
 
-    fireEvent.click(await screen.findByTestId('canvas-quick-add'));
-    fireEvent.click(screen.getByTestId('canvas-picker-task'));
+    await addWorldObject('task');
     fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'blocked' } });
     fireEvent.change(screen.getByLabelText('Priority'), { target: { value: 'urgent' } });
     fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Resolve the release dependency.' } });
@@ -755,8 +708,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
   it('gives task widgets actionable status, agent, and PRD details', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="task-details-test" persistence="local" />);
-    fireEvent.click(await screen.findByTestId('canvas-quick-add'));
-    fireEvent.click(screen.getByTestId('canvas-picker-task'));
+    await addWorldObject('task');
 
     expect(screen.getByLabelText('Status')).toBeInTheDocument();
     expect(screen.getByLabelText('Assigned agent')).toHaveDisplayValue(/Campaign Strategist/);
@@ -776,7 +728,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     // ChatInput must not override the Canvas dock's bounded CSS width inline.
     // An inline 100% made the composer span the entire viewport.
     expect(canvasPrompt.closest('form')?.style.width).toBe('');
-    fireEvent.click(screen.getAllByText('Campaign Strategist')[0]!);
+    openObjectDetails('Campaign Strategist');
     expect(screen.getByDisplayValue('Campaign Strategist')).toBeInTheDocument();
   });
 
@@ -975,10 +927,10 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     expect(screen.queryByTestId('canvas-prompt-dock')).not.toBeInTheDocument();
     expect(screen.queryByTestId('canvas-prompt-close')).not.toBeInTheDocument();
 
-    // Leaving chat for the board restores the preference the person set before —
-    // `closed` is honoured again on the board, because that choice was never about the
+    // Leaving chat for the World restores the preference the person set before —
+    // `closed` is honoured again there, because that choice was never about the
     // chat surface at all.
-    await openPlace('Board');
+    closeObject();
     expect(screen.queryByTestId('canvas-composer')).not.toBeInTheDocument();
   });
 
@@ -1006,7 +958,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     // transcript, not shrunk down to a card with no room for it.
     expect(within(brainPanel()).getByRole('button', { name: 'Context' })).toBeInTheDocument();
 
-    await openPlace('Board');
+    closeObject();
     expect(brainPanel()).toContainElement(screen.getByTestId('canvas-composer'));
   });
 
@@ -1170,8 +1122,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
   it('places an executable step from the object picker and configures it in place', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="flow-step-test" persistence="local" />);
 
-    fireEvent.click(await screen.findByTestId('canvas-quick-add'));
-    fireEvent.click(screen.getByTestId('canvas-picker-flowStep'));
+    await addWorldObject('flowStep');
 
     expect(screen.getByDisplayValue('Step')).toBeInTheDocument();
     // The four questions a step in a graph answers — what it does, its paths, its data
@@ -1186,8 +1137,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
   it('adds a selected object from the object picker', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="palette-test" persistence="local" />);
 
-    fireEvent.click(await screen.findByTestId('canvas-quick-add'));
-    fireEvent.click(screen.getByTestId('canvas-picker-dataset'));
+    await addWorldObject('dataset');
 
     expect(screen.getByDisplayValue('Imported dataset.csv')).toBeInTheDocument();
   });
@@ -1233,14 +1183,13 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     await waitFor(() => expect(screen.getByText('1 reviewed Brain change applied')).toBeInTheDocument());
     // Connected: applying a Brain change associates the Brain with what it made.
     const evaluationId = evaluation.getAttribute('data-node-id')!;
-    expect(screen.getByTestId('flow').getAttribute('data-edge-pairs')!.split(',').some((pair) => pair.split(':').includes(evaluationId))).toBe(true);
+    expect(worldEdgePairs().some((pair) => pair.includes(evaluationId))).toBe(true);
   });
 
   it('expands optional project context into related live objects', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="project-test" persistence="local" />);
 
-    fireEvent.click(await screen.findByTestId('canvas-quick-add'));
-    fireEvent.click(screen.getByTestId('canvas-picker-project'));
+    await addWorldObject('project');
     fireEvent.click(screen.getByRole('button', { name: 'Add all related items' }));
 
     expect(screen.getByText('Project relationships added to canvas')).toBeInTheDocument();
@@ -1251,8 +1200,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
   // prompt — how it got there is not what this asserts.
   it('dispatches a mockup set’s delivery from the session', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="feature-test" persistence="local" />);
-    fireEvent.click(await screen.findByTestId('canvas-quick-add'));
-    fireEvent.click(screen.getByTestId('canvas-picker-mockupSet'));
+    await addWorldObject('mockupSet');
     await waitFor(() => expect(screen.getByDisplayValue('Feature mockup set')).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: 'Add to project and assign' }));
     expect(screen.getByRole('dialog', { name: 'Create an account to deliver this mockup' })).toBeInTheDocument();
@@ -1261,8 +1209,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
   it('edits a website prototype live from the inspector', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="website-editor-test" persistence="local" />);
-    fireEvent.click(await screen.findByTestId('canvas-quick-add'));
-    fireEvent.click(screen.getByTestId('canvas-picker-website'));
+    await addWorldObject('website');
     fireEvent.change(screen.getByLabelText('Headline'), { target: { value: 'Build the future together' } });
     fireEvent.change(screen.getByLabelText('Call to action'), { target: { value: 'Start building' } });
     fireEvent.change(screen.getByLabelText('Accent color'), { target: { value: '#d946ef' } });
@@ -1315,8 +1262,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
   it('resizes website viewport presets and renders supporting copy as Markdown', () => {
     render(<CreationCanvas initialSurface="room" sessionId="website-responsive-test" persistence="local" />);
-    fireEvent.click(screen.getAllByText('Campaign landing page')[0]!);
-    fireEvent.click(screen.getByRole('button', { name: 'Show everything about this object' }));
+    openObjectDetails('Campaign landing page');
     fireEvent.change(screen.getByLabelText('Supporting copy'), { target: { value: '**Secure banking** with transparent pricing.' } });
     expect(screen.getByText('Secure banking').tagName).toBe('STRONG');
     fireEvent.change(screen.getByLabelText('Viewport'), { target: { value: 'mobile' } });
@@ -1388,8 +1334,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
   it('imports tabular data and creates a connected visualization', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="dataset-visual-test" persistence="local" />);
-    fireEvent.click(await screen.findByTestId('canvas-quick-add'));
-    fireEvent.click(screen.getByTestId('canvas-picker-dataset'));
+    await addWorldObject('dataset');
     const file = new File(['Region,Revenue\nNorth,120\nSouth,90'], 'revenue.csv', { type: 'text/csv' });
     Object.defineProperty(file, 'text', { value: vi.fn().mockResolvedValue('Region,Revenue\nNorth,120\nSouth,90') });
     await act(async () => {
@@ -1404,8 +1349,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
   it('designs Evermind creation and training as a canvas-native pipeline', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="evermind-pipeline-test" persistence="local" />);
-    fireEvent.click(await screen.findByTestId('canvas-quick-add'));
-    fireEvent.click(screen.getByTestId('canvas-picker-evermind'));
+    await addWorldObject('evermind');
 
     expect(screen.getByDisplayValue('Untitled model')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Knowledge map with 0 learned contributions' })).toBeInTheDocument();
@@ -1443,8 +1387,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
   it('keeps anonymous object comments unblocked as a save-later collaboration step', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="local-comment-test" persistence="local" />);
-    fireEvent.click(await screen.findByTestId('canvas-quick-add'));
-    fireEvent.click(screen.getByTestId('canvas-picker-note'));
+    await addWorldObject('note');
     fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
 
     expect(screen.getByText('Collaboration starts when you save')).toBeInTheDocument();
@@ -1453,8 +1396,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
   it('requires two canonical projects before creating a live comparison', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="comparison-gate-test" persistence="local" />);
-    fireEvent.click(await screen.findByTestId('canvas-quick-add'));
-    fireEvent.click(screen.getByTestId('canvas-picker-project'));
+    await addWorldObject('project');
     fireEvent.click(screen.getByRole('button', { name: 'Compare projects on canvas' }));
 
     expect(screen.getByRole('dialog', { name: 'Create an account to compare projects' })).toBeInTheDocument();
@@ -1462,8 +1404,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
   it('gathers staff and agents into an impromptu stand-up frame', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="standup-test" persistence="local" />);
-    fireEvent.click(await screen.findByTestId('canvas-quick-add'));
-    fireEvent.click(screen.getByTestId('canvas-picker-standup'));
+    await addWorldObject('standup');
     fireEvent.click(screen.getByRole('button', { name: 'Gather and start stand-up' }));
 
     expect(screen.getByRole('dialog', { name: 'Create an account to start a collaborative stand-up' })).toBeInTheDocument();
@@ -1491,8 +1432,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
   it('customizes and saves a reusable spatial frame', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="frame-preset-test" persistence="local" />);
-    fireEvent.click(await screen.findByTestId('canvas-quick-add'));
-    fireEvent.click(screen.getByTestId('canvas-picker-frame'));
+    await addWorldObject('frame');
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Decision review' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save as reusable frame' }));
     fireEvent.click(screen.getByRole('button', { name: 'More session actions' }));
@@ -1505,8 +1445,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
   it('renders frame colors and drawing stroke settings live', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="spatial-settings-test" persistence="local" />);
-    fireEvent.click(await screen.findByTestId('canvas-quick-add'));
-    fireEvent.click(screen.getByTestId('canvas-picker-frame'));
+    await addWorldObject('frame');
     fireEvent.change(screen.getByLabelText('Purpose'), { target: { value: 'Architecture review' } });
     fireEvent.change(screen.getByLabelText('Fill color'), { target: { value: '#123456' } });
     fireEvent.change(screen.getByLabelText('Border color'), { target: { value: '#abcdef' } });
@@ -1517,8 +1456,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     // recolour — the controls exist and the card says how many strokes it holds.
     // (The pen's own colour and width are chosen in the drawing toolbar, before
     // the stroke, which is what `renders the pen tray` below covers.)
-    fireEvent.click(await screen.findByTestId('canvas-quick-add'));
-    fireEvent.click(screen.getByTestId('canvas-picker-drawing'));
+    await addWorldObject('drawing');
     fireEvent.change(screen.getByLabelText('Stroke color'), { target: { value: '#ff0000' } });
     fireEvent.change(screen.getByLabelText('Stroke width'), { target: { value: '9' } });
     expect(screen.getByText('0 stroke(s)')).toBeInTheDocument();
@@ -1547,14 +1485,17 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     expect(screen.queryByRole('toolbar', { name: 'Drawing tools' })).not.toBeInTheDocument();
   });
 
-  it('keeps the session header focused and moves object commands into contextual controls', () => {
+  it('keeps the session header focused and moves object commands into contextual controls', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="header-test" persistence="local" />);
 
     expect(screen.getByRole('button', { name: 'More session actions' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Templates' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByText('Fall campaign workflow'));
-    expect(screen.getByLabelText('Selection actions')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Duplicate' })).toBeInTheDocument();
+    openObjectDetails('Fall campaign workflow');
+    // One object carries its own bar where it stands, and its commands in the outline; the toolbar is for several.
+    expect(screen.queryByLabelText('Selection actions')).not.toBeInTheDocument();
+    openAccessibleOutline();
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions for Fall campaign workflow' }));
+    expect(within(screen.getByRole('complementary', { name: 'Accessible canvas outline' })).getByRole('button', { name: 'Duplicate' })).toBeInTheDocument();
   });
 
   it('regression: ONE diagnostics — the Brain chat menu copies it and the session bar has no separate Canvas diagnostics', () => {
@@ -1591,9 +1532,9 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     expect(screen.getByTestId('world-object-bar')).toContainElement(fit);
   });
 
-  it('opens and closes the accessible outline from the canvas command rail', () => {
-    // A hosted flat board keeps the outline beside the card settings.
-    render(<CreationCanvas initialSurface="room" hostSurfaces={{ graph: <div /> }} sessionId="accessible-graph-test" persistence="local" />);
+  it('opens and closes the accessible outline from the board sheet', async () => {
+    render(<CreationCanvas initialSurface="room" sessionId="accessible-graph-test" persistence="local" />);
+    await screen.findByTestId('agent-world-surface');
 
     // The outline is off the board until asked for, and reachable from the same place as
     // zoom/fit rather than floating permanently over the canvas — which is the board
@@ -1601,11 +1542,10 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     expect(screen.queryByRole('complementary', { name: 'Accessible canvas outline' })).not.toBeInTheDocument();
     openAccessibleOutline();
 
-    expect(screen.getByRole('complementary', { name: 'Accessible canvas outline' })).toBeInTheDocument();
+    expect(await screen.findByRole('complementary', { name: 'Accessible canvas outline' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Focus Fall campaign workflow' })).toBeInTheDocument();
     expect(screen.getByText(/control connection to Campaign landing page: publishes/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Focus Campaign landing page' }));
-    expect(screen.getByDisplayValue('Campaign landing page')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Focus Campaign landing page' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Close canvas outline' }));
     expect(screen.queryByRole('complementary', { name: 'Accessible canvas outline' })).not.toBeInTheDocument();

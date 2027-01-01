@@ -9,6 +9,7 @@ import { CANVAS_SURFACE_STORAGE_KEY } from '@/lib/canvasSurfaces';
 import { writeSectionTourHistory } from '@/lib/onboarding/browserSectionTourHistory';
 import { CREATION_CANVAS_TOUR } from './canvasSeed';
 import { CreationCanvas } from './CreationCanvas';
+import { openWorldPlace } from './testing/worldPlaces';
 
 /** The first-visit tour offer is dismissed (as `CreationCanvas.test.tsx` does), so a case measures the landing, not the offer. */
 function dismissTour() {
@@ -17,19 +18,18 @@ function dismissTour() {
 
 /**
  * THE CANVAS IS THE WORLD. A fresh or reloaded canvas lands on the World (its room reading) with NO object panel open; an
- * object's panel — the Board's included — opens only when the person clicks that object (or a command / deep link names it).
- * The default surface used to be the Board, and the Board now reads in the World as its object panel, so every canvas opened
- * with the Board's panel already open over the World.
+ * object's panel opens only when the person clicks that object (or a command / deep link names it). The board's objects stand on
+ * the World's own ground: there is no flat board to open.
  */
 describe('where a canvas lands', () => {
   beforeEach(() => { window.localStorage.clear(); });
 
+  const surface = () => document.querySelector('[data-view]')?.getAttribute('data-view');
+
   async function expectWorldWithNoPanel() {
     expect(await screen.findByTestId('agent-world-surface')).toBeInTheDocument();
     expect(screen.queryByTestId('agent-world-object')).not.toBeInTheDocument();
-    // The ONE board stays mounted for when it is opened, released to its own box (not laid over a panel).
-    expect(screen.getAllByTestId('canvas-board-frame')).toHaveLength(1);
-    expect(screen.getByTestId('canvas-board-frame')).not.toHaveAttribute('data-in-panel');
+    expect(surface()).toBe('room');
   }
 
   it('regression: a fresh canvas lands on the World with no object panel open', async () => {
@@ -38,38 +38,34 @@ describe('where a canvas lands', () => {
     await expectWorldWithNoPanel();
   });
 
-  it('regression: a reload never reopens the Board panel, even one an older build remembered', async () => {
+  it.each(['graph', 'ideas'])('regression: a reload never reopens a panel, even one an older build remembered (%s)', async (remembered) => {
     dismissTour();
-    window.localStorage.setItem(CANVAS_SURFACE_STORAGE_KEY, 'graph');
-    render(<CreationCanvas sessionId="landing-reload-test" persistence="local" />);
+    window.localStorage.setItem(CANVAS_SURFACE_STORAGE_KEY, remembered);
+    render(<CreationCanvas sessionId={`landing-reload-${remembered}-test`} persistence="local" />);
     await expectWorldWithNoPanel();
   });
 
-  it('regression: clicking the Board opens its panel, the one board laid over it', async () => {
+  it('regression: opening a place opens its panel over the same World', async () => {
     dismissTour();
-    render(<CreationCanvas sessionId="landing-open-board-test" persistence="local" />);
+    render(<CreationCanvas sessionId="landing-open-place-test" persistence="local" />);
     await expectWorldWithNoPanel();
-    // No Places list: the Board is reached through the world (in jsdom, which draws no 3D, its header search).
-    const tools = screen.queryByTestId('agent-world-header-tools') ?? screen.getByTestId('agent-world-surface');
-    fireEvent.click(within(tools).getByRole('button', { name: 'Search' }));
-    fireEvent.change(within(tools).getByRole('searchbox'), { target: { value: 'Board' } });
-    fireEvent.click(within(tools.querySelector<HTMLElement>('.aw-search-results')!).getAllByRole('button', { name: 'Board' }).at(-1)!);
-
+    const world = screen.getByTestId('agent-world-surface');
+    // No Places list: a place is reached through the world (in jsdom, which draws no 3D, its header search).
+    await openWorldPlace('Ideas');
     expect(await screen.findByTestId('agent-world-object')).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByTestId('canvas-board-frame')).toHaveAttribute('data-in-panel', 'true'));
-    expect(screen.getAllByTestId('canvas-board-frame')).toHaveLength(1);
-    // The Board's own tools ride that panel's bar.
-    expect(screen.getByTestId('agent-world-object-bar')).toContainElement(await screen.findByRole('button', { name: 'Add to the board' }));
+    expect(screen.getByTestId('agent-world-surface')).toBe(world);
   });
 
-  it('regression: the first-visit tour opens the Board for its palette step (the canvas landed on the World)', async () => {
-    render(<CreationCanvas sessionId="landing-tour-test" persistence="local" />);
-    await expectWorldWithNoPanel();
+  it('regression: the first-visit tour steps out of an open panel to the ground for its palette step', async () => {
+    render(<CreationCanvas initialSurface="ideas" sessionId="landing-tour-test" persistence="local" />);
+    expect(await screen.findByTestId('agent-world-object')).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'Start tour' }));
     const tour = await screen.findByRole('region', { name: 'Guided tour' });
     fireEvent.click(within(tour).getByRole('button', { name: 'Next' }));
-    expect(await screen.findByTestId('agent-world-object')).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByTestId('canvas-board-frame')).toHaveAttribute('data-in-panel', 'true'));
+    await waitFor(() => expect(surface()).toBe('room'));
+    expect(screen.queryByTestId('agent-world-object')).not.toBeInTheDocument();
+    // What the step points at is on show, with the picker it opens.
+    expect(screen.getByTestId('world-object-bar')).toHaveAttribute('data-tour', 'creation-object-palette');
     expect(screen.getByTestId('canvas-object-picker')).toBeInTheDocument();
   });
 });

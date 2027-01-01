@@ -33,7 +33,7 @@ describe('agent colours in the panel', () => {
 
     it('regression: each chat row shows its lead\'s colour and run state', () => {
         render(<AgentWorldSurface worldState={state} initialTab="chats" stage={<div />} />);
-        const row = screen.getByRole('button', { name: 'Focus chat One' }).parentElement!;
+        const row = screen.getByRole('button', { name: 'Focus chat One' }).closest('.aw-activity-list > div')!;
         const swatch = row.querySelector<HTMLElement>('.aw-swatch')!;
         expect(swatch.style.getPropertyValue('--c')).toBe(`var(--aw-agent-${agentColourIndex('chat:1')})`);
         // chat:1 is waiting on its approval: the waiting state wins over executing.

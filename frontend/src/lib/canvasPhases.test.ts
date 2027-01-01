@@ -11,7 +11,7 @@ import { boardCanvasSurfaces } from './canvasSurfaces';
 
 describe('surfacesAddedByPhase — the phone sheet’s "adds …" line', () => {
   it('names exactly what each phase offers that the one before did not', () => {
-    expect(surfacesAddedByPhase('idea')).toEqual(['chat', 'graph', 'ideas', 'knowledge', 'room']);
+    expect(surfacesAddedByPhase('idea')).toEqual(['chat', 'ideas', 'knowledge', 'room']);
     expect(surfacesAddedByPhase('make')).toEqual(['app']);
     expect(surfacesAddedByPhase('run')).toEqual(['operate']);
     expect(surfacesAddedByPhase('measure')).toEqual(['insights', 'sessions']);

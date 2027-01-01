@@ -302,7 +302,7 @@ describe('the chat surface on the canvas', () => {
     // The medium is named beside the object, so the surface says what it is.
     expect(within(surface).getByText('Page')).toBeInTheDocument();
 
-    fireEvent.click(within(surface).getByRole('button', { name: 'Back to the board' }));
+    fireEvent.click(within(surface).getByRole('button', { name: 'Back to the world' }));
     expect(board()).toHaveAttribute('data-view', 'room');
     expect(screen.queryByTestId('canvas-page-surface')).not.toBeInTheDocument();
     // An object surface is never remembered — it cannot be restored without its object.
@@ -335,7 +335,7 @@ describe('the chat surface on the canvas', () => {
       expect(within(full).getByRole('button', { name: grain })).toBeInTheDocument();
     }
 
-    fireEvent.click(within(surface).getByRole('button', { name: 'Back to the board' }));
+    fireEvent.click(within(surface).getByRole('button', { name: 'Back to the world' }));
     expect(board()).toHaveAttribute('data-view', 'room');
     // An object surface is never remembered — it cannot be restored without its object.
     expect(window.localStorage.getItem(CANVAS_SURFACE_STORAGE_KEY)).not.toBe('calendar');
@@ -400,7 +400,7 @@ describe('the chat surface on the canvas', () => {
 
     // Looking is not authoring: the object's own viewport is untouched, so the board
     // preview and any export still draw the site the author designed.
-    fireEvent.click(within(surface).getByRole('button', { name: 'Back to the board' }));
+    fireEvent.click(within(surface).getByRole('button', { name: 'Back to the world' }));
     expect(board()).toHaveAttribute('data-view', 'room');
     fireEvent.click(within(screen.getByRole('dialog', { name: /Everything/ })).getByTestId('open-site-surface'));
     expect((await screen.findByTestId('canvas-site-surface')).querySelector('[data-viewport]'))
