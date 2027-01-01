@@ -223,6 +223,10 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
     store: hostBfi.store,
     rows: () => tenantModels.rows.rows(),
     manifestOf: (artifactId) => tenantModels.rows.manifestOf(artifactId),
+    // The engine's own fit plans of the downloaded files (same store, same ask the load gets),
+    // so a base+candidate evaluation knows BEFORE the second load whether both fit together.
+    fitStore: hostBfi.store,
+    expertMemory: () => vscode.workspace.getConfiguration("builderforce").get<string>("localModels.expertMemory", "auto"),
     report: logLine,
   });
   // Where the native `bfi` engine runs, Hybrid's first local-first turn with nothing

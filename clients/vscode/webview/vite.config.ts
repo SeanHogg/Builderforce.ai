@@ -301,8 +301,9 @@ export default defineConfig({
   // Every worker the bundle spawns is a module worker (`{ type: 'module' }`), and some
   // (the Mamba worker) code-split through dynamic imports, which Vite's default IIFE
   // worker output cannot hold.
-  // Top-level `plugins` reach worker bundles only in dev, so the memory pin is listed again.
-  worker: { format: 'es', plugins: () => [pinnedInstallVitePlugin(INSTALL_DIR, WEBVIEW_PINNED_PACKAGES), collectWorkerInputs(), collectInputs(notices.addMetafile)] },
+  // Top-level `plugins` reach worker bundles only in dev, so the memory pin and the peers are listed again:
+  // the model reader's worker (`packages/stage3d`) imports `three`, which that package does not install.
+  worker: { format: 'es', plugins: () => [pinnedInstallVitePlugin(INSTALL_DIR, WEBVIEW_PINNED_PACKAGES), knowledgeViewPeers(), collectWorkerInputs(), collectInputs(notices.addMetafile)] },
   build: {
     outDir: OUT_DIR,
     // The webview runs in VS Code's own (current) Chromium, so nothing needs lowering to

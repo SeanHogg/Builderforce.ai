@@ -45,9 +45,14 @@
  * got easier; only the noise around it went away.
  *
  * Deliberate raises, so a name in the baseline always has an argument:
- *   +2 files (2026-12-31) — splits only, no new imports: `components/shell/usePanelStageSwitcher.tsx`, the stage switcher moved OUT
- *     of `ShellPanel.tsx`, and `components/navigation/useAreaCollapse.ts`, the folded-areas hook moved OUT of `NavAreas.tsx`
- *     (both already in the closure). Each is read by its old owner on first paint.
+ *   +6 files, 11 in and 5 out (2027-01-01, the menu is the World and its five towns) — the session list and its resizer left the
+ *     rail (`SessionList`, `CanvasSyncBadge`, `sessionListPreferences`, `usePointerResize`), and so did `useAreaCollapse`. In:
+ *     one-purpose parts of the menu, drawn on first paint of every app route (`TownRow`, `TownPlaces`, `SessionRows`, `HelpMenu`,
+ *     `placeNeeds`, `useTownFlyout`, `useWorldDoor`, `account/AccountPlaces`), `lib/canvas/worldTown.ts` (the town chosen: the
+ *     World's package is only named as a type), `lib/notificationHref.ts` (moved OUT of `NotificationsPanel`) and
+ *     `lib/feedbackEvents.ts` (an event name and its dispatcher).
+ *   +1 file (2026-12-31) — a split only, no new imports: `components/shell/usePanelStageSwitcher.tsx`, the stage switcher moved OUT
+ *     of `ShellPanel.tsx` (already in the closure). It is read by its old owner on first paint.
  *   +5 files (2026-12-31, the menu is places and sections) — mostly what `Sidebar`, `ShellIndex` and `TopBarArc` held inline,
  *     split out: `components/navigation/NavAreas.tsx` with `NavRow.tsx` (the rail's rows), `components/shell/ActivePlace.tsx`
  *     (the one `?tab=` reader and its Suspense boundary), `lib/navPlaces.ts` (the place table, data over `navGroups`) and

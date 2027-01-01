@@ -118,7 +118,7 @@ export function useBoardRenames({ entries, loading, readDevice, setRecent }: Rec
         if (outcome.kind === 'refused') throw outcome.error;
         sayNameKept(title);
       })
-      .catch((error: unknown) => void reportStudioFailure('SessionList.rename', error));
+      .catch((error: unknown) => void reportStudioFailure('useBoardRenames.rename', error));
   }, [owner, readDevice, sayNameKept, setRecent]);
 
   useEffect(() => {

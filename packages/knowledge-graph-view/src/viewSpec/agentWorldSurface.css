@@ -182,23 +182,8 @@
   flex: 0 0 auto;
 }
 
-.aw-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  box-sizing: border-box;
-  flex: 0 0 48px;
-  min-width: 0;
-  height: 48px;
-  padding: 4px 8px;
-  background: var(--bf-surface);
-  border-bottom: 1px solid color-mix(in srgb, var(--bf-text) 18%, transparent);
-}
-
-.aw-header__site {
-  margin: 0;
-  font-size: 13px;
-}
+/* The header's place in the shell; its own look is `worldHeader.css`, which a host's page loads without this sheet. */
+.aw-header { flex: none; min-width: 0; }
 
 .aw-sr {
   position: absolute;
@@ -229,7 +214,6 @@
 .aw-activity-list, .aw-ask-list { display: grid; gap: 6px; }
 
 .aw-stage__content { position: absolute; inset: 0 0 0 28px; min-width: 0; }
-.aw-stage-strip { min-width: 2rem; max-width: 56%; }
 [data-world-graph-panel] { display: flex; flex-direction: column; min-height: 0; }
 
 [data-world-graph-panel] [data-note-card] { position: static !important; width: 100% !important; max-width: 100%; transform: none !important; }
@@ -238,18 +222,12 @@
 .aw-project > summary .lbl { max-width: min(28vw, 18rem); overflow: hidden; text-overflow: ellipsis; }
 .aw-project .aw-pop__menu { max-width: min(26rem, calc(100vw - 64px)); min-width: min(16rem, calc(100vw - 64px)); }
 .aw-project .aw-pop__item span { white-space: normal; overflow-wrap: anywhere; }
-.aw-header__site { max-width: 25%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.aw-views { flex: none; }
-.aw-views summary { display: grid; place-items: center; box-sizing: border-box; }
 .aw-views__body { position: static; z-index: 3; inset: 100% 8px auto auto; width: min(35rem, calc(100% - 16px)); max-height: 60vh; overflow: auto; border: 1px solid var(--bf-border); background: var(--bf-surface); }
 
 .aw-shell { isolation:isolate; overflow:hidden; font-family:var(--bf-font-sans,system-ui,sans-serif); }
 .aw-stage { overflow:hidden; background:var(--stage-bg,var(--bf-surface)); }
-.aw-header > svg { flex:none; color:var(--stage-focus,var(--bf-accent)); }
-.aw-header__site { font-weight:600; }
 .aw-spacer { flex:1; }
 .aw-shell summary { list-style:none; cursor:pointer; }
-.aw-views summary { display:flex; align-items:center; gap:6px; }
 .aw-views__body button, .aw-search-results button { display:block; width:100%; text-align:start; border:0; color:inherit; background:transparent; padding:8px 12px; cursor:pointer; }
 .aw-views__body button:hover, .aw-search-results button:hover { background:var(--bf-surface-2); }
 .aw-search-results:not(:empty) { position:absolute; top:100%; right:8px; min-width:12rem; max-height:40vh; overflow:auto; background:var(--bf-surface); border:1px solid var(--bf-border); }
@@ -293,28 +271,23 @@
 .aw-srcpop__row { display:block; width:100%; text-align:start; border:0; color:inherit; background:transparent; padding:8px 12px; cursor:pointer; font:inherit; font-size:12px; }
 .aw-srcpop__row:hover, .aw-srcpop__row[aria-selected=true] { background:var(--bf-surface-2); }
 
-.aw-brand { font-weight:700; white-space:nowrap; }
 .aw-clock { font-variant-numeric:tabular-nums; color:var(--bf-text-muted); font-size:11px; }
 
 /* Close the gaps to the mockup: menus, object mode, full views, timeline lanes and budget. The HUD, control column and coach are in worldHud.css. */
 .aw-pop { position:relative; flex:none; }
 .aw-pop > summary { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
 .aw-pop__menu { position:absolute; z-index:30; top:calc(100% + 4px); left:0; display:flex; flex-direction:column; min-width:200px; max-height:70vh; overflow:auto; padding:4px 0; background:var(--bf-surface); border:1px solid var(--bf-border); border-radius:8px; box-shadow:var(--stage-shadow,0 8px 24px rgba(0,0,0,.25)); }
-.aw-more .aw-pop__menu, .aw-views .aw-pop__menu { left:auto; right:0; }
 .aw-pop__menu h6 { margin:6px 10px 2px; font-size:11px; font-weight:600; text-transform:uppercase; color:var(--bf-text-muted); }
 .aw-pop__item { display:flex; align-items:center; gap:8px; width:100%; padding:7px 10px; border:0; color:inherit; background:transparent; text-align:start; font:inherit; font-size:12px; cursor:pointer; }
 .aw-pop__item small { margin-inline-start:auto; color:var(--bf-text-muted); }
 .aw-pop__item:hover, .aw-pop__item[aria-current=true] { background:var(--bf-surface-2); }
 .aw-pop__item:disabled { opacity:.55; cursor:default; background:transparent; }
 /* The Views menu's Diagrams (mockup M:3502): a family name, then its chips, wrapping at any width (360px included). */
-.aw-views .aw-pop__menu, .aw-more .aw-pop__menu { max-width:calc(100vw - 16px); max-height:70vh; overflow:auto; }
 .aw-views__family { display:grid; gap:4px; padding:4px 10px; }
 .aw-views__famname { font-size:11px; color:var(--bf-text-muted); }
 .aw-views__diagrams:empty { display:none; }
 .aw-more__diagrams { border-top:1px solid var(--bf-border); padding-block:4px; }
 .aw-pop__note { display:block; margin:0; padding:6px 10px; font-size:12px; color:var(--bf-text-muted); }
-.aw-brand { display:inline-flex; align-items:center; gap:6px; color:var(--bf-text); }
-.aw-brand svg { color:var(--stage-focus,var(--bf-accent)); }
 .aw-muted, .aw-lognote { color:var(--bf-text-muted); font-size:12px; }
 .aw-log { margin:0; padding:8px; max-height:50vh; overflow:auto; font:12px var(--bf-font-mono,monospace); white-space:pre-wrap; background:var(--bf-surface-2); border-radius:6px; }
 .aw-edwrap { display:grid; grid-template-columns:minmax(8rem,30%) minmax(0,1fr); gap:8px; min-height:0; }
@@ -361,18 +334,13 @@
 /* Responsive (mockup 561-577 and 476-482): one block, widest first. */
 /* The budget leaves the timeline's row for the replay source's list, which then shows its own. */
 .aw-srcpop .aw-budget { display:none; padding:8px 12px; border-bottom:1px solid var(--bf-border); }
-@media (max-width:1700px) { .aw-timeline > .aw-budget, .hx-1700, .aw-brand span { display:none !important; } .aw-srcpop .aw-budget { display:flex; flex-wrap:wrap; } .aw-more { display:inline-flex; } }
-@media (max-width:1500px) {
-  .hx-1500 { display:none !important; }
-  .aw-header .ds-chip.pill:not([aria-selected=true]):not([aria-pressed=true]):not([aria-current=step]) { display:none; }
-}
+@media (max-width:1700px) { .aw-timeline > .aw-budget { display:none !important; } .aw-srcpop .aw-budget { display:flex; flex-wrap:wrap; } }
 @media (max-width:1220px) { .aw-sign__status { max-width:190px; overflow:hidden; text-overflow:ellipsis; display:inline-block; white-space:nowrap; line-height:24px; } }
 @media (max-width:760px) {
-  /* Only what the header's More menu has as well: the views and diagrams, and the delivery stages. */
-  .hx-760, .aw-header .meth { display:none !important; }
+  /* Only what More has as well: the views and diagrams. */
+  .hx-760 { display:none !important; }
   .aw-sign { width:min(250px, calc(100vw - 24px)); }
-  .aw-shell .ds-btn .lbl, .aw-brand span { display:none; }
-  .aw-header { gap:5px; padding:0 6px; }
+  .aw-shell .ds-btn .lbl { display:none; }
   .aw-timeline { grid-template-columns:auto auto minmax(0,1fr); }
   .aw-srcpop { position:fixed; left:0; right:0; bottom:64px; width:auto; max-height:60vh; border-radius:12px 12px 0 0; }
   .aw-clock { display:none; }

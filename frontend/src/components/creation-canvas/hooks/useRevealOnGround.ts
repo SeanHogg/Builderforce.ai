@@ -30,6 +30,19 @@ function focusObject(id: string): void {
   else if (ground && active !== ground) focusGround(ground);
 }
 
+/** What still waits to hand the keyboard over. The page has one keyboard, so the object asked for last gets it, whoever asked. */
+let handingOver: number[] = [];
+
+/**
+ * The panel it was asked from closes in this same turn, and the browser drops the keyboard to the page: it is picked up as soon
+ * as that has happened, and handed to the handle if that is drawn only once the camera has arrived. It outlives the one who asked,
+ * which may have been in that panel.
+ */
+function handKeyboardTo(id: string): void {
+  for (const timer of handingOver) window.clearTimeout(timer);
+  handingOver = [0, CAMERA_MOVE_MS].map((after) => window.setTimeout(() => focusObject(id), after));
+}
+
 /** Steps out of whatever surface is open over the World's ground, back to the reading it was opened from. On the ground already ⇒ nothing. */
 export function useReturnToGround(): () => void {
   const { surface, surfaceOrigin, setSurface } = useCanvasSurfaceSlice();
@@ -51,9 +64,6 @@ export function useRevealOnGround(): (id: string) => void {
     returnToGround();
     if (camera) camera.focusObjects([id]);
     else pendingFocusRef.current = id;
-    // The panel it was asked from closes in this same turn, and the browser drops the keyboard to the page: it is picked up as soon
-    // as that has happened, and handed to the handle if that is drawn only once the camera has arrived.
-    window.setTimeout(() => focusObject(id), 0);
-    window.setTimeout(() => focusObject(id), CAMERA_MOVE_MS);
+    handKeyboardTo(id);
   }, [pendingFocusRef, returnToGround, worldCameraRef]);
 }

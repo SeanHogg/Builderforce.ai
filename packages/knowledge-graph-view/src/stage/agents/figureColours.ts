@@ -1,22 +1,23 @@
 /**
- * The colours of an agent's figure, from the world tones (`WORLD_TOKENS`, `--stage-agent-1..7`). An agent's slot is
- * `agentColourIndex(agentId)`: the SAME rule the timeline lanes use (`timelineLanes.agentToken`), so a figure and its
- * lane are one colour. The parts take shades of it (M:1727): a lighter head, dark eyes, the limbs a touch darker.
+ * The colours of an agent's figure, from the world tones (`WORLD_TOKENS`). Which one is THE colour rule's answer
+ * (`agentColourSlot`: its area's, else one of its own), as it is for its lane, its plate and its mark in a chat, so they
+ * are one colour. The parts take shades of it (M:1727): a lighter head, dark eyes, the limbs a touch darker.
  */
 import { Color } from 'three';
-import { agentColourIndex } from '@builderforce/agent-world/stage';
+import { agentColourSlot, type AgentIdentity } from '@builderforce/agent-world/stage';
 import { AVATAR_BODY } from '@builderforce/stage3d/stage';
-import { agentTone, type AgentTone, type WorldColors } from '../../scene/themeTokens';
+import { AGENT_SLOT_TONES, type AgentSlotTone, type WorldColors } from '../../scene/themeTokens';
 
-/** The agent's palette tone. */
-export function figureTone(agentId: string): AgentTone {
-    return agentTone(agentColourIndex(agentId));
+/** The agent's tone in the World palette. */
+export function figureTone(agent: string | AgentIdentity): AgentSlotTone {
+    return AGENT_SLOT_TONES[agentColourSlot(agent)]!;
 }
+
+/** The colour of a slot (`agentColourSlot`), resolved from a world reading: what a spark or an envelope carries. */
+export const slotColour = (slot: number, world: Pick<WorldColors, AgentSlotTone>): string => world[AGENT_SLOT_TONES[slot]!];
 
 /** The agent's resolved colour from a world reading. */
-export function figureColour(agentId: string, world: Pick<WorldColors, AgentTone>): string {
-    return world[figureTone(agentId)];
-}
+export const figureColour = (agent: string | AgentIdentity, world: Pick<WorldColors, AgentSlotTone>): string => world[figureTone(agent)];
 
 /** How much lighter the head is (M:1727 `offsetHSL(0, 0, .12)`), and how much lighter a sub-agent is than its tone. */
 export const HEAD_LIFT = 0.12;

@@ -59,7 +59,7 @@
    and `lib/canvasBarGroups.ts` for the names themselves. */
 .barGroup { display:inline-flex; flex:none; flex-direction:column; align-items:center; gap:1px; min-width:0; }
 /* THE CAPTION IS A STAGE, so it wears that stage's dot in that stage's hue — the same
-   `--stage-*` tokens the left rail's `.nav-stage__dot` uses. Five rules rather than one
+   `--stage-*` tokens the left rail's `.nav-stage` uses. Five rules rather than one
    because a custom property cannot be built from an attribute value; the alternative was
    an inline style per group, which puts the palette back into the component. */
 .barGroup[data-stage] .barGroupCaption::before {

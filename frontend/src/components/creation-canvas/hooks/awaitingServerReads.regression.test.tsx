@@ -128,7 +128,8 @@ describe('a press that asks the server about the session', () => {
   });
 
   it('regression: a session the server does not hold is exported as it is on this device', () => {
-    act(() => page('refused').history.exportSession());
+    const refused = page('refused');
+    act(() => refused.history.exportSession());
     expect(downloadJson).toHaveBeenCalledTimes(1);
     expect(downloadJson.mock.calls[0]![0]).toMatchObject({ session: { id: 's1' }, nodes: [project] });
   });

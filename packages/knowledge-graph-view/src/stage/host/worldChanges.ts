@@ -46,12 +46,12 @@ export function worldChangeCounts(rootId: string | null, files: readonly Working
 }
 
 /** Who stands at each file (an agent's `focus`, where the crowd draws it), each as one elevator dot in its figure's colour. */
-export function agentsByFile(rootId: string | null, agents: readonly Pick<LayerAgent, 'id' | 'role' | 'name' | 'focus'>[]): Map<string, ElevatorAgent[]> {
+export function agentsByFile(rootId: string | null, agents: readonly Pick<LayerAgent, 'id' | 'role' | 'name' | 'focus' | 'agentRef' | 'area'>[]): Map<string, ElevatorAgent[]> {
     const out = new Map<string, ElevatorAgent[]>();
     for (const agent of agents) {
         const ref = agent.focus ? fileRefIn(rootId, agent.focus) : null;
         if (!ref) continue;
-        const dot: ElevatorAgent = { id: agent.id, label: agent.name ?? agent.role, tone: figureTone(agent.id) };
+        const dot: ElevatorAgent = { id: agent.id, label: agent.name ?? agent.role, tone: figureTone(agent) };
         const list = out.get(ref);
         if (list) list.push(dot); else out.set(ref, [dot]);
     }

@@ -17,6 +17,8 @@ import { HqRoomLayer } from './hq/HqRoomLayer';
 import { BoardLayer } from './board/BoardLayer';
 import { KioskLayer } from './kiosk/KioskLayer';
 import { WebsiteLotLayer } from './lots/WebsiteLotLayer';
+import { TerrainLayer } from './terrain/TerrainLayer';
+import { TownLayer } from './towns/TownLayer';
 import { WorldLandmarks } from './landmarks';
 import { AgentFigures } from '../agents/AgentFigures';
 import { AgentEffects } from '../agents/AgentEffects';
@@ -25,6 +27,7 @@ import { WorldSigns } from './signs/WorldSigns';
 import { ConstructionLayer } from './construction/ConstructionLayer';
 import { BlueprintSheet } from './blueprint/BlueprintSheet';
 import { ObjectField } from './field/ObjectField';
+import { SessionAreas } from './sessions/SessionAreas';
 
 export interface WorldLayerProps {
     /** The resolved theme tones (`ThemeColors`): every colour a layer paints comes from here. */
@@ -55,9 +58,12 @@ export const WORLD_LAYERS: readonly WorldLayer[] = [
     { id: 'board', scope: 'world', Component: BoardLayer },
     { id: 'kiosks', scope: 'world', Component: KioskLayer },
     { id: 'website-lots', scope: 'world', Component: WebsiteLotLayer },
+    { id: 'terrain', scope: 'world', Component: TerrainLayer },
+    { id: 'towns', scope: 'world', Component: TownLayer },
     { id: 'landmarks', scope: 'world', Component: WorldLandmarks },
     { id: 'construction', scope: 'world', Component: ConstructionLayer },
     { id: 'blueprint', scope: 'world', Component: BlueprintSheet },
+    { id: 'session-areas', scope: 'world', Component: SessionAreas },
     { id: 'object-field', scope: 'world', Component: ObjectField },
     { id: 'agent-figures', scope: 'stage', Component: AgentFigures },
     { id: 'agent-effects', scope: 'stage', Component: AgentEffects },

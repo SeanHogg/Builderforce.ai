@@ -1,5 +1,6 @@
 import { createContext } from 'react';
 import type { Commit } from '../sourceTypes';
+import type { GroundRect } from './worldEditing';
 import type { ReviewCrewRun } from '@builderforce/agent-world/stage';
 import type { AgentWorldCopy, AgentWorldTab, PlaceTab, ReplaySelection, SiteSignState } from './agentWorldTypes';
 import type { SearchFileRow } from './searchFiles';
@@ -83,6 +84,8 @@ export interface RigChrome {
      * `zoom`. Absent ⇒ the rail steps the rig through its nav instead.
      */
     track?(fromTop: number): void;
+    /** Fly to a rectangle of the ground, design units. Absent ⇒ the rig can only show the whole world. */
+    focus?(ground: GroundRect): void;
     /** The camera is inside a building (the interior model): the rail's − leaves it, as the mockup's `exitBuilding`. */
     interior?: boolean;
     /**

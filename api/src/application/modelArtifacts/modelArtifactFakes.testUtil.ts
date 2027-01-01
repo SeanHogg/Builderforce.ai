@@ -278,14 +278,15 @@ export class FakeModelEvals implements ModelEvalRepository {
     if (await this.hasOptimizationVeto(tenantId, artifactId)) return null;
     return [...this.rows].reverse().find((r) => r.tenantId === tenantId && r.artifactId === artifactId && r.datasetId === datasetId && this.promotable(r)) ?? null;
   }
-  /** As the SQL: the per-row samples are left out. */
+  /** As the SQL: the per-row samples and the full record are left out — a page reads summaries. */
   async latestForMany(tenantId: number, pairs: readonly EvalPair[]): Promise<Map<string, EvalVerdictRecord>> {
     const out = new Map<string, EvalVerdictRecord>();
     for (const pair of pairs) {
       const found = await this.latestFor(tenantId, pair.artifactId, pair.datasetId);
       if (!found) continue;
       const { rowScores: _samples, ...metrics } = found.metrics;
-      out.set(evalPairKey(pair), { ...found, metrics });
+      const { record: _record, ...summary } = found;
+      out.set(evalPairKey(pair), { ...summary, metrics });
     }
     return out;
   }

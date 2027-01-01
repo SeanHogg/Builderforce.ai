@@ -15,8 +15,14 @@
  *    bytes (the adapter row's `bytes` is base plus adapter).
  *
  * Every other row passes through to the store unchanged.
+ *
+ * `fileOf` answers the BASE's weights file for an adapter row (the file the engine opens), so a
+ * caller that needs the adapter itself — `BfiEngine.fit`'s `loraAdapter.dir` — reads
+ * `adapterDirOf`: the adapter's OWN folder (its weights file's folder, the `adapter_config.json`
+ * beside it; nested PEFT bundles included), undefined while the adapter's files are absent.
  */
 import { promises as fs } from 'node:fs';
+import * as path from 'node:path';
 import {
     tenantAdapterArchitectureRefusal,
     tenantAdapterSourceOf,
@@ -84,6 +90,15 @@ export function withTenantAdapters(store: Omit<FileModelStore, 'anyReady'>, deps
         return adapter.baseRow ? store.fileOf?.(adapter.baseRef) : undefined;
     };
 
+    /** The adapter's OWN folder — its weights file's folder, the config beside it — once its files are here. */
+    const adapterDirOf = async (ref: string): Promise<string | undefined> => {
+        const adapter = adapterOf(ref);
+        if (!adapter || (await store.status(ref)) !== 'ready') return undefined;
+        const files = adapter.row.source.kind === 'tenant' ? adapter.row.source.files : [];
+        const weights = files[0];
+        return weights === undefined ? undefined : path.dirname(await deps.pathOf(adapter.row, weights));
+    };
+
     const open = async (ref: string): Promise<HfOpenedModel> => {
         const adapter = adapterOf(ref);
         if (!adapter) return store.open(ref);
@@ -140,6 +155,7 @@ export function withTenantAdapters(store: Omit<FileModelStore, 'anyReady'>, deps
         ...store,
         status,
         fileOf,
+        adapterDirOf,
         open,
         download,
         anyReady: (refs) => anyModelReady(status, refs),

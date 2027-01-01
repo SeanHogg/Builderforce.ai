@@ -62,6 +62,15 @@ describe('an office with several models', () => {
         expect(readModel).toHaveBeenCalledTimes(3);
     });
 
+    it('regression: one that several pieces show is read once, and counts for each of them', async () => {
+        Object.assign(MODEL_LIMITS, { triangles: 1 });
+        const same = { ...yard, furniture: yard.furniture.slice(0, 2).map((item) => ({ ...item, model: design.furniture[0]!.model! })) };
+        const readModel = vi.fn(() => stlFile().arrayBuffer());
+        await expect(exportRoom({ ...yardRequest(readModel), design: same }, new AbortController().signal, () => undefined))
+            .rejects.toMatchObject({ code: 'too-many-file-triangles', detail: { actual: 2, limit: 1, subject: 'Pump, Tank' } });
+        expect(readModel).toHaveBeenCalledTimes(1);
+    });
+
     it('regression: tells what the reading of them found, each thing once', async () => {
         const { warnings } = await exportRoom(yardRequest(() => stlFile().arrayBuffer()), new AbortController().signal, () => undefined);
         expect(warnings).toContain('no-units');

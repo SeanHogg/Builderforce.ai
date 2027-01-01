@@ -102,8 +102,9 @@
      canvas and every piece of chrome inside it — clears the dock by construction
      rather than each element learning its height. */
   --live-dock-space: 0px;
-  --shell-nav-width: 240px;
-  --shell-nav-width-collapsed: 64px;
+  /* The menu: a narrow rail always beside the work; opened, it lies over the work at the full width. */
+  --shell-nav-width: 300px;
+  --shell-nav-width-collapsed: 76px;
   --shell-topbar-height: 56px;
   /* Aliases for BuilderForceAgentsLink class names */
   --bg: var(--bg-deep);
@@ -345,12 +346,9 @@
   /* STAGE identities — the Idea → Make → Run arc the left panel groups by. Four
      of the six reuse a seat-adjacent hue deliberately: a stage is a phase, not a
      brand, so it should read as a quiet marker beside the row rather than as a
-     seventh accent competing with the seats. */
-  --stage-idea: var(--amber-bright);
-  --stage-make: var(--coral-bright);
-  --stage-run: var(--emerald-bright);
-  --stage-measure: var(--violet-bright);
-  --stage-reach: var(--pink-bright);
+     seventh accent competing with the seats. The five areas themselves
+     (`--stage-idea` … `--stage-reach`) are in the design system's `tokens.css`,
+     because the World and the editor colour agents by them too. */
   /* EXPAND had no hue for as long as the stage existed. `STAGES` is iterated
      into `var(--stage-${stage})` by the left panel and by /features' arc table,
      and an undeclared custom property with no fallback is invalid at
@@ -1071,7 +1069,7 @@ html[data-theme='light'] .nebula {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: var(--shell-nav-width) minmax(0, 1fr);
+  grid-template-columns: var(--shell-nav-width-collapsed) minmax(0, 1fr);
   grid-template-rows: var(--shell-topbar-height) 1fr;
   grid-template-areas: "topbar topbar" "nav content";
   overflow: hidden;
@@ -1088,17 +1086,12 @@ html[data-theme='light'] .nebula {
   .shell[data-board-header='merged'] > .topbar { padding-inline-end: 0; gap: 0; }
 }
 
-.shell.nav-collapsed {
-  grid-template-columns: var(--shell-nav-width-collapsed) minmax(0, 1fr);
-}
-
 /* A canvas LENS that draws no operator rail (the Studio lens, `lib/canvasLens.ts`):
    the nav column collapses to nothing and the sidebar (and its phone drawer
    backdrop) is not drawn. The header row stays — the Studio lens keeps the site
    header — and the phone rules for stage routes (`data-phone-chrome`) still apply.
    Set by `AppShell` from the lens registry, so both themes and every width follow it. */
-.shell[data-shell-chrome='lens'],
-.shell[data-shell-chrome='lens'].nav-collapsed {
+.shell[data-shell-chrome='lens'] {
   grid-template-columns: 0 minmax(0, 1fr);
 }
 .shell[data-shell-chrome='lens'] > .nav,
@@ -1155,19 +1148,14 @@ html[data-theme='light'] .nebula {
 
 .topbar-left {
   flex: none;
-  width: calc(var(--shell-nav-width) - 12px);
+  width: calc(var(--shell-nav-width-collapsed) - 12px);
   overflow: hidden;
   white-space: nowrap;
-  transition: width 0.2s ease;
-}
-
-.shell.nav-collapsed .topbar-left {
-  width: calc(var(--shell-nav-width-collapsed) - 12px);
 }
 
 @media (min-width: 768px) {
-  .shell.nav-collapsed .topbar-left .brand-name,
-  .shell.nav-collapsed .topbar-left .brand-badge {
+  .shell .topbar-left .brand-name,
+  .shell .topbar-left .brand-badge {
     display: none;
   }
 }
@@ -1375,15 +1363,15 @@ html[data-theme='light'] .nebula {
   color: var(--text-muted);
 }
 
-/* The same account control seated at the bottom of the left rail: the avatar
-   row (name + workspace; avatar alone on the icon rail), popover beside the rail. */
+/* The same account control seated at the bottom of the menu: "My account" with the
+   name, workspace and plan; the face over "Account" on the icon rail. Popover beside it. */
 .account-menu--rail { display: block; width: 100%; }
 
 .account-menu--rail .account-menu__trigger {
   width: 100%;
-  min-height: 42px;
-  padding: 5px;
-  gap: 10px;
+  min-height: 48px;
+  padding: 5px 12px;
+  gap: 12px;
   justify-content: flex-start;
   border-radius: var(--radius-md);
 }
@@ -1413,8 +1401,13 @@ html[data-theme='light'] .nebula {
   right: auto;
 }
 
-.nav.collapsed .account-menu__who { display: none; }
-.nav.collapsed .account-menu--rail .account-menu__trigger { justify-content: center; }
+/* The icon rail's name for it, under the face. */
+.account-menu__short { display: none; }
+@media (min-width: 768px) {
+  .nav.collapsed .account-menu__who { display: none; }
+  .nav.collapsed .account-menu__short { display: block; font-size: var(--font-size-field-label); font-weight: 550; }
+  .nav.collapsed .account-menu--rail .account-menu__trigger { flex-direction: column; justify-content: center; gap: 3px; min-height: 54px; }
+}
 
 .topbar--role-preview .account-menu__trigger {
   color: rgba(255, 255, 255, 0.92);
@@ -1820,27 +1813,34 @@ html[data-theme='light'] .nebula {
      content gets pushed under the footer. The inner .nav-main does the
      scrolling. */
   min-height: 0;
-  /* visible so the collapse handle can straddle the right divider */
+  /* visible: the account menu, a town's places and the tooltips stand beside the rail */
   overflow: visible;
-  padding: 8px 8px 8px;
+  padding: 8px 6px 4px;
   background: var(--chrome-strong);
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  box-shadow: 8px 0 24px color-mix(in srgb, var(--bg-deep) 12%, transparent);
-  transition: width 0.2s ease, padding 0.2s ease;
+}
+
+/* Opened, the menu lies over the work: the grid keeps the rail's column, and the nav is lifted out of it. */
+@media (min-width: 768px) {
+  .shell:not(.nav-collapsed) > .nav {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(var(--shell-nav-width), 100vw);
+    z-index: 45;
+    background: var(--bg-elevated);
+    box-shadow: 0 8px 28px var(--surface-overlay);
+  }
 }
 
 .nav-main {
-  /* Sized to its own content (sessions + stage list), never stretched to fill the
-     rail. Growing it hands the leftover height to the stage list, which spaces its
-     own rows down the rail instead of keeping them together under their headings.
-     The rail's bottom cluster is pinned by its own auto margin (.nav-rail-bottom),
-     so the leftover height becomes empty space BETWEEN the two — which is what
-     the corner wanted all along. flex-shrink stays 1 so, when content genuinely
-     overflows the rail's height, this still yields first and .nav-section scrolls
-     internally instead of pushing the bottom cluster off-screen. On a short rail,
-     where .nav-section is at its own minimum, this box scrolls. */
+  /* Sized to its own content (the World and the towns), never stretched to fill the
+     rail. The rail's bottom cluster is pinned by its own auto margin (.nav-rail-bottom),
+     so the leftover height is empty space BETWEEN the two. flex-shrink stays 1: on a
+     short rail this box scrolls instead of pushing the bottom cluster off-screen. */
   flex: 0 1 auto;
   display: flex;
   flex-direction: column;
@@ -1849,49 +1849,92 @@ html[data-theme='light'] .nebula {
   min-height: 0;
 }
 
-/* The rail's bottom-left corner: the sign-in offer, the usage meters and the
-   copyright/legal strip, held down there by one auto margin rather than three
-   rules that would each have to know which siblings happened to render. Empty on
-   the collapsed icon rail, where none of the three has room. */
+/* The rail's bottom-left corner: Account and the foot, held down there by one auto
+   margin. */
 .nav-rail-bottom {
   margin-top: auto;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  min-width: 0;
-}
-
-.nav-rail-bottom:empty {
-  display: none;
-}
-
-.nav-rail-bottom {
   gap: 2px;
+  min-width: 0;
   padding-top: 6px;
+}
+
+/* The foot: copyright and version (the open menu's), Help, and the handle that opens and closes the menu. */
+.nav-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 48px;
   border-top: 1px solid var(--border);
 }
 
-/* The rail's top cluster: New app, Search, Home — fixed above the scroll area. */
+.nav-foot__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  padding: 0 8px 0 12px;
+  color: var(--text-muted);
+  font-size: var(--font-size-eyebrow);
+  line-height: 1.5;
+}
+
+.nav-mini {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.nav-mini:hover { background: var(--bg-hover); color: var(--text-primary); }
+.nav-mini__dot {
+  position: absolute;
+  top: 9px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+}
+
+/* The help popover: the account menu's rows in its own portalled box. */
+.nav-help {
+  width: min(280px, calc(100vw - 24px));
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  box-shadow: 0 12px 32px var(--shadow-color, rgba(0, 0, 0, 0.28));
+}
+.nav-help .account-menu__row { min-height: 44px; }
+.nav-help__legal { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--border); }
+.nav-help__versions { margin: 0; padding: 6px 10px; color: var(--text-muted); font-size: var(--font-size-field-label); }
+.nav-help__keys { margin: 0; padding: 4px 10px; font-size: var(--font-size-small); }
+.nav-help__keys > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }
+.nav-help__keys dd { margin: 0; flex: none; }
+
+/* The top of the menu: New and Search, above the line and the scroll area. */
 .nav-rail-top {
   display: grid;
   gap: 2px;
   flex-shrink: 0;
+  margin-bottom: 6px;
   padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
 }
-
-.nav-item--new {
-  background: var(--accent);
-  color: var(--text-on-accent);
-  font-weight: 600;
-}
-
-.nav-item--new:hover {
-  background: var(--accent);
-  color: var(--text-on-accent);
-  filter: brightness(1.1);
-}
-
-.nav-item--new:disabled { opacity: 0.6; cursor: default; }
 
 .nav-item__kbd {
   margin-left: auto;
@@ -1902,8 +1945,6 @@ html[data-theme='light'] .nebula {
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: var(--font-size-eyebrow);
 }
-
-.nav.collapsed .nav-item__kbd { display: none; }
 
 /* "All apps" under the session list: the way to the whole library. */
 .nav-sessions__more {
@@ -1919,16 +1960,7 @@ html[data-theme='light'] .nebula {
 
 .nav-sessions__more:hover { background: var(--bg-hover); }
 
-.nav-footer {
-  flex-shrink: 0;
-  padding-top: 8px;
-  margin-top: 8px;
-  border-top: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-}
-
-/* Sidebar consumption meter (UsageMeter) — sits above the legal menu. */
+/* Consumption meter (UsageMeter) — in the account menu, after the account's places. */
 .usage-meter {
   margin-bottom: 10px;
 }
@@ -1976,100 +2008,9 @@ html[data-theme='light'] .nebula {
   outline: none;
 }
 
-/* Copyright + version + Terms/Privacy strip — the last row of the sidebar rail
-   (`Sidebar`), below its own footer. Wraps across lines rather than scrolling:
-   the rail has height to spare where a full-width frame strip did not, so
-   DETAIL never has to be shed at narrow viewports the way it once did.
-   Separators drawn by CSS. Hidden entirely on the collapsed icon rail — see
-   the caller. */
-.nav-legal {
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 10px 10px 2px;
-  margin-top: 8px;
-  border-top: 1px solid var(--border);
-  line-height: 1.5;
-}
-
-/* The only line here worth reading without stopping to look. */
-.nav-legal__copyright {
-  color: var(--text-secondary);
-  font-size: var(--font-size-small);
-  font-weight: 600;
-}
-
-/* Build versions + Terms/Policy — chrome, so it is set back a size and a
-   shade from the copyright line above it, and wraps rather than pushing the
-   rail wider. */
-.nav-legal__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  color: var(--muted);
-  font-size: var(--font-size-eyebrow);
-}
-
-.nav-legal__meta > * + *::before {
-  content: '·';
-  margin-right: 8px;
-  color: var(--border);
-}
-
-/* A button, not a label: the version opens the Product Updates panel and the two
-   documents open the legal reader. Styled back down to plain text so the strip
-   stays chrome. */
-.legal-corner-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  min-width: 24px;
-  color: var(--muted);
-  background: none;
-  border: none;
-  padding: 0;
-  font: inherit;
-  cursor: pointer;
-}
-
-.legal-corner-link:hover {
-  color: var(--accent);
-  text-decoration: underline;
-}
-
-.legal-corner-link:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-  border-radius: var(--radius-sm);
-}
-
-/* The handle that collapses/expands the sidebar: the foot of the rail, behind a divider.
-   ONE rule for both states: the handle that collapses the rail must be the handle that
-   expands it again, in the SAME place. Only the chevron inside flips direction. */
-.nav-collapse-toggle {
-  position: relative;
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 36px;
-  margin-top: auto;
-  padding: 0;
-  border: 0;
-  border-top: 1px solid var(--border);
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  transition: color var(--duration-fast) ease, background var(--duration-fast) ease;
-}
-
-.nav-collapse-toggle:hover {
-  color: var(--text);
-  background: var(--bg-hover);
-}
+/* The handle that opens the full menu is the handle that closes it, in the same place: only its chevron turns. */
+.nav-collapse-toggle > svg { transition: transform var(--duration-fast) ease; }
+.nav-collapse-toggle[aria-expanded='true'] > svg { transform: rotate(180deg); }
 
 .nav-collapse-tooltip {
   position: absolute;
@@ -2098,12 +2039,12 @@ html[data-theme='light'] .nebula {
   transform: translate(0, -50%);
 }
 
+/* The World and the towns; `.nav-main` scrolls them. */
 .nav-section {
-  flex: 1 1 auto;
-  /* A few rows stay reachable (`.nav-main` scrolls to them) when the sessions fill a short rail. */
-  min-height: 160px;
-  overflow-y: auto;
-  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  gap: 2px;
 }
 
 /* The left panel's sessions (PRD 21 §3.2) — the person's own work, above the
@@ -2317,17 +2258,20 @@ html[data-theme='light'] .nebula {
   margin-bottom: 6px;
 }
 
+/* One row of the open menu. A town's is in its hue (`--stage-hue`); the icon rail's shape is below. */
 .nav-item {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 40px;
-  padding: 9px 10px;
+  gap: 16px;
+  min-height: 44px;
+  padding: 0 12px 0 18px;
   border-radius: var(--radius-md);
-  border: 1px solid transparent;
-  color: var(--muted);
+  border: 0;
+  color: var(--text-secondary);
   cursor: pointer;
-  transition: color var(--duration-fast) ease, background var(--duration-fast) ease, border-color var(--duration-fast) ease, transform var(--duration-fast) ease;
+  transition: color var(--duration-fast) ease, background var(--duration-fast) ease;
+  font-family: inherit;
   font-size: var(--font-size-body);
   font-weight: 550;
   width: 100%;
@@ -2339,14 +2283,50 @@ html[data-theme='light'] .nebula {
 .nav-item:hover {
   color: var(--text);
   background: var(--bg-hover);
-  transform: translateX(2px);
 }
 
 .nav-item.active {
   color: var(--text-strong);
-  background: var(--accent-subtle);
-  border-color: rgba(77, 158, 255, 0.15);
-  box-shadow: inset 3px 0 0 var(--accent);
+  background: color-mix(in srgb, var(--stage-hue, var(--accent)) 16%, var(--bg-surface));
+  font-weight: 650;
+}
+
+.nav-item-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* How many things need the person here: at the row's end, over the icon's corner on the icon rail. */
+.nav-count {
+  flex: none;
+  min-width: 18px;
+  height: 18px;
+  margin-left: auto;
+  padding: 0 5px;
+  border-radius: var(--radius-full);
+  background: var(--coral-bright);
+  color: var(--text-on-accent);
+  font-size: var(--font-size-field-label);
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* How many objects stand in a session. */
+.nav-item__end {
+  flex: none;
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: var(--font-size-field-label);
+}
+
+/* A session's own colour, in the icon's place. */
+.nav-item__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-full);
 }
 
 .nav-item-icon {
@@ -2396,124 +2376,39 @@ html[data-theme='light'] .nebula {
   line-height: 1;
 }
 
-.nav.collapsed .nav-item__lock {
-  display: none;
+/* The icon rail: each icon over its name. The phone's drawer is always the full menu, so none of this reaches it.
+   Only the rail's own rows (`>`): a town's places beside the rail stay full rows. */
+@media (min-width: 768px) {
+  .nav.collapsed :is(.nav-rail-top, .nav-section, .nav-stage, .nav-rail-bottom) > .nav-item {
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    min-height: 54px;
+    padding: 4px 2px;
+    font-size: var(--font-size-field-label);
+    text-align: center;
+  }
+  .nav.collapsed :is(.nav-rail-top, .nav-section, .nav-stage, .nav-rail-bottom) > .nav-item > .nav-item-label { max-width: 100%; }
+  .nav.collapsed :is(.nav-section, .nav-stage) > .nav-item > .nav-count {
+    position: absolute;
+    top: 4px;
+    right: 8px;
+  }
+  .nav.collapsed .nav-rail-top .nav-item__kbd { display: none; }
 }
-
-.nav-item-highlight {
-  color: var(--warning);
+@media (min-width: 768px) and (max-height: 760px) {
+  .nav.collapsed :is(.nav-rail-top, .nav-section, .nav-stage, .nav-rail-bottom) > .nav-item { min-height: 46px; }
 }
-
-.nav-item-highlight:hover {
-  color: var(--warning);
-  background: color-mix(in srgb, var(--warning) 15%, transparent);
-}
-
-.nav-item-highlight.active {
-  color: var(--warning);
-  background: color-mix(in srgb, var(--warning) 20%, transparent);
-  border-color: color-mix(in srgb, var(--warning) 40%, transparent);
-}
-
-/* Bottom padding matches the expanded rail: the collapse handle no longer
-   moves down here, so there is nothing left to reserve room for. */
-.nav.collapsed {
-  padding: 8px 6px 8px;
-}
-
-.nav.collapsed .nav-section-label {
-  opacity: 0;
-  pointer-events: none;
-  height: 0;
-  margin: 0;
-  padding: 0;
-}
-
-.nav.collapsed .nav-section {
-  margin-bottom: 8px;
-}
-
-.nav.collapsed .nav-item {
-  position: relative;
-  min-height: 42px;
-  padding: 9px;
-  justify-content: center;
-  gap: 0;
-}
-
-.nav.collapsed .nav-item::after {
-  content: attr(data-label);
-  position: absolute;
-  left: calc(100% + 12px);
-  top: 50%;
-  z-index: 30;
-  width: max-content;
-  max-width: 220px;
-  padding: 8px 11px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--bg-elevated);
-  color: var(--text-primary);
-  box-shadow: 0 8px 24px var(--surface-overlay);
-  font-size: var(--font-size-small);
-  font-weight: 600;
-  line-height: 1.2;
-  opacity: 0;
-  pointer-events: none;
-  transform: translate(4px, -50%);
-  transition: opacity var(--duration-fast) ease, transform var(--duration-fast) ease;
-}
-
-.nav.collapsed .nav-item:hover::after,
-.nav.collapsed .nav-item:focus-visible::after {
-  opacity: 1;
-  transform: translate(0, -50%);
-}
-
-.nav.collapsed .nav-item-label {
-  display: none;
-}
-
-/* The icon rail has no stage headings: each stage keeps a short tick in its hue. */
-.nav.collapsed .nav-stage::before {
-  content: '';
-  display: block;
-  width: 16px;
-  height: 2px;
-  margin: 7px auto 5px;
-  border-radius: var(--radius-full);
-  background: var(--stage-hue, var(--border));
+/* By touch, the foot's two buttons stand one over the other so each is a full target. */
+@media (min-width: 768px) and (pointer: coarse) {
+  .nav-mini { width: 44px; height: 44px; }
+  .nav.collapsed .nav-foot { flex-direction: column; }
 }
 .nav-stage[data-stage='idea'] { --stage-hue: var(--stage-idea); }
 .nav-stage[data-stage='make'] { --stage-hue: var(--stage-make); }
 .nav-stage[data-stage='run'] { --stage-hue: var(--stage-run); }
 .nav-stage[data-stage='measure'] { --stage-hue: var(--stage-measure); }
 .nav-stage[data-stage='reach'] { --stage-hue: var(--stage-reach); }
-
-/* ≤1100px there is no room to push the work aside: expanding the menu FLOATS it
-   over the work. The grid keeps the icon-rail column; the nav is lifted out of it. */
-@media (min-width: 768px) and (max-width: 1100px) {
-  .shell,
-  .shell.nav-collapsed {
-    grid-template-columns: var(--shell-nav-width-collapsed) minmax(0, 1fr);
-  }
-  .shell:not(.nav-collapsed) > .nav {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: var(--shell-nav-width);
-    z-index: 45;
-    box-shadow: 0 8px 28px var(--surface-overlay);
-  }
-  .shell:not(.nav-collapsed) .topbar-left {
-    width: calc(var(--shell-nav-width-collapsed) - 12px);
-  }
-  .shell:not(.nav-collapsed) .topbar-left .brand-name,
-  .shell:not(.nav-collapsed) .topbar-left .brand-badge {
-    display: none;
-  }
-}
 
 /* Terminal / shell container: dark pane, full width so xterm fit() gets correct dimensions. */
 .shell-container {
@@ -4215,40 +4110,11 @@ select.input option {
   }
   .nav-mobile-close:hover { background: var(--bg-hover); color: var(--text); }
 
-  /* Drawer shows full labels regardless of the desktop collapse preference */
-  .nav-main { padding: 12px; }
-  .nav-footer { padding: 8px 12px; }
-  .nav-legal { padding: 10px 12px 4px; }
-  .nav-section-label {
-    opacity: 1;
-    pointer-events: auto;
-    height: auto;
-    margin-bottom: 6px;
-    padding: 0 10px;
-  }
-  .nav-item { padding: 10px 12px; justify-content: flex-start; gap: 10px; }
-  .nav-item-label { display: inline; }
-
-  /* The drawer is ALWAYS full (labels + section headers), even when the user's
-     desktop preference is the collapsed icon rail. The <nav> still carries the
-     `.collapsed` class on mobile, so undo every collapsed-rail rule here at
-     matching specificity — otherwise the drawer renders as a bare icon strip. */
-  .nav.collapsed { padding: 0; }
-  .nav.collapsed .nav-section { margin-bottom: 16px; }
-  .nav.collapsed .nav-section-label {
-    opacity: 1;
-    pointer-events: auto;
-    height: auto;
-    margin: 0 0 6px;
-    padding: 0 10px;
-  }
-  .nav.collapsed .nav-item { padding: 10px 12px; justify-content: flex-start; gap: 10px; }
-  .nav.collapsed .nav-item-label { display: inline; }
-  .nav.collapsed .nav-item::after { display: none; }
-  .nav.collapsed .nav-stage::before { display: none; }
-  .nav.collapsed .nav-item__kbd { display: inline; }
-  .nav.collapsed .account-menu__who { display: grid; }
-  .nav.collapsed .account-menu--rail .account-menu__trigger { justify-content: flex-start; }
+  /* The drawer is always the full menu: every icon-rail rule is scoped to a desktop width. */
+  .nav-main { padding: 6px 8px; }
+  .nav-rail-top { padding: 8px 8px 6px; }
+  .nav-rail-bottom { padding: 0 8px 8px; }
+  .nav-mini { width: 44px; height: 44px; }
   /* In the drawer the account menu opens UPWARD over the list, not beside it. */
   .account-menu--rail .account-menu__popover {
     bottom: calc(100% + 8px);
@@ -4334,12 +4200,6 @@ select.input option {
   .tenant-chip { max-width: 46vw; padding: 4px 8px; }
 }
 
-/* On desktop: hide the mobile-only sidebar items (Marketplace is in topbar) */
-@media (min-width: 768px) {
-  .nav-item-mobile-only {
-    display: none;
-  }
-}
 /* =========================================================================
    Emulation Bar — Super Admin impersonation session indicator
    ========================================================================= */
@@ -5051,66 +4911,64 @@ select.input option {
    and the menus mark ownership the same way. */
 .global-footer-col a:hover { color: var(--seat, var(--text-primary)); }
 
-/* The left panel's ARC groups (PRD 21 §11.4.1). `.nav-domain-section` and
-   `.nav-domain-persona` were the second rail's chrome and went with it. */
-.nav-stage { margin-top: var(--space-3); }
-.nav-stage:first-child { margin-top: 0; }
+/* A town's own icon is in its hue, chosen or not. */
+.nav-stage > .nav-item > .nav-item-icon { color: var(--stage-hue); }
 
-.nav-stage__label {
+/* The places of the town the person is in, under it in the open menu. */
+.nav-stage__rows {
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  padding: var(--space-2) var(--space-2) var(--space-1);
-  background: none;
-  border: 0;
-  border-radius: var(--radius-sm);
-  color: var(--text-muted);
-  cursor: pointer;
-  text-align: left;
+  flex-direction: column;
+  padding: 2px 0 8px 27px;
 }
-
-.nav-stage__label:hover { background: var(--surface-interactive); color: var(--text-secondary); }
-
-/* The stage's own quiet marker — a phase, not a brand, so it is a 5px dot
-   rather than a seventh accent competing with the seat badges. */
-.nav-stage__dot {
-  width: 5px;
-  height: 5px;
-  flex: none;
+.nav-stage__rows::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  bottom: 8px;
+  left: 28px;
+  width: 2px;
   border-radius: var(--radius-full);
-  background: var(--stage-admin);
-}
-.nav-stage[data-stage='idea'] .nav-stage__dot { background: var(--stage-idea); }
-.nav-stage[data-stage='make'] .nav-stage__dot { background: var(--stage-make); }
-.nav-stage[data-stage='run'] .nav-stage__dot { background: var(--stage-run); }
-.nav-stage[data-stage='measure'] .nav-stage__dot { background: var(--stage-measure); }
-.nav-stage[data-stage='reach'] .nav-stage__dot { background: var(--stage-reach); }
-
-.nav-stage__hint {
-  margin-left: auto;
-  font-style: normal;
-  font-size: var(--font-size-field-label);
-  letter-spacing: 0.08em;
-  opacity: 0.85;
+  background: color-mix(in srgb, var(--stage-hue) 45%, transparent);
 }
 
-.nav-stage__chev {
-  margin-left: auto;
-  flex: none;
-  opacity: 0.7;
-  transition: transform var(--duration-fast) ease;
+/* The same places beside the icon rail, stood there by `useTownFlyout`. */
+.nav-flyout {
+  position: fixed;
+  z-index: 60;
+  width: 264px;
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  box-shadow: 0 12px 32px var(--shadow-color, rgba(0, 0, 0, 0.28));
 }
-.nav-stage__hint + .nav-stage__chev { margin-left: var(--space-2); }
-.nav-stage__label[aria-expanded='false'] .nav-stage__chev { transform: rotate(-90deg); }
+.nav-flyout__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 4px 10px 8px;
+  color: var(--text-strong);
+  font-size: var(--font-size-body);
+  font-weight: 650;
+}
+.nav-flyout__head > small { color: var(--text-muted); font-size: var(--font-size-field-label); font-weight: 400; }
 
-.nav-stage__rows { display: flex; flex-direction: column; gap: 1px; }
-.nav-stage__rows[hidden] { display: none; }
-
-/* Dim, never absent. A locked row inside a dim stage still renders and still
-   reads — it is an offer, and the lock glyph plus the title say why. */
-.nav-stage--dim .nav-stage__label,
-.nav-stage--dim .nav-item-label { color: var(--text-muted); }
+:is(.nav-stage__rows, .nav-flyout) .nav-item {
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: var(--font-size-small);
+}
+.nav-stage__rows .nav-item { margin-left: 8px; width: calc(100% - 8px); }
+:is(.nav-stage__rows, .nav-flyout) .nav-item-icon { flex-basis: 18px; width: 18px; color: var(--stage-hue); }
+@media (max-width: 767px), (pointer: coarse) {
+  :is(.nav-stage__rows, .nav-flyout) .nav-item { min-height: 44px; }
+}
 
 /* The nine BurnRateOS domain explainers render through the house .mk-* kit
  * (components/reference/ReferencePage). Their private .br-domain-* stylesheet

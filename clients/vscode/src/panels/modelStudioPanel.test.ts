@@ -13,6 +13,8 @@ const base = vi.hoisted(() => {
     protected post(msg: unknown): void { state.posted.push(msg); }
     protected respond(id: string | undefined, ok: boolean, result?: unknown, error?: string): void { state.responses.push({ id, ok, result, error }); }
     protected get isDisposed(): boolean { return false; }
+    /** The real base's teardown (`panel.onDidDispose`), reduced to the subclass hook. */
+    dispose(): void { (this as { onDispose?: () => void }).onDispose?.(); }
   }
   return { state, WebviewPanelBase };
 });
@@ -156,8 +158,31 @@ describe("modelStudio.localEval", () => {
     ModelStudioPanel.useLocalEvaluator({ evaluate } as never);
     const request = { jobId: "job-1", artifactId: "a", evalRows: [] };
     await currentPanel().onMessage({ type: "modelStudio.localEval", id: "e1", request });
-    expect(evaluate).toHaveBeenCalledWith(request);
+    expect(evaluate).toHaveBeenCalledWith(request, expect.any(AbortSignal));
     expect(base.state.responses.at(-1)).toEqual({ id: "e1", ok: true, result: outcome, error: undefined });
+  });
+
+  it("closing the panel aborts the run in flight, and its settled refusal still answers", async () => {
+    let captured: AbortSignal | undefined;
+    let resolveRun: (outcome: unknown) => void = () => undefined;
+    const evaluate = vi.fn((_request: unknown, signal?: AbortSignal) => {
+      captured = signal;
+      return new Promise((resolve) => { resolveRun = resolve; });
+    });
+    ModelStudioPanel.useLocalEvaluator({ evaluate } as never);
+    const open = ModelStudioPanel as unknown as { current: { dispose(): void; onMessage(m: unknown): Promise<void> } };
+    const pending = open.current.onMessage({ type: "modelStudio.localEval", id: "e5", request: { jobId: "job-1" } });
+    expect(captured).toBeDefined();
+    expect(captured!.aborted).toBe(false);
+    open.current.dispose();
+    expect(captured!.aborted).toBe(true);
+    resolveRun({ ok: false, code: "cancelled" });
+    await pending;
+    expect(base.state.responses.at(-1)).toEqual({ id: "e5", ok: true, result: { ok: false, code: "cancelled" }, error: undefined });
+    ModelStudioPanel.useLocalEvaluator(undefined);
+    // The disposed panel dropped itself from `current`: re-open for any later test.
+    registered.get("builderforce.openModelStudio")!({});
+    await flush();
   });
 
   it("a refusal is data in the answer, never a bridge error", async () => {

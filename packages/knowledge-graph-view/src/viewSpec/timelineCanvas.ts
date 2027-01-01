@@ -1,4 +1,5 @@
 /** Draws the timeline's activity strip (mockup drawLanes): one lane per agent in its colour, its paused spans, change and wait ticks, review flags, commit diamonds and the cursor. */
+import type { AgentIdentity } from '@builderforce/agent-world/stage';
 import { agentLaneColour, DIAMOND_PX, laneRows, plotWidth, plotX, tokenColour, type TimelineModel } from './timelineLanes';
 
 /** Lane opacity before and after the cursor (mockup drawLanes). */
@@ -32,7 +33,8 @@ function drawWithoutDetail(ctx: CanvasRenderingContext2D, until: number, height:
     ctx.globalAlpha = 1;
 }
 
-export function drawTimeline(el: HTMLCanvasElement, model: TimelineModel, cursor: number, selected: (sha: string) => boolean): void {
+/** `agents`: who the lanes' agents are, so a lane is its agent's colour; one that is gone keeps its id's. */
+export function drawTimeline(el: HTMLCanvasElement, model: TimelineModel, cursor: number, selected: (sha: string) => boolean, agents?: ReadonlyMap<string, AgentIdentity>): void {
     const ctx = typeof el.getContext === 'function' ? el.getContext('2d') : null;
     if (!ctx) return;
     const width = el.clientWidth || 300, height = el.clientHeight || 50, dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
@@ -55,7 +57,7 @@ export function drawTimeline(el: HTMLCanvasElement, model: TimelineModel, cursor
         const y = rows.y(i);
         laneY.set(lane.agentId, y);
         ctx.globalAlpha = lane.from <= now ? LANE_PAST_ALPHA : LANE_AHEAD_ALPHA;
-        ctx.fillStyle = agentLaneColour(lane.agentId, style);
+        ctx.fillStyle = agentLaneColour(agents?.get(lane.agentId) ?? lane.agentId, style);
         ctx.fillRect(x(lane.from), y, Math.max(2, x(lane.to) - x(lane.from)), rows.bar);
     });
     // A paused span is drawn over its agent's lane in the warning tone; one still open runs to the live head.

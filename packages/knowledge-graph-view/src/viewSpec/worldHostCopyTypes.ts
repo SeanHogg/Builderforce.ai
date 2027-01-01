@@ -58,6 +58,8 @@ export interface WorldHostCopy {
     absentDraft: string;
     absentViewOnly: string;
     absentFailed: string;
+    /** This host does not have it; the web app does. */
+    absentOnWeb: string;
     offerEditing: string;
     offerPeople: string;
     offerInterior: string;
@@ -66,6 +68,10 @@ export interface WorldHostCopy {
     offerRecorded: string;
     offerSessionAgents: string;
     offerControls: string;
-    /** The label of the session's own controls in the World's header. */
-    sessionControls: string;
+    offerSessions: string;
+    offerTowns: string;
+    /** The towns as a list, where the World cannot be drawn in 3D. */
+    townsHeading: string;
+    /** Back from a place to the town it stands in; {name} is the town. */
+    townBack: string;
 }

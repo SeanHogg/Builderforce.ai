@@ -27,7 +27,7 @@
   :global([data-canvas-shell]:not([data-host='editor'])):has(.bar[data-tools='folded']) :global(:is(.aw-hud-slot, .aw-timeline)) { display:none; }
   /* Fingers: 44px where a row has the width, 40px in the column down the side, which has to stand on a short stage. */
   :global([data-canvas-shell]:not([data-host='editor'])):has(.bar) :global(.aw-topbar) { --bf-ctl-size:44px; --aw-rail-ctl:40px; }
-  :global([data-canvas-shell]:not([data-host='editor'])):has(.bar) :global(.aw-zoomrail) { --bf-ctl-size:40px; --aw-rail-ctl:40px; }
+  :global([data-canvas-shell]:not([data-host='editor'])):has(.bar) :global(.aw-viewtools), :global([data-canvas-shell]:not([data-host='editor'])):has(.bar) :global(.aw-zoomrail) { --bf-ctl-size:40px; --aw-rail-ctl:40px; }
 
   /* The site card stands over the bar. Folded it is one line: the app bar already names the session. */
   :global([data-canvas-shell]:not([data-host='editor'])):has(.bar) :global(.aw-stage > .aw-sign[data-guidance]) { --aw-rail-ctl:40px; bottom:calc(var(--world-pill) + var(--world-gap) + var(--world-bar) + var(--world-gap)) !important; }

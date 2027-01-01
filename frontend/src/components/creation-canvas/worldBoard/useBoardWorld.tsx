@@ -32,10 +32,12 @@ export function useBoardCrew(already: WorldState | undefined, { occupants, selfI
   const people = useMemo(() => worldPeople(occupants, selfId, userSaid), [occupants, selfId, userSaid]);
   const roster = useMemo(() => {
     let state = already ?? initialWorld();
+    const here = new Set(state.agents.map(({ id }) => id));
     for (const seat of occupants ?? []) {
       if (seat.kind !== 'agent') continue;
       const ref = seat.userId.replace(/^agent:/, '');
-      if (state.agents.some(agent => agent.id === ref || agent.id === seat.userId)) continue;
+      if (here.has(ref) || here.has(seat.userId)) continue;
+      here.add(ref);
       state = foldProtocol(state, { type: 'agent.joined', agentId: ref, role: seat.displayName || ref, source: 'workforce' }, { seq: 0, ts: 0 });
     }
     return state;

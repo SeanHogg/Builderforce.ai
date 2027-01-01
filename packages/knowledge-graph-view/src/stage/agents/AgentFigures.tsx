@@ -121,7 +121,7 @@ function Figures({ layout, colors, world, reducedMotion, shadows, selected }: Fi
     // Colours change with the layout (who is shown, dimmed, waiting) and the theme, not every frame.
     useLayoutEffect(() => {
         tones.current = layout.shown.map((agent: LayerAgent, i) => {
-            const base = figureColour(agent.id, world);
+            const base = figureColour(agent, world);
             const fade = 1 - (layout.frame.dim[i]?.opacity ?? 1);
             figurePartColours(base, { sub: !!agent.parentId, fade, bg: colors.bg })
                 .forEach((colour, part) => body.setColorAt(i * AVATAR_PART_COUNT + part, colour));

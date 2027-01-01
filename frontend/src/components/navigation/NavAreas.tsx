@@ -1,83 +1,80 @@
+import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { ActivePlace } from '@/components/shell/ActivePlace';
-import { useAuth } from '@/lib/AuthContext';
-import { hrefReachable, useNavPlaces } from '@/lib/destinations/useNavPlaces';
-import { STAGES } from '@/lib/navGroups';
-import { firstReachable, isActiveRow, railRows } from '@/lib/navPlaces';
-import { isStageRoute } from '@/lib/workbenchPolicy';
-import { NavRow } from './NavRow';
-import { useAreaCollapse } from './useAreaCollapse';
+import { leftPage, useCurrentTown, visitTown, type Town } from '@/lib/canvas/worldTown';
+import { useNavPlaces } from '@/lib/destinations/useNavPlaces';
+import { ARC_STAGES } from '@/lib/navGroups';
+import { railRows, type ActivePlace as ActivePlaceModel } from '@/lib/navPlaces';
+import { usePlaceNeeds } from './placeNeeds';
+import { TownRow, VisitRow, type VisitDoor } from './TownRow';
+import { useWorldDoor } from './useWorldDoor';
+
+interface NavAreasProps {
+  /** The icon rail. */
+  collapsed: boolean;
+  /** The phone's drawer: a full menu whatever the rail is, and it closes as soon as the page changes. */
+  drawer?: boolean;
+  onNavigate?: (() => void) | undefined;
+}
 
 /**
- * The five areas (Idea, Make, Run, Measure, Reach) and Account, each listing its
- * few places. Sections and views are not rows here: the open place's header draws
- * them (`ShellIndex`), from the same `navPlaces` data.
- *
- * Every area header folds and remembers it. Folding is a click, never a hover: the
- * stage underneath is a drag surface and a hover-opened region at the left edge
- * eats drags.
+ * The World and its five towns (Idea, Make, Run, Measure, Reach). Choosing one flies the World's camera there, going to the
+ * World first when a page is open; it never opens a list page. The current town lists its places, and a place opens its page
+ * over the World. What a town holds, and what this account may use, is `lib/navPlaces.ts`.
  */
-export function NavAreas({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
-  const t = useTranslations('nav');
-  const pathname = usePathname() || '';
-  const { isAuthenticated } = useAuth();
-  const { places } = useNavPlaces();
-  const { folded, toggle } = useAreaCollapse();
-
-  // Whether a row is a door this visitor can walk through — asked of the routing
-  // that renders the page. A local board is the product rather than a teaser, so
-  // while one is open the whole rail stays live and a durable action owns the gate.
-  const onBoard = isStageRoute(pathname);
-  const reachable = (href: string) => onBoard || hrefReachable(href, isAuthenticated);
-
+export function NavAreas({ collapsed, drawer = false, onNavigate }: NavAreasProps) {
   return (
     <div className="nav-section">
-      <ActivePlace>
-        {(active) => STAGES.map((stage) => {
-          const rows = railRows(places, stage).map((row) => {
-            const target = firstReachable(row.views, reachable);
-            return { row, href: target?.href ?? '', open: target !== undefined && reachable(target.href) };
-          });
-          if (rows.length === 0) return null;
-          // Dim, never absent: "a dim row is an invitation; a missing row is a secret."
-          const earned = rows.some(({ open }) => open);
-          const isOpen = !folded[stage];
-          return (
-            <div key={stage} className={`nav-stage${earned ? '' : ' nav-stage--dim'}`} data-stage={stage}>
-              {!collapsed && (
-                <button
-                  type="button"
-                  className="ui-eyebrow nav-stage__label"
-                  onClick={() => toggle(stage)}
-                  aria-expanded={isOpen}
-                  aria-controls={`nav-stage-${stage}`}
-                >
-                  <span className="nav-stage__dot" aria-hidden="true" />
-                  {t(`stage.${stage}`)}
-                  {!earned && <em className="nav-stage__hint">{t('stage.notYet')}</em>}
-                  <svg className="nav-stage__chev" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
-                    <polyline points="6 9 12 15 18 9" />
-                  </svg>
-                </button>
-              )}
-              <div id={`nav-stage-${stage}`} className="nav-stage__rows" hidden={!collapsed && !isOpen}>
-                {rows.map(({ row, href, open }) => (
-                  <NavRow
-                    key={row.id}
-                    href={href}
-                    icon={row.icon}
-                    label={t(row.labelKey)}
-                    active={isActiveRow(row, active)}
-                    lockedHint={open ? undefined : t('stage.lockHint')}
-                    onNavigate={onNavigate}
-                  />
-                ))}
-              </div>
-            </div>
-          );
-        })}
-      </ActivePlace>
+      <ActivePlace>{(active) => <Towns active={active} narrow={collapsed && !drawer} drawer={drawer} onNavigate={onNavigate} />}</ActivePlace>
     </div>
+  );
+}
+
+function Towns({ active, narrow, drawer, onNavigate }: { active: ActivePlaceModel; narrow: boolean; drawer: boolean; onNavigate: (() => void) | undefined }) {
+  const t = useTranslations('nav');
+  const pathname = usePathname() || '';
+  const { groups, places } = useNavPlaces();
+  const needs = usePlaceNeeds(groups, places);
+  const world = useWorldDoor();
+  const pageStage = ARC_STAGES.find((stage) => stage === active.place?.stage);
+  const current = useCurrentTown(pathname, world.onWorld, pageStage);
+  useEffect(() => () => leftPage(pathname), [pathname]);
+
+  // In the drawer a town lists its places where the person stands: opening the World would close the drawer over them.
+  const doorTo = (stays: boolean): VisitDoor => ({
+    href: world.onWorld || stays ? null : world.href,
+    choose: (town: Town) => visitTown(town, world.onWorld || stays ? pathname : world.href),
+  });
+  const worldDoor = doorTo(false);
+
+  return (
+    <>
+      <VisitRow
+        town={null}
+        icon="globe"
+        label={t('rail.world')}
+        here={current === null}
+        door={{ ...worldDoor, choose: (town) => { worldDoor.choose(town); onNavigate?.(); } }}
+      />
+      {ARC_STAGES.map((stage) => {
+        const rows = railRows(places, stage);
+        // A town this account has nothing in is not there; a place it cannot open yet is, dimmed.
+        return rows.length === 0 ? null : (
+          <TownRow
+            key={stage}
+            stage={stage}
+            rows={rows}
+            places={places}
+            active={active}
+            needs={needs}
+            here={current === stage}
+            narrow={narrow}
+            door={doorTo(drawer)}
+            onNavigate={onNavigate}
+          />
+        );
+      })}
+    </>
   );
 }

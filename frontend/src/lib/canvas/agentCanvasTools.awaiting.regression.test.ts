@@ -100,7 +100,7 @@ describe('the open canvas', () => {
     const boards = { A: board('A'), B: board('B') };
     const Board = ({ name }: { name: 'A' | 'B' }) => { useAgentCanvasToolHost(boards[name]); return null; };
     const stageOf = (shown: 'A' | 'B' | null, mounted: ReadonlyArray<'A' | 'B'>) => createElement(Fragment, null, mounted.map((name) =>
-      createElement(BoardOnScreenProvider, { key: name, onScreen: name === shown, children: createElement(Board, { name }) })));
+      createElement(BoardOnScreenProvider, { key: name, onScreen: name === shown }, createElement(Board, { name }))));
     const page = render(stageOf('A', ['A']));
     await call();
     page.rerender(stageOf('B', ['A', 'B']));
@@ -119,7 +119,7 @@ describe('the open canvas', () => {
 
   it('regression: a connected board behind a page that covers it stays connected when its stage is replaced', async () => {
     const Board = ({ on }: { on: typeof stage }) => { useAgentCanvasToolHost({ ...canvas(null, null), stage: on }); return null; };
-    const shown = (onScreen: boolean, on: typeof stage) => createElement(BoardOnScreenProvider, { onScreen, children: createElement(Board, { on }) });
+    const shown = (onScreen: boolean, on: typeof stage) => createElement(BoardOnScreenProvider, { onScreen }, createElement(Board, { on }));
     const page = render(shown(true, stage));
     page.rerender(shown(false, stage));
     const replaced = { list: vi.fn(() => []), take: vi.fn(() => []) };

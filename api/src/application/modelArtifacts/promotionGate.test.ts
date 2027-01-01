@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ArtifactFormat, EngineId, EvalSource } from '@builderforce/model-artifact';
+import type { ArtifactFormat, EngineId, EvalSource, EvaluationRecord } from '@builderforce/model-artifact';
 import { decidePromotion, evalIsPromotable, evalSourceOf, evaluatePromotion, HELD_OUT_MIN_SAMPLES, noIncumbent } from './promotionGate';
 import { FakeModelEvals } from './modelArtifactFakes.testUtil';
 
@@ -7,7 +7,26 @@ const N = HELD_OUT_MIN_SAMPLES + 5;
 /** Scores alternating around `centre` so each arm has a real variance. */
 const scores = (centre: number): number[] => Array.from({ length: N }, (_, i) => centre + (i % 2 === 0 ? 0.02 : -0.02));
 
-type Entry = { artifactId: string; scored: boolean; rowScores?: number[]; source?: EvalSource; engine?: EngineId };
+const HEX = 'a'.repeat(64);
+const arm = (rougeL: number) => ({ rows: 12, passes: 11, rougeL, ttftMsP50: 40, ttftMsP95: 90, decodeTokensPerSec: 18, memoryBytes: 1_000_000, loadMs: 1200 });
+/** A full record whose arms recompute to `does-not-beat-controls` (the base out-scores the candidate). */
+const LOSING_RECORD: EvaluationRecord = {
+  version: 1, artifactId: 'cand', artifactDigest: HEX, template: 't',
+  dataset: { id: 'ds-1', digest: HEX, split: 'eval', seed: 'ds-1', evalRatio: 0.1, rows: 12 },
+  engine: 'bfi', backend: 'cpu', engineVersion: '1', evaluatorVersion: '1',
+  hardware: { backend: 'cpu' },
+  arms: { base: arm(0.7), candidate: arm(0.4), retrieval: arm(0.6) },
+  counts: { functionalPasses: 11, lostPasses: 11, failures: 0 },
+  decision: 'does-not-beat-controls', createdAt: '2026-12-23T00:00:00.000Z',
+};
+/** The same record with arms that recompute to `beats-controls`. */
+const WINNING_RECORD: EvaluationRecord = {
+  ...LOSING_RECORD,
+  arms: { base: arm(0.6), candidate: arm(0.7), retrieval: arm(0.68) },
+  decision: 'beats-controls',
+};
+
+type Entry = { artifactId: string; scored: boolean; rowScores?: number[]; source?: EvalSource; engine?: EngineId; record?: EvaluationRecord };
 
 async function evalsWith(entries: Entry[], formats: Record<string, ArtifactFormat> = {}): Promise<FakeModelEvals> {
   const evals = new FakeModelEvals();
@@ -17,6 +36,7 @@ async function evalsWith(entries: Entry[], formats: Record<string, ArtifactForma
       tenantId: 7, artifactId: e.artifactId, datasetId: 'ds-1', suite: 'held-out', engine: e.engine ?? 'evermind-cloud', source: e.source ?? 'server', scored: e.scored,
       rows: e.rowScores?.length ?? 0, metrics: e.scored ? { rougeL: 0.5, rowScores: e.rowScores ?? [] } : { rowScores: [] },
       artifactDigest: 'd', transcriptDigest: 't', traceId: null,
+      ...(e.record ? { record: e.record } : {}),
     });
   }
   return evals;
@@ -63,6 +83,26 @@ describe('evaluatePromotion over model_evals (OWN-G003)', () => {
     expect((await evaluatePromotion({ evals }, input(null))).promote).toBe(true);
   });
 
+  it('regression: a record whose arms recompute to does-not-beat-controls vetoes — a first registration included', async () => {
+    // No incumbent: scored and promotable, and still refused on the record's own account.
+    const first = await evalsWith([{ artifactId: 'cand', scored: true, rowScores: scores(0.6), record: LOSING_RECORD }]);
+    const firstVerdict = await evaluatePromotion({ evals: first }, input(null));
+    expect(firstVerdict.promote).toBe(false);
+    expect(firstVerdict.reason).toContain('does not beat the controls');
+
+    // With an incumbent its row scores would beat: the recorded loss still vetoes.
+    const both = await evalsWith([
+      { artifactId: 'inc', scored: true, rowScores: scores(0.4) },
+      { artifactId: 'cand', scored: true, rowScores: scores(0.7), record: LOSING_RECORD },
+    ]);
+    expect((await evaluatePromotion({ evals: both }, input('inc'))).promote).toBe(false);
+  });
+
+  it('a record whose arms support a win does not block promotion', async () => {
+    const evals = await evalsWith([{ artifactId: 'cand', scored: true, rowScores: scores(0.6), record: WINNING_RECORD }]);
+    expect((await evaluatePromotion({ evals }, input(null))).promote).toBe(true);
+  });
+
   it('regression: a client eval cannot out-vote the server eval of the same evermind artifact', async () => {
     const evals = await evalsWith([
       { artifactId: 'inc', scored: true, rowScores: scores(0.7) },
@@ -91,6 +131,7 @@ describe('the promotable-eval rule (pure)', () => {
     const ids = { candidateArtifactId: 'cand', incumbentArtifactId: null };
     expect(decidePromotion(null, 'none', ids).promote).toBe(false);
     expect(decidePromotion(scored, 'none', ids).promote).toBe(true);
+    expect(decidePromotion({ ...scored, recordDecision: 'does-not-beat-controls' as const }, 'none', ids).promote).toBe(false);
     expect(decidePromotion(scored, null, { candidateArtifactId: 'cand', incumbentArtifactId: 'inc' }).promote).toBe(false);
     expect(noIncumbent({ candidateArtifactId: 'a', incumbentArtifactId: null })).toBe(true);
     expect(noIncumbent({ candidateArtifactId: 'a', incumbentArtifactId: 'a' })).toBe(true);

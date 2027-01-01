@@ -79,14 +79,16 @@ describe("post-login auth surface sync", () => {
     // and ceremonies went out bare: "401 — Missing or malformed Authorization header".
     const gate = src("..", "webview", "src", "canvas", "useBoardAuth.ts");
     // One bridge hands the token to the web API client, for every screen `CanvasScreenProviders` holds.
-    expect(src("..", "webview", "src", "canvas", "useTokenBridge.ts")).toContain("setEmbedAuth(getToken())");
-    expect(src("..", "webview", "src", "canvas", "CanvasScreenProviders.tsx")).toContain("useTokenBridge();");
-    expect(gate).toMatch(/!needsToken \|\| tokenReady/);
+    // A token for another workspace than the host's is not handed over, and does not open the board.
+    expect(src("..", "webview", "src", "canvas", "useTokenBridge.ts"))
+      .toMatch(/const token = getToken\(\);\s*\n\s*setEmbedAuth\(tokenIsElsewhere\(token, tenantId\) \? null : token\);/);
+    expect(src("..", "webview", "src", "canvas", "CanvasScreenProviders.tsx")).toContain("useTokenBridge(init.tenantId);");
+    expect(gate).toMatch(/!needsToken \|\| \(tokenReady && !elsewhere\)/);
     // The board mints for itself — the root's gate skips a local route.
-    expect(gate).toMatch(/if \(needsToken && signedIn && !getToken\(\)\) void retry\(\)/);
+    expect(gate).toMatch(/if \(needsToken && signedIn && \(elsewhere \|\| !getToken\(\)\)\) void retry\(\)/);
     expect(app).not.toMatch(/tokenReady \|\| !!init\.localRoute/);
     // Only the standalone canvas mounts a board. World reads its objects through its host ports.
-    expect(app.match(/useBoardAuth\(session, init\.signedIn\)/g)?.length).toBe(1);
+    expect(app.match(/useBoardAuth\(session, init\.signedIn, init\.tenantId\)/g)?.length).toBe(1);
     expect(app.match(/<BoardAuthNotice auth=\{board\}/g)?.length).toBe(1);
   });
 

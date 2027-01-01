@@ -14,9 +14,11 @@
  *   - `scored` agrees with the metrics: a scored eval carries at least one metric, an unscored
  *     one carries none (no neutral fallback number rides along);
  *   - an optional `record` — the client's full `EvaluationRecord` — passes the shared contract
- *     validator (`evaluationRecordProblems`) and binds to THIS artifact: its `artifactId`,
- *     `artifactDigest` (the server-computed one) and `dataset.id` must match the eval it rides
- *     on. It is stored verbatim on the eval row and returned by the eval reads; the artifact's
+ *     validator (`evaluationRecordProblems`: strict shape, bounded payload, and a decision that
+ *     must equal what the per-arm metrics recompute to) and binds to THIS eval: artifact id and
+ *     digest, base/adapter identities by digest, the dataset's manifest (digest, seed, ratio),
+ *     and the summary's engine, rows and scores. It is stored verbatim on the eval row; the
+ *     single-eval read returns it, a page of verdicts reads summaries only; the artifact's
  *     manifest is never touched.
  *
  * Records ONE `model_evals` row and ONE `own_model.eval` span on the artifact's trace; every
@@ -27,6 +29,7 @@ import { sha256Bytes } from '../../domain/shared/hash';
 import { bumpCacheVersionSafe, type CacheEnv } from '../../infrastructure/cache/readThroughCache';
 import { artifactsVersionKey } from './artifactReads';
 import { readEvalRowCount, type DatasetSplitDeps } from '../dataset/datasetSplit';
+import { datasetManifestKey, datasetSplitParams, parseDatasetManifest } from '../dataset/datasetLayout';
 import type { ArtifactRepository } from './artifactRepository';
 import { engineAllowedFor } from './evalServeAdapters';
 import { checkedOptimization } from './optimizationEval';
@@ -112,8 +115,10 @@ export async function recordClientEval(deps: RecordClientEvalDeps, input: Record
   if (summary.artifactDigest !== digest) return refuse('artifactDigest does not match the stored artifact');
   if (!input.transcriptDigest.trim()) return refuse('transcriptDigest is required');
 
-  // The full record: well-formed per the shared contract, and naming THIS artifact, its digest
-  // and THIS dataset — a record of other bytes cannot ride on this eval.
+  // The full record: well-formed per the shared contract (the decision INCLUDED — it must equal
+  // what the arms recompute to), and the account of THIS eval: this artifact, its base and
+  // adapter by digest, this dataset by manifest (digest, seed, ratio), and the summary's own
+  // engine, rows and scores. A record of other bytes cannot ride on this eval.
   let record: EvaluationRecord | null = null;
   if (input.record !== undefined) {
     const problems = evaluationRecordProblems(input.record);
@@ -122,6 +127,45 @@ export async function recordClientEval(deps: RecordClientEvalDeps, input: Record
     if (record.artifactId !== artifact.id) return refuse('record.artifactId does not match the artifact');
     if (record.artifactDigest !== digest) return refuse('record.artifactDigest does not match the stored artifact');
     if (record.dataset.id !== input.datasetId) return refuse('record.dataset.id does not match the dataset');
+
+    // The summary the record rides on is the record's own headline: same engine, same rows, same scores.
+    if (record.engine !== summary.engine) return refuse('record.engine does not match the summary engine');
+    if (record.dataset.rows !== summary.rows) return refuse('record.dataset.rows does not match the summary rows');
+    for (const key of ['exact', 'rougeL'] as const) {
+      const claimed = summary.metrics?.[key];
+      if (claimed === undefined) continue;
+      const measured = record.arms.candidate?.[key];
+      if (measured === undefined || Math.abs(measured - claimed) > 1e-3) {
+        return refuse(`record.arms.candidate.${key} does not match the summary`);
+      }
+    }
+
+    // The dataset the split was taken from: digest, seed and ratio are its manifest's.
+    const dataset = await deps.datasets.datasets.findForTenant(input.tenantId, input.datasetId);
+    if (!dataset) return fail('dataset_not_found', `dataset ${input.datasetId}: dataset not found`);
+    const manifest = parseDatasetManifest(dataset.r2Key ? await deps.blobs.getText(datasetManifestKey(dataset.r2Key)) : null);
+    if (!manifest || typeof manifest.digest !== 'string') return refuse('the dataset has no manifest to bind the record to');
+    const { seed, evalRatio } = datasetSplitParams(dataset.id, manifest);
+    if (record.dataset.seed !== seed || Math.abs(record.dataset.evalRatio - evalRatio) > 1e-9) {
+      return refuse('record.dataset split does not match the dataset manifest');
+    }
+    if (record.dataset.digest !== manifest.digest) return refuse('record.dataset.digest does not match the dataset manifest');
+
+    // The adapter a record names IS this artifact; the base is this artifact's own base (an
+    // adapter's `adapterOf`, else its `baseArtifactId`), verified by digest.
+    if (record.adapterArtifactId !== undefined
+      && (!artifact.adapterOf || record.adapterArtifactId !== artifact.id || record.adapterDigest !== digest)) {
+      return refuse('record adapter identity does not match the artifact');
+    }
+    if (record.baseArtifactId !== undefined) {
+      const expectedBaseId = artifact.adapterOf ?? artifact.baseArtifactId;
+      if (record.baseArtifactId !== expectedBaseId) return refuse('record.baseArtifactId does not match the artifact base');
+      const base = expectedBaseId ? await deps.artifacts.findById(input.tenantId, expectedBaseId) : null;
+      if (!base) return refuse('record.baseArtifactId is not an artifact of this tenant');
+      if (record.baseDigest !== (await artifactDigest(base.manifest, sha256Bytes))) {
+        return refuse('record.baseDigest does not match the base artifact');
+      }
+    }
   }
 
   if (!Number.isInteger(summary.rows) || summary.rows < 0) return refuse('rows must be a non-negative integer');

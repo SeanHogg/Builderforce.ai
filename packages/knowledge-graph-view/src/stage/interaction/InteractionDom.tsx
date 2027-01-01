@@ -38,37 +38,46 @@ export interface InteractionDomProps {
     onClear(): void;
 }
 
-export function InteractionDom(p: InteractionDomProps) {
-    const root = useRef<HTMLDivElement>(null);
-    const use = p.use ?? null;
-    const designing = p.mode === 'design', walking = p.mode === 'walk';
-    const pickedTarget = p.picked ? p.roster.find((t) => t.key === p.picked!.key) ?? null : null;
+/** The picked object: the one of the roster, where it stands this frame, and whether it has a bar and that bar takes the keyboard. */
+function usePicked({ picked, roster, live, focus, mode }: InteractionDomProps, use: GroundUse | null) {
+    const key = picked?.key ?? null;
+    const target = roster.find((t) => t.key === key) ?? null;
     // In Design only a piece has a bar (its Turn / Remove); walking shows none, and nor does a tool in hand.
-    const barTarget = pickedTarget && !use && !walking && (!designing || pickedTarget.kind === 'furniture') ? pickedTarget : null;
-    // While its bar steps aside for a tool, the picked object's badge comes first: it is where the keyboard goes.
-    const asked = new Set([p.over, p.focus, use && p.picked?.key].filter((k): k is string => !!k));
-    const livePicked = () => (p.picked ? p.live().find((t) => t.key === p.picked!.key) ?? null : null);
-    const kept = useFocusKept(root, !!use);
+    const hasBar = !use && mode !== 'walk' && (mode !== 'design' || target?.kind === 'furniture');
     // The tool is put away while the keyboard is on the picked object's badge, which gives way to the bar: the bar takes it.
     const used = useRef(use);
     useEffect(() => { used.current = use; });
-    const fromBadge = !!used.current && !use && !!p.picked && p.focus === p.picked.key;
+    const fromBadge = !!used.current && !use && key !== null && focus === key;
+    return {
+        key, target, barTarget: hasBar ? target : null, focusFirst: picked?.how === 'key' || fromBadge,
+        live: () => live().find((t) => t.key === key) ?? null,
+    };
+}
+
+export function InteractionDom(p: InteractionDomProps) {
+    const root = useRef<HTMLDivElement>(null);
+    const use = p.use ?? null;
+    const walking = p.mode === 'walk', gripping = p.mode === 'design' && !use;
+    const picked = usePicked(p, use);
+    const { barTarget } = picked;
+    // While its bar steps aside for a tool, the picked object's badge comes first: it is where the keyboard goes.
+    const asked = new Set([p.over, p.focus, use && picked.key].filter((k): k is string => !!k));
+    const kept = useFocusKept(root, !!use);
 
     // Esc on the bar lets go, and focus returns to the object's badge.
     const close = () => {
-        const key = p.picked?.key;
         p.onClear();
-        if (key) focusBadge(root.current, key);
+        if (picked.key) focusBadge(root.current, picked.key);
     };
 
     return <div ref={root} className="aw-interaction__layer" data-mode={p.mode} {...kept}>
-        <Handles bus={p.bus} copy={p.copy} ports={p.ports} targets={p.roster} live={p.live} picked={p.picked?.key ?? null} asked={asked} use={use}
-            hidden={designing || walking} onPick={p.onPick} onOver={p.onOver} onFocusKey={p.onFocusKey} onClear={close} />
+        <Handles bus={p.bus} copy={p.copy} ports={p.ports} targets={p.roster} live={p.live} picked={picked.key} asked={asked} use={use}
+            hidden={p.mode !== 'look'} onPick={p.onPick} onOver={p.onOver} onFocusKey={p.onFocusKey} onClear={close} />
         {p.hover && !walking && p.hover.key !== barTarget?.key
             ? <WorldTooltip bus={p.bus} copy={p.copy} ports={p.ports} target={p.hover} pointer={p.focus === p.hover.key ? () => null : p.pointer} /> : null}
-        {barTarget ? <ActionBar bus={p.bus} copy={p.copy} ports={p.ports} target={barTarget} live={livePicked}
-            focusFirst={p.picked?.how === 'key' || fromBadge} onClose={close} /> : null}
-        <DesignGrips bus={p.bus} copy={p.copy} ports={p.ports} targets={p.roster} live={p.live} designing={designing && !use}
-            picked={designing && !use ? pickedTarget : null} groundAt={p.groundAt} onPick={p.onPick} />
+        {barTarget ? <ActionBar bus={p.bus} copy={p.copy} ports={p.ports} target={barTarget} live={picked.live}
+            focusFirst={picked.focusFirst} onClose={close} /> : null}
+        <DesignGrips bus={p.bus} copy={p.copy} ports={p.ports} targets={p.roster} live={p.live} designing={gripping}
+            picked={gripping ? picked.target : null} groundAt={p.groundAt} onPick={p.onPick} />
     </div>;
 }

@@ -110,7 +110,7 @@ export function AgentPlate({ agent, copy, ask, selected, focusedChat, onSelect }
 }) {
     const lines = plateLines(agent, copy, ask, focusedChat);
     const described = useId();
-    const colour = agent.person ? undefined : agentSwatch(agent.id);
+    const colour = agent.person ? undefined : agentSwatch(agent);
     return <button type="button" className="aw-plate" data-state={lines.state} data-sub={agent.parentId ? '' : undefined} data-waiting={agent.waiting ? '' : undefined}
         data-person={agent.person ? '' : undefined} data-you={agent.you ? '' : undefined} aria-pressed={selected ?? false} style={colour} aria-label={lines.name} aria-describedby={lines.lead || lines.action ? described : undefined} onClick={onSelect}>
         <span className="aw-plate__t"><span className="aw-plate__st" aria-hidden="true" /><b>{lines.name}</b>{lines.chip ? <span className="aw-plate__tag">{lines.chip}</span> : null}</span>

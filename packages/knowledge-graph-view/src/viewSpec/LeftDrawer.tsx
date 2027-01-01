@@ -7,6 +7,7 @@ import './objectPanel.css';
 
 const TAB_COPY: Record<AgentWorldTab, keyof AgentWorldCopy> = {
     needsYou: 'tabNeedsYou',
+    sessions: 'tabSessions',
     chats: 'tabChats',
     agents: 'tabAgents',
     selected: 'tabSelected',
@@ -16,11 +17,12 @@ const TAB_COPY: Record<AgentWorldTab, keyof AgentWorldCopy> = {
 };
 
 const TAB_ICONS: Record<AgentWorldTab, IconName> = {
-    needsYou: 'alert', chats: 'message', agents: 'people', selected: 'cursor', reviews: 'review', changes: 'activity', editor: 'code',
+    needsYou: 'alert', sessions: 'minimap', chats: 'message', agents: 'people', selected: 'cursor', reviews: 'review', changes: 'activity', editor: 'code',
 };
 
 const EMPTY_COPY: Record<AgentWorldTab, keyof AgentWorldCopy> = {
     needsYou: 'emptyNeedsYou',
+    sessions: 'emptySessions',
     chats: 'emptyChats',
     agents: 'emptyAgents',
     selected: 'emptySelected',
@@ -65,7 +67,7 @@ export function LeftDrawer({
     return <>
                     <div className="aw-drawer__head">
                         <IconBar className="aw-tabs" label={copy.aria} value={tab} onPick={(id) => onTab(id as AgentWorldTab)}
-                            items={AGENT_WORLD_TABS.filter(id => id !== 'editor' || panels?.editor).map((id) => ({
+                            items={AGENT_WORLD_TABS.filter(id => id !== 'editor' && id !== 'sessions' || panels?.[id]).map((id) => ({
                                 id, label: copy[TAB_COPY[id]], name: copy[TAB_COPY[id]], icon: TAB_ICONS[id], domId: `aw-tab-${id}`, data: { 'data-testid': `agent-world-tab-${id}` },
                                 badge: id === 'needsYou' && needsCount ? <span className="ds-chip count" data-testid="agent-world-needs-count">{needsCount}</span> : undefined,
                             }))} />

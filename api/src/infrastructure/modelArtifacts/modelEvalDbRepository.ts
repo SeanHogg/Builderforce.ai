@@ -1,6 +1,6 @@
 /**
  * Drizzle implementation of the `ModelEvalRepository` port: every query against `model_evals`
- * (migrations 1422, 1426). Every read is tenant-scoped.
+ * (migrations 1422, 1426, 1438). Every read is tenant-scoped.
  *
  * The promotable filter (`latestFor`, `latestForMany`) is `evalIsPromotable`
  * (promotionGate.ts) in SQL: a server eval, or a client eval of a format no server engine can
@@ -57,8 +57,18 @@ function vetoRows(db: Db, tenantId: number, artifactId: string | SQL) {
   )).limit(1);
 }
 
-/** The row without its per-row samples (`latestForMany`): dropped in SQL, so they never cross the wire. */
-const WITHOUT_ROW_SCORES = { ...getTableColumns(modelEvals), metrics: sql<unknown>`${modelEvals.metrics} - 'rowScores'`.as('metrics') };
+/**
+ * The verdict page's columns (`latestForMany`): the per-row samples and the full record are
+ * dropped in SQL, so they never cross the wire — a page reads summaries; `latestFor` reads all of it.
+ */
+const { record: _recordColumn, ...SUMMARY_COLUMNS } = getTableColumns(modelEvals);
+const VERDICT_COLUMNS = { ...SUMMARY_COLUMNS, metrics: sql<unknown>`${modelEvals.metrics} - 'rowScores'`.as('metrics') };
+
+/** A verdict row: the summary without the full record (which the query never selected). */
+function verdictOf(row: Row): EvalVerdictRecord {
+  const { record: _record, ...summary } = recordOf(row);
+  return summary;
+}
 
 export class ModelEvalDbRepository implements ModelEvalRepository {
   constructor(private readonly db: Db) {}
@@ -83,8 +93,8 @@ export class ModelEvalDbRepository implements ModelEvalRepository {
     if (pairs.length === 0) return out;
     // ONE query, each pair asked once (two models may serve one artifact).
     const wanted = [...new Map(pairs.map((pair) => [evalPairKey(pair), pair])).values()];
-    for (const row of await this.newestPromotable(WITHOUT_ROW_SCORES, tenantId, wanted)) {
-      if (row.datasetId) out.set(evalPairKey({ artifactId: row.artifactId, datasetId: row.datasetId }), recordOf(row));
+    for (const row of await this.newestPromotable(VERDICT_COLUMNS, tenantId, wanted)) {
+      if (row.datasetId) out.set(evalPairKey({ artifactId: row.artifactId, datasetId: row.datasetId }), verdictOf(row));
     }
     return out;
   }
@@ -96,12 +106,12 @@ export class ModelEvalDbRepository implements ModelEvalRepository {
    * how many formats pass the filter, and sorts every eval instead. The pairs travel as one JSON parameter, whatever their number.
    */
   private newestPromotable(
-    columns: typeof WITHOUT_ROW_SCORES | ReturnType<typeof getTableColumns<typeof modelEvals>>,
+    columns: typeof VERDICT_COLUMNS | ReturnType<typeof getTableColumns<typeof modelEvals>>,
     tenantId: number,
     pairs: readonly EvalPair[],
   ): Promise<Row[]> {
     const newest = this.db
-      .select(columns as typeof WITHOUT_ROW_SCORES)
+      .select(columns as typeof VERDICT_COLUMNS)
       .from(modelEvals)
       .innerJoin(modelArtifacts, eq(modelArtifacts.id, modelEvals.artifactId))
       .where(and(
@@ -122,7 +132,7 @@ export class ModelEvalDbRepository implements ModelEvalRepository {
       .as('newest');
     const keys = Object.keys(columns) as Array<keyof typeof columns>;
     return this.db
-      .select(Object.fromEntries(keys.map((key) => [key, newest[key]])) as unknown as typeof WITHOUT_ROW_SCORES)
+      .select(Object.fromEntries(keys.map((key) => [key, newest[key]])) as unknown as typeof VERDICT_COLUMNS)
       .from(sql`jsonb_to_recordset(${JSON.stringify(pairs)}::jsonb) AS wanted("artifactId" uuid, "datasetId" text)`)
       .innerJoinLateral(newest, sql`true`) as unknown as Promise<Row[]>;
   }

@@ -7,11 +7,11 @@ import { useContext, useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { BoxGeometry, Color, DynamicDrawUsage, InstancedMesh, MeshBasicMaterial } from 'three';
 import {
-    agentColourIndex, effectTriggers, envelopePoint, sparkBurst, stepFlights, stepSparks, ENVELOPE_SECONDS,
+    agentColourSlot, effectTriggers, envelopePoint, sparkBurst, stepFlights, stepSparks, ENVELOPE_SECONDS,
     type Flight, type Point3, type Spark,
 } from '@builderforce/agent-world/stage';
 import type { WorldColors } from '../../scene/themeColors';
-import { agentColour } from '../../scene/themeTokens';
+import { slotColour } from './figureColours';
 import { worldMaterial } from '../world/worldMaterial';
 import { finishInstances, writeInstance } from '../world/instanceMatrix';
 import type { WorldLayerProps } from '../world/worldLayers';
@@ -69,13 +69,14 @@ function Effects({ layout, world }: { layout: ActivityLayout; world: WorldColors
     useEffect(() => {
         const state = live.current, unit = layout.unit;
         const { wrote, sent } = effectTriggers(layout.shown, seen.current);
+        const shown = new Map(layout.shown.map((agent) => [agent.id, agent]));
+        const slotOf = (id: string) => agentColourSlot(shown.get(id) ?? id);
         for (const id of wrote) {
             const at = workPoint(layout, walkers, id);
-            if (at) state.sparks.push(...sparkBurst({ x: at.x, y: at.y + SPARK_LIFT * unit, z: at.z }, agentColourIndex(id), state.seed++));
+            if (at) state.sparks.push(...sparkBurst({ x: at.x, y: at.y + SPARK_LIFT * unit, z: at.z }, slotOf(id), state.seed++));
         }
-        const shown = new Set(layout.shown.map((agent) => agent.id));
         for (const message of sent) {
-            for (const to of message.to) if (shown.has(to) && to !== message.from) state.flights.push({ from: message.from, to, t: 0, colorIndex: agentColourIndex(message.from) });
+            for (const to of message.to) if (shown.has(to) && to !== message.from) state.flights.push({ from: message.from, to, t: 0, colorIndex: slotOf(message.from) });
         }
         state.sparks = state.sparks.slice(-SPARK_CAP);
         state.flights = state.flights.slice(-FLIGHT_CAP);
@@ -94,7 +95,7 @@ function Effects({ layout, world }: { layout: ActivityLayout; world: WorldColors
         state.sparks.forEach((spark, i) => {
             // A spark fades by shrinking: one opaque draw for every burst.
             writeInstance(sparks, i, spark.x, spark.y, spark.z, spark.spin, SPARK_SIZE * unit * spark.life);
-            sparks.setColorAt(i, c.set(agentColour(spark.colorIndex, world)));
+            sparks.setColorAt(i, c.set(slotColour(spark.colorIndex, world)));
         });
         const at = posesById;
         let shown = 0;
@@ -103,7 +104,7 @@ function Effects({ layout, world }: { layout: ActivityLayout; world: WorldColors
             if (!from || !to) continue;
             const p = envelopePoint(from, to, flight.t, unit);
             writeInstance(envelopes, shown, p.x, p.y, p.z, flight.t * ENVELOPE_SECONDS * 4, ENVELOPE_SIZE[0] * unit, ENVELOPE_SIZE[1] * unit, ENVELOPE_SIZE[2] * unit);
-            envelopes.setColorAt(shown, c.set(agentColour(flight.colorIndex, world)));
+            envelopes.setColorAt(shown, c.set(slotColour(flight.colorIndex, world)));
             shown += 1;
         }
         finishInstances(sparks, state.sparks.length);

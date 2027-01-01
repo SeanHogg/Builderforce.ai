@@ -8,8 +8,10 @@
  * the candidate artifact's per-row held-out scores against the incumbent artifact's on the SAME
  * dataset, so both arms answered the same eval split. Only PROMOTABLE evals take part
  * ({@link evalIsPromotable}): a client's claim never decides a format the server can score.
+ * An eval carrying a full `EvaluationRecord` is held to it: a record whose arms recompute to
+ * `does-not-beat-controls` vetoes the candidate outright, a first registration included.
  */
-import { SERVER_EVAL_ENGINES, acceptsClientEval, type ArtifactFormat, type EvalSource } from '@builderforce/model-artifact';
+import { SERVER_EVAL_ENGINES, acceptsClientEval, recomputeEvaluationDecision, type ArtifactFormat, type EvalSource, type EvaluationDecision } from '@builderforce/model-artifact';
 import { mean, stdev } from '../eval/driftMonitor';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import type { ModelEvalRecord, ModelEvalRepository, StoredEvalMetrics } from './modelEvalRepository';
@@ -159,6 +161,12 @@ export function evalIsPromotable(e: Pick<ModelEvalRecord, 'source' | 'engine'> &
 interface GateArm {
   scored: boolean;
   metrics: StoredEvalMetrics & { rowScores: number[] };
+  /**
+   * What the eval's stored `EvaluationRecord` concludes, RECOMPUTED from its per-arm metrics
+   * (`recomputeEvaluationDecision` — a candidate failure blocks a win, a missing retrieval arm
+   * cannot count as beaten); never trusted as posted. Absent when the eval carried no record.
+   */
+  recordDecision?: EvaluationDecision;
 }
 
 interface GateIds {
@@ -171,10 +179,16 @@ export function optimizationVeto(metrics?: StoredEvalMetrics): boolean {
   return metrics?.optimizationVerdict !== undefined && metrics.optimizationVerdict !== 'review';
 }
 
-type FirstArm = Pick<GateArm, 'scored'> & { metrics?: StoredEvalMetrics };
+type FirstArm = Pick<GateArm, 'scored' | 'recordDecision'> & { metrics?: StoredEvalMetrics };
 
 const armOf = (e: ModelEvalRecord | null): GateArm | null =>
-  e ? { scored: e.scored, metrics: { ...e.metrics, rowScores: e.metrics.rowScores ?? [] } } : null;
+  e
+    ? {
+        scored: e.scored,
+        metrics: { ...e.metrics, rowScores: e.metrics.rowScores ?? [] },
+        ...(e.record ? { recordDecision: recomputeEvaluationDecision(e.record) } : {}),
+      }
+    : null;
 
 /** The gate over already-loaded evals: {@link evaluatePromotion}'s decision, pure. The optimization veto applies with or without an incumbent. */
 export function decidePromotion(candidate: FirstArm | null, incumbent: 'none', ids: GateIds, options?: PromotionGateOptions): PromotionDecision;
@@ -186,6 +200,10 @@ export function decidePromotion(
   options?: PromotionGateOptions,
 ): PromotionDecision {
   if (!candidate || !candidate.scored) return { promote: false, reason: 'the candidate has no scored eval on this dataset' };
+  // A recorded loss vetoes with or without an incumbent — a first registration included.
+  if (candidate.recordDecision === 'does-not-beat-controls') {
+    return { promote: false, reason: 'the candidate\'s evaluation record does not beat the controls' };
+  }
   if (optimizationVeto(candidate.metrics)) return { promote: false, reason: 'the optimization comparison vetoed this artifact' };
   if (incumbent === 'none') return { promote: true, reason: 'no incumbent to beat: first registration' };
   if (!incumbent || !incumbent.scored) return { promote: false, reason: 'the incumbent has no scored eval on this dataset to compare against' };
@@ -210,7 +228,7 @@ export async function evaluatePromotion(
 ): Promise<PromotionDecision> {
   // `latestFor` returns only promotable evals (`evalIsPromotable`).
   const latest = (artifactId: string) => deps.evals.latestFor(input.tenantId, artifactId, input.datasetId);
-  if (noIncumbent(input)) return decidePromotion(await latest(input.candidateArtifactId), 'none', input, input.options);
+  if (noIncumbent(input)) return decidePromotion(armOf(await latest(input.candidateArtifactId)), 'none', input, input.options);
   // Read together; the incumbent's failure matters only once there is a candidate to compare it with.
   const [candidate, incumbent] = await Promise.all([
     latest(input.candidateArtifactId),
@@ -219,7 +237,7 @@ export async function evaluatePromotion(
   if ('error' in incumbent) {
     if (candidate?.scored) throw incumbent.error;
     reportCaughtError(incumbent.error, { source: 'modelArtifacts.promotionGate', operation: 'latestIncumbent', context: { tenantId: input.tenantId, artifactId: input.incumbentArtifactId }, level: 'warning' });
-    return decidePromotion(candidate, 'none', input, input.options);
+    return decidePromotion(armOf(candidate), 'none', input, input.options);
   }
   return decidePromotion(armOf(candidate), armOf(incumbent.found), input, input.options);
 }

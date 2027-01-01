@@ -200,6 +200,20 @@ describe('an agent denied edit on an object', () => {
     expect(await stored()).toEqual(before);
   });
 
+  it('regression: an object saved as "cannot see" is kept so, is in no read, and cannot be changed', async () => {
+    const access = { ...allowAll, objects: { [CARD]: 'none' } };
+    expect(await save({ access })).toMatchObject({ status: 200, body: { agent: { access } } });
+    await inRun();
+    const before = await stored();
+    expect(JSON.stringify((await tool('canvas.board.read', {})).body)).not.toContain(CARD);
+    for (const [name, args] of attempts()) {
+      const { body } = await tool(name, args);
+      // Arranging the board it sees moves nothing: one object is left there, and the tool needs two.
+      if (name !== 'canvas.objects.arrange') expect({ name, ...body }).toMatchObject({ ok: false, code: 'access_denied' });
+    }
+    expect(await stored()).toEqual(before);
+  });
+
   it('a board it may not add to gains nothing', async () => {
     await save({ access: { ...allowAll, default: 'read' } });
     await inRun();

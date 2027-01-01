@@ -11,13 +11,15 @@ import type { AgentWorldCopy, AgentWorldRow, AgentWorldSurfaceProps, WorldRoom }
 import { AGENT_WORLD_COPY_EN } from './agentWorldCopy';
 import type { InteriorSource } from './interior/interiorSource';
 import type { RecordedReplay } from './recordedReplay';
+import type { WorldSessions } from './sessions/worldSessions';
 import type { WorldEditing } from './worldEditing';
 import type { WorldNotice } from './worldNotices';
+import type { WorldTown } from './worldTownRows';
 
 /** The HQ room as a host supplies it: with the reader for its uploaded models, and why one cannot be shown. */
 export type HostRoom = WorldRoom & Required<Pick<WorldRoom, 'readModel' | 'modelProblem'>>;
 
-/** The page the World stands on has the session's controls in a header of its own. */
+/** The page the World stands on draws the header itself, the session's own parts in it. */
 export const IN_PAGE_HEADER = 'pageHeader';
 
 export interface WorldCapabilities {
@@ -34,14 +36,18 @@ export interface WorldCapabilities {
     recorded: RecordedReplay;
     /** The agents assigned to the session. */
     sessionAgents: ReactElement;
-    /** Undo, redo, sharing and the session menu with its history: drawn in the World's header, unless the page's own header has them. */
+    /** Whether it is saved, the people and Share: drawn in the World's header, unless the page draws that header itself. */
     controls: ReactElement | typeof IN_PAGE_HEADER;
+    /** The person's sessions, each a coloured area on the one ground, which of them is entered, and the way into another. */
+    sessions: WorldSessions;
+    /** The towns on the ground, and the product's places that stand in each. Keep the list between renders. */
+    towns: readonly WorldTown[];
 }
 
 /** Why a capability is not offered here, and the words for it. */
 const ABSENCE_WORDS = {
     connecting: 'absentConnecting', signedOut: 'absentSignedOut', unreachable: 'absentUnreachable', noSession: 'absentNoSession',
-    noProject: 'absentNoProject', draft: 'absentDraft', viewOnly: 'absentViewOnly', failed: 'absentFailed',
+    noProject: 'absentNoProject', draft: 'absentDraft', viewOnly: 'absentViewOnly', failed: 'absentFailed', onWeb: 'absentOnWeb',
 } as const satisfies Readonly<Record<string, keyof AgentWorldCopy>>;
 export type WorldAbsence = keyof typeof ABSENCE_WORDS;
 export interface NotOffered { readonly notOffered: WorldAbsence }
@@ -59,6 +65,7 @@ const CAPABILITIES: Readonly<Record<keyof WorldCapabilities, { words: keyof Agen
     editing: { words: 'offerEditing', at: 'roomTab' }, people: { words: 'offerPeople', at: 'agentsTab' }, interior: { words: 'offerInterior', at: 'more' },
     room: { words: 'offerRoom', at: 'roomTab' }, roomTab: { words: 'offerRoomTab', at: 'roomTab' }, recorded: { words: 'offerRecorded', at: 'timeline' },
     sessionAgents: { words: 'offerSessionAgents', at: 'agentsTab' }, controls: { words: 'offerControls', at: 'more' },
+    sessions: { words: 'offerSessions', at: 'more' }, towns: { words: 'offerTowns', at: 'more' },
 };
 export const WORLD_CAPABILITIES = Object.keys(CAPABILITIES) as readonly (keyof WorldCapabilities)[];
 
@@ -92,12 +99,12 @@ function absentAt(contract: WorldHostContract, at: AbsencePlace, copy: AgentWorl
 
 /** Only `worldHostProps` makes one: its key is not exported, so a World cannot be drawn with these props put together by hand. */
 const FROM_CONTRACT = Symbol('from the World\'s contract');
-type OfferedProps = Pick<AgentWorldSurfaceProps, 'editing' | 'people' | 'interior' | 'room' | 'recorded' | 'placePanels' | 'tabPanels' | 'absent' | 'controls' | 'notices'>;
+type OfferedProps = Pick<AgentWorldSurfaceProps, 'editing' | 'people' | 'interior' | 'room' | 'recorded' | 'placePanels' | 'tabPanels' | 'absent' | 'controls' | 'notices' | 'sessions' | 'towns'>;
 export type WorldHostProps = OfferedProps & Required<Pick<AgentWorldSurfaceProps, 'notices'>> & { readonly [FROM_CONTRACT]: true };
 
 /** The contract as the World's props: what is offered is passed on, what is not is explained where it is looked for. `tabPanels` are the host's own. */
 export function worldHostProps(contract: WorldHostContract, { copy: words, tabPanels }: Pick<AgentWorldSurfaceProps, 'copy' | 'tabPanels'> = {}): WorldHostProps {
-    const { editing, people, interior, room, roomTab, recorded, sessionAgents, controls, notices } = contract;
+    const { editing, people, interior, room, roomTab, recorded, sessionAgents, controls, sessions, towns, notices } = contract;
     const copy = { ...AGENT_WORLD_COPY_EN, ...words };
     const noRoom = absentAt(contract, 'roomTab', copy);
     const more = absentAt(contract, 'more', copy), timeline = absentAt(contract, 'timeline', copy);
@@ -112,6 +119,8 @@ export function worldHostProps(contract: WorldHostContract, { copy: words, tabPa
         ...(!isNotOffered(room) && { room }),
         ...(!isNotOffered(recorded) && { recorded }),
         ...(!isNotOffered(controls) && controls !== IN_PAGE_HEADER && { controls }),
+        ...(!isNotOffered(sessions) && { sessions }),
+        ...(!isNotOffered(towns) && { towns }),
         ...((more || timeline) && { absent: { ...(more && { more }), ...(timeline && { timeline }) } }),
         placePanels: { room: isNotOffered(roomTab) ? noRoom : roomTab },
         tabPanels: { ...tabPanels, agents },

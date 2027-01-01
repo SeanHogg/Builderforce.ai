@@ -54,6 +54,28 @@ function* unitFloats(source: GltfSource, index: unknown): Steps<GltfNumbers<Floa
 /** The lists a skeleton changes. */
 const POSED: ReadonlySet<string> = new Set(['POSITION', 'NORMAL']);
 
+/** The lists one shape is drawn from, each as the shape shows it. */
+interface ShapeLists {
+  positions: GltfNumbers<Float32Array>;
+  normals: GltfNumbers<Float32Array> | null;
+  uvs: GltfNumbers<Float32Array> | null;
+  colors: GltfNumbers<Float32Array> | null;
+  /** The corners of its triangles. Absent: its points, three by three. */
+  drawn: Uint32Array | undefined;
+}
+
+/** The lists as a mesh of the model; one it does not have is left out. */
+function meshOf({ positions, normals, uvs, colors, drawn }: ShapeLists, material: number): TwinMesh {
+  return {
+    positions: positions.values,
+    ...(normals ? { normals: normals.values } : {}),
+    ...(uvs ? { uvs: uvs.values } : {}),
+    ...(colors ? { colors: { values: colors.values, width: colors.width as 3 | 4 } } : {}),
+    ...(drawn ? { indices: drawn } : {}),
+    material,
+  };
+}
+
 /** Reads the shapes of one model. `spend` is asked for each list that is copied, not for one that is shared. */
 export function meshReader(source: GltfSource, materialOf: (index: number) => number, spend: (numbers: number) => void): (shape: Shape) => Steps<TwinMesh> {
   const poseOf = poseReader(source, spend);
@@ -70,6 +92,16 @@ export function meshReader(source: GltfSource, materialOf: (index: number) => nu
     return made;
   }
 
+  /** The corners of a primitive's triangles, each one of its `count` points. Undefined: its points make them, three by three. */
+  function* drawnCorners(primitive: Shape['primitive'], count: number): Steps<Uint32Array | undefined> {
+    const indices = primitive.indices === undefined ? null : yield* listOf(corners, primitive.indices, true, () => wholesSteps(source, primitive.indices));
+    if (primitive.indices !== undefined && !indices) throw new ModelRefused('malformed');
+    const plain = primitive.mode === undefined || primitive.mode === TRIANGLES;
+    const drawn = plain ? indices?.values : yield* cornersSteps(primitive.mode, indices?.count ?? count, (at) => indices?.values[at] ?? at);
+    if (drawn?.some((corner) => corner >= count)) throw new ModelRefused('malformed');
+    return drawn;
+  }
+
   return function* ({ primitive, moves, moved, posed }) {
     const attributes = isObject(primitive.attributes) ? primitive.attributes : {};
     /** Whether a list stays as the file has it. */
@@ -77,12 +109,7 @@ export function meshReader(source: GltfSource, materialOf: (index: number) => nu
     const positions = yield* listOf(lists, attributes.POSITION, kept('POSITION'), () => floatsSteps(source, attributes.POSITION));
     if (!positions || positions.width !== 3) throw new ModelRefused('malformed');
     const { count } = positions;
-
-    const indices = primitive.indices === undefined ? null : yield* listOf(corners, primitive.indices, true, () => wholesSteps(source, primitive.indices));
-    if (primitive.indices !== undefined && !indices) throw new ModelRefused('malformed');
-    const plain = primitive.mode === undefined || primitive.mode === TRIANGLES;
-    const drawn = plain ? indices?.values : yield* cornersSteps(primitive.mode, indices?.count ?? count, (at) => indices?.values[at] ?? at);
-    if (drawn?.some((corner) => corner >= count)) throw new ModelRefused('malformed');
+    const drawn = yield* drawnCorners(primitive, count);
 
     /** An attribute that has one entry per position, in one of the allowed widths. */
     function* attribute(name: string, widths: readonly number[], known = lists, read = floatsSteps): Steps<GltfNumbers<Float32Array> | null> {
@@ -98,13 +125,6 @@ export function meshReader(source: GltfSource, materialOf: (index: number) => nu
     }
     if (posed !== null) yield* applyPose(source, attributes, yield* poseOf(posed), positions, normals, spend);
     if (normals && !kept('NORMAL')) yield* unitNormals(normals.values);
-    return {
-      positions: positions.values,
-      ...(normals ? { normals: normals.values } : {}),
-      ...(uvs ? { uvs: uvs.values } : {}),
-      ...(colors ? { colors: { values: colors.values, width: colors.width as 3 | 4 } } : {}),
-      ...(drawn ? { indices: drawn } : {}),
-      material: materialOf(typeof primitive.material === 'number' ? primitive.material : -1),
-    };
+    return meshOf({ positions, normals, uvs, colors, drawn }, materialOf(typeof primitive.material === 'number' ? primitive.material : -1));
   };
 }

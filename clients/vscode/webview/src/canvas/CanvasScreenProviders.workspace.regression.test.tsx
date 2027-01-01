@@ -7,7 +7,7 @@ import { act, cleanup, render } from '../visualization/reactHarness.test-util';
 
 /* regression: the editor gave its boards no workspace and no leave to sync, so a saved session could not be read in and no edit left the device. */
 
-const passThrough = ({ children }: { children: ReactNode }) => children;
+const passThrough = vi.hoisted(() => ({ children }: { children: ReactNode }) => children);
 vi.mock('@seanhogg/builderforce-brain-embedded', async (original) => ({ ...(await original<object>()), BrainProvider: passThrough }));
 vi.mock('@/components/ToastProvider', () => ({ ToastProvider: passThrough }));
 vi.mock('@/components/ConfirmProvider', () => ({ ConfirmProvider: passThrough }));

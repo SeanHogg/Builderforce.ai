@@ -3,6 +3,7 @@
  * never asks the graph itself, so agents follow whichever camera is current.
  */
 import type { AgentRunState, AgentWork } from "../activityModel.js";
+import type { AgentArea } from "../agentIdentity.js";
 
 /** Where a focus (a file or a symbol) stands in the current placement. */
 export interface SlotPosition {
@@ -35,7 +36,10 @@ export interface LayerAgent {
   work?: AgentWork;
   /** Held by a Pause: the figure stands still (`liveStateOf` → `paused`). */
   paused?: boolean;
-  /** Palette slot (`agentColourIndex` of its id). */
+  /** The workspace agent its run works as, and the area it was given: with its id they decide its colour (`agentIdentity.ts`). */
+  agentRef?: string;
+  area?: AgentArea;
+  /** The colour slot it joined with (`agentColourSlot`). */
   colorIndex?: number;
   /** Counters the effects layer watches: a file changed (sparks), a message sent (envelopes) and to whom. */
   edits?: number;

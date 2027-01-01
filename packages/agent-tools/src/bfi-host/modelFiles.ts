@@ -59,6 +59,12 @@ export interface FileModelStore extends HfModelStore {
     /** The weights file the engine opens for `ref` (an adapter's is its base's), once the model is ready; `snapshot` as in
      *  {@link status}. A store without files on this machine has none to name. */
     fileOf?(ref: string, snapshot?: TenantCatalogSnapshot): Promise<string | undefined>;
+    /**
+     * A tenant LoRA adapter's OWN folder — its weights file's folder, the `adapter_config.json`
+     * beside it — for `BfiEngine.fit`'s `loraAdapter.dir`; undefined for any other row or while
+     * the adapter's files are absent. `snapshot` as in {@link status}.
+     */
+    adapterDirOf?(ref: string, snapshot?: TenantCatalogSnapshot): Promise<string | undefined>;
 }
 
 /** What a store needs beyond the static catalog to serve the tenant's own models. */
@@ -336,14 +342,14 @@ export function createFileModelStore(
     const published = withTenantAdapters(store, adapterDeps);
 
     /** The SAME reads over a caller's listing, its rows indexed once per snapshot. The shared sidecar memory is never pruned to it. */
-    const readsIn = (snapshot: TenantCatalogSnapshot): Pick<FileModelStore, 'status' | 'fileOf'> => {
+    const readsIn = (snapshot: TenantCatalogSnapshot): Pick<FileModelStore, 'status' | 'fileOf' | 'adapterDirOf'> => {
         const tenantRowIn = rowsByRef(() => snapshot.rows, () => undefined);
         const lookup = (ref: string) => localCatalogModel(ref) ?? tenantRowIn(ref);
         const reads = readsOf(lookup, (artifactId) => snapshot.manifestOf(artifactId));
         return withTenantAdapters({ ...store, ...reads }, { ...adapterDeps, rowOf: lookup });
     };
-    const snapshotReads = new WeakMap<TenantCatalogSnapshot, Pick<FileModelStore, 'status' | 'fileOf'>>();
-    const readsFor = (snapshot: TenantCatalogSnapshot | undefined): Pick<FileModelStore, 'status' | 'fileOf'> => {
+    const snapshotReads = new WeakMap<TenantCatalogSnapshot, Pick<FileModelStore, 'status' | 'fileOf' | 'adapterDirOf'>>();
+    const readsFor = (snapshot: TenantCatalogSnapshot | undefined): Pick<FileModelStore, 'status' | 'fileOf' | 'adapterDirOf'> => {
         if (!snapshot) return published;
         let reads = snapshotReads.get(snapshot);
         if (!reads) snapshotReads.set(snapshot, (reads = readsIn(snapshot)));
@@ -353,5 +359,6 @@ export function createFileModelStore(
         ...published,
         status: async (ref, snapshot) => readsFor(snapshot).status(ref),
         fileOf: async (ref, snapshot) => readsFor(snapshot).fileOf?.(ref),
+        adapterDirOf: async (ref, snapshot) => readsFor(snapshot).adapterDirOf?.(ref),
     };
 }

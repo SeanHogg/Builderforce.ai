@@ -69,6 +69,8 @@ export class ModelStudioPanel extends WebviewPanelBase<ModelStudioInbound> {
   private static localEvaluator: StudioLocalEvaluator | undefined;
 
   private tab: string | undefined;
+  /** The local evaluation in flight; closing the panel aborts it (a record is never posted for a Studio that is gone). */
+  private localEvalAbort: AbortController | undefined;
   /** Streamed saves in flight (a large artifact, chunk by chunk); an abort's failure goes to the host log. */
   private readonly streamSaves = createStreamSaveSessions({
     report: hostLog,
@@ -198,6 +200,7 @@ export class ModelStudioPanel extends WebviewPanelBase<ModelStudioInbound> {
   }
 
   protected onDispose(): void {
+    this.localEvalAbort?.abort();
     this.coach?.close?.();
     if (ModelStudioPanel.current === this) ModelStudioPanel.current = undefined;
     // Open saves first, then every folder export's files: a half export is never left behind. Each failure is reported.
@@ -222,7 +225,10 @@ export class ModelStudioPanel extends WebviewPanelBase<ModelStudioInbound> {
   /**
    * `modelStudio.localEval`: the refusal is DATA, not a bridge error — the Studio renders the
    * outcome's code through its own catalogs, so an unbound evaluator (no native engine here)
-   * answers `engine_unavailable` rather than failing the request.
+   * answers `engine_unavailable` rather than failing the request. The run is tied to the
+   * panel's life: closing the Studio aborts it, so no record lands for a Studio that is gone.
+   * A second request while one runs reuses the in-flight signal — the evaluator answers it
+   * `busy` (single-flight) and the real run stays abortable.
    */
   private async answerLocalEval(id: string | undefined, request: StudioLocalEvalRequest | undefined): Promise<void> {
     const evaluator = ModelStudioPanel.localEvaluator;
@@ -231,7 +237,13 @@ export class ModelStudioPanel extends WebviewPanelBase<ModelStudioInbound> {
       this.respond(id, true, refusal);
       return;
     }
-    await this.answer(id, () => evaluator.evaluate(request));
+    const abort = this.localEvalAbort ?? new AbortController();
+    this.localEvalAbort = abort;
+    try {
+      await this.answer(id, () => evaluator.evaluate(request, abort.signal));
+    } finally {
+      if (this.localEvalAbort === abort) this.localEvalAbort = undefined;
+    }
   }
 
   private async answerTeachRows(id: string | undefined): Promise<void> {

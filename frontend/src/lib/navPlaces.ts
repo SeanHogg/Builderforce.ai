@@ -13,7 +13,7 @@
  */
 
 import { ADMIN_GROUP_META } from './adminGroups';
-import { NAV_GROUPS, activeRouteTabId, findActiveGroup, tabHref, type NavGroup, type NavTab, type Stage } from './navGroups';
+import { NAV_GROUPS, activeRouteTabId, findActiveGroup, tabHref, type ArcStage, type NavGroup, type NavTab, type Stage } from './navGroups';
 
 export interface NavSectionDef {
   id: string;
@@ -33,6 +33,11 @@ export interface NavPlaceDef {
   /** The rail lists this place's sections instead of the place itself. */
   listSections?: boolean;
 }
+
+/** Each area's icon: the towns of the menu. */
+export const AREA_ICONS: Readonly<Record<ArcStage, string>> = {
+  idea: 'sparkles', make: 'tools', run: 'play', measure: 'insights', reach: 'megaphone',
+};
 
 const queryViews = (group: string, tabs: readonly string[]): string[] => tabs.map((tab) => (tab ? `${group}:${tab}` : group));
 

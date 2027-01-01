@@ -9,12 +9,22 @@ import {
   type DatasetRow,
 } from "@builderforce/model-artifact";
 import type { StudioLocalEvalRequest } from "@builderforce/model-studio/host/engines";
-import { tenantCatalogRows, type LocalCatalogModel, type TenantArtifactListing } from "@seanhogg/builderforce-local-inference";
 import {
+  tenantCatalogRows,
+  type EngineFitReport,
+  type LocalCatalogModel,
+  type TenantArtifactListing,
+} from "@seanhogg/builderforce-local-inference";
+import {
+  EVALUATION_MIN_ARM_ROWS,
+  EVALUATION_MIN_ROUGEL_MARGIN,
   LOCAL_EVALUATOR_VERSION,
+  LOCAL_EVAL_MAX_TOKENS,
+  LOCAL_EVAL_TEMPERATURE,
   createBfiEvalEngine,
   createLocalModelEvaluator,
   evalPromptText,
+  normalizedRowContentKey,
   renderEvalPrompt,
   retrievalExamples,
   type BfiEngineLike,
@@ -24,9 +34,10 @@ import {
 } from "./localEvaluator";
 
 /**
- * The P1 local evaluation loop with fake engines and a fake store: record validation, the overlap
- * refusal, the paired base/candidate metrics with the retrieval controls, download failures, and
- * the promotion decision — deterministic, no native addon, no files.
+ * The P1 local evaluation loop with fake engines and a fake store: record validation, the
+ * (normalized) overlap refusal, the PAIRED base/candidate metrics with the retrieval controls, the
+ * decision floor and margin, download failures, the memory coexistence check, single-flight and
+ * abort, and the record's identity pin — deterministic, no native addon, no files.
  */
 
 const nodeSha256 = async (bytes: Uint8Array): Promise<Uint8Array> =>
@@ -62,8 +73,21 @@ const SEED = "eval-seed";
 const RATIO = 0.5;
 /** Held-out and training rows under (SEED, RATIO), so the evaluator's own split check passes. */
 const ALL: DatasetRow[] = Array.from({ length: 24 }, (_, i) => ({ instruction: `question ${i}`, output: `answer ${i}` }));
-const EVAL_ROWS = ALL.filter((row) => splitOf(row, SEED, RATIO) === "eval").slice(0, 4);
+// 14 rows split to eval under this seed — the decision's paired floor (10) can be met.
+const EVAL_ROWS = ALL.filter((row) => splitOf(row, SEED, RATIO) === "eval");
 const TRAIN_ROWS = ALL.filter((row) => splitOf(row, SEED, RATIO) === "train").slice(0, 6);
+
+/** The engine's fit plan of a downloaded file (`BfiEngine.fit`), faked. */
+const fitPlan = (over: Partial<EngineFitReport> = {}): EngineFitReport => ({
+  device: "cpu",
+  architecture: "qwen3",
+  fits: true,
+  needBytes: 100,
+  budgetBytes: 200,
+  contextTokens: 4096,
+  breakdown: { weightsBytes: 60, kvCacheBytes: 20, recurrentStateBytes: 0, workingSetBytes: 20, stepBytes: 0 },
+  ...over,
+});
 
 /** What the fake engine answers, per arm tag, prompt and loaded model path. */
 type Script = (tag: string, prompt: string, path?: string) => string | Error;
@@ -135,6 +159,8 @@ function deps(store: ReturnType<typeof fakeStore>, engine: LocalEvalEngine | nul
     rows: () => ROWS,
     manifestOf: (artifactId) => MANIFESTS.get(artifactId),
     engine: async () => engine,
+    // Every row fits: the memory coexistence check passes unless a test says otherwise.
+    fitReports: async () => Object.fromEntries(ROWS.map((row) => [row.ref, fitPlan()])),
     engineVersion: () => "2026.12.1",
     now: () => 1_700_000_000_000,
     ...extra,
@@ -182,6 +208,13 @@ describe("createLocalModelEvaluator", () => {
     expect(record.arms.retrieval!.exact).toBe(0);
     expect(record.counts).toEqual({ functionalPasses: EVAL_ROWS.length, lostPasses: 0, failures: 0 });
     expect(record.decision).toBe("beats-controls");
+    // The decision's floor and margin, the rows it paired over, and the decoding are pinned on the record.
+    expect(record.decisionLimits).toEqual({
+      minRows: EVALUATION_MIN_ARM_ROWS,
+      minRougeLMargin: EVALUATION_MIN_ROUGEL_MARGIN,
+      pairedRows: EVAL_ROWS.length,
+    });
+    expect(record.generation).toEqual({ temperature: LOCAL_EVAL_TEMPERATURE, maxTokens: LOCAL_EVAL_MAX_TOKENS });
     expect(record.arms.candidate!.memoryBytes).toBe(1040);
 
     // The posted summary is the candidate arm's account, over the artifact's own digest.
@@ -196,6 +229,48 @@ describe("createLocalModelEvaluator", () => {
     expect(post.rowScores).toHaveLength(EVAL_ROWS.length);
     expect(post.transcriptDigest).toMatch(/^[0-9a-f]{64}$/);
     expect(post.timing).toMatchObject({ loadMs: 0, latencyP50Ms: 10, tokensPerSec: 20 });
+  });
+
+  it("averages the comparison arms over the rows EVERY one answered (paired means)", async () => {
+    // The base FAILS row 3 outright; the candidate answers it, wrongly. Row 3 leaves every mean:
+    // the candidate's exact is 13/13 = 1 over the paired rows, while its own pass count stays 13/14.
+    const pairedScript: Script = (tag, prompt) => {
+      if (tag === "adapted") {
+        const row = EVAL_ROWS.find((r) => prompt === renderEvalPrompt(r) || prompt.endsWith(`Q: ${evalPromptText(r)}\nA:`));
+        if (!row) return "miss";
+        return prompt === renderEvalPrompt(EVAL_ROWS[3]!) ? "miss" : row.output;
+      }
+      if (prompt === renderEvalPrompt(EVAL_ROWS[3]!)) return new Error("base decode blew up");
+      return "miss";
+    };
+    const outcome = await createLocalModelEvaluator(deps(fakeStore(), fakeEngine(pairedScript).engine)).evaluate(await requestFor("lora1", "base1"));
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    expect(outcome.record.arms.candidate!.rows).toBe(EVAL_ROWS.length);
+    expect(outcome.record.arms.candidate!.passes).toBe(EVAL_ROWS.length - 1);
+    expect(outcome.record.arms.candidate!.exact).toBe(1);
+    expect(outcome.record.arms.candidate!.rougeL).toBe(1);
+    expect(outcome.record.arms.base!.rows).toBe(EVAL_ROWS.length - 1);
+    expect(outcome.record.arms.base!.exact).toBe(0);
+    expect(outcome.record.decisionLimits!.pairedRows).toBe(EVAL_ROWS.length - 1);
+    expect(outcome.record.counts).toEqual({ functionalPasses: EVAL_ROWS.length - 1, lostPasses: 0, failures: 0 });
+    expect(outcome.record.decision).toBe("beats-controls");
+    expect(isEvaluationRecord(outcome.record)).toBe(true);
+  });
+
+  it("refuses the win under the paired-rows floor, however wide the margin", async () => {
+    const request = { ...(await requestFor("lora1", "base1")), evalRows: EVAL_ROWS.slice(0, EVALUATION_MIN_ARM_ROWS - 2) };
+    const outcome = await createLocalModelEvaluator(deps(fakeStore(), fakeEngine(adaptedWins).engine)).evaluate(request);
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    expect(outcome.record.arms.candidate!.rougeL).toBe(1);
+    expect(outcome.record.decisionLimits).toEqual({
+      minRows: EVALUATION_MIN_ARM_ROWS,
+      minRougeLMargin: EVALUATION_MIN_ROUGEL_MARGIN,
+      pairedRows: EVALUATION_MIN_ARM_ROWS - 2,
+    });
+    expect(outcome.record.decision).toBe("does-not-beat-controls");
+    expect(isEvaluationRecord(outcome.record)).toBe(true);
   });
 
   it("counts lost passes and refuses the promotion when the base wins", async () => {
@@ -214,7 +289,7 @@ describe("createLocalModelEvaluator", () => {
   });
 
   it("counts a lost pass only where the base passed and the candidate did not", async () => {
-    // The base passes half the rows; the candidate passes one of those and one the base failed.
+    // The base passes the first two rows; the candidate passes one of those and one the base failed.
     const mixed: Script = (tag, prompt) => {
       const row = EVAL_ROWS.find((r) => prompt === renderEvalPrompt(r) || prompt.endsWith(`Q: ${evalPromptText(r)}\nA:`));
       if (!row) return "off";
@@ -229,7 +304,7 @@ describe("createLocalModelEvaluator", () => {
     expect(outcome.record.counts.lostPasses).toBe(1);
   });
 
-  it("counts row failures honestly: excluded from the metrics, never silently scored", async () => {
+  it("counts row failures honestly — and a candidate failure blocks the win, whatever the margin", async () => {
     const flaky: Script = (tag, prompt) => {
       if (tag !== "adapted") return "miss";
       const row = EVAL_ROWS.find((r) => prompt === renderEvalPrompt(r));
@@ -243,6 +318,9 @@ describe("createLocalModelEvaluator", () => {
     expect(outcome.record.counts.failures).toBe(1);
     expect(outcome.record.arms.candidate!.rows).toBe(EVAL_ROWS.length - 1);
     expect(outcome.record.counts.functionalPasses).toBe(EVAL_ROWS.length - 1);
+    // The candidate's paired rougeL is 1 against 0 — and still no win: a failure blocks it.
+    expect(outcome.record.arms.candidate!.rougeL).toBe(1);
+    expect(outcome.record.decision).toBe("does-not-beat-controls");
     expect(outcome.post.summary.rows).toBe(EVAL_ROWS.length - 1);
     expect(outcome.post.rowScores).toHaveLength(EVAL_ROWS.length - 1);
     expect(isEvaluationRecord(outcome.record)).toBe(true);
@@ -250,8 +328,43 @@ describe("createLocalModelEvaluator", () => {
     expect(outcome.post.record).toBe(outcome.record);
   });
 
+  it("refuses the win when the retrieval control could not load (a missing control is not a win)", async () => {
+    const report = vi.fn();
+    const store = fakeStore();
+    // The base arm opens first; the retrieval arm's SECOND open of the same ref fails.
+    let baseOpens = 0;
+    store.open.mockImplementation(async (ref: string): Promise<EvalModelSource> => {
+      if (ref === rowOf("base1").ref) {
+        baseOpens += 1;
+        if (baseOpens === 2) throw new Error("base reload blew up");
+      }
+      const empty = () => new ReadableStream<Uint8Array>({ start: (controller) => controller.close() });
+      return {
+        stream: empty(),
+        bytes: 1000,
+        path: `/store/${ref}`,
+        ...(ref.includes("lora") ? { loraAdapter: { chunks: empty(), totalBytes: 40, config: {} } } : {}),
+      };
+    });
+    const outcome = await createLocalModelEvaluator(deps(store, fakeEngine(adaptedWins).engine, { report })).evaluate(await requestFor("lora1", "base1"));
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    expect(Object.keys(outcome.record.arms).sort()).toEqual(["base", "candidate", "combined"]);
+    expect(outcome.record.decision).toBe("does-not-beat-controls");
+    expect(report).toHaveBeenCalledWith(expect.stringContaining("base reload blew up"));
+    expect(isEvaluationRecord(outcome.record)).toBe(true);
+  });
+
   it("refuses a held-out row whose content also sits in the training rows", async () => {
     const request = { ...(await requestFor("lora1", "base1")), trainRows: [...TRAIN_ROWS, EVAL_ROWS[0]!] };
+    const outcome = await createLocalModelEvaluator(deps(fakeStore(), fakeEngine(adaptedWins).engine)).evaluate(request);
+    expect(outcome).toMatchObject({ ok: false, code: "eval_overlap" });
+  });
+
+  it("refuses a held-out row that merely re-cases, re-spaces and re-punctuates a training row", async () => {
+    // EVAL_ROWS[0] is { instruction: "question 0", output: "answer 0" } — the same content, disguised.
+    const disguised: DatasetRow = { instruction: "QUESTION   0!!", output: "Answer 0 " };
+    const request = { ...(await requestFor("lora1", "base1")), trainRows: [...TRAIN_ROWS, disguised] };
     const outcome = await createLocalModelEvaluator(deps(fakeStore(), fakeEngine(adaptedWins).engine)).evaluate(request);
     expect(outcome).toMatchObject({ ok: false, code: "eval_overlap" });
   });
@@ -274,6 +387,13 @@ describe("createLocalModelEvaluator", () => {
     expect(outcome).toMatchObject({ ok: false, code: "artifact_unknown" });
   });
 
+  it("rejects the record when the requested base is not the base the comparison ran", async () => {
+    // The adapter's own base is base1; a request naming ft1 must not be recorded as ran.
+    const outcome = await createLocalModelEvaluator(deps(fakeStore(), fakeEngine(adaptedWins).engine)).evaluate(await requestFor("lora1", "ft1"));
+    expect(outcome).toMatchObject({ ok: false, code: "record_invalid" });
+    if (!outcome.ok) expect(outcome.detail).toContain("ft1");
+  });
+
   it("downloads what is not cached — and a failed download ends the run before the engine is asked", async () => {
     const store = fakeStore({ ready: false });
     const { engine } = fakeEngine(adaptedWins);
@@ -286,6 +406,86 @@ describe("createLocalModelEvaluator", () => {
     const failed = await createLocalModelEvaluator(deps(broken, spy.engine)).evaluate(await requestFor("lora1", "base1"));
     expect(failed).toMatchObject({ ok: false, code: "download_failed", detail: "network down" });
     expect(spy.engine.load).not.toHaveBeenCalled();
+  });
+
+  it("the run's signal reaches the downloads", async () => {
+    const store = fakeStore({ ready: false });
+    const controller = new AbortController();
+    const outcome = await createLocalModelEvaluator(deps(store, fakeEngine(adaptedWins).engine)).evaluate(await requestFor("lora1", "base1"), controller.signal);
+    expect(outcome.ok).toBe(true);
+    expect(store.download).toHaveBeenCalledWith(rowOf("lora1").ref, undefined, controller.signal);
+    expect(store.download).toHaveBeenCalledWith(rowOf("base1").ref, undefined, controller.signal);
+  });
+
+  it("an already-aborted signal cancels the run before anything is read — the engine is never created", async () => {
+    const engineFactory = vi.fn(async () => fakeEngine(adaptedWins).engine);
+    const controller = new AbortController();
+    controller.abort();
+    const outcome = await createLocalModelEvaluator(deps(fakeStore(), null, { engine: engineFactory })).evaluate(await requestFor("lora1", "base1"), controller.signal);
+    expect(outcome).toEqual({ ok: false, code: "cancelled" });
+    expect(engineFactory).not.toHaveBeenCalled();
+  });
+
+  it("an abort mid-run cancels: the arms stop, the engine is disposed, nothing is recorded or posted", async () => {
+    const controller = new AbortController();
+    const aborting: Script = (tag) => {
+      if (tag === "adapted") controller.abort();
+      return "x";
+    };
+    const spy = fakeEngine(aborting);
+    const outcome = await createLocalModelEvaluator(deps(fakeStore(), spy.engine)).evaluate(await requestFor("lora1", "base1"), controller.signal);
+    expect(outcome).toEqual({ ok: false, code: "cancelled" });
+    expect(spy.engine.dispose).toHaveBeenCalled();
+  });
+
+  it("runs one evaluation at a time: a second request is refused busy, the next after runs", async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const { engine } = fakeEngine(adaptedWins);
+    const inner = engine.generate;
+    engine.generate = vi.fn(async (prompt: string, maxTokens: number, signal?: AbortSignal) => {
+      await gate;
+      return inner(prompt, maxTokens, signal);
+    });
+    const evaluator = createLocalModelEvaluator(deps(fakeStore(), engine));
+    const request = await requestFor("lora1", "base1");
+
+    const first = evaluator.evaluate(request);
+    const second = await evaluator.evaluate(request);
+    expect(second).toMatchObject({ ok: false, code: "busy" });
+
+    release();
+    const firstOutcome = await first;
+    expect(firstOutcome.ok).toBe(true);
+    const third = await evaluator.evaluate(request);
+    expect(third.ok).toBe(true);
+  });
+
+  it("refuses memory_unavailable when the engine's fit plans are missing — before the engine is created", async () => {
+    const engineFactory = vi.fn(async () => fakeEngine(adaptedWins).engine);
+    const outcome = await createLocalModelEvaluator(deps(fakeStore(), null, { engine: engineFactory, fitReports: async () => ({}) })).evaluate(await requestFor("lora1", "base1"));
+    expect(outcome).toMatchObject({ ok: false, code: "memory_unavailable" });
+    expect(engineFactory).not.toHaveBeenCalled();
+  });
+
+  it("refuses memory_exceeded when two GGUFs do not fit the budget together", async () => {
+    const reports = {
+      [rowOf("ft1").ref]: fitPlan({ needBytes: 3_000_000_000, budgetBytes: 8_000_000_000 }),
+      [rowOf("base1").ref]: fitPlan({ needBytes: 6_000_000_000, budgetBytes: 8_000_000_000 }),
+    };
+    const outcome = await createLocalModelEvaluator(deps(fakeStore(), fakeEngine(adaptedWins).engine, { fitReports: async () => reports })).evaluate(await requestFor("ft1", "base1"));
+    expect(outcome).toMatchObject({ ok: false, code: "memory_exceeded" });
+    if (!outcome.ok) expect(outcome.detail).toContain("9000000000");
+  });
+
+  it("an adapter's fit plan already prices the base it merges over — the base is not counted twice", async () => {
+    // Summed, the two reports would exceed the budget; the adapter's plan alone is the requirement.
+    const reports = {
+      [rowOf("lora1").ref]: fitPlan({ needBytes: 7_000_000_000, budgetBytes: 8_000_000_000 }),
+      [rowOf("base1").ref]: fitPlan({ needBytes: 5_000_000_000, budgetBytes: 8_000_000_000 }),
+    };
+    const outcome = await createLocalModelEvaluator(deps(fakeStore(), fakeEngine(adaptedWins).engine, { fitReports: async () => reports })).evaluate(await requestFor("lora1", "base1"));
+    expect(outcome.ok).toBe(true);
   });
 
   it("refuses when the host has no native engine", async () => {
@@ -304,7 +504,7 @@ describe("createLocalModelEvaluator", () => {
     const outcome = await createLocalModelEvaluator(deps(store, fakeEngine(adaptedWins).engine, { report })).evaluate(await requestFor("lora1", "base1"));
     expect(outcome).toMatchObject({ ok: false, code: "load_failed", detail: "adapter_config_invalid" });
 
-    // A control that cannot open is reported and skipped: the candidate's account stands alone.
+    // A base that cannot open takes the retrieval control with it: the candidate's account stands alone.
     const reportTwo = vi.fn();
     const storeTwo = fakeStore();
     storeTwo.open.mockImplementation(async (ref: string): Promise<EvalModelSource> => {
@@ -335,8 +535,21 @@ describe("createLocalModelEvaluator", () => {
     expect(loads).toHaveLength(3); // base, candidate, retrieval (no combined without an adapter)
     expect(outcome.record.adapterArtifactId).toBeUndefined();
     expect(outcome.record.arms.combined).toBeUndefined();
+    expect(outcome.record.baseArtifactId).toBe("base1");
     expect(outcome.record.decision).toBe("beats-controls");
     expect(isEvaluationRecord(outcome.record)).toBe(true);
+  });
+});
+
+describe("normalizedRowContentKey", () => {
+  it("treats re-cased, re-spaced and re-punctuated content as the same row", () => {
+    expect(normalizedRowContentKey({ instruction: "QUESTION   0!!", output: "Answer 0 " }))
+      .toBe(normalizedRowContentKey({ instruction: "question 0", output: "answer 0" }));
+    expect(normalizedRowContentKey({ instruction: "question 0", output: "answer 0" }))
+      .not.toBe(normalizedRowContentKey({ instruction: "question 1", output: "answer 0" }));
+    // The input participates: same instruction and output, different input is a different row.
+    expect(normalizedRowContentKey({ instruction: "q", input: "x", output: "y" }))
+      .not.toBe(normalizedRowContentKey({ instruction: "q", output: "y" }));
   });
 });
 
@@ -388,5 +601,23 @@ describe("createBfiEvalEngine", () => {
     // now() ticks 5ms per read: chat start → first chunk is one read later; 20 tokens over the rest.
     expect(generation.ttftMs).toBe(5);
     expect(generation.decodeTokensPerSec).toBe(4000);
+  });
+
+  it("hands the run's abort signal to the native chat call", async () => {
+    let seen: AbortSignal | undefined;
+    const bfi: BfiEngineLike = {
+      backend: "cpu",
+      load: vi.fn(async () => ({})),
+      chat: vi.fn(async (_request: string, _onChunk: (chunk: string) => void, signal?: AbortSignal) => {
+        seen = signal;
+        return JSON.stringify({ choices: [{ message: { content: "x" } }] });
+      }),
+      unload: vi.fn(),
+      dispose: vi.fn(),
+    };
+    const engine = createBfiEvalEngine(bfi);
+    const controller = new AbortController();
+    await engine.generate("the prompt", 7, controller.signal);
+    expect(seen).toBe(controller.signal);
   });
 });

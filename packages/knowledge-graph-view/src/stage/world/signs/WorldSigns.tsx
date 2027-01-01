@@ -115,15 +115,16 @@ export function SignsOverlay({ bus, places, anchors: given, busy = NOT_BUSY, lot
         }
         reserveModes(placed, modes, root.current, projector);
         // A plate stands on its object: pinned at its label anchor, hidden while that is off the free stage (never edge-clamped).
+        const phone = projector.width < PHONE_STAGE_PX, near = distance < (phone ? ZOOM_BANDS.buildingPhone : ZOOM_BANDS.building);
         for (const place of anchors) {
             const plate = found.plates.get(place.id);
             if (!plate) continue;
             const size = sizes.get(plate);
             if (size.height > 0) heights.set(place.id, size.height);
-            const at = pinOnStage(project(pointOf(place.label)), size, projector, placed, CLEAR_DRAWER);
+            const at = place.nearOnly && !near ? null : pinOnStage(project(pointOf(place.label)), size, projector, placed, CLEAR_DRAWER);
             writes.push({ el: plate, hidden: !at, at });
         }
-        const readable = distance < (projector.width < PHONE_STAGE_PX ? ZOOM_BANDS.lotSignPhone : ZOOM_BANDS.lotSign);
+        const readable = distance < (phone ? ZOOM_BANDS.lotSignPhone : ZOOM_BANDS.lotSign);
         for (const lot of lots) {
             const sign = found.signs.get(lot.row.id), badge = found.badges.get(lot.row.id);
             let shown = false;

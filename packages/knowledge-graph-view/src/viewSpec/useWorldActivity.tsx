@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { IconBar } from '@builderforce/design-system/react';
 import { askCards, chatEyes, focusText, setChatVisible, type AskDecision, type WorldActivityState } from '@builderforce/agent-world/stage';
-import { activityAgents, agentPausePort, type WorldActivity } from './worldActivity';
+import { activityAgents, agentPausePort, chatTitles, type WorldActivity } from './worldActivity';
 import type { AgentWorldCopy, AgentWorldRow, AgentWorldTab } from './agentWorldTypes';
 import { WorldAskCard } from './WorldAskCard';
 import { agentSwatch } from './agentColours';
@@ -61,31 +61,24 @@ export function useWorldActivity({ world, copy, tab, open, live, choose, onAnswe
     const activity = useMemo<WorldActivity | null>(() => world ? { agents, cards, copy, focusedChat: focus, hiddenChats: hidden,
         focusAsk: setAskId, selectAgent, onAnswer: live && onAnswer ? answer : undefined, ...(pause ? { pause } : {}) } : null,
         [world, agents, cards, copy, focus, hidden, selectAgent, live, onAnswer, answer, pause]);
-    const chatRows = new Map<string, string>();
-    for (const row of chats) {
-        const match = agents.find(agent => agent.chatId === row.id || agent.chatId === 'chat:' + row.id);
-        chatRows.set(match?.chatId ?? row.id, row.title);
-    }
-    for (const agent of agents) if (agent.chatId && !chatRows.has(agent.chatId)) {
-        const root = agents.find(candidate => candidate.id === agent.chatId);
-        chatRows.set(agent.chatId, root?.name ?? root?.role ?? agent.chatId);
-    }
+    const agentById = useMemo(() => new Map(agents.map(agent => [agent.id, agent])), [agents]);
+    const chatRows = useMemo(() => chatTitles(agentById, chats), [agentById, chats]);
     const listedIds = new Set(listed);
     const roster = world?.agents.filter(agent => !listedIds.has(agent.id)) ?? [];
     const panels = activity ? {
         ...(allAsks.length ? { needsYou: <div className="aw-ask-list">{listCards.map(card => <div key={card.id} className="aw-needs-row" data-hidden-in-world={hiddenAsks.has(card.id) || undefined}>
             {/* The row's kind glyph (? a question, ! an approval) and the asking agent's colour (mockup M:100-112). */}
-            <span className="aw-needs-row__mark" aria-hidden="true"><b data-tone={card.kind}>{card.kind === 'approval' ? '!' : '?'}</b><i className="aw-swatch" style={agentSwatch(card.agentId)} /></span>
+            <span className="aw-needs-row__mark" aria-hidden="true"><b data-tone={card.kind}>{card.kind === 'approval' ? '!' : '?'}</b><i className="aw-swatch" style={agentSwatch(agentById.get(card.agentId) ?? card.agentId)} /></span>
             {card.presentation === 'panel' ? <WorldAskCard card={card} activity={activity} />
                 : <button className="aw-btn" type="button" onClick={() => setAskId(card.id)}>{card.question}</button>}
             {hiddenAsks.has(card.id) ? <small className="aw-muted">{copy.hiddenInWorld}</small> : null}
         </div>)}</div> } : {}),
         ...(chatRows.size ? { chats: <div className="aw-activity-list">{chatEyes([...chatRows.keys()], hidden).map(eye => {
             const label = chatRows.get(eye.chatId)!;
-            const lead = agents.find(agent => agent.id === eye.chatId);
+            const lead = agentById.get(eye.chatId);
             return <div key={eye.chatId}>
                 {/* The chat's lead colour and its run state (mockup M:117-146). */}
-                <i className="aw-swatch" style={agentSwatch(eye.chatId)} data-state={lead?.waiting ? 'waiting' : lead?.paused ? 'paused' : lead?.state ?? 'idle'} aria-hidden="true" />
+                <i className="aw-swatch" style={agentSwatch(lead ?? eye.chatId)} data-state={lead?.waiting ? 'waiting' : lead?.paused ? 'paused' : lead?.state ?? 'idle'} aria-hidden="true" />
                 <IconBar mode="actions" label={label} value={null} onPick={id => {
                     if (id === 'focus') { setFocus(value => value === eye.chatId ? undefined : eye.chatId); return; }
                     setHidden(current => setChatVisible(current, eye.chatId, !eye.visible));

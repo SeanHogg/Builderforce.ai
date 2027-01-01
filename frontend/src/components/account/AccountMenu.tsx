@@ -13,7 +13,7 @@
  */
 
 import Link from 'next/link';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { AvatarFace } from '@/components/Avatar';
 import { Icon } from '@/components/ui/Icon';
@@ -52,11 +52,17 @@ function AppearanceControl({ appearance }: { appearance: AccountMenuAppearance }
 
 /**
  * `variant="rail"` is the same control seated at the bottom of the left rail: the
- * trigger is the avatar row (name + workspace when the rail is wide, the avatar
- * alone when it is the icon rail) and the popover opens beside the rail. The
+ * trigger is the Account row ("My account" with the name, workspace and plan in the open
+ * menu, the face over "Account" on the icon rail) and the popover opens beside the rail. The
  * rows, badge and gates are the same one menu — there is no second account menu.
  */
-export function AccountMenu({ variant = 'top' }: { variant?: 'top' | 'rail' }) {
+export function AccountMenu({ variant = 'top', plan, extras }: {
+  variant?: 'top' | 'rail';
+  /** What follows the person's name and workspace in the rail's row. */
+  plan?: ReactNode;
+  /** The seat's own rows, listed first in the menu. */
+  extras?: ReactNode;
+}) {
   const t = useTranslations('accountMenu');
   const menu = useAccountMenu();
   const [open, setOpen] = useState(false);
@@ -101,10 +107,13 @@ export function AccountMenu({ variant = 'top' }: { variant?: 'top' | 'rail' }) {
           active
         />
         {variant === 'rail' ? (
-          <span className="account-menu__who">
-            <strong>{menu.name}</strong>
-            {menu.workspace && <small>{menu.workspace}</small>}
-          </span>
+          <>
+            <span className="account-menu__short">{t('menuLabel')}</span>
+            <span className="account-menu__who">
+              <strong>{t('myAccount')}</strong>
+              <small>{[menu.name, menu.workspace].filter(Boolean).join(', ')}{plan}</small>
+            </span>
+          </>
         ) : (
           <Icon name="chevron-down" size={14} className="ui-icon account-menu__chevron" />
         )}
@@ -119,6 +128,8 @@ export function AccountMenu({ variant = 'top' }: { variant?: 'top' | 'rail' }) {
               <span>{menu.email}</span>
             </span>
           </div>
+
+          {extras}
 
           {menu.sections.map((section) => (
             <Fragment key={section.id}>

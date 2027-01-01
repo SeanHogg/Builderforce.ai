@@ -93,6 +93,32 @@ describe('localModelFit — the engine’s header-derived plan', () => {
     expect(localModelFit(moe, device({ [REF]: refused }))).toMatchObject({ fits: false, reason: 'memory_insufficient' });
   });
 
+  it('a paged model whose stated need is over the grant still fits: the paged share is handed back under pressure', () => {
+    // The engine's `fits` already sized the placement; needBytes over maxMemoryBytes is not a refusal here.
+    const moe = { ...row, requires: { ...row.requires, architecture: 'qwen3moe' } };
+    const experts = { totalBytes: 40 * GIB, memoryBytes: 40 * GIB, tokenBytes: GIB, minBudgetBytes: 2 * GIB };
+    const paged = report({ architecture: 'qwen3moe', needBytes: 20 * GIB, experts: { ...experts, placement: 'disk', budgetBytes: 4 * GIB } });
+    expect(localModelFit(moe, device({ [REF]: paged }))).toEqual({ fits: true, backend: 'cpu', readsFromDisk: true, engineFit: paged });
+  });
+
+  it('an engine refusal is never turned into a fit, however small the stated need', () => {
+    const refused = report({ fits: false, needBytes: GIB, detail: 'cpu_memory_exceeded: the experts cannot run in what the room leaves them' });
+    expect(localModelFit(row, device({ [REF]: refused }))).toEqual({ fits: false, reason: 'memory_insufficient', detail: refused.detail, engineFit: refused });
+  });
+
+  it('a model the GPU holds is judged by the GPU alone: the CPU plan never enters', () => {
+    const plan = report();
+    const withGpu = device({ [REF]: plan });
+    const gpuDevice: LocalDeviceSupport = {
+      ...withGpu,
+      supported: true,
+      f16: true,
+      maxBufferBytes: 8 * GIB,
+      backends: { ...withGpu.backends, webgpu: { supported: true, maxBufferBytes: 8 * GIB, f16: true, architectures: FAMILIES } },
+    };
+    expect(localModelFit(row, gpuDevice)).toEqual({ fits: true, backend: 'webgpu' });
+  });
+
   it('a family the engine does not load is refused by family, report or none; a row naming none takes the file’s', () => {
     const other = { ...row, requires: { ...row.requires, architecture: 'mixtral' } };
     expect(localModelFit(other, device({ [REF]: report({ architecture: 'mixtral' }) }))).toEqual({

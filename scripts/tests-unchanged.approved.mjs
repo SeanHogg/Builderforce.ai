@@ -412,9 +412,10 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'clients/vscode/src/contracts/authPanelSync.test.ts',
-    blob: '796b45e692e9a004cc7339a87948b942bd498e58',
+    blob: 'f787b48ab6f7dc717b1f13ccd6520fc20e1cce46',
     // Retire two listener and initialization tests for the removed Evermind view. Assert the shared workspace authentication frame and single launcher.
     // Re-bound 2026-12-31: the token hand-over moved from useBoardAuth to the one useTokenBridge; the token gate and self-mint assertions are unchanged.
+    // Re-bound 2027-01-01: the token is workspace-aware (a token for another workspace is not handed over and does not open the board); the five source-text assertions follow the source and none is looser.
     changed: "Checks the one remaining embedded canvas authentication gate and removes assertions that read deleted panel files. The sign-in fixture now ends at signOut after removal of automatic project selection. All sign-in assertions remain unchanged.",
     reason: "Every World place receives the workspace authentication frame.",
     approvedBy: 'user (2026-12-31)',

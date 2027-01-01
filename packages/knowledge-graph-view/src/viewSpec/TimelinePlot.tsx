@@ -1,5 +1,6 @@
 /** The timeline's strip: the lanes, commits, waits and reviews drawn on one canvas, the pointer on it, and the same things as buttons for the keyboard. */
-import { useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import { useLayoutEffect, useMemo, useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import type { AgentIdentity } from '@builderforce/agent-world/stage';
 import type { AgentWorldCopy } from './agentWorldTypes';
 import type { Commit } from '../sourceTypes';
 import { fillTemplate } from '../template';
@@ -12,6 +13,7 @@ const HIT_PX = 8;
 
 export interface TimelinePlotProps {
     copy: AgentWorldCopy;
+    agents?: readonly AgentIdentity[] | undefined;
     playback: TimelinePlayback;
     commits?: readonly Commit[] | undefined;
     selected: (sha: string) => boolean;
@@ -23,12 +25,13 @@ export interface TimelinePlotProps {
     canScrub: boolean;
 }
 
-export function TimelinePlot({ copy, playback, commits, selected, selection, onReplay, openChanges, canScrub }: TimelinePlotProps) {
+export function TimelinePlot({ copy, agents, playback, commits, selected, selection, onReplay, openChanges, canScrub }: TimelinePlotProps) {
     const { model, cursor, period, end, files, holdAt, moveTo } = playback;
     const canvas = useRef<HTMLCanvasElement>(null);
+    const byId = useMemo(() => new Map(agents?.map(agent => [agent.id, agent])), [agents]);
     useLayoutEffect(() => {
-        if (canvas.current) drawTimeline(canvas.current, model, cursor, selected);
-    }, [model, cursor, selection]); // eslint-disable-line react-hooks/exhaustive-deps
+        if (canvas.current) drawTimeline(canvas.current, model, cursor, selected, byId);
+    }, [model, cursor, selection, byId]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const scrubTo = (event: ReactPointerEvent<HTMLCanvasElement>) => {
         if (model.empty) return;

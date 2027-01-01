@@ -1,57 +1,57 @@
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Icon } from '@/components/ui/Icon';
-import { ButtonLink } from '@/components/ui';
 import { useAuth } from '@/lib/AuthContext';
 import { signInHref } from '@/lib/auth';
-import { isStageRoute } from '@/lib/workbenchPolicy';
 import { AccountMenu } from '@/components/account/AccountMenu';
+import { AccountPlaces, PlanName } from '@/components/account/AccountPlaces';
 import { LegalStrip } from '@/components/legal/LegalStrip';
 import UsageMeter from '@/components/UsageMeter';
+import { HelpMenu } from './HelpMenu';
+
+/** Signed out there is no account to open, so the same row is the way to one. */
+function SignInRow() {
+  const t = useTranslations('accountMenu');
+  const ts = useTranslations('sessions');
+  const pathname = usePathname() || '';
+  return (
+    <Link href={signInHref(pathname)} className="nav-item" title={ts('signInToKeep')}>
+      <span className="nav-item-icon"><Icon name="person" size={21} /></span>
+      <span className="nav-item-label">{t('menuLabel')}</span>
+    </Link>
+  );
+}
 
 /**
  * THE BOTTOM OF THE RAIL — pinned there by its own `margin-top:auto` (see
- * `.nav-rail-bottom`), not trailing the stage list. The leftover height is the
+ * `.nav-rail-bottom`), not trailing the towns. The leftover height is the
  * margin BETWEEN the scroll area and this cluster, so neither box stretches.
  *
- * Top to bottom: the sign-in offer (signed out, off a stage route), the usage
- * meter (wide rail only), Help, the avatar row (the ONE account menu; avatar only
- * on the icon rail), the legal strip (wide rail only). Whichever survive still end
- * up at the bottom, so no rule names one of them.
- *
- * The sign-in offer is NOT on a stage route: the canvas already makes the same
- * offer from the top-right CTA, and a second copy down here would be one offer in
- * two visual languages on one screen.
+ * Account (the ONE account menu, with the account's own places and usage in it), then the
+ * foot: copyright and version in the open menu, Help, and whatever opens and closes the menu.
  */
-export function RailBottom({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
-  const t = useTranslations('nav');
-  const ts = useTranslations('sessions');
+export function RailBottom({ collapsed, toggle, onNavigate }: { collapsed: boolean; toggle?: ReactNode; onNavigate?: (() => void) | undefined }) {
   const pathname = usePathname() || '';
   const { isAuthenticated } = useAuth();
-  const onStage = isStageRoute(pathname);
 
   return (
     <div className="nav-rail-bottom">
-      {!collapsed && !isAuthenticated && !onStage && (
-        <div className="nav-footer">
-          <ButtonLink href={signInHref(pathname)} variant="primary" size="sm" block>
-            {ts('signInToKeep')}
-          </ButtonLink>
-        </div>
-      )}
+      {/* Self-gating: renders nothing for a signed-out visitor. Following one of its rows opens a page, and a new page closes it. */}
+      <AccountMenu
+        key={pathname}
+        variant="rail"
+        plan={!collapsed && <PlanName />}
+        extras={<><AccountPlaces /><UsageMeter /></>}
+      />
+      {!isAuthenticated && <SignInRow />}
 
-      {!collapsed && <UsageMeter />}
-
-      <Link href="/docs" onClick={onNavigate} className="nav-item" data-label={t('rail.help')}>
-        <span className="nav-item-icon"><Icon name="info" size={18} /></span>
-        <span className="nav-item-label">{t('rail.help')}</span>
-      </Link>
-
-      {/* Self-gating: renders nothing for a signed-out visitor. */}
-      <AccountMenu variant="rail" />
-
-      {!collapsed && <LegalStrip className="nav-legal" />}
+      <div className="nav-foot">
+        {!collapsed && <LegalStrip className="nav-foot__text" />}
+        <HelpMenu onNavigate={onNavigate} />
+        {toggle}
+      </div>
     </div>
   );
 }

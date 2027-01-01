@@ -84,6 +84,8 @@ export function AgentWorldHost({init, ports, copy: sharedCopy, stageLabels, stag
   // The session's live board under this World (`HostedWorldBoard`): the web canvas, which gives the World all it gives its own,
   // its office (the session's room object) with it.
   const { board, box, state: boardState, onState, ports: boardPorts } = useHostedBoard(destinations.session);
+  // This host's chat stands beside the World, in a view of its own: the header's button shows it.
+  const chat = useMemo(() => ({ toggle: () => boardPorts.askBrain() }), [boardPorts]);
   const { restPlaces } = destinations;
   const boardUp = board !== null;
   useEffect(() => restPlaces(boardUp), [restPlaces, boardUp]);
@@ -166,6 +168,7 @@ export function AgentWorldHost({init, ports, copy: sharedCopy, stageLabels, stag
     <div className="bf-agent-world__stage" {...(box ?? {})}>
     <ports.Board init={init} session={destinations.session} ports={boardPorts} world={boardHostWorld} log={log} onState={onState} />
     <AgentWorldSurface {...(stageLabels && { stageLabels })} copy={copy} worldState={both.worldState} onAnswer={both.onAnswer} stage={stage(destinations.audit)}
+      brain={chat} {...(board?.session && { session: board.session })}
       replayHistory={replayWorldHistory} replay={requested.replay} agents={requested.agents}
       chats={chats} focusTab={focusTab} onTab={pinTab} hostNeedsCount={needs?.count ?? 0}
       selected={destinations.work?.kind === 'local' ? { id: destinations.work.node.key, title: destinations.work.node.label } :

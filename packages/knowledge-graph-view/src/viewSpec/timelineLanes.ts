@@ -1,8 +1,8 @@
 /** The timeline's pure maths (mockup drawLanes, scrubAt, syncSource): lanes, the shared axis, the cursor, live-session playback and the budget share. */
 import type { Commit } from '../sourceTypes';
 import type { WorldBudget } from './agentWorldTypes';
-import { agentColourIndex, laneColour } from './agentColours';
-import { AGENT_TONES, agentTone } from '../scene/themeTokens';
+import { agentColourToken, type AgentIdentity } from '@builderforce/agent-world/stage';
+import { laneColour } from './agentColours';
 
 /** A file an agent changed at `ts`: a tick in its lane. */
 export interface TimelineFile { agentId: string; ts: number }
@@ -121,17 +121,15 @@ export function laneRows(count: number, height: number): { y: (i: number) => num
 
 type StyleReader = Pick<CSSStyleDeclaration, 'getPropertyValue'>;
 
-/** The agent's world-colour token: the stage's `agentTone` slot (`--stage-agent-1..7`) for the agent's stable hash index. */
-export function agentToken(agentId: string): string {
-    return '--stage-agent-' + (AGENT_TONES.indexOf(agentTone(agentColourIndex(agentId))) + 1);
-}
+/** The agent's world-colour token: the one its figure wears (`agentColourToken`). */
+export const agentToken = agentColourToken;
 
 /**
- * The agent's world colour: the stage token where the theme sets it, else its `--aw-agent-N` lane colour. Read from the canvas's
- * computed style (the stage's `agentColour(index, colors)` needs a full world reading the timeline does not hold).
+ * The agent's world colour: the stage token where the theme sets it, else the shell's lane colour. Read from the canvas's
+ * computed style (the stage's own lookup needs a full world reading the timeline does not hold).
  */
-export function agentLaneColour(agentId: string, style?: StyleReader): string {
-    return style?.getPropertyValue(agentToken(agentId)).trim() || laneColour(agentId, style);
+export function agentLaneColour(agent: string | AgentIdentity, style?: StyleReader): string {
+    return style?.getPropertyValue(agentToken(agent)).trim() || laneColour(agent, style);
 }
 
 /** A theme token's value, else the element's own text colour (itself a token), so the canvas never hard-codes a colour. */

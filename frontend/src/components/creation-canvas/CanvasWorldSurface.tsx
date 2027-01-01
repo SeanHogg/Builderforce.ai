@@ -16,7 +16,8 @@ import { knowledgeIntentFromQuery } from '@builderforce/agent-tools/prefetch';
 import { useKnowledgeGraphLabels } from '@/lib/knowledge/labels';
 import { knowledgeViewFromQuery } from '@/lib/knowledge/knowledgeChipRoute';
 import { useOptionalAuth } from '@/lib/AuthContext';
-import { useBoardCovered } from '@/lib/canvas/BoardOnScreenContext';
+import { useBoardCovered, useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
+import { townVisited, useTownVisit } from '@/lib/canvas/worldTown';
 import styles from './styles/surfaces.module.css';
 
 import { useAgentWorldCopy } from '@/lib/knowledge/useAgentWorldCopy';
@@ -90,6 +91,9 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
   });
   const copy = useAgentWorldCopy();
   const covered = useBoardCovered();
+  // The menu's choice of a town flies the board's World that is being looked at, and no other that is mounted.
+  const onScreen = useBoardOnScreen();
+  const visit = useTownVisit(sessionId !== undefined && onScreen && !covered);
   // The header's areas: the SAME ones the rail and the top bar read.
   const areas = useWorldAreas();
   // With no project there is no stage: the World draws its empty lot, and its ONE site sign says what to do first.
@@ -139,6 +143,8 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
       focusTab={stationTab}
       interactive={interactive}
       covered={covered}
+      {...(visit && { visit })}
+      onVisited={townVisited}
       onGo={onGo}
       {...(budget && { budget })}
     />

@@ -1,9 +1,4 @@
-import dynamic from 'next/dynamic';
-import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useAuth } from '@/lib/AuthContext';
-import SessionList from './SessionList';
-import { optionalSurface } from './recoverableSurface';
 import { NavAreas } from './navigation/NavAreas';
 import { NavCollapseToggle } from './navigation/NavCollapseToggle';
 import { PendingRenames } from './navigation/PendingRenames';
@@ -11,10 +6,8 @@ import { RailTop } from './navigation/RailTop';
 import { RailBottom } from './navigation/RailBottom';
 import { CommandPalette } from './workspace/CommandPalette';
 
-// Signed-in only, and it reads the workspace's installs: kept out of the first-paint closure.
-const InstalledAppsNav = optionalSurface(() => dynamic(() => import('./navigation/InstalledAppsNav').then((m) => m.InstalledAppsNav), { ssr: false }));
-
 interface SidebarProps {
+  /** The narrow icon rail, which is how the menu stands until a person opens it. */
   collapsed: boolean;
   onToggleCollapsed: () => void;
   mobileOpen?: boolean;
@@ -22,22 +15,21 @@ interface SidebarProps {
 }
 
 /**
- * The left panel: New, Search and World, the person's own sessions, the five areas
- * and Account (`NavAreas`), then the bottom cluster.
+ * The menu (docs/specs/agent-world-systems.md §4): New and Search, the World and its five towns
+ * (`NavAreas`), then Account and the foot. A narrow rail of icons over their names; its foot opens
+ * the full menu, which lies over the work.
  *
  * It only arranges them. Which places exist, which are open to this visitor and
- * which one is on screen is decided by `NavAreas` from `lib/navPlaces.ts`; the
- * sections and views inside a place are that page's own header (`ShellIndex`).
+ * which one is on screen is decided from `lib/navPlaces.ts`; the sections and views
+ * inside a place are that page's own header (`ShellIndex`).
  */
 export default function Sidebar({ collapsed, onToggleCollapsed, mobileOpen = false, onMobileClose }: SidebarProps) {
-  const pathname = usePathname() || '';
   const t = useTranslations('nav');
-  const { isAuthenticated } = useAuth();
 
   return (
     <>
       <div className={`nav-backdrop${mobileOpen ? ' open' : ''}`} onClick={onMobileClose} aria-hidden="true" />
-      <nav className={`nav ${collapsed ? 'collapsed' : ''}${mobileOpen ? ' mobile-open' : ''}`}>
+      <nav className={`nav ${collapsed ? 'collapsed' : ''}${mobileOpen ? ' mobile-open' : ''}`} aria-label={t('menu')}>
         {/* Mobile drawer header (hidden on desktop via CSS) */}
         <div className="nav-mobile-head">
           <span className="nav-mobile-title">{t('menu')}</span>
@@ -52,20 +44,12 @@ export default function Sidebar({ collapsed, onToggleCollapsed, mobileOpen = fal
         <RailTop onNavigate={onMobileClose} />
 
         <div className="nav-main">
-          {/* The person's own work leads. Collapsed to the icon rail there is no
-              room for titles, so the sessions fold away and the places
-              stay — the rail is a way back to a place, not to a board. */}
-          {collapsed ? <PendingRenames /> : <SessionList onNavigate={onMobileClose} />}
-          <NavAreas collapsed={collapsed} onNavigate={onMobileClose} />
-          {/* Capability apps this workspace installed from the marketplace. */}
-          {isAuthenticated && <InstalledAppsNav pathname={pathname} collapsed={collapsed} onNavigate={onMobileClose} />}
+          <NavAreas collapsed={collapsed} drawer={mobileOpen} onNavigate={onMobileClose} />
         </div>
 
-        {/* Pinned bottom cluster: usage, Help, the avatar row (the one account menu), legal. */}
-        <RailBottom collapsed={collapsed} onNavigate={onMobileClose} />
-
-        <NavCollapseToggle collapsed={collapsed} onToggle={onToggleCollapsed} />
+        <RailBottom collapsed={collapsed && !mobileOpen} toggle={<NavCollapseToggle collapsed={collapsed} onToggle={onToggleCollapsed} />} onNavigate={onMobileClose} />
       </nav>
+      <PendingRenames />
       {/* The palette is mounted ONCE, here, outside the nav (a transformed drawer would
           re-parent its fixed overlay). Its Search row is in `RailTop`; Ctrl/Cmd+K is its own. */}
       <CommandPalette />

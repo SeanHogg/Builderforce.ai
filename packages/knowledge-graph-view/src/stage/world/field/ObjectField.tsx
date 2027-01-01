@@ -21,6 +21,8 @@ import { FieldWaiting } from './FieldWaiting';
 import { fieldObjects } from './fieldObjects';
 import { fieldPreviewOf } from './fieldPreview';
 import { boundsOf } from './placedSlots';
+import { standsOnGround } from '../../../viewSpec/sessions/worldSessions';
+import { groundRectOfArea } from '../sessions/sessionGround';
 
 export function ObjectField(props: WorldLayerProps) {
     const bus = useContext(StageBusContext);
@@ -34,13 +36,15 @@ function Field({ bus, site, colors, world }: WorldLayerProps & { bus: StageBus; 
     const waiting = useMemo(() => [...objects.values()].filter(({ at }) => at.waiting), [objects]);
     const bounds = useMemo(() => boundsOf([...objects.values()].map(({ at }) => at)), [objects]);
     const sheet = useMemo(() => fieldSheet(bounds), [bounds]);
-    // A large board reaches past the World's own places: the view can be carried to all of it.
+    // A large board and the other sessions reach past the World's own places: the view can be carried to all of it.
+    const sessions = site.sessions?.list;
+    const reach = useMemo(() => boundsOf([...(bounds ? [bounds] : []), ...(sessions ?? []).filter(standsOnGround).map(({ stand }) => groundRectOfArea(stand.area))]), [bounds, sessions]);
     useEffect(() => {
-        if (!bounds) return undefined;
+        if (!reach) return undefined;
         const rig = rigOf(bus);
-        rig?.setGroundExtent({ minX: (bounds.x - bounds.width / 2) * U, maxX: (bounds.x + bounds.width / 2) * U, minZ: (bounds.z - bounds.depth / 2) * U, maxZ: (bounds.z + bounds.depth / 2) * U });
+        rig?.setGroundExtent({ minX: (reach.x - reach.width / 2) * U, maxX: (reach.x + reach.width / 2) * U, minZ: (reach.z - reach.depth / 2) * U, maxZ: (reach.z + reach.depth / 2) * U });
         return () => rig?.setGroundExtent(null);
-    }, [bounds, bus]);
+    }, [reach, bus]);
     const on = (group: 'frame' | 'ink') => rowsIn(places, group).flatMap((row) => objects.get(row.id) ?? []);
     const preview = fieldPreviewOf(bus);
     return <>

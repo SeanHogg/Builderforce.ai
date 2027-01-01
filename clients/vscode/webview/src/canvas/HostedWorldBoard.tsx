@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import type { BoardState } from '@builderforce/knowledge-graph-view';
 import { CreationCanvas } from '@/components/creation-canvas/CreationCanvas';
 import { HostWorldProvider } from '@/components/creation-canvas/hostWorld/hostWorldContext';
@@ -11,11 +11,11 @@ import { HostScopeProviders } from './HostScopeProviders';
 import { useBoardAuth } from './useBoardAuth';
 
 /** Stands in for a board that failed: the World then says so for everything the board would have given it. */
-function BoardCrashed({ onState }: Pick<HostedBoardProps, 'onState'>) {
+function BoardCrashed({ onCrashed }: { onCrashed: (crashed: boolean) => void }) {
   useEffect(() => {
-    onState({ phase: 'crashed' });
-    return () => onState({ phase: 'ready' });
-  }, [onState]);
+    onCrashed(true);
+    return () => onCrashed(false);
+  }, [onCrashed]);
   return null;
 }
 
@@ -25,6 +25,8 @@ function BoardCrashed({ onState }: Pick<HostedBoardProps, 'onState'>) {
  */
 export const HostedWorldBoard = memo(function HostedWorldBoard({ init, session, ports, world, log, onState }: HostedBoardProps) {
   const { state: phase, retry } = useBoardAuth(session, init.signedIn, init.tenantId);
+  // Part of the one state told below: told by the stand-in itself, the `ready` of this component's own effect, which runs after it, hid it.
+  const [crashed, setCrashed] = useState(false);
   const t = makeT(init.labels);
   const again = t('app.retry', 'Retry'), signIn = t('app.signIn', 'Sign in'), elsewhere = t('app.otherWorkspace', OTHER_WORKSPACE);
   const state = useMemo<BoardState>(() => {
@@ -32,11 +34,11 @@ export const HostedWorldBoard = memo(function HostedWorldBoard({ init, session, 
     if (phase === 'otherWorkspace') return { phase: 'failed', text: elsewhere, action };
     if (phase === 'failed') return { phase, action };
     if (phase === 'signedOut') return { phase, action: { label: signIn, run: () => post('signin') } };
-    return { phase };
-  }, [phase, again, elsewhere, retry, signIn]);
+    return { phase: phase === 'ready' && crashed ? 'crashed' : phase };
+  }, [phase, crashed, again, elsewhere, retry, signIn]);
   useEffect(() => { onState(state); }, [onState, state]);
   if (phase !== 'ready' || !session) return null;
-  return <CanvasBoundary fallback={<BoardCrashed onState={onState} />} resetKey={session.id}
+  return <CanvasBoundary fallback={<BoardCrashed onCrashed={setCrashed} />} resetKey={session.id}
     notice={init.labels['world.boardFailed'] ?? "This session's objects cannot be worked on here now."} retryLabel={init.labels['canvas.retry'] ?? 'Try again'}>
     <HostScopeProviders projectId={init.project?.id ?? null}>
       <HostWorldProvider ports={ports} world={world} log={log}>

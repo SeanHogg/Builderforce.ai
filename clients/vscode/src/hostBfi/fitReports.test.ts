@@ -8,6 +8,7 @@ import { createFitReportReader, withFitReports } from "./fitReports";
  *  memoized, and what an engine without `fit` leaves to the estimate. */
 const FILE = fileURLToPath(import.meta.url);
 const BASE_FILE = fileURLToPath(new URL("./runtime.ts", import.meta.url));
+const ADAPTER_DIR = path.dirname(FILE);
 
 const plan = (over: Partial<EngineFitReport> = {}): EngineFitReport => ({
   device: "cpu",
@@ -49,8 +50,13 @@ const ADAPTER = row("local/bfi/tenant-a1", {
   },
 });
 
-function readerOf(files: Readonly<Record<string, string | undefined>>, engine: { fit?: (file: string, options?: never) => Promise<EngineFitReport> }, report = vi.fn()) {
-  const store = { fileOf: async (ref: string) => files[ref] };
+function readerOf(
+  files: Readonly<Record<string, string | undefined>>,
+  engine: { fit?: (file: string, options?: never) => Promise<EngineFitReport> },
+  dirs: Readonly<Record<string, string | undefined>> = {},
+  report = vi.fn(),
+) {
+  const store = { fileOf: async (ref: string) => files[ref], adapterDirOf: async (ref: string) => dirs[ref] };
   const reader = createFitReportReader({ store, engine: () => engine, report });
   return { reader, report };
 }
@@ -67,11 +73,14 @@ describe("createFitReportReader", () => {
     expect(engine.fit).toHaveBeenCalledWith(FILE, { kvDtype: "q8_0", expertMemory: "24GiB" });
   });
 
-  it("an adapter row is the plan of its base's file with the adapter's folder; without the base there is none", async () => {
+  it("an adapter row is the plan of its base's file with the adapter's own folder; without either there is none", async () => {
     const engine = { fit: vi.fn(async () => plan()) };
-    const { reader } = readerOf({ "local/bfi/tenant-a1": FILE, "local/bfi/tenant-d": BASE_FILE }, engine);
+    // As the real store answers: `fileOf` of an adapter row IS its base's file
+    // (`withTenantAdapters`), and the adapter's folder comes from `adapterDirOf`.
+    const files = { "local/bfi/tenant-a1": BASE_FILE, "local/bfi/tenant-d": BASE_FILE };
+    const { reader } = readerOf(files, engine, { "local/bfi/tenant-a1": ADAPTER_DIR });
     await reader([ADAPTER]);
-    expect(engine.fit).toHaveBeenCalledExactlyOnceWith(BASE_FILE, { loraAdapter: { dir: path.dirname(FILE), architecture: "qwen3" } });
+    expect(engine.fit).toHaveBeenCalledExactlyOnceWith(BASE_FILE, { loraAdapter: { dir: ADAPTER_DIR, architecture: "qwen3" } });
     // The base row and the adapter over it are two asks of the SAME file, read in one listing:
     // two reads, not three — the adapter's ask is its own cache entry, not an overwrite of the
     // base's (regression: one entry per file asked the base's file twice more).
@@ -81,7 +90,9 @@ describe("createFitReportReader", () => {
     await reader([ADAPTER]);
     await reader([row("local/bfi/tenant-d")]);
     expect(engine.fit).toHaveBeenCalledTimes(2);
-    expect(await readerOf({ "local/bfi/tenant-a1": FILE }, engine).reader([ADAPTER])).toEqual({});
+    // No file for the row (its base is not downloaded) or no adapter folder: no exact plan.
+    expect(await readerOf({}, engine, { "local/bfi/tenant-a1": ADAPTER_DIR }).reader([ADAPTER])).toEqual({});
+    expect(await readerOf({ "local/bfi/tenant-a1": BASE_FILE }, engine).reader([ADAPTER])).toEqual({});
   });
 
   it("a report is read once per state of the file", async () => {

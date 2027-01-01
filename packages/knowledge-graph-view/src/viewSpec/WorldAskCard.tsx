@@ -16,7 +16,7 @@ export type AskVariant = 'full' | 'compact' | 'pill';
 /** The asking agent's name, whether it works in a chat, and its colour swatch (`--c`), for the card's header. */
 function asker(card: AskCard, activity: WorldActivity) {
     const agent = activity.agents.find(a => a.id === card.agentId);
-    return { name: agent?.name ?? agent?.role ?? card.agentId, inChat: !!agent?.chatId, swatch: agentSwatch(card.agentId) };
+    return { name: agent?.name ?? agent?.role ?? card.agentId, inChat: !!agent?.chatId, swatch: agentSwatch(agent ?? card.agentId) };
 }
 
 export function WorldAskCard({ card, activity, variant }: { card: AskCard; activity: WorldActivity; variant?: AskVariant }) {

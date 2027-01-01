@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** What went wrong with a board stays in the World until it is put right, each with its way on. */
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { emptyReplayLog, initialWorld } from '@builderforce/agent-world';
@@ -24,8 +24,8 @@ import { BoardProblemsProvider, useBoardProblemWriters, type BoardProblemWriters
 let writers: BoardProblemWriters;
 let told: readonly WorldNotice[];
 const setNotice = vi.fn();
-const Writers = () => { writers = useBoardProblemWriters(); return null; };
-const Told = () => { told = useBoardNotices(); return null; };
+const Writers = () => { const given = useBoardProblemWriters(); useEffect(() => { writers = given; }); return null; };
+const Told = () => { const given = useBoardNotices(); useEffect(() => { told = given; }); return null; };
 const ids = () => told.map(({ id }) => id);
 
 /** A board with everything that tells of it, on the web or under a host that draws the World. */

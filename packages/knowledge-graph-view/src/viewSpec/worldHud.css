@@ -1,4 +1,4 @@
-/* The world HUD, to the mockup (243-290, 596-625): the top bar, Look / Walk / Design, the needs-you pill, the control column,
+/* The world HUD, to the mockup (243-290, 596-625): the top bar, Look / Walk / Design, the needs-you pill, the view tools and control column,
    the elevator, the coach and the toast. Colours are design-system tokens only (dark and light). */
 .aw-topbar { position:absolute; z-index:3; left:40px; top:12px; right:calc(var(--bf-ctl-size,32px) + 38px); display:flex; flex-wrap:wrap; align-items:flex-start; gap:6px; pointer-events:none; }
 .aw-topbar > * { pointer-events:auto; position:static; margin:0; }
@@ -31,7 +31,19 @@
 .aw-notes:empty { display:none; }
 .aw-notes > .hud { display:flex; align-items:center; gap:8px; align-self:flex-start; padding:4px 8px; font-size:12px; background:var(--bf-surface); border:1px solid var(--bf-border); border-radius:8px; }
 
-/* The control column, pinned top-right (mockup 252-257): compass, −, the zoom track, +, fit, Flat / 3D, ?. */
+/* The World's right edge: the view tools (Views, More) over the control column. It is as tall as the stage and lets a press through
+   where neither stands; on a short stage the column gives way and scrolls, never the tools, whose menus open to the left. */
+.aw-viewcol { position:absolute; z-index:3; top:12px; right:12px; bottom:12px; display:flex; flex-direction:column; align-items:flex-end; gap:6px; pointer-events:none; }
+.aw-viewcol > * { pointer-events:auto; }
+.aw-viewcol > .aw-zoomrail { position:static; }
+.aw-viewtools { position:relative; flex:none; box-sizing:border-box; width:calc(var(--bf-ctl-size,32px) + 14px); display:flex; flex-direction:column; align-items:center; gap:2px; padding:6px; background:var(--stage-glass,var(--bf-surface)); border:1px solid var(--bf-border); border-radius:8px; box-shadow:var(--stage-shadow,none); }
+.aw-viewtools > .aw-pop > summary { box-sizing:border-box; width:var(--bf-ctl-size,32px); height:var(--bf-ctl-size,32px); justify-content:center; padding:0; border-radius:7px; }
+.aw-viewtools > .aw-pop > summary:hover, .aw-viewtools > .aw-pop[open] > summary { background:var(--bf-surface-2); }
+.aw-viewtools .aw-pop__menu { top:0; left:auto; right:calc(100% + 11px); max-width:min(36rem, calc(100vw - 96px)); }
+/* The session's tools at the stage's foot, where the host gives them to the World (`WorldSession.tools`). */
+.aw-tools { position:absolute; z-index:4; left:50%; bottom:12px; box-sizing:border-box; display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:4px; max-width:calc(100% - 120px); padding:4px; transform:translateX(-50%); background:var(--stage-glass,var(--bf-surface)); border:1px solid var(--bf-border); border-radius:10px; box-shadow:var(--stage-shadow,none); }
+
+/* The control column, top right (mockup 252-257): compass, −, the zoom track, +, fit, Flat / 3D, full screen, ?. */
 .aw-zoomrail { position:absolute; z-index:3; right:12px; top:12px; box-sizing:border-box; width:calc(var(--bf-ctl-size,32px) + 14px); display:flex; flex-direction:column; align-items:center; gap:5px; padding:6px; font-size:11px; color:var(--bf-text-muted); background:var(--stage-glass,var(--bf-surface)); border:1px solid var(--bf-border); border-radius:8px; box-shadow:var(--stage-shadow,none); }
 /* The rail's icon rows stand in the column, each item squared to it, its text opening beside it. */
 .aw-zoomrail .bf-iconbar__item { width:var(--bf-ctl-size,32px); padding:0; }
@@ -89,9 +101,12 @@
 @media (max-width:420px) {
   /* The compact rail (mockup 567, `#zoomrail { width:58px }`): a coarse pointer's 44px controls would run the 6-control column
      off a short phone stage, so they cap at 36px while the tap target stays >= 32px; the column scrolls before it overruns. */
-  .aw-topbar, .aw-zoomrail, .aw-sign { --aw-rail-ctl:max(32px, min(var(--bf-ctl-size,32px), 36px)); }
+  .aw-topbar, .aw-viewtools, .aw-zoomrail, .aw-sign { --aw-rail-ctl:max(32px, min(var(--bf-ctl-size,32px), 36px)); }
   .aw-topbar { left:max(36px, var(--bf-touch-min, 0px)); right:calc(var(--aw-rail-ctl) + 18px); gap:4px; }
-  .aw-zoomrail { right:6px; top:8px; padding:3px; gap:3px; width:calc(var(--aw-rail-ctl) + 8px); max-height:calc(100% - 16px); overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; scrollbar-width:none; }
+  .aw-viewcol { right:6px; top:8px; bottom:8px; }
+  .aw-viewtools { padding:3px; width:calc(var(--aw-rail-ctl) + 8px); }
+  .aw-viewtools > .aw-pop > summary { width:var(--aw-rail-ctl); height:var(--aw-rail-ctl); }
+  .aw-zoomrail { right:6px; top:8px; min-height:0; padding:3px; gap:3px; width:calc(var(--aw-rail-ctl) + 8px); max-height:calc(100% - 16px); overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; scrollbar-width:none; }
   .aw-zoomrail .bf-iconbar__item { width:var(--aw-rail-ctl); height:var(--aw-rail-ctl); min-width:32px; min-height:32px; border-radius:7px; }
   .aw-needs { padding:0 8px; }
 }

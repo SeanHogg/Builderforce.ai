@@ -43,7 +43,7 @@ it('regression: a page of verdicts leaves the row samples in the database; the t
   expect(await repo.latestFor(8, ARTIFACT, 'ds')).toBeNull();
 });
 
-it('round-trips a full EvaluationRecord in both read shapes, and reads null for a row without one', async () => {
+it('round-trips a full EvaluationRecord on the single-eval read; the verdict page reads summaries only', async () => {
   const record = {
     version: 1,
     artifactId: ARTIFACT,
@@ -67,8 +67,12 @@ it('round-trips a full EvaluationRecord in both read shapes, and reads null for 
   });
   expect(inserted.record).toEqual(record);
   const pair = { artifactId: ARTIFACT, datasetId: 'ds-record' };
+  // The single-eval read keeps the detail; the page never selects it.
   expect((await repo.latestFor(7, ARTIFACT, 'ds-record'))?.record).toEqual(record);
-  expect((await repo.latestForMany(7, [pair])).get(evalPairKey(pair))?.record).toEqual(record);
+  const verdict = (await repo.latestForMany(7, [pair])).get(evalPairKey(pair));
+  expect(verdict).toMatchObject({ artifactDigest: 'a'.repeat(64), scored: true });
+  expect(verdict).not.toHaveProperty('record');
+  expect(verdict!.metrics).toEqual({ rougeL: 0.5 });
   // A legacy row (the beforeAll seed) has no record.
   expect((await repo.latestFor(7, ARTIFACT, 'ds'))?.record).toBeNull();
 });

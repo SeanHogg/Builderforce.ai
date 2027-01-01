@@ -118,6 +118,10 @@
 button.aw-place-plate__row::before { content:""; position:absolute; inset:-1px 0 min(-1px, calc(17px - var(--bf-touch-min,0px))); }
 .aw-place-plate__row:focus-visible { outline:2px solid var(--stage-focus,var(--bf-accent)); outline-offset:1px; }
 .aw-place-plate__row[data-open] { border-color:var(--stage-focus,var(--bf-accent)); }
+/* a town's sign and its buildings' names wear the town's colour; the town's own is the larger */
+.aw-place-plate:is([data-kind='town'],[data-kind='townPlace']) .aw-place-plate__row { border-bottom:2px solid var(--aw-plate-hue,var(--bf-border)); }
+.aw-place-plate[data-kind='town'] .aw-place-plate__row { padding:3px 9px; font-size:13px; }
+.aw-place-plate__needs { display:inline-block; box-sizing:border-box; min-width:16px; margin-inline-start:3px; padding:1px 4px; border-radius:8px; text-align:center; font:700 10px/1.3 system-ui,sans-serif; color:var(--bf-on-accent); background:var(--bf-accent); }
 .aw-place-plate__open, .aw-lot-sign__open { display:block; font-weight:500; color:var(--bf-text-muted); }
 /* the next press is the ground's (`groundUse`, on the stage's box): what names a place or an agent lets the pointer through. An
    agent's question (`aw-askov`) stays pressable: somebody waits for its answer. */

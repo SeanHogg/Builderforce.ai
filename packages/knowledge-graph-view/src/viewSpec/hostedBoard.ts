@@ -7,6 +7,7 @@ import type { DragEventHandler, PointerEventHandler, RefObject } from 'react';
 import type { RoomDesignerPorts } from '../roomDesigner/roomDesignerTypes';
 import type { AgentWorldCopy, AgentWorldRow, AgentWorldSurfaceProps } from './agentWorldTypes';
 import type { ObjectViewModel } from './objectViewModel';
+import type { WorldSession } from './useSessionDetails';
 import { absenceText, notOffered, type WorldAbsence, type WorldHostContract } from './worldHostContract';
 import type { WorldNoticeAction } from './worldNotices';
 
@@ -19,6 +20,8 @@ export interface BoardWorld {
   onAnswer: NonNullable<AgentWorldSurfaceProps['onAnswer']>;
   /** The World as it was. */
   rewind: NonNullable<AgentWorldSurfaceProps['rewind']>;
+  /** The open session: its name, its details for the left panel and its tools for the World's foot. */
+  session?: WorldSession;
   places: readonly AgentWorldRow[];
   /** The places whose name is confidential or restricted: an exported World goes without it. */
   privateIds: ReadonlySet<string>;
@@ -105,7 +108,7 @@ export function hostedWorldContract(board: BoardWorld | null, state: BoardState,
   const notices = 'action' in state
     ? [{ id: 'board', tone: 'problem' as const, text: state.text ?? absenceText(reason, copy), actions: [{ id: state.phase, ...state.action }] }] : NOTHING;
   return {
-    editing: absent, people: absent, interior: absent, room: absent, roomTab: absent, recorded: absent, sessionAgents: absent, controls: absent, notices,
+    editing: absent, people: absent, interior: absent, room: absent, roomTab: absent, recorded: absent, sessionAgents: absent, controls: absent, sessions: absent, towns: absent, notices,
   };
 }
 

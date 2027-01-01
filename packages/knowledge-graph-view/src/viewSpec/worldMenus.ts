@@ -1,4 +1,4 @@
-/** The header's menu tables (the mockup's MORE_ITEMS and STAGES). Adding an item is one entry here and its copy. */
+/** The shell's menu tables (the mockup's MORE_ITEMS and STAGES). Adding an item is one entry here and its copy. */
 import type { IconName } from '@builderforce/design-system/react';
 import type { AgentWorldCopy, FullView } from './agentWorldTypes';
 import type { NavAction } from './worldGraph';
@@ -45,16 +45,11 @@ export const MORE_ITEMS: readonly MoreItem[] = [
 
 export interface DefaultStage {
     id: 'idea' | 'make' | 'run' | 'measure' | 'reach';
-    icon: IconName;
     labelKey: keyof AgentWorldCopy;
-    descKey: keyof AgentWorldCopy;
 }
 
-/** The methodology strip when the host passes none (mockup §13): each flies to its place. */
+/** The method's stages when the host passes none (mockup §13): What's where flies to each one's place. The menu's towns show them, never the header. */
 export const DEFAULT_STAGES: readonly DefaultStage[] = [
-    { id: 'idea', icon: 'sparkles', labelKey: 'stageIdea', descKey: 'stageIdeaDesc' },
-    { id: 'make', icon: 'tools', labelKey: 'stageMake', descKey: 'stageMakeDesc' },
-    { id: 'run', icon: 'play', labelKey: 'stageRun', descKey: 'stageRunDesc' },
-    { id: 'measure', icon: 'insights', labelKey: 'stageMeasure', descKey: 'stageMeasureDesc' },
-    { id: 'reach', icon: 'megaphone', labelKey: 'stageReach', descKey: 'stageReachDesc' },
+    { id: 'idea', labelKey: 'stageIdea' }, { id: 'make', labelKey: 'stageMake' }, { id: 'run', labelKey: 'stageRun' },
+    { id: 'measure', labelKey: 'stageMeasure' }, { id: 'reach', labelKey: 'stageReach' },
 ];

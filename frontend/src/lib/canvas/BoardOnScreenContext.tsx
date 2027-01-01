@@ -19,7 +19,7 @@ const BoardOnScreenContext = createContext(true);
 /** Is a destination panel open over the board? On screen it is still seen, but what opens on its own must wait. */
 const BoardCoveredContext = createContext(false);
 
-export function BoardOnScreenProvider({ onScreen, covered = false, children }: { onScreen: boolean; covered?: boolean; children: ReactNode }) {
+export function BoardOnScreenProvider({ onScreen, covered = false, children }: { onScreen: boolean; covered?: boolean; children?: ReactNode }) {
   return (
     <BoardOnScreenContext.Provider value={onScreen}>
       <BoardCoveredContext.Provider value={covered}>{children}</BoardCoveredContext.Provider>

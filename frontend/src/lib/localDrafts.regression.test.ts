@@ -33,16 +33,16 @@ import { awaitBoardCreated, claimPendingDrafts, listPendingDrafts, listWorkspace
 
 const open: Array<{ close(): void }> = [];
 
-/** One panel's own storage; `use` makes it the one the verbs work on. */
+/** One panel's own storage; `select` makes it the one the verbs work on. */
 function device(deviceId = 'device-a') {
   const db = `draft-${uuid()}`;
   const store = openTestStore(indexedDB, db, deviceId), blobs = openTestBlobs(indexedDB, `${db}-blobs`);
   open.push(store, blobs);
   const ctx = testContext(store, deviceId);
-  const use = () => { world.runtime = { store, ctx, blobs, deviceId, driver: { trigger: vi.fn() } }; };
-  use();
+  const select = () => { world.runtime = { store, ctx, blobs, deviceId, driver: { trigger: vi.fn() } }; };
+  select();
   const draft = (boardId: string, nodes: ReturnType<typeof sticky>[], title = 'Draft') => createBoard(ctx, { boardId, destination: UNBOUND_DESTINATION, header: { title }, board: boardOf(nodes) });
-  return { store, ctx, use, draft, deviceId };
+  return { store, ctx, select, draft, deviceId };
 }
 
 async function push({ store, deviceId }: ReturnType<typeof device>, server: FakeBoardServer) {
@@ -187,7 +187,7 @@ it.each([['the same name', 'Draft', 'Draft'], ['another name', 'Renamed', 'Renam
   await second.draft(id, [sticky(other, 200)], title);
   signIn();
   for (const panel of [first, second]) {
-    panel.use();
+    panel.select();
     expect((await claimPendingDrafts()).claimed).toHaveLength(1);
     expect(await push(panel, server)).toBe(0);
   }
@@ -199,7 +199,7 @@ type Panel = ReturnType<typeof device>;
 
 /** What a person does to one draft on a panel: a note put on it, then the changes of its name, folder or mode, one after another. */
 async function work(panel: Panel, id: string, note: string | null, ...patches: Parameters<typeof updateLocalCreationSession>[1][]) {
-  panel.use();
+  panel.select();
   openLocalDraft(id);
   if (note) await writeLocalCreationSession(id, { nodes: [sticky(note, 0)], edges: [], timeline: [] });
   for (const patch of patches) await updateLocalCreationSession(id, patch);
@@ -311,7 +311,7 @@ it('regression: a board the workspace has under the default name has no name her
   const { server, id, first, second } = twoPanels();
   await work(first, id, uuid());
   await push(first, server);
-  second.use();
+  second.select();
   await readIn(second, id, server);
   expect((await headerOn(second, id)).title).toBeUndefined();
   expect(await listWorkspaceBoards()).toMatchObject([{ sessionId: id, title: '' }]);
@@ -330,12 +330,12 @@ it('regression: a name somebody has changed in the workspace since is not replac
   await first.draft(id, [sticky(uuid(), 0)]);
   await second.draft(id, [sticky(other, 200)], 'Theirs');
   signIn();
-  first.use();
+  first.select();
   await claimPendingDrafts();
   await push(first, server);
   await updateLocalCreationSession(id, { title: 'Newer' });
   expect(await push(first, server)).toBe(0);
-  second.use();
+  second.select();
   await claimPendingDrafts();
   await push(second, server);
   expect(server.entity('canvas-board', id)).toMatchObject({ payload: { title: 'Newer' } });

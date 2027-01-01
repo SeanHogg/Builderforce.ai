@@ -9,8 +9,14 @@ import type { RecordedReplay } from './recordedReplay';
 import type { WorldEditing, WorldObjectPlacement } from './worldEditing';
 import type { InteriorSource } from './interior/interiorSource';
 import type { WorldNotice } from './worldNotices';
+import type { WorldSessions } from './sessions/worldSessions';
+import type { WorldSession } from './useSessionDetails';
+import type { WorldBrain } from './WorldHeader';
+import type { WorldFullScreen } from './WorldNavRail';
+import type { WorldVisit } from './useWorldVisit';
+import type { TownFacts, WorldTown } from './worldTownRows';
 
-export const AGENT_WORLD_TABS = ['needsYou', 'chats', 'agents', 'selected', 'editor', 'reviews', 'changes'] as const;
+export const AGENT_WORLD_TABS = ['needsYou', 'sessions', 'chats', 'agents', 'selected', 'editor', 'reviews', 'changes'] as const;
 export type AgentWorldTab = (typeof AGENT_WORLD_TABS)[number];
 
 /** The App kiosk's tabs (mockup: Preview, Files, Voice and media, Versions, Agent, Train, State). */
@@ -77,9 +83,13 @@ export type AgentWorldLandmark = 'site' | 'model' | 'card' | 'hq' | 'board' | 'a
     /** The connector docks, each its own landmark (the web Canvas's Files, Outline, Environments, Miro, Social, Paid media). */
     | 'files' | 'outline' | 'environments' | 'miro' | 'social' | 'ads'
     /** On the field: a fenced area that holds objects, and ink drawn on the ground. */
-    | 'frame' | 'ink';
+    | 'frame' | 'ink'
+    /** A town, and a building in one (`worldTownRows.ts`). */
+    | 'town' | 'townPlace';
 
 export interface AgentWorldRow {
+    /** A town's or its building's own facts (`townRows`). Absent ⇒ it is neither. */
+    town?: TownFacts;
     /** Where a person put it on the ground. Absent ⇒ its layer's own slot. */
     object?: WorldObjectPlacement;
     /** A website's address: its lot sign says "Running · {url}" while it runs. */
@@ -187,6 +197,8 @@ export interface AgentWorldSurfaceProps {
     changes?: readonly AgentWorldRow[];
     /** The places that stand in the world, each an object to click (the header search finds them too); never listed in a menu. */
     places?: readonly AgentWorldRow[];
+    /** The towns and the places that stand in them, each place opened by its own `open`. Absent ⇒ no town stands. Keep it between renders. */
+    towns?: readonly WorldTown[];
     /** Host-rendered menu tab bodies (the change tree, the roster). A host's place is never one: it opens in `objectView`. */
     tabPanels?: Partial<Record<AgentWorldTab, ReactNode>>;
     /** How many requests the host lists in its own `tabPanels.needsYou`: added to the agents' asks in the count. */
@@ -204,9 +216,12 @@ export interface AgentWorldSurfaceProps {
     /** Web only: the prompt at the bottom centre. */
     prompt?: ReactNode;
     notInView?: number;
-    /** The host can replace the default five methodology stages (§13). */
+    /** The host can replace the default five methodology stages (§13) What's where goes to. No header lists them: the menu's towns do. */
     stages?: readonly WorldStage[];
     onStage?: (id: string) => void;
+    /** The host's menu asks to visit a town, or the whole World: the camera flies there once per ask, and `onVisited` says so. */
+    visit?: WorldVisit;
+    onVisited?: (nonce: number) => void;
     /** Projects the person owns; the header's project menu lists them. */
     projects?: readonly { id: string; title: string; current?: boolean }[];
     workspacePicker?: { label: string; projectLabel: string; open(): void };
@@ -233,16 +248,24 @@ export interface AgentWorldSurfaceProps {
     editing?: WorldEditing;
     /** What places are made of, so a person can go inside one. Keep it between renders. Absent ⇒ places only open. */
     interior?: InteriorSource;
+    /** The person's sessions, each an area on the ground (`worldHostContract.tsx`). Absent ⇒ no areas and no All sessions tab. */
+    sessions?: WorldSessions;
     /**
-     * Who draws the header row. 'shell' (the default): the shell's own WorldHeader (brand, project, stages, tools). A host whose
-     * page already has a header passes `{ tools }`: the shell draws no header row and portals its tools (Views, Search with
-     * Pinpoint, More) into that element. `tools: null` while the host's mount is not attached ⇒ no tools yet.
+     * Who draws the header row (`WorldHeader` in both). 'shell' (the default): the shell does, with its own project menu. A host
+     * whose page has the header passes `{ tools }`: the shell draws no row and portals what only the World knows (where you are,
+     * what needs you) into that element. `tools: null` while the host's mount is not attached ⇒ nothing yet.
      */
     header?: WorldHeaderHost;
     /** What the World has to tell, over its stage (`worldHostContract.tsx`). */
     notices?: readonly WorldNotice[];
-    /** The session's own controls, before the header's tools: undo, redo, sharing, the session menu. */
+    /** The session's own parts of the shell's header: saved, people, sharing. */
     controls?: ReactNode;
+    /** The session this World is of: its name in the location, its details in the left panel, its tools at the bottom centre. */
+    session?: WorldSession;
+    /** The header's Brain button (the shell's own header only). */
+    brain?: WorldBrain;
+    /** The page's full screen, in the view controls. */
+    fullScreen?: WorldFullScreen;
     /** Why something is not offered, where a person looks for it: in the More menu, and in the timeline's list of times. */
     absent?: { more?: ReactNode; timeline?: ReactNode };
     /** Full views' content. */

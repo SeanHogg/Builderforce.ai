@@ -1,9 +1,6 @@
-/** The shared World shell owns the header (or, under a host's page header, just its tools), the HUD, the left drawer and the timeline. An embedded knowledge view publishes its root, review and history through WorldGraphContext. */
+/** The shared World shell owns the header (or, under a host's page header, just the location in it), the HUD, the view controls, the left drawer and the timeline. An embedded knowledge view publishes its root, review and history through WorldGraphContext. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Icon, IconBar } from '@builderforce/design-system/react';
-import { ACTIONS, AFFORD } from '../stage/interaction/affordances';
-import { kindOfPlace } from '../stage/world/placeRegistry';
 import '../stage/interaction/interaction.css';
 import { WorkspaceSiteContext } from '../stage/world/hq/siteContext';
 import { ConstructionSiteContext } from '../stage/world/construction/constructionSite';
@@ -21,8 +18,10 @@ import { CITY_VIEW, replayCommits, WorldGraphContext, WorldRigContext, type Grap
 import { railFlat, railRig, railSetFlat } from './worldRail';
 import { createHeadingStore, WorldHeadingContext } from './worldHeading';
 import { DEFAULT_KNOWLEDGE_GRAPH_LABELS } from '../labels';
-import { isPlaceTab, type AgentWorldCopy, type AgentWorldRow, type AgentWorldSurfaceProps, type ReplaySelection, type SiteSignState } from './agentWorldTypes';
+import { isPlaceTab, type AgentWorldSurfaceProps, type ReplaySelection, type SiteSignState } from './agentWorldTypes';
 import { PLACE_COPY } from './placeTitle';
+import { useWorldVisit } from './useWorldVisit';
+import { townGround } from './worldTowns';
 import { WorldNotices } from './worldNotices';
 import { AGENT_WORLD_COPY_EN } from './agentWorldCopy';
 import { CONNECT_HOSTS } from './connectHosts';
@@ -31,7 +30,9 @@ import { FullViews, type FullViewContext } from './FullViews';
 import { WorldSidePanel } from './WorldSidePanel';
 import { LeftDrawer } from './LeftDrawer';
 import { ObjectPanel } from './ObjectPanel';
-import { SelectedPane, type SelectedPaneProps } from './SelectedPane';
+import { DrawerSelection } from './DrawerSelection';
+import { SessionList } from './sessions/SessionList';
+import { useSessionDetails } from './useSessionDetails';
 import { readRaw, remember, SHELL_KEYS } from './shellStorage';
 import { SiteSign, visibleSignAction } from './SiteSign';
 import { StageVeil } from './StageVeil';
@@ -45,7 +46,9 @@ import { ToastContext, useToast } from './useToast';
 import { WorldCoach } from './WorldCoach';
 import { goTo, type GoContext } from './worldGo';
 import { WorldHeader } from './WorldHeader';
-import { WorldHeaderTools, type WorldHeaderToolsProps } from './WorldHeaderTools';
+import { WorldHeaderPlace } from './WorldHeaderPlace';
+import { WorldProjectMenu } from './WorldProjectMenu';
+import { WorldViewTools } from './WorldViewTools';
 import { WorldHud } from './WorldHud';
 import { DEFAULT_STAGES, type MenuContext } from './worldMenus';
 import { WorldModeContext } from './worldMode';
@@ -65,30 +68,11 @@ const DEFAULT_STAGE_TARGETS: Readonly<Record<(typeof DEFAULT_STAGES)[number]['id
     idea: ['panel:board'], make: ['place:APP', 'ptab:tests'], run: ['place:OPS'], measure: ['place:INSIGHTS'], reach: ['place:LAUNCH'],
 };
 
-/** The header and HUD menus What's where's `pop:` targets open (mockup ids). */
+/** The header, view and HUD menus What's where's `pop:` targets open (mockup ids). */
 const POP_MENUS: Readonly<Record<string, string>> = {
     proj: '[data-testid="agent-world-project"]', views: '[data-testid="agent-world-views"]', more: '[data-testid="agent-world-more"]', q: '.aw-hud-slot button[aria-haspopup="menu"]',
 };
 const PINPOINT_TYPES = 'image/png,image/jpeg,image/webp';
-
-/** A place opens its object actions. A person or host-supplied panel opens the agent tab. */
-function DrawerSelection({ copy, events, drawerSelection, siteSelection, custom, graph, setPanel, openPlace }: {
-    copy: AgentWorldCopy; events: SelectedPaneProps['events']; drawerSelection: AgentWorldSurfaceProps['selected'];
-    siteSelection: AgentWorldRow | undefined; custom: SelectedPaneProps['agent']; graph: boolean;
-    setPanel: (element: HTMLDivElement | null) => void; openPlace: (id: string) => void;
-}) {
-    const person = siteSelection ? undefined : drawerSelection;
-    const stageCard = graph && !drawerSelection && !custom;
-    return (
-        <SelectedPane key={drawerSelection?.id ?? 'none'} copy={copy} events={events} initial={custom || person ? 'agent' : 'object'}
-            agent={custom ?? (person ? <p className="aw-rows"><span>{person.title}</span>{person.detail ? <small> {person.detail}</small> : null}</p> : undefined)}
-            object={siteSelection ? <div className="aw-actbar__name">
-                <Icon name={AFFORD[kindOfPlace(siteSelection)].icon} size={13} /><span>{siteSelection.title}</span>
-                <IconBar mode="actions" label={copy.actionBar} value={null}
-                    items={[{ id: 'open', label: copy[ACTIONS.open.label], icon: ACTIONS.open.icon, data: { 'data-act': 'open' }, run: () => openPlace(siteSelection.id) }]} /></div>
-                : stageCard ? <div ref={setPanel} data-world-graph-panel="" /> : undefined} />
-    );
-}
 
 export function AgentWorldSurface({
     copy: copyProp, stage, worldState, replayHistory, listedAgentIds, people, onAnswer, onPause, canPause, site, onSiteAction, replay: replayProp, onReplay,
@@ -96,9 +80,9 @@ export function AgentWorldSurface({
     asks = [], chats = [], agents = [], selected = null, reviews = [], changes = [], places = [], tabPanels, placePanels, onPlace,
     siteName, onSearch, onMore, hud, prompt, notInView, stages, onStage, workspacePicker, projects, onProject, onLibrary, onPinpoint, onOpenOnGithub,
     budget, branch, events, editorTree, objectView: hostObject, room, board, connectHosts = CONNECT_HOSTS, onConnect, consolidation = CONSOLIDATION_ROWS, onGo, rewind, recorded, editing, interior,
-    header = 'shell', hostNeedsCount = 0, notices = [], controls, absent,
+    header = 'shell', hostNeedsCount = 0, notices = [], controls, absent, visit, onVisited, session, brain, fullScreen, sessions,
 }: AgentWorldSurfaceProps) {
-    // A host with its own page header: no header row here, and the tools go into the host's mount.
+    // A host with its own page header: no header row here, and the location goes into the host's mount.
     const hostTools = header === 'shell' ? undefined : header.tools;
     const copy = useMemo(() => ({ ...AGENT_WORLD_COPY_EN, ...copyProp }), [copyProp]);
     // On a narrow screen an open drawer covers the sign's guidance, so there it starts collapsed unless the host says otherwise.
@@ -121,7 +105,13 @@ export function AgentWorldSurface({
     // A stored or requested Editor tab has nothing to show until a host passes its panel or tree, or the stage has a code pane.
     const stageCode = !!scene?.code && !tabPanels?.editor;
     const hasEditor = Boolean(tabPanels?.editor || editorTree || stageCode);
-    useEffect(() => { if (tab === 'editor' && !hasEditor) setTab('needsYou'); }, [tab, hasEditor, setTab]);
+    // So it is with All sessions where the host has none.
+    const sessionList = tabPanels?.sessions ?? (sessions && <SessionList sessions={sessions} copy={copy} />);
+    const nothingAt = tab === 'editor' ? !hasEditor : tab === 'sessions' && !sessionList;
+    useEffect(() => { if (nothingAt) setTab('needsYou'); }, [nothingAt, setTab]);
+    // Another session has places of its own: what was picked or opened in the last one is let go.
+    const entered = sessions?.entered;
+    useEffect(() => { setPickedPlace(undefined); setPlaceTab(null); }, [entered, setPickedPlace, setPlaceTab]);
     const [placePanel, setPlacePanel] = useState<HTMLDivElement | null>(null);
     const localPlace = shell.mode === 'design' ? 'room' : placeTab;
     // The compass's own store: a turning camera writes it, and only the rail's compass re-renders (`worldHeading.ts`).
@@ -131,7 +121,8 @@ export function AgentWorldSurface({
         setPlaceTab(null);
         if (shell.mode === 'design') setMode('look');
     };
-    const objectView = inside.view ?? (localPlace ? {
+    const details = useSessionDetails(session, copy.sessionDetails, hostObject?.title);
+    const objectView = inside.view ?? details.view ?? (localPlace ? {
         title: copy[PLACE_COPY[localPlace]], chromeless: true, running: false, onClose: closePlace,
         body: placePanels?.[localPlace] ?? (localPlace === 'room' ? <p>{copy.modeDesignHint}</p> : <div ref={setPlacePanel} data-world-graph-panel="" />),
     } : hostObject);
@@ -163,7 +154,7 @@ export function AgentWorldSurface({
         const root = surface.current;
         return panelShareOf(root?.querySelector<HTMLElement>('.aw-drawer')?.offsetWidth ?? 0, root?.querySelector<HTMLElement>('.aw-stage')?.clientWidth ?? 0);
     }, []);
-    const graphReview = !inside.view && !localPlace && hostObject?.graphReview === true;
+    const graphReview = !inside.view && !details.view && !localPlace && hostObject?.graphReview === true;
     // A panel lays a diagram out through the scene the stage last published (read at call time: no re-render per scene).
     const sceneNow = useRef(scene);
     sceneNow.current = scene;
@@ -209,10 +200,16 @@ export function AgentWorldSurface({
     const atView = !!graph?.view && graph.view !== CITY_VIEW;
     const viewCrumb = graph && atView ? { label: graph.views?.find(v => v.id === graph.view)?.label ?? graph.view!, onHome: () => { graph.showView(CITY_VIEW); } } : null;
 
-    // The shell's DOM: its own section, plus the host header's mount its tools are portalled into.
+    // The shell's DOM: its own section, plus the host header's mount its location is portalled into.
     const find = <T extends HTMLElement = HTMLElement>(selector: string): T | null =>
         surface.current?.querySelector<T>(selector) ?? hostTools?.querySelector<T>(selector) ?? null;
     const hq = useRoomInside({ room, copy, labels: stageLabels, outer: inside.crumbs(graph ? scene : null), away: atView || !!inside.scene });
+    // The joined trail's first crumb is the city: climbing to it leaves a building, an object and the HQ room alike.
+    const comeOut = () => { if (atView) graph!.showView(CITY_VIEW); hq.scene?.climb(0); };
+    useWorldVisit(visit, {
+        rig, away: atView || !!inside.scene || (hq.scene?.crumbs.length ?? 0) > 1, comeOut,
+        groundOf: town => townGround(town, places, room?.design), onVisited,
+    });
     const drawerFocus = usePanelFocus(surface, open || hasObject);
     const objectFocus = usePanelFocus(surface, hasObject);
     const panelFocus = hasObject ? objectFocus : drawerFocus;
@@ -228,6 +225,7 @@ export function AgentWorldSurface({
     const hostNeeds = live ? tabPanels?.needsYou : undefined;
     const openShellPlace = (id: string) => {
         inside.yieldPanel();
+        details.close();
         if (id === 'room') setMode('design');
         else if (shell.mode === 'design') setMode('look');
         setPlaceTab(id !== 'room' && isPlaceTab(id) ? id : null);
@@ -240,7 +238,7 @@ export function AgentWorldSurface({
     const focusPanel = useCallback(() => { surface.current?.querySelector<HTMLButtonElement>('[data-testid="agent-world-object-close"]')?.focus(); }, []);
     // The world's places, their run state and the host's ONE place-action source (the object panel's Play / Publish).
     const { site: worldSite, openPlace } = useWorldSite({ places, openPlace: openShellPlace, pickPlace: pickSitePlace, picked: pickedPlace,
-        objectView: localPlace ? undefined : hostObject, canOpen: !!onPlace, focusPanel, room, editing, interior: inside.door });
+        objectView: localPlace ? undefined : hostObject, canOpen: !!onPlace, focusPanel, room, editing, interior: inside.door, sessions });
     inside.opener.current = openPlace;
     const openId = worldSite.openId;
     const enterOpen = !inside.scene && !localPlace && openId && inside.door?.can(openId) ? () => inside.door!.enter(openId) : undefined;
@@ -303,16 +301,18 @@ export function AgentWorldSurface({
     const lotShown = stageRegistry.needsLot && (!stage || effectiveSite.status === 'empty' || effectiveSite.status === 'idle');
     const railShown = (!!graph || stage != null || lotShown) && graph?.view !== 'list';
     const siteSign = <SiteSign siteName={siteName} site={effectiveSite} plan={graph?.plan} diagnostics={graph?.diagnostics} copy={copy} onAction={actOnSite} />;
-    const headerTools: WorldHeaderToolsProps = { copy, graph, scene: graph ? scene : null, labels: stageLabels ?? DEFAULT_KNOWLEDGE_GRAPH_LABELS, stages, onStage: pickStage, places, query, onQuery: search,
-        onPickPlace: openPlace, setViews, setDiagrams, menu, onPinpoint: pinpoint, onOpenViews: () => openMenu('views'), searchRef, controls, absent: absent?.more };
+    const labels = stageLabels ?? DEFAULT_KNOWLEDGE_GRAPH_LABELS;
+    const backToWorld = () => { objectView?.onClose(); comeOut(); navRig?.nav('reset'); };
+    const place = <WorldHeaderPlace copy={copy} onWorld={backToWorld} session={session && { name: session.name, onDetails: details.toggle }}
+        opened={details.view ? undefined : objectView?.title} needs={needsCount} onNeeds={() => { details.close(); choose('needsYou'); }} />;
 
     return (
         <ToastContext.Provider value={toast.api}>
         <section ref={surface} className="aw-shell" data-testid="agent-world-surface" aria-label={copy.aria} data-open={open || hasObject || undefined}>
-            {header === 'shell' ? <WorldHeader {...headerTools} siteName={siteName} workspacePicker={workspacePicker} projects={projects} onProject={onProject}
-                onLibrary={(action, label) => (onLibrary ? onLibrary(action) : notWired(label))} />
-                : hostTools ? createPortal(<div className="aw-header-tools" role="group" aria-label={copy.headerTools} data-testid="agent-world-header-tools">
-                    <WorldHeaderTools {...headerTools} compact /></div>, hostTools) : null}
+            {header === 'shell' ? <WorldHeader copy={copy} place={place} session={controls} brain={brain}
+                project={<WorldProjectMenu copy={copy} graph={graph} siteName={siteName} workspacePicker={workspacePicker} projects={projects} onProject={onProject}
+                    onLibrary={(action, label) => (onLibrary ? onLibrary(action) : notWired(label))} />} />
+                : hostTools ? createPortal(place, hostTools) : null}
             <input ref={pinpointInput} type="file" accept={PINPOINT_TYPES} hidden data-testid="agent-world-pinpoint-file"
                 onChange={event => { pinpointFile(event.target.files?.[0]); event.target.value = ''; }} />
             <WorldModeContext.Provider value={shell.modeValue}><WorldHeadingContext.Provider value={headingStore}>
@@ -326,12 +326,17 @@ export function AgentWorldSurface({
                 </WorldActivityContext.Provider></ConstructionSiteContext.Provider></WorkspaceSiteContext.Provider></WorldFiguresContext.Provider>
                 {workforce.overlay}
                 {signAnchor && effectiveSite.status !== 'loading' ? createPortal(siteSign, signAnchor) : siteSign}
-                <WorldHud copy={copy} scene={hq.scene} view={inside.scene ? null : viewCrumb} breadcrumb={hostLine || undefined} setHudSlot={setHudSlot} pending={graph ? null : headerTools.labels} needsCount={needsCount} onNeeds={() => choose('needsYou')}
+                <WorldHud copy={copy} scene={hq.scene} view={inside.scene ? null : viewCrumb} breadcrumb={hostLine || undefined} setHudSlot={setHudSlot} pending={graph ? null : labels}
                     notInView={notInView} onNotInView={graph ? () => { if (!graph.showView('list')) notWired(copy.views); } : undefined}
                     live={live} onBackToLive={backToLive} onOpenOnGithub={replaying && onOpenOnGithub ? () => onOpenOnGithub(replay) : undefined} focus={workforce.focus}
                     elevator={<>{graph ? <div ref={setElevator} className="hud aw-elevator" data-testid="agent-world-elevator" /> : null}{hq.elevator}</>} />
                 {graph?.noWebgl || rig?.noWebgl ? <p className="hud aw-nogl" role="status" data-testid="agent-world-nogl">{copy.noWebgl}</p> : null}
-                {railShown ? <WorldNavRail copy={copy} rig={navRig} flat={railFlat(rig, graph)} onFlat={railSetFlat(rig, graph)} onHelp={worldDraws ? () => setCoachOpen(true) : undefined} /> : null}
+                <div className="aw-viewcol">
+                    <WorldViewTools copy={copy} graph={graph} scene={graph ? scene : null} labels={labels} places={places} query={query} onQuery={search} onPickPlace={openPlace} setViews={setViews} setDiagrams={setDiagrams}
+                        menu={menu} onPinpoint={pinpoint} onOpenViews={() => openMenu('views')} searchRef={searchRef} absent={absent?.more} />
+                    {railShown ? <WorldNavRail copy={copy} rig={navRig} flat={railFlat(rig, graph)} onFlat={railSetFlat(rig, graph)} onHelp={worldDraws ? () => setCoachOpen(true) : undefined} fullScreen={fullScreen} /> : null}
+                </div>
+                {session?.tools ? <div className="hud aw-tools" role="group" aria-label={copy.headerTools} data-testid="agent-world-tools">{session.tools}</div> : null}
                 {coachOpen ? <WorldCoach copy={copy} onClose={closeCoach} /> : null}
                 {toast.node}<WorldNotices notices={notices} />
                 <WorldSidePanel copy={copy} open={open || hasObject} wide={hasObject || !!override || tab === 'selected' && !!(widePanel || selected)}
@@ -341,17 +346,17 @@ export function AgentWorldSurface({
                         selected={drawerSelection}
                         needsCount={needsCount}
                         override={override}
-                        panels={{ ...tabPanels, selected: selectedPane, editor, ...workforce.panels,
+                        panels={{ ...tabPanels, sessions: sessionList, selected: selectedPane, editor, ...workforce.panels,
                             needsYou: hostNeeds && workforce.panels.needsYou ? <>{workforce.panels.needsYou}{hostNeeds}</> : hostNeeds ?? workforce.panels.needsYou,
                             chats: hostChats && workforce.panels.chats ? <>{hostChats}{workforce.panels.chats}</> : hostChats ?? workforce.panels.chats,
                             agents: hostRoster && workforce.panels.agents ? <>{hostRoster}{workforce.panels.agents}</> : hostRoster ?? workforce.panels.agents }}
                         graphMount={graph && (tab === 'reviews' || tab === 'changes' && graph.hasChanges) ? setPanel : undefined}
-                        rows={{ needsYou: worldState ? [] : asks, chats, agents: crewState?.agents.map(agent => ({ id: agent.id, title: agent.name ?? agent.role, ...(agent.task && { detail: agent.task }) })) ?? agents, selected: [], reviews, changes, editor: [] }}
+                        rows={{ needsYou: worldState ? [] : asks, chats, agents: crewState?.agents.map(agent => ({ id: agent.id, title: agent.name ?? agent.role, ...(agent.task && { detail: agent.task }) })) ?? agents, selected: [], reviews, changes, editor: [], sessions: [] }}
                     />}
                 </WorldSidePanel>
             </div>
             </WorldHeadingContext.Provider></WorldModeContext.Provider>
-            <WorldTimeline activity={worldState?.files} waits={worldState?.asks} pauses={worldState?.pauses} reviews={graph?.reviewMarks} onScrub={setScrubAt} openChanges={() => choose('changes')} copy={copy} value={replay} commits={graph?.commits} historyMessage={graph?.historyMessage}
+            <WorldTimeline agents={worldState?.agents} activity={worldState?.files} waits={worldState?.asks} pauses={worldState?.pauses} reviews={graph?.reviewMarks} onScrub={setScrubAt} openChanges={() => choose('changes')} copy={copy} value={replay} commits={graph?.commits} historyMessage={graph?.historyMessage}
                 onChange={changeReplay} branch={branch} budget={budget} recorded={rewind && recorded} recordedAbsent={absent?.timeline} />
             {prompt ? <div className="aw-prompt">{prompt}</div> : null}
         </section>

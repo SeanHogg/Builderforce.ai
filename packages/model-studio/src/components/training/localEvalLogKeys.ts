@@ -23,6 +23,10 @@ export const LOCAL_EVAL_REFUSAL_KEYS: Record<LocalEvalHookRefusal | LocalEvalPla
   eval_overlap: 'logEvalLocalRefusedOverlap',
   load_failed: 'logEvalLocalRefusedLoad',
   record_invalid: 'logEvalLocalRefusedRecord',
+  cancelled: 'logEvalLocalRefusedCancelled',
+  busy: 'logEvalLocalRefusedBusy',
+  memory_unavailable: 'logEvalLocalRefusedMemoryUnknown',
+  memory_exceeded: 'logEvalLocalRefusedMemoryExceeded',
 };
 
 export const LOCAL_EVAL_DECISION_KEYS: Record<EvaluationDecision, string> = {

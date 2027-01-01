@@ -4,6 +4,8 @@ Implementation started • 1 January 2027 • Make and Platform • Companion to
 
 ## Implementation status
 
+The [routing benchmark](../bench/world-routing-2027-01-01.md) records timing, quality and complexity against the starting revision. The no-regression gate remains open.
+
 Agent World owns the information and components the agent works with. Its existing request builder retains its internal filename and protocol identifiers for compatibility. [World run routing](../../frontend/src/lib/brain/worldRunStream.ts) binds gateway permission at request construction and checks for revocation between calls. A device-only model step rejects strict remote picks, account pools and local HTTP servers. This guard covers the bound stream. Independent children, auxiliary calls, tool network access and workspace synchronization still need separate verification.
 
 The production [browser worker transport](../../frontend/src/lib/browserRuntime/transport.ts) uses the shared model stream for prose and code proposals. Unassigned work leaves model selection open to local routing. Existing explicit mode choices and Hybrid funding behavior remain in effect. The Auto and Free contract below is proposed and has not been enabled.

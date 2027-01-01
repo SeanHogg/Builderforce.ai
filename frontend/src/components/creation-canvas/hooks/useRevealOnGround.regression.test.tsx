@@ -62,6 +62,20 @@ it('regression: a control that is still there keeps the keyboard', () => {
   expect(document.activeElement).toBe(asking);
 });
 
+it('regression: another object shown before the camera arrived gets the keyboard, not the first one', () => {
+  const [first, second] = ['n1', 'n2'].map((id) => put('button', (one) => { one.dataset.handle = `object:${id}`; one.hidden = true; }));
+  const wrapper = ({ children }: { children: ReactNode }) => <CanvasTestValues board={{ worldCameraRef: { current: { focusObjects } } } as never} boardState={{ surface: 'room', surfaceOrigin: 'room', setSurface, pendingFocusRef } as never}>{children}</CanvasTestValues>;
+  const { result } = renderHook(useRevealOnGround, { wrapper });
+  result.current('n1');
+  vi.advanceTimersByTime(200);
+  result.current('n2');
+  vi.advanceTimersByTime(1);
+  first!.hidden = false;
+  second!.hidden = false;
+  vi.runAllTimers();
+  expect(document.activeElement).toBe(second);
+});
+
 it('steps out of a surface open over the ground first', () => {
   reveal('ideas', { focusObjects });
   expect(setSurface).toHaveBeenCalledWith('room');

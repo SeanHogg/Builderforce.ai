@@ -3,7 +3,7 @@
  * artifact and one ready dataset whose manifest fixes the split seed and ratio.
  */
 import { artifactDigest as packageArtifactDigest, splitOf, toDatasetJsonl, type ArtifactFormat, type DatasetRow } from '@builderforce/model-artifact';
-import { sha256Bytes } from '../../domain/shared/hash';
+import { sha256Bytes, sha256Hex } from '../../domain/shared/hash';
 import { FakeArtifactRepository } from './modelArtifactFakes.testUtil';
 
 /** The package's artifact digest with the api's sha256 — what the use cases compute. */
@@ -30,8 +30,8 @@ export async function seedEvalArtifact(artifacts: FakeArtifactRepository, id: st
   });
 }
 
-/** Dataset `ds-1` on project 3 of tenant 7, with its JSONL and manifest in the blob fake. */
-export async function seedEvalDataset(): Promise<{ datasets: FakeDatasetRepository; blobs: FakeDatasetBlobs }> {
+/** Dataset `ds-1` on project 3 of tenant 7, with its JSONL and manifest (seed, ratio AND the JSONL digest) in the blob fake. */
+export async function seedEvalDataset(): Promise<{ datasets: FakeDatasetRepository; blobs: FakeDatasetBlobs; digest: string }> {
   const datasets = new FakeDatasetRepository();
   datasets.projectTenant.set(3, 7);
   const blobs = new FakeDatasetBlobs();
@@ -40,7 +40,9 @@ export async function seedEvalDataset(): Promise<{ datasets: FakeDatasetReposito
     id: 'ds-1', projectId: 3, name: 'd', description: null, capabilityPrompt: 'c', r2Key: key,
     exampleCount: EVAL_DATASET_ROWS.length, status: 'ready', classifications: null, usePolicy: null, sourceSessionId: null, sourceObjectId: null, traceId: EVAL_TRACE,
   });
-  await blobs.putText(key, toDatasetJsonl(EVAL_DATASET_ROWS), 'application/jsonl');
-  await blobs.putText(datasetManifestKey(key), JSON.stringify({ version: 1, seed: EVAL_SEED, evalRatio: EVAL_RATIO }), 'application/json');
-  return { datasets, blobs };
+  const jsonl = toDatasetJsonl(EVAL_DATASET_ROWS);
+  await blobs.putText(key, jsonl, 'application/jsonl');
+  const digest = await sha256Hex(jsonl);
+  await blobs.putText(datasetManifestKey(key), JSON.stringify({ version: 1, seed: EVAL_SEED, evalRatio: EVAL_RATIO, digest }), 'application/json');
+  return { datasets, blobs, digest };
 }

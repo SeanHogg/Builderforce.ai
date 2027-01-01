@@ -72,7 +72,7 @@ export function useMentionAutocomplete(opts: UseMentionAutocompleteOptions): Tri
     const sub = detail?.(m);
     return (
       <>
-        <Avatar name={m.name} kind={m.kind} size={20} />
+        <Avatar name={m.name} kind={m.kind} agentRef={m.ref} size={20} />
         <span className="bf-cmp-typeahead__col">
           <span className="bf-cmp-typeahead__name">{m.name}</span>
           {sub && <span className="bf-cmp-typeahead__detail">{sub}</span>}

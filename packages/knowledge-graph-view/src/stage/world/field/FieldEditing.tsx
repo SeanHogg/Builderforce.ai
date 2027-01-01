@@ -17,6 +17,7 @@ import { WorldModeContext } from '../../../viewSpec/worldMode';
 import type { StageBus } from '../../anchor/stageBus';
 import { groundUse } from '../../interaction/groundUse';
 import { useOverlayRoot } from '../../interaction/overlayRoot';
+import { stageBoxOf } from '../../interaction/stageBox';
 import { claimPicks, stagePickOf } from '../../interaction/stagePick';
 import { centreOf } from '../../interaction/targets';
 import { EdgeLabels } from './EdgeLabels';
@@ -130,11 +131,6 @@ export function FieldEditing({ bus, editing, objects, preview }: { bus: StageBus
         {from && !placing ? <FieldNotice key="connecting" text={connectText(copy, objects, from.from)} onCancel={() => setArmed(null)} /> : null}
     </>);
     return null;
-}
-
-/** The box of the whole stage: the canvas and every overlay over it. */
-function stageBoxOf(canvas: HTMLElement): HTMLElement | null {
-    return canvas.closest<HTMLElement>('[data-stage]') ?? canvas.parentElement;
 }
 
 function connectText(copy: AgentWorldCopy, objects: FieldObjects, id: string): string {

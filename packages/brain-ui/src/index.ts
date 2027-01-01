@@ -218,7 +218,7 @@ export {
   revealsModelId,
 } from '@seanhogg/builderforce-brain-embedded';
 
-export { Avatar, RecipientsBadge, initialsOf, avatarColor } from './ParticipantBadge';
+export { AgentAreasProvider, Avatar, RecipientsBadge, initialsOf, avatarColor } from './ParticipantBadge';
 export type { AvatarProps } from './ParticipantBadge';
 
 // The composer's "who" controls — ONE recipient ("To") and ONE persona ("Acting as")

@@ -32,6 +32,7 @@ import { bumpCacheVersion } from '../../infrastructure/cache/readThroughCache';
 import { findObject, invalidateObject, registerObject } from '../kernel/ObjectRegistry';
 import { acceptInvitationStatement, invalidateInvitations } from '../kernel/InvitationService';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { worldSessionsChanged } from './worldSessionsVersion';
 import {
   SESSION_MEMBER_KIND, SESSION_OBJECT_KIND, activeSessionMemberWhere, sessionMemberColumns, sessionRoleRankSql,
   type SessionKey,
@@ -70,6 +71,8 @@ export async function sessionMembersChanged(
   });
   await Promise.all([
     bump,
+    // Whose sessions a World names follows membership.
+    worldSessionsChanged(env, session.tenantId),
     objectId ? invalidateObject(env, session.tenantId, objectId) : Promise.resolve(),
   ]);
 }

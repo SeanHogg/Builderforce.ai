@@ -26,9 +26,9 @@ export function isSidebarHotkey(event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | '
  * anywhere that is not a text field.
  */
 export function useSidebarCollapse(routeCollapsed = false): { collapsed: boolean; toggle: () => void } {
-  // `readLocal` is null on the server and in Safari private mode alike — this
-  // used to throw on the second, which took the whole shell down with it.
-  const [userCollapsed, setUserCollapsed] = useState<boolean>(() => readLocal(SIDEBAR_COLLAPSED_KEY) === '1');
+  // The narrow rail is the default; only a person who opened the menu keeps it open. `readLocal` is null
+  // on the server and in Safari private mode alike, and both of those draw the default.
+  const [userCollapsed, setUserCollapsed] = useState<boolean>(() => readLocal(SIDEBAR_COLLAPSED_KEY) !== '0');
 
   const collapsed = routeCollapsed || userCollapsed;
 

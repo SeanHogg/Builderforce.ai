@@ -7,7 +7,8 @@
  */
 import type { WorkforceEvent, WorkforceOrg } from "@builderforce/agent-workforce";
 import { usdToMillicents } from "@builderforce/spend-contract";
-import { agentColourIndex, type WorldAgent, type WorldAsk } from "./activityModel.js";
+import type { WorldAgent, WorldAsk } from "./activityModel.js";
+import { agentColourSlot } from "./agentIdentity.js";
 export type { WorldAgent, WorldAsk } from "./activityModel.js";
 import type { LineRange } from "./protocol.js";
 import type { WorldPause } from "./agentPause.js";
@@ -162,7 +163,7 @@ export function initialWorld(org?: Pick<WorkforceOrg, "name" | "autonomy" | "age
     name: org?.name ?? "",
     autonomy: org?.autonomy ?? "supervised",
     running: false,
-    agents: (org?.agents ?? []).map((agent) => ({ ...newAgent(agent.id, agent.role, agent.department), lead: agent.lead, executive: agent.executive, colorIndex: agentColourIndex(agent.id) })),
+    agents: (org?.agents ?? []).map((agent) => ({ ...newAgent(agent.id, agent.role, agent.department), lead: agent.lead, executive: agent.executive, colorIndex: agentColourSlot(agent.id) })),
     departments: (org?.departments ?? []).map((department) => ({ id: department.id, label: department.label, ...(department.lead ? { lead: department.lead } : {}) })),
     messages: [],
     asks: [],

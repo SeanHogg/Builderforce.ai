@@ -290,7 +290,7 @@ describe('every code-split surface in the root closure declares how it fails', (
 describe('every code-split part of the chat and the canvas declares how it fails', () => {
   /** The files whose parts have no nearer boundary, and how many each splits off. */
   const PARTS: Record<string, number> = {
-    'creation-canvas/canvasLazyPanels.ts': 12,
+    'creation-canvas/canvasLazyPanels.ts': 13,
     'creation-canvas/CanvasInsightsSurface.tsx': 1,
     'creation-canvas/bodies/LazyDiagramBody.ts': 1,
     'creation-canvas/bodies/adapters.tsx': 1,

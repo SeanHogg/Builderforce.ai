@@ -17,6 +17,7 @@ import { WorldHeadingContext } from '../../viewSpec/worldHeading';
 import { AskedGhostsContext } from '../../surface/askedGhosts';
 import type { StageBus } from '../anchor/stageBus';
 import type { Placement } from '../types';
+import { worldCameraOf as groundCameraOf } from './field/worldCamera';
 
 /** A world placement's camera: the city (or a system, an app) or a building's interior; null for a code level or another camera. */
 export function worldCameraOf(placement: Pick<Placement, 'cacheKey' | 'level' | 'worldFloors'>): { interior: boolean } | null {
@@ -98,7 +99,13 @@ export function useWorldRig({ rig, placement, panZoom, settle, bus }: WorldRigOp
     useEffect(() => {
         if (!publishRig) return undefined;
         let last = '';
-        const send = () => { last = rigFrameKey(rig); heading?.set(rig.yaw); publishRig(worldRigChrome(rig, isWorld, panZoom, settle, interior)); };
+        // The ground is the city's: inside a building the host comes out first (`useWorldVisit`).
+        const ground = isWorld && !interior ? groundCameraOf(bus) : null;
+        const send = () => {
+            last = rigFrameKey(rig);
+            heading?.set(rig.yaw);
+            publishRig({ ...worldRigChrome(rig, isWorld, panZoom, settle, interior), ...(ground && { focus: ground.focus }) });
+        };
         send();
         const off = bus.onSettle(send);
         // Optional: a test's bus may stand in without frames.

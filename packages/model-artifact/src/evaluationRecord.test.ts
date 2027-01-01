@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { evaluationRecordProblems, isEvaluationRecord, type EvaluationRecord } from './evaluationRecord';
+import {
+  EVALUATION_MIN_ARM_ROWS,
+  EVALUATION_MIN_ROUGEL_MARGIN,
+  EVALUATION_RECORD_MAX_BYTES,
+  evaluationRecordProblems,
+  isEvaluationRecord,
+  recomputeEvaluationDecision,
+  type EvaluationRecord,
+} from './evaluationRecord';
 
 const HEX = 'a'.repeat(64);
 const HEX_B = 'b'.repeat(64);
@@ -131,5 +139,131 @@ describe('evaluationRecordProblems', () => {
     const stamp = record();
     stamp.createdAt = 'not a date';
     expect(evaluationRecordProblems(stamp)).toContain('createdAt must be an ISO-8601 timestamp');
+  });
+
+  it('is strict: an unknown key at any level is refused', () => {
+    const top = record();
+    (top as Record<string, unknown>).note = 'trust me';
+    expect(evaluationRecordProblems(top)).toContain('unknown key note');
+
+    const ds = record();
+    (ds.dataset as Record<string, unknown>).path = 'datasets/other.jsonl';
+    expect(evaluationRecordProblems(ds)).toContain('unknown dataset key path');
+
+    const hw = record();
+    (hw.hardware as Record<string, unknown>).os = 'linux';
+    expect(evaluationRecordProblems(hw)).toContain('unknown hardware key os');
+
+    const armKey = record();
+    (armKey.arms.candidate as Record<string, unknown>).vibes = 1;
+    expect(evaluationRecordProblems(armKey)).toContain('arm candidate has unknown key vibes');
+
+    const counts = record();
+    (counts.counts as Record<string, unknown>).extra = 0;
+    expect(evaluationRecordProblems(counts)).toContain('unknown counts key extra');
+  });
+
+  it('bounds the payload: a record over the size cap is refused', () => {
+    const big = record();
+    big.template = 't'.repeat(EVALUATION_RECORD_MAX_BYTES);
+    expect(evaluationRecordProblems(big)).toContain(`an evaluation record must be at most ${EVALUATION_RECORD_MAX_BYTES} bytes`);
+    expect(isEvaluationRecord(big)).toBe(false);
+  });
+});
+
+/** A record whose arms genuinely support a win: floor rows, margin cleared, no failures. */
+function winningRecord(): EvaluationRecord {
+  const rows = EVALUATION_MIN_ARM_ROWS + 2;
+  const win = { rows, passes: rows - 1, rougeL: 0.7, ttftMsP50: 40, ttftMsP95: 90, decodeTokensPerSec: 18, memoryBytes: 1_000_000, loadMs: 1200 };
+  const value = record();
+  value.dataset.rows = rows;
+  value.arms = {
+    base: { ...win, rougeL: 0.6 },
+    candidate: win,
+    retrieval: { ...win, rougeL: 0.68 },
+  };
+  value.counts = { functionalPasses: rows - 1, lostPasses: 1, failures: 0 };
+  value.decision = 'beats-controls';
+  return value;
+}
+
+describe('recomputeEvaluationDecision — the ONE decision rule (floor 10, margin 0.02)', () => {
+  it('a record whose arms support a win validates and recomputes beats-controls', () => {
+    const value = winningRecord();
+    expect(recomputeEvaluationDecision(value)).toBe('beats-controls');
+    expect(evaluationRecordProblems(value)).toEqual([]);
+  });
+
+  it('a missing retrieval arm cannot count as beaten', () => {
+    const value = winningRecord();
+    delete value.arms.retrieval;
+    expect(recomputeEvaluationDecision(value)).toBe('does-not-beat-controls');
+    value.decision = 'does-not-beat-controls';
+    expect(evaluationRecordProblems(value)).toEqual([]);
+  });
+
+  it('a candidate failure blocks a win', () => {
+    const value = winningRecord();
+    value.counts.failures = 1;
+    expect(recomputeEvaluationDecision(value)).toBe('does-not-beat-controls');
+  });
+
+  it('a win on one row, or under the margin, is not a win', () => {
+    const oneRow = winningRecord();
+    for (const a of Object.values(oneRow.arms)) a!.rows = 1;
+    expect(recomputeEvaluationDecision(oneRow)).toBe('does-not-beat-controls');
+
+    const tight = winningRecord();
+    tight.arms.base!.rougeL = 0.7 - (EVALUATION_MIN_ROUGEL_MARGIN - 0.001);
+    expect(recomputeEvaluationDecision(tight)).toBe('does-not-beat-controls');
+
+    const atMargin = winningRecord();
+    atMargin.arms.base!.rougeL = 0.7 - EVALUATION_MIN_ROUGEL_MARGIN;
+    atMargin.arms.retrieval!.rougeL = 0.7 - EVALUATION_MIN_ROUGEL_MARGIN;
+    expect(recomputeEvaluationDecision(atMargin)).toBe('beats-controls');
+  });
+
+  it('no base arm is no-control', () => {
+    const value = winningRecord();
+    value.arms = { candidate: value.arms.candidate };
+    value.counts.lostPasses = 0;
+    expect(recomputeEvaluationDecision(value)).toBe('no-control');
+  });
+
+  it('validation refuses a decision that contradicts the arms', () => {
+    const lying = winningRecord();
+    lying.decision = 'does-not-beat-controls';
+    expect(evaluationRecordProblems(lying)).toContain('decision does-not-beat-controls contradicts the per-arm metrics (recomputed beats-controls)');
+    expect(isEvaluationRecord(lying)).toBe(false);
+
+    const inflated = record(); // arms do not support a win (under floor, a failure, no margin)
+    inflated.decision = 'beats-controls';
+    expect(evaluationRecordProblems(inflated)).toContain('decision beats-controls contradicts the per-arm metrics (recomputed does-not-beat-controls)');
+  });
+});
+
+
+describe('decisionLimits and generation — the recorded limits and the pinned decoding', () => {
+  it('accepts the limits the decision enforced and the decoding the arms ran with', () => {
+    const value: EvaluationRecord = {
+      ...record(),
+      decisionLimits: { minRows: EVALUATION_MIN_ARM_ROWS, minRougeLMargin: EVALUATION_MIN_ROUGEL_MARGIN, pairedRows: 4 },
+      generation: { temperature: 0, maxTokens: 256 },
+    };
+    expect(evaluationRecordProblems(value)).toEqual([]);
+    expect(isEvaluationRecord(value)).toBe(true);
+  });
+
+  it('flags malformed limits and a malformed generation block', () => {
+    const problems = evaluationRecordProblems({
+      ...record(),
+      decisionLimits: { minRows: -1, minRougeLMargin: 2, pairedRows: 0.5 },
+      generation: { temperature: -0.1, maxTokens: 0 },
+    });
+    expect(problems).toContain('decisionLimits.minRows must be a non-negative integer');
+    expect(problems).toContain('decisionLimits.minRougeLMargin must be between 0 and 1');
+    expect(problems).toContain('decisionLimits.pairedRows must be a non-negative integer');
+    expect(problems).toContain('generation.temperature must be a non-negative number');
+    expect(problems).toContain('generation.maxTokens must be a positive integer');
   });
 });

@@ -155,4 +155,9 @@ describe('pinnedInstallVitePlugin (vite/rollup)', () => {
     expect(names((workerPlugins as () => unknown[])())).toContain('pinned-install-resolve');
     expect(webviewConfig.resolve?.dedupe ?? []).not.toContain(MEMORY);
   });
+
+  it('regression: a worker of a source package finds its peers, as the page does (the model reader imports `three`)', () => {
+    const workerPlugins = (webviewConfig.worker?.plugins as () => Plugin[])();
+    expect(workerPlugins.map(({ name }) => name)).toContain('bf-knowledge-view-peers');
+  });
 });

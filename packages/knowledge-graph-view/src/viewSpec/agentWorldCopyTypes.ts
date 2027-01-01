@@ -1,11 +1,12 @@
 import type { InteriorCopy } from './interior/interiorCopy';
+import type { SessionsCopy } from './sessions/sessionsCopy';
 import type { WorldHostCopy, WorldObjectCopy } from './worldHostCopyTypes';
 
 /**
  * The words the Agent World shell shows: every user-visible string, one key each. A host passes its translation
  * (the web's next-intl catalogs, VS Code's bundled `agentWorldShell` namespace); `AGENT_WORLD_COPY_EN` is the English.
  */
-export interface AgentWorldCopy extends InteriorCopy, WorldObjectCopy, WorldHostCopy {
+export interface AgentWorldCopy extends InteriorCopy, SessionsCopy, WorldObjectCopy, WorldHostCopy {
     aria: string;
     openPanel: string;
     closePanel: string;
@@ -123,7 +124,22 @@ export interface AgentWorldCopy extends InteriorCopy, WorldObjectCopy, WorldHost
     backToLive: string;
     replaySource: string;
     compareCommits: string;
-    brand: string;
+    /** The header's button for the chat beside the World, and its title. */
+    brain: string;
+    brainTitle: string;
+    /** The same button where the host's own chat answers (VS Code, Synapse). */
+    chatPanel: string;
+    chatPanelTitle: string;
+    /** A phone's header button for what does not fit its row. */
+    headerMore: string;
+    /** The header's crumbs: their name, and the first one. */
+    location: string;
+    worldCrumb: string;
+    worldCrumbTitle: string;
+    /** The left panel the session crumb opens. */
+    sessionDetails: string;
+    /** The stack on the World's right edge: views, search, map tools, zoom. */
+    viewControls: string;
     pinpoint: string;
     pinpointToast: string;
     views: string;
@@ -154,7 +170,7 @@ export interface AgentWorldCopy extends InteriorCopy, WorldObjectCopy, WorldHost
     diagramFamilyArchitecture: string;
     diagramFamilyApi: string;
     diagramFamilyStrategy: string;
-    /** The label of the header tools (Views, Search, More) when they sit in a host's page header. */
+    /** The label of the session's tools, bottom centre. */
     headerTools: string;
     diagrams: string;
     projectHeading: string;
@@ -164,7 +180,6 @@ export interface AgentWorldCopy extends InteriorCopy, WorldObjectCopy, WorldHost
     newProject: string;
     share: string;
     saved: string;
-    stagesHeading: string;
     whatsWhere: string;
     whatsWhereLead: string;
     whatsWhereSearch: string;
@@ -318,15 +333,10 @@ export interface AgentWorldCopy extends InteriorCopy, WorldObjectCopy, WorldHost
     hiddenInWorld: string;
     reviewerName: string;
     stageIdea: string;
-    stageIdeaDesc: string;
     stageMake: string;
-    stageMakeDesc: string;
     stageRun: string;
-    stageRunDesc: string;
     stageMeasure: string;
-    stageMeasureDesc: string;
     stageReach: string;
-    stageReachDesc: string;
     /** The interaction grammar's action chips and badge verbs (`stage/interaction/affordances.ts`). */
     actEnter: string;
     actOpen: string;

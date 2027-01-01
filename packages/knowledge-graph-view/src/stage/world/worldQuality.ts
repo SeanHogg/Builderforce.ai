@@ -24,12 +24,17 @@ export interface WorldQuality {
     shadowMapSize: number;
 }
 
-export function worldQuality(device: WorldDevice): WorldQuality {
+/** What a device can draw: the ONE reading of its numbers, for the shadows here and the scenery (`terrain/sceneryLayout.ts`). */
+export function devicePower(device: Omit<WorldDevice, 'reducedMotion'>): 'low' | 'modest' | 'full' {
     const cores = device.cores ?? Infinity, memory = device.memoryGb ?? Infinity;
-    const lowPower = cores <= 2 || memory < 2 || device.saveData === true;
-    if (device.reducedMotion || lowPower) return { shadows: false, shadowMapSize: 0 };
-    const modest = cores <= 4 || memory <= 4;
-    return { shadows: true, shadowMapSize: modest ? SUN_SHADOW.mapSize / 2 : SUN_SHADOW.mapSize };
+    if (cores <= 2 || memory < 2 || device.saveData === true) return 'low';
+    return cores <= 4 || memory <= 4 ? 'modest' : 'full';
+}
+
+export function worldQuality(device: WorldDevice): WorldQuality {
+    const power = devicePower(device);
+    if (device.reducedMotion || power === 'low') return { shadows: false, shadowMapSize: 0 };
+    return { shadows: true, shadowMapSize: power === 'modest' ? SUN_SHADOW.mapSize / 2 : SUN_SHADOW.mapSize };
 }
 
 /** The device's own numbers (absent off the browser). */

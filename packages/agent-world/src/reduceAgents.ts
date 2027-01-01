@@ -10,7 +10,8 @@
  */
 import type { ProtocolBody } from "./protocol.js";
 import { newAgent, tail, withAgent, WORLD_LIMITS, type WorldApproval, type WorldAsk, type WorldState } from "./worldModel.js";
-import { agentColourIndex, workForTool, type WorldAgent } from "./activityModel.js";
+import { workForTool, type WorldAgent } from "./activityModel.js";
+import { agentColourSlot } from "./agentIdentity.js";
 import { foldPause } from "./agentPause.js";
 import { clipText } from "@builderforce/spend-contract";
 import { isDependencyOrBuildPath } from "@builderforce/code/walk";
@@ -98,7 +99,7 @@ export function foldProtocol(state: WorldState, event: ProtocolBody, stamp: Fold
         ...(event.crew ? { crew: true } : {}),
         ...(event.agentRef ? { agentRef: event.agentRef } : {}),
         source: event.source,
-        colorIndex: agentColourIndex(event.agentId),
+        colorIndex: agentColourSlot({ id: event.agentId, agentRef: event.agentRef }),
       };
       return { ...state, agents: [...state.agents, agent] };
     }

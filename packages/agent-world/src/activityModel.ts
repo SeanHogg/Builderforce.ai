@@ -1,5 +1,7 @@
 import type { AgentSource, AskKind } from './protocol.js';
+import type { AgentArea } from './agentIdentity.js';
 import type { WorldPause } from './agentPause.js';
+export { AGENT_PALETTE_SIZE, agentColourIndex } from './agentIdentity.js';
 
 export type AgentRunState = "idle" | "thinking" | "executing" | "waiting" | "failed" | "recovering";
 
@@ -8,9 +10,6 @@ export type AgentWork = "reading" | "editing" | "running" | "thinking";
 
 /** The state a figure shows: the run state, with a working run's work in place of `thinking` / `executing`. */
 export type AgentLiveState = "idle" | "waiting" | "failed" | "paused" | AgentWork;
-
-/** Slots in the agent palette (`--stage-agent-1` … `--stage-agent-7`, the mockup's PALETTE). */
-export const AGENT_PALETTE_SIZE = 7;
 
 const READING = /read|grep|glob|search|find|list|fetch|view|open/i;
 const EDITING = /edit|write|patch|create|replace|insert|delete|rename|move/i;
@@ -42,16 +41,6 @@ export function liveStateOf(agent: { state?: AgentRunState; work?: AgentWork; pa
   }
 }
 
-/**
- * An agent's palette slot: a hash of its id, so the same agent is the same colour on every render, in every host and
- * in every surface (its figure, its timeline lane, its plate). The ONE colour rule: the timeline imports it too.
- */
-export function agentColourIndex(agentId: string): number {
-  let hash = 0;
-  for (let i = 0; i < agentId.length; i++) hash = (hash * 31 + agentId.charCodeAt(i)) | 0;
-  return Math.abs(hash) % AGENT_PALETTE_SIZE;
-}
-
 export interface WorldAgent {
   id: string;
   role: string;
@@ -66,6 +55,8 @@ export interface WorldAgent {
   crew?: boolean;
   /** The workspace's own id of the agent this run works as: a desk given to that agent is this one's too. */
   agentRef?: string;
+  /** The area it works for, when its host knows one the built-in table does not (`agentIdentity.ts`): it wears that area's colour. */
+  area?: AgentArea;
   lead: boolean;
   executive: boolean;
   state: AgentRunState;
@@ -84,7 +75,7 @@ export interface WorldAgent {
   said?: string;
   /** When it said it (the event's `ts`), so a speech bubble can age out. */
   saidAt?: number;
-  /** Its slot in the agent palette (`agentColourIndex` of its id): the same agent is the same colour everywhere. */
+  /** The colour slot it joined with (`agentColourSlot`). What draws it asks the rule again, so an area learned later counts. */
   colorIndex?: number;
   /** What its working run is doing, from its last tool; cleared when the run settles. */
   work?: AgentWork;

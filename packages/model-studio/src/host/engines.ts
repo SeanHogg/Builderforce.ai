@@ -89,7 +89,15 @@ export type StudioLocalEvalRefusal =
   | 'engine_unavailable'
   | 'eval_overlap'
   | 'load_failed'
-  | 'record_invalid';
+  | 'record_invalid'
+  /** The run was aborted (the panel asking for it closed); nothing is posted. */
+  | 'cancelled'
+  /** Another local evaluation is already running on this host. */
+  | 'busy'
+  /** Whether the base and candidate fit in memory together could not be determined — never assumed. */
+  | 'memory_unavailable'
+  /** The base and candidate do not fit in memory together, as the engine's own fit reports say. */
+  | 'memory_exceeded';
 
 export type StudioLocalEvalOutcome =
   | {
@@ -102,5 +110,10 @@ export type StudioLocalEvalOutcome =
   | { ok: false; code: StudioLocalEvalRefusal; detail?: string };
 
 export interface StudioLocalEvaluator {
-  evaluate(request: StudioLocalEvalRequest): Promise<StudioLocalEvalOutcome>;
+  /**
+   * `signal` aborts the run (a host that can cancel — the VSIX panel closing): an aborted run
+   * answers `cancelled` and posts nothing. Hosts whose transport cannot carry a signal (the
+   * webview bridge) leave it out.
+   */
+  evaluate(request: StudioLocalEvalRequest, signal?: AbortSignal): Promise<StudioLocalEvalOutcome>;
 }

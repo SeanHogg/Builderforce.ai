@@ -62,3 +62,24 @@ export function activityAgents(world: WorldActivityState): LayerAgent[] {
         return { ...agent, ...(chatId ? { chatId } : {}), waiting: waiting.has(agent.id) };
     });
 }
+
+/**
+ * The chats to list, with their titles: the host's rows, each under the id its agents carry (the row's own, or `chat:` before it), then
+ * the agents' chats that no row names, by the agent that leads them.
+ */
+export function chatTitles(agentById: ReadonlyMap<string, LayerAgent>, rows: readonly Pick<AgentWorldRow, 'id' | 'title'>[]): ReadonlyMap<string, string> {
+    const order = new Map<string, number>();
+    for (const { chatId } of agentById.values()) if (chatId && !order.has(chatId)) order.set(chatId, order.size);
+    const at = (chatId: string) => order.get(chatId) ?? Infinity;
+    const titles = new Map<string, string>();
+    for (const { id, title } of rows) {
+        const prefixed = `chat:${id}`;
+        titles.set(at(prefixed) < at(id) ? prefixed : id, title);
+    }
+    for (const chatId of order.keys()) {
+        if (titles.has(chatId)) continue;
+        const lead = agentById.get(chatId);
+        titles.set(chatId, lead?.name ?? lead?.role ?? chatId);
+    }
+    return titles;
+}

@@ -1,6 +1,6 @@
 /**
  * The world's ONE composition root (the fidelity inventory's integration contract): inside the stage's canvas it mounts
- * the light rig, and at the world level the fog and the ground, then every layer of the registry (`worldLayers.ts`) in
+ * the light rig, and at the world level the fog, then every layer of the registry (`worldLayers.ts`, the ground among them) in
  * order. The lights stay on every placement, so a lit layer that keeps its place in another view (the crowd) still reads;
  * fog, ground and shadows are the world level's alone. Colours come from the world tokens (`useWorldColors`, re-read when
  * the theme flips) and the theme's tones.
@@ -12,7 +12,6 @@ import { worldThemeOf } from '@builderforce/agent-world/placement';
 import { useWorldColors, type ThemeColors } from '../../scene/themeColors';
 import type { ActivityLayout } from '../agents/AgentLayer';
 import { WorldFog, WorldLighting } from './WorldLighting';
-import { WorldGround } from './WorldGround';
 import { layersFor, type WorldLayerProps } from './worldLayers';
 import type { WorldQuality } from './worldQuality';
 import { StageBusContext } from '../anchor/stageBus';
@@ -43,7 +42,6 @@ export function WorldScene({ world, colors, crowd, reducedMotion, quality }: Wor
         {tones && lights && <WorldLighting colors={lights}
             theme={worldThemeOf(tones.worldBg)} shadowMapSize={shadows ? quality.shadowMapSize : 0} />}
         {tones && world && <WorldFog color={tones.fog} lift={lift} reducedMotion={reducedMotion} />}
-        {tones && world && <WorldGround color={tones.ground} />}
         {layersFor(world).map(({ id, Component }) => <Component key={id} {...layer} />)}
     </>;
 }

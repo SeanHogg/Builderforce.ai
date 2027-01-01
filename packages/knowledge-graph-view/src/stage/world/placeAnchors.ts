@@ -16,10 +16,11 @@ import { KIOSK, kioskStands } from './kiosk/kioskLayout';
 import { landmarkAnchors, type LandmarkAnchor, type Triple } from './landmarks/landmarkSites';
 import { rowsIn, type PlaceGroup } from './placeRegistry';
 import { slottedCount } from './field/placedSlots';
+import { TOWN_SIGN_TOP, townSignAt, townStands } from './towns/townStands';
 
 /** One place object's anchor. A landmark's is a `LandmarkAnchor` (its `group` is `'landmark'`). */
 export interface PlaceAnchor {
-    /** Unique: `landmark:<kind>[:<row id>]`, `hq`, `board`, `kiosk:<row id>`, `frame:<row id>`. */
+    /** Unique: `landmark:<kind>[:<row id>]`, `hq`, `board`, `kiosk:<row id>`, `frame:<row id>`; a town's and a building's row id. */
     readonly id: string;
     readonly group: PlaceGroup;
     /** The rows' landmark kind; null for a kiosk whose row names none. */
@@ -30,15 +31,32 @@ export interface PlaceAnchor {
     readonly position: Triple;
     /** Where a plate or sign pins, world units. */
     readonly label: Triple;
+    /** Named only from near (`ZOOM_BANDS.building`): from far its town's sign speaks for it. */
+    readonly nearOnly?: true;
 }
 
 /** A fenced area's name stands this high over the middle of its far fence, design units. */
 const FRAME_CAPTION_Y = 0.9;
+/** The air between a town's sign or a building's roof and its plate, design units. */
+const TOWN_LABEL_GAP = 0.25;
 
 const scaled = ([x, y, z]: readonly [number, number, number], unit: number): Triple => [x * unit, y * unit, z * unit];
 
 export function isLandmarkAnchor(anchor: PlaceAnchor): anchor is LandmarkAnchor {
     return anchor.group === 'landmark';
+}
+
+/** A town's anchor stands on its sign, and a building's on its roof. */
+function townAnchors(places: readonly AgentWorldRow[], unit: number): PlaceAnchor[] {
+    return townStands(places).flatMap((town): PlaceAnchor[] => {
+        const sign = townSignAt(town);
+        return [
+            { id: town.row.id, group: 'town', kind: 'town', rows: [town.row],
+                position: scaled([town.x, 0, town.z], unit), label: scaled([sign.x, TOWN_SIGN_TOP * town.scale + TOWN_LABEL_GAP, sign.z], unit) },
+            ...town.buildings.map(({ row, x, z, height }): PlaceAnchor => ({ id: row.id, group: 'building', kind: 'townPlace', rows: [row], nearOnly: true,
+                position: scaled([x, 0, z], unit), label: scaled([x, height + TOWN_LABEL_GAP, z], unit) })),
+        ];
+    });
 }
 
 /**
@@ -69,6 +87,7 @@ export function placeAnchors(places: readonly AgentWorldRow[], unit: number = U,
         anchors.push({ id: `frame:${row.id}`, group: 'frame', kind: 'frame', rows: [row],
             position: scaled([x, 0, z], unit), label: scaled([x, FRAME_CAPTION_Y, z - depth / 2], unit) });
     }
+    anchors.push(...townAnchors(places, unit));
     return anchors;
 }
 

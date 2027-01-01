@@ -10,7 +10,7 @@
 .phaseStepper { padding:2px 4px 6px; --bf-font-ui-md:11px; }
 @media (pointer:fine) { .phaseStepper { --bf-ctl-size:26px; --bf-ctl-pad-x:7px; } }
 /* The active step wears its OWN stage colour, same token every other stage indicator in
-   the product reads (`nav-stage__dot`, `StageHeaderSwitcher`) — one vocabulary, drawn a
+   the product reads (`nav-stage`,`StageHeaderSwitcher`) — one vocabulary, drawn a
    third place, never a fourth palette invented for this card. */
 .phaseStepper [data-stage='idea'] { --step-hue:var(--stage-idea); }
 .phaseStepper [data-stage='make'] { --step-hue:var(--stage-make); }

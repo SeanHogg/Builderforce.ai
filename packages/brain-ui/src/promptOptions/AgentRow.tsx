@@ -50,7 +50,7 @@ export function AgentRow({ row, index, columns, radios, onLead, onControl }: {
   return (
     <div className={`bf-agents__row${row.leads?.checked ? ' is-leading' : ''}`} data-agent={row.choice}>
       {row.leads && radio(row.leads, radios.leads, () => onLead(row))}
-      {row.choice === DEFAULT_PERSONA ? <span className="bf-agents__mark" aria-hidden="true"><IconBolt /></span> : <Avatar name={row.name} kind="agent" size={24} />}
+      {row.choice === DEFAULT_PERSONA ? <span className="bf-agents__mark" aria-hidden="true"><IconBolt /></span> : <Avatar name={row.name} agentRef={row.id} size={24} />}
       <span className="bf-agents__name">
         {row.name}
         <span className="bf-agents__state">{row.state}</span>

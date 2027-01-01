@@ -1,5 +1,5 @@
 /**
- * The header's Views menu (mockup viewsMenuHtml, M:3500-3505), ALWAYS drawn: "Views · the same marks, placed differently"
+ * The view controls' Views menu (mockup viewsMenuHtml, M:3500-3505), ALWAYS drawn: "Views · the same marks, placed differently"
  * (the knowledge view portals its camera menu in, Data among them; before anything is reviewed the same cameras show, the
  * city current and the rest disabled, with the review action), then "Diagrams" (`WorldDiagramsList`): the families' chips
  * (`DIAGRAM_FAMILIES`, the catalogue), the open diagram's run report and import the stage portals in, and "Ask an agent to draw one…". The button names what is
@@ -102,7 +102,7 @@ export function WorldViewsMenu({ copy, graph, scene, labels, setViews, setDiagra
     // why while there is no schema); before one, the same registry rows with the city alone enabled.
     return (
         <PopMenu className="aw-views hx-760" testId="agent-world-views" label={label} keepMounted
-            summary={<><Icon name="layer-guides" size={16} /><span className="lbl hx-1500" data-testid="agent-world-views-label">{label}</span> <span aria-hidden="true">▾</span></>}>
+            summary={<><Icon name="layer-guides" size={16} /><span className="aw-sr" data-testid="agent-world-views-label">{label}</span></>}>
             {() => <>
                 <h6>{copy.viewsHeading}</h6>
                 {graph ? <div ref={setViews} className="aw-views__body" /> : <>

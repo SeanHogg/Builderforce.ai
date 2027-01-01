@@ -1502,6 +1502,9 @@ export const creationSessions = pgTable('creation_sessions', {
   scheduleGrantApproval: jsonb('schedule_grant_approval'),
   /** The object schedules the owner approved to run as them, `{ objectId: cadence fingerprint }` (1411) — `application/schedule/approvedObjectSchedules.ts`. */
   scheduleApprovedObjects: jsonb('schedule_approved_objects'),
+  /** Where the session stands on the World's ground (1439) — `SessionArea`, creation-canvas-contract. NULL = never placed;
+   *  `{ off: true }` = taken off the ground. Placed only by `WorldSessionRepository`, cleared when an archived session is restored; never copied to another. */
+  worldArea: jsonb('world_area'),
 }, (t) => ({
   byTenantActivity: index('idx_creation_sessions_tenant_activity').on(t.tenantId, t.status, t.lastActivityAt),
   byCreator: index('idx_creation_sessions_creator').on(t.createdBy, t.lastActivityAt),

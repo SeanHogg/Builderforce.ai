@@ -15,17 +15,22 @@
 import * as os from "node:os";
 import * as path from "node:path";
 import nativeSource from "../../../../packages/bfi-node/SOURCE.json";
-import { loadNativeBfi, nativeAddonPath } from "@builderforce/agent-tools/node-bfi-host";
+import { loadNativeBfi, nativeAddonPath, type FileModelStore } from "@builderforce/agent-tools/node-bfi-host";
 import type { ArtifactManifest } from "@builderforce/model-artifact";
 import type { StudioLocalEvaluator } from "@builderforce/model-studio/host/engines";
 import { addonFileName, loadBfiNode } from "@seanhogg/bfi-node";
-import type { LocalCatalogModel } from "@seanhogg/builderforce-local-inference";
+import type { EngineFitReport, LocalCatalogModel } from "@seanhogg/builderforce-local-inference";
+import { createFitReportReader, type FitReportAsk } from "./fitReports";
 import { createBfiEvalEngine, createLocalModelEvaluator, type BfiEngineLike, type LocalEvalStore } from "./localEvaluator";
 import { nativeFailureLine } from "./nativeFailure";
 
 /** The slice of the loaded `@seanhogg/bfi-node` module the evaluator creates engines from. */
 export interface NativeBfiModule {
-  BfiEngine: { create(): Promise<BfiEngineLike> };
+  BfiEngine: {
+    create(): Promise<BfiEngineLike>;
+    /** The engine's header-derived fit plan of one model file (`createFitReportReader`); an older addon has none. */
+    fit?(file: string, options?: FitReportAsk): Promise<EngineFitReport>;
+  };
 }
 
 export interface HostLocalEvaluatorDeps {
@@ -37,6 +42,18 @@ export interface HostLocalEvaluatorDeps {
   rows(): readonly LocalCatalogModel[];
   /** An artifact's §2 manifest from the same listing (`TenantModelRows.manifestOf`). */
   manifestOf(artifactId: string): ArtifactManifest | undefined;
+  /**
+   * The file view of the same store (`FileModelStore.fileOf`/`adapterDirOf`), for the engine's
+   * fit plans: the memory coexistence check of a base+candidate pair goes by the engine's own
+   * plan of the downloaded files. Without it the check cannot be answered and a two-model
+   * evaluation refuses `memory_unavailable`.
+   */
+  fitStore?: Pick<FileModelStore, "fileOf" | "adapterDirOf">;
+  /**
+   * The memory a mixture-of-experts model's experts load with (the runtime's `expertMemory`), so
+   * the fit plan is asked with what the load will get; read per evaluation.
+   */
+  expertMemory?: () => string;
   /** Where a native failure is reported (default `console.error`). */
   report?: (line: string) => void;
   /** The native addon's path (`null` = none); default: detected in `out/`, as the runtime detects it. */
@@ -59,6 +76,12 @@ export function createHostLocalEvaluator(deps: HostLocalEvaluatorDeps): StudioLo
   let loaded: { module: NativeBfiModule | null } | undefined;
   const nativeModule = (): NativeBfiModule | null =>
     (loaded ??= { module: loadNative(addon, (error) => report(nativeFailureLine(error))) }).module;
+  // The engine's fit plans of the downloaded files, resolved like the runtime's (`runtime.ts`
+  // composes the same reader over the same engine and store): the memory check goes by the
+  // load's own plan. No fitStore means no answer and a two-model evaluation refuses.
+  const fitReader = deps.fitStore
+    ? createFitReportReader({ store: deps.fitStore, engine: () => nativeModule()?.BfiEngine, report })
+    : undefined;
 
   return createLocalModelEvaluator({
     store: deps.store,
@@ -69,6 +92,8 @@ export function createHostLocalEvaluator(deps: HostLocalEvaluatorDeps): StudioLo
       if (!module) return null;
       return createBfiEvalEngine(await module.BfiEngine.create());
     },
+    fitReports: async () =>
+      fitReader ? fitReader(deps.rows(), undefined, undefined, deps.expertMemory?.()) : {},
     // The build the record's `engineVersion` names: the vendored addon's own version stamp.
     engineVersion: () => nativeSource.version,
     hardware: async () => ({ deviceMemoryBytes: os.totalmem() }),

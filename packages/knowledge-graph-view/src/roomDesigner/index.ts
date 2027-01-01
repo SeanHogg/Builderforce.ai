@@ -3,7 +3,8 @@
  * entry on purpose: a host's design tab needs the rail, not the whole World stage.
  */
 
-export { RoomDesignerRail, roomDesignFromUpload, roomFileName, type RoomDesignerRailProps } from './RoomDesignerRail';
+export { roomDesignFromUpload, roomFileName } from './roomDesignFile';
+export { RoomDesignerRail, type RoomDesignerRailProps } from './RoomDesignerRail';
 export { RoomDesignTab, type RoomDesignTabProps, type WorldRoomPorts } from './RoomDesignTab';
 export { RoomPieceInspector } from './RoomPieceInspector';
 export { useFurnitureDesigner, type FurnitureDesigner } from './useFurnitureDesigner';

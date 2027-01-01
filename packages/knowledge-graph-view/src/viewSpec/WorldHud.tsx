@@ -31,8 +31,6 @@ export interface WorldHudProps {
     setHudSlot: (node: HTMLDivElement | null) => void;
     /** No knowledge view has published (no project, or one still loading): the row's words, drawn disabled with why (`WorldHudPending`). Null once it has. */
     pending?: KnowledgeGraphLabels | null | undefined;
-    needsCount: number;
-    onNeeds: () => void;
     notInView?: number | undefined;
     onNotInView: (() => void) | undefined;
     live: boolean;
@@ -43,7 +41,7 @@ export interface WorldHudProps {
     elevator?: ReactNode;
 }
 
-export function WorldHud({ copy, scene, view, breadcrumb, setHudSlot, pending, needsCount, onNeeds, notInView, onNotInView, live, onBackToLive, onOpenOnGithub, focus, elevator }: WorldHudProps) {
+export function WorldHud({ copy, scene, view, breadcrumb, setHudSlot, pending, notInView, onNotInView, live, onBackToLive, onOpenOnGithub, focus, elevator }: WorldHudProps) {
     const { mode, setMode } = useContext(WorldModeContext);
     const toast = useContext(ToastContext);
     const copier = useCopyText();
@@ -60,7 +58,6 @@ export function WorldHud({ copy, scene, view, breadcrumb, setHudSlot, pending, n
             {pending ? <WorldHudPending labels={pending} reason={copy.hudPending} /> : null}
             <IconBar className="hud aw-modes" mode="toggle" label={copy.modeGroup} data={{ 'data-testid': 'agent-world-modes' }} value={mode} onPick={id => setMode(id as WorldMode)}
                 items={MODE_BUTTONS.map(b => ({ id: b.id, label: copy[b.labelKey], name: copy[b.labelKey], icon: b.icon, title: copy[b.hintKey] }))} />
-            {needsCount > 0 ? <button type="button" className="ds-chip aw-needs" data-testid="agent-world-needs" onClick={onNeeds}>{fillTemplate(copy.needsYouCount, { n: needsCount })}</button> : null}
             {notInView ? <button type="button" className="hud aw-hidden-chip" data-testid="agent-world-not-in-view" disabled={!onNotInView} onClick={onNotInView}>{fillTemplate(copy.notInView, { n: notInView })}</button> : null}
             <div className="aw-notes">
                 {live ? null : <div className="hud aw-replaybar" role="status" data-testid="agent-world-replaybar"><span>{copy.replayingCommit}</span>

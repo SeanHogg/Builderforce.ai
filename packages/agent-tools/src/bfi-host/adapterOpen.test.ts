@@ -176,3 +176,48 @@ describe("withTenantAdapters — status and download", () => {
     expect(await text(opened.stream)).toBe("WEIGHT");
   });
 });
+
+describe("withTenantAdapters — fileOf and adapterDirOf", () => {
+  it("an adapter's fileOf is its base's file; adapterDirOf is the adapter's own folder", async () => {
+    const dir = tempDir();
+    const rows = rowsOf(BASE, LORA);
+    put(dir, "base1", "model.gguf", "WEIGHT");
+    storeManifest(dir, BASE_MANIFEST);
+    put(dir, "lora1", "adapter_model.safetensors", "LORA");
+    put(dir, "lora1", "adapter_config.json", '{"r":8}');
+    const store = createFileModelStore(dir, vi.fn(), { rows: () => rows });
+    storeManifest(dir, LORA_MANIFEST);
+    const adapterRef = refOf(rows, "tenant-lora1");
+    expect(await store.fileOf?.(adapterRef)).toBe(path.join(dir, "tenant", "base1", "model.gguf"));
+    expect(await store.adapterDirOf?.(adapterRef)).toBe(path.join(dir, "tenant", "lora1"));
+    // Any other row has no adapter folder; its fileOf is its own file.
+    expect(await store.adapterDirOf?.(refOf(rows, "tenant-base1"))).toBeUndefined();
+    expect(await store.fileOf?.(refOf(rows, "tenant-base1"))).toBe(path.join(dir, "tenant", "base1", "model.gguf"));
+  });
+
+  it("an adapter whose files are absent has no folder to name", async () => {
+    const dir = tempDir();
+    const rows = rowsOf(BASE, LORA);
+    put(dir, "base1", "model.gguf", "WEIGHT");
+    const store = createFileModelStore(dir, vi.fn(), { rows: () => rows });
+    storeManifest(dir, BASE_MANIFEST);
+    expect(await store.adapterDirOf?.(refOf(rows, "tenant-lora1"))).toBeUndefined();
+  });
+
+  it("a nested PEFT bundle's folder is the weights file's own folder", async () => {
+    const dir = tempDir();
+    const files = ["extra.safetensors", "peft/adapter_config.json", "peft/adapter_model.safetensors"];
+    const listing = { ...LORA, files: files.map((file) => ({ path: file, bytes: 4 })) };
+    const contents = { "extra.safetensors": "SKIP", "peft/adapter_config.json": '{"r":8}', "peft/adapter_model.safetensors": "LORA" };
+    const rows = rowsOf(BASE, listing);
+    put(dir, "base1", "model.gguf", "WEIGHT");
+    storeManifest(dir, BASE_MANIFEST);
+    mkdirSync(path.join(dir, "tenant", "lora1", "peft"), { recursive: true });
+    put(dir, "lora1", "extra.safetensors", "SKIP");
+    put(dir, "lora1", "peft/adapter_config.json", '{"r":8}');
+    put(dir, "lora1", "peft/adapter_model.safetensors", "LORA");
+    const store = createFileModelStore(dir, vi.fn(), { rows: () => rows });
+    storeManifest(dir, manifestFor(listing, contents));
+    expect(await store.adapterDirOf?.(refOf(rows, "tenant-lora1"))).toBe(path.join(dir, "tenant", "lora1", "peft"));
+  });
+});

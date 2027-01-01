@@ -367,7 +367,7 @@ async function diagramObjects(file: File, t: ImportTranslator): Promise<Imported
   if (notation.write) {
     // Counted for the card, not required by it: a Mermaid sequence diagram has
     // no graph to count and is still a perfectly good diagram to keep.
-    const graph = await notation.read?.(source).catch(() => null) ?? null;
+    const graph = await notation.read?.(source).catch(recordedFailure('Counting the shapes of an imported diagram', null)) ?? null;
     return [diagramObject(file, {
       source,
       format: notation.id,
@@ -468,6 +468,9 @@ export async function importCanvasFile(
   };
 }
 
+/** The file lands without its source bytes, and why is reported. */
+const keptWithoutBytes = (caught: unknown): null => recordedFailure("Keeping an imported file's source bytes", null)(caught);
+
 async function deriveObjects(
   file: File,
   t: ImportTranslator,
@@ -491,7 +494,7 @@ async function deriveObjects(
   // reading its shapes is a conversion a person asks for, not one that happens
   // to their logo on the way in.
   if (extension !== 'svg') {
-    const diagram = await diagramObjects(file, t).catch(() => null);
+    const diagram = await diagramObjects(file, t).catch(recordedFailure('Reading an imported file as a diagram', null));
     if (diagram?.length) return diagram;
   }
 
@@ -587,7 +590,7 @@ async function deriveObjects(
         // bytes: `sourceMediaUrl` while the package is on this device, then the
         // `sourceFileKey` the upload queue sets beside it, which is what the
         // export reads.
-        const retained = retainAttachmentBytes ? await retainAttachmentBytes(file).catch(() => null) : null;
+        const retained = retainAttachmentBytes ? await retainAttachmentBytes(file).catch(keptWithoutBytes) : null;
         return [documentObject(file, read.markdown, t, {
           ...(read.title ? { documentTitle: read.title } : {}),
           sourceFormat: 'DOCX',
@@ -622,7 +625,7 @@ async function deriveObjects(
         // server-side — IF its bytes survive past this function. Without a
         // strategy (or when one fails) it lands exactly as before: honest, but
         // a dead end for any tool that would otherwise escalate it.
-        const retained = retainAttachmentBytes ? await retainAttachmentBytes(file).catch(() => null) : null;
+        const retained = retainAttachmentBytes ? await retainAttachmentBytes(file).catch(keptWithoutBytes) : null;
         return [attachmentObject(file, t, {
           subtitle: t('pdfPages', { pages: read.pageCount }),
           status: t('statusTextUnavailable'),
@@ -646,7 +649,7 @@ async function deriveObjects(
     // worth keeping too — a container that fails to parse in the browser
     // (a scanned PDF chief among them) is exactly the case a server-side
     // multimodal read can still salvage.
-    const retained = retainAttachmentBytes ? await retainAttachmentBytes(file).catch(() => null) : null;
+    const retained = retainAttachmentBytes ? await retainAttachmentBytes(file).catch(keptWithoutBytes) : null;
     return [attachmentObject(file, t, { status: t('statusUnreadable') }, retained)];
   }
 

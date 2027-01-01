@@ -11,6 +11,7 @@ import { placeRunOf, type PlaceAction, type WorkspaceSiteValue } from '../stage/
 import type { AgentWorldRow, ObjectViewModel, WorldRoom } from './agentWorldTypes';
 import type { WorldEditing } from './worldEditing';
 import type { InteriorDoor } from './interior/interiorSource';
+import type { WorldSessions } from './sessions/worldSessions';
 
 export interface WorldSiteInputs {
     places: readonly AgentWorldRow[];
@@ -30,6 +31,8 @@ export interface WorldSiteInputs {
     editing?: WorldEditing | undefined;
     /** The way inside a place (`useWorldInterior`). */
     interior?: InteriorDoor | undefined;
+    /** The person's sessions on the ground (`AgentWorldSurfaceProps.sessions`). */
+    sessions?: WorldSessions | undefined;
 }
 
 /** The object view's own handler for an action; absent ⇒ the host cannot run it. */
@@ -37,7 +40,7 @@ export function objectAction(view: Pick<ObjectViewModel, 'onRun' | 'onStop' | 'o
     return action === 'run' ? view.onRun : action === 'stop' ? view.onStop : view.onPublish;
 }
 
-export function useWorldSite({ places, openPlace, pickPlace, picked, objectView, canOpen, focusPanel, room, editing, interior }: WorldSiteInputs) {
+export function useWorldSite({ places, openPlace, pickPlace, picked, objectView, canOpen, focusPanel, room, editing, interior, sessions }: WorldSiteInputs) {
     const [opened, setOpened] = useState<string>();
     const pending = useRef<{ id: string; action: PlaceAction } | null>(null);
     const hasObject = objectView != null;
@@ -76,6 +79,7 @@ export function useWorldSite({ places, openPlace, pickPlace, picked, objectView,
         ...(room ? { room } : {}),
         ...(editing ? { editing } : {}),
         ...(interior ? { interior } : {}),
+        ...(sessions ? { sessions } : {}),
         ...(canOpen ? {
             placeAction: (id: string, action: PlaceAction) => {
                 pending.current = null;
@@ -92,6 +96,6 @@ export function useWorldSite({ places, openPlace, pickPlace, picked, objectView,
                 openPlace(id);
             },
         } : {}),
-    }), [places, open, pick, openId, objectView, hasObject, focusPanel, canOpen, openPlace, room, editing, interior]);
+    }), [places, open, pick, openId, objectView, hasObject, focusPanel, canOpen, openPlace, room, editing, interior, sessions]);
     return { site: value, openPlace: open };
 }

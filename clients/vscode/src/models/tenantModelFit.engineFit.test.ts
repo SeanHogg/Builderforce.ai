@@ -87,4 +87,28 @@ describe("tenant models judged by the engine's header-derived plan", () => {
     const silent = await judge(undefined, "absent")(listingOf(), true);
     expect(silent.models[0]).toMatchObject({ state: "downloadable" });
   });
+
+  it("two loaded models are judged by their own plans, independently", async () => {
+    // A second model whose estimate fits (1 GiB file) but whose plan refuses, beside m1's
+    // estimate-refused, plan-fitting one: each row takes its own report's answer.
+    const second = tenantCatalogRows([{ id: "m2", format: "gguf", architecture: "qwen3", files: [{ path: "model.gguf", bytes: GIB }] }])[0]!;
+    const fitting = plan();
+    const refused = plan({ fits: false, needBytes: 20 * GIB, detail: "20 bytes over this host's 16 for the CPU backend" });
+    const standing = await createTenantModelJudge({
+      status: async () => "ready" as const,
+      support: async () => device({ [REF]: fitting, [second.ref]: refused }),
+      loadable: ["qwen3"],
+      report: vi.fn(),
+    })({
+      rows: [row!, second],
+      manifests: new Map(),
+      routingFacts: [
+        { ref: REF, artifactId: "m1", roles: ["code"], promoted: true },
+        { ref: second.ref, artifactId: "m2", roles: ["code"], promoted: true },
+      ],
+    }, true);
+    expect(standing.models[0]).toMatchObject({ ref: REF, state: "ready" });
+    expect(standing.models[1]).toMatchObject({ ref: second.ref, state: "unsupported", reason: "memory_insufficient" });
+    expect(standing.routing.map((entry) => entry.ref)).toEqual([REF]);
+  });
 });

@@ -17,6 +17,18 @@ import { ENGINE_IDS, type EngineId } from './formats.js';
 /** The record layout's version. Readers refuse anything else; writers always write this one. */
 export const EVALUATION_RECORD_VERSION = 1;
 
+/** The largest record a reader accepts (serialized). A record holds identities and means, never rows. */
+export const EVALUATION_RECORD_MAX_BYTES = 32 * 1024;
+
+/**
+ * The floor of the control comparison: each arm — candidate, base, retrieval — must have
+ * answered at least this many held-out rows for a win to stand (the server's held-out floor).
+ */
+export const EVALUATION_MIN_ARM_ROWS = 10;
+
+/** The win margin: the candidate's mean ROUGE-L must clear EVERY control's by at least this. */
+export const EVALUATION_MIN_ROUGEL_MARGIN = 0.02;
+
 /**
  * One arm of the paired comparison, all answering the SAME held-out prompts:
  *   - `base`      the base model alone (the job's base artifact, or an adapter's base);
@@ -31,9 +43,9 @@ export const EVALUATION_ARM_IDS: readonly EvaluationArmId[] = ['base', 'candidat
 export interface EvaluationArmMetrics {
   /** Held-out rows this arm answered (a row it failed on counts in `EvaluationRecord.counts.failures`, not here). */
   rows: number;
-  /** Mean exact match (0..1) over the answered rows; absent when none answered. */
+  /** Mean exact match (0..1) over the rows EVERY comparison arm answered (the paired set; absent when it is empty). */
   exact?: number;
-  /** Mean ROUGE-L (0..1) over the answered rows; absent when none answered. */
+  /** Mean ROUGE-L (0..1) over the paired set, so no arm is scored only on its own successes. */
   rougeL?: number;
   /** Rows whose output matched the expected text exactly. */
   passes: number;
@@ -56,6 +68,57 @@ export interface EvaluationArmMetrics {
 export type EvaluationDecision = 'beats-controls' | 'does-not-beat-controls' | 'no-control';
 
 export const EVALUATION_DECISIONS: readonly EvaluationDecision[] = ['beats-controls', 'does-not-beat-controls', 'no-control'];
+
+/**
+ * The comparison's floor and margin. As the decision's INPUT they override the defaults (the
+ * server's); as the record's `decisionLimits` they name what the writer enforced, so a reader
+ * never has to know the evaluator's version to read a verdict.
+ */
+export interface EvaluationDecisionLimits {
+  minRows?: number;
+  minRougeLMargin?: number;
+  /** The rows every comparison arm answered, over which the arms' ROUGE-L means were computed. */
+  pairedRows?: number;
+}
+
+/**
+ * THE decision rule, recomputed from the per-arm metrics — the ONE function every host derives
+ * `decision` with, so a posted decision is a claim that can be checked, never trusted:
+ *
+ *   - `no-control`            there was no base arm to compare against;
+ *   - `does-not-beat-controls` any of: a held-out row the candidate FAILED on (`counts.failures`),
+ *                             a MISSING retrieval arm (it cannot count as beaten), an arm under
+ *                             the row floor, a missing ROUGE-L, or a win under the margin;
+ *   - `beats-controls`        the candidate's mean ROUGE-L clears the base's AND the retrieval
+ *                             control's by the margin, on enough rows, with no failures.
+ */
+export function recomputeEvaluationDecision(
+  record: Pick<EvaluationRecord, 'arms' | 'counts'>,
+  limits: EvaluationDecisionLimits = {},
+): EvaluationDecision {
+  const minRows = limits.minRows ?? EVALUATION_MIN_ARM_ROWS;
+  const margin = limits.minRougeLMargin ?? EVALUATION_MIN_ROUGEL_MARGIN;
+  const candidate = record.arms.candidate;
+  const base = record.arms.base;
+  if (!candidate || !base) return 'no-control';
+  const retrieval = record.arms.retrieval;
+  if (!retrieval || record.counts.failures > 0) return 'does-not-beat-controls';
+  if (candidate.rows < minRows || base.rows < minRows || retrieval.rows < minRows) return 'does-not-beat-controls';
+  const c = candidate.rougeL;
+  const b = base.rougeL;
+  const r = retrieval.rougeL;
+  if (c === undefined || b === undefined || r === undefined) return 'does-not-beat-controls';
+  // A hair of slack for binary floating point at the margin boundary.
+  return c - b >= margin - 1e-9 && c - r >= margin - 1e-9 ? 'beats-controls' : 'does-not-beat-controls';
+}
+
+/** The decoding the arms ran with, pinned so a record says HOW its answers were produced. */
+export interface EvaluationGeneration {
+  /** 0 is greedy (deterministic) decoding. */
+  temperature: number;
+  /** The bound one generation was allowed. */
+  maxTokens: number;
+}
 
 /** Which dataset, which predetermined split of it, and how many of its rows were scored. */
 export interface EvaluationDatasetIdentity {
@@ -110,6 +173,10 @@ export interface EvaluationRecord {
     failures: number;
   };
   decision: EvaluationDecision;
+  /** The limits {@link decision} enforced (minimum paired rows, RougeL margin). */
+  decisionLimits?: EvaluationDecisionLimits;
+  /** The decoding every arm ran with; a record whose pinned mode differs from what ran is rejected by its writer. */
+  generation?: EvaluationGeneration;
   /** ISO-8601 time the evaluation completed. */
   createdAt: string;
 }
@@ -128,11 +195,27 @@ const isNonNegativeNumber = (value: unknown): value is number =>
 const isUnitInterval = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
 
+const RECORD_KEYS: readonly string[] = [
+  'version', 'artifactId', 'artifactDigest', 'baseArtifactId', 'baseDigest', 'adapterArtifactId', 'adapterDigest',
+  'template', 'dataset', 'engine', 'backend', 'engineVersion', 'evaluatorVersion', 'hardware', 'arms', 'counts',
+  'decision', 'decisionLimits', 'generation', 'createdAt',
+];
+const DATASET_KEYS: readonly string[] = ['id', 'digest', 'split', 'seed', 'evalRatio', 'rows'];
+const HARDWARE_KEYS: readonly string[] = ['backend', 'deviceMemoryBytes', 'gpu'];
+const ARM_KEYS: readonly string[] = ['rows', 'exact', 'rougeL', 'passes', 'ttftMsP50', 'ttftMsP95', 'decodeTokensPerSec', 'memoryBytes', 'loadMs'];
+const COUNTS_KEYS: readonly string[] = ['functionalPasses', 'lostPasses', 'failures'];
+
+/** The keys of `value` the contract does not name; a strict record carries nothing else. */
+function unknownKeys(value: Record<string, unknown>, allowed: readonly string[]): string[] {
+  return Object.keys(value).filter((key) => !allowed.includes(key));
+}
+
 function armProblems(name: string, arm: unknown, out: string[]): void {
   if (!isRecord(arm)) {
     out.push(`arm ${name} is not an object`);
     return;
   }
+  for (const key of unknownKeys(arm, ARM_KEYS)) out.push(`arm ${name} has unknown key ${key}`);
   if (!isNonNegativeInt(arm.rows)) out.push(`arm ${name}.rows must be a non-negative integer`);
   if (!isNonNegativeInt(arm.passes)) out.push(`arm ${name}.passes must be a non-negative integer`);
   if (isNonNegativeInt(arm.rows) && isNonNegativeInt(arm.passes) && (arm.passes as number) > (arm.rows as number)) {
@@ -148,11 +231,24 @@ function armProblems(name: string, arm: unknown, out: string[]): void {
 /**
  * Every problem `value` has as an `EvaluationRecord`, in words a log can print; empty when it is
  * one. Required identities (artifact, digests, dataset, engine, versions, template, `createdAt`)
- * must be present and well-formed, and every metric must sit in its range.
+ * must be present and well-formed, every metric must sit in its range, the shape is STRICT (an
+ * unknown key at any level, or a payload over {@link EVALUATION_RECORD_MAX_BYTES}, is refused),
+ * and the decision must equal what {@link recomputeEvaluationDecision} derives from the arms —
+ * the server's row floor and ROUGE-L margin included.
  */
 export function evaluationRecordProblems(value: unknown): string[] {
   const out: string[] = [];
   if (!isRecord(value)) return ['an evaluation record is an object'];
+  let serialized: number | null = null;
+  try {
+    serialized = JSON.stringify(value).length;
+  } catch {
+    out.push('an evaluation record must be JSON-serializable');
+  }
+  if (serialized !== null && serialized > EVALUATION_RECORD_MAX_BYTES) {
+    out.push(`an evaluation record must be at most ${EVALUATION_RECORD_MAX_BYTES} bytes`);
+  }
+  for (const key of unknownKeys(value, RECORD_KEYS)) out.push(`unknown key ${key}`);
   if (value.version !== EVALUATION_RECORD_VERSION) out.push(`version must be ${EVALUATION_RECORD_VERSION}`);
   if (!isNonEmptyString(value.artifactId)) out.push('artifactId must be a non-empty string');
   if (!isSha256Hex(value.artifactDigest)) out.push('artifactDigest must be 64 lowercase hex characters');
@@ -167,11 +263,30 @@ export function evaluationRecordProblems(value: unknown): string[] {
   if (!isNonEmptyString(value.evaluatorVersion)) out.push('evaluatorVersion must be a non-empty string');
   if (typeof value.createdAt !== 'string' || Number.isNaN(Date.parse(value.createdAt))) out.push('createdAt must be an ISO-8601 timestamp');
   if (typeof value.decision !== 'string' || !EVALUATION_DECISIONS.includes(value.decision as EvaluationDecision)) out.push('decision must be a known evaluation decision');
+  if (value.decisionLimits !== undefined) {
+    if (!isRecord(value.decisionLimits)) {
+      out.push('decisionLimits is not an object');
+    } else {
+      const limits = value.decisionLimits;
+      if (limits.minRows !== undefined && !isNonNegativeInt(limits.minRows)) out.push('decisionLimits.minRows must be a non-negative integer');
+      if (limits.minRougeLMargin !== undefined && !isUnitInterval(limits.minRougeLMargin)) out.push('decisionLimits.minRougeLMargin must be between 0 and 1');
+      if (limits.pairedRows !== undefined && !isNonNegativeInt(limits.pairedRows)) out.push('decisionLimits.pairedRows must be a non-negative integer');
+    }
+  }
+  if (value.generation !== undefined) {
+    if (!isRecord(value.generation)) {
+      out.push('generation is not an object');
+    } else {
+      if (!isNonNegativeNumber(value.generation.temperature)) out.push('generation.temperature must be a non-negative number');
+      if (!isNonNegativeInt(value.generation.maxTokens) || (value.generation.maxTokens as number) === 0) out.push('generation.maxTokens must be a positive integer');
+    }
+  }
 
   if (!isRecord(value.dataset)) {
     out.push('dataset is not an object');
   } else {
     const ds = value.dataset;
+    for (const key of unknownKeys(ds, DATASET_KEYS)) out.push(`unknown dataset key ${key}`);
     if (!isNonEmptyString(ds.id)) out.push('dataset.id must be a non-empty string');
     if (!isSha256Hex(ds.digest)) out.push('dataset.digest must be 64 lowercase hex characters');
     if (ds.split !== 'eval') out.push('dataset.split must be eval');
@@ -183,6 +298,7 @@ export function evaluationRecordProblems(value: unknown): string[] {
   if (!isRecord(value.hardware)) {
     out.push('hardware is not an object');
   } else {
+    for (const key of unknownKeys(value.hardware, HARDWARE_KEYS)) out.push(`unknown hardware key ${key}`);
     if (!isNonEmptyString(value.hardware.backend)) out.push('hardware.backend must be a non-empty string');
     if (value.hardware.deviceMemoryBytes !== undefined && !isNonNegativeInt(value.hardware.deviceMemoryBytes)) {
       out.push('hardware.deviceMemoryBytes must be a non-negative integer');
@@ -207,6 +323,7 @@ export function evaluationRecordProblems(value: unknown): string[] {
     out.push('counts is not an object');
   } else {
     const counts = value.counts;
+    for (const key of unknownKeys(counts, COUNTS_KEYS)) out.push(`unknown counts key ${key}`);
     for (const key of ['functionalPasses', 'lostPasses', 'failures'] as const) {
       if (!isNonNegativeInt(counts[key])) out.push(`counts.${key} must be a non-negative integer`);
     }
@@ -227,6 +344,15 @@ export function evaluationRecordProblems(value: unknown): string[] {
       } else if ((counts.lostPasses as number) !== 0) {
         out.push('counts.lostPasses without a base arm must be 0');
       }
+    }
+  }
+
+  // The decision is derived, never trusted: on an otherwise well-formed record it must equal what
+  // the arms recompute to under the server's floor and margin (`recomputeEvaluationDecision`).
+  if (out.length === 0) {
+    const recomputed = recomputeEvaluationDecision(value as unknown as Pick<EvaluationRecord, 'arms' | 'counts'>);
+    if (value.decision !== recomputed) {
+      out.push(`decision ${value.decision} contradicts the per-arm metrics (recomputed ${recomputed})`);
     }
   }
   return out;

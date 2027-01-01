@@ -3,15 +3,15 @@ import { prefersReducedMotion } from '../../environment';
 import { fillTemplate } from '../../labels';
 import type { SceneLabels } from '../../labels/surface.scene';
 import { cssVar, worldCssVar } from '../../scene/themeColors';
-import { AGENT_TONES, type AgentTone, type ThemeTone } from '../../scene/themeTokens';
+import { AGENT_SLOT_TONES, type AgentSlotTone, type ThemeTone } from '../../scene/themeTokens';
 import type { Placement } from '../types';
 
-/** Somebody on a floor: one coloured dot in the elevator (mockup `#elevator .dots`), in the agent's own colour (`agentTone`). */
-export interface ElevatorAgent { id: string; label: string; tone: AgentTone | ThemeTone }
+/** Somebody on a floor: one coloured dot in the elevator (mockup `#elevator .dots`), in the agent's own colour (`figureTone`). */
+export interface ElevatorAgent { id: string; label: string; tone: AgentSlotTone | ThemeTone }
 
-/** A dot's colour: an agent tone from the World palette (`--stage-agent-N`), any other tone from the view's. */
+/** A dot's colour: an agent's tone from the World palette, any other tone from the view's. */
 const dotColour = (tone: ElevatorAgent['tone']): string =>
-    ((AGENT_TONES as readonly string[]).includes(tone) ? worldCssVar(tone as AgentTone) : cssVar(tone as ThemeTone));
+    ((AGENT_SLOT_TONES as readonly string[]).includes(tone) ? worldCssVar(tone as AgentSlotTone) : cssVar(tone as ThemeTone));
 
 /** What the host knows about the building's files right now: change counts and who is at each, by file ref. */
 export interface ElevatorActivity {

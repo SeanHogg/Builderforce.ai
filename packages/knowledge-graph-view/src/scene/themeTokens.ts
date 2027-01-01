@@ -166,6 +166,25 @@ export const WORLD_TOKENS = {
     agent5: ['--stage-agent-5', '--bf-accent'],
     agent6: ['--stage-agent-6', '--bf-accent'],
     agent7: ['--stage-agent-7', '--bf-accent'],
+    // The colour of each area, worn by the agents that work for it.
+    areaIdea: ['--stage-idea', '--bf-accent'],
+    areaMake: ['--stage-make', '--bf-accent'],
+    areaRun: ['--stage-run', '--bf-accent'],
+    areaMeasure: ['--stage-measure', '--bf-accent'],
+    areaReach: ['--stage-reach', '--bf-accent'],
+    // The island: the sea inwards to the sand and the grass (`terrain/groundMesh.ts`), then what grows and stands on it.
+    seaDeep: ['--stage-sea-deep', '--bf-surface'],
+    sea: ['--stage-sea', '--bf-surface-2'],
+    shallows: ['--stage-shallows', '--bf-surface-2'],
+    foam: ['--stage-foam', '--bf-border'],
+    sandWet: ['--stage-sand-wet', '--bf-surface-2'],
+    sand: ['--stage-sand', '--bf-surface-2'],
+    meadow: ['--stage-meadow', '--bf-surface-2'],
+    pine: ['--stage-pine', '--bf-success'],
+    bark: ['--stage-bark', '--bf-text-muted'],
+    lampLight: ['--stage-lamp-light', '--bf-warning'],
+    // My account's ground and buildings; the five towns wear their area's colour.
+    account: ['--stage-account', '--bf-accent'],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type WorldTone = keyof typeof WORLD_TOKENS;
@@ -176,8 +195,12 @@ export const SITE_TONES = ['site1', 'site2', 'site3', 'site4', 'site5', 'site6']
 /** The agent palette, in token order (`--stage-agent-1..7`). */
 export const AGENT_TONES = ['agent1', 'agent2', 'agent3', 'agent4', 'agent5', 'agent6', 'agent7'] as const satisfies readonly WorldTone[];
 
+/** Every tone an agent can wear, by `agentColourSlot`: the palette, then one per area (the order of `AGENT_COLOUR_SLOTS`). */
+export const AGENT_SLOT_TONES = [...AGENT_TONES, 'areaIdea', 'areaMake', 'areaRun', 'areaMeasure', 'areaReach'] as const satisfies readonly WorldTone[];
+
 export type SiteTone = (typeof SITE_TONES)[number];
 export type AgentTone = (typeof AGENT_TONES)[number];
+export type AgentSlotTone = (typeof AGENT_SLOT_TONES)[number];
 
 /** A deterministic slot in an ordered set: any index (negative, fractional, huge) wraps into `0..length-1`. */
 function slot(index: number, length: number): number {

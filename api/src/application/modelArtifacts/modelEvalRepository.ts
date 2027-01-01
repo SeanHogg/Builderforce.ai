@@ -39,10 +39,13 @@ export interface ModelEvalRecord {
 }
 
 /**
- * An eval as a page of verdicts reads it: without the per-row samples. Its own type, so it cannot
- * stand in for an arm of the two-sample comparison (`decidePromotion`), which would then judge no rows.
+ * An eval as a page of verdicts reads it: a SUMMARY — without the per-row samples and without the
+ * full `EvaluationRecord`, neither of which a list ever needs (and a record can be kilobytes a row).
+ * Its own type, so it cannot stand in for an arm of the two-sample comparison (`decidePromotion`),
+ * which would then judge no rows. The single-eval read ({@link ModelEvalRepository.latestFor})
+ * keeps both.
  */
-export type EvalVerdictRecord = Omit<ModelEvalRecord, 'metrics'> & { metrics: Omit<StoredEvalMetrics, 'rowScores'> };
+export type EvalVerdictRecord = Omit<ModelEvalRecord, 'metrics' | 'record'> & { metrics: Omit<StoredEvalMetrics, 'rowScores'> };
 
 export type NewModelEvalRecord = Omit<ModelEvalRecord, 'id' | 'createdAt' | 'source' | 'record'> & { source: EvalSource; record?: EvaluationRecord | null };
 
@@ -67,8 +70,9 @@ export interface ModelEvalRepository {
   latestFor(tenantId: number, artifactId: string, datasetId: string): Promise<ModelEvalRecord | null>;
   /**
    * {@link latestFor} for many pairs in ONE query, keyed by {@link evalPairKey}; absent = none.
-   * `metrics.rowScores` is left out: a page of verdicts never reads the samples, and a client eval
-   * may carry 10 000 of them. A two-sample comparison reads them through {@link latestFor}.
+   * `metrics.rowScores` and `record` are left out: a page of verdicts never reads the samples (a
+   * client eval may carry 10 000 of them) nor the full record. A two-sample comparison — or any
+   * read that needs the record — goes through {@link latestFor}.
    */
   latestForMany(tenantId: number, pairs: readonly EvalPair[]): Promise<Map<string, EvalVerdictRecord>>;
 }

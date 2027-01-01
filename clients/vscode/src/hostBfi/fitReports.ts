@@ -3,13 +3,15 @@
  * (`LocalCpuSupport.fitReports`): read from each model's file, once per state of the file
  * (`suppliedFileStamp`), with the K/V type and expert memory the load will use — so a tenant
  * row's memory decision is the load's own plan, not the row's pre-download estimate. An adapter
- * row's plan is read from its BASE's file with the adapter's folder, as the load merges it; with
- * no base file on disk there is no exact plan, and the row keeps the estimate. Answers live as
- * long as the reader, in memory only, so none outlives the addon that gave it.
+ * row's plan is read from its BASE's file — what `fileOf` answers for it, as the load opens it —
+ * with the adapter's OWN folder (`adapterDirOf`, as the load merges it); with no base file or no
+ * adapter folder on disk there is no exact plan, and the row keeps the estimate. Answers live as
+ * long as the reader, in memory only, so none outlives the addon that gave it. A plan is a pure
+ * function of the file's state and the ask (the engine plans against a fixed machine, not the
+ * moment's free memory), so the stamp and ask key are the whole cache key.
  *
- * Node only (fs, through the stamp and the adapter's folder).
+ * Node only (fs, through the stamp).
  */
-import * as path from "node:path";
 import { suppliedFileStamp, type FileModelStore, type TenantCatalogSnapshot } from "@builderforce/agent-tools/node-bfi-host";
 import {
   EXPERT_KV_DTYPE,
@@ -33,7 +35,7 @@ export interface FitReportAsk {
 }
 
 export interface FitReportReaderDeps {
-  store: Pick<FileModelStore, "fileOf">;
+  store: Pick<FileModelStore, "fileOf" | "adapterDirOf">;
   /** The native engine, which reads one model file. None, or one from before `fit` (an older
    *  addon), answers no reports and every row keeps the estimate. Called per listing, so asking
    *  for a reader does not load the addon. */
@@ -87,17 +89,16 @@ export function createFitReportReader({ store, engine, report = (line: string) =
     expertMemory: string | number | undefined,
   ): Promise<EngineFitReport | null> => {
     try {
-      const own = await store.fileOf?.(row.ref, snapshot);
-      if (own === undefined) return null;
-      let file = own;
+      const file = await store.fileOf?.(row.ref, snapshot);
+      if (file === undefined) return null;
       const ask: FitReportAsk = {};
       if (isTenantAdapterRow(row) && row.source.kind === "tenant") {
-        // The engine loads the adapter over its base: the plan is of the base's file, with the
-        // adapter's folder read from disk. Without the base there is no exact plan.
-        const base = row.source.baseRef ? await store.fileOf?.(row.source.baseRef, snapshot) : undefined;
-        if (base === undefined) return null;
-        file = base;
-        ask.loraAdapter = { dir: path.dirname(own), ...(row.source.architecture ? { architecture: row.source.architecture } : {}) };
+        // The engine loads the adapter over its base: `fileOf` already answered the base's file
+        // for this row, and the adapter's own folder comes from the same listing. Without it
+        // there is no exact plan.
+        const dir = await store.adapterDirOf?.(row.ref, snapshot);
+        if (dir === undefined) return null;
+        ask.loraAdapter = { dir, ...(row.source.architecture ? { architecture: row.source.architecture } : {}) };
       }
       if (modelHasExperts(row, sizes)) ask.kvDtype = EXPERT_KV_DTYPE;
       if (expertMemory !== undefined) ask.expertMemory = expertMemory;

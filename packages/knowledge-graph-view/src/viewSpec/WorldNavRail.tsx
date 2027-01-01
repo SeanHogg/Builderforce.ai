@@ -38,7 +38,11 @@ export interface WorldNavRailProps {
     onFlat: ((flat: boolean) => void) | undefined;
     /** Opens the coach; undefined before the world draws (the ? stays, disabled). */
     onHelp: (() => void) | undefined;
+    /** The page's full screen. Absent ⇒ the host has none of its own (the editor's window does it), and the column has no such control. */
+    fullScreen?: WorldFullScreen | undefined;
 }
+
+export interface WorldFullScreen { on: boolean; toggle(): void }
 
 /** The compass needle: the only part that follows the heading store while the camera turns (`worldHeading.ts`). */
 function WorldCompass({ fallback }: { fallback: number }) {
@@ -52,9 +56,10 @@ function WorldCompass({ fallback }: { fallback: number }) {
 
 const navItem = (id: string, label: string, icon: IconBarItem['icon'], disabled: boolean): IconBarItem => ({ id, label, icon, disabled, data: { 'data-nav': id } });
 
-export function WorldNavRail({ copy, rig, flat, onFlat, onHelp }: WorldNavRailProps) {
+export function WorldNavRail({ copy, rig, flat, onFlat, onHelp, fullScreen }: WorldNavRailProps) {
     const pick = (id: string) => {
-        if (id === 'flat') onFlat?.(!flat);
+        if (id === 'fullscreen') fullScreen?.toggle();
+        else if (id === 'flat') onFlat?.(!flat);
         else if (id === 'help') onHelp?.();
         else rig?.nav(id as NavAction);
     };
@@ -92,7 +97,9 @@ export function WorldNavRail({ copy, rig, flat, onFlat, onHelp }: WorldNavRailPr
             {/* Flat / 3D names the view it goes to, so it is an action, not a pressed state beside a label that already swapped. */}
             <IconBar mode="actions" orientation="vertical" label={copy.navGroup} value={null} onPick={pick} items={[
                 navItem('in', copy.navIn, 'plus', pending), navItem('reset', copy.navReset, 'fit-view', pending),
-                navItem('flat', flat ? copy.nav3d : copy.navFlat, flat ? 'three-d' : 'minimap', !onFlat), navItem('help', copy.navHelp, 'help', !onHelp),
+                navItem('flat', flat ? copy.nav3d : copy.navFlat, flat ? 'three-d' : 'minimap', !onFlat),
+                ...(fullScreen ? [navItem('fullscreen', fullScreen.on ? copy.exitFullScreen : copy.fullScreen, fullScreen.on ? 'exit-fullscreen' : 'fullscreen', false)] : []),
+                navItem('help', copy.navHelp, 'help', !onHelp),
             ]} />
         </div>
     );

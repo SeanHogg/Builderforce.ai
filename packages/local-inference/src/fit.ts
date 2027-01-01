@@ -275,16 +275,18 @@ function cpuFit(model: Pick<LocalCatalogModel, 'requires' | 'bytes'> & { ref?: s
   return place === 'memory' ? held : { ...held, readsFromDisk: place === 'disk' ? true : 'unknown' };
 }
 
-/** The fit by the engine's header-derived `report` of the model's file: its need against the
- *  memory this host grants the CPU backend (the report's own budget where the host names none).
- *  The plan is the CPU backend's — a GPU allocation is judged as it always was, never by this. */
+/** The fit by the engine's header-derived `report` of the model's file: an explicit refusal
+ *  (`fits: false`, with its `detail`) stands as one and is never turned into a fit. A loadable
+ *  model's need is compared to the memory this host grants the CPU backend (the report's own
+ *  budget where the host names none) — unless its experts page from disk, whose over-budget
+ *  share the engine hands back under pressure, so its `fits` already sized the placement. The
+ *  plan is the CPU backend's — a GPU allocation is judged as it always was, never by this. */
 function reportedCpuFit(report: EngineFitReport, cpu: LocalCpuSupport, refused: LocalModelFit): LocalModelFit {
-  const ceiling = cpu.maxMemoryBytes ?? report.budgetBytes;
-  if (!report.fits || report.needBytes > ceiling) {
-    return { ...refused, ...(report.detail ? { detail: report.detail } : {}), engineFit: report };
-  }
+  if (!report.fits) return { ...refused, ...(report.detail ? { detail: report.detail } : {}), engineFit: report };
   const held: LocalModelFit = { fits: true, backend: 'cpu', engineFit: report };
-  return report.experts?.placement === 'disk' ? { ...held, readsFromDisk: true } : held;
+  if (report.experts?.placement === 'disk') return { ...held, readsFromDisk: true };
+  const ceiling = cpu.maxMemoryBytes ?? report.budgetBytes;
+  return report.needBytes > ceiling ? { ...refused, engineFit: report } : held;
 }
 
 /**

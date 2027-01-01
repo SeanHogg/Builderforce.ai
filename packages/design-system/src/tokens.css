@@ -131,6 +131,14 @@
   --stage-agent-5: #2fb36b;
   --stage-agent-6: #46c486;
   --stage-agent-7: #7bd389;
+  /* The five AREAS of the arc (Idea, Make, Run, Measure, Reach): the left panel's groups, and the colour of every agent
+     that works for one (`agentColourToken` in `@builderforce/agent-world/identity`). The app's own hues where it has
+     them; the values after the comma are for a host without its palette (the editor). */
+  --stage-idea: var(--amber-bright, #fbbf24);
+  --stage-make: var(--coral-bright, #4d9eff);
+  --stage-run: var(--emerald-bright, #34d399);
+  --stage-measure: var(--violet-bright, #a78bfa);
+  --stage-reach: var(--pink-bright, #ec4899);
   /* The HUD: glass panels floating over the stage. */
   --stage-hud-bg: var(--stage-glass);
   --stage-hud-text: var(--stage-text);
@@ -166,6 +174,18 @@
   --stage-paper-rule: #d8dde3;
   --stage-paper-bar: #9db8ea;
   --stage-paper-accent: #1f5fd6;
+  /* The island at night: the sea inwards to the sand and the grass, then the trees and the lamps. */
+  --stage-sea-deep: #0d2c3d;
+  --stage-sea: #11455a;
+  --stage-shallows: #1b6676;
+  --stage-foam: #7fb4ba;
+  --stage-sand-wet: #6a5a40;
+  --stage-sand: #83714f;
+  --stage-meadow: #24382f;
+  --stage-pine: #2b5f4a;
+  --stage-bark: #6b5440;
+  --stage-lamp-light: #ffd48a;
+  --stage-account: #22b8c7;
   /* The room's palette (dark). WebGL cannot read a `var()`, so `readTokenColors` resolves these. */
   --stage-room-sky: #141821;
   --stage-room-floor: #343e4c;
@@ -243,6 +263,17 @@ html[data-theme='light'] {
   --stage-add-bg: rgb(26 127 55 / 12%);
   --stage-del-bg: rgb(198 40 40 / 10%);
   --stage-focus: #0a58ca;
+  --stage-sea-deep: #138bb1;
+  --stage-sea: #1aacca;
+  --stage-shallows: #41cdd1;
+  --stage-foam: #d7fbec;
+  --stage-sand-wet: #e1b177;
+  --stage-sand: #f4ce91;
+  --stage-meadow: #b6d3ab;
+  --stage-pine: #2f8460;
+  --stage-bark: #7a5a3c;
+  --stage-lamp-light: #ffcf7a;
+  --stage-account: #0e7f8c;
   --stage-recovering: #8250df;
   --stage-desk: #8a6a45;
   --stage-room-sky: #dbe3f0;

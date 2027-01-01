@@ -99,6 +99,10 @@ export const ZOOM_BANDS = {
     lotDetail: 48,
     /** A lot's folder (storey) labels show within this (M:2787). */
     storey: 62,
+    /** A town's buildings are named within this, nearer than the World opens at… */
+    building: 46,
+    /** …and on a phone from as far as a whole town is framed there. */
+    buildingPhone: 62,
     /** A handle badge is a dot past this, an icon within it (M:3020). */
     handleIcon: 58,
     /** The nearest badges show their verb within this (M:3021). */

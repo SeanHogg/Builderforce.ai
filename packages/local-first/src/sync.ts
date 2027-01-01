@@ -1,115 +1,31 @@
-import type { PlatformPolicy } from './policy.js';
-import {
-  destinationKey,
-  type EntityDestination,
-  type JournalEvent,
-  type LocalRecord,
-  type SyncConflict,
-  type SyncReceipt,
-} from './records.js';
+/**
+ * The sync coordinator: one run under the lease pulls a page (`syncPull.ts`), pushes one round (`syncRound.ts`), settles the answers
+ * (`syncReceipts.ts`) and pulls again. What it and its host agree on is `syncProtocol.ts`.
+ */
+import { destinationKey, type EntityDestination, type JournalEvent, type LocalRecord } from './records.js';
 import { partitionUnboundPending, type UnboundSyncRefusal } from './creationDestination.js';
 import { destinationsForSync, readOfflineDestinations } from './destinationRebind.js';
-import type { LocalFirstStore, LocalFirstTransaction } from './store.js';
 import type { CoordinatorLeaseFence } from './syncLease.js';
-import { acknowledgeAccepted } from './acceptedWrites.js';
-import { rebaseImportsOntoMapping, rebaseNewerWrites, settleRefusedCreate, type RefusedCreate } from './journalRules.js';
-import { nextHoldTransition, type HoldStatus } from './holdLimits.js';
 import { takeRound, type SyncRoundOptions } from './syncRound.js';
-import { withOwnPayload, type OutgoingPayloads } from './outgoingScreen.js';
-import { addSyncSummary, countReceipt, emptySyncSummary, type SyncSummary } from './syncSummary.js';
-import { parseSyncId, type SyncId } from './entityId.js';
-import { isAlreadySatisfiedDelete, isPermanentRefusal } from './permanentRefusals.js';
-import { applyPulledLinkTombstone, derivedIdOfPulledLink, hasLivePendingOfRow, mappingCarriesServerKey, PulledLinkIndex, pulledLinkPayload, repairLegacyLinksOnce } from './pulledChatTicketLink.js';
-import { PROJECT_MEMORY_FACT_KIND, memoryFactDestinationKind, projectMemoryFactId, readProjectMemoryFact } from './projectMemoryFact.js';
+import { addSyncSummary, emptySyncSummary, type SyncSummary } from './syncSummary.js';
+import { pullPage, type PullOptions } from './syncPull.js';
+import { settleReceipts } from './syncReceipts.js';
+import { SYNC_PROTOCOL_VERSION, assertFenceHolds, transportInit, type SyncCoordinatorOptions } from './syncProtocol.js';
 
-export const SYNC_PROTOCOL_VERSION = 1;
-
-export interface SyncPushBatch {
-  batchId: string;
-  protocolVersion: number;
-  deviceId: string;
-  destination: EntityDestination;
-  events: JournalEvent[];
-}
-
-export interface SyncPullResult {
-  records: LocalRecord[];
-  cursor?: string;
-  resnapshotRequired?: boolean;
-}
-
-/**
- * One pull request. `boardIds` asks for the snapshot-mode canvas records of those boards only (at most
- * 50; the server keeps the ones the caller may read and projects them first) instead of the delta log.
- */
-export interface SyncPullInput {
-  destination: EntityDestination;
-  cursor?: string;
-  limit: number;
-  boardIds?: readonly string[];
-}
-
-/** Per-request options. `signal` aborts the request when the sync lease is lost. */
-export interface SyncTransportInit {
-  readonly signal?: AbortSignal;
-}
-
-export interface SyncTransport {
-  push(batch: SyncPushBatch, init?: SyncTransportInit): Promise<SyncReceipt[]>;
-  pull(input: SyncPullInput, init?: SyncTransportInit): Promise<SyncPullResult>;
-}
-
-/**
- * A lease that may hand its work a fence (`createDeviceStoreCoordinatorLease`
- * does). With a fence, transport requests carry its `signal`, and nothing pulled
- * or acknowledged is committed once `holds()` is false. A lease without one is
- * trusted for the whole run.
- */
-export interface SyncLease {
-  run<R>(owner: string, work: (fence?: CoordinatorLeaseFence) => Promise<R>): Promise<R | undefined>;
-}
-
-/** Thrown, before any store write, when the run's lease fence no longer holds. */
-export const SYNC_LEASE_LOST = 'sync_lease_lost';
-
-/**
- * Refuse the commit a run that lost its lease was about to make. The throw ends
- * the run before the transaction opens, so nothing is written; a timed-out run's
- * rejection reaches the lease's late-error report, any other reaches the caller.
- */
-function assertFenceHolds(fence: CoordinatorLeaseFence | undefined): void {
-  if (fence && !fence.holds()) throw new Error(SYNC_LEASE_LOST);
-}
-
-function transportInit(fence: CoordinatorLeaseFence | undefined): SyncTransportInit | undefined {
-  return fence ? { signal: fence.signal } : undefined;
-}
-
-export interface SyncCoordinatorOptions {
-  store: LocalFirstStore;
-  transport: SyncTransport;
-  policy: PlatformPolicy;
-  deviceId: string;
-  lease: SyncLease;
-  maxEvents?: number;
-  maxBytes?: number;
-  maxPullRecords?: number;
-  newId?: () => string;
-  now?: () => Date;
-  /** Screens rows before their first push: what the destination may be told (`outgoingScreen.ts`). */
-  outgoing?: OutgoingPayloads;
-  /** What becomes of a `create` whose row the server has already (`settleRefusedCreate`): `update` when absent. */
-  refusedCreate?: (event: JournalEvent) => RefusedCreate;
-}
-
-/**
- * The SyncId a wire row (a receipt, a pulled record) names: its `syncId`, else its `serverId` read
- * as one — EXCEPT an explicit `syncId: null`, which is the server saying the `serverId` text is not
- * a SyncId of this entity type (a Brain run step's id is not a message id). Never guessed past that.
- */
-function wireSyncId(wire: { syncId?: unknown; serverId?: unknown }): SyncId | null {
-  return wire.syncId === null ? null : parseSyncId(wire.syncId) ?? parseSyncId(wire.serverId);
-}
+export {
+  SYNC_LEASE_LOST,
+  SYNC_PROTOCOL_VERSION,
+  type SyncCoordinatorOptions,
+  type SyncLease,
+  type SyncPullInput,
+  type SyncPullResult,
+  type SyncPushBatch,
+  type SyncTransport,
+  type SyncTransportInit,
+} from './syncProtocol.js';
+export type { SyncRoundOptions } from './syncRound.js';
+export type { SyncSummary } from './syncSummary.js';
+export { wireDependencies } from './syncBatch.js';
 
 /**
  * A live parent lookup a caller used to pass into sync. Accepted only so the
@@ -120,176 +36,20 @@ export interface SnapshottedSyncInput {
   readonly liveLookup?: () => unknown;
 }
 
-export type { SyncRoundOptions } from './syncRound.js';
-export type { SyncSummary } from './syncSummary.js';
-export { wireDependencies } from './syncBatch.js';
-
-/** What merging one pulled row did: a conflict recorded, the row stored, or (a link) not stored. */
-type PulledOutcome = 'conflict' | 'stored' | 'not-stored';
-
-async function mergePulled(
-  tx: LocalFirstTransaction,
-  remote: LocalRecord,
-  destination: EntityDestination,
-  now: Date,
-): Promise<PulledOutcome> {
-  const local = await tx.get(remote.entityType, remote.id);
-  // The row's own live events (per-row index): a pull of 500 rows must not walk the journal 500 times.
-  const hasPending = await hasLivePendingOfRow(tx, remote.id, destination);
-  if (local && hasPending) {
-    const conflict: SyncConflict = {
-      id: `${remote.entityType}:${remote.id}:${local.version}:${remote.version}`,
-      clientEntityId: remote.id,
-      entityType: remote.entityType,
-      local,
-      remote,
-      reason: 'pending_local_mutation_overlaps_remote_version',
-      createdAt: now.toISOString(),
-    };
-    await tx.putConflict(conflict);
-    return 'conflict';
-  }
-  // The wire row's server keys belong to the MAPPING only, never to the stored record.
-  const { syncId: _wireSyncId, serverId: _wireServerId, ...record } = remote as LocalRecord & { syncId?: unknown; serverId?: unknown };
-  // A link is served in the server's form: it lands in the device's (`pulledChatTicketLink.ts`), or
-  // not at all (its parents are not mapped here, or its id is another device's derived one). Its
-  // mapping is written either way; the rail's ingest stores such a link under its derived id.
-  const payload = remote.entityType === 'chat-ticket-link'
-    ? await pulledLinkPayload(tx, remote.id, remote.payload, local, destination)
-    : remote.payload;
-  if (payload !== undefined) {
-    await tx.put({
-      ...record,
-      payload,
-      destination,
-      baseVersion: remote.version,
-      provenance: { ...remote.provenance, deviceId: remote.provenance?.deviceId ?? 'remote', source: 'imported' },
-    });
-  }
-  // A pulled server row MAY name its own server id alongside the client id
-  // (`serverId` is not part of `LocalRecord`; the wire row carries it when the
-  // server knows it). Record the mapping so a caller handed the numeric server
-  // id (a prompt directive names the selected project by it) resolves it back to
-  // the live client id via `mappingByServerId`. Idempotent — writing the same
-  // row again is the same mapping.
-  const wire = remote as { syncId?: unknown; serverId?: unknown };
-  const syncId = wireSyncId(wire);
-  const serverId = typeof wire.serverId === 'string' && wire.serverId.trim() !== '' ? wire.serverId : undefined;
-  // A link the pull refused (another device's id) is mapped under THIS device's derived id of the
-  // pair, never under the pulled id: a later unlink names the server key, and the earliest mapping
-  // of that key must be the one that reaches this device's record. Unresolvable here: no mapping.
-  // The derived id's own mapping is kept only when it already names this server key; one naming an
-  // OLDER key (the pair was unlinked, then linked again elsewhere) is replaced, at the larger version.
-  let mappedId: string | undefined = remote.id;
-  let serverVersion = remote.version;
-  if (remote.entityType === 'chat-ticket-link' && payload === undefined) {
-    mappedId = await derivedIdOfPulledLink(tx, remote.payload, local, destination);
-    const known = mappedId !== undefined ? await tx.mapping('chat-ticket-link', mappedId, destination) : undefined;
-    if (known && mappingCarriesServerKey(known, syncId, serverId)) mappedId = undefined;
-    else if (known) serverVersion = Math.max(serverVersion, known.serverVersion);
-  }
-  if (mappedId !== undefined && (syncId !== null || serverId !== undefined)) {
-    await tx.putMapping({
-      destination,
-      entityType: remote.entityType,
-      clientEntityId: mappedId,
-      syncId,
-      ...(serverId !== undefined ? { serverId } : {}),
-      serverVersion,
-    });
-  }
-  return payload === undefined ? 'not-stored' : 'stored';
-}
-
 export function createSyncCoordinator(options: SyncCoordinatorOptions) {
   const maxEvents = options.maxEvents ?? 100;
   const maxBytes = options.maxBytes ?? 512 * 1024;
-  const maxPullRecords = options.maxPullRecords ?? 500;
   const newId = options.newId ?? (() => crypto.randomUUID());
   const now = options.now ?? (() => new Date());
+  const pulling: PullOptions = { ...options, limit: options.maxPullRecords ?? 500, now };
   const owner = `local-first:${options.deviceId}`;
-
-  const pull = async (
-    destination: EntityDestination,
-    fence: CoordinatorLeaseFence | undefined,
-  ): Promise<{ count: number; conflicts: number }> => {
-    const init = transportInit(fence);
-    const cursor = await options.store.read((tx) => tx.cursor(destination));
-    let result = await options.transport.pull({ destination, ...(cursor ? { cursor } : {}), limit: maxPullRecords }, init);
-    if (result.resnapshotRequired) {
-      assertFenceHolds(fence);
-      await options.store.transact(async (tx) => {
-        await tx.setCursor(destination, undefined);
-      });
-      result = await options.transport.pull({ destination, limit: maxPullRecords }, init);
-    }
-    assertFenceHolds(fence);
-    const { conflicts, notStored } = await options.store.transact(async (tx) => {
-      let count = 0;
-      let skipped = 0;
-      const at = now().toISOString();
-      // Links last: a link resolves its chat and ticket through their mappings, which a row of the
-      // same page may be what writes.
-      const isLink = (record: LocalRecord) => record.entityType === 'chat-ticket-link';
-      // The live-link index of the page's tombstones: built once, dropped when a link is merged.
-      const linkIndex = new PulledLinkIndex();
-      for (const record of [...result.records.filter((r) => !isLink(r)), ...result.records.filter(isLink)]) {
-        if (record.entityType === PROJECT_MEMORY_FACT_KIND) {
-          const fact = readProjectMemoryFact(record.payload, !!record.deletedAt);
-          if (!fact || !memoryFactDestinationKind(destination)
-            || destinationKey(destination) !== destinationKey(record.destination)
-            || record.id !== projectMemoryFactId(destination, fact.key)) {
-            skipped += 1;
-            continue;
-          }
-          const local = await tx.get(PROJECT_MEMORY_FACT_KIND, record.id);
-          const mapping = await tx.mapping(PROJECT_MEMORY_FACT_KIND, record.id, destination);
-          const serverVersion = Math.max(local?.baseVersion ?? 0, mapping?.serverVersion ?? 0);
-          if (local && record.version <= serverVersion) {
-            skipped += 1;
-            continue;
-          }
-          // Merge live facts and tombstones through the same pending-write conflict check.
-          // Keeping the tombstone and its version lets an explicit re-create name it later.
-          if ((await mergePulled(tx, { ...record, payload: fact }, destination, now())) === 'conflict') count += 1;
-          continue;
-        }
-        // Old servers do not recognize ticket destinations. Never adopt ordinary work records
-        // into a partition reserved for ticket memory, even when an older server sends them.
-        if (destination.kind === 'bound' && destination.ticketId !== undefined) {
-          skipped += 1;
-          continue;
-        }
-        // G18: a tombstone is a deletion, not a row to merge. Writing it back
-        // with `mergePulled` would resurrect the entity the server deleted.
-        // A non-blank `deletedAt` is the same signal `applyServerCursor` uses.
-        // The row is removed, and its body is never stored.
-        if (typeof record.deletedAt === 'string' && record.deletedAt.trim() !== '') {
-          // An unlink also reaches the pair where this device holds it under another id.
-          if (isLink(record)) await applyPulledLinkTombstone(tx, record, destination, at, linkIndex);
-          await tx.delete(record.entityType, record.id);
-          continue;
-        }
-        const outcome = await mergePulled(tx, await withOwnPayload(tx, record, destination, options), destination, now());
-        if (isLink(record)) linkIndex.invalidate();
-        if (outcome === 'conflict') count += 1;
-        else if (outcome === 'not-stored') skipped += 1;
-      }
-      // Links an earlier build's pull stored in the server's form are put back in the device's (once).
-      await repairLegacyLinksOnce(tx, destination, at);
-      await tx.setCursor(destination, result.cursor, at);
-      return { conflicts: count, notStored: skipped };
-    });
-    // A pulled link the device did not store (`pulledChatTicketLink.ts`) is not counted as pulled.
-    return { count: result.records.length - notStored, conflicts };
-  };
 
   const syncPartition = async (
     destination: EntityDestination,
     fence: CoordinatorLeaseFence | undefined,
     round: SyncRoundOptions = {},
   ): Promise<SyncSummary> => {
-    const pulled = round.pull === false ? { count: 0, conflicts: 0 } : await pull(destination, fence);
+    const pulled = round.pull === false ? { count: 0, conflicts: 0 } : await pullPage(pulling, destination, fence);
     if (round.push === false) return { ...emptySyncSummary(0), pulled: pulled.count, conflicts: pulled.conflicts, bytes: 0 };
     // Everything the batch carries is committed BEFORE the push: a resend after a lost response
     // must carry the bytes the server already hashed (`syncRound.ts`).
@@ -311,64 +71,9 @@ export function createSyncCoordinator(options: SyncCoordinatorOptions) {
     // The events stay pending when the lease was lost mid-push: the server's
     // receipts dedupe them on the next holder's push, so nothing is lost.
     assertFenceHolds(fence);
-    await options.store.transact(async (tx) => {
-      const acknowledged: string[] = [];
-      for (const event of batch) {
-        const answered = byEvent.get(event.eventId);
-        if (!answered) continue;
-        // A delete the server refused only because its target is already gone is SETTLED: it is
-        // recorded as a duplicate (the outcome already held), so it neither holds nor dead-letters.
-        const settled: SyncReceipt = answered.status === 'rejected' && isAlreadySatisfiedDelete(event.entityType, event.operation, answered.detail)
-          ? { ...answered, status: 'duplicate' }
-          : answered;
-        // The receipt names its record, so a status read never credits it to another one.
-        const receipt: SyncReceipt = { ...settled, entityType: event.entityType, clientEntityId: event.clientEntityId };
-        await tx.putReceipt(receipt);
-        countReceipt(summary, receipt.status);
-        // A receipt with a server version means the server holds the row: the mapping is written
-        // EVEN WITHOUT an integer id (a mirror / usage row is keyed by its UUID, or by nothing), or
-        // the row would re-queue as an import forever. Its `syncId` is then null — never guessed.
-        if (receipt.serverVersion !== undefined) {
-          const syncId = wireSyncId(receipt);
-          await tx.putMapping({
-            destination,
-            entityType: event.entityType,
-            clientEntityId: event.clientEntityId,
-            syncId,
-            ...(receipt.serverId ? { serverId: receipt.serverId } : {}),
-            serverVersion: receipt.serverVersion,
-          });
-          // The user kept editing while this was in flight. A NEWER pending import of the row would
-          // collide with the mapping just written, so it becomes an update on that version; a
-          // newer update / delete based on the version just advanced is rebased onto the new one.
-          if (event.operation === 'import' || event.operation === 'create') {
-            // An import the server already holds (conflict) is itself rebased: it becomes the update.
-            const alreadyImported = receipt.status === 'conflict' && receipt.detail === 'entity_already_imported';
-            if (alreadyImported && event.operation === 'create') await settleRefusedCreate(tx, event, receipt.serverVersion, options.refusedCreate?.(event) ?? 'update');
-            else await rebaseImportsOntoMapping(tx, { ...event, destination }, alreadyImported ? event.localSequence - 1 : event.localSequence, receipt.serverVersion);
-          } else if (event.operation === 'update' && event.baseVersion !== undefined
-            && (receipt.status === 'accepted' || receipt.status === 'duplicate')) {
-            await rebaseNewerWrites(tx, { ...event, destination }, event.localSequence, event.baseVersion, receipt.serverVersion, byEvent);
-          }
-        }
-        if (receipt.status === 'accepted' || receipt.status === 'duplicate') acknowledged.push(event.eventId);
-        const permanent = receipt.status === 'rejected' && isPermanentRefusal(receipt.detail);
-        // A refusal no resend can fix is dead-lettered. Dependents are not: they are BLOCKED until replaced.
-        if (permanent) await tx.deadLetter(event.eventId, receipt.detail ?? 'rejected', now().toISOString());
-        // Anything else the server did not take (including an unknown refusal) is a HOLD.
-        const holds = receipt.status === 'dependency_pending' || receipt.status === 'conflict'
-          || (receipt.status === 'rejected' && !permanent);
-        // The hold policy (fresh clock on a new kind, backoff, give-up age) is `holdLimits.ts`'s.
-        if (holds) {
-          const next = nextHoldTransition(event, receipt.status as HoldStatus, receipt.detail, now());
-          if (next.kind === 'dead_letter') await tx.deadLetter(event.eventId, next.reason, next.at);
-          else await tx.hold(event.eventId, { ...next.hold, holdDetail: receipt.detail });
-        }
-      }
-      await acknowledgeAccepted(tx, batch, acknowledged, destination);
-    });
+    await options.store.transact((tx) => settleReceipts(tx, { destination, events: batch, byEvent, refusedCreate: options.refusedCreate, now }, summary));
     if (round.pull === false) return summary;
-    const caughtUp = await pull(destination, fence);
+    const caughtUp = await pullPage(pulling, destination, fence);
     summary.pulled += caughtUp.count;
     summary.conflicts += caughtUp.conflicts;
     return summary;
@@ -397,8 +102,6 @@ export function createSyncCoordinator(options: SyncCoordinatorOptions) {
       return options.lease.run(owner, async (fence) => {
         options.policy.assert('synchronize');
         const liveParent = input?.liveLookup ?? input?.liveParent;
-        void input?.liveLookup;
-        void input?.liveParent;
         // Planning only reads each row's destination (and copies it), so the rows are
         // borrowed from the store, not cloned — every record and event of the store.
         const planned = await options.store.read(async (tx) => {

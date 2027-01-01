@@ -92,7 +92,9 @@ import {
   givenBoardName,
   isCreationConnectionKind,
   isCreationObjectKind,
+  isPlacedArea,
   projectPublicResumeFamily,
+  readSessionArea,
   type CanvasResumeFamily,
   type ConfidentialityLevel,
   type CreationObjectKind,
@@ -205,6 +207,7 @@ import {
 } from '../../application/ceremony/ceremonyMinutesBoard';
 import { loadProjectInTenant } from '../../application/project/projectOwnership';
 import { mountCreateSessionRoute } from './creationSessions/createSessionRoute';
+import { mountWorldSessionRoutes } from './creationSessions/worldSessionRoutes';
 import { cleanTitle, derivedTitle } from './creationSessions/creationSessionTitle';
 
 type SessionRole = SharedSessionRole;
@@ -444,6 +447,9 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     })());
   });
 
+  // `GET /world` and `PATCH /:id/world-area`, ahead of every `/:id` route.
+  mountWorldSessionRoutes(router, { db });
+
   /** Workspace manager or above: backfill the tenant's boards into the pull projection, one page per call (`afterId` pages; `dryRun` only counts). */
   router.post('/sync-projection/backfill', requireRole(TenantRole.MANAGER), async (c) => {
     const body = await parseOptionalBody(c, BackfillProjectionBody);
@@ -612,6 +618,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
         revision: creationSessions.canvasRevision,
         lastActivityAt: creationSessions.lastActivityAt,
         createdAt: creationSessions.createdAt,
+        worldArea: creationSessions.worldArea,
         role: mine.role,
         pinned: mine.pinned,
         // No presence row yet = never seen a revision, exactly the old column default.
@@ -1555,6 +1562,8 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     if (body.status === 'active' || body.status === 'archived') {
       patch.status = body.status;
       patch.archivedAt = body.status === 'archived' ? new Date() : null;
+      // Its ground was free for others while it was away, so a restored session is placed anew.
+      if (body.status === 'active' && access.session.status !== 'active' && isPlacedArea(readSessionArea(access.session.worldArea))) patch.worldArea = null;
     }
     // Conversation (`chat`) vs execution (`work`) — migration 0409, same vocabulary as
     // `brain_chats.mode`. An unrecognised value leaves the column untouched rather than

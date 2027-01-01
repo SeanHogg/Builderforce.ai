@@ -2,7 +2,7 @@
 
 Status: approved for implementation (user, 2026-12-31). Tracked as `AE-G123`.
 Builds on [agent-world.md](./agent-world.md), which owns the stage, packages and protocol. This document owns the menu, sessions, objects, agents and 3D files that sit on top of it.
-Mockup: `.builderforce/design/agent-world-systems.html`. Where the mockup and this document differ, §4 (menu), §6 (icon toolbars) and §8 (agent runs) here are newer.
+Mockup: `.builderforce/design/agent-world-systems.html`. For the menu the mockup is the spec, and §4 says what was built from it. Elsewhere, where the two differ, §6 (icon toolbars) and §8 (agent runs) here are newer.
 
 ## 1. Problem
 
@@ -103,7 +103,15 @@ Furniture has a height field but no control for it, turns on one axis only, cann
 
 ### 4.1 Structure
 
-The rail holds **New, Search, World, the five areas and Account**. Each area lists its places. Each place opens one page with sections, and a section with several views shows them as a second row.
+The menu holds, in this order: **New** and **Search**; a line; **World** and its five towns, **Idea, Make, Run, Measure, Reach**, which scroll; **Account**; and the foot.
+
+- **Two widths.** It stands as a narrow rail, each icon over its name. The toggle at its foot (also Ctrl/Cmd+B or `[`) opens the full menu over the work, and the choice is remembered.
+- **World** shows the whole World. **A town flies the World's camera to its ground**; it never opens a list page. From a page, either one goes to the World first: the board on stage, else the last one open, else the page that starts one.
+- **Places.** The town the person is in lists its places under it in the open menu. On the narrow rail, resting the mouse or the keyboard on a town lists the same places beside it. A place opens its page; a page has sections, and a section with several views shows them as a second row.
+- **Idea** lists All sessions and up to eight sessions, the open one first, each with its colour and its number of objects.
+- **Needs you.** A town's badge counts the unread alerts whose link opens one of its places.
+- **Account** is the person's face with "My account", name and plan in the open menu. Its menu holds their own places, billing, the workspace switch and usage. Signed out, the same row leads to sign-in.
+- **The foot** is copyright and version (open menu only), Help and the toggle. Help holds docs, feedback, support, what's new, shortcuts, and the Terms and Privacy documents with their versions.
 
 | Area | Place | Sections › views |
 |---|---|---|
@@ -129,9 +137,9 @@ The rail holds **New, Search, World, the five areas and Account**. Each area lis
 2. Every view that is not for superadmins appears in exactly one place. A test enforces it.
 3. Account type, role and feature switches filter views. A section or place with nothing left is not shown.
 4. A place with one section shows no section row. A section with one view shows no second row.
-5. The World's own area flyouts read the same data, so the rail and the World cannot disagree.
+5. The World's own area flyouts read the same data, so the rail and the World cannot disagree. Which ground each town is, is one table (`worldTowns.ts`).
 6. There is one header: place name, section icons, and page tools. Session pages keep the World's header.
-7. On phones, the rail becomes the existing bottom bar and drawer, from the same data.
+7. On phones, the rail becomes the existing bottom bar and drawer, from the same data. The drawer is always the full menu; off the World, a town there lists its places without leaving the page.
 
 ## 5. The World replaces the board
 

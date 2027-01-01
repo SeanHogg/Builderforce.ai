@@ -1,0 +1,14 @@
+.aw-sessions { display:grid; gap:14px; min-width:0; align-content:start; }
+.aw-sessions__group > h3 { margin:0 0 6px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--bf-text-muted); }
+.aw-sessions__group > ul { display:grid; gap:4px; margin:0; padding:0; list-style:none; }
+.aw-sessions__row { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; column-gap:8px; width:100%; min-height:max(40px,var(--bf-touch-min,0px)); padding:5px 10px;
+  text-align:start; font:inherit; font-size:13px; color:var(--bf-text); background:transparent; border:1px solid var(--bf-border); border-radius:8px; cursor:pointer; }
+.aw-sessions__row > i { width:9px; height:9px; border-radius:50%; background:var(--session-tone,var(--bf-border-strong)); }
+.aw-sessions__row > b { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+.aw-sessions__row > small { grid-column:2; color:var(--bf-text-muted); }
+.aw-sessions__row:hover, .aw-sessions__row[aria-current] { background:var(--bf-accent-soft); }
+.aw-sessions__row[aria-current] { border-color:var(--bf-accent); cursor:default; }
+.aw-sessions__row:focus-visible { outline:2px solid var(--stage-focus,var(--bf-accent)); outline-offset:1px; }
+/* The list where the 3D ground would be. */
+.aw-sessions-flat { position:absolute; inset:56px 60px 12px 36px; overflow:auto; pointer-events:auto; }
+@media (max-width:420px) { .aw-sessions-flat { inset:56px 52px 8px 32px; } }

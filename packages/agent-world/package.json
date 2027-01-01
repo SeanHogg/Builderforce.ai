@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./stage": "./src/stage.ts",
+    "./identity": "./src/agentIdentity.ts",
     "./placement": "./src/worldPlacement/index.ts",
     "./run-state": "./src/runState.ts",
     "./stream": "./src/stream.ts",

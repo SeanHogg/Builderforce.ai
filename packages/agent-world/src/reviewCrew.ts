@@ -4,7 +4,8 @@
  * The input shape is restated here (as `ChildAgent` is) so the world never imports a host's review types. The stage entry stays free of
  * `@builderforce/spend-contract` (hosts type-check it from source), so a path is its own task: no clipping.
  */
-import { agentColourIndex, type WorldActivityState, type WorldAgent } from "./activityModel.js";
+import type { WorldActivityState, WorldAgent } from "./activityModel.js";
+import { agentColourSlot } from "./agentIdentity.js";
 
 /** One worker of a live review run: one lane per worker per phase. */
 export interface ReviewCrewLane {
@@ -34,7 +35,7 @@ export function reviewCrewAgents(run: ReviewCrewRun | null, name: (lane: ReviewC
     return {
       id, role: REVIEW_CREW_ROLE, name: name(lane), crew: true, lead: false, executive: false, state: "executing",
       ...(lane.path ? { focus: lane.path, task: lane.path } : {}),
-      colorIndex: agentColourIndex(id), runs: 0, tokens: 0, spentMc: 0, actions: 0,
+      colorIndex: agentColourSlot(id), runs: 0, tokens: 0, spentMc: 0, actions: 0,
     };
   });
 }

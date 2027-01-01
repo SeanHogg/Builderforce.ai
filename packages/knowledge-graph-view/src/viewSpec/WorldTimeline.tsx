@@ -1,6 +1,7 @@
 /** The world's timeline (mockup 634-647, drawLanes, syncSource, frame): play, speed, the replay source (live, a recorded time, commits), per-agent lanes, the clock and the workforce budget. */
 import { IconBar } from '@builderforce/design-system/react';
 import { useState, type ReactNode } from 'react';
+import type { AgentIdentity } from '@builderforce/agent-world/stage';
 import type { AgentWorldCopy, WorldBudget } from './agentWorldTypes';
 import { fillTemplate } from '../template';
 import { RecordedReplayBar } from './RecordedReplayBar';
@@ -17,6 +18,8 @@ const money = (n: number) => '$' + n.toFixed(2);
 
 export interface WorldTimelineProps extends TimelinePlaybackInput {
     copy: AgentWorldCopy;
+    /** Who the lanes' agents are: a lane wears its agent's colour. */
+    agents?: readonly AgentIdentity[] | undefined;
     openChanges?: () => void;
     historyMessage?: string | undefined;
     branch?: string | undefined;
@@ -54,7 +57,7 @@ export function WorldTimeline(props: WorldTimelineProps) {
             <TimelineSource copy={copy} playback={playback} value={value} onChange={onChange} commits={commits} historyMessage={historyMessage} branch={branch}
                 recorded={recorded} recordedAbsent={recordedAbsent} periodText={periodText} anchor={anchor} onAnchor={setAnchor} selected={selected}
                 budget={budget ? <TimelineBudget copy={copy} budget={budget} live={value.mode === 'live'} testId="agent-world-budget-list" /> : null} />
-            <TimelinePlot copy={copy} playback={playback} commits={commits} selected={selected} selection={[value.commit, value.from, value.to, anchor].join()}
+            <TimelinePlot copy={copy} agents={props.agents} playback={playback} commits={commits} selected={selected} selection={[value.commit, value.from, value.to, anchor].join()}
                 onReplay={replayCommit} openChanges={openChanges} canScrub={!!onScrub} />
             {/* A recorded time says its moment in its own bar. */}
             <span className="aw-clock" data-testid="agent-world-clock">{period ? null : mmss(playback.cursor * model.span) + ' / ' + mmss(model.span)}</span>

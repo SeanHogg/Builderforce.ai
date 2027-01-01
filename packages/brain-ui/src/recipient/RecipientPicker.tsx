@@ -51,7 +51,7 @@ export interface RecipientPickerProps {
 export function RecipientPicker({ participants, recipient, onChoose, labels, disabled, renderAvatar }: RecipientPickerProps) {
   if (participants.length === 0) return null;
   const l = { ...DEFAULT_RECIPIENT_PICKER_LABELS, ...labels };
-  const avatar = recipient ? <Avatar name={recipient.name} kind={recipient.kind} size={16} /> : <IconBolt />;
+  const avatar = recipient ? <Avatar name={recipient.name} kind={recipient.kind} agentRef={recipient.ref} size={16} /> : <IconBolt />;
   return (
     <PickerShell
       eyebrow={l.to}
@@ -74,7 +74,7 @@ export function RecipientPicker({ participants, recipient, onChoose, labels, dis
           {participants.map((p) => (
             <PickerItem
               key={`${p.kind}:${p.ref}`}
-              icon={<Avatar name={p.name} kind={p.kind} size={16} />}
+              icon={<Avatar name={p.name} kind={p.kind} agentRef={p.ref} size={16} />}
               label={p.name}
               hint={p.kind === 'agent' ? l.agentHint : l.humanHint}
               active={recipient?.kind === p.kind && recipient.ref === p.ref}

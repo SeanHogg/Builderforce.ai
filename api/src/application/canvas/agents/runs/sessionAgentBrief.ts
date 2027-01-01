@@ -61,7 +61,9 @@ function accessLines(access: SessionAgentAccess): string[] {
   const at = (level: string) => Object.entries(access.objects).filter(([, value]) => value === level).map(([id]) => id);
   const named = ([['edit', 'You may change'], ['ask', 'You may read, and ask a person before changing'], ['read', 'You may only read']] as const)
     .flatMap(([level, means]) => (at(level).length > 0 ? [`${means}: ${at(level).join(', ')}.`] : []));
-  return [...named, DEFAULT_MEANS[access.default], ...(access.askFirst.length > 0 ? [`These always wait for a person: ${access.askFirst.map(canvasAgentToolFunctionName).join(', ')}.`] : [])];
+  // Told that something is withheld, never what: an id it may not read is not in its instructions either.
+  const withheld = access.default !== 'none' && at('none').length > 0 ? ['Some objects are hidden from you: you are not shown them and cannot name them.'] : [];
+  return [...named, DEFAULT_MEANS[access.default], ...withheld, ...(access.askFirst.length > 0 ? [`These always wait for a person: ${access.askFirst.map(canvasAgentToolFunctionName).join(', ')}.`] : [])];
 }
 
 function promptOf(instructions: string, access: SessionAgentAccess, tools: readonly CanvasAgentToolKey[]): string {

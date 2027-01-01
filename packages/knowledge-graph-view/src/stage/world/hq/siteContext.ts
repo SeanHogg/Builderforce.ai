@@ -8,6 +8,7 @@ import { createContext } from 'react';
 import type { AgentWorldRow, ObjectViewModel, WorldRoom } from '../../../viewSpec/agentWorldTypes';
 import type { WorldEditing } from '../../../viewSpec/worldEditing';
 import type { InteriorDoor } from '../../../viewSpec/interior/interiorSource';
+import type { WorldSessions } from '../../../viewSpec/sessions/worldSessions';
 import type { HandleTag } from '../../interaction/affordances';
 
 /** A place's run state: a website lot's Running, the App kiosk's screen. Absent from the map ⇒ stopped. */
@@ -50,6 +51,8 @@ export interface WorkspaceSiteValue {
     focusPanel?: () => void;
     /** Goes inside a place, or out of one. Absent ⇒ nothing here can be entered. */
     interior?: InteriorDoor;
+    /** The person's sessions, each an area on the ground. Absent ⇒ the World holds one session and draws no areas. */
+    sessions?: WorldSessions;
 }
 
 export const WorkspaceSiteContext = createContext<WorkspaceSiteValue | null>(null);

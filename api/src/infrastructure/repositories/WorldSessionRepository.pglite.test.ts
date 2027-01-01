@@ -1,0 +1,197 @@
+/** Sessions as areas on the World's ground, on real Postgres (PGlite, the whole schema): who sees what, and that no two share ground. */
+import { eq } from 'drizzle-orm';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SessionArea } from '@builderforce/creation-canvas-contract';
+import { RUN_SILENT_AFTER_MS } from '../../application/canvas/agents/runs/sessionAgentRunModel';
+import { SESSION_MEMBER_KIND, SESSION_OBJECT_KIND } from '../../application/creation/sessionMembers';
+import type { WorldGround, WorldSessionStore } from '../../application/creation/worldSessions';
+import { CANVAS_EDIT_ACTION } from '../../domain/approval/canvasEditApproval';
+import { fullSchemaDatabase } from '../../test/pgliteSchema';
+import type { Db } from '../database/connection';
+import { approvals, creationSessions, memberships, objects, runs, segments, tenants, users } from '../database/schema';
+import { createWorldSessionStore } from './WorldSessionRepository';
+
+vi.setConfig({ hookTimeout: 300_000, testTimeout: 60_000 });
+
+const NOW = new Date('2027-01-01T12:00:00.000Z');
+const at = (x: number, y = 0): SessionArea => ({ x, y, w: 14, h: 10, hue: 200 });
+const DAY_ONE = Date.UTC(2026, 11, 1);
+
+let db: Db;
+let store: WorldSessionStore;
+let ground: WorldGround;
+let ann: string;
+let bob: string;
+let n = 0;
+
+beforeAll(async () => {
+  db = (await fullSchemaDatabase()).db;
+  store = createWorldSessionStore(db);
+});
+
+async function newGround(tenantId: number, slug: string): Promise<WorldGround> {
+  const [segment] = await db.insert(segments).values({ tenantId, displayName: slug, slug }).returning({ id: segments.id });
+  return { tenantId, segmentId: segment!.id };
+}
+async function newTenant(name: string): Promise<number> {
+  const [tenant] = await db.insert(tenants).values({ name, slug: `world-ground-${name}-${n}` }).returning({ id: tenants.id });
+  return tenant!.id;
+}
+
+beforeEach(async () => {
+  n += 1;
+  [ann, bob] = [`ann-ground-${n}`, `bob-ground-${n}`];
+  await db.insert(users).values([ann, bob].map((id) => ({ id, email: `${id}@example.test` })));
+  ground = await newGround(await newTenant('main'), 'main');
+});
+
+interface SessionSeed { members?: Record<string, string>; on?: WorldGround; area?: SessionArea; status?: string; preview?: unknown; day?: number }
+async function session(title: string, { members = { [ann]: 'owner' }, on = ground, area, status = 'active', preview, day = 0 }: SessionSeed = {}) {
+  const id = crypto.randomUUID();
+  await db.insert(creationSessions).values({
+    id, title, status, tenantId: on.tenantId, segmentId: on.segmentId, createdAt: new Date(DAY_ONE + day * 86_400_000),
+    ...(area && { worldArea: area }), ...(preview !== undefined && { preview }),
+  });
+  const [object] = await db.insert(objects).values({ tenantId: on.tenantId, kind: SESSION_OBJECT_KIND, refId: id, domain: 'canvas' }).returning({ id: objects.id });
+  const seats = Object.entries(members).map(([memberRef, role]) => ({
+    tenantId: on.tenantId, objectId: object!.id, memberKind: SESSION_MEMBER_KIND, memberRef, role, state: 'active',
+  }));
+  if (seats.length > 0) await db.insert(memberships).values(seats);
+  return { id, objectId: object!.id };
+}
+const row = async (id: string) => (await db.select().from(creationSessions).where(eq(creationSessions.id, id)))[0]!;
+const place = (sessionId: string, area: SessionArea | null, userId = ann) => store.place(ground, { sessionId, userId, area });
+
+describe('placing a session', () => {
+  it('regression: an area on ground another session stands on is refused, and nothing is stored', async () => {
+    const budget = await session('Budget', { area: at(0) });
+    const launch = await session('Launch');
+    expect(await place(launch.id, at(13))).toEqual({ kind: 'overlap', blocking: { id: budget.id, title: 'Budget' } });
+    expect((await row(launch.id)).worldArea).toBeNull();
+    expect(await place(launch.id, at(14))).toEqual({ kind: 'placed' });
+    expect((await row(launch.id)).worldArea).toEqual(at(14));
+  });
+
+  it('regression: of two placements made at once on the same ground, one is stored', async () => {
+    const [one, two] = [await session('One'), await session('Two')];
+    const results = await Promise.all([place(one.id, at(0)), place(two.id, at(5))]);
+    expect(results.map(({ kind }) => kind).sort()).toEqual(['overlap', 'placed']);
+    const stored = [await row(one.id), await row(two.id)].filter(({ worldArea }) => worldArea !== null);
+    expect(stored).toHaveLength(1);
+  });
+
+  it('a session in the way that the person is not in is not named', async () => {
+    await session('Salaries', { members: { [bob]: 'owner' }, area: at(0) });
+    const launch = await session('Launch');
+    const refused = await place(launch.id, at(1));
+    expect(refused).toEqual({ kind: 'overlap', blocking: null });
+    expect(JSON.stringify(refused)).not.toContain('Salaries');
+  });
+
+  it('a session moves over its own ground, leaves it, and can go back to never placed', async () => {
+    const { id } = await session('Budget', { area: at(0) });
+    expect(await place(id, at(3))).toEqual({ kind: 'placed' });
+    expect(await place(id, { off: true })).toEqual({ kind: 'placed' });
+    expect((await row(id)).worldArea).toEqual({ off: true });
+    const next = await session('Launch');
+    expect(await place(next.id, at(3))).toEqual({ kind: 'placed' });
+    expect(await place(id, null)).toEqual({ kind: 'placed' });
+    expect((await row(id)).worldArea).toBeNull();
+  });
+
+  it('only active, placed sessions of the same workspace and segment stand in the way', async () => {
+    await session('Archived', { area: at(0), status: 'archived' });
+    await session('Never placed');
+    await session('Taken off', { area: { off: true } });
+    await session('Other segment', { area: at(0), on: await newGround(ground.tenantId, 'second') });
+    await session('Other workspace', { area: at(0), on: await newGround(await newTenant('other'), 'main') });
+    const { id } = await session('Launch');
+    expect(await place(id, at(0))).toEqual({ kind: 'placed' });
+  });
+
+  it('a session that is archived, or of another workspace, is not placed', async () => {
+    const archived = await session('Archived', { status: 'archived' });
+    const elsewhere = await session('Elsewhere', { on: await newGround(await newTenant('other'), 'main') });
+    for (const { id } of [archived, elsewhere]) {
+      expect(await place(id, at(0))).toEqual({ kind: 'missing' });
+      expect((await row(id)).worldArea).toBeNull();
+    }
+  });
+
+  it('regression: moving a session is no activity in it', async () => {
+    const { id } = await session('Budget');
+    const before = await row(id);
+    await place(id, at(0));
+    expect(await row(id)).toEqual({ ...before, worldArea: at(0) });
+  });
+});
+
+describe('the placement lock', () => {
+  it('regression: the ground is locked before it is read, in the transaction that writes', async () => {
+    const steps: string[] = [];
+    const answer = (rows: unknown[]) => {
+      const chain: Record<string, unknown> = {};
+      for (const method of ['from', 'set', 'where', 'returning']) chain[method] = () => chain;
+      chain.then = (resolve: (value: unknown) => void) => resolve(rows);
+      return chain;
+    };
+    const tx = {
+      execute: async () => { steps.push('lock'); return { rows: [] }; },
+      select: () => { steps.push('read'); return answer([]); },
+      update: () => { steps.push('write'); return answer([{ id: 's' }]); },
+    };
+    const double = { transaction: (work: (handle: unknown) => Promise<unknown>) => work(tx) } as unknown as Db;
+    expect(await createWorldSessionStore(double).place(ground, { sessionId: 's', userId: ann, area: at(0) })).toEqual({ kind: 'placed' });
+    expect(steps).toEqual(['lock', 'read', 'write']);
+  });
+});
+
+describe('what a World lists', () => {
+  it('the person\'s active sessions, oldest first, with their role', async () => {
+    const second = await session('Second', { members: { [ann]: 'viewer' }, day: 2 });
+    const first = await session('First', { area: at(0), day: 1, preview: { objectCount: 3, objects: [{ x: 1, y: 2 }] } });
+    await session('Bob\'s', { members: { [bob]: 'owner' } });
+    await session('Archived', { status: 'archived' });
+    await session('Other segment', { on: await newGround(ground.tenantId, 'second') });
+    const listed = await store.sessionsOf(ground, ann, NOW);
+    expect(listed.map(({ id, role }) => [id, role])).toEqual([[first.id, 'owner'], [second.id, 'viewer']]);
+    expect(listed[0]).toMatchObject({ title: 'First', worldArea: at(0), preview: { objectCount: 3 }, needsYou: 0, running: false });
+    expect(listed[0]!.createdAt).toBeInstanceOf(Date);
+  });
+
+  it('ground under sessions the person is not in, as rectangles only', async () => {
+    await session('Salaries', { members: { [bob]: 'owner' }, area: at(40) });
+    await session('Mine', { area: at(0) });
+    await session('Bob\'s, taken off', { members: { [bob]: 'owner' }, area: { off: true } });
+    await session('Bob\'s, never placed', { members: { [bob]: 'owner' } });
+    await session('Bob\'s, archived', { members: { [bob]: 'owner' }, area: at(80), status: 'archived' });
+    expect(await store.takenByOthers(ground, ann)).toEqual([{ x: 40, y: 0, w: 14, h: 10 }]);
+  });
+
+  it('counts the agents\' requests that wait, by the session they are for', async () => {
+    const [budget, launch] = [await session('Budget', { day: 1 }), await session('Launch', { day: 2 })];
+    const request = (sessionId: string, over: Partial<typeof approvals.$inferInsert> = {}) => ({
+      id: crypto.randomUUID(), tenantId: ground.tenantId, actionType: CANVAS_EDIT_ACTION, description: 'asks',
+      // The change itself names the other session: it is not that session's request.
+      metadata: JSON.stringify({ sessionId, agentRef: 'seat:a', args: { sessionId: launch.id } }), ...over,
+    });
+    await db.insert(approvals).values([
+      request(budget.id), request(budget.id, { expiresAt: new Date(NOW.getTime() + 1_000) }),
+      request(budget.id, { expiresAt: new Date(NOW.getTime() - 1_000) }),
+      request(budget.id, { status: 'approved' }),
+      request(budget.id, { actionType: 'deploy' }),
+    ]);
+    expect((await store.sessionsOf(ground, ann, NOW)).map(({ id, needsYou }) => [id, needsYou])).toEqual([[budget.id, 2], [launch.id, 0]]);
+  });
+
+  it('a session is running while an agent in it reports', async () => {
+    const [live, silent, done] = [await session('Live', { day: 1 }), await session('Silent', { day: 2 }), await session('Done', { day: 3 })];
+    const run = (objectId: string, status: string, updatedAt: Date) => ({ tenantId: ground.tenantId, objectId, kind: 'session_agent', status, updatedAt, input: { agentRef: 'seat:a' } });
+    await db.insert(runs).values([
+      run(live.objectId, 'running', NOW),
+      run(silent.objectId, 'running', new Date(NOW.getTime() - RUN_SILENT_AFTER_MS - 1)),
+      run(done.objectId, 'succeeded', NOW),
+    ]);
+    expect((await store.sessionsOf(ground, ann, NOW)).map(({ running }) => running)).toEqual([true, false, false]);
+  });
+});

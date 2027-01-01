@@ -1,32 +1,50 @@
 import React from 'react';
+import { agentColourCss, type AgentArea } from '@builderforce/agent-world/identity';
+import { avatarColor, initialsOf } from '@builderforce/design-system/avatar';
 import type { DirectedRecipient } from '@seanhogg/builderforce-brain-embedded';
+export { avatarColor, initialsOf } from '@builderforce/design-system/avatar';
 
 /**
- * Participant avatars — the shared way a chat renders WHO a participant is.
+ * Participant avatars — the shared way a chat, a list or a card renders WHO a participant is.
  *
- * A BuilderForce chat is multi-party (the BRAIN + invited agents/humans). Wherever
- * a participant appears — the "→ recipient" badge on a directed message, the
- * composer's recipient chip — it shows a compact colored avatar of their initials
- * so the roster reads at a glance. Presentational and dependency-free; the colored
- * disc reads in BOTH light and dark themes (fixed palette + white text), so it
- * needs no theme tokens.
+ * A person is a round disc in a colour from their name. An agent is a rounded square in the colour of its AREA, by the one
+ * rule every surface uses (`agentIdentity`), so its mark, its figure and its timeline lane match.
  */
-
-import { avatarColor, initialsOf } from '@builderforce/design-system/avatar';
-export { avatarColor, initialsOf } from '@builderforce/design-system/avatar';
 
 export interface AvatarProps {
   name: string;
   /** 'human' gets a round disc; 'agent' a rounded square, so the two read apart. */
   kind?: DirectedRecipient['kind'];
+  /** An agent's own id (`cto-t12`, `seat:finance`, `manifest:seo`): what its area and colour are decided from. */
+  agentRef?: string | undefined;
   /** Diameter in px (default 18). */
   size?: number;
   title?: string;
   style?: React.CSSProperties;
 }
 
-/** A single participant avatar: initials on a deterministic coloured disc/tile. */
-export function Avatar({ name, kind = 'agent', size = 18, title, style }: AvatarProps) {
+const AgentAreas = React.createContext<ReadonlyMap<string, AgentArea> | null>(null);
+
+/** The areas a workspace gave its own agents, by ref. Built-in agents need no entry: the rule knows theirs. */
+export function AgentAreasProvider({ areas, children }: { areas: ReadonlyMap<string, AgentArea>; children: React.ReactNode }) {
+  return <AgentAreas.Provider value={areas}>{children}</AgentAreas.Provider>;
+}
+
+function agentPaint(name: string, agentRef: string | undefined, areas: ReadonlyMap<string, AgentArea> | null): React.CSSProperties {
+  const id = agentRef ?? name;
+  const colour = agentColourCss({ id, area: areas?.get(id) });
+  return {
+    background: `color-mix(in srgb, ${colour} 22%, var(--bf-surface, transparent))`,
+    color: 'var(--text-primary, var(--bf-text, inherit))',
+    border: `1.5px solid ${colour}`,
+    boxSizing: 'border-box',
+  };
+}
+
+/** A single participant avatar: initials on a coloured disc (a person) or tile (an agent). */
+export function Avatar({ name, kind = 'agent', agentRef, size = 18, title, style }: AvatarProps) {
+  const areas = React.useContext(AgentAreas);
+  const paint = kind === 'human' ? { background: avatarColor(name), color: '#fff' } : agentPaint(name, agentRef, areas);
   return (
     <span
       aria-hidden
@@ -35,7 +53,7 @@ export function Avatar({ name, kind = 'agent', size = 18, title, style }: Avatar
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
         width: size, height: size, flex: `0 0 ${size}px`,
         borderRadius: kind === 'human' ? '50%' : Math.round(size * 0.3),
-        background: avatarColor(name), color: '#fff',
+        ...paint,
         fontSize: Math.max(8, Math.round(size * 0.44)), fontWeight: 700, lineHeight: 1,
         letterSpacing: '-0.02em', userSelect: 'none', ...style,
       }}
@@ -65,6 +83,7 @@ export function RecipientsBadge({ recipients, max = 3, size = 15 }: { recipients
             key={`${r.kind}:${r.ref}`}
             name={r.name}
             kind={r.kind}
+            agentRef={r.ref}
             size={size}
             // Overlapped avatars get a ring in the transcript surface's colour so each
             // disc stays distinct against its neighbour, in either theme.

@@ -1,32 +1,76 @@
-/* The World header's tools (Views, Search with Pinpoint, More), in the shell's own header and in a host's top bar alike.
-   Colours are design-system tokens only (dark and light). */
+/* THE ONE header over the World (`WorldHeader`), the same on every host, and the World's search (`WorldViewTools`).
+   One row that never wraps: the crumbs take the room that is left and are cut. Colours are design-system tokens only (dark and
+   light). It measures itself (`aw-header` container), so a narrow editor panel and a phone read the same rules. */
+.aw-header {
+  container:aw-header / inline-size;
+  display:flex; align-items:center; gap:8px; box-sizing:border-box; width:100%; height:52px; padding:0 12px;
+  color:var(--bf-text); background:var(--bf-surface); border-bottom:1px solid var(--bf-border); font-size:13px;
+}
+.aw-header__btn {
+  display:inline-flex; flex:none; align-items:center; justify-content:center; gap:7px; box-sizing:border-box;
+  min-width:max(34px, var(--bf-touch-min, 0px)); height:max(34px, var(--bf-touch-min, 0px)); padding:0 10px; border:1px solid transparent; border-radius:8px;
+  color:var(--bf-text); background:transparent; font:inherit; font-weight:600; white-space:nowrap; list-style:none; cursor:pointer;
+}
+.aw-header__btn::-webkit-details-marker { display:none; }
+.aw-header__btn:hover { background:var(--bf-surface-2); }
+.aw-header__btn:focus-visible, .aw-header__crumb:focus-visible { outline:2px solid var(--stage-focus, var(--bf-accent)); outline-offset:1px; }
+.aw-header__btn[aria-pressed=true] { border-color:var(--bf-accent); background:color-mix(in srgb, var(--bf-accent) 14%, var(--bf-surface)); }
+.aw-header__btn > svg { flex:none; }
+.aw-header__project { flex:0 1 auto; min-width:0; }
+
+/* Where you are. */
+.aw-header__crumbs { display:flex; flex:1 1 0; align-items:center; gap:2px; min-width:0; overflow:hidden; order:1; }
+.aw-header__sep { flex:none; color:var(--bf-text-muted); opacity:.6; }
+.aw-header__crumb {
+  flex:0 1 auto; min-width:0; box-sizing:border-box; height:max(34px, var(--bf-touch-min, 0px)); padding:0 7px; border:0; border-radius:8px; overflow:hidden;
+  color:var(--bf-text-muted); background:transparent; font:inherit; line-height:max(34px, var(--bf-touch-min, 0px)); text-overflow:ellipsis; white-space:nowrap;
+}
+button.aw-header__crumb { cursor:pointer; }
+button.aw-header__crumb:hover { color:var(--bf-text); background:var(--bf-surface-2); }
+.aw-header__crumb[aria-current] { color:var(--bf-text); font-weight:600; }
+
+/* Then, in the design's order: saved, people, what needs you, Share, Brain. */
+.aw-header__session, .aw-header__parts { display:contents; }
+.aw-header__more { display:none; }
+.aw-header [data-header-part=saved] { order:2; }
+.aw-header [data-header-part=people] { order:3; }
+.aw-header [data-header-part=needs] { order:4; flex:none; }
+.aw-header [data-header-part=share] { order:5; }
+.aw-header__more { order:6; }
+.aw-header__brain { order:7; }
+
+@container aw-header (max-width:1100px) {
+  .aw-header__brain > span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+}
+/* A phone or a narrow panel: the project, where you are, what needs you and Brain. Saved, people and Share are behind •••. */
+@container aw-header (max-width:700px) {
+  .aw-header__project .lbl { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .aw-header__crumb:not([aria-current]), .aw-header__sep { display:none; }
+  .aw-header__btn { min-width:44px; height:44px; padding:0 8px; }
+  .aw-header__crumb { height:44px; line-height:44px; }
+  .aw-header__session { display:block; order:6; position:relative; }
+  .aw-header__more { display:inline-flex; }
+  .aw-header__parts { display:none; }
+  .aw-header__session[data-open] .aw-header__parts {
+    position:absolute; z-index:2; top:calc(100% + 6px); inset-inline-end:-52px; display:flex; flex-direction:column; align-items:stretch; gap:6px;
+    box-sizing:border-box; width:max-content; max-width:min(20rem, 92cqw); padding:8px;
+    background:var(--bf-surface); border:1px solid var(--bf-border); border-radius:10px; box-shadow:var(--stage-shadow, 0 8px 24px rgba(0,0,0,.25));
+  }
+  .aw-header .aw-needs { height:44px; padding:0 10px; }
+}
 
 /* The search is ONE row: the magnifier inside the input's start and Pinpoint inside its end. It also wears `.aw-field` (a
    stacked label column); the double class outranks that rule whatever order the stylesheets load in. */
-.aw-header__search.aw-field { position:relative; flex:0 1 14rem; flex-direction:row; align-items:center; gap:0; }
-.aw-header__search.aw-field input { width:100%; min-height:30px; padding-inline:28px; }
+.aw-header__search.aw-field { flex-direction:row; align-items:center; gap:0; }
+.aw-header__search.aw-field input { width:100%; min-height:max(32px, var(--bf-touch-min, 0px)); padding-inline:28px; }
 .aw-header__search.aw-field > svg { position:absolute; inset-inline-start:8px; pointer-events:none; }
 .aw-header__search.aw-field > .aw-pinpoint { position:absolute; inset-inline-end:4px; }
 .aw-pinpoint { display:inline-flex; align-items:center; padding:0 2px; border:0; color:var(--bf-text-muted); background:transparent; cursor:pointer; }
 .aw-pinpoint:hover { color:var(--bf-text); }
-
-/* The header tools under a host's own page header, at its end as in the mockup. */
-.aw-header-tools { position:relative; display:flex; align-items:center; gap:6px; min-width:0; color:var(--bf-text); font-size:13px; }
-.aw-header-tools .aw-iconbtn { box-sizing:border-box; min-width:max(32px, var(--bf-touch-min, 0px)); min-height:max(32px, var(--bf-touch-min, 0px)); }
-.aw-header-tools summary { list-style:none; cursor:pointer; }
-.aw-header-tools summary::-webkit-details-marker { display:none; }
-.aw-header-tools .aw-header__search.aw-field { flex:0 1 12rem; }
-
-/* A host's compact top bar opens the search from its magnifier over the stage, so the other toolbar buttons stay put. */
-.aw-header-tools .aw-header__search--pop.aw-field {
-  position:absolute; inset-block-start:calc(100% + 6px); inset-inline-start:0;
-  width:min(18rem, 80vw); z-index:2; background:var(--bf-surface); border-radius:6px;
-}
-
-/* When tools wrap, anchor the popover to the canvas header instead of a row edge. */
-@container (max-width:1099px) {
-  .aw-header-tools:has(.aw-header__search--pop) { position:static; }
-  .aw-header-tools .aw-header__search--pop.aw-field { inset-inline:0; margin-inline:auto; max-width:100%; }
+/* It opens over the stage, beside the view controls that hold it. */
+.aw-viewtools .aw-header__search--pop.aw-field {
+  position:absolute; z-index:2; inset-block-start:0; inset-inline-end:calc(100% + 6px); width:min(18rem, calc(100vw - 96px));
+  background:var(--bf-surface); border-radius:6px; box-shadow:var(--stage-shadow, none);
 }
 
 /* A file hit (mockup M:3278): its name, then its path muted on its own line, cut with an ellipsis rather than widening the list. */
@@ -35,9 +79,10 @@
   color:var(--bf-text-muted); font-size:0.85em;
 }
 
-/* Narrow screens: the search stays (it is how a place opens without the 3D world) and shrinks to the room left, down to
-   two controls wide (the magnifier and Pinpoint); its hits never run wider than the screen. */
+/* Narrow screens: it shrinks to the room left, down to two controls wide (the magnifier and Pinpoint); its hits never run
+   wider than the screen. */
 @media (max-width:760px) {
-  .aw-header__search.aw-field, .aw-header-tools .aw-header__search.aw-field { flex:1 1 7rem; min-width:calc(var(--bf-ctl-size) * 2); }
+  .aw-header { gap:5px; padding:0 6px; }
+  .aw-header__search.aw-field { flex:1 1 7rem; min-width:calc(var(--bf-ctl-size) * 2); }
   .aw-header__search.aw-field .aw-search-results:not(:empty) { min-width:min(12rem, calc(100vw - 16px)); }
 }
