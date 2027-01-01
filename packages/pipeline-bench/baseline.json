@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "headroom": 0.25,
+  "machineReferenceMs": 2.29,
   "defaults": {
     "surface:host_policy_gates": {
       "p50Ms": 20

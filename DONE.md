@@ -1,3 +1,15 @@
+## 2027-01-01  ✅ RESOLVED The Pipeline bench no longer fails because a CI machine is slow
+
+The gate compared replay times with fixed millisecond limits and failed 7 of 21 finished runs. CI machines differ in speed by about a factor of two, so it was measuring the machine (REL-G035).
+
+- Each run now times a small fixed workload that uses no pipeline code. Millisecond limits are multiplied by its time against the reference, between 1 and 1.5. Turn, tool call and token limits are not scaled, and no limit was raised.
+- The reference is 2.29 ms, the median of seven CI runs on `abe2ac124` and `63b1f55c2` (1.73 to 3.55 ms). The `spawn-child` kernel time followed it at 17 to 21 times the workload time.
+- Run [53109335551](https://github.com/SeanHogg/Builderforce.ai/actions/runs/53109335551) failed at 66 ms against 62 before the reference was set. With it the limit is 93 ms. Applied to all seven reports, the highest stage is at 87% of its limit.
+- `--update-baseline` corrects for machine speed in both directions and refuses on a machine past the cap.
+- A real slowdown smaller than the machine factor can pass on a slow machine. It still fails on a machine at the reference speed.
+
+[How the limits work](docs/specs/pipeline-bench.md#timing-limits-and-machine-speed).
+
 ## 2026-12-31  Synapse coding comparison and local training coach
 
 The Synapse workspace launched [Qwen3 0.6B training](https://github.com/SeanHogg/Builderforce.ai/actions/runs/53068944252), verified the run revision and downloaded a comparison. The combined adapter and retrieval passed 3 of 30 expression repairs, lost previous passes and stayed out of the default configuration. BFI loaded the verified adapter locally. [Reproduction and measurements](api/qwen-pilot/coding/README.md).
