@@ -69,8 +69,10 @@ export interface RunOutput {
   summary?: string;
   /** Every model that worked on the run, as the host reported it. */
   models?: string[];
+  /** `at` is when the review read the board: of two that overlap, the one that read it later stands. */
   review?: { at: string; model: string | null; problem: string | null };
 }
+export type ReviewedOutput = RunOutput & Required<Pick<RunOutput, 'review'>>;
 
 export interface CheckInput { criterionId: string; text: string }
 export interface CheckOutput { evidence?: number[]; reason?: string }

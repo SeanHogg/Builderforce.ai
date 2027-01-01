@@ -30,9 +30,9 @@
 import { and, eq } from 'drizzle-orm';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
-import { ceremonyParticipants, ceremonySessions, meetings, meetingAttendees } from '../../infrastructure/database/schema';
+import { ceremonyParticipants, ceremonySessions, meetings } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
-import { bumpMeetingState } from '../meetings/meetingState';
+import { addToLiveMeeting, bumpMeetingState } from '../meetings/meetingState';
 
 /** Human-readable meeting titles per ceremony kind. Mirrors meetingRoutes' defaults. */
 const TITLES: Record<string, string> = { standup: 'Daily Standup', planning: 'Planning Session' };
@@ -91,6 +91,8 @@ export async function ensureCeremonyMeeting(
     })
     .returning({ id: meetings.id, roomKey: meetings.roomKey });
   if (!meeting) return null;
+  // It is live from here, whatever becomes of the steps below.
+  await bumpMeetingState(env, session.tenantId);
 
   // Seed the meeting roster from the ceremony's, so the two surfaces show one guest list.
   // Attendance verdicts stay on the ceremony side — these rows carry only join/leave.
@@ -103,25 +105,14 @@ export async function ensureCeremonyMeeting(
     .from(ceremonyParticipants)
     .where(eq(ceremonyParticipants.sessionId, session.id));
 
-  if (roster.length > 0) {
-    await db.insert(meetingAttendees).values(
-      roster.map((p) => ({
-        tenantId: session.tenantId,
-        meetingId: meeting.id,
-        memberKind: p.memberKind,
-        memberRef: p.memberRef,
-        memberName: p.memberName,
-        role: p.memberRef === session.facilitatorId ? 'host' : 'attendee',
-        response: 'invited',
-      })),
-    );
-  }
+  await addToLiveMeeting(db, env, { id: meeting.id, tenantId: session.tenantId }, roster.map((p) => ({
+    ...p, role: p.memberRef === session.facilitatorId ? 'host' : 'attendee', response: 'invited',
+  })));
 
   await db
     .update(ceremonySessions)
     .set({ meetingId: meeting.id, updatedAt: new Date() })
     .where(eq(ceremonySessions.id, session.id));
-  await bumpMeetingState(env, session.tenantId);
 
   return { meetingId: meeting.id, roomKey: meeting.roomKey };
 }

@@ -42,7 +42,7 @@ import { iceServers } from '../../application/meetings/iceServers';
 import { canJoinMediaRoom } from '../../application/meetings/mediaRoomAccess';
 import { canAccessMeeting, type MeetingCaller } from '../../application/meetings/meetingAccess';
 import { listMeetings } from '../../application/meetings/listMeetings';
-import { moveMeeting } from '../../application/meetings/meetingState';
+import { addToLiveMeeting, moveMeeting } from '../../application/meetings/meetingState';
 import { boundedIntParam } from './queryParams';
 import { parseBody, z, zNonEmptyString, zOptionalString, zPositiveInt } from './requestBody';
 import { admitBodyClientResult } from './clientResultHttp';
@@ -292,10 +292,9 @@ export function createMeetingRoutes(db: Db): Hono<HonoEnv> {
     if (mine) {
       await db.update(meetingAttendees).set({ joinedAt: now, leftAt: null, response: 'accepted' }).where(scopedToTenant(meetingAttendees, tenantId, eq(meetingAttendees.id, mine.id)));
     } else {
-      await db.insert(meetingAttendees).values({
-        tenantId, meetingId: id, memberKind: 'human', memberRef: userId,
-        memberName: body.name || 'Guest', email: body.email ?? null, role: 'attendee', response: 'accepted', joinedAt: now,
-      });
+      await addToLiveMeeting(db, env, m, [{
+        memberKind: 'human', memberRef: userId, memberName: body.name || 'Guest', email: body.email ?? null, role: 'attendee', response: 'accepted', joinedAt: now,
+      }]);
     }
 
     // WRITE THROUGH TO THE CEREMONY (0366). If this meeting is the shell for a live

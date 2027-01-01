@@ -1,5 +1,5 @@
 /** What the session-agent run use cases need from storage. The Drizzle implementation is `infrastructure/repositories/SessionAgentRunRepository.ts`. */
-import type { CheckInput, CheckOutput, ControlInput, RunInput, RunOutput, RunRow, RunRowStatus, SessionRunRow, SessionRunSummaryRow, StepInput, StepType } from './sessionAgentRunModel';
+import type { CheckInput, CheckOutput, ControlInput, ReviewedOutput, RunInput, RunOutput, RunRow, RunRowStatus, SessionRunRow, SessionRunSummaryRow, StepInput, StepType } from './sessionAgentRunModel';
 
 /** A board object as it stands, for a reviewer to read. */
 export interface ReviewedObject {
@@ -26,14 +26,12 @@ export interface SessionAgentRunStore {
   move(tenantId: number, runId: number, from: readonly RunRowStatus[], to: RunRowStatus, patch: { output?: RunOutput; error?: string | null }, now: Date): Promise<SessionRunRow | null>;
   /** Record that the run is alive. */
   touch(tenantId: number, runId: number, now: Date): Promise<void>;
-  saveOutput(tenantId: number, runId: number, output: RunOutput, now: Date): Promise<void>;
+  /** Store a review with its verdicts and remove the objects read back before it: all of it, or nothing when a review with a later `at` is stored. */
+  saveReview(tenantId: number, runId: number, output: ReviewedOutput, checks: ReadonlyArray<{ checkId: number; status: RunRowStatus; output: CheckOutput }>, now: Date): Promise<void>;
   /** The run's steps, or only those of `types`. */
   countSteps(tenantId: number, runId: number, types?: readonly StepType[]): Promise<number>;
   /** Store steps; one already stored under its `eventId` is left as it is. */
   addSteps(tenantId: number, runId: number, steps: ReadonlyArray<{ input: StepInput; ok: boolean }>, now: Date): Promise<void>;
-  /** Remove the objects read back for the run's earlier reviews: all but the steps under `keep` (event ids). */
-  dropReadBacks(tenantId: number, runId: number, keep: readonly string[]): Promise<void>;
-  saveCheck(tenantId: number, checkId: number, status: RunRowStatus, output: CheckOutput, now: Date): Promise<void>;
   addControl(tenantId: number, runId: number, input: { message: string; sentBy: string }, now: Date): Promise<number>;
   /** Mark messages the host says it has given the agent. */
   acknowledgeControls(tenantId: number, runId: number, ids: readonly number[], now: Date): Promise<void>;

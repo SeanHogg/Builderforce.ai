@@ -2,8 +2,9 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import type { Env } from '../../env';
 import { __clearL1CacheForTests } from '../../infrastructure/cache/readThroughCache';
-import { at, openReplayDb, OTHER_TENANT, SEGMENT, TENANT, uuidOf, type ReplayDb } from '../worldReplay/__fixtures__/replayDb';
-import { meetingStateVersion, moveMeeting } from './meetingState';
+import { ensureCeremonyMeeting } from '../ceremony/ceremonyMeeting';
+import { at, openReplayDb, OTHER_TENANT, PROJECT, SEGMENT, TENANT, uuidOf, type ReplayDb } from '../worldReplay/__fixtures__/replayDb';
+import { addToLiveMeeting, meetingStateVersion, moveMeeting } from './meetingState';
 
 const CALL = uuidOf(1);
 const env = {} as Env;
@@ -29,6 +30,25 @@ it('regression: a meeting going live, ending or being cancelled changes its tena
   expect(seen.size).toBe(4);
   expect(await meetingStateVersion(env, TENANT)).toBe([...seen].at(-1));
   expect(await meetingStateVersion(env, OTHER_TENANT)).toBe(other);
+});
+
+it('regression: adding somebody to a live meeting changes its tenant\'s token', async () => {
+  const seen = await meetingStateVersion(env, TENANT);
+  await addToLiveMeeting(store.db, env, { id: CALL, tenantId: TENANT }, []);
+  expect(await meetingStateVersion(env, TENANT)).toBe(seen);
+  await addToLiveMeeting(store.db, env, { id: CALL, tenantId: TENANT }, [{ memberKind: 'human', memberRef: 'ann', memberName: 'Ann' }]);
+  expect(await meetingStateVersion(env, TENANT)).not.toBe(seen);
+  expect((await store.client.query('SELECT tenant_id, meeting_id, member_ref FROM meeting_attendees')).rows).toEqual([{ tenant_id: TENANT, meeting_id: CALL, member_ref: 'ann' }]);
+});
+
+it('regression: a ceremony whose roster could not be read has still told the tenant that its meeting is live', async () => {
+  const seen = await meetingStateVersion(env, TENANT);
+  // This database has no `ceremony_participants`, so the step after the meeting's insert throws.
+  await expect(ensureCeremonyMeeting(store.db, env, {
+    id: uuidOf(2), tenantId: TENANT, segmentId: SEGMENT, projectId: PROJECT, kind: 'standup', facilitatorId: 'boss', startedAt: new Date(at(0)), meetingId: null,
+  })).rejects.toThrow();
+  expect((await store.client.query('SELECT status FROM meetings WHERE kind = \'standup\'')).rows).toEqual([{ status: 'live' }]);
+  expect(await meetingStateVersion(env, TENANT)).not.toBe(seen);
 });
 
 it('keeps the first start, and moves no meeting of another tenant', async () => {

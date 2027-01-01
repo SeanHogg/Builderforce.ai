@@ -10,7 +10,7 @@ import { eq } from 'drizzle-orm';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { bumpCacheVersionSafe, getCacheVersion } from '../../infrastructure/cache/readThroughCache';
-import { meetings } from '../../infrastructure/database/schema';
+import { meetingAttendees, meetings } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 
 const meetingStateKey = (tenantId: number): string => `meetings-state:tenant:${tenantId}`;
@@ -22,6 +22,15 @@ export const meetingStateVersion = (env: Env, tenantId: number): Promise<string>
 /** Say that a meeting went live or stopped being live. Best-effort: a failure is reported, and the meeting has moved all the same. */
 export const bumpMeetingState = (env: Env, tenantId: number): Promise<void> =>
   bumpCacheVersionSafe(env, meetingStateKey(tenantId), 'bumpMeetingState', { details: { tenantId } });
+
+/** Add people to a meeting that is live: it is on their list from now on, so the token moves for them too. */
+export async function addToLiveMeeting(
+  db: Db, env: Env, meeting: Pick<typeof meetings.$inferSelect, 'id' | 'tenantId'>, people: ReadonlyArray<Omit<typeof meetingAttendees.$inferInsert, 'tenantId' | 'meetingId'>>,
+): Promise<void> {
+  if (people.length === 0) return;
+  await db.insert(meetingAttendees).values(people.map((person) => ({ ...person, tenantId: meeting.tenantId, meetingId: meeting.id })));
+  await bumpMeetingState(env, meeting.tenantId);
+}
 
 /** Move a meeting on. Its first start is the one that counts, however often it is started. */
 export async function moveMeeting(

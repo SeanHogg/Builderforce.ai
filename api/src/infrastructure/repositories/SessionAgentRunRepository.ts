@@ -2,7 +2,8 @@
  * Session-agent runs in the kernel's `runs` table. Queries only: what the rows mean is
  * `application/canvas/agents/runs/sessionAgentRunModel.ts`.
  */
-import { and, asc, count, desc, eq, inArray, lt, notInArray, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, exists, inArray, lt, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { inTransaction, type Db } from '../database/connection';
 import { creationSessionObjects, runs } from '../database/schema';
 import { scopedToTenant } from '../database/tenantScope';
@@ -108,8 +109,17 @@ export function createSessionAgentRunStore(db: Db): SessionAgentRunStore {
       await db.update(runs).set({ updatedAt: now }).where(and(ofRun(tenantId, runId), eq(runs.status, 'running')));
     },
 
-    async saveOutput(tenantId, runId, output, now) {
-      await db.update(runs).set({ output, updatedAt: now }).where(ofRun(tenantId, runId));
+    async saveReview(tenantId, runId, output, checks, now) {
+      const { at } = output.review;
+      const reviewed = alias(runs, 'reviewed');
+      const stands = exists(db.select({ id: reviewed.id }).from(reviewed).where(and(eq(reviewed.id, runId), sql`${reviewed.output}->'review'->>'at' = ${at}`)));
+      // One transaction. The first statement holds the run's row, so an overlapping review waits for it, and the rest apply only if it stored this one.
+      await db.batch([
+        db.update(runs).set({ output, updatedAt: now }).where(and(ofRun(tenantId, runId), sql`coalesce(${runs.output}->'review'->>'at', '') <= ${at}`)),
+        ...checks.map((check) => db.update(runs).set({ status: check.status, output: check.output, finishedAt: now, updatedAt: now })
+          .where(and(childOf(tenantId, runId, CHECK_KIND), eq(runs.id, check.checkId), stands))),
+        db.delete(runs).where(and(childOf(tenantId, runId, STEP_KIND), sql`${runs.input}->>'type' = 'object'`, lt(runs.startedAt, new Date(at)), stands)),
+      ] as unknown as Parameters<typeof db.batch>[0]);
     },
 
     async countSteps(tenantId, runId, types) {
@@ -123,19 +133,6 @@ export function createSessionAgentRunStore(db: Db): SessionAgentRunStore {
       await db.insert(runs).values(steps.map(({ input, ok }) => ({
         tenantId, kind: STEP_KIND, parentRunId: runId, status: ok ? 'succeeded' : 'failed', startedAt: now, finishedAt: now, updatedAt: now, input,
       }))).onConflictDoNothing();
-    },
-
-    async dropReadBacks(tenantId, runId, keep) {
-      const eventId = sql`${runs.input}->>'eventId'`;
-      await db.delete(runs).where(and(
-        childOf(tenantId, runId, STEP_KIND), sql`${runs.input}->>'type' = 'object'`,
-        keep.length > 0 ? notInArray(eventId, [...keep]) : undefined,
-      ));
-    },
-
-    async saveCheck(tenantId, checkId, status, output, now) {
-      await db.update(runs).set({ status, output, finishedAt: now, updatedAt: now })
-        .where(scopedToTenant(runs, tenantId, eq(runs.id, checkId), eq(runs.kind, CHECK_KIND)));
     },
 
     async addControl(tenantId, runId, input, now) {

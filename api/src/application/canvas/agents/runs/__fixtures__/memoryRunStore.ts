@@ -1,5 +1,5 @@
 /** A `SessionAgentRunStore` in memory, with the two rules the database enforces: one active run per agent, one row per event. */
-import { CHECK_KIND, CONTROL_KIND, RUN_KIND, RUN_STEPS_READ_MAX, STEP_KIND, type CheckOutput, type ControlInput, type RunInput, type RunRow, type SessionRunRow, type StepInput } from '../sessionAgentRunModel';
+import { CHECK_KIND, CONTROL_KIND, RUN_KIND, RUN_STEPS_READ_MAX, STEP_KIND, type CheckOutput, type ControlInput, type RunInput, type RunOutput, type RunRow, type SessionRunRow, type StepInput } from '../sessionAgentRunModel';
 import type { ReviewedObject, SessionAgentRunStore } from '../sessionAgentRunPorts';
 
 export interface MemoryRunStore extends SessionAgentRunStore {
@@ -73,8 +73,14 @@ export function memoryRunStore(): MemoryRunStore {
       const row = own(tenantId, runId, RUN_KIND);
       if (row?.status === 'running') row.updatedAt = now;
     },
-    async saveOutput(tenantId, runId, output, now) {
-      Object.assign(own(tenantId, runId, RUN_KIND)!, { output, updatedAt: now });
+    async saveReview(tenantId, runId, output, checks, now) {
+      const run = own(tenantId, runId, RUN_KIND)!;
+      if (((run.output as RunOutput | null)?.review?.at ?? '') > output.review.at) return;
+      Object.assign(run, { output, updatedAt: now });
+      for (const check of checks) Object.assign(own(tenantId, check.checkId, CHECK_KIND)!, { status: check.status, output: check.output, updatedAt: now });
+      const gone = new Set(rows.filter((row) => row.parentRunId === runId && row.kind === STEP_KIND && (row.input as StepInput).type === 'object'
+        && row.startedAt! < new Date(output.review.at)));
+      rows.splice(0, rows.length, ...rows.filter((row) => !gone.has(row)));
     },
     async countSteps(_tenantId, runId, types) {
       return rows.filter((row) => row.parentRunId === runId && row.kind === STEP_KIND && (!types || types.includes((row.input as StepInput).type))).length;
@@ -84,14 +90,6 @@ export function memoryRunStore(): MemoryRunStore {
         const stored = rows.some((row) => row.parentRunId === runId && row.kind === STEP_KIND && (row.input as StepInput).eventId === input.eventId);
         if (!stored) put(tenantId, STEP_KIND, runId, ok ? 'succeeded' : 'failed', input, now);
       }
-    },
-    async dropReadBacks(tenantId, runId, keep) {
-      const gone = new Set(rows.filter((row) => row.parentRunId === runId && row.kind === STEP_KIND && tenants.get(row.id) === tenantId
-        && (row.input as StepInput).type === 'object' && !keep.includes((row.input as StepInput).eventId)));
-      rows.splice(0, rows.length, ...rows.filter((row) => !gone.has(row)));
-    },
-    async saveCheck(tenantId, checkId, status, output, now) {
-      Object.assign(own(tenantId, checkId, CHECK_KIND)!, { status, output, updatedAt: now });
     },
     async addControl(tenantId, runId, input, now) {
       return put(tenantId, CONTROL_KIND, runId, 'queued', input, now).id;

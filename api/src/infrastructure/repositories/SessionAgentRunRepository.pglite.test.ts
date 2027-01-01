@@ -50,6 +50,7 @@ async function seeded(agentRef: string, at: Date): Promise<number> {
   await store.addControl(tenantId, run.id, { message: 'Use euros', sentBy: 'u2' }, at);
   return run.id;
 }
+const reviewAt = (at: Date, model = 'reviewer') => ({ review: { at: at.toISOString(), model, problem: null } });
 const mine = () => db.select().from(runs).where(eq(runs.tenantId, tenantId));
 
 describe('the narrow reads', () => {
@@ -59,7 +60,7 @@ describe('the narrow reads', () => {
     const rows = await store.children(tenantId, first);
     const check = rows.find((row) => row.kind === 'session_agent_check')!;
     const cited = rows.find((row) => row.kind === 'session_agent_step')!;
-    await store.saveCheck(tenantId, check.id, 'succeeded', { evidence: [cited.id] }, NOW);
+    await store.saveReview(tenantId, first, reviewAt(NOW), [{ checkId: check.id, status: 'succeeded', output: { evidence: [cited.id] } }], NOW);
 
     const listed = await store.list(tenantId, objectId, 20);
     expect(listed.map(({ id }) => id)).toEqual([second, first]);
@@ -101,14 +102,32 @@ describe('a run with more steps than one read returns', () => {
   it('regression: a review\'s read-backs replace the earlier ones, and nothing else goes', async () => {
     const id = await seeded('one', NOW);
     const other = await seeded('two', NOW);
-    await store.addSteps(tenantId, id, [step('old', 'object'), step('new', 'object')], NOW);
-    await store.addSteps(tenantId, other, [step('old', 'object')], NOW);
+    await store.addSteps(tenantId, id, [step('old', 'object')], ago(1));
+    await store.addSteps(tenantId, id, [step('new', 'object')], NOW);
+    await store.addSteps(tenantId, other, [step('old', 'object')], ago(1));
     const held = async (run: number) => (await store.children(tenantId, run)).flatMap((row) => (row.input as { eventId?: string }).eventId ?? []);
-    await store.dropReadBacks(tenantId, id, ['new']);
+    await store.saveReview(tenantId, id, reviewAt(NOW), [], NOW);
     expect(await held(id)).toEqual(['e1', 'c1', 'new']);
-    await store.dropReadBacks(tenantId, id, []);
+    await store.saveReview(tenantId, id, reviewAt(ago(-1)), [], NOW);
     expect(await held(id)).toEqual(['e1', 'c1']);
     expect(await held(other)).toEqual(['e1', 'c1', 'old']);
+  });
+
+  it('regression: a review that read the board before the stored one changes nothing', async () => {
+    const id = await seeded('one', ago(5));
+    const check = (await store.children(tenantId, id)).find((row) => row.kind === 'session_agent_check')!;
+    await store.addSteps(tenantId, id, [step('older', 'object')], ago(2));
+    await store.addSteps(tenantId, id, [step('newer', 'object')], ago(1));
+    const cited = (await store.children(tenantId, id)).at(-1)!.id;
+    const passed = (evidence: number) => [{ checkId: check.id, status: 'succeeded' as const, output: { evidence: [evidence] } }];
+    await store.saveReview(tenantId, id, reviewAt(ago(1), 'second'), passed(cited), NOW);
+    const stored = await mine();
+    await store.addSteps(tenantId, id, [step('straggler', 'object')], ago(3));
+    await store.saveReview(tenantId, id, reviewAt(ago(2), 'first'), passed(cited - 1), NOW);
+    const left = await mine();
+    expect(left.filter((row) => (row.input as { eventId?: string }).eventId !== 'straggler')).toEqual(stored);
+    expect(left).toHaveLength(stored.length + 1);
+    expect((await store.find(tenantId, id))!.output!.review!.model).toBe('second');
   });
 });
 

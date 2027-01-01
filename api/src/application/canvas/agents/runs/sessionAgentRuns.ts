@@ -189,7 +189,8 @@ export class SessionAgentRuns {
     if (!run) return refuse('not_found');
     if (!(FINISHED_STATUSES as readonly string[]).includes(run.status)) return refuse('still_running');
 
-    const readBack = await this.readBackObjects(ref, run, await store.children(ref.tenantId, runId));
+    const at = now();
+    const readBack = await this.readBackObjects(ref, run, await store.children(ref.tenantId, runId), at);
     const children = await store.children(ref.tenantId, runId);
     const result = await reviewRun({
       tenantId: ref.tenantId, userId, projectId: run.input.projectId, instructions: run.input.instructions,
@@ -198,11 +199,9 @@ export class SessionAgentRuns {
       steps: stepsForReview(children, readBack),
     }, this.deps.reviewer(ref, userId, run.input.projectId));
 
-    const at = now();
-    for (const check of result.checks) await store.saveCheck(ref.tenantId, check.checkId, CHECK_STATUS[check.verdict], check.output, at);
-    // Last, so a verdict never cites a step that is gone before the one that replaces it is stored.
-    await store.dropReadBacks(ref.tenantId, runId, [...readBack]);
-    await store.saveOutput(ref.tenantId, runId, { ...run.output, review: { at: at.toISOString(), model: result.model, problem: result.problem } }, at);
+    // Not stored when a review that read the board later already is: the answer is then that one's.
+    await store.saveReview(ref.tenantId, runId, { ...run.output, review: { at: at.toISOString(), model: result.model, problem: result.problem } },
+      result.checks.map(({ checkId, verdict, output }) => ({ checkId, status: CHECK_STATUS[verdict], output })), now());
     const reviewed = await this.runOf(ref, runId);
     return reviewed ? { ok: true, run: await this.view(ref, reviewed) } : refuse('not_found');
   }
@@ -211,12 +210,11 @@ export class SessionAgentRuns {
    * Store the objects the run changed last, as they stand now: what a criterion about the result is judged on. Answers the event
    * ids written. A run that holds all the steps it keeps is read back too: these replace the ones of the review before.
    */
-  private async readBackObjects(ref: SessionRef, run: SessionRunRow, children: readonly RunRow[]): Promise<ReadonlySet<string>> {
-    const { store, now } = this.deps;
+  private async readBackObjects(ref: SessionRef, run: SessionRunRow, children: readonly RunRow[], at: Date): Promise<ReadonlySet<string>> {
+    const { store } = this.deps;
     const wrote = children.map((row) => (row.kind === STEP_KIND ? row.input as StepInput : null)).filter((step) => step?.type === 'canvas' && step.wrote);
     const ids = [...new Set(wrote.flatMap((step) => step!.objectIds).reverse())].slice(0, REVIEWED_OBJECTS_MAX);
     const objects = await store.objects(ref.sessionId, ids);
-    const at = now();
     const steps = objects.map((object) => ({
       input: boundedStep({
         eventId: `object:${object.id}:${at.getTime()}`, type: 'object', title: `${object.kind} as it stands after the run`,

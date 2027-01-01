@@ -183,6 +183,28 @@ describe("AgentWorldHub", () => {
     expect(shown).not.toContain("report:2");
   });
 
+  it("regression: an agent first seen through its ask that then only calls tools stays after the ask is answered", () => {
+    const hub = createAgentWorldHub({ limit: 3, log: vi.fn() });
+    hub.emit(asking("child:-1", "one"));
+    hub.emit([{ type: "agent.tool", agentId: "child:-1", tool: "read_file", phase: "start" }]);
+    hub.emit([{ type: "agent.approved", askId: "one", approved: true, by: "person" }]);
+    hub.emit(Array.from({ length: 5 }, (_, i) => said(String(i))));
+    expect(shownLate(hub)).toEqual(["child:-1"]);
+  });
+
+  it("regression: an agent that lost its pin for lack of room is whole again when it next reports a status or asks", () => {
+    const hub = createAgentWorldHub({ limit: 3, log: vi.fn() });
+    const join = (n: number): ProtocolBody => ({ type: "agent.joined", agentId: `report:${n}`, role: "agent", source: "acp" });
+    for (let n = 0; n < PINNED_AGENTS_MAX + 2; n += 1) hub.emit([join(n)]);
+    expect(shownLate(hub)).not.toContain("report:0");
+    hub.emit([{ type: "agent.status", agentId: "report:0", state: "executing" }]);
+    hub.emit([{ type: "agent.waiting", agentId: "report:1", askId: "one", kind: "question", question: "?", options: [] }]);
+    hub.emit(Array.from({ length: 5 }, (_, i) => said(String(i))));
+    const shown = shownLate(hub);
+    expect(shown).toHaveLength(PINNED_AGENTS_MAX);
+    expect(shown).toEqual(expect.arrayContaining(["report:0", "report:1"]));
+  });
+
   it("forgets everything on dispose", () => {
     const hub = createAgentWorldHub({ log: vi.fn() });
     const one = sinkOf();

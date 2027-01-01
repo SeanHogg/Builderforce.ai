@@ -254,6 +254,36 @@ describe('the verdict', () => {
     expect(read).not.toContain('Title of card-1.');
   });
 
+  it.each(['earlier', 'later'] as const)('regression: of two overlapping reviews the one that read the board later stands, when the %s one answers last', async (last) => {
+    const id = await started();
+    store.board.push({ id: CARD, kind: 'sticky', content: { title: 'Budget 100' } });
+    await store.addSteps(7, id, [{ input: boundedStep({ eventId: 'c1', type: 'canvas', title: 'update', objectIds: [CARD], wrote: true }), ok: true }], now);
+    await runs.finish(ref, id, 'u1', { outcome: 'succeeded', models: ['worker'] });
+    /** A review that has read the board and waits for its model, which passes the criterion on that read-back. */
+    const begin = async (model: string) => {
+      let answer!: () => void;
+      const answered = new Promise<void>((resolve) => { answer = resolve; });
+      let evidence = 0;
+      const asked = new Promise<void>((resolve) => {
+        reviewer = async (...request) => {
+          evidence = store.rows.at(-1)!.id;
+          resolve();
+          await answered;
+          return passes(model, [evidence])(...request);
+        };
+      });
+      const review = runs.review(ref, id, 'u1');
+      await asked;
+      return { evidence, end: () => { answer(); return review; } };
+    };
+    const earlier = await begin('first');
+    later(1);
+    const newest = await begin('second');
+    const order = last === 'earlier' ? [newest, earlier] : [earlier, newest];
+    await order[0]!.end();
+    expect(await order[1]!.end()).toMatchObject({ ok: true, run: { review: { model: 'second' }, checks: [{ verdict: 'passed', evidence: [newest.evidence] }] } });
+  });
+
   it('regression: the list gives the same verdicts as the run itself', async () => {
     const { id, evidence } = await finished();
     reviewer = passes('reviewer', [evidence]);
