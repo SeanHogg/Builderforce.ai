@@ -7,6 +7,7 @@
  * and `finalize` all read the SAME resolved values.
  */
 
+import { isFreeModelId } from '@builderforce/model-catalog';
 import { FREE_ATTEMPT_BUDGET, FREE_MODEL_POOL, GUARANTEED_BACKSTOP_MODEL, PREFERRED_POOL_SIZE } from './modelPool';
 import { connectionModelRefs, type OpenRouterConnection } from './openRouterConnectionService';
 import type { TenantVendorKeys } from './tenantProviderKeyService';
@@ -57,7 +58,7 @@ function dispatchPool(options?: LlmProxyOptions): readonly string[] {
   // The Web endpoint requires the operator's OpenRouter free key. Select its
   // catalogued :free slugs BEFORE the attempt budget so vendors without keys
   // can't consume the whole budget and return a zero-attempt 429.
-  return pool.filter((id) => id.endsWith(':free') && vendorForModel(id) === 'openrouter' && FREE_MODEL_POOL.includes(id));
+  return pool.filter((id) => isFreeModelId(id) && vendorForModel(id) === 'openrouter' && FREE_MODEL_POOL.includes(id));
 }
 
 export function resolveProxyConfig(env: ProxyEnv, options?: LlmProxyOptions): ProxyConfig {

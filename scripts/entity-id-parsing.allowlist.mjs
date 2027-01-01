@@ -23,6 +23,11 @@ export const ALLOWLIST = [
     kind: 'uuid',
     reason: 'normalizeErrorMessage redacts UUIDs inside free error text to `<uuid>` (a global replace, not an id check).',
   },
+  {
+    file: 'api/src/application/approval/canvasEditRequests.ts',
+    kind: 'uuid',
+    reason: 'A Postgres substring() pattern that reads the session out of the approval metadata text inside the query, where isLocalId cannot run.',
+  },
   // ── §7: api non-sync UUID sweep ─────────────────────────────────────────────────────────────────────────────────────
   ...[
     'api/src/application/agent/AgentAssignmentService.ts',

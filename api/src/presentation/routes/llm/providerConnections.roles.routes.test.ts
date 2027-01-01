@@ -96,6 +96,7 @@ const OPEN_WRITES: Readonly<Record<string, string>> = {
   'POST /provider-keys/:provider/local-credential': "the member's own short-lived token, needed to chat from their machine",
   'POST /v1/chat/completions': 'a chat turn',
   'POST /v1/embeddings': 'an embedding call',
+  'POST /v1/free/chat/completions': 'a chat turn on the free models only; it never uses a workspace account',
   'POST /v1/images/generations': 'an image call',
   'POST /v1/mcp/call': 'a tool call; each tool checks the role it needs',
   'POST /v1/messages': 'a chat turn, in the Anthropic shape',
