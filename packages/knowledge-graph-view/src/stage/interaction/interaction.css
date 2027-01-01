@@ -3,6 +3,8 @@
 
 .aw-interaction { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
 .aw-interaction__layer, .aw-handles, .aw-grips { position: absolute; inset: 0; pointer-events: none; }
+/* `--aw-foot`: how much of the stage's foot the host's own bars cover. A selected object's bar and grips keep off it (`useStageCover` reads this padding). */
+.aw-interaction__layer, .aw-grips { padding-bottom: var(--aw-foot, 0px); }
 
 .aw-handle {
   position: absolute; transform: translate(-50%, -100%); pointer-events: auto;
@@ -26,6 +28,9 @@
 
 .aw-grip { transform: translate(-50%, -50%); cursor: grab; touch-action: none; }
 .aw-grip:active { cursor: grabbing; }
+/* It would lie on a grip of the selection (`putGrip`): out of sight and of the pointer's reach, still in the Tab order, and over them while the keyboard is on it. */
+.aw-grip[data-yields]:not(:focus-visible) { clip-path: inset(50%); }
+.aw-grip[data-yields]:focus-visible { z-index: 1; }
 
 .aw-actbar {
   position: absolute; transform: translate(-50%, -100%); pointer-events: auto;

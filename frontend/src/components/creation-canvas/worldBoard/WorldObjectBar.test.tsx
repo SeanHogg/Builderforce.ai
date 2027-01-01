@@ -121,6 +121,13 @@ describe('the bar over the World\'s ground', () => {
     expect(screen.getByRole('button', { name: 'Select several' })).toBeInTheDocument();
   });
 
+  it.each([false, true])('regression: the row inside the styled box is the toolbar, by its translated name (phone: %s)', (phone) => {
+    bar({ phone });
+    const toolbar = screen.getByRole('toolbar', { name: 'Arrange and view the ground' });
+    expect(toolbar.parentElement).toBe(screen.getByTestId('world-object-bar'));
+    expect(within(toolbar).getAllByRole('button')).toHaveLength(screen.getAllByRole('button').length);
+  });
+
   it.each<[string, Parameters<typeof bar>[0]]>([
     ['the conversation is open in the panel', { surface: 'chat' }],
     ['the pen is in hand', { drawing: { tool: 'pen' } }],

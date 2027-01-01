@@ -21,7 +21,7 @@ const projector: Projector = {
 } as Projector;
 
 function fakeBus(proxyRoot: HTMLElement | null = null): StageBus {
-    return { projector, proxyRoot, onFrame: () => () => true, onSettle: () => () => true } as unknown as StageBus;
+    return { projector, proxyRoot, invalidate: () => {}, onFrame: () => () => true, onSettle: () => () => true } as unknown as StageBus;
 }
 
 /** One target per kind, spread over two rows so every badge has room. */

@@ -1,6 +1,6 @@
 /** What the timeline replays, and the list to pick it from: live, a recorded time, a commit or a range of commits. */
 import { Icon } from '@builderforce/design-system/react';
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import type { AgentWorldCopy, ReplaySelection } from './agentWorldTypes';
 import type { Commit } from '../sourceTypes';
 import { fillTemplate } from '../template';
@@ -55,9 +55,11 @@ export interface TimelineSourceProps {
     anchor: string | undefined;
     onAnchor: (sha: string | undefined) => void;
     selected: (sha: string) => boolean;
+    /** The workforce's budget, for a width at which the timeline's row has no place for it (`agentWorldSurface.css`). */
+    budget?: ReactNode;
 }
 
-export function TimelineSource({ copy, playback, value, onChange, commits, historyMessage, branch, recorded, periodText, anchor, onAnchor, selected }: TimelineSourceProps) {
+export function TimelineSource({ copy, playback, value, onChange, commits, historyMessage, branch, recorded, periodText, anchor, onAnchor, selected, budget }: TimelineSourceProps) {
     const { period, scrubAt } = playback;
     const [open, setOpen] = useState(false);
     /** "Pick a day" is chosen and its date is still to be given. */
@@ -110,6 +112,7 @@ export function TimelineSource({ copy, playback, value, onChange, commits, histo
                     {branch ? <span className="muted" data-testid="agent-world-branch">{fillTemplate(copy.fromGithub, { branch })}</span> : null}
                     <label className="aw-srcpop__compare"><input type="checkbox" data-testid="agent-world-replay-range" checked={compare} onChange={event => toggleCompare(event.target.checked)} />{copy.compareCommits}</label>
                 </div>
+                {budget}
                 {recorded ? <ReplayPeriodPicker copy={copy} value={asksDate ? 'day' : period?.id ?? null} date={period?.id === 'day' ? dateValue(period.range.from) : ''} today={dateValue(Date.now())}
                     onPick={pickPeriod} onDate={date => pickPeriod('day', date)} /> : null}
                 <div ref={list} role="listbox" aria-label={copy.replaySource} onKeyDown={onListKey}>

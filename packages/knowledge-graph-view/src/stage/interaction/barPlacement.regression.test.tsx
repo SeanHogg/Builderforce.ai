@@ -15,6 +15,7 @@ import { placeHandle } from '../world/placeHandle';
 import { ActionBar } from './ActionBar';
 import { gripSpotsOf, publishGripSpots } from './gripSpots';
 import { placeBar } from './handleLayout';
+import { InteractionDom } from './InteractionDom';
 import { target } from './targetFixture';
 import { tagTargets } from './targets';
 
@@ -121,6 +122,32 @@ describe('regression: the field\'s grips and the bar of one object, on one stage
     });
 });
 
+describe('regression: the bar keeps to the same free stage as the grips', () => {
+    afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+    it.each(['place', 'agent'] as const)('regression: on a phone the bar of a %s is under the top bar\'s rows and over what covers the foot', (source) => {
+        const PHONE = { width: 360, height: 405 }, TALL = 101, FOOT = 62;
+        const rows: Record<string, DOMRect> = { 'aw-hud-slot': new DOMRect(36, 12, 266, 104), 'aw-modes': new DOMRect(36, 120, 142, 46), 'aw-interaction__layer': new DOMRect(0, 0, PHONE.width, PHONE.height) };
+        vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) { return rows[this.className] ?? new DOMRect(); });
+        vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: Element) { return this.className === 'aw-actbar' ? 256 : 0; });
+        vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: Element) { return this.className === 'aw-actbar' ? TALL : 0; });
+        const real = window.getComputedStyle.bind(window);
+        vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) => (el.className === 'aw-interaction__layer' ? { paddingBottom: `${FOOT}px` } as CSSStyleDeclaration : real(el, pseudo)));
+        const viewAt = (y: number) => ({ ...PHONE, key: `y${y}`, pxPerWorld: 1, project(_x: number, _y: number, _z: number, out: Float64Array) { out[0] = 180; out[1] = y; return true; } }) as Projector;
+        const bus = new StageBus(), card = target(source === 'agent' ? 'agent' : 'card', { source });
+        bus.frame(viewAt(250));
+        render(<div className="aw-stage"><div className="aw-topbar"><div className="aw-hud-slot" /><div className="aw-modes" /></div><div className="aw-interaction"><div className="aw-interaction__layer">
+            <ActionBar bus={bus} copy={copy} ports={{ openPlace: vi.fn() }} target={card} live={() => card} focusFirst={false} onClose={vi.fn()} /></div></div></div>);
+        for (const y of [5, 120, 250, 400]) {
+            bus.frame(viewAt(y));
+            // An agent's bar hangs from its point, any other stands on it.
+            const at = parseFloat(screen.getByTestId('aw-actbar').style.top), top = source === 'agent' ? at : at - TALL;
+            expect(top, `object at ${y}`).toBeGreaterThanOrEqual(166);
+            expect(top + TALL, `object at ${y}`).toBeLessThanOrEqual(PHONE.height - FOOT);
+        }
+    });
+});
+
 describe('regression: the bar stands beside an open panel', () => {
     const sizes: Record<string, number> = { 'aw-stage': 1040, 'aw-drawer': 656, 'aw-actbar': 300 };
     const width = function (this: Element) { return sizes[this.className] ?? 0; };
@@ -202,6 +229,27 @@ describe('regression: the bar stands beside an open panel', () => {
         expect(parseFloat(bar.style.left) - 150).toBeGreaterThanOrEqual(656);
         panel.remove();
         await waitFor(() => expect(bar.style.getPropertyValue('--aw-covered')).toBe('0px'));
+    });
+
+    it('regression: the object still selected has its bar again when the room panel closes', () => {
+        const bus = new StageBus(), card = target('card', { source: 'place' }), nothing = vi.fn();
+        bus.frame(viewOf());
+        const world = (mode: 'look' | 'design') => <div className="aw-stage">{mode === 'design' ? <div className="aw-drawer" /> : null}<div className="aw-interaction">
+            <InteractionDom bus={bus} copy={copy} ports={{ openPlace: nothing }} roster={[card]} live={() => [card]} picked={{ key: card.key, how: 'pointer' }} hover={null} over={null} focus={null}
+                mode={mode} pointer={() => null} groundAt={() => null} onPick={nothing} onOver={nothing} onFocusKey={nothing} onClear={nothing} /></div></div>;
+        const { rerender } = render(world('look'));
+        expect(screen.getByTestId('aw-actbar').hidden).toBe(false);
+        rerender(world('design'));
+        expect(screen.queryByTestId('aw-actbar')).toBeNull();
+        // Closing the panel puts the World back to Look.
+        rerender(world('look'));
+        bus.frame(viewOf());
+        const bar = screen.getByTestId('aw-actbar');
+        // A new bar, which no panel ever covered: nothing is written on it, and its stylesheet reads that as 0.
+        expect(bar.style.getPropertyValue('--aw-covered')).toBe('');
+        expect(bar.hidden).toBe(false);
+        expect(parseFloat(bar.style.left)).toBe(420);
+        expect(nothing).not.toHaveBeenCalled();
     });
 
     it('regression: an object whose point the panel covers keeps its whole bar right of the panel', () => {

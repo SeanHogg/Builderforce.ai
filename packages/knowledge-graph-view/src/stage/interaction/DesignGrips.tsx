@@ -4,19 +4,22 @@
  * keys — R turns it, Delete removes it — each through its own layer's handler. Outside Design there are no grips.
  */
 
-import { useEffect, useMemo, useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { BoxGeometry, ConeGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, TorusGeometry } from 'three';
 import { Icon } from '@builderforce/design-system/react';
-import { defaultIsTypingTarget as typing, designKeyAction } from '@builderforce/stage3d/kit';
+import { defaultIsTypingTarget as typing, designKeyAction, type Projector } from '@builderforce/stage3d/kit';
 import type { AgentWorldCopy } from '../../viewSpec/agentWorldTypes';
 import { fillTemplate } from '../../template';
 import type { StageBus } from '../anchor/stageBus';
 import { paintCss } from '../overlay/OverlayLayer';
+import { keepGrips } from '../world/field/fieldScreen';
 import { routeOf, type ActionPorts, type Target } from './affordances';
+import { GRIP_PX, liesOnGrips, NONE, putGrip, selectedGripSpots, useGripSpots, type GripSpots } from './gripSpots';
 import type { PickHow } from './Handles';
 import { dragPointer } from './pointerDrag';
 import { screenOf, useStageFrame } from './project';
+import { useStageCover, type StageCover } from './stageCover';
 import { centreOf } from './targets';
 
 /** The targets that get a grip: the ones their layer can move. */
@@ -40,21 +43,46 @@ export interface DesignGripsProps {
     onPick(t: Target, how: PickHow): void;
 }
 
+/** What the grips were last placed from. The stage gives a new list of targets each frame that it looked for them. */
+interface Placed { view: string; targets: readonly Target[]; covers: StageCover; elsewhere: GripSpots }
+
 export function DesignGrips({ bus, copy, ports, targets, live, designing, picked, groundAt, onPick }: DesignGripsProps) {
     const grips = useMemo(() => gripTargets(targets, designing), [targets, designing]);
     const els = useRef(new Map<string, HTMLButtonElement>());
+    const root = useRef<HTMLDivElement>(null);
+    const coversOf = useStageCover(bus, () => root.current);
+    // The picked piece is the selection: every other grip gives way to its, here and on the field (`liesOnGrips`).
+    const own = picked && grips.some((t) => t.key === picked.key) ? picked.key : null;
+    const sizes = useGripSpots(bus, els, own, (projector) => place(projector));
+    const sideOf = (el: HTMLElement) => sizes.get(el).height || GRIP_PX;
+    /** Where a piece's grip goes: on its middle, or the nearest spot nothing covers. Null for a piece off the stage. */
+    const spotOf = (t: Target | undefined, el: HTMLElement, projector: Projector, covers: StageCover) => {
+        const c = t && centreOf(t), at = t && c ? screenOf(projector, [c[0], (t.min[1] + t.max[1]) / 2, c[1]]) : null;
+        // Shown first: a hidden grip has no size to measure.
+        el.hidden = !at;
+        return at ? keepGrips([at], sideOf(el), projector, covers)[0] ?? null : null;
+    };
 
-    useStageFrame(bus, (projector) => {
-        const byKey = new Map(live().map((t) => [t.key, t]));
+    const placed = useRef<Placed | null>(null), spots = useRef(NONE);
+    // A commit can change the grips and their sizes.
+    useLayoutEffect(() => { placed.current = null; });
+    /** Puts the grips where they stand, once a frame whoever asks first (the bar, the badges, the field), and gives the picked piece's. */
+    const place = (projector: Projector): GripSpots => {
+        if (!els.current.size) return NONE;
+        const now = live(), covers = coversOf(projector), elsewhere = own === null ? selectedGripSpots(bus, projector) : NONE, was = placed.current;
+        if (was?.view === projector.key && was.targets === now && was.covers === covers && was.elsewhere === elsewhere) return spots.current;
+        const byKey = new Map(now.map((t) => [t.key, t])), ownEl = own === null ? undefined : els.current.get(own);
+        const at = own !== null && ownEl ? spotOf(byKey.get(own), ownEl, projector, covers) : null, size = at && ownEl ? sideOf(ownEl) : 0, last = spots.current;
+        if (last.size !== size || last.at[0]?.x !== at?.x || last.at[0]?.y !== at?.y) spots.current = at ? { size, at: [at] } : NONE;
+        const chosen = own === null ? elsewhere : spots.current;
         for (const [key, el] of els.current) {
-            const t = byKey.get(key), c = t ? centreOf(t) : null;
-            const at = t && c ? screenOf(projector, [c[0], (t.min[1] + t.max[1]) / 2, c[1]]) : null;
-            el.hidden = !at;
-            if (!at) continue;
-            el.style.left = `${Math.round(at.x)}px`;
-            el.style.top = `${Math.round(at.y)}px`;
+            const point = key === own ? at : spotOf(byKey.get(key), el, projector, covers);
+            putGrip(el, point, !!point && key !== own && liesOnGrips(chosen, point, sideOf(el)));
         }
-    });
+        placed.current = { view: projector.key, targets: now, covers, elsewhere };
+        return spots.current;
+    };
+    useStageFrame(bus, place);
 
     // The picked piece's keys, while designing.
     useEffect(() => {
@@ -82,7 +110,8 @@ export function DesignGrips({ bus, copy, ports, targets, live, designing, picked
         });
     };
 
-    return <div className="aw-grips" data-testid="aw-grips">{grips.map((t) => {
+    // `data-selected`: the docked site sign stands behind the picked piece's grip (siteSign.css).
+    return <div ref={root} className="aw-grips" data-testid="aw-grips" data-selected={own !== null || undefined}>{grips.map((t) => {
         const label = fillTemplate(copy.gripLabel, { name: t.name });
         return <button key={t.key} type="button" className="aw-handle aw-grip" data-grip={t.key} data-m="icon" hidden
             aria-label={label} title={label} aria-pressed={picked?.key === t.key}

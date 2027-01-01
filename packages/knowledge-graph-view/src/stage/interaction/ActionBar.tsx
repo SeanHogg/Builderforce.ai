@@ -3,7 +3,7 @@
  * so it never covers the figure), its kind's icon and name, then one icon per action that routes here (`barActions`), its
  * words shown while it is pointed at, focused or on. A toggled action (Following, Stop, Resume) is `aria-pressed`. Esc lets
  * go of the object; a keyboard pick lands focus on the first action. It keeps clear of the object's own grips (`placeBar`), and
- * to the part of the stage that the open panel, the HUD row and the zoom rail leave.
+ * to the part of the stage that the open panel, the zoom rail, the top bar and the host's bars at the foot leave (`useStageCover`).
  */
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react';
@@ -12,13 +12,13 @@ import type { AgentWorldCopy } from '../../viewSpec/agentWorldTypes';
 import type { StageBus } from '../anchor/stageBus';
 import { ACTIONS, AFFORD, actionIcon, actionLabel, actionOn, barActions, routeOf, type ActionPorts, type Target } from './affordances';
 import { sizeWatch } from '../sizeWatch';
-import { HUD_PX, RAIL_PX } from '../world/signs/keepOnStage';
 import { SignSizes, type SignSize } from '../world/signs/signFrame';
 import { focusBadge } from './badgeFocus';
 import { useDrawerCover } from './drawerCover';
-import { gripSpotsOf, type GripSpots } from './gripSpots';
-import { BAR_SPARE_PX, clampBar, placeBar } from './handleLayout';
+import { gripSpotsOf, NONE, type GripSpots } from './gripSpots';
+import { BAR_SPARE_PX, freeStageAt, placeBar } from './handleLayout';
 import { screenOf, useStageFrame } from './project';
+import { useStageCover, type StageCover } from './stageCover';
 import { anchorOf } from './targets';
 
 export interface ActionBarProps {
@@ -38,7 +38,7 @@ const ABOVE = 12, BELOW = 10;
 const SPARE = { '--aw-bar-spare': `${BAR_SPARE_PX}px` } as CSSProperties;
 
 /** What the bar was last placed from: a frame in which none of it changed writes nothing. */
-interface Placed { x: number; y: number; size: SignSize; left: number; right: number; bottom: number; grips: GripSpots | null }
+interface Placed { x: number; y: number; size: SignSize; left: number; width: number; height: number; grips: GripSpots; covers: StageCover }
 
 /** The bar's size, measured after a commit and when it changes (an action's words opening), never per frame. */
 function useBarSize(bus: StageBus, bar: RefObject<HTMLElement | null>): SignSizes {
@@ -65,6 +65,7 @@ export function ActionBar({ bus, copy, ports, target, live, focusFirst, onClose 
     const below = target.source === 'agent';
     const covered = useDrawerCover(bus, bar);
     const sizes = useBarSize(bus, bar);
+    const coversOf = useStageCover(bus, () => bar.current?.parentElement ?? null);
     const placed = useRef<Placed | null>(null);
 
     useStageFrame(bus, (projector) => {
@@ -77,14 +78,15 @@ export function ActionBar({ bus, copy, ports, target, live, focusFirst, onClose 
         if (left === null && el.contains(el.ownerDocument.activeElement)) passFocusOn(el, target.key);
         el.hidden = away;
         if (!at || !t || left === null) return;
-        const size = sizes.get(el), right = projector.width - RAIL_PX, bottom = projector.height;
-        const grips = below ? null : gripSpotsOf(bus, t.key, projector), was = placed.current;
-        if (was && was.x === at.x && was.y === at.y && was.size === size && was.left === left && was.right === right && was.bottom === bottom && was.grips === grips) return;
-        placed.current = { x: at.x, y: at.y, size, left, right, bottom, grips };
-        const spot = grips ? placeBar({ x: at.x, y: at.y - ABOVE }, size, { left, top: HUD_PX, right, bottom }, grips.at, grips.size)
-            : { left: clampBar(at.x, size.width / 2, right, undefined, left), bottom: at.y + BELOW };
+        const size = sizes.get(el), { width, height } = projector, covers = coversOf(projector);
+        const grips = below ? NONE : gripSpotsOf(bus, t.key, projector), was = placed.current;
+        if (was && was.x === at.x && was.y === at.y && was.size === size && was.left === left && was.width === width && was.height === height && was.grips === grips && was.covers === covers) return;
+        placed.current = { x: at.x, y: at.y, size, left, width, height, grips, covers };
+        // Under an agent the bar hangs from its point, elsewhere it stands on it.
+        const hang = below ? size.height : 0;
+        const spot = placeBar({ x: at.x, y: below ? at.y + BELOW + hang : at.y - ABOVE }, size, freeStageAt(at.x, size.width, { width, height, left }, covers), grips.at, grips.size);
         el.style.left = `${Math.round(spot.left)}px`;
-        el.style.top = `${Math.round(spot.bottom)}px`;
+        el.style.top = `${Math.round(spot.bottom - hang)}px`;
     });
 
     useEffect(() => {

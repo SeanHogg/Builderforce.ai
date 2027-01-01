@@ -4,7 +4,7 @@
  * up, then shrinks, then hides; one off the stage hides. Pure: the DOM writes what this returns.
  */
 
-import { cameraDistance, RAIL_PX, ZOOM_BANDS } from '../world/signs/keepOnStage';
+import { cameraDistance, HUD_PX, RAIL_PX, ZOOM_BANDS } from '../world/signs/keepOnStage';
 
 export type HandleMode = 'verb' | 'icon' | 'dot';
 
@@ -60,7 +60,17 @@ export function modesFor(view: HandleView, asked: boolean, nearRank: number): re
     return distance > ZOOM_BANDS.handleIcon ? ['dot'] : ['icon', 'dot'];
 }
 
-/** Places the badges: asked ones first, then by distance from the stage's centre (the nearest win the room). */
+/**
+ * What the selected object's grips (centres of squares `size` a side) keep from the badges of everything else. A badge's button is as
+ * large as a grip however small it is drawn, so the squares grow by what the smallest drawing (a dot) leaves out; it stands on its
+ * point, so that is at the sides and upwards.
+ */
+export function gripRects(grips: readonly Point[], size: number): Rect[] {
+    const half = size / 2, unseen = Math.max(0, size - SIZE.dot[0]);
+    return grips.map(({ x, y }) => ({ x0: x - half - unseen / 2, x1: x + half + unseen / 2, y0: y - half, y1: y + half + unseen }));
+}
+
+/** Places the badges, none on a `blocked` spot: asked ones first, then by distance from the stage's centre (the nearest win the room). */
 export function fitHandles(spots: readonly HandleSpot[], view: HandleView, blocked: readonly Rect[] = []): PlacedHandle[] {
     const cx = view.width / 2, cy = view.height / 2;
     const order = spots.filter((s) => s.x >= EDGE && s.x <= view.width - EDGE && s.y >= 0 && s.y <= view.height)
@@ -104,6 +114,17 @@ export function clampBar(x: number, halfWidth: number, width: number, margin = B
 export interface FreeStage { left: number; top: number; right: number; bottom: number }
 
 interface Point { x: number; y: number }
+
+/** The free stage for a bar `width` wide round `x`: under the HUD row and what else stands over it there, and over what covers the foot. */
+export function freeStageAt(x: number, width: number, stage: { width: number; height: number; left: number }, covers: readonly Rect[]): FreeStage {
+    const right = stage.width - RAIL_PX, middle = clampBar(x, width / 2, right, BAR_MARGIN, stage.left);
+    let top = HUD_PX, bottom = stage.height;
+    for (const c of covers) {
+        if (c.x1 <= middle - width / 2 || c.x0 >= middle + width / 2) continue;
+        if (c.y0 + c.y1 < stage.height) top = Math.max(top, c.y1); else bottom = Math.min(bottom, c.y0);
+    }
+    return { left: stage.left, top, right, bottom };
+}
 
 /** The bar stays this far from a grip, and from the top and bottom of the free stage. */
 const BAR_GAP = 6;

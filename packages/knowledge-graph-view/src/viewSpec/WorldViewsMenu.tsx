@@ -5,6 +5,7 @@
  * (`DIAGRAM_FAMILIES`, the catalogue), the open diagram's run report and import the stage portals in, and "Ask an agent to draw one…". The button names what is
  * on show. Under 760px the menu is hidden (`hx-760`) and More draws the same Diagrams list in place.
  */
+import { useSyncExternalStore } from 'react';
 import { Icon, IconBar } from '@builderforce/design-system/react';
 import { DIAGRAM_ICONS } from './diagramIcons';
 import type { KnowledgeGraphLabels } from '../labels';
@@ -23,6 +24,15 @@ export const NARROW_VIEWS_QUERY = '(max-width: 760px)';
 
 /** The viewport is narrow enough that the Views menu is hidden (no `matchMedia`: assume it is drawn). */
 export const narrowViewport = (): boolean => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(NARROW_VIEWS_QUERY).matches;
+
+const onNarrowChange = (changed: () => void): (() => void) => {
+    const query = typeof window.matchMedia === 'function' ? window.matchMedia(NARROW_VIEWS_QUERY) : null;
+    query?.addEventListener?.('change', changed);
+    return () => query?.removeEventListener?.('change', changed);
+};
+
+/** `narrowViewport`, drawn again when a window or a turned phone crosses the width. */
+export const useNarrowViewport = (): boolean => useSyncExternalStore(onNarrowChange, narrowViewport, () => false);
 
 /** What the Views button says: the diagram on show, else the view away from the city, else "Views". */
 export function viewsLabel(copy: AgentWorldCopy, graph: Pick<GraphChrome, 'view' | 'views'> | null, scene: Pick<SceneChrome, 'diagram'> | null): string {

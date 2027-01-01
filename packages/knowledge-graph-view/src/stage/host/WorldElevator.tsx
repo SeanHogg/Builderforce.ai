@@ -31,6 +31,9 @@ interface ElevatorProps {
     activity?: ElevatorActivity;
 }
 
+/** The compact list's "leave" row: no floor has this id. */
+const LEAVE = '@leave';
+
 /** One elevator row: the floor, its `±N` and who is there (mockup M:4145-4155). */
 export function elevatorRows(elevator: ElevatorProps['elevator'], activity?: ElevatorActivity) {
     return elevator.floors.map((floor) => ({
@@ -52,9 +55,10 @@ export function WorldElevator({ elevator, zoom, narrow, onFloor, onLeave, leaveL
         fillTemplate(zoom.floorNumber, { number: String(floor.number), name: floor.label });
     if (narrow) return (
         <select data-world-elevator className="ds-btn" aria-label={zoom.elevator} style={{ pointerEvents: 'auto', maxWidth: 'min(44vw, 180px)' }}
-            value={elevator.floors.find((floor) => floor.selected)?.layerId ?? ''} onChange={(e) => choose(e.currentTarget.value)}>
+            value={elevator.floors.find((floor) => floor.selected)?.layerId ?? ''} onChange={(e) => (e.currentTarget.value === LEAVE ? onLeave?.() : choose(e.currentTarget.value))}>
             <option value="" disabled>{zoom.elevator}</option>
             {elevator.floors.map((floor) => <option key={floor.layerId} value={floor.layerId}>{title(floor)}</option>)}
+            {onLeave && leaveLabel ? <option value={LEAVE}>{leaveLabel}</option> : null}
         </select>
     );
     const transition = rowMotion();

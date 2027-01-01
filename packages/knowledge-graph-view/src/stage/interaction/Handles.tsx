@@ -13,7 +13,8 @@ import type { StageBus } from '../anchor/stageBus';
 import { AFFORD, verbLabel, type ActionPorts, type Target } from './affordances';
 import type { GroundUse } from './groundUse';
 import { plateHeightOf } from '../world/signs/plateHeights';
-import { fitHandles, plateClearance, type HandleSpot } from './handleLayout';
+import { selectedGripSpots } from './gripSpots';
+import { fitHandles, gripRects, plateClearance, type HandleSpot } from './handleLayout';
 import { screenOf, useStageFrame } from './project';
 import { badgeAnchorOf } from './targets';
 
@@ -60,7 +61,8 @@ export function Handles({ bus, copy, ports, targets, live, picked, asked, hidden
             if (at) spots.push({ key: t.key, x: at.x, y: at.y, verbWidth: widths.current.get(t.key) ?? VERB_WIDTH, asked: asked.has(t.key),
                 ...(t.plate ? { lift: plateClearance(plateHeightOf(bus, t.plate)) } : {}) });
         }
-        const placed = new Map(fitHandles(spots, projector).map((p) => [p.key, p]));
+        const grips = selectedGripSpots(bus, projector);
+        const placed = new Map(fitHandles(spots, projector, gripRects(grips.at, grips.size)).map((p) => [p.key, p]));
         for (const [key, el] of els.current) {
             const p = placed.get(key);
             el.hidden = !p;

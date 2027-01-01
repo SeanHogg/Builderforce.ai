@@ -47,6 +47,26 @@ describe('regression: the phone HUD is two rows', () => {
         expect(hud('.aw-hud-group > .bf-iconbar + *')).toContain('flex:1 1 0');
         expect(hud('.aw-hud-group .kg-more-words')).toContain('text-overflow:ellipsis');
     });
+
+    it('regression: "All 13 questions" takes a second line in its own button instead of reading "All 13 que…"', () => {
+        const words = hud('.aw-hud-group .kg-more-words');
+        // The button itself is `nowrap`, inline.
+        expect(words).toContain('white-space:normal');
+        expect(words).toContain('-webkit-line-clamp:2');
+        expect(words).toContain('display:-webkit-box');
+    });
+});
+
+describe('regression: the All questions button is as tall as its words', () => {
+    it('regression: its own fixed height, which two lines do not fit, gives way to a least height', () => {
+        render(<WorldHudPending reason="why" />);
+        const button = document.querySelector<HTMLElement>('.aw-hud-group > .bf-iconbar + [data-pending-control="questions"]')!;
+        expect(button.style.height).not.toBe('');
+        for (const selector of ['.aw-hud-group > .bf-iconbar + :is([data-pending-control], * [aria-haspopup])', '.aw-hud-group > .bf-iconbar + * > [aria-haspopup]']) {
+            expect(hud(selector), selector).toContain('height:auto !important');
+            expect(hud(selector), selector).toContain('min-height:calc(var(--kg-control,40px) - 2px)');
+        }
+    });
 });
 
 describe('regression: the phone guidance is a short strip', () => {

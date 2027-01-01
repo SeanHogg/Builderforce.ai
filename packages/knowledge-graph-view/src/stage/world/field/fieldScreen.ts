@@ -1,13 +1,19 @@
 /** Where the field's objects are on the screen: the box round one (its grips stand on it) and the ones a selecting box holds. Pure. */
 
+import { clampTo, type ScreenBox as CoverBox } from '@builderforce/agent-world/stage';
 import type { Projector } from '@builderforce/stage3d/kit';
 import { U } from '../../../compute/tasks/placement/levelGeometry';
 import type { GroundRect } from '../../../viewSpec/worldEditing';
+import { DRAWER_STRIP_PX, HUD_PX, RAIL_PX } from '../signs/keepOnStage';
 import type { FieldObjects } from './fieldObjects';
 
 const xy = new Float64Array(2);
 
 export interface ScreenBox { left: number; top: number; right: number; bottom: number }
+export interface ScreenPoint { x: number; y: number }
+
+/** Do two grips `size` a side cover each other? */
+export const gripsMeet = (a: ScreenPoint, b: ScreenPoint, size: number): boolean => Math.abs(a.x - b.x) < size && Math.abs(a.y - b.y) < size;
 
 /** The px box round a ground rectangle's four corners; null when a corner is behind the camera or the box is off the stage. */
 export function screenBoxOf(projector: Projector, { x, z, width, depth }: GroundRect): ScreenBox | null {
@@ -39,6 +45,35 @@ export function sidePointsOf(projector: Projector, { x, z, width, depth }: Groun
     const across = reach(right), down = reach(near), least = size * 2;
     const kx = Math.max(1, least / across), kz = Math.max(1, least / down);
     return (sx, sz, inset = false) => at(sx * (kx - (inset ? size / across : 0)), sz * (kz - (inset ? size / down : 0)));
+}
+
+/**
+ * Where one object's grips go: whole on the stage (clear of its edges, the HUD row, the zoom rail and the drawer's strip), off what
+ * `covers` it and off each other. Grips that all do so already come back as they are. Otherwise each goes, in the order given, to
+ * the nearest free spot; null for one that finds none (a stage too short for all), so the first are the ones that stay. Pure.
+ */
+export function keepGrips(wanted: readonly ScreenPoint[], size: number, { width, height }: Pick<Projector, 'width' | 'height'>, covers: readonly CoverBox[] = []): readonly (ScreenPoint | null)[] {
+    const half = size / 2, left = DRAWER_STRIP_PX + half, top = HUD_PX + half;
+    const right = Math.max(left, width - RAIL_PX - half), bottom = Math.max(top, height - half);
+    const whole = ({ x, y }: ScreenPoint) => x >= left && x <= right && y >= top && y <= bottom
+        && !covers.some((c) => x + half > c.x0 && x - half < c.x1 && y + half > c.y0 && y - half < c.y1);
+    if (wanted.every((p, i) => whole(p) && !wanted.some((q, j) => j < i && gripsMeet(p, q, size)))) return wanted;
+    const taken: ScreenPoint[] = [];
+    return wanted.map((point) => {
+        const at = { x: clampTo(Math.round(point.x), left, right), y: clampTo(Math.round(point.y), top, bottom) };
+        // The nearest free spot has `at`'s own x and y, or stands against something in its way.
+        const xs = [at.x, ...taken.flatMap((q) => [q.x - size, q.x + size]), ...covers.flatMap((c) => [Math.floor(c.x0 - half), Math.ceil(c.x1 + half)])];
+        const ys = [at.y, ...taken.flatMap((q) => [q.y - size, q.y + size]), ...covers.flatMap((c) => [Math.floor(c.y0 - half), Math.ceil(c.y1 + half)])];
+        let spot: ScreenPoint | null = null, nearest = Infinity;
+        for (const x of xs) for (const y of ys) {
+            const far = Math.hypot(x - at.x, y - at.y), p = { x, y };
+            if (far >= nearest || !whole(p) || taken.some((q) => gripsMeet(p, q, size))) continue;
+            spot = p;
+            nearest = far;
+        }
+        if (spot) taken.push(spot);
+        return spot;
+    });
 }
 
 /** The objects whose middle is inside a selecting box (px in the stage's box). */

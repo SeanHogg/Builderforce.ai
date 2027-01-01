@@ -11,10 +11,14 @@
    (`--world-pill`), this bar, the site card. `!important` wins over the longer selectors of the World's and the Brain's sheets. */
 @media (max-width:767px) {
   /* Every row's height, named here once; what stands over them is worked out from these. The pill is as tall as `brain.module.css`
-     makes it, this bar as its icons. The timeline's is measured while it is out (`useTimelineHeight`, inline, so it wins over this 0). */
-  :global([data-canvas-shell]:not([data-host='editor'])):has(.bar) { --world-gap:8px; --world-launcher:44px; --world-ctl:44px; --world-bar:calc(var(--world-ctl) + 10px); --world-foot:0px; --world-pill:0px; }
+     makes it, this bar as its icons. The timeline's is measured while it is out (`useTimelineHeight`, inline, so it wins over this 0).
+     `--aw-foot` is what this bar and the pill cover of the stage: the World keeps an object's handles over it. */
+  :global([data-canvas-shell]:not([data-host='editor'])):has(.bar) { --world-gap:8px; --world-launcher:44px; --world-ctl:44px; --world-bar:calc(var(--world-ctl) + 10px); --world-foot:0px; --world-pill:0px; --aw-foot:calc(var(--world-pill) + var(--world-gap) + var(--world-bar)); }
   :global([data-canvas-shell]:not([data-host='editor']):has([data-testid='canvas-brain-launcher']:not([data-prompt='float']))):has(.bar) { --world-pill:calc(var(--world-launcher) + var(--world-gap)); }
   :global([data-canvas-shell]:not([data-host='editor'])) .bar { --bf-ctl-size:var(--world-ctl); bottom:calc(var(--composer-space, 0px) + var(--world-foot) + var(--world-pill) + var(--world-gap)); }
+  /* The World's own side panel takes the whole phone, its last buttons where this bar stands. The bar keeps its place in the page,
+     or the questions and the timeline would come out behind the panel. */
+  :global([data-canvas-shell]:not([data-host='editor']):has(.aw-shell[data-open])) .bar { visibility:hidden; }
   /* Six icons take the whole row: a text beside one is cut to two letters here, so it stays in the name only. */
   :global([data-canvas-shell]:not([data-host='editor'])) .bar > * { flex:none; }
   :global([data-canvas-shell]:not([data-host='editor'])) .bar :global(.bf-iconbar__label) { position:absolute !important; width:1px !important; height:1px !important; overflow:hidden !important; clip-path:inset(50%) !important; }

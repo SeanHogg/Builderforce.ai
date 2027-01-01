@@ -23,9 +23,9 @@ export interface WorldTimelineProps extends TimelinePlaybackInput {
     budget?: WorldBudget | undefined;
 }
 
-function TimelineBudget({ copy, budget, live }: { copy: AgentWorldCopy; budget: WorldBudget; live: boolean }) {
+function TimelineBudget({ copy, budget, live, testId = 'agent-world-budget' }: { copy: AgentWorldCopy; budget: WorldBudget; live: boolean; testId?: string }) {
     const share = budgetShare(budget);
-    return <span className="aw-budget" title={copy.budget} data-testid="agent-world-budget" data-over={share.over}><span className="lbl2">{copy.budget}</span>
+    return <span className="aw-budget" title={copy.budget} data-testid={testId} data-over={share.over}><span className="lbl2">{copy.budget}</span>
         <span className="bar" role="meter" aria-label={copy.budget} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share.percent)}><i style={{ width: share.percent + '%' }} /></span>
         <span className="mono">{fillTemplate(copy.budgetOf, { spent: money(budget.spent), cap: money(budget.cap), period: budget.period === 'day' ? copy.budgetToday : copy.budgetMonth })}{live ? '' : ' · ' + copy.live}</span>
     </span>;
@@ -50,7 +50,8 @@ export function WorldTimeline(props: WorldTimelineProps) {
                 { id: 'speed', label: speed + '×', shown: true, title: fillTemplate(copy.replaySpeed, { speed: speed + '×' }), disabled: !canPlay, run: playback.nextSpeed, data: { 'data-speed': String(speed) } },
             ]} />
             <TimelineSource copy={copy} playback={playback} value={value} onChange={onChange} commits={commits} historyMessage={historyMessage} branch={branch}
-                recorded={recorded} periodText={periodText} anchor={anchor} onAnchor={setAnchor} selected={selected} />
+                recorded={recorded} periodText={periodText} anchor={anchor} onAnchor={setAnchor} selected={selected}
+                budget={budget ? <TimelineBudget copy={copy} budget={budget} live={value.mode === 'live'} testId="agent-world-budget-list" /> : null} />
             <TimelinePlot copy={copy} playback={playback} commits={commits} selected={selected} selection={[value.commit, value.from, value.to, anchor].join()}
                 onReplay={replayCommit} openChanges={openChanges} canScrub={!!onScrub} />
             {/* A recorded time says its moment in its own bar. */}

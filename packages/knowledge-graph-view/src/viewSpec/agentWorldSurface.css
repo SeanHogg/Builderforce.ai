@@ -345,14 +345,17 @@
 .aw-shell { --aw-agent-0:var(--stage-agent-1); --aw-agent-1:var(--stage-agent-2); --aw-agent-2:var(--stage-agent-3); --aw-agent-3:var(--stage-agent-4); --aw-agent-4:var(--stage-agent-5); --aw-agent-5:var(--stage-agent-6); --aw-agent-6:var(--stage-agent-7); }
 
 /* Responsive (mockup 561-577 and 476-482): one block, widest first. */
-@media (max-width:1700px) { .aw-budget, .hx-1700, .aw-brand span { display:none !important; } .aw-more { display:inline-flex; } }
+/* The budget leaves the timeline's row for the replay source's list, which then shows its own. */
+.aw-srcpop .aw-budget { display:none; padding:8px 12px; border-bottom:1px solid var(--bf-border); }
+@media (max-width:1700px) { .aw-timeline > .aw-budget, .hx-1700, .aw-brand span { display:none !important; } .aw-srcpop .aw-budget { display:flex; flex-wrap:wrap; } .aw-more { display:inline-flex; } }
 @media (max-width:1500px) {
   .hx-1500 { display:none !important; }
   .aw-header .ds-chip.pill:not([aria-selected=true]):not([aria-pressed=true]):not([aria-current=step]) { display:none; }
 }
 @media (max-width:1220px) { .aw-sign__status { max-width:190px; overflow:hidden; text-overflow:ellipsis; display:inline-block; white-space:nowrap; line-height:24px; } }
 @media (max-width:760px) {
-  .aw-elevator, .aw-budget, .aw-timeline [data-speed], .aw-connect, .hx-760, .aw-header .meth { display:none !important; }
+  /* Only what the header's More menu has as well: the views and diagrams, and the delivery stages. */
+  .hx-760, .aw-header .meth { display:none !important; }
   .aw-sign { width:min(250px, calc(100vw - 24px)); }
   .aw-shell .ds-btn .lbl, .aw-brand span { display:none; }
   .aw-header { gap:5px; padding:0 6px; }

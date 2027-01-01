@@ -46,6 +46,10 @@
 /* Last in the top bar's own rows: at its right end, or on a row of its own there when the row is full. */
 .aw-elevator { flex:none; margin-inline-start:auto; box-sizing:border-box; width:min(210px,100%); padding:8px; background:var(--stage-glass,var(--bf-surface)); border:1px solid var(--bf-border); border-radius:8px; box-shadow:var(--stage-shadow,none); }
 .aw-elevator:empty, .aw-elevator[hidden] { display:none; }
+/* Its compact form is a list to choose from, on the row of Look / Walk / Design: it takes what they leave, and a finger's height. */
+.aw-elevator:has(> select) { display:flex; justify-content:flex-end; flex:1 1 0; width:auto; min-width:88px; padding:0; border:0; background:none; box-shadow:none; }
+.aw-elevator > select { box-sizing:border-box; width:100%; min-height:44px; text-overflow:ellipsis; }
+.aw-elevator > select, .aw-elevator option { color:var(--bf-text); background:var(--bf-surface); }
 .aw-nogl { position:absolute; z-index:3; left:50%; top:50%; transform:translate(-50%,-50%); margin:0; color:var(--bf-text-muted); }
 
 /* WP-F's gate-anchored site sign: the stage positions the anchor; the sign flows inside it. */
@@ -72,15 +76,15 @@
 }
 /* The web canvas on a phone (never the editor's World): the HUD is two rows, three question icons with "All 13 questions",
    then Colour and Height. The pressed question is an icon too (its button has an accessible name), and the All questions words
-   shorten rather than wrap where a language, or the question they name, is longer than the row: the control after the icons
-   takes what the row has left. `!important` is what wins over the inline styles of `Menu` and the ghost button. */
+   take a second line inside their button, never a row of their own (only a question's long name is cut, after that line): the
+   control after the icons takes what the row has left. `!important` is what wins over the inline styles of `Menu` and the ghost button. */
 @media (max-width:760px) {
   [data-canvas-shell]:not([data-host='editor']) .aw-hud-group > .bf-iconbar .bf-iconbar__label { display:none; }
   [data-canvas-shell]:not([data-host='editor']) .aw-hud-slot { min-width:0; }
   [data-canvas-shell]:not([data-host='editor']) .aw-hud-group > .bf-iconbar { flex:none; }
   [data-canvas-shell]:not([data-host='editor']) .aw-hud-group > .bf-iconbar + * { flex:1 1 0 !important; min-width:calc(100% - 156px) !important; }
-  [data-canvas-shell]:not([data-host='editor']) .aw-hud-group > .bf-iconbar + :is([data-pending-control], * [aria-haspopup]), [data-canvas-shell]:not([data-host='editor']) .aw-hud-group > .bf-iconbar + * > [aria-haspopup] { max-width:100%; padding-inline:4px !important; gap:4px !important; }
-  [data-canvas-shell]:not([data-host='editor']) .aw-hud-group .kg-more-words { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  [data-canvas-shell]:not([data-host='editor']) .aw-hud-group > .bf-iconbar + :is([data-pending-control], * [aria-haspopup]), [data-canvas-shell]:not([data-host='editor']) .aw-hud-group > .bf-iconbar + * > [aria-haspopup] { max-width:100%; height:auto !important; min-height:calc(var(--kg-control, 40px) - 2px); padding-inline:4px !important; gap:4px !important; }
+  [data-canvas-shell]:not([data-host='editor']) .aw-hud-group .kg-more-words { min-width:0; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; white-space:normal; overflow-wrap:break-word; line-height:1.15; text-align:start; overflow:hidden; text-overflow:ellipsis; }
 }
 @media (max-width:420px) {
   /* The compact rail (mockup 567, `#zoomrail { width:58px }`): a coarse pointer's 44px controls would run the 6-control column

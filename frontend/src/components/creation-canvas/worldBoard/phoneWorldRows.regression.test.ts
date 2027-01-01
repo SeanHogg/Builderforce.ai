@@ -52,6 +52,14 @@ describe('regression: the World\'s rows on a phone', () => {
     expect(px(on(WITH_BAR), '--world-ctl')).toBeGreaterThanOrEqual(40);
   });
 
+  it('regression: the bar steps aside for the World\'s side panel, and only from sight, so nothing unfolds behind it', () => {
+    expect(on(":global([data-canvas-shell]:not([data-host='editor']):has(.aw-shell[data-open])) .bar")).toBe('visibility:hidden;');
+  });
+
+  it('regression: the World is told how much of its foot the bar and the pill cover', () => {
+    expect(on(WITH_BAR)).toContain('--aw-foot:calc(var(--world-pill) + var(--world-gap) + var(--world-bar))');
+  });
+
   it('regression: an empty prompt is one line', () => {
     expect(mediaDeclarations(read('../styles/composer.module.css'), PHONE, `${SHELL} .composer textarea:placeholder-shown`)).toBe('height:34px;');
   });

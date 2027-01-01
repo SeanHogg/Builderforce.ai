@@ -5,19 +5,20 @@
  * arrow keys and Enter.
  */
 
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useRef, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { Icon, type IconName } from '@builderforce/design-system/react';
 import type { Projector } from '@builderforce/stage3d/kit';
 import { fillTemplate } from '../../../template';
 import type { AgentWorldCopy } from '../../../viewSpec/agentWorldTypes';
+import type { GroundRect } from '../../../viewSpec/worldEditing';
 import type { StageBus } from '../../anchor/stageBus';
 import { useFocusKept } from '../../interaction/badgeFocus';
-import { publishGripSpots, type GripSpots } from '../../interaction/gripSpots';
+import { GRIP_PX, liesOnGrips, NONE, putGrip, selectedGripSpots, useGripSpots, type GripSpots } from '../../interaction/gripSpots';
 import { useStageFrame } from '../../interaction/project';
+import { useStageCover, type StageCover } from '../../interaction/stageCover';
 import type { FieldObject, FieldObjects } from './fieldObjects';
-import { SignSizes } from '../signs/signFrame';
 import { previewRect, type FieldPreview, type FieldPreviewState } from './fieldPreview';
-import { roomForGrips, screenBoxOf, sidePointsOf, type ScreenBox } from './fieldScreen';
+import { keepGrips, roomForGrips, screenBoxOf, sidePointsOf, type ScreenBox, type ScreenPoint } from './fieldScreen';
 import { sidesOf, type ResizeSide } from './resizeSides';
 
 type GripKind = 'move' | 'resize' | 'connect';
@@ -39,8 +40,6 @@ export interface FieldGripPorts {
 
 /** An object narrower than this on the screen shows its Design grip only when it is selected. */
 const DESIGN_MIN_PX = 40;
-/** A grip's side until one has been measured. */
-const GRIP_PX = 32;
 const STEP = 0.3, BIG_STEP = 1.5;
 const ARROWS: Readonly<Record<string, readonly [number, number]>> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const ARROW_KEYS = Object.keys(ARROWS).join(' ');
@@ -69,11 +68,25 @@ export function gripsOf(objects: FieldObjects, selected: readonly string[], desi
     return grips;
 }
 
+/** Who keeps its place first: the corners, which say where the object ends, then what moves and connects it, then the edges. */
+const rank = ({ side }: Grip): number => (!side ? 1 : side.sx && side.sz ? 0 : 2);
+
+/** The grips of each object, in the order they are placed. */
+function gripsByObject(grips: readonly Grip[]): Map<string, Grip[]> {
+    const objects = new Map<string, Grip[]>();
+    for (const grip of grips) {
+        const own = objects.get(grip.object.row.id);
+        if (own) own.push(grip); else objects.set(grip.object.row.id, [grip]);
+    }
+    for (const own of objects.values()) own.sort((a, b) => rank(a) - rank(b));
+    return objects;
+}
+
 /** The grips as last placed, and what they were placed from. */
-interface Placed { view: string; grips: readonly Grip[]; state: FieldPreviewState; spots: GripSpots }
+interface Placed { view: string; grips: readonly Grip[]; state: FieldPreviewState; covers: StageCover; elsewhere: GripSpots; spots: GripSpots }
 
 /** Where a grip stands on the screen; null while it has no place there. */
-function gripPoint(projector: Projector, grip: Grip, box: ScreenBox, size: number, rect: Parameters<typeof sidePointsOf>[1]): { x: number; y: number } | null {
+function gripPoint(projector: Projector, grip: Grip, box: ScreenBox, size: number, rect: GroundRect): ScreenPoint | null {
     if (grip.object.at.resizable?.allSides) {
         // Its corners and edges are all handles: what moves and connects it stands inside them.
         const on = sidePointsOf(projector, rect, size);
@@ -94,42 +107,52 @@ export function FieldGrips({ bus, copy, objects, selected, designing, hidden, ar
     const els = useRef(new Map<string, HTMLButtonElement>());
     const root = useRef<HTMLDivElement>(null);
     const kept = useFocusKept(root, hidden);
-    // Measured once a commit, never per frame.
-    const [sizes] = useState(() => new SignSizes());
-    useLayoutEffect(() => sizes.refresh(els.current.values()));
-    // The action bar of the one selected object keeps clear of its grips. Its key is the stage's pick (`useFieldSelection`).
-    const only = grips.length && selected.length === 1 ? selected[0]! : null;
+    /** A selected object shows its grips here. */
+    const holds = grips.some((grip) => selected.includes(grip.object.row.id));
+    // The action bar of the one selected object keeps clear of its grips. Its key is the stage's pick (`useFieldSelection`); several have none.
+    const shownFor = holds ? (selected.length === 1 ? selected[0]! : '') : null;
+    const sizes = useGripSpots(bus, els, shownFor, (projector) => place(projector));
     const placed = useRef<Placed | null>(null);
-    /** Puts the grips where they stand in this projection; worked out again only when the view, the grips or a gesture on them changed. */
-    const place = (projector: Projector): GripSpots => {
-        const was = placed.current, { state } = preview;
-        if (was?.view === projector.key && was.grips === grips && was.state === state) return was.spots;
-        const at: { x: number; y: number }[] = [];
-        let size = GRIP_PX;
-        for (const grip of grips) {
-            const el = els.current.get(grip.key), id = grip.object.row.id;
+    const coversOf = useStageCover(bus, () => root.current), objectsInHand = gripsByObject(grips);
+    /** Where one object's grips would stand, and their side (px). */
+    const stand = (projector: Projector, own: readonly Grip[], rect: GroundRect, picked: boolean) => {
+        const box = screenBoxOf(projector, rect), shown = box && (box.right - box.left >= DESIGN_MIN_PX || picked) ? box : null;
+        const standing: { el: HTMLElement; stands: ScreenPoint }[] = [];
+        let px = 0;
+        for (const grip of own) {
+            const el = els.current.get(grip.key);
             if (!el) continue;
-            const rect = previewRect(id, grip.object.at, state), box = screenBoxOf(projector, rect);
-            const shown = box && (box.right - box.left >= DESIGN_MIN_PX || selected.includes(id)) ? box : null;
             // Shown first: a hidden grip has no size to measure.
             el.hidden = !shown;
-            const px = shown ? sizes.get(el).height : 0;
-            const point = shown && gripPoint(projector, grip, shown, px, rect);
-            el.hidden = !point;
-            if (!point) continue;
-            el.style.left = `${Math.round(point.x)}px`;
-            el.style.top = `${Math.round(point.y)}px`;
-            if (id !== only) continue;
-            at.push(point);
-            if (px) size = px;
+            const side = shown ? sizes.get(el).height : 0;
+            const stands = shown && gripPoint(projector, grip, shown, side, rect);
+            el.hidden = !stands;
+            if (!stands) continue;
+            px = Math.max(px, side);
+            standing.push({ el, stands });
         }
-        placed.current = { view: projector.key, grips, state, spots: { size, at } };
-        return placed.current.spots;
+        return { standing, px: px || GRIP_PX };
+    };
+    /** Puts the grips where they stand in this projection; worked out again only when the view, what covers it, the grips or a gesture on them changed. */
+    const place = (projector: Projector): GripSpots => {
+        const was = placed.current, { state } = preview;
+        // What is selected stands on the field, or is a piece of the room: asked only then, or the field would ask itself.
+        const covers = coversOf(projector), elsewhere = holds ? NONE : selectedGripSpots(bus, projector);
+        if (was?.view === projector.key && was.grips === grips && was.state === state && was.covers === covers && was.elsewhere === elsewhere) return was.spots;
+        const at: ScreenPoint[] = [], spots = { size: GRIP_PX, at }, chosen = holds ? spots : elsewhere;
+        for (const [id, own] of objectsInHand) {
+            const picked = selected.includes(id), { standing, px } = stand(projector, own, previewRect(id, own[0]!.object.at, state), picked);
+            if (picked) spots.size = px;
+            keepGrips(standing.map((one) => one.stands), px, projector, covers).forEach((point, i) => {
+                // `gripsOf` lists the selected objects first, so their grips are all known before another object's is asked about.
+                putGrip(standing[i]!.el, point, !!point && !picked && liesOnGrips(chosen, point, px));
+                if (point && picked) at.push(point);
+            });
+        }
+        placed.current = { view: projector.key, grips, state, covers, elsewhere, spots };
+        return spots;
     };
     useStageFrame(bus, place);
-    const latest = useRef(place);
-    useLayoutEffect(() => { latest.current = place; });
-    useLayoutEffect(() => (only === null ? undefined : publishGripSpots(bus, only, (projector) => latest.current(projector))), [bus, only]);
 
     const press = (e: ReactPointerEvent<HTMLButtonElement>, grip: Grip) => {
         if (e.button !== 0) return;
@@ -153,7 +176,8 @@ export function FieldGrips({ bus, copy, objects, selected, designing, hidden, ar
         else if (grip.kind === 'connect' && byKey) ports.onArm(grip.object.row.id, grip.outlet);
     };
 
-    return <div ref={root} className="aw-grips" data-testid="aw-field-grips" {...kept}>{grips.map((grip) => {
+    // `data-selected`: the docked site sign stands behind these grips (siteSign.css).
+    return <div ref={root} className="aw-grips" data-testid="aw-field-grips" data-selected={holds || undefined} {...kept}>{grips.map((grip) => {
         const id = grip.object.row.id, waiting = grip.kind === 'connect' && armed?.from === id && armed.outlet === grip.outlet;
         return <button key={grip.key} type="button" className="aw-handle aw-grip" data-m={grip.side?.name ? 'dot' : 'icon'} data-field-grip={grip.kind} data-side={grip.side?.id} data-object={id} hidden
             aria-label={grip.label} title={grip.label} {...(grip.kind === 'connect' ? { 'aria-pressed': waiting } : { 'aria-keyshortcuts': ARROW_KEYS })}
