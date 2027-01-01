@@ -1,7 +1,7 @@
 /* An object's own tools in the World panel's bar. Tripled: it must outrank the panel's rules for a host's items, which stretch one
    in the bar and never shrink one in the foot; the icon row scrolls inside itself instead. */
 .tools.tools.tools { flex:0 1 auto; display:grid; grid-template-columns:minmax(0, 1fr); gap:6px; min-width:0; overflow:visible; }
-.count { display:inline-grid; place-items:center; min-width:18px; height:18px; padding:0 4px; border-radius:var(--radius-full); font-size:11px; font-weight:700; }
+.count { display:inline-grid; place-items:center; min-width:18px; height:18px; padding:0 4px; border-radius:var(--radius-full); font-size:var(--font-size-eyebrow); font-weight:700; }
 .count[data-severity='error'] { background:var(--tone-danger-bg); color:var(--tone-danger-ink); }
 .count[data-severity='warning'] { background:var(--tone-warning-bg); color:var(--tone-warning-ink); }
 .count[data-severity='info'] { background:var(--tone-info-bg); color:var(--tone-info-ink); }

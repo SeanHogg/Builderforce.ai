@@ -1,7 +1,7 @@
 /*
  * No `'use client'`: drawn only inside the `CreationCanvas` client boundary (and the editor webview's).
  */
-import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { IconBar } from '@builderforce/design-system/react';
 import { addedEntry, entryText, listEntriesOf, movedEntry, sameEntries, tidiedEntries, withEntryText, type ListEntry } from './listEntries';
@@ -17,8 +17,10 @@ interface FocusAfter { row: number; control: string; wrote: readonly ListEntry[]
  * touch and by keyboard, and Alt with an arrow moves the line being typed in. Draws nothing for a value it could not keep whole.
  * Give it a key per object and field: the line half typed and what was announced belong to one list.
  */
-export function ListFieldEditor({ label, value, disabled, onChange }: {
+export function ListFieldEditor({ label, value, emptyKey = 'empty', disabled, onChange }: {
   label: string; value: unknown; disabled: boolean; onChange: (next: readonly ListEntry[]) => void;
+  /** What an empty list says (`SettingsField.emptyKey`). */
+  emptyKey?: string;
 }) {
   const t = useTranslations('creationCanvas.listEditor');
   const root = useRef<HTMLDivElement>(null);
@@ -26,6 +28,8 @@ export function ListFieldEditor({ label, value, disabled, onChange }: {
   const typed = useRef(false);
   const [draft, setDraft] = useState('');
   const [said, setSaid] = useState('');
+  /** The last entry was taken out: a field with entries of its own to fall back on draws those next. */
+  const [emptied, setEmptied] = useState(false);
   const entries = listEntriesOf(value);
 
   useEffect(() => {
@@ -38,6 +42,20 @@ export function ListFieldEditor({ label, value, disabled, onChange }: {
     (row?.querySelector<HTMLElement>(after.control) ?? root.current?.querySelector<HTMLElement>('[data-add]'))?.focus();
   }, [value]);
 
+  /** Once after typing, and a write only when there is something to tidy. */
+  const tidy = () => {
+    if (!typed.current) return;
+    typed.current = false;
+    if (!entries || disabled) return;
+    const next = tidiedEntries(entries);
+    if (next !== entries) onChange(next);
+  };
+  // Closed with Escape, or for another object, while a line has the focus: no blur comes. Keyed, so the last `tidy` writes to this
+  // list's own object; a layout effect, so the write is there before a host that is closing too saves what still waits.
+  const lastTidy = useRef(tidy);
+  useLayoutEffect(() => { lastTidy.current = tidy; });
+  useLayoutEffect(() => () => lastTidy.current(), []);
+
   if (!entries) return null;
 
   const move = (from: number, by: -1 | 1, control: string) => {
@@ -45,12 +63,14 @@ export function ListFieldEditor({ label, value, disabled, onChange }: {
     if (next === entries) return;
     focusAfter.current = { row: from + by, control, wrote: next };
     setSaid(t('moved', { title: entryText(entries[from]!), position: from + by + 1, count: entries.length }));
+    setEmptied(false);
     onChange(next);
   };
   const remove = (at: number) => {
     const next = entries.filter((_, index) => index !== at);
     focusAfter.current = { row: Math.min(at, next.length - 1), control: 'input', wrote: next };
     setSaid(t('removed', { title: entryText(entries[at]!) }));
+    setEmptied(next.length === 0);
     onChange(next);
   };
   const replace = (at: number, entry: ListEntry) => {
@@ -59,16 +79,14 @@ export function ListFieldEditor({ label, value, disabled, onChange }: {
   };
   /** Leaving the whole list tidies it, not leaving a line: a line taken out while the person goes to the next would move that one away. */
   const leave = (event: FocusEvent) => {
-    if (!typed.current || root.current?.contains(event.relatedTarget)) return;
-    typed.current = false;
-    const next = tidiedEntries(entries);
-    if (next !== entries) onChange(next);
+    if (!root.current?.contains(event.relatedTarget)) tidy();
   };
   const add = () => {
     const text = draft.trim();
     if (!text) return;
     setDraft('');
     setSaid(t('added', { title: text }));
+    setEmptied(false);
     onChange(addedEntry(entries, text));
   };
   const onRowKey = (event: KeyboardEvent, at: number) => {
@@ -85,7 +103,7 @@ export function ListFieldEditor({ label, value, disabled, onChange }: {
     onMouseDown={(event) => { if ((event.target as Element).closest('button')) event.preventDefault(); }}
   >
     <span className={styles.name} aria-hidden>{label}</span>
-    {entries.length === 0 && <p className={styles.empty}>{t('empty')}</p>}
+    {entries.length === 0 && <p className={styles.empty}>{t(emptyKey as 'empty')}</p>}
     {entries.length > 0 && <ol>{entries.map((entry, at) => {
       const place = { label, position: at + 1 };
       return <li key={at} data-row={at}>
@@ -113,6 +131,6 @@ export function ListFieldEditor({ label, value, disabled, onChange }: {
       />
       <IconBar mode="actions" label={t('newEntry', { label })} value={null} items={[{ id: 'add', label: t('add'), icon: 'plus', disabled: !draft.trim(), run: add }]} />
     </div>}
-    <span className={styles.said} role="status">{said}</span>
+    <span className={styles.said} role="status">{emptied && entries.length > 0 ? t('restored') : said}</span>
   </div>;
 }

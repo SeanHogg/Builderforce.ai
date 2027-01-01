@@ -256,7 +256,10 @@ export function useCanvasSessionSync({ ensureBoardSession, refreshFromServer, se
             // frames are attributed by the SERVER (`userId`), never by the sender — see
             // `SessionRoomDO`; the folding is `useLivePresence`'s, shared with the guest room.
             receivePresence(frame);
-          } catch { /* Ignore malformed relay frames. */ }
+          } catch (error) {
+            // The next frame is read as usual.
+            reportLocalFirstFailure('canvasLiveFrame', error);
+          }
         };
         opened.onclose = (event) => {
           if (liveSocketRef.current === opened) liveSocketRef.current = null;

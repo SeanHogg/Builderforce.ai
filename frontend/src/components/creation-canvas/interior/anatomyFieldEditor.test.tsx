@@ -4,6 +4,11 @@ import '@/lib/canvasKindSettings.outreach';
 import '@/lib/canvasKindSettings.sales';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import de from '@/i18n/messages/de.json';
+import en from '@/i18n/messages/en.json';
+import es from '@/i18n/messages/es.json';
+import fr from '@/i18n/messages/fr.json';
+import zh from '@/i18n/messages/zh.json';
 import { readPipelineModel } from '@/lib/canvasSalesPipeline';
 import type { CreationNodeData } from '../types';
 import { AnatomyFieldEditor, anatomyFieldEditor, anatomyFieldOf } from './AnatomyFieldEditor';
@@ -71,6 +76,21 @@ describe('the editor of a part', () => {
     add('Credit');
     const levels = ['Fail', 'Pass', 'Credit'];
     expect(onChange).toHaveBeenCalledWith({ levels, criteria: { columns: levels, rows: [] } });
+  });
+
+  it('regression: a prompt that declares no variables is edited from the placeholders its body uses', () => {
+    const onChange = edited({ kind: 'prompt', body: 'Hi {{ name }}, about {{order_id}}', variables: [] }, 'variables');
+    add('tone');
+    expect(onChange).toHaveBeenCalledWith({ variables: ['name', 'order_id', 'tone'] });
+  });
+
+  it('regression: an empty list says what the object uses meanwhile, in every language', () => {
+    edited({ kind: 'gradebook', assignments: [] }, 'assignments');
+    expect(screen.getByText(/emptyAllAssignments$/)).toBeInTheDocument();
+    cleanup();
+    edited({ kind: 'labelSet', options: [] }, 'options');
+    expect(screen.queryByText(/emptyAllAssignments$/)).toBeNull();
+    for (const { creationCanvas: { listEditor } } of [en, de, es, fr, zh]) expect(listEditor.emptyAllAssignments).toBeTruthy();
   });
 
   it('regression: what is half typed for one object is not carried to the next', () => {

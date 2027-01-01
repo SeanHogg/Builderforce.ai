@@ -31228,6 +31228,7 @@
     "founderTriggerEvaluated": "Disparador evaluado: {title}",
     "listEditor": {
       "empty": "Esta lista aún está vacía.",
+      "emptyAllAssignments": "Mientras esta lista esté vacía, se usan todas las tareas del tablero.",
       "entry": "{label}, elemento {position}",
       "detail": "{label}, detalles del elemento {position}",
       "detailPlaceholder": "Detalles",
@@ -31240,6 +31241,7 @@
       "add": "Añadir",
       "added": "{title}: añadido",
       "removed": "{title}: quitado",
+      "restored": "La lista vuelve a tener sus valores predeterminados.",
       "moved": "{title}: ahora en la posición {position} de {count}"
     },
     "worldBar": {

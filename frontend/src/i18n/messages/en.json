@@ -30486,6 +30486,7 @@
     "founderTriggerEvaluated": "Trigger evaluated: {title}",
     "listEditor": {
       "empty": "Nothing in this list yet.",
+      "emptyAllAssignments": "While this list is empty, every assignment on the board is used.",
       "entry": "{label}, item {position}",
       "detail": "{label}, details of item {position}",
       "detailPlaceholder": "Details",
@@ -30498,6 +30499,7 @@
       "add": "Add",
       "added": "{title} added",
       "removed": "{title} removed",
+      "restored": "The list is back to its defaults.",
       "moved": "{title} moved to {position} of {count}"
     },
     "worldBar": {

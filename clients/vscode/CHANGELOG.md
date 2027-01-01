@@ -2,6 +2,13 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.364]
+
+- Edit an object where it stands in the Agent World: its text, its simple fields and its lists. **Open on its canvas** opens the shared canvas with that object selected. Frames resize from every side.
+- Design your office with levels, layers and nested offices, and import or export it as a 3D model.
+- An office change that could not be saved is kept and offered again, also after you close the window or switch folders.
+- The action bars in the Agent World show icons, and the selected one also shows its name.
+
 ## [2026.11.363]
 
 - Open Training Coach from the Command Palette or the graduation cap in BuilderForce. Choose a local GGUF with BFI or opt in to a chat provider for advice. Model Studio trains a separate small model locally, compares it with two controls and lets you undo the latest coaching observation.

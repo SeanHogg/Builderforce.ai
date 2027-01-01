@@ -31222,6 +31222,7 @@
     "founderTriggerEvaluated": "触发条件已评估：{title}",
     "listEditor": {
       "empty": "此列表中还没有内容。",
+      "emptyAllAssignments": "此列表为空时，将使用画板上的所有作业。",
       "entry": "{label}，第 {position} 项",
       "detail": "{label}，第 {position} 项的详情",
       "detailPlaceholder": "详情",
@@ -31234,6 +31235,7 @@
       "add": "添加",
       "added": "已添加 {title}",
       "removed": "已移除 {title}",
+      "restored": "此列表已恢复为默认内容。",
       "moved": "{title} 已移至第 {position} 项，共 {count} 项"
     },
     "worldBar": {

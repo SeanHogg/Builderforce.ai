@@ -21,6 +21,7 @@
 import { specFlags } from '@builderforce/creation-canvas-contract';
 import { registerSpecObjectSet, SOURCES_FIELD, SUMMARY_FIELD, type SpecObjectSpec } from './specObjects';
 import { labelAgreement, readLabelRecords, readLabelSamples } from './canvasLabelSet';
+import { promptVariableNamesOf } from './promptVariables';
 
 /** English fallbacks the palette shows before `creationCanvas.dataScience.label.*`
  *  resolves, matching how every other vocabulary declares its pair. */
@@ -317,6 +318,7 @@ export const DATA_SCIENCE_OBJECT_SPECS: readonly SpecObjectSpec[] = [
         ...specFlags('dataScience', 'prompt', 'variables'),
         render: 'chips',
         label: 'variables',
+        readValue: promptVariableNamesOf,
         hint: 'Placeholder names the body interpolates, e.g. "customer_name". Declaring them is what lets an evaluation fill them from a dataset column instead of running the prompt with its placeholders still in it.',
       },
       // `entryId` and `versions` are BOOKKEEPING, not `derived`, for the reason

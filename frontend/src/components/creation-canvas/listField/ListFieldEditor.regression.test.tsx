@@ -66,6 +66,50 @@ describe('the editor of a list field', () => {
     expect(onChange).toHaveBeenLastCalledWith([{ title: '', url: 'https://example.com' }]);
   });
 
+  it('regression: closing the editor on an emptied line, with no blur, tidies that object\'s list once and no other', () => {
+    const writes = { a: vi.fn(), b: vi.fn() };
+    const list = (id: 'a' | 'b', value: string[]) => <NextIntlClientProvider locale="en" messages={en}>
+      <ListFieldEditor key={id} label="Stages" value={value} disabled={false} onChange={writes[id]} />
+    </NextIntlClientProvider>;
+    const { rerender, unmount } = render(list('a', ['New', 'Won']));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Stages, item 1' }), { target: { value: '' } });
+    rerender(list('a', ['', 'Won']));
+    rerender(list('b', ['Lead', ' kept as stored ']));
+    expect(writes.a.mock.calls).toEqual([[['', 'Won']], [['Won']]]);
+    unmount();
+    expect(writes.a).toHaveBeenCalledTimes(2);
+    expect(writes.b).not.toHaveBeenCalled();
+  });
+
+  it('regression: closing the editor after leaving the list, or with nothing to tidy, writes nothing more', () => {
+    const onChange = vi.fn();
+    const list = (value: string[]) => <NextIntlClientProvider locale="en" messages={en}><ListFieldEditor label="Stages" value={value} disabled={false} onChange={onChange} /></NextIntlClientProvider>;
+    const { rerender, unmount } = render(list(['New']));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Stages, item 1' }), { target: { value: '' } });
+    rerender(list(['']));
+    fireEvent.blur(screen.getByRole('textbox', { name: 'Stages, item 1' }));
+    rerender(list([]));
+    unmount();
+    expect(onChange.mock.calls).toEqual([[['']], [[]]]);
+    onChange.mockClear();
+    const again = render(list(['New']));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Stages, item 1' }), { target: { value: 'Newer' } });
+    again.rerender(list(['Newer']));
+    again.unmount();
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('regression: taking out the last entry of a list with its own defaults says that those are back', () => {
+    const list = (value: string[]) => <NextIntlClientProvider locale="en" messages={en}><ListFieldEditor label="Stages" value={value} disabled={false} onChange={vi.fn()} /></NextIntlClientProvider>;
+    const { rerender } = render(list(['Demo']));
+    fireEvent.click(button('Remove', 0));
+    rerender(list(['New', 'Won']));
+    expect(screen.getByRole('status')).toHaveTextContent('The list is back to its defaults.');
+    fireEvent.click(button('Remove', 0));
+    rerender(list(['Won']));
+    expect(screen.getByRole('status')).toHaveTextContent('New removed');
+  });
+
   it('regression: pressing a button of the list is not leaving it', () => {
     open(['New']);
     expect(fireEvent.mouseDown(button('Remove', 0))).toBe(false);

@@ -31228,6 +31228,7 @@
     "founderTriggerEvaluated": "Déclencheur évalué : {title}",
     "listEditor": {
       "empty": "Cette liste est encore vide.",
+      "emptyAllAssignments": "Tant que cette liste est vide, tous les devoirs du tableau sont utilisés.",
       "entry": "{label}, élément {position}",
       "detail": "{label}, détails de l’élément {position}",
       "detailPlaceholder": "Détails",
@@ -31240,6 +31241,7 @@
       "add": "Ajouter",
       "added": "{title} : ajouté",
       "removed": "{title} : retiré",
+      "restored": "La liste a retrouvé ses valeurs par défaut.",
       "moved": "{title} : maintenant en position {position} sur {count}"
     },
     "worldBar": {

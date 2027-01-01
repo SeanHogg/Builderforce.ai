@@ -41,9 +41,10 @@ export function anatomyFieldOf(data: CreationNodeData, name: string): AnatomyFie
   const spec = specObjectSpec(data.kind)?.fields.find((entry) => entry.name === name);
   if (!spec || spec.derived || spec.derive) return null;
   const control = SPEC_CONTROL[spec.render]?.(value);
-  const { editable, readValue, toPatch } = spec;
+  const { editable, readValue, emptyKey, toPatch } = spec;
   return control ? { field: {
-    name, control, section: 'basic', labelKey: name, surface: 'both', ...(editable && { editable }), ...(readValue && { readValue }), ...(toPatch && { toPatch }),
+    name, control, section: 'basic', labelKey: name, surface: 'both',
+    ...(editable && { editable }), ...(readValue && { readValue }), ...(emptyKey && { emptyKey }), ...(toPatch && { toPatch }),
   } } : null;
 }
 

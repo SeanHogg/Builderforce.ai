@@ -15,6 +15,12 @@ vi.mock('../canvasRuntimeState', async (importOriginal) => ({
 }));
 vi.mock('@/hooks/usePolledResource', async (importOriginal) => ({ ...(await importOriginal<object>()), usePolledResource: inert }));
 
+const openSocket = vi.hoisted(() => vi.fn());
+const report = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/polling/reconnectPolicy', async (importOriginal) => ({ ...(await importOriginal<object>()), openSocket }));
+vi.mock('@/lib/localFirst/reportLocalFirstFailure', () => ({ reportLocalFirstFailure: report }));
+
+import { creationSessionsApi } from '@/lib/builderforceApi';
 import { CanvasTestValues } from '../testing/CanvasTestValues';
 import { setImportPhase } from '../importActivity';
 import { useCanvasSessionSync } from './useCanvasSessionSync';
@@ -61,6 +67,24 @@ describe('the object a canvas is opened at', () => {
     // Objects chosen in between are let go: the World shows the several before the one.
     expect(setSelectedIds).toHaveBeenLastCalledWith(['dropped']);
     host = {};
+  });
+});
+
+describe('the live channel of a canvas', () => {
+  it('regression: a message that cannot be read is reported, and the channel stays open', () => {
+    const socket: { onmessage?: (event: { data: string }) => void; close: () => void } = { close: vi.fn() };
+    openSocket.mockReturnValue(socket);
+    vi.spyOn(creationSessionsApi, 'liveUrl').mockReturnValue('wss://live.example/board');
+    const live = { ...(props as object), serverReady: true } as never;
+    const page = renderHook(() => useCanvasSessionSync(live), { wrapper: ({ children }: { children: ReactNode }) => (
+      <CanvasTestValues board={{ nodes, setSelectedId, setSelectedIds } as never} boardState={boardState} session={{ persistence: 'server' } as never} sessionState={sessionState} host={host}>{children}</CanvasTestValues>
+    ) });
+    expect(openSocket).toHaveBeenCalledTimes(1);
+    report.mockClear();
+    socket.onmessage!({ data: '{not json' });
+    expect(report).toHaveBeenCalledWith('canvasLiveFrame', expect.any(SyntaxError));
+    expect(socket.close).not.toHaveBeenCalled();
+    page.unmount();
   });
 });
 

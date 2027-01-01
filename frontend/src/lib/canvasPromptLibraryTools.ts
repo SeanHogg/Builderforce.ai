@@ -43,9 +43,11 @@
  */
 
 import type { BrainAction } from '@seanhogg/builderforce-brain-embedded';
-import { promptLibraryApi, type PromptEntry, type PromptVariable, type PromptVersion } from '@/lib/builderforceApi';
+import { promptLibraryApi, type PromptEntry, type PromptVersion } from '@/lib/builderforceApi';
+import { promptVariablesFrom } from '@/lib/promptVariables';
 import { getOrSetClientCached, invalidateClientCache } from '@/infrastructure/http/readThrough';
 import type { CanvasFounderOpsContext } from '@/lib/canvasFounderOpsTools';
+import { recordedFailure } from '@/lib/reportError';
 import { toolErrorMessage } from '@/lib/toolErrorMessage';
 
 /** Cap on how many entries one listing returns. The library page is where the whole
@@ -77,34 +79,7 @@ const text = (value: unknown, max = 200): string =>
 /** A prompt body is kept whole: truncating what is saved would ship half a prompt. */
 const bodyOf = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 
-const VARIABLE_NAME = /^[A-Za-z_][\w.-]{0,63}$/;
-const PLACEHOLDER = /\{\{\s*([A-Za-z_][\w.-]{0,63})\s*\}\}/g;
-
-/**
- * The variables a save sends, from the card's `variables` chips.
- *
- * The card holds NAMES (it renders as chips). The library holds `{name, description,
- * default}`. A name that survives keeps the description and default the library
- * already had, so a save made on the board does not erase documentation written on
- * the /prompts page. A card that declares none falls back to the `{{placeholders}}` in
- * the body, because a prompt saved with its placeholders undeclared cannot be filled
- * from a dataset column by the evaluation that is supposed to score it.
- */
-export function promptVariablesFrom(cardVariables: unknown, body: string, previous: readonly PromptVariable[] = []): PromptVariable[] {
-  const declared = Array.isArray(cardVariables)
-    ? cardVariables.map((item) => {
-      if (typeof item === 'string') return item;
-      if (item && typeof item === 'object' && typeof (item as { name?: unknown }).name === 'string') return (item as { name: string }).name;
-      return '';
-    })
-    : [];
-  const names = declared
-    .map((name) => name.trim().replace(/^\{\{\s*|\s*\}\}$/g, ''))
-    .filter((name) => VARIABLE_NAME.test(name));
-  const source = names.length ? names : [...body.matchAll(PLACEHOLDER)].map((match) => match[1]!);
-  const known = new Map(previous.map((variable) => [variable.name, variable]));
-  return [...new Set(source)].slice(0, 50).map((name) => known.get(name) ?? { name });
-}
+export { promptVariablesFrom };
 
 /** The library's current version, or the newest one when `currentVersion` names a row
  *  the list does not hold. */
@@ -389,7 +364,7 @@ export function canvasPromptLibraryActions(ctx: CanvasFounderOpsContext): BrainA
         }
         invalidateClientCache(PROMPT_LIBRARY_CACHE_PREFIX);
         const at = new Date().toISOString();
-        const refreshed = await promptLibraryApi.get(existingId).catch(() => null);
+        const refreshed = await promptLibraryApi.get(existingId).catch(recordedFailure('Reading the saved prompt', null));
         ctx.updateObject(
           card.id,
           refreshed ? promptCardFieldsFrom(refreshed, at) : { activeVersion: saved.version, status: `v${saved.version} saved` },

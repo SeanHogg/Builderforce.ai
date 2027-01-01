@@ -230,7 +230,7 @@ export const ACADEMIC_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     actions: ['compute', 'moderate', 'export', 'publish'],
     fields: [
       { ...specFlags('academic', 'gradebook', 'cohortRef'), render: 'stat', label: 'cohortRef', hint: 'Title or courseCode of the cohort these marks belong to.' },
-      { ...specFlags('academic', 'gradebook', 'assignments'), render: 'chips', label: 'assignments', hint: 'Titles of the assignment objects aggregated here, in the order they should appear as columns.' },
+      { ...specFlags('academic', 'gradebook', 'assignments'), render: 'chips', label: 'assignments', emptyKey: 'emptyAllAssignments', hint: 'Titles of the assignment objects aggregated here, in the order they should appear as columns.' },
       { ...specFlags('academic', 'gradebook', 'gradeBands'), render: 'rows', label: 'gradeBands', columns: ['grade', 'minimum', 'maximum'], hint: 'The institution\'s grade scale: {grade, minimum, maximum} as percentages. Without it a gradebook reports numbers and cannot report grades.' },
       {
         ...specFlags('academic', 'gradebook', 'marks'),

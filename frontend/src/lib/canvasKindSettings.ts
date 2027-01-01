@@ -75,6 +75,9 @@ export interface SettingsField {
   /** The value a person edits, when the object draws one it does not store (a pipeline without `stages` draws the default ones). The
    *  control starts from it, so a first edit changes what is on screen and does not replace it. Read only in `SettingsFieldControl`. */
   readValue?: (data: CreationNodeData) => unknown;
+  /** i18n key (under `creationCanvas.listEditor`) for what an empty `chips` list says, when the object then uses something `readValue`
+   *  cannot see (a gradebook that names no assignments takes the board's). Absent: that there is nothing in it yet. */
+  emptyKey?: string;
   visible?: (data: CreationNodeData) => boolean;
   /** i18n key (under `creationCanvas`) for the control's placeholder, when it has one. */
   placeholderKey?: string;

@@ -277,7 +277,7 @@ export const BASELINE = {
    * 3089 → 3039 (2026-12-24): slack, not a raise — the descriptor splits and the usage/login/workforce passes left
    * fifty fewer literal font sizes; slack had turned the Release run red.
    */
-  offScaleFontSizes: 3039,
+  offScaleFontSizes: 3038,
   /**
    * Page-column literals on the PUBLIC surface — a `max-width` (or `width`)
    * typed as a number between 900px and 1500px on a marketing file.

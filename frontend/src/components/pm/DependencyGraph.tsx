@@ -240,7 +240,7 @@ function OneProjectDependencyGraph({ projectId, readOnly }: { projectId: number;
           >
             {t('depAddButton')}
           </button>
-          {formError && <span role="alert" style={{ color: 'var(--danger)', fontSize: 13 }}>{formError}</span>}
+          {formError && <span role="alert" style={{ color: 'var(--danger)', fontSize: 'var(--font-size-small)' }}>{formError}</span>}
         </div>
       )}
       <Canvas3DControlsProvider>

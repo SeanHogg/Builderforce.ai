@@ -31228,6 +31228,7 @@
     "founderTriggerEvaluated": "Auslöser ausgewertet: {title}",
     "listEditor": {
       "empty": "Diese Liste ist noch leer.",
+      "emptyAllAssignments": "Solange diese Liste leer ist, werden alle Aufgaben auf dem Board verwendet.",
       "entry": "{label}, Eintrag {position}",
       "detail": "{label}, Details zu Eintrag {position}",
       "detailPlaceholder": "Details",
@@ -31240,6 +31241,7 @@
       "add": "Hinzufügen",
       "added": "{title} hinzugefügt",
       "removed": "{title} entfernt",
+      "restored": "Die Liste enthält wieder die Standardeinträge.",
       "moved": "{title} an Position {position} von {count} verschoben"
     },
     "worldBar": {

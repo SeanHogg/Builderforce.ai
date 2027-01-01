@@ -247,6 +247,8 @@ export interface SpecField {
   editable?: (data: Record<string, unknown>) => boolean;
   /** What a person edits when it is not simply the stored value: same name, meaning and one reader as `SettingsField.readValue`. */
   readValue?: (data: Record<string, unknown>) => unknown;
+  /** What the editor of an empty list says: same name, meaning and one reader as `SettingsField.emptyKey`. */
+  emptyKey?: string;
   /** What a person's edit writes when it is more than this field: same name, meaning and one reader as `SettingsField.toPatch`. */
   toPatch?: (value: unknown, data: Record<string, unknown>) => Record<string, unknown>;
   /**

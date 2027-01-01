@@ -49,7 +49,7 @@ export function SettingsFieldControl({
   const write = (next: unknown) => onChange(field.toPatch ? field.toPatch(next, data) : { [field.name]: next });
 
   // A list is several controls, so it is a group of its own and not one label round one control.
-  if (field.control === 'chips') return <ListFieldEditor label={label} value={rawValue} disabled={disabled} onChange={write} />;
+  if (field.control === 'chips') return <ListFieldEditor label={label} value={rawValue} emptyKey={field.emptyKey} disabled={disabled} onChange={write} />;
 
   const control = (() => {
     switch (field.control) {

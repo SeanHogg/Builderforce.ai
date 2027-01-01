@@ -1,7 +1,7 @@
 /* The list field's editor: one line each, its actions beside it. Canvas tokens, so both themes follow. */
 .list { display:grid; gap:6px; min-width:0; margin-bottom:13px; color:var(--canvas-ink); }
-.name { color:var(--canvas-muted); font-size:11px; font-weight:700; }
-.empty { margin:0; color:var(--canvas-muted); font-size:12px; }
+.name { color:var(--canvas-muted); font-size:var(--font-size-eyebrow); font-weight:700; }
+.empty { margin:0; color:var(--canvas-muted); font-size:var(--font-size-small); }
 .list ol { display:grid; gap:6px; margin:0; padding:0; list-style:none; }
 .list li,
 .add { display:flex; align-items:center; gap:6px; min-width:0; }
