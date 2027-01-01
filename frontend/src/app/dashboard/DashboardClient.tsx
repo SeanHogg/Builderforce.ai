@@ -46,6 +46,7 @@ import { usePublishReferenceChrome, usePublishReferenceSelect, usePublishStageSe
 import { leaveForBoard } from '@/lib/canvas/leaveForBoard';
 import { startCreationSession } from '@/lib/canvas/startCreationSession';
 import { openedBoardHref } from '@/lib/openedBoardHref';
+import { recordedFailure } from '@/lib/reportError';
 import { usePlanLimitWall } from '@/components/usePlanLimitWall';
 import styles from './Dashboard.module.css';
 
@@ -126,11 +127,11 @@ export default function DashboardPage() {
     if (!isAuthenticated || !hasTenant) return;
     setLoading(true);
     Promise.all([
-      fetchProjects().catch(() => [] as Project[]),
-      readAgentHosts().catch(() => [] as AgentHost[]),
+      fetchProjects().catch(recordedFailure<Project[]>('Reading the dashboard projects', [])),
+      readAgentHosts().catch(recordedFailure<AgentHost[]>('Reading the dashboard agent hosts', [])),
       // The tile shows a count and a per-day inflow — the narrow cached tally, not
       // the approval list.
-      fetchPendingApprovalCount().catch(() => null),
+      fetchPendingApprovalCount().catch(recordedFailure('Reading the pending approval count', null)),
     ])
       .then(([projs, agentHostsData, approvalsTally]) => {
         setProjects(Array.isArray(projs) ? projs : []);
@@ -143,7 +144,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (!isAuthenticated || !hasTenant) return;
-    void creationSessionsApi.quotas().then((result) => setCreationQuota({ usage: result.usage.sessions, limit: result.limits.sessions })).catch(() => undefined);
+    void creationSessionsApi.quotas().then((result) => setCreationQuota({ usage: result.usage.sessions, limit: result.limits.sessions })).catch(recordedFailure('Reading the session quota', undefined));
   }, [hasTenant, isAuthenticated]);
 
   // Task stats follow the global project scope: when a project is selected the

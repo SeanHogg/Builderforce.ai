@@ -62,7 +62,8 @@ describe('the areas of the left rail', () => {
   it('locks a row a guest cannot open instead of hiding it', () => {
     Object.assign(state, { pathname: '/marketplace', signedIn: false, groups: FREELANCER_NAV_GROUPS });
     render(<NavAreas collapsed={false} />);
-    expect(labels('admin')).toEqual(['nav.section.myWork', 'nav.section.profile']);
+    // A gig account has no résumé page, so the Profile section goes by the one view it has left.
+    expect(labels('admin')).toEqual(['nav.section.myWork', 'nav.group.myProfile']);
     for (const row of area('admin')!.querySelectorAll('.nav-item')) {
       const open = row.tagName === 'A';
       expect(row.getAttribute('aria-disabled')).toBe(open ? null : 'true');

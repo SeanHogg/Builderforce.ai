@@ -12,7 +12,7 @@ export const RUN_STEP_TOOLS = {
 } as const;
 
 /** The object a canvas call names in its arguments. The API keeps them as the step's detail, cut off when long: so not parsed. */
-const NAMED_OBJECT = /^\{.*?"objectId":"([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})"/is;
+const NAMED_OBJECT = /^\{[\s\S]*?"objectId":"([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})"/i;
 
 function namedObject(detail: string | null): string[] {
   const id = detail?.match(NAMED_OBJECT)?.[1];
