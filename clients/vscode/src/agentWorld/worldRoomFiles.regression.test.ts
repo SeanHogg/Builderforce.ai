@@ -24,6 +24,7 @@ vi.mock("vscode", () => {
         readFile: async ({ path }: { path: string }) => bytesOf(path),
         stat: async ({ path }: { path: string }) => ({ size: bytesOf(path).length }),
         writeFile: async ({ path }: { path: string }, bytes: Uint8Array) => { files.set(path, bytes); },
+        rename: async (from: { path: string }, to: { path: string }) => { files.set(to.path, bytesOf(from.path)); files.delete(from.path); },
         delete: async ({ path }: { path: string }) => {
           if (failDelete.value) throw new FileSystemError("locked", "NoPermissions");
           files.delete(path);

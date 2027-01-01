@@ -1,23 +1,25 @@
 import * as vscode from "vscode";
 import {
   AGENT_WORLD_ROOM_BINDINGS, AGENT_WORLD_ROOM_DOWNLOAD, AGENT_WORLD_ROOM_EXPORT, AGENT_WORLD_ROOM_OPEN, AGENT_WORLD_ROOM_READ,
-  AGENT_WORLD_ROOM_SELL, AGENT_WORLD_ROOM_UPLOAD, AGENT_WORLD_ROOM_WRITE, WORLD_ROOM_BEFORE_FILE, WORLD_ROOM_FILE, WORLD_ROOM_STRUCTURE_FILE,
-  type AgentWorldRoomReply, type AgentWorldRoomUploadReply,
+  AGENT_WORLD_ROOM_SELL, AGENT_WORLD_ROOM_UPLOAD, AGENT_WORLD_ROOM_WRITE, WORLD_ROOM_FILE,
+  type AgentWorldRoomReply, type AgentWorldRoomSaveReply, type AgentWorldRoomUploadReply,
 } from "../panels/agentWorldFrames";
-import {
-  ROOM_DESIGN_FILE_MAX_BYTES, ROOM_DESIGN_STRUCTURE_SCHEMA_VERSION, canvasRoomDesignFrom, isNewerRoomDesign, isRoomDesignDocument, isRoomDesignReadOnly, type CanvasRoomDesign,
-} from "@builderforce/creation-canvas-contract";
+import { canvasRoomDesignFrom, isRoomDesignDocument } from "@builderforce/creation-canvas-contract";
 import { getApiKey, getWebBaseUrl } from "../gateway/gateway";
 import { logLine } from "../diagnostics/errorReporter";
 import { ASSET_MAX_MODEL_BYTES } from "@builderforce/asset-limits";
 import { byteSizeText } from "../shared/byteSizeText";
 import { messageOf } from "../shared/messageOf";
+import { StoredRoomKept, jsonBytes, nameOf, readRoom, readRoomFile, saveRoom, workspaceFolder } from "./worldRoomStore";
+
+export { worldRoomUri } from "./worldRoomStore";
 
 /**
  * THE WORLD ROOM'S HOST — the VS Code half of the ONE Room designer's ports (`@builderforce/knowledge-graph-view/room-designer`),
  * the web canvas's storage, download and publish panel done the editor's way:
  *  - the design is kept in the workspace at `.builderforce/hq.room.json` (read when the World opens, written after each edit);
- *    a room that needs schema 3 is kept beside it in `hq.room.v3.json`, which extensions that would lose its levels never open;
+ *    a room that needs schema 3 is kept beside it in `hq.room.v3.json`, which extensions that would lose its levels never open.
+ *    The files themselves, and what may be written over, are `worldRoomStore.ts`;
  *  - Download / Upload are VS Code's own save and open dialogs, so a `.room.json` moves between the editor and the web unchanged;
  *  - an exported 3D model (`.glb`) goes where the person picks, through the same save dialog;
  *  - an uploaded model or picture is stored in the account with the extension's credential (`uploadToAccount`);
@@ -31,134 +33,16 @@ type RoomMessage = { type: string; id?: string } & Record<string, unknown>;
 
 const ROOM_FILTERS = (): Record<string, string[]> => ({ [vscode.l10n.t("Room design")]: ["json"] });
 
-function workspaceFolder(): vscode.Uri | undefined {
-  return vscode.workspace.workspaceFolders?.[0]?.uri;
-}
-
-/** The workspace's `.builderforce/hq.room.json`, or undefined with no folder open. */
-export function worldRoomUri(file: string = WORLD_ROOM_FILE): vscode.Uri | undefined {
-  const folder = workspaceFolder();
-  return folder && vscode.Uri.joinPath(folder, ...file.split("/"));
-}
-
-/** The file a design is kept in, by the version it needs. */
-function roomFileFor(design: CanvasRoomDesign): string {
-  return design.schemaVersion >= ROOM_DESIGN_STRUCTURE_SCHEMA_VERSION ? WORLD_ROOM_STRUCTURE_FILE : WORLD_ROOM_FILE;
-}
-
-/** The file's name for a message: its last path segment. */
-function nameOf(uri: vscode.Uri): string {
-  return uri.path.split("/").pop() || uri.path;
-}
-
-/**
- * A `.room.json` read from disk (the workspace's own — perhaps a cloned repo's — or one the person picked), as the contract reads
- * it. Its size is checked BEFORE it is read, so a huge file never lands in the extension host's memory; a file that is not a room
- * design is refused. Only the normalised design (`canvasRoomDesignFrom`) ever reaches the webview, never the raw object.
- */
-async function readRoomDesignFile(uri: vscode.Uri): Promise<CanvasRoomDesign> {
-  const { size } = await vscode.workspace.fs.stat(uri);
-  if (size > ROOM_DESIGN_FILE_MAX_BYTES) throw new Error(vscode.l10n.t("{0} is too big to be a room design.", nameOf(uri)));
-  const parsed = JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(uri))) as unknown;
-  if (!isRoomDesignDocument(parsed)) throw new Error(vscode.l10n.t("{0} is not a room design.", nameOf(uri)));
-  return canvasRoomDesignFrom(parsed);
-}
-
-async function writeJson(uri: vscode.Uri, value: unknown): Promise<void> {
-  await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(`${JSON.stringify(value, null, 2)}\n`));
-}
-
-function isMissing(error: unknown): boolean {
-  return error instanceof vscode.FileSystemError && error.code === "FileNotFound";
-}
-
-/** The file the room is in now: the schema 3 one when it is there, else the one every version reads. */
-async function storedRoomFile(): Promise<string> {
-  const structured = worldRoomUri(WORLD_ROOM_STRUCTURE_FILE);
-  if (!structured) return WORLD_ROOM_FILE;
+/** Save an edit. The person is told of one that did not go through; `reload`: the disk holds another room, which the World has to show. */
+async function writeRoom(design: unknown, before: unknown): Promise<AgentWorldRoomSaveReply> {
   try {
-    await vscode.workspace.fs.stat(structured);
+    await saveRoom(design, before);
+    return { reload: false };
   } catch (error) {
-    if (isMissing(error)) return WORLD_ROOM_FILE;
-    throw error;
+    logLine(`[agent world] ${WORLD_ROOM_FILE} could not be written: ${messageOf(error)}`);
+    void vscode.window.showWarningMessage(vscode.l10n.t("{0} could not be saved: {1}", WORLD_ROOM_FILE, messageOf(error)));
+    return { reload: error instanceof StoredRoomKept };
   }
-  return WORLD_ROOM_STRUCTURE_FILE;
-}
-
-/** The stored design, or null when there is none yet. A file that is there but unreadable is an error, not "none". */
-async function readRoom(): Promise<AgentWorldRoomReply> {
-  const file = await storedRoomFile();
-  const uri = worldRoomUri(file);
-  if (!uri) return { design: null };
-  try {
-    return { design: await readRoomDesignFile(uri) };
-  } catch (error) {
-    if (isMissing(error)) return { design: null };
-    throw new Error(vscode.l10n.t("{0} could not be read: {1}", file, messageOf(error)));
-  }
-}
-
-/** Whether a newer client (another window, a pull) wrote the file since the World read it. One that cannot be read holds nothing to keep. */
-async function storedRoomIsNewer(uri: vscode.Uri): Promise<boolean> {
-  try {
-    return isRoomDesignReadOnly(await readRoomDesignFile(uri));
-  } catch (error) {
-    if (!isMissing(error)) logLine(`[agent world] ${nameOf(uri)} could not be read before saving over it: ${messageOf(error)}`);
-    return false;
-  }
-}
-
-const beforeUri = (folder: vscode.Uri): vscode.Uri => vscode.Uri.joinPath(folder, ...WORLD_ROOM_BEFORE_FILE.split("/"));
-
-/** The room a file replaced, while it is kept. One that cannot be read never holds up the room itself. */
-async function readRoomBefore(): Promise<Pick<AgentWorldRoomReply, "before">> {
-  const folder = workspaceFolder();
-  if (!folder) return {};
-  try {
-    return { before: await readRoomDesignFile(beforeUri(folder)) };
-  } catch (error) {
-    if (!isMissing(error)) logLine(`[agent world] ${WORLD_ROOM_BEFORE_FILE} could not be read: ${messageOf(error)}`);
-    return {};
-  }
-}
-
-/** Keep the room about to be replaced (null: forget it; undefined: leave what is kept). */
-async function keepRoomBefore(folder: vscode.Uri, before: unknown): Promise<void> {
-  if (isRoomDesignDocument(before)) return writeJson(beforeUri(folder), canvasRoomDesignFrom(before));
-  if (before !== null) return;
-  try { await vscode.workspace.fs.delete(beforeUri(folder)); } catch (error) { if (!isMissing(error)) throw error; }
-}
-
-async function writeRoom(design: unknown, before: unknown): Promise<void> {
-  const folder = workspaceFolder();
-  if (!folder || !isRoomDesignDocument(design)) return;
-  const storedFile = await storedRoomFile();
-  const stored = worldRoomUri(storedFile);
-  // What lands on disk is the design as the contract reads it: no stray keys, no out-of-range floor, whatever the webview sent.
-  const next = canvasRoomDesignFrom(design);
-  const file = roomFileFor(next);
-  const uri = worldRoomUri(file);
-  if (!stored || !uri) return;
-  // A newer client's room holds fields this one never read: writing it back would lose them.
-  if (isNewerRoomDesign(design.schemaVersion) || await storedRoomIsNewer(stored)) {
-    throw new Error(vscode.l10n.t("This room was saved by a newer version, so it can only be viewed here. Update to change it."));
-  }
-  const segments = WORLD_ROOM_FILE.split("/");
-  await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(folder, ...segments.slice(0, -1)));
-  // First the way back: if it cannot be stored, nothing is written over.
-  await keepRoomBefore(folder, before);
-  await writeJson(uri, next);
-  // Back below schema 3: the schema 3 file goes last, so until the new design is on disk the room is still the old one.
-  if (storedFile !== file && storedFile === WORLD_ROOM_STRUCTURE_FILE) await vscode.workspace.fs.delete(stored);
-}
-
-let saving: Promise<void> = Promise.resolve();
-
-/** One save at a time: a save may touch both files, and two at once could leave the older room in force. */
-function saveRoom(design: unknown, before: unknown): Promise<void> {
-  const saved = saving.then(() => writeRoom(design, before));
-  saving = saved.catch(() => undefined); // The caller reports it; the next save still runs.
-  return saved;
 }
 
 /** Where the person wants a file, offered as `name` in the workspace; undefined when they cancel. */
@@ -171,7 +55,7 @@ async function downloadRoom(design: unknown, fileName: unknown): Promise<void> {
   if (!isRoomDesignDocument(design)) return;
   const name = typeof fileName === "string" && /^[\w.-]+\.room\.json$/.test(fileName) ? fileName : "room.room.json";
   const target = await askWhereToSave(name, ROOM_FILTERS(), vscode.l10n.t("Download design"));
-  if (target) await writeJson(target, canvasRoomDesignFrom(design));
+  if (target) await vscode.workspace.fs.writeFile(target, jsonBytes(canvasRoomDesignFrom(design)));
 }
 
 /** The first bytes of every GLB file ("glTF"). */
@@ -213,7 +97,7 @@ async function exportRoomModel(base64: unknown, fileName: unknown): Promise<void
 async function openRoom(): Promise<AgentWorldRoomReply> {
   const picked = await vscode.window.showOpenDialog({ canSelectMany: false, filters: ROOM_FILTERS(), openLabel: vscode.l10n.t("Upload design") });
   const uri = picked?.[0];
-  return { design: uri ? await readRoomDesignFile(uri) : null };
+  return { design: uri ? (await readRoomFile(uri)).design : null };
 }
 
 async function uploadPiece(secrets: vscode.SecretStorage, msg: RoomMessage): Promise<AgentWorldRoomUploadReply> {
@@ -264,15 +148,17 @@ async function sellRoom(secrets: vscode.SecretStorage, design: unknown): Promise
 export async function handleWorldRoomMessage(secrets: vscode.SecretStorage, msg: RoomMessage, respond: Respond): Promise<boolean> {
   switch (msg.type) {
     case AGENT_WORLD_ROOM_READ:
-      try { respond(msg.id, true, { ...(await readRoom()), ...(await readRoomBefore()) }); } catch (error) { respond(msg.id, false, undefined, messageOf(error)); }
+      try {
+        respond(msg.id, true, await readRoom());
+      } catch (error) {
+        // The stage shows a room that cannot be changed; the Room design tab, which says why, may not be open.
+        logLine(`[agent world] the stored room could not be read: ${messageOf(error)}`);
+        void vscode.window.showWarningMessage(messageOf(error));
+        respond(msg.id, false, undefined, messageOf(error));
+      }
       return true;
     case AGENT_WORLD_ROOM_WRITE:
-      try {
-        await saveRoom(msg.design, msg.before);
-      } catch (error) {
-        logLine(`[agent world] ${WORLD_ROOM_FILE} could not be written: ${messageOf(error)}`);
-        void vscode.window.showWarningMessage(vscode.l10n.t("{0} could not be saved: {1}", WORLD_ROOM_FILE, messageOf(error)));
-      }
+      respond(msg.id, true, await writeRoom(msg.design, msg.before));
       return true;
     case AGENT_WORLD_ROOM_DOWNLOAD:
       await downloadRoom(msg.design, msg.fileName);

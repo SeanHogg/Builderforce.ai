@@ -33,8 +33,13 @@ describe("managedGitignoreBlock", () => {
     const lines = managedGitignoreBlock().split("\n");
     expect(lines[0]).toMatch(/^# BEGIN builderforce-managed — machine-local output/);
     expect(lines.slice(1, 1 + MACHINE_LOCAL_ENTRIES.length)).toEqual([...MACHINE_LOCAL_ENTRIES]);
-    expect(lines[1 + MACHINE_LOCAL_ENTRIES.length]).toBe("# END builderforce-managed");
+    expect(lines[2 + MACHINE_LOCAL_ENTRIES.length]).toBe("# END builderforce-managed");
     expect(managedGitignoreBlock().endsWith("\n")).toBe(true);
+  });
+
+  it("regression: the temporary file an interrupted write leaves beside a committed one is ignored, also in a workspace whose block is older", () => {
+    expect(managedGitignoreBlock().split("\n")[1 + MACHINE_LOCAL_ENTRIES.length]).toBe("*.tmp");
+    expect(mergeGitignore("# BEGIN builderforce-managed — old\nlogs/\n# END builderforce-managed\n")).toBe(managedGitignoreBlock());
   });
 
   it("never lists a committed name", () => {

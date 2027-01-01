@@ -300,6 +300,8 @@ export interface BrainRunHost {
   start(payload: WebviewRunStart, runId?: string): Promise<void>;
   /** Relay a run hosted by another engine in the run store (`startEngineRun` on a chat key): its changes reach every panel exactly as a Brain run's do. */
   relayEngineRun(chatId: number): EngineRunRelay;
+  /** The workspace's own id of the agent the run works as (`runAgentRef.ts`); undefined when it works as none. */
+  agentRefOf?(runKey: number): string | undefined;
   /** One message to every panel, without watching any run. */
   broadcast(message: RunHostMessage): void;
   stop(chatId: number): void;

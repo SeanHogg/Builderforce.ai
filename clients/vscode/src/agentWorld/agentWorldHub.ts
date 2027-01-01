@@ -1,6 +1,7 @@
 import { PROTOCOL_VERSION, type ProtocolBody, type ProtocolEvent } from "@builderforce/agent-world";
 import { AGENT_WORLD_LOG_LIMIT, AGENT_WORLD_EVENT_FRAME, type AgentWorldEventFrame, type AgentWorldWireEvent } from "../panels/agentWorldFrames";
 import { messageOf } from "../shared/messageOf";
+import { createAgentWorldPins } from "./agentWorldPins";
 
 /**
  * The host's ONE hub of agent activity (Agent World Protocol v1). Every source (`agentWorldSources.ts`) maps its activity onto
@@ -67,37 +68,28 @@ export function createAgentWorldHub(options: AgentWorldHubOptions): AgentWorldHu
     }
   };
 
+  /** What is still true however far back it was said (`agentWorldPins.ts`). */
+  const pins = createAgentWorldPins();
+
   /**
-   * What the ring must never forget while it is still true: a live agent's latest `agent.joined` and `agent.status`, and every
-   * open `agent.waiting`. A replay sends these ahead of the ring (original seq), so 1000 tool events cannot drop an agent.
+   * A live agent joins again from a source that knows less of it (an approval prompt knows only its id): the facts this join leaves
+   * out are its last one's, because its pin replaces that one and is all a late panel gets once the ring has moved on.
    */
-  const pinned = new Map<string, ProtocolEvent>();
-  const pin = (event: ProtocolEvent): void => {
-    switch (event.type) {
-      case "agent.joined": pinned.set(`joined:${event.agentId}`, event); break;
-      case "agent.status":
-        // A settled status is a run's end (done, failed or cancelled). A chat never emits `agent.left`, so without this its pin lasts forever.
-        if (event.settled) {
-          pinned.delete(`joined:${event.agentId}`);
-          pinned.delete(`status:${event.agentId}`);
-        } else pinned.set(`status:${event.agentId}`, event);
-        break;
-      case "agent.waiting": pinned.set(`ask:${event.askId}`, event); break;
-      case "agent.answered":
-      case "agent.approved": pinned.delete(`ask:${event.askId}`); break;
-      case "agent.left":
-        pinned.delete(`joined:${event.agentId}`);
-        pinned.delete(`status:${event.agentId}`);
-        break;
-      default: break;
-    }
+  const withKnownFacts = (body: ProtocolBody): ProtocolBody => {
+    const last = body.type === "agent.joined" ? pins.joined(body.agentId) : undefined;
+    if (body.type !== "agent.joined" || !last) return body;
+    const { name, parentId, department, crew, agentRef } = last;
+    const facts = { name, parentId, department, crew, agentRef };
+    const missing = Object.entries(facts).filter(([key, value]) => value !== undefined && body[key as keyof typeof facts] === undefined);
+    return missing.length === 0 ? body : { ...body, ...Object.fromEntries(missing) };
   };
 
   return {
     emit(bodies) {
-      for (const body of bodies) {
+      for (const reported of bodies) {
+        const body = withKnownFacts(reported);
         const event = { ...body, v: PROTOCOL_VERSION, seq: ++seq, ts: now(), stream: AGENT_WORLD_STREAM } as ProtocolEvent;
-        pin(event);
+        pins.keep(event, bodies);
         if (size < capacity) {
           ring[(head + size) % capacity] = event;
           size += 1;
@@ -116,7 +108,7 @@ export function createAgentWorldHub(options: AgentWorldHubOptions): AgentWorldHu
     replay(sink) {
       const log = kept();
       const seqs = new Set(log.map((event) => event.seq));
-      const snapshot = [...pinned.values()].filter((event) => !seqs.has(event.seq));
+      const snapshot = pins.events().filter((event) => !seqs.has(event.seq));
       for (const event of [...snapshot, ...log].sort((a, b) => a.seq - b.seq)) deliver(sink, event, true);
     },
     claims,
@@ -126,7 +118,7 @@ export function createAgentWorldHub(options: AgentWorldHubOptions): AgentWorldHu
       ring.fill(undefined);
       head = 0;
       size = 0;
-      pinned.clear();
+      pins.clear();
     },
   };
 }

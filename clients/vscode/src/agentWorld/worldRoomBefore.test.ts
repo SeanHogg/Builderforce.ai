@@ -25,10 +25,13 @@ vi.mock("vscode", () => {
       fs: {
         stat: async ({ path }: { path: string }) => ({ size: read(path).length }),
         readFile: async ({ path }: { path: string }) => read(path),
-        writeFile: async ({ path }: { path: string }, bytes: Uint8Array) => {
+        writeFile: async ({ path }: { path: string }, bytes: Uint8Array) => { files.set(path, new TextDecoder().decode(bytes)); },
+        // A file is written under a name of its own, then takes its place.
+        rename: async (from: { path: string }, { path }: { path: string }) => {
           if (disk.refused.has(path)) throw new Error("disk full");
           disk.writes.push(path);
-          files.set(path, new TextDecoder().decode(bytes));
+          files.set(path, files.get(from.path)!);
+          files.delete(from.path);
         },
         delete: async ({ path }: { path: string }) => { read(path); files.delete(path); },
         createDirectory: async () => undefined,
@@ -54,6 +57,9 @@ async function read(): Promise<{ design: { layout: string } | null; before?: { l
   return respond.mock.calls[0]![2];
 }
 
+/** What is on disk, looked at without the host: the room, and the one kept before it. */
+const layouts = async () => [ROOM, BEFORE].map((path) => { const text = files.get(path); return text && (JSON.parse(text) as { layout: string }).layout; });
+
 beforeEach(() => {
   files.clear();
   disk.writes.length = 0;
@@ -78,6 +84,23 @@ it("regression: when the replaced room cannot be stored, the room is not written
   await write({ design: kitchen, before: standup });
   expect(files.get(ROOM)).toBe(stored);
   expect(warn).toHaveBeenCalledWith(expect.stringContaining("disk full"));
+});
+
+it("regression: a replaced room that could not be stored is tried again by every save until it is, and only then is the room written over", async () => {
+  await write({ design: standup });
+  disk.refused.add(BEFORE);
+  await write({ design: kitchen, before: standup });
+  // The World tells of the replaced room once: the next saves are plain edits.
+  await write({ design: kitchen });
+  expect((await layouts()).slice(0, 2)).toEqual(["standup", undefined]);
+  disk.refused.clear();
+  disk.writes.length = 0;
+  await write({ design: kitchen });
+  expect(disk.writes).toEqual([BEFORE, ROOM]);
+  expect((await layouts()).slice(0, 2)).toEqual(["kitchen", "standup"]);
+  disk.writes.length = 0;
+  await write({ design: kitchen });
+  expect(disk.writes).toEqual([ROOM]);
 });
 
 it("forgets the kept room when told to, also when there is none", async () => {

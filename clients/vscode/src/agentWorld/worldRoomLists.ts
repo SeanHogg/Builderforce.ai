@@ -14,14 +14,21 @@ import type { AgentWorldRoomBindingsReply } from "../panels/agentWorldFrames";
  */
 export async function loadWorldRoomBindings(secrets: vscode.SecretStorage): Promise<AgentWorldRoomBindingsReply> {
   let incomplete = false;
-  const read = <T>(what: string, load: Promise<T[]>): Promise<T[]> => load.catch((error: unknown) => {
+  const missing = (what: string, error: unknown): void => {
     incomplete = true;
     logLine(`[agent world] the ${what} a piece can belong to could not be read: ${messageOf(error)}`);
+  };
+  const read = <T>(what: string, load: Promise<T[]>): Promise<T[]> => load.catch((error: unknown) => {
+    missing(what, error);
     return [];
   });
   const [person, agents, meetings, sessions] = await Promise.all([
     read("people", listTeamPeople(secrets)),
-    read("agents", listAgentPool(secrets)),
+    // The pool is merged from several lists: the agents that were read are offered, and the reply says that some are missing.
+    read("agents", listAgentPool(secrets).then((pool) => {
+      for (const error of pool.failures) missing("agents", error);
+      return pool.agents;
+    })),
     read("meetings", listMeetings(secrets)),
     read("sessions", listCreationSessions(secrets)),
   ]);

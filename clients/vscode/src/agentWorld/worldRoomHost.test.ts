@@ -50,6 +50,7 @@ vi.mock("vscode", () => {
           return { size: sizes.get(path) ?? bytes.length };
         },
         writeFile: async ({ path }: { path: string }, bytes: Uint8Array) => { files.set(path, bytes); },
+        rename: async (from: { path: string }, to: { path: string }) => { files.set(to.path, files.get(from.path)!); files.delete(from.path); },
         createDirectory: fsCalls.createDirectory,
       },
     },
@@ -132,10 +133,11 @@ describe("handleWorldRoomMessage", () => {
     expect(files.size).toBe(0);
   });
 
-  it("saves over a stored file nobody can read", async () => {
+  it("regression: never saves over a stored file nobody can read, and says so", async () => {
     files.set("/ws/.builderforce/hq.room.json", new TextEncoder().encode("{ broken"));
     await call({ type: "agentWorld.room.write", design }).done;
-    expect(JSON.parse(text(files.get("/ws/.builderforce/hq.room.json")))).toEqual(design);
+    expect(text(files.get("/ws/.builderforce/hq.room.json"))).toBe("{ broken");
+    expect(messages.warn).toHaveBeenCalledWith(expect.stringContaining("hq.room.json is not a room design. Nothing is saved over this file."));
   });
 
   it("reports a stored file it cannot parse instead of treating it as empty", async () => {

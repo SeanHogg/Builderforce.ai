@@ -166,6 +166,11 @@ export function sessionTabIcon(extensionUri: vscode.Uri, state: BfAttentionState
 export class AttentionPoller implements vscode.Disposable {
   private readonly _onDidChange = new vscode.EventEmitter<void>();
   readonly onDidChange = this._onDidChange.event;
+  private readonly _onMeetingsChange = new vscode.EventEmitter<void>();
+  /** A meeting went live or stopped being live since the poll before: whoever lists meetings reads them again. */
+  readonly onMeetingsChange = this._onMeetingsChange.event;
+  /** What the last answer said of the meetings. Kept while disconnected, so a change missed meanwhile still shows. */
+  private meetingsSeen: string | undefined;
 
   private timer: ReturnType<typeof setTimeout> | null = null;
   private focusSub: vscode.Disposable | null = null;
@@ -281,6 +286,11 @@ export class AttentionPoller implements vscode.Disposable {
       this.lastKey = key;
       this._onDidChange.fire();
     }
+    if (next.meetings !== undefined && next.meetings !== this.meetingsSeen) {
+      const first = this.meetingsSeen === undefined;
+      this.meetingsSeen = next.meetings;
+      if (!first) this._onMeetingsChange.fire();
+    }
 
     const live = next.counts.running + next.counts.awaiting > 0;
     const { focused, active } = vscode.window.state;
@@ -303,5 +313,6 @@ export class AttentionPoller implements vscode.Disposable {
     this.focusSub?.dispose();
     this.stopPolicy?.();
     this._onDidChange.dispose();
+    this._onMeetingsChange.dispose();
   }
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { initialWorld, reduceWorld, type ProtocolBody, type ProtocolEvent } from "@builderforce/agent-world";
 import type { AgentWorldEventFrame } from "../panels/agentWorldFrames";
+import { PINNED_AGENTS_MAX } from "./agentWorldPins";
 import { AGENT_WORLD_STREAM, createAgentWorldHub, createAgentWorldLink, type AgentWorldHub, type AgentWorldSink } from "./agentWorldHub";
 
 const said = (text: string): ProtocolBody => ({ type: "agent.said", agentId: "chat:1", text });
@@ -86,6 +87,27 @@ describe("AgentWorldHub", () => {
     expect(late.frames.every((frame) => (frame as { replayed?: true }).replayed === true)).toBe(true);
   });
 
+  it("regression: an agent that joins again from a source that knows only its id keeps its workspace agent, name and parent for a World opened after the ring overflowed", () => {
+    const hub = createAgentWorldHub({ limit: 5, log: vi.fn() });
+    hub.emit([{ type: "agent.joined", agentId: "child:-1", role: "child", name: "Tester", parentId: "chat:1", source: "child", agentRef: "a1" }]);
+    hub.emit([{ type: "agent.joined", agentId: "child:-1", role: "child", source: "child" }]);
+    hub.emit(Array.from({ length: 20 }, (_, i) => said(String(i))));
+    const late = sinkOf();
+    hub.replay(late.sink);
+    const world = late.frames.reduce((state, frame) => reduceWorld(state, frame.event as ProtocolEvent), initialWorld());
+    expect(world.agents.find((agent) => agent.id === "child:-1")).toMatchObject({ agentRef: "a1", name: "Tester", parentId: "chat:1" });
+  });
+
+  it("regression: a join that says the run works as nobody is not given the last one's agent, nor is the next run of a finished one", () => {
+    const refs = (next: ProtocolBody[]) => {
+      const hub = createAgentWorldHub({ log: vi.fn() });
+      hub.emit([{ ...joined, agentRef: "a1" } as ProtocolBody, ...next]);
+      return hub.history().flatMap((event) => (event.type === "agent.joined" ? [event.agentRef] : []));
+    };
+    expect(refs([{ ...joined, agentRef: null } as ProtocolBody, joined])).toEqual(["a1", null, null]);
+    expect(refs([{ type: "agent.status", agentId: "chat:1", state: "idle", settled: true }, joined])).toEqual(["a1", undefined]);
+  });
+
   it("regression: history is oldest-first after the ring wraps, and replay keeps that order", () => {
     const hub = createAgentWorldHub({ limit: 4, log: vi.fn() });
     hub.emit(Array.from({ length: 11 }, (_, i) => said(String(i + 1))));
@@ -115,6 +137,50 @@ describe("AgentWorldHub", () => {
     const late = sinkOf();
     hub.replay(late.sink);
     expect(late.frames.some((frame) => frame.event.type === "agent.joined")).toBe(false);
+  });
+
+  /** The agents a World opened after the ring overflowed shows. */
+  const shownLate = (hub: AgentWorldHub): string[] => {
+    hub.emit(Array.from({ length: 5 }, (_, i) => said(String(i))));
+    const late = sinkOf();
+    hub.replay(late.sink);
+    return late.frames.reduce((state, frame) => reduceWorld(state, frame.event as ProtocolEvent), initialWorld()).agents.map((agent) => agent.id);
+  };
+  const asking = (agentId: string, askId: string): ProtocolBody[] => [
+    { type: "agent.joined", agentId, role: "child", source: "child" },
+    { type: "agent.waiting", agentId, askId, kind: "approval", question: "?", options: [] },
+  ];
+
+  it("regression: an agent known only because it asked is kept until its last ask is answered, and no longer", () => {
+    const hub = createAgentWorldHub({ limit: 3, log: vi.fn() });
+    hub.emit(asking("agent:Tester", "one"));
+    hub.emit(asking("agent:Tester", "two"));
+    hub.emit([{ type: "agent.approved", askId: "one", approved: true, by: "person" }]);
+    expect(shownLate(hub)).toEqual(["agent:Tester"]);
+    hub.emit([{ type: "agent.approved", askId: "two", approved: true, by: "person" }]);
+    expect(shownLate(hub)).toEqual([]);
+  });
+
+  it("regression: an agent at work stays after its ask is answered, whichever of the two was said first", () => {
+    const hub = createAgentWorldHub({ limit: 3, log: vi.fn() });
+    hub.emit([{ type: "agent.joined", agentId: "child:-1", role: "child", source: "child" }]);
+    hub.emit(asking("child:-1", "one"));
+    hub.emit(asking("child:-2", "two"));
+    hub.emit([{ type: "agent.status", agentId: "child:-2", state: "executing" }]);
+    hub.emit(["one", "two"].map((askId) => ({ type: "agent.approved", askId, approved: true, by: "person" }) as ProtocolBody));
+    expect(shownLate(hub).sort()).toEqual(["child:-1", "child:-2"]);
+  });
+
+  it("regression: agents that never say they left do not add up; the ones heard from last and the ones that wait stay", () => {
+    const hub = createAgentWorldHub({ limit: 3, log: vi.fn() });
+    const join = (n: number): ProtocolBody => ({ type: "agent.joined", agentId: `report:${n}`, role: "agent", source: "acp" });
+    hub.emit([join(0), { type: "agent.waiting", agentId: "report:0", askId: "open", kind: "question", question: "?", options: [] }, join(1), join(2)]);
+    hub.emit([{ type: "agent.said", agentId: "report:1", text: "Still here" }]);
+    for (let n = 3; n <= PINNED_AGENTS_MAX; n += 1) hub.emit([join(n)]);
+    const shown = shownLate(hub);
+    expect(shown).toHaveLength(PINNED_AGENTS_MAX);
+    expect(shown).toEqual(expect.arrayContaining(["report:0", "report:1", `report:${PINNED_AGENTS_MAX}`]));
+    expect(shown).not.toContain("report:2");
   });
 
   it("forgets everything on dispose", () => {

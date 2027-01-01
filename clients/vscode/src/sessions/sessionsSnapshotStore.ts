@@ -1,8 +1,10 @@
 import * as vscode from "vscode";
 import { BfBrainChat, BfCreationSessionSummary, listAgentPool, listBrainChats, listCreationSessions } from "../bfApi";
+import { logLine } from "../diagnostics/errorReporter";
 import { SECRET_KEY } from "../gateway/gateway";
 import { getSelectedProject } from "../project/projectState";
 import { getProjectNames } from "../project/projectNames";
+import { messageOf } from "../shared/messageOf";
 import { createRefreshCoalescer } from "../shared/refreshCoalescer";
 
 /** What the server said about the account's sessions and chats, as of `ts`. */
@@ -142,12 +144,10 @@ export class SessionsSnapshotStore implements vscode.Disposable {
     // that failed to draw does not.
     const nameless = chats.some((c) => (c.participants ?? []).some((p) => !(p as { name?: string }).name && !this.agentNames.has(p.ref)));
     if (nameless) {
-      try {
-        const pool = await listAgentPool(this.secrets);
-        this.agentNames = new Map(pool.map((a) => [a.ref, a.name]));
-      } catch {
-        // Keep the names already resolved.
-      }
+      const { agents, failures } = await listAgentPool(this.secrets);
+      for (const error of failures) logLine(`[sessions] the names of some agents could not be read: ${messageOf(error)}`);
+      // Part of the pool is missing: keep the names already resolved.
+      this.agentNames = new Map([...(failures.length ? this.agentNames : []), ...agents.map((a): [string, string] => [a.ref, a.name])]);
     }
 
     // Unfiltered: resolve project names for the per-row labels (best-effort, cached).

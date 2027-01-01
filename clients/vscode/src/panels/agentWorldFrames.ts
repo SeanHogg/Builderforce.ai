@@ -31,8 +31,8 @@ export const AGENT_WORLD_GO = 'agentWorld.go' as const;
  * `agentWorld/worldRoomHost.ts`. The design lives in the workspace at `.builderforce/hq.room.json` (a building: `hq.room.v3.json`),
  * the same `.room.json` the web canvas downloads and uploads.
  *  - `read` (request): the stored design, `{ design: unknown | null, before? }` (null: none yet).
- *  - `write`: `{ design, before? }`, the whole design after an edit (the webview debounces). `before`: the room it replaces, stored
- *    first so the way back is never lost (null: forget the one that is kept).
+ *  - `write` (request): `{ design, before? }`, the whole design after an edit (the webview debounces). `before`: the room it replaces,
+ *    stored first so the way back is never lost (null: forget the one that is kept). Answered {@link AgentWorldRoomSaveReply}.
  *  - `download`: `{ design, fileName }`, saved where the person picks (save dialog).
  *  - `open` (request): a `.room.json` the person picks (open dialog), `{ design: unknown | null }` (null: cancelled).
  *  - `upload` (request): `{ name, mime, base64 }`, a model or picture stored in the account, `{ url: string | null }`.
@@ -64,6 +64,12 @@ export interface AgentWorldRoomReply {
   design: unknown | null;
   /** `read` only: the room a file replaced, while it is kept. */
   before?: unknown;
+}
+
+/** The host tells the person itself when a save did not go through. */
+export interface AgentWorldRoomSaveReply {
+  /** Nothing was saved: another window or a pull changed the stored room, or it cannot be read. Read it again and show that. */
+  reload: boolean;
 }
 
 export interface AgentWorldRoomUploadReply {

@@ -4,6 +4,7 @@ import { clipText } from "@builderforce/spend-contract";
 import type { LauncherReport } from "@seanhogg/builderforce-webcontainers/launcher/server";
 import { FINISHED } from "../acp/acpTurnMapping";
 import { writtenPathOf } from "../agents/acpRunMapping";
+import type { BrainRunHost } from "../brain/brainRunHostContract";
 import type { RunHostMessage, RunSink } from "../brain/brainRunHostProtocol";
 import { observeToolCallPrompts, type ToolCallPromptEvent } from "../chat/toolCallPromptEvents";
 import type { ChildView } from "../child/childRuns";
@@ -57,7 +58,8 @@ export interface RunHostMapping {
   ended?: string;
 }
 
-const joinOf = (runKey: number): ProtocolBody => ({ type: "agent.joined", agentId: runAgentId(runKey), role: runKey > 0 ? "chat" : "child", source: runKey > 0 ? "chat" : "child" });
+const joinOf = (runKey: number, agentRef: string | null | undefined): ProtocolBody =>
+  ({ type: "agent.joined", agentId: runAgentId(runKey), role: runKey > 0 ? "chat" : "child", source: runKey > 0 ? "chat" : "child", ...(agentRef === undefined ? {} : { agentRef }) });
 
 /** The last assistant words an `appended` delta carries (a message's content is text for a plain reply). */
 function lastAssistantText(appended: readonly unknown[]): string | undefined {
@@ -68,13 +70,13 @@ function lastAssistantText(appended: readonly unknown[]): string | undefined {
   return undefined;
 }
 
-/** Pure: what one relay message means, given the run's track (`undefined` for a run not seen yet) and the agents a richer source reports. */
-export function mapRunHostMessage(message: RunHostMessage, previous: RunTrack | undefined, claimed: ReadonlySet<string>): RunHostMapping {
+/** Pure: what one relay message means, given the run's track (`undefined` for a run not seen yet), the agents a richer source reports and whom the run works as. */
+export function mapRunHostMessage(message: RunHostMessage, previous: RunTrack | undefined, claimed: ReadonlySet<string>, agentRef?: string | null): RunHostMapping {
   switch (message.type) {
     case "run.sync": {
       const key = message.chatId;
       const agentId = runAgentId(key);
-      const bodies: ProtocolBody[] = previous ? [] : [joinOf(key)];
+      const bodies: ProtocolBody[] = previous ? [] : [joinOf(key, agentRef)];
       const { running, pendingConfirm } = message.snapshot;
       let phase = previous?.phase ?? "thinking";
       if (running && !previous?.running) {
@@ -103,7 +105,7 @@ export function mapRunHostMessage(message: RunHostMessage, previous: RunTrack | 
       const agentId = runAgentId(key);
       // A local ACP agent's own updates report its tools (with line ranges): its relay echo adds nothing.
       if (claimed.has(agentId)) return { bodies: [], track: previous };
-      const bodies: ProtocolBody[] = previous ? [] : [joinOf(key)];
+      const bodies: ProtocolBody[] = previous ? [] : [joinOf(key, agentRef)];
       // A tool frame for a run not seen (mounted mid-run, or the chat's next run after a settle) is that run's first activity.
       if (!previous) bodies.push({ type: "agent.status", agentId, state: "executing", newRun: true });
       else if (previous.phase !== "executing") bodies.push({ type: "agent.status", agentId, state: "executing" });
@@ -134,7 +136,7 @@ export function mapChildList(children: readonly ChildView[], known: ReadonlySet<
 }
 
 /** The run source's map, holding each run's track and each chat's known children. A message that names no run says nothing. */
-function runMap(hub: AgentWorldHub): (message: RunHostMessage) => ProtocolBody[] {
+function runMap(hub: AgentWorldHub, agentRefOf: BrainRunHost["agentRefOf"]): (message: RunHostMessage) => ProtocolBody[] {
   const tracks = new Map<number, RunTrack>();
   const children = new Map<number, Set<string>>();
   return (message) => {
@@ -145,7 +147,8 @@ function runMap(hub: AgentWorldHub): (message: RunHostMessage) => ProtocolBody[]
       return bodies;
     }
     if (!("chatId" in message) || typeof message.chatId !== "number") return [];
-    const result = mapRunHostMessage(message, tracks.get(message.chatId), hub.claims);
+    const track = tracks.get(message.chatId);
+    const result = mapRunHostMessage(message, track, hub.claims, track || !agentRefOf ? undefined : agentRefOf(message.chatId) ?? null);
     if (result.track) tracks.set(message.chatId, result.track);
     else tracks.delete(message.chatId);
     if (result.ended) hub.claims.delete(result.ended);
@@ -372,10 +375,10 @@ export interface InstalledAgentWorld {
 }
 
 /** Build the host's one hub and feed it from every source. */
-export function installAgentWorld(log: (line: string) => void = hostLog): InstalledAgentWorld {
+export function installAgentWorld(log: (line: string) => void = hostLog, agentRefOf?: BrainRunHost["agentRefOf"]): InstalledAgentWorld {
   const hub = createAgentWorldHub({ log });
   const acpTracks = new Map<number, AcpTrack>();
-  const run = wire(hub, log, { label: "run message", map: runMap(hub) });
+  const run = wire(hub, log, { label: "run message", map: runMap(hub, agentRefOf) });
   const acp = wire(hub, log, { label: "ACP update", map: acpMap(hub, acpTracks) });
   const approvals = wire(hub, log, { label: "approval prompt", map: mapToolCallPrompt, subscribe: observeToolCallPrompts });
   const workforce = wire(hub, log, { label: "workforce report", map: mapWorkforceReport });

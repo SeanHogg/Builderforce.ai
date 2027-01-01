@@ -44,6 +44,8 @@ export interface BfAttention {
   counts: { running: number; awaiting: number };
   /** AI Manager cadence (present on every response). */
   manager?: BfAttentionManager;
+  /** Differs once a meeting of the workspace went live or stopped being live (absent from an older gateway). */
+  meetings?: string;
 }
 
 const EMPTY_ATTENTION: BfAttention = { tasks: {}, chats: {}, counts: { running: 0, awaiting: 0 }, manager: { lastRunAt: null, recentlyActive: false } };

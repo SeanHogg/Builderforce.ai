@@ -61,6 +61,7 @@ import { startRunRepo } from "../run/runSetup";
 import { createRunSteer } from "../run/runSteer";
 import { createTurnQueue } from "../run/runTurnQueue";
 import { anchoredAsk, askedText } from "../run/runAsked";
+import { runAgentRef } from "./runAgentRef";
 import { createRunNotes } from "./runNotes";
 import { hostWorkflow } from "../run/hostWorkflow";
 import { KERNEL_EXECUTOR } from "../run/runExecutor";
@@ -84,6 +85,8 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
   /** The spec each run key was last started with — what a child derives from and what an
    *  idle owner is woken with. */
   const specs = new Map<number, RunSpec>();
+  /** Keys another engine runs now: the spec kept for one is an earlier Brain run's. */
+  const engines = new Set<number>();
   /** Every live sub-agent, by the chat it lives in. */
   const registry = createChildRuns();
   const approvals = createChildApprovalRelay({
@@ -317,8 +320,10 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     broadcast,
     relayEngineRun(chatId) {
       watches.watch(chatId);
-      return { broadcast, release: () => watches.release(chatId) };
+      engines.add(chatId);
+      return { broadcast, release: () => { engines.delete(chatId); watches.release(chatId); } };
     },
+    agentRefOf: (runKey) => (engines.has(runKey) ? undefined : runAgentRef(specs.get(runKey))),
     // A sub-agent's Stop is its own run's Stop, marked as on purpose so it reports
     // "stopped" rather than "failed".
     stop: (runKey) => {

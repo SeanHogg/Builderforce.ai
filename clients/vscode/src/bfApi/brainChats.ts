@@ -37,27 +37,29 @@ interface BfAgentPoolEntry {
 /**
  * The tenant's agent pool (workforce owned/purchased + registered agents), so a
  * chat's participant refs can be shown as names/initials. Stable tenant data —
- * the caller should fetch once and cache. Degrades to [] when signed out.
+ * the caller should fetch once and cache. No agents when signed out.
+ *
+ * It is merged from three lists. Never rejects: `agents` is what could be read, and
+ * `failures` says why the rest could not, which the caller has to report.
  */
-export async function listAgentPool(secrets: vscode.SecretStorage): Promise<BfAgentPoolEntry[]> {
-  try {
-    const [mine, purchased, registered] = await Promise.all([
-      authed<Array<{ id: string | number; name: string }>>(secrets, '/api/workforce/agents/mine').catch(() => undefined),
-      authed<Array<{ id: string | number; name: string }>>(secrets, '/api/workforce/agents/purchased').catch(() => undefined),
-      // PRD 39 §3 push 1: `/api/agent-registrations` returns `{agents}` with
-      // `status`/`framework` (not the legacy bare array with `isActive`).
-      authed<{ agents: Array<{ id: string | number; name: string; status?: string }> }>(secrets, '/api/agent-registrations')
-        // Signed out, `authed` answers undefined — no registrations, like the two reads above.
-        .then((r) => r?.agents)
-        .catch(() => undefined),
-    ]);
-    const byRef = new Map<string, string>();
-    for (const a of [...(mine ?? []), ...(purchased ?? [])]) byRef.set(String(a.id), a.name);
-    for (const a of registered ?? []) if (a.status !== 'inactive') byRef.set(String(a.id), a.name);
-    return [...byRef.entries()].map(([ref, name]) => ({ ref, name }));
-  } catch {
-    return [];
-  }
+export async function listAgentPool(secrets: vscode.SecretStorage): Promise<{ agents: BfAgentPoolEntry[]; failures: unknown[] }> {
+  const failures: unknown[] = [];
+  // Signed out, `authed` answers undefined: nothing to read, which is not a failure.
+  const read = <T>(path: string): Promise<T | undefined> => authed<T>(secrets, path).catch((error: unknown) => {
+    failures.push(error);
+    return undefined;
+  });
+  const [mine, purchased, registered] = await Promise.all([
+    read<Array<{ id: string | number; name: string }>>('/api/workforce/agents/mine'),
+    read<Array<{ id: string | number; name: string }>>('/api/workforce/agents/purchased'),
+    // PRD 39 §3 push 1: `/api/agent-registrations` returns `{agents}` with
+    // `status`/`framework` (not the legacy bare array with `isActive`).
+    read<{ agents: Array<{ id: string | number; name: string; status?: string }> }>('/api/agent-registrations'),
+  ]);
+  const byRef = new Map<string, string>();
+  for (const a of [...(mine ?? []), ...(purchased ?? [])]) byRef.set(String(a.id), a.name);
+  for (const a of registered?.agents ?? []) if (a.status !== 'inactive') byRef.set(String(a.id), a.name);
+  return { agents: [...byRef.entries()].map(([ref, name]) => ({ ref, name })), failures };
 }
 
 /**

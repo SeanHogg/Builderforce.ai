@@ -74,6 +74,6 @@ export function WorldRoomTab({ world, labels, agents, places }: {
   const { readModel } = world.room;
   const ports = useMemo<RoomDesignerPorts>(() => ({ ...VSCODE_ROOM_PORTS, bindings, ...(readModel ? { readModel } : {}) }), [bindings, readModel]);
   const surroundings = useMemo<RoomSurroundings>(() => ({ places, privateIds: new Set(places.filter((place) => place.private).map(({ id }) => id)) }), [places]);
-  return <RoomDesignerRail design={world.design} change={world.change} applyPreset={world.applyPreset} title="HQ"
+  return <RoomDesignerRail design={world.design} unavailable={world.unavailable} change={world.change} applyPreset={world.applyPreset} title="HQ"
     previous={world.previous} selection={world.selection} surroundings={surroundings} palette={palette} labels={labels} ports={ports} />;
 }

@@ -28,8 +28,10 @@ import { useWorldRoom, WORLD_ROOM_WRITE_MS } from './useWorldRoom';
 import { VSCODE_ROOM_PORTS, WorldRoomTab } from './WorldRoomTab';
 
 const kitchen = roomLayoutDesign('kitchen');
-const writes = () => host.posts.filter((p) => p.type === 'agentWorld.room.write');
+const writes = () => host.requests.filter((p) => p.type === 'agentWorld.room.write');
 const pieceName = (kind: string) => kind;
+/** Every answer that follows from the last one has arrived, on any clock. */
+const settled = async () => { for (let turn = 0; turn < 20; turn++) await Promise.resolve(); };
 
 beforeEach(() => {
   host.posts = [];
@@ -69,17 +71,63 @@ describe('useWorldRoom', () => {
     answerRead({ design: kitchen });
   });
 
-  it('regression: an edit made while the stored room was still being read is kept, and written, not overwritten by the late read', async () => {
+  it('regression: an edit made while the stored room was still being read is dropped, never written over it', async () => {
     let answerRead: (value: unknown) => void = () => {};
     host.answer = () => new Promise((resolve) => { answerRead = resolve; });
     const { result } = renderHook(() => useWorldRoom(pieceName));
-    act(() => { result.current.change(roomLayoutDesign('boardroom')); });
+    expect(result.current.room.onChange).toBeUndefined();
+    act(() => { result.current.previous.keep(result.current.design); result.current.change(roomLayoutDesign('boardroom')); });
     vi.useFakeTimers();
-    await act(async () => { answerRead({ design: kitchen }); });
-    expect(result.current.design.layout).toBe('boardroom');
+    await act(async () => { answerRead({ design: kitchen }); await settled(); });
+    expect(result.current.design.layout).toBe('kitchen');
+    expect(result.current.room.onChange).toBeTypeOf('function');
+    act(() => { vi.advanceTimersByTime(WORLD_ROOM_WRITE_MS); });
+    expect(writes()).toHaveLength(0);
+  });
+
+  it('regression: a stored room that could not be read leaves nothing to change, so nothing is written over it', async () => {
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      host.answer = () => Promise.reject(new Error('hq.room.v3.json is not a room design.'));
+      const { result, unmount } = renderHook(() => useWorldRoom(pieceName));
+      await act(settled);
+      expect(result.current.unavailable).toEqual({ message: 'hq.room.v3.json is not a room design.' });
+      expect(result.current.room.onChange).toBeUndefined();
+      act(() => { result.current.change(roomLayoutDesign('boardroom')); result.current.applyPreset('openPlan'); });
+      unmount();
+      expect(writes()).toHaveLength(0);
+    } finally { warned.mockRestore(); }
+  });
+
+  it('regression: when the host kept a room from somewhere else, that one is read and shown, and the edits of the old one end there', async () => {
+    const { result } = renderHook(() => useWorldRoom(pieceName));
+    await act(async () => {});
+    vi.useFakeTimers();
+    let answerWrite: (value: unknown) => void = () => {};
+    host.answer = (type) => (type === 'agentWorld.room.write' ? new Promise((resolve) => { answerWrite = resolve; }) : { design: roomLayoutDesign('openPlan') });
+    act(() => { result.current.change(roomLayoutDesign('boardroom')); });
+    act(() => { vi.advanceTimersByTime(WORLD_ROOM_WRITE_MS); });
+    // A further edit is waiting when the answer comes.
+    act(() => { result.current.applyPreset('standup'); });
+    await act(async () => { answerWrite({ reload: true }); await settled(); });
+    expect(result.current.design.layout).toBe('openPlan');
+    expect(result.current.unavailable).toBeNull();
     act(() => { vi.advanceTimersByTime(WORLD_ROOM_WRITE_MS); });
     expect(writes()).toHaveLength(1);
-    expect((writes()[0]!.payload!.design as { layout: string }).layout).toBe('boardroom');
+    act(() => { result.current.applyPreset('kitchen'); });
+    act(() => { vi.advanceTimersByTime(WORLD_ROOM_WRITE_MS); });
+    expect(writes()).toHaveLength(2);
+  });
+
+  it('a save that failed for another reason keeps the edit on screen, for the next save to carry', async () => {
+    host.answer = (type) => (type === 'agentWorld.room.write' ? { reload: false } : { design: kitchen });
+    const { result } = renderHook(() => useWorldRoom(pieceName));
+    await act(async () => {});
+    vi.useFakeTimers();
+    act(() => { result.current.applyPreset('openPlan'); });
+    await act(async () => { vi.advanceTimersByTime(WORLD_ROOM_WRITE_MS); await settled(); });
+    expect(result.current.design.layout).toBe('openPlan');
+    expect(host.requests.filter(({ type }) => type === 'agentWorld.room.read')).toHaveLength(1);
   });
 
   it('flushes a pending edit when the World closes', async () => {
@@ -154,6 +202,20 @@ describe('WorldRoomTab', () => {
       await vi.waitFor(() => expect(host.posts).toEqual([{ type: 'agentWorld.room.export', payload: { fileName: 'office.glb' } }]));
       expect(logged).toHaveBeenCalled();
     } finally { read.mockRestore(); logged.mockRestore(); }
+  });
+
+  it('regression: while the stored room is read, and when it cannot be, the tab says so and offers nothing to change', async () => {
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      let fail: (error: Error) => void = () => {};
+      host.answer = () => new Promise((_resolve, reject) => { fail = reject; });
+      render(<Tab />);
+      const said = () => screen.getByTestId('room-designer-unavailable').textContent;
+      expect(said()).toBe(ROOM_DESIGNER_LABELS_EN.importReading);
+      await act(async () => { fail(new Error('hq.room.json is too big to be a room design.')); await settled(); });
+      expect(said()).toBe('hq.room.json is too big to be a room design.');
+      expect(document.querySelectorAll('button, input, select')).toHaveLength(0);
+    } finally { warned.mockRestore(); }
   });
 
   it('renders the shared Room designer', async () => {

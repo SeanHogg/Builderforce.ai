@@ -46,6 +46,7 @@ export function worldRoomLabels(): Record<string, string> {
     imagePlaceholder: t("https://… an image to show on it"),
     uploadImage: t("Upload a picture"),
     clearImage: t("Remove picture"),
+    imageRefused: t("This address cannot be used. Enter one that starts with https://."),
     remove: t("Remove piece"),
     room: t("Walls and floor"),
     floorWidth: t("Floor width (m)"),

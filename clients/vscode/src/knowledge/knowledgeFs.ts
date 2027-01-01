@@ -13,6 +13,7 @@
 import { appendFile, mkdir, readFile, readdir, rename, rm, stat as nodeStat } from "node:fs/promises";
 import * as vscode from "vscode";
 import { createExclusiveFile } from "@builderforce/agent-tools/node-index-layout";
+import { replaceFile } from "../shared/replaceFile";
 import type { KnowledgeFs } from "./vscodeDirectorySource";
 import { isAliasConfigFile, noteAliasConfigChanged } from "./aliasConfigEvents";
 import type { KnowledgeFiles } from "./knowledgeStores";
@@ -154,7 +155,7 @@ export function workspaceKnowledgeFiles(folderPath: string): KnowledgeFiles {
   };
 }
 
-/** A root's `.builderforce/ignore` through the workspace fs; a write goes to a temp file first and replaces the ignore file by rename (atomic). */
+/** A root's `.builderforce/ignore`, read through the workspace fs and written by `replaceFile` (never truncated in place). */
 export function rootIgnoreFile(rootPath: string): IgnoreFilePort {
   const dir = vscode.Uri.joinPath(uriOf(rootPath), ".builderforce");
   const target = vscode.Uri.joinPath(dir, "ignore");
@@ -168,11 +169,7 @@ export function rootIgnoreFile(rootPath: string): IgnoreFilePort {
       }
     },
     async write(text) {
-      await fs.createDirectory(dir);
-      // A name of its own per write: two writes (two windows) never share a temp file.
-      const temp = vscode.Uri.joinPath(dir, `ignore.${process.pid}.${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}.tmp`);
-      await fs.writeFile(temp, new TextEncoder().encode(text));
-      await fs.rename(temp, target, { overwrite: true });
+      await replaceFile(dir, "ignore", text);
     },
   };
 }

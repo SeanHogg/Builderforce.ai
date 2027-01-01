@@ -29,7 +29,8 @@ export interface LauncherBadge extends vscode.Disposable {
 
 /**
  * Keeps the icon's count current with the World closed. It has no timer of its own: the lists say they changed when the
- * attention poller sees a change, the project switches, or the person signs in or out, and then both are counted again.
+ * attention poller sees a change (a meeting going live is one), the project switches, or the person signs in or out, and then
+ * both are counted again.
  */
 export function createLauncherBadge(src: BadgeSources, setBadge: (badge: vscode.ViewBadge | undefined) => void): LauncherBadge {
   const repaint = (): void => setBadge(badgeOf(src));

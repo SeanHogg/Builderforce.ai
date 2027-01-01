@@ -406,7 +406,7 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
   activeRunHost = runHost;
   context.subscriptions.push({ dispose: () => runHost.dispose() });
   // The Agent World's one hub: fed by the run host's relay, the local ACP agents and the approval modal; the visualization panel replays and streams it.
-  const agentWorld = installAgentWorld();
+  const agentWorld = installAgentWorld(undefined, runHost.agentRefOf);
   context.subscriptions.push({ dispose: runHost.attach(agentWorld.runSink) }, { dispose: () => agentWorld.dispose() });
   VisualizationPanel.useAgentWorld(agentWorld.hub);
   // An outside agent's own reports: the workspace MCP `world_report` tool and the Claude Code hook's inbox.
@@ -549,7 +549,12 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
   meetings = new MeetingsTreeProvider(context.secrets);
   context.subscriptions.push(
     vscode.commands.registerCommand("builderforce.joinMeetingBrowser", (item: MeetingItem) => joinMeetingInBrowser(item)),
-    vscode.commands.registerCommand("builderforce.joinMeetingNative", (item: MeetingItem) => joinMeetingNative(context, item)),
+    vscode.commands.registerCommand("builderforce.joinMeetingNative", async (item: MeetingItem) => {
+      await joinMeetingNative(context, item);
+      // The first to join makes it live.
+      meetings?.refresh();
+    }),
+    attention.onMeetingsChange(() => meetings?.refresh()),
     vscode.commands.registerCommand("builderforce.scheduleMeeting", () => openMeetingsWeb()),
   );
 

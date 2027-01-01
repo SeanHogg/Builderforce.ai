@@ -84,8 +84,9 @@ export async function writeFrameFile(path: string, frames: AsyncIterable<Uint8Ar
  * plain whole-file write; lock files and exclusive creates have their own semantics.
  * `temporaryBase` names the file the temp is a sibling of (default `target`): a caller whose
  * target is not matched by orphan cleanup passes the journal path so a crashed temp is swept.
+ * `beforeReplace` runs when the new text is on disk, right before the rename: rejecting leaves the target as it is.
  */
-export async function writeFileAtomically(target: string, text: string, temporaryBase: string = target): Promise<void> {
+export async function writeFileAtomically(target: string, text: string, temporaryBase: string = target, beforeReplace?: () => Promise<void>): Promise<void> {
   const temporary = temporaryPathFor(temporaryBase);
   try {
     const handle = await fs.open(temporary, "wx");
@@ -95,6 +96,7 @@ export async function writeFileAtomically(target: string, text: string, temporar
     } finally {
       await handle.close();
     }
+    await beforeReplace?.();
     await renameDurably(temporary, target);
   } catch (error) {
     await fs.rm(temporary, { force: true }).catch(() => undefined);
