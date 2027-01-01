@@ -277,7 +277,7 @@ export const CREATION_TEMPLATES: readonly CreationTemplate[] = [
           assessmentMode: 'closed',
           latePolicy: '5% per day, zero after 5 days',
           brief: 'Critique one paper from the reading list: state its claim, assess whether the evidence supports it, and identify the strongest objection.',
-          deliverables: [{ title: 'Critique', detail: '1,500 words, PDF' }, { title: 'Reference list', detail: 'APA, on the board' }],
+          deliverables: [{ title: 'Critique', detail: '1,500 words, PDF' }, { title: 'Reference list', detail: 'APA, in the session' }],
         },
       },
       {
