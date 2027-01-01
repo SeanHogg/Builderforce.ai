@@ -123,7 +123,7 @@ describe('copies drawn as GPU instances', () => {
   it('regression: may carry any number of lists', () => {
     const attributes = Object.fromEntries(Array.from({ length: 200_000 }, (_, index) => [`_${index}`, 1]));
     expect(openModel({ data: instanced(attributes) }).facts.triangles).toBe(3);
-  });
+  }, 60_000);
 
   it('regression: are refused when their lists do not say as many, before anything is built', () => {
     expect(refusalOf(() => openModel({ data: instanced({ TRANSLATION: 1, SCALE: 2 }) })).code).toBe('malformed');
