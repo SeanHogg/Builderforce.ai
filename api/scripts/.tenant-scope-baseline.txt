@@ -1,8 +1,9 @@
-# Unscoped Drizzle statements against tenant-owned tables, as path:count.
-# Counts may only go DOWN — see scripts/check-tenant-scope.mjs.
-# Regenerate with: node scripts/check-tenant-scope.mjs --update
+# Scope tenant queries or document a specific exemption.
+# Regenerate: node scripts/check-tenant-scope.mjs --update
+# A VERDICT DOES NOT BELONG HERE — this file is rewritten wholesale, so a '#' comment
+# explaining an accepted entry does not survive. Argue it in
+# scripts/adjudications/tenant-scope.mjs instead, where it is data and is counted separately.
 application/backend/index.ts:2
-application/ceremony/ceremonyMeeting.ts:3
 application/ceremony/ceremonyNotifier.ts:2
 application/ceremony/dispatchCeremonyCompletion.ts:1
 application/ceremony/runDueCeremonies.ts:1
@@ -16,8 +17,8 @@ application/insights/devexInsights.ts:2
 application/kanban/attributeRunToManifest.ts:3
 application/kanban/ticketParticipants.ts:2
 application/kernel/ObjectRegistry.ts:1
-application/manager/coordinateTicket.ts:3
 application/manager/ManagerService.ts:3
+application/manager/coordinateTicket.ts:3
 application/manager/runManagerSweep.ts:2
 application/manager/stallWatch.ts:1
 application/manager/triageStage.ts:1
