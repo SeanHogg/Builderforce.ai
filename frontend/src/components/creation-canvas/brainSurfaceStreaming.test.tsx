@@ -25,12 +25,10 @@ vi.mock('@seanhogg/builderforce-brain-embedded', async (importOriginal) => {
   };
 });
 
-vi.mock('@xyflow/react', async () => ({ Handle: () => null, useNodeId: () => 'node', NodeResizer: () => null, Position: { Left: 'left', Right: 'right' } }));
-
 const dockProps = {
-  mode: 'docked' as const, side: 'right' as const, size: 'slim' as const, width: 330,
+  side: 'right' as const, size: 'slim' as const, width: 330,
   showExecutionSteps: false,
-  onModeChange: vi.fn(), onSideChange: vi.fn(), onSizeChange: vi.fn(), onWidthChange: vi.fn(),
+  onSideChange: vi.fn(), onSizeChange: vi.fn(), onWidthChange: vi.fn(),
   onShowExecutionStepsChange: vi.fn(), onClose: vi.fn(),
   messages: [], node: null, nodes: [], edges: [], trace: [],
 };

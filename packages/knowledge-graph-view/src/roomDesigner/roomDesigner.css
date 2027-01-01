@@ -21,9 +21,10 @@
 }
 .aw-rd-tile:hover, .aw-rd-tile:focus-visible { border-color: var(--bf-accent); outline: none; }
 .aw-rd-tile[aria-pressed='true'] { border-color: var(--bf-accent); box-shadow: inset 0 0 0 1px var(--bf-accent); }
+.aw-rd-tile:disabled { opacity: 0.5; cursor: default; }
 
 .aw-rd-field { display: grid; grid-template-columns: minmax(72px, auto) 1fr; align-items: center; gap: 8px; font-size: 12px; color: var(--bf-text-muted); }
-.aw-rd-field input[type='number'], .aw-rd-field input[type='url'], .aw-rd-field input[type='range'] {
+.aw-rd-field input[type='number'], .aw-rd-field input[type='url'], .aw-rd-field select, input.aw-rd-name {
   min-width: 0; width: 100%; min-height: 30px; padding: 3px 6px; border: 1px solid var(--bf-border); border-radius: 6px;
   background: var(--bf-surface-2); color: var(--bf-text); font: inherit; font-size: 12px;
 }
@@ -34,6 +35,47 @@
 .aw-rd-roomname strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .aw-rd-roomname small { font-size: 11px; color: var(--bf-text-muted); }
 
+.aw-rd-field select option, .aw-rd-field select optgroup { background: var(--bf-surface); color: var(--bf-text); }
+.aw-rd-field :is(input, select):focus-visible, .aw-rd-name:focus-visible { outline: 2px solid var(--bf-accent); outline-offset: 1px; }
+.aw-rd-field :is(input, select):disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* A level or a layer: its name and icons in one line, its own field and its folded removal under it. */
+.aw-rd-entries { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.aw-rd-entry { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--bf-border); border-radius: 8px; background: var(--bf-surface-2); }
+.aw-rd-entry .aw-rd-row { flex-wrap: nowrap; }
+.aw-rd-name { flex: 1 1 auto; min-width: 0; font-size: 12px; color: var(--bf-text); }
+.aw-rd-icons { flex: 0 0 auto; }
+.aw-rd-danger > summary { padding: 6px 0; font-size: 12px; color: var(--bf-text-muted); cursor: pointer; }
+.aw-rd-danger > .aw-rd-row, .aw-rd-entry .aw-rd-danger > .aw-rd-row { flex-wrap: wrap; }
+.aw-rd-warn { margin: 0; padding: 8px; border: 1px solid var(--bf-border); border-radius: 6px; background: var(--bf-surface-2); font-size: 12px; line-height: 1.45; color: var(--bf-text); }
+.aw-rd-notice { border-inline-start: 3px solid var(--bf-accent); font-size: 12px; }
+.aw-rd-notice p { margin: 0; }
+.aw-rd-notice .ds-btn { justify-self: start; }
+
+/* Import and export: a page in the panel's place. */
+.aw-rd-pagehead { position: sticky; inset-block-start: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-block-end: 1px solid var(--bf-border); background: var(--bf-surface); }
+.aw-rd-pagehead h3 { margin: 0; font-size: 14px; }
+.aw-rd-drop {
+  min-height: 88px; padding: 12px; border: 1px dashed var(--bf-border); border-radius: 8px; background: var(--bf-surface-2);
+  color: var(--bf-text); font: inherit; font-size: 13px; cursor: pointer;
+}
+.aw-rd-drop:is(:hover, :focus-visible, [data-over]) { border-color: var(--bf-accent); outline: none; }
+.aw-rd-preview { height: 200px; overflow: hidden; border: 1px solid var(--bf-border); border-radius: 8px; background: var(--bf-surface-2); }
+.aw-rd-facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 12px; }
+.aw-rd-facts dt { color: var(--bf-text-muted); }
+.aw-rd-facts dd { margin: 0; }
+.aw-rd-list { display: grid; gap: 4px; margin: 0; padding-inline-start: 18px; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.aw-rd-choices { display: grid; gap: 4px; margin: 0; padding: 0; border: 0; font-size: 13px; }
+.aw-rd-choices legend { padding: 0 0 4px; font-size: 12px; color: var(--bf-text-muted); }
+.aw-rd-choices label { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
+
 @media (max-width: 420px) {
   .aw-rd-field { grid-template-columns: 1fr; gap: 4px; }
+}
+/* A finger needs 44px, on a phone and on a touch laptop alike. */
+@media (max-width: 760px), (pointer: coarse) {
+  .aw-rd .ds-btn, .aw-rd-tile, .aw-rd-choices label, .aw-rd-danger > summary, .aw-rd-field select,
+  .aw-rd-field input[type='number'], .aw-rd-field input[type='url'], input.aw-rd-name { min-height: 44px; }
+  .aw-rd .aw-rd-icons .bf-iconbar__item { min-width: 44px; min-height: 44px; }
+  .aw-rd-field input[type='color'] { width: 44px; height: 44px; }
 }

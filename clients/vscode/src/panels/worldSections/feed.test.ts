@@ -9,7 +9,7 @@ vi.mock("vscode", () => ({
 vi.mock("../../diagnostics/errorReporter", () => ({ reportExtensionError: vi.fn(async () => undefined) }));
 
 import { reportExtensionError } from "../../diagnostics/errorReporter";
-import { SECTIONS_REPAINT_MS, SECTION_PAGE, WorldSectionsFeed, type SectionGroup } from "./feed";
+import { SECTIONS_GRACE_MS, SECTIONS_REPAINT_MS, SECTION_PAGE, WorldSectionsFeed, type SectionGroup } from "./feed";
 import type { WorldSectionsFrame } from "./protocol";
 
 interface Node { id: string; label: string; contextValue?: string; command?: { command: string; arguments?: unknown[] }; children?: Node[] }
@@ -124,6 +124,38 @@ describe("the World's list sections", () => {
     expect(rows.at(-1)).toMatchObject({ label: "Show 5 more", opens: true });
     await world.act("chats", rows.at(-1)!.id, "open");
     expect(world.frames.at(-1)!.sections[0]!.rows).toHaveLength(SECTION_PAGE + 5);
+  });
+
+  it("regression: a slow list does not hold back the others, and keeps its rows while it is read again", async () => {
+    let answer: (rows: Node[]) => void = () => undefined;
+    const slow = treeOf(() => new Promise<Node[]>((resolve) => { answer = resolve; }));
+    const quick = treeOf(() => [session]);
+    const world = setup([{ id: "chats", sections: [
+      { id: "slow", label: "Tasks", provider: slow.provider },
+      { id: "quick", label: "Sessions", provider: quick.provider },
+    ] }]);
+    await world.watch("chats");
+    expect(world.frames).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(SECTIONS_GRACE_MS);
+    expect(world.frames).toHaveLength(1);
+    expect(world.frames[0]!.sections).toMatchObject([{ label: "Tasks", rows: [], loading: true }, { label: "Sessions", rows: [{ label: "Fix login" }] }]);
+
+    const task: Node = { id: "t1", label: "Ship it", command: { command: "openTask", arguments: [7] } };
+    answer([task]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(world.frames).toHaveLength(2);
+    expect(world.frames[1]!.sections[0]).toMatchObject({ rows: [{ label: "Ship it" }] });
+    expect(world.frames[1]!.sections[0]!.loading).toBeUndefined();
+
+    // Read again: the rows on screen stay, and still open, until the new ones are in.
+    slow.change();
+    await vi.advanceTimersByTimeAsync(SECTIONS_REPAINT_MS + SECTIONS_GRACE_MS);
+    expect(world.frames.at(-1)!.sections[0]).toMatchObject({ rows: [{ label: "Ship it" }] });
+    await world.act("chats", "chats/slow/t1", "open");
+    expect(executeCommand).toHaveBeenLastCalledWith("openTask", 7);
+    answer([]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(world.frames.at(-1)!.sections[0]!.rows).toEqual([]);
   });
 
   it("says why a list could not be read, reports it, and still draws the others", async () => {

@@ -16,6 +16,7 @@ import {
   type CampaignChannel,
   type CampaignTransport,
 } from '../campaignTransports';
+import { isInt4 } from '../../../domain/runDelta/runDeltaShape';
 import { editableStatuses } from '../../shared/campaignLifecycle';
 import { getMarketingTemplate } from '../templateLibrary';
 import { SMS_BODY_MAX_CHARS } from './render';
@@ -91,14 +92,17 @@ export async function listCampaigns(db: Db, tenantId: number): Promise<CampaignV
 }
 
 /**
- * How long one campaign may be served without asking the database. A person's own edit and send drop the entry at once
- * ({@link forgetCampaign}). A recipient's open or click does not: each one would be a cache write, so those two counters may
- * be this far behind.
+ * How long one campaign may be served without asking the database. An edit, a start, each settled batch and a failed
+ * campaign drop the entry ({@link forgetCampaign}). What one recipient does on their own does not, since each would be a
+ * cache write: `opened`, `clicked`, and the `sent`/`failed` correction of a text the carrier later reports undelivered may be
+ * this far behind. So may any field in another isolate that still holds its own in-memory copy.
  */
 const CAMPAIGN_TTL_SECONDS = 60;
 
 /** One campaign of this workspace, or null when the workspace has none with that id. An absent campaign is never remembered. */
 export async function getCampaign(env: CacheEnv, db: Db, tenantId: number, campaignId: number): Promise<CampaignView | null> {
+  // An id the column cannot hold names no campaign; the database would refuse the bind.
+  if (!isInt4(campaignId)) return null;
   return getOrSetCachedWhen(env, campaignCacheKey(tenantId, campaignId), async () => {
     const [row] = await db
       .select(CAMPAIGN_COLUMNS)
@@ -109,7 +113,7 @@ export async function getCampaign(env: CacheEnv, db: Db, tenantId: number, campa
   }, (campaign) => campaign !== null, { kvTtlSeconds: CAMPAIGN_TTL_SECONDS, l1TtlMs: CAMPAIGN_TTL_SECONDS * 1_000 });
 }
 
-/** Called after a write a person made, so their next read shows it. */
+/** Called once after each write of a campaign's content, status or send progress, so the next read shows it. Never per recipient. */
 export const forgetCampaign = (env: CacheEnv, tenantId: number, campaignId: number): Promise<void> =>
   invalidateCached(env, campaignCacheKey(tenantId, campaignId));
 
@@ -194,6 +198,7 @@ export async function updateCampaign(
     fromNumber?: string | null; scheduledAt?: Date | null;
   },
 ): Promise<CampaignResult> {
+  if (!isInt4(campaignId)) return { ok: false, status: 404, error: 'Campaign not found.' };
   // Any edit may be the fix for whatever made the scheduled start refuse, so the campaign
   // rejoins the never-refused end of the sweep's order (see `startDueCampaigns`).
   const set: Record<string, unknown> = { updatedAt: sql`NOW()`, scheduleRefusedAt: null };

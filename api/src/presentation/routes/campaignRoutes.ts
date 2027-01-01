@@ -530,7 +530,6 @@ export function createGrowthRoutes(db: Db): Hono<HonoEnv> {
       await signalPendingWork(c.env as Env);
       batch = { sent: 0, failed: 0, remaining: started.queued, status: started.campaign.status };
     }
-    await forgetCampaign(c.env as Env, tenantId, campaignId);
     return c.json({ campaign: started.campaign, queued: started.queued, suppressed: started.suppressed, batch });
   });
 

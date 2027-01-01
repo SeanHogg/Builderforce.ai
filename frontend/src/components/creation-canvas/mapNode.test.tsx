@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { ReactFlowProvider } from '@xyflow/react';
 import type { CreationNodeData } from './types';
 
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')).realCatalogIntlMock(
@@ -20,26 +19,7 @@ const POINTS = [
 
 function renderMap(data: Partial<CreationNodeData> = {}) {
   const nodeData = { kind: 'map', title: 'Michigan school districts', ...data } as CreationNodeData;
-  return render(
-    <ReactFlowProvider>
-      <CreationNode
-        id="map-1"
-        type="creation"
-        data={nodeData}
-        selected={false}
-        dragging={false}
-        zIndex={1}
-        isConnectable={false}
-        positionAbsoluteX={0}
-        positionAbsoluteY={0}
-        // React Flow's NodeProps requires the full interaction triple; the empty
-        // spread below cannot supply them, so they are passed explicitly.
-        draggable={false}
-        selectable={false}
-        deletable={false}
-      />
-    </ReactFlowProvider>,
-  );
+  return render(<CreationNode id="map-1" data={nodeData} selected={false} />);
 }
 
 describe('Map object', () => {

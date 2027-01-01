@@ -32,6 +32,15 @@ describe('PopMenu', () => {
         expect(details.open).toBe(true);
     });
 
+    it('regression: Esc inside the menu closes it and gives the keyboard back to its button', () => {
+        render(<PopMenu label="More" summary="More" testId="menu">{() => <MenuItem testId="row" onClick={vi.fn()}>Graph</MenuItem>}</PopMenu>);
+        const details = open();
+        act(() => screen.getByTestId('row').focus());
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(details.open).toBe(false);
+        expect(document.activeElement).toBe(details.querySelector('summary'));
+    });
+
     it('picksAnItem: a menu row or anything inside it, never a keep-open row or a non-row', () => {
         document.body.innerHTML = '<div role="menuitem" id="a"><span id="b"></span></div><div role="menuitem" data-keep-open="true" id="c"></div><p id="d"></p>';
         expect(picksAnItem(document.getElementById('a'))).toBe(true);

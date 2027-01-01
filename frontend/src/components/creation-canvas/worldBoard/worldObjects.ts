@@ -1,7 +1,8 @@
 /** A board's objects and connections as the World stands them on its ground. Pure: one node in, one placement out. */
 
-import type { Edge } from '@xyflow/react';
+import type { Edge, NodeChange } from '@/domains/canvas/domain/boardGraph';
 import { GROUND_PER_PX, boardRectToGround, type AgentWorldLandmark, type GroundRect, type GroundStroke, type WorldObjectEdge, type WorldObjectPlacement } from '@builderforce/knowledge-graph-view';
+import { readConnectionStyle } from '@/lib/canvasConnectionStyle';
 import { canvasStrokes, HIGHLIGHTER_OPACITY, HIGHLIGHTER_WIDTH_FACTOR, strokeRect, type CanvasStroke } from '@/lib/canvasDrawing';
 import { objectPlaceId } from '@/lib/canvas/worldPlaceIds';
 import { isMultiOutletKind, stepOutlets } from '@/domains/workflow/domain/stepOutlets';
@@ -9,8 +10,9 @@ import { stepConfigOf, stepKindOf } from '@/domains/workflow/domain/flowStepObje
 import { canvasNodeDimensions, canvasPlacementUnlocked } from '../creationCanvasLayout';
 import type { CreationFlowNode } from '../CreationNode';
 
-/** The smallest card the board's own resizer makes, px. */
-export const LEAST_CARD = { width: 240, height: 130 } as const;
+/** The smallest card a person can make, and the smallest a drawing's marks can be made, board px. */
+const LEAST_CARD = { width: 240, height: 130 } as const;
+const LEAST_MARKS = 24;
 /** An ellipse is drawn on the ground as this many straight pieces. */
 const ELLIPSE_PIECES = 32;
 
@@ -60,18 +62,61 @@ export function stepOutletsOf(node: CreationFlowNode): { id: string; name: strin
   return stepOutlets(stepKindOf(node.data), stepConfigOf(node.data)).map(({ id, name }) => ({ id, name }));
 }
 
+interface Size { width: number; height: number }
+
+/** A frame that is put away keeps the size of its chip. */
+const sizeFixed = (node: CreationFlowNode): boolean => node.data.frameCollapsed === true;
+
+/** Whether a person may give this object another size, in the World and in the Outline. */
+export const cardResizable = (node: CreationFlowNode): boolean => canvasPlacementUnlocked(node) && !sizeFixed(node);
+
+/** The part of a drawing its marks are in: all of it but the band that names it. */
+function marksOf(node: CreationFlowNode): Size {
+  const { width, height } = canvasNodeDimensions(node);
+  const own = Number(node.data.drawingHeight);
+  return { width, height: own > 0 && own < height ? own : height };
+}
+
+/** The smallest an object can be made, board px. A drawing is only its marks, so it may be smaller than a card. */
+export function leastSizeOf(node: CreationFlowNode): Size {
+  if (node.data.kind !== 'drawing') return LEAST_CARD;
+  return { width: LEAST_MARKS, height: LEAST_MARKS + canvasNodeDimensions(node).height - marksOf(node).height };
+}
+
+/** A drawing at another size: its marks are stretched with it, from its corner, so it stays one picture. */
+function resizedDrawing(node: CreationFlowNode, size: Size): CreationFlowNode {
+  const { measured: _measured, width: _width, height: _height, ...rest } = node;
+  const marks = marksOf(node);
+  const across = size.width / marks.width;
+  const down = (size.height - (canvasNodeDimensions(node).height - marks.height)) / marks.height;
+  const strokes = canvasStrokes(node.data).map((stroke) => ({ ...stroke, points: stroke.points.map(({ x, y }) => ({ x: x * across, y: y * down })) }));
+  return {
+    ...rest,
+    style: { ...node.style, ...size },
+    data: { ...node.data, strokes, points: strokes[0]?.points ?? [], drawingWidth: size.width, drawingHeight: marks.height * down },
+  };
+}
+
+/** The change that gives an object another size (board px), never under its smallest; null for one that keeps its size. */
+export function cardResizeChange(node: CreationFlowNode, wanted: Size): NodeChange<CreationFlowNode> | null {
+  if (!cardResizable(node)) return null;
+  const least = leastSizeOf(node);
+  const dimensions = { width: Math.max(least.width, wanted.width), height: Math.max(least.height, wanted.height) };
+  if (node.data.kind === 'drawing') return { type: 'replace', id: node.id, item: resizedDrawing(node, dimensions) };
+  return { type: 'dimensions', id: node.id, dimensions, setAttributes: true, resizing: false };
+}
+
 /** Where a board object stands on the ground and how it may be changed; null for one without a position. */
 export function groundObjectOf(node: CreationFlowNode, colourOf: (colour: string) => string): GroundObject | null {
   if (!node.position) return null;
   const { kind } = node.data;
   const ink = kind === 'drawing' ? inkStrokes(node, colourOf) : [];
   const outlets = stepOutletsOf(node);
-  // A drawing keeps the size of its marks, and a frame that is put away the size of its chip.
-  const fixed = kind === 'drawing' || node.data.frameCollapsed === true;
+  const least = leastSizeOf(node);
   const object: WorldObjectPlacement = {
     ...groundRectOf(node),
     ...(!canvasPlacementUnlocked(node) && { locked: true }),
-    ...(!fixed && { resizable: { width: LEAST_CARD.width * GROUND_PER_PX, depth: LEAST_CARD.height * GROUND_PER_PX } }),
+    ...(!sizeFixed(node) && { resizable: { width: least.width * GROUND_PER_PX, depth: least.height * GROUND_PER_PX } }),
     ...(outlets && { outlets }),
     ...(ink.length > 0 && { ink }),
   };
@@ -80,10 +125,20 @@ export function groundObjectOf(node: CreationFlowNode, colourOf: (colour: string
   return ink.length > 0 ? { object, landmark: 'ink' } : { object };
 }
 
-/** The board's connections by place id. The label is the stored one, which is also what a workflow run reads. */
-export function groundEdges(edges: readonly Edge[]): WorldObjectEdge[] {
-  return edges.map((edge) => ({
-    id: edge.id, from: objectPlaceId(edge.source), to: objectPlaceId(edge.target), label: typeof edge.label === 'string' ? edge.label : '',
-    ...(Number(edge.style?.strokeWidth) >= STRONG_EDGE_PX && { strong: true }),
-  }));
+/**
+ * The board's connections by place id. The label is the stored one, which is also what a workflow run reads. A connection between two
+ * objects that are `out` of what is being read recedes; one that touches a single object in it says how that one relates.
+ */
+export function groundEdges(edges: readonly Edge[], out: ReadonlySet<string> = new Set()): WorldObjectEdge[] {
+  return edges.map((edge) => {
+    const { line, ends, router } = readConnectionStyle(edge.data?.connectionStyle);
+    return {
+      id: edge.id, from: objectPlaceId(edge.source), to: objectPlaceId(edge.target), label: typeof edge.label === 'string' ? edge.label : '',
+      ...(Number(edge.style?.strokeWidth) >= STRONG_EDGE_PX && { strong: true }),
+      ...(out.has(edge.source) && out.has(edge.target) && { faint: true }),
+      ...(line !== 'solid' && { dash: line }),
+      ...(ends !== 'arrow' && { ends }),
+      ...(router === 'straight' && { straight: true }),
+    };
+  });
 }

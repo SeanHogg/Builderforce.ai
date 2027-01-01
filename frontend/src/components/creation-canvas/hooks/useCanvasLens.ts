@@ -44,13 +44,13 @@ export function useCanvasLens({ boardLoaded, updateBrainDock }: UseCanvasLensDep
   const lensDockRef = useRef(false);
   const enterLens = useEffectEvent((entered: CanvasLensDef) => {
     if (entered.brainDock && !phoneViewport) {
-      updateBrainDock({ mode: 'docked', side: entered.brainDock.side, open: true }, false);
+      updateBrainDock({ side: entered.brainDock.side, open: true }, false);
       lensDockRef.current = true;
     } else if (!entered.brainDock && lensDockRef.current) {
       lensDockRef.current = false;
       const own = readBrainDockPreferences();
       // A phone never has the dock stand open over its board, stored preference or not.
-      updateBrainDock({ mode: own.mode, side: own.side, open: own.open && !phoneViewport }, false);
+      updateBrainDock({ side: own.side, open: own.open && !phoneViewport }, false);
     }
   });
   useEffect(() => {

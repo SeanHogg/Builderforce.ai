@@ -43,6 +43,12 @@ export interface SaveSessionAgentInput {
   savedBy: string;
 }
 
+/** The session whose agents are read or written. */
+export interface SessionOfTenant {
+  tenantId: number;
+  sessionId: string;
+}
+
 /** A session id as `scope_id` stores it: `scope_id` is text, so one spelling or a lookup misses the row. */
 const scopeOf = (sessionId: string): string => sessionId.trim().toLowerCase();
 
@@ -72,17 +78,17 @@ export async function listSessionAgents(db: Db, env: Env, tenantId: number, sess
  * The assignment rows `refs` may stand for, read from the DATABASE: an access decision never acts on a cached grant.
  * More than one row means the caller's id is ambiguous, which the caller must refuse.
  */
-export async function findSessionAgents(db: Db, env: Env, tenantId: number, sessionId: string, refs: readonly string[]): Promise<AgentAssignment[]> {
+export async function findSessionAgents(db: Db, env: Env, { tenantId, sessionId }: SessionOfTenant, refs: readonly string[]): Promise<AgentAssignment[]> {
   const rows = await new AgentAssignmentService(db, env).listFresh(tenantId, 'canvas', scopeOf(sessionId));
   return rows.filter((row) => refs.includes(row.agentRef));
 }
 
 /** Create or replace one agent's assignment in the session. */
-export async function saveSessionAgent(db: Db, env: Env, tenantId: number, sessionId: string, input: SaveSessionAgentInput): Promise<SessionAgentView> {
+export async function saveSessionAgent(db: Db, env: Env, session: SessionOfTenant, input: SaveSessionAgentInput): Promise<SessionAgentView> {
   if (!isSessionAgentRef(input.agentKind, input.agentRef)) {
     throw new ValidationError(`'${input.agentRef}' does not name a ${input.agentKind} agent`);
   }
-  const [existing] = await findSessionAgents(db, env, tenantId, sessionId, [input.agentRef]);
+  const [existing] = await findSessionAgents(db, env, session, [input.agentRef]);
   if (existing && existing.agentKind !== input.agentKind) {
     throw new ConflictError(`This agent is already assigned to the session as a ${existing.agentKind} agent`);
   }
@@ -91,11 +97,11 @@ export async function saveSessionAgent(db: Db, env: Env, tenantId: number, sessi
     ? parseSessionAgentAccess(existing.session?.access) ?? { ...DEFAULT_SESSION_AGENT_ACCESS, default: 'none' as const }
     : DEFAULT_SESSION_AGENT_ACCESS;
   const access: SessionAgentAccess = { ...stored, ...input.access, acceptance: input.acceptance ?? stored.acceptance };
-  const row = await new AgentAssignmentService(db, env).assign(tenantId, {
+  const row = await new AgentAssignmentService(db, env).assign(session.tenantId, {
     agentKind: input.agentKind,
     agentRef: input.agentRef,
     scope: 'canvas',
-    scopeId: scopeOf(sessionId),
+    scopeId: scopeOf(session.sessionId),
     name: input.name,
     addedBy: input.savedBy,
     session: {
@@ -108,9 +114,10 @@ export async function saveSessionAgent(db: Db, env: Env, tenantId: number, sessi
 }
 
 /** Take one agent out of the session. False when it was not in it. */
-export async function removeSessionAgent(db: Db, env: Env, tenantId: number, sessionId: string, agentRef: string): Promise<boolean> {
-  const scopeId = scopeOf(sessionId);
-  const rows = await findSessionAgents(db, env, tenantId, scopeId, [agentRef]);
+export async function removeSessionAgent(db: Db, env: Env, session: SessionOfTenant, agentRef: string): Promise<boolean> {
+  const { tenantId } = session;
+  const scopeId = scopeOf(session.sessionId);
+  const rows = await findSessionAgents(db, env, session, [agentRef]);
   const service = new AgentAssignmentService(db, env);
   const removed = await Promise.all(rows.map((row) => service.unassign(tenantId, row.id, { scope: 'canvas', scopeId })));
   return removed.some(Boolean);

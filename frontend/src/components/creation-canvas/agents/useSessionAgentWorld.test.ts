@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { foldProtocol, initialWorld } from '@builderforce/agent-world';
-import { RUN_STEP_TOOLS } from '@/lib/sessionAgents/runSteps';
+import { RUN_STEP_TOOLS } from '@builderforce/agent-workforce/session-run/contract';
 import { agentRun, assignment, OBJECT_ID, runStep } from '@/lib/sessionAgents/sessionAgentTestkit';
 import { foldSessionAgents } from './useSessionAgentWorld';
 

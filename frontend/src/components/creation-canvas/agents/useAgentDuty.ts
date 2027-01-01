@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { faultText } from '@/lib/apiClient';
+import { useErrorText } from '@/i18n/useErrorMessage';
 import { dutyOf, dutyToSave, sameDuty, type AgentDuty } from '@/lib/sessionAgents/agentDuty';
 import { removeSessionAgent, saveSessionAgent } from '@/lib/sessionAgents/sessionAssignments';
 import type { SessionAgentOption } from '@/lib/sessionAgents/sessionAgentRoster';
@@ -12,6 +12,7 @@ export type DutyState = 'new' | 'unsaved' | 'saving' | 'saved';
 
 /** One agent's duty in a session: what is stored, what is being written, and the writes. Mount it once per agent (`key`). */
 export function useAgentDuty(sessionId: string, option: SessionAgentOption, listed: SessionAgent | undefined) {
+  const errorText = useErrorText();
   const key = `${sessionId}|${option.ref}`;
   const [draft, setDraft] = useState(() => unsaved.get(key) ?? null);
   const [busy, setBusy] = useState(false);
@@ -40,7 +41,7 @@ export function useAgentDuty(sessionId: string, option: SessionAgentOption, list
       return true;
     } catch (reason) {
       // error-logging: the API client has reported the failed request; the panel shows its reason and keeps what was typed.
-      setError(faultText(reason));
+      setError(errorText(reason));
       return false;
     } finally {
       setBusy(false);

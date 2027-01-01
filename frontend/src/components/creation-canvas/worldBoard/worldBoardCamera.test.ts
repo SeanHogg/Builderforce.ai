@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { boardToGround, GROUND_PER_PX, type WorldCamera } from '@builderforce/knowledge-graph-view';
 import type { CreationFlowNode } from '../CreationNode';
-import { readBoardCamera } from '../boardCamera';
 import { worldBoardCamera } from './worldBoardCamera';
 
 const node = (id: string, x: number, y: number) => ({ id, type: 'creation', position: { x, y }, width: 300, height: 200, data: { kind: 'note', title: id } }) as unknown as CreationFlowNode;
@@ -42,16 +41,17 @@ describe('the World\'s camera behind the canvas\'s one camera', () => {
     const { port } = world({ x: 0, z: 0, width: 20 });
     const board = worldBoardCamera(port, () => [], () => STAGE);
     expect(board.centre()).toBeNull();
-    expect(board.viewport()).toBeUndefined();
     expect(board.pointToBoard({ x: 1, y: 1 })!.x).toBeCloseTo((45 - 50) / GROUND_PER_PX, 1);
   });
 
-  it('answers before the flat board, which answers when the ground is not on show', () => {
-    const flow = { fitView: vi.fn(), getZoom: () => 2 };
-    const over = worldBoardCamera(world().port, () => [], () => STAGE);
-    expect(readBoardCamera({ current: over }, { current: flow })).toBe(over);
-    readBoardCamera({ current: null }, { current: flow })!.fit({ padding: 0.2 });
-    expect(flow.fitView).toHaveBeenCalledWith({ padding: 0.2 });
-    expect(readBoardCamera({ current: null }, { current: null })).toBeNull();
+  it('regression: a view of the HQ is stored like any other, so the World opens there again', () => {
+    const { camera, port } = world({ x: 0, z: 0, width: 20 });
+    const board = worldBoardCamera(port, () => [], () => STAGE);
+    const stored = board.viewport()!;
+    port.look({ x: 90, z: 9, width: 5 });
+    board.show(stored);
+    expect(camera.at.x).toBeCloseTo(0);
+    expect(camera.at.z).toBeCloseTo(0);
+    expect(camera.at.width).toBeCloseTo(20);
   });
 });

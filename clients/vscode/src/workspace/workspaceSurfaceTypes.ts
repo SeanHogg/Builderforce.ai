@@ -7,6 +7,8 @@ import type { LocalAgentRuns } from "../agents/localAgentWebviewRun";
 
 /** Inbound messages unique to the workspace surface (the shared cases live in the bridge). */
 export interface BrainInbound extends WebviewInbound {
+  /** For `agentWorld.openRecord`: the session whose canvas to open. Absent ⇒ the record the World shows. */
+  canvasOf?: string;
   name?: string;
   text?: string;
   prompt?: string;

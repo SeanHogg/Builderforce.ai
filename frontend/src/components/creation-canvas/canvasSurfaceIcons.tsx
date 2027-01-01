@@ -33,7 +33,6 @@ import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
  */
 const SURFACE_ICON: Partial<Record<CanvasSurfaceId, IconName>> = {
   chat: 'chat-surface',
-  graph: 'graph-surface',
   ideas: 'ideas-surface',
   knowledge: 'knowledge-surface',
   scene3d: 'three-d',

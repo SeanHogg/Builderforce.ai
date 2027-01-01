@@ -39,7 +39,7 @@ export class Ribbons {
     }
 
     /** A filled triangle (an arrow's head). */
-    triangle(a: GroundPoint, b: GroundPoint, c: GroundPoint, y: number, tone: Tone): void {
+    triangle([a, b, c]: readonly [GroundPoint, GroundPoint, GroundPoint], y: number, tone: Tone): void {
         const first = this.positions.length / 3;
         this.positions.push(a.x, y, a.z, b.x, y, b.z, c.x, y, c.z);
         this.tones.push(...tone, ...tone, ...tone);

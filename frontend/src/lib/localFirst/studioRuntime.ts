@@ -31,6 +31,7 @@ import { openWebLocalFirstStore, type WebLocalFirstStorageStatus } from './store
 import { mayPushBoards } from './syncPushRole';
 import type { SyncTransport } from '@builderforce/local-first';
 import { createWebSyncDriver, type WebSyncDriver } from './webSyncDriver';
+import { notedDestination } from './workspaceAccounts';
 
 export interface StudioRuntime {
   store: NonNullable<Awaited<ReturnType<typeof openWebLocalFirstStore>>['store']>;
@@ -51,9 +52,12 @@ export { studioDestination };
 
 const isOnline = (): boolean => typeof navigator === 'undefined' || navigator.onLine !== false;
 
+/** The destination this runtime writes and sends to, noted as one the signed-in person works in. */
+const runtimeDestination = () => notedDestination(studioDestination());
+
 /** The workspace uploads may go to now: the bound Studio destination's tenant, while online. */
 function activeTenantId(): string | undefined {
-  const destination = studioDestination();
+  const destination = runtimeDestination();
   return destination.kind === 'bound' && isOnline() ? destination.tenantId : undefined;
 }
 
@@ -74,12 +78,12 @@ async function boot(): Promise<StudioRuntime | undefined> {
   const ctx: BoardWriteContext = { store, deviceId: handle.deviceId, tabId: pageTabId(), blobs, onMediaCopied: () => driver.trigger() };
   try {
     // Reports each failed board itself and leaves its legacy key in place; only a total failure lands here.
-    await importLegacyBoards({ store, blobs, deviceId: handle.deviceId, destination: studioDestination() });
+    await importLegacyBoards({ store, blobs, deviceId: handle.deviceId, destination: runtimeDestination() });
   } catch (error) {
     reportLocalFirstFailure('studioRuntime.legacyImport', error);
   }
   for (const resend of [resendRefusedIds, resendRefusedMedia]) await resend(store).catch((error: unknown) => reportLocalFirstFailure('studioRuntime.resend', error));
-  const driver = createWebSyncDriver({ store, deviceId: handle.deviceId, destination: studioDestination, ...(handle.lease ? { lease: handle.lease } : {}) });
+  const driver = createWebSyncDriver({ store, deviceId: handle.deviceId, destination: runtimeDestination, ...(handle.lease ? { lease: handle.lease } : {}) });
   const queue = createMediaUploadQueue({ ctx, blobs, activeTenantId });
   const drain = (): void => { void queue.drain().catch((error: unknown) => reportLocalFirstFailure('studioRuntime.mediaDrain', error)); };
   // A finished round (of the boards, for a role that saves only those) is when new bytes can go up: a bind just made them uploadable.

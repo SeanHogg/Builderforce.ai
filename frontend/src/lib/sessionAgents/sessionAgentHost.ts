@@ -7,7 +7,7 @@
  */
 import { createCanvasToolHttpClient } from '@builderforce/agent-workforce';
 import { useSyncExternalStore } from 'react';
-import { ApiRequestError, apiRequestStream, faultText } from '@/lib/apiClient';
+import { ApiRequestError, apiRequestStream } from '@/lib/apiClient';
 import { parseLlmError } from '@/lib/builderforceApi';
 import { recordedFailure } from '@/lib/reportError';
 import { CHAT_COMPLETIONS_PATH } from '@/lib/runTarget/webHostRelay';
@@ -20,9 +20,10 @@ import { refreshSessionRun, refreshSessionRuns } from './sessionRuns';
 import { ensureRuntime, runningRuntime, RuntimeNotStarted, type SessionAppRuntime } from './sessionRuntime';
 
 export interface StartFailure {
-  /** The API's refusal code, or this tab's (`app_failed`, `timed_out`). Null: no code, only a reason. */
+  /** The API's refusal code, or this tab's (`app_failed`, `timed_out`). Null: no code, only what was thrown. */
   code: string | null;
-  reason: string;
+  /** What was thrown: whoever shows it words it in the reader's language. */
+  error: unknown;
 }
 
 export interface RunStart {
@@ -70,8 +71,7 @@ async function completeChat(body: Record<string, unknown>, signal?: AbortSignal)
 }
 
 function failureOf(error: unknown): StartFailure {
-  if (error instanceof RuntimeNotStarted) return { code: error.code, reason: error.message };
-  return { code: error instanceof ApiRequestError ? error.code ?? null : null, reason: faultText(error) };
+  return { code: error instanceof RuntimeNotStarted || error instanceof ApiRequestError ? error.code ?? null : null, error };
 }
 
 /** End a run nobody works on any more, so a new one can start. A run another browser is working on is left alone. */

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { type ReactNode, useRef, useState } from 'react';
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '@/domains/canvas/domain/boardGraph';
 import { fetchSite, type SiteInfo, type SitePublishResult } from '@/lib/siteApi';
 import { notifySitePublished } from '@/lib/sitePublishEvents';
 import { readinessSignals } from '@/lib/canvasPhaseReadiness';

@@ -32,10 +32,15 @@ describe('ONE session manifest source factory', () => {
       // The container run spec lists the project's files too, so it resolves the project for itself.
       'application/schedule/workforceRunSpec.ts',
     ]);
-    const offenders = sourceFiles(SRC)
-      .map(rel)
-      .filter((file) => !allowed.has(file))
-      .filter((file) => /appProjectIdOfSession\s*\(|workspaceManifestSource\s*\(/.test(read(file)));
-    expect(offenders).toEqual([]);
+    // These need the project itself and read no manifest through it, so they may name it and still may not build a source.
+    const projectOnly = new Set([
+      // The project a run is recorded and metered under; its org comes from `sessionManifestSourceFor`.
+      'application/canvas/agents/runs/sessionAgentRunsFor.ts',
+      // The project whose past a board's members may replay.
+      'application/worldReplay/replayAccess.ts',
+    ]);
+    const others = sourceFiles(SRC).map(rel).filter((file) => !allowed.has(file));
+    expect(others.filter((file) => /workspaceManifestSource\s*\(/.test(read(file)))).toEqual([]);
+    expect(others.filter((file) => !projectOnly.has(file) && /appProjectIdOfSession\s*\(/.test(read(file)))).toEqual([]);
   });
 });

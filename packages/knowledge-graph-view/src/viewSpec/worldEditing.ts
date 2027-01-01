@@ -40,6 +40,40 @@ export interface WorldObjectEdge {
     label: string;
     /** On the critical path: drawn heavier. */
     strong?: boolean;
+    /** Not what is being read now: drawn receding. */
+    faint?: boolean;
+    /** Absent ⇒ one unbroken line. */
+    dash?: 'dashed' | 'dotted';
+    /** Absent ⇒ one filled head at the far end. */
+    ends?: 'open' | 'both' | 'none';
+    /** Runs the shortest way, without the bow that keeps there and back apart. */
+    straight?: boolean;
+}
+
+/** Somebody else at work on the ground: where they point, and what they have selected. */
+export interface WorldPerson {
+    id: string;
+    name: string;
+    /** A resolved CSS colour, the same wherever this person is shown. */
+    colour: string;
+    at: { x: number; z: number } | null;
+    selected: readonly string[];
+}
+
+/** The others at work, told outside React's render of the World: a pointer moves many times a second. */
+export interface WorldPeople {
+    read(): readonly WorldPerson[];
+    subscribe(fn: () => void): () => void;
+}
+
+/** A spot where a card of the host's stands on the ground without being an object: the host draws into the slot. */
+export interface WorldSign {
+    x: number;
+    z: number;
+    /** Design units. Too small on the screen to read ⇒ it is not shown. */
+    width: number;
+    /** Told the element the card is drawn in, and null when it goes. Keep it stable. */
+    slot(el: HTMLElement | null): void;
 }
 
 /** What the object bar offers on a selected object, beside its kind's own chips. */
@@ -102,4 +136,10 @@ export interface WorldEditing {
     pen: WorldPen | null;
     /** Told the camera while the ground is on show, and null when it is not (inside a building, no WebGL, unmounted). */
     onCamera(camera: WorldCamera | null): void;
+    /** Told when a move of the camera has come to rest, so the host can keep where the person left it. */
+    onView?(): void;
+    /** Objects ringed because they are what is being read now, selected or not. */
+    marked?: readonly string[];
+    people?: WorldPeople;
+    sign?: WorldSign | null;
 }

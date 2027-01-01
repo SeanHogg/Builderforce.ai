@@ -1,5 +1,5 @@
 /*
- * No `'use client'` — imported only from `BrainDock`, `CreationNode` and `CanvasChatSurface`, all inside the canvas's own
+ * No `'use client'` — imported only from `BrainDock` and `CanvasChatSurface`, both inside the canvas's own
  * client boundary. See the `use-client-is-a-declaration` rule.
  */
 import { useTranslations } from 'next-intl';
@@ -7,26 +7,22 @@ import { Icon } from '@/components/ui/Icon';
 import styles from './styles/brain.module.css';
 import { BrainSurfaceMenu } from './BrainSurfaceMenu';
 import { useBrainSurfaceView } from './brainSurfaceView';
-import type { BrainDockMode, BrainDockSide, BrainDockSize } from './brainDockPreferences';
+import type { BrainDockSide, BrainDockSize } from './brainDockPreferences';
 
 /*
- * The Brain surface's header controls, in a module of their own: three placements draw
- * them — the edge dock, the Brain Object on the graph and the chat surface — and none
- * of the other two should have to import the dock to get its header.
+ * The Brain surface's header controls, in a module of their own: both placements draw
+ * them — the edge dock and the chat surface — and the chat surface should not have to
+ * import the dock to get its header.
  */
 
 export interface BrainSurfaceActionsProps {
-  mode: BrainDockMode;
   showExecutionSteps: boolean;
-  /** Move the conversation between the edge and the Brain Object. Omitted by a
-   *  placement that has nowhere to move to (the Chat lens) — the row is then not offered. */
-  onModeChange?: (mode: BrainDockMode) => void;
   onShowExecutionStepsChange: (show: boolean) => void;
   /** Put the conversation away. Omitted by a placement that IS the conversation, where
    *  there is nothing left on screen once it goes — the way out of that one is the
    *  surface switcher, not a dismiss. */
   onClose?: () => void;
-  /** Edge-only placement controls; an inline surface is sized by its Object. */
+  /** Dock-only placement controls; the Chat lens has no edge and no width. */
   side?: BrainDockSide;
   size?: BrainDockSize;
   onSideChange?: (side: BrainDockSide) => void;

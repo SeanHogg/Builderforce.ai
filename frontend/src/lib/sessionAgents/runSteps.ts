@@ -1,16 +1,6 @@
 /** Reading a session-agent run's steps: what each one is, and which board objects it touched. Pure. */
 import type { SessionAgentRun, SessionAgentRunStep } from '@/lib/sessionAgentsApi';
 
-/** What this tab's host reports beside the canvas calls the API writes itself. The panel words each by its key. */
-export const RUN_STEP_TOOLS = {
-  /** The agent's own words. */
-  said: 'agent.said',
-  /** A person's message reached the agent. */
-  message: 'person.message',
-  /** The state of one of the app's services. */
-  service: 'runtime.service',
-} as const;
-
 /** The object a canvas call names in its arguments. The API keeps them as the step's detail, cut off when long: so not parsed. */
 const NAMED_OBJECT = /^\{[\s\S]*?"objectId":"([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})"/i;
 
@@ -23,6 +13,12 @@ function namedObject(detail: string | null): string[] {
 export function objectsOfStep(step: Pick<SessionAgentRunStep, 'type' | 'objectIds' | 'detail'>): string[] {
   if (step.objectIds.length > 0) return step.objectIds;
   return step.type === 'canvas' ? namedObject(step.detail) : [];
+}
+
+/** Reads the steps a check names as its evidence, in the order they happened. The steps are indexed once for all the checks. */
+export function evidenceReader<S extends Pick<SessionAgentRunStep, 'id'>>(steps: readonly S[]): (cited: readonly number[]) => S[] {
+  const at = new Map(steps.map((step, index) => [step.id, index]));
+  return (cited) => [...new Set(cited)].flatMap((id) => at.get(id) ?? []).sort((a, b) => a - b).map((index) => steps[index]!);
 }
 
 /** The object a run is at: the newest step that touched one. */

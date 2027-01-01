@@ -16,14 +16,6 @@ vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')
   (await import('@/i18n/messages/en.json')).default as Record<string, unknown>,
 ));
 
-vi.mock('@xyflow/react', async () => {
-  const inert = () => null;
-  return {
-    Handle: inert, useNodeId: () => 'node', NodeResizer: inert, Position: { Left: 'left', Right: 'right' },
-    useStore: (selector: (state: { nodeLookup: Map<string, unknown> }) => unknown) => selector({ nodeLookup: new Map() }),
-  };
-});
-
 const message = (id: number, role: string, content: string): BrainMessage => ({
   id, seq: id, role, content, metadata: null, createdAt: '2026-08-12T00:00:00.000Z',
 });
@@ -34,9 +26,9 @@ const messages = [
 ];
 
 const dockProps = {
-  mode: 'docked' as const, side: 'right' as const, size: 'slim' as const, width: 330,
+  side: 'right' as const, size: 'slim' as const, width: 330,
   showExecutionSteps: false,
-  onModeChange: vi.fn(), onSideChange: vi.fn(), onSizeChange: vi.fn(), onWidthChange: vi.fn(),
+  onSideChange: vi.fn(), onSizeChange: vi.fn(), onWidthChange: vi.fn(),
   onShowExecutionStepsChange: vi.fn(), onClose: vi.fn(),
   messages, trace: [], running: false, node: null, nodes: [], edges: [],
 };

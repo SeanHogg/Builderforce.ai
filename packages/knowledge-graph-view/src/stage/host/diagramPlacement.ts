@@ -8,6 +8,7 @@ import type { Diagram, DiagramEdge, DiagramNode } from '../../surface/diagrams/m
 import { tailOf } from '../../surface/outlineGraph';
 import { toneIndex } from '../tones';
 import { DASH_DESCRIBES, DASH_SOLID, DASH_UNTESTED, type Caption, type Placement, type Vec3 } from '../types';
+import { captionAt, diagramLayout, drawnModel, PAD, RADIUS, type DiagramLayout, type EdgeNotation } from './diagramLayouts';
 import { floorRig, markScene } from './markScene';
 
 export interface DiagramScene { id: DiagramId; model: Diagram }
@@ -39,16 +40,13 @@ export const diagramName = (node: DiagramNode): string => {
     return path && node.label === path ? tailOf(path) : node.label;
 };
 
-const STEP = 100, PAD = 54, RADIUS = 13;
-const TEXT = toneIndex('text');
+/** More words than this over the lines are a smear. */
+const MAX_EDGE_CAPTIONS = 120;
 
 interface Mark { node: DiagramNode; point: Vec3; key: string; label: string }
 
-const captionAt = (text: string, position: Vec3, anchor: Caption['anchor'] = 'middle'): Caption =>
-    ({ text, position, anchor, tone: TEXT, project: true });
-
 /** Offset the ends to the marks' rims. Arrowheads use the stage's own line batches. */
-function connection(edge: DiagramEdge, a: Vec3, b: Vec3, notation: 'crow' | 'idef' | undefined, lit: boolean): { path: WorldPath; arrow: WorldPath; centre: Vec3 } {
+function connection(edge: DiagramEdge, [a, b]: readonly [Vec3, Vec3], notation: EdgeNotation | undefined, lit: boolean): { path: WorldPath; arrow: WorldPath; centre: Vec3 } {
     const dx = b[0] - a[0], dz = b[2] - a[2];
     const length = Math.hypot(dx, dz);
     const x = length ? dx / length : 1, z = length ? dz / length : 0, h = a[1] + 1;
@@ -69,119 +67,104 @@ function connection(edge: DiagramEdge, a: Vec3, b: Vec3, notation: 'crow' | 'ide
     };
 }
 
+/** The nodes on the floor, and the members of each group, in the order the groups are first named. */
+function placeNodes(model: Diagram, layout: DiagramLayout): { nodes: Mark[]; groups: Map<string, Mark[]> } {
+    const columns = Math.max(1, Math.ceil(Math.sqrt(model.nodes.length)));
+    const lanes = new Map<string, number>();
+    for (const { group } of model.nodes) if (group && !lanes.has(group)) lanes.set(group, lanes.size);
+    const groups = new Map<string, Mark[]>([...lanes.keys()].map((group) => [group, []]));
+    const nodes = model.nodes.map((node, index): Mark => {
+        const members = node.group ? groups.get(node.group) : undefined;
+        const [x, z] = layout.slot({ index, columns, lane: node.group ? lanes.get(node.group) : undefined, next: members?.length ?? 0 });
+        const point: Vec3 = layout.point?.(index)
+            ?? [PAD + (node.x === undefined ? x : layout.x(node.x)), 0, PAD + (node.y === undefined ? z : layout.z(node.y))];
+        const mark = { node, point, key: diagramKey(node.id), label: diagramName(node) };
+        members?.push(mark);
+        return mark;
+    });
+    return { nodes, groups };
+}
+
+/** How many connections run from each row to each column, as a mark where the two meet. */
+function countCells(edges: readonly DiagramEdge[], nodes: readonly Mark[]): Mark[] {
+    const indexOf = new Map(nodes.map(({ node }, index) => [node.id, index]));
+    const cells = new Map<string, number>();
+    for (const edge of edges) {
+        const from = indexOf.get(edge.from), to = indexOf.get(edge.to);
+        if (from === undefined || to === undefined) continue;
+        const key = JSON.stringify([from, to]);
+        cells.set(key, (cells.get(key) ?? 0) + (edge.count ?? 1));
+    }
+    return [...cells].map(([key, count]) => {
+        const [row, col] = JSON.parse(key) as [number, number];
+        const from = nodes[row]!, to = nodes[col]!;
+        return { node: { id: key, kind: 'component', label: `${from.label} → ${to.label} · ${count}` },
+            key: `diagram-cell:${key}`, point: [to.point[0], 0, from.point[0]], label: String(count) };
+    });
+}
+
+interface Drawn { paths: WorldPath[]; arrows: WorldPath[]; captions: Caption[] }
+
+/** The connections, each with its arrowhead and its words, onto what is drawn already. */
+function drawEdges(edges: readonly DiagramEdge[], nodes: readonly Mark[], layout: DiagramLayout, { labels, lit, drawn }: { labels: KnowledgeGraphLabels; lit: number | undefined; drawn: Drawn }): void {
+    const pointOf = new Map(nodes.map(({ node, point }) => [node.id, point]));
+    for (const [index, edge] of edges.entries()) {
+        const a = pointOf.get(edge.from), b = pointOf.get(edge.to);
+        if (!a || !b) continue;
+        const row = layout.row?.(index);
+        const ends: [Vec3, Vec3] = row ? [[a[0], row.height, row.z], [b[0], row.height, row.z]] : [a, b];
+        const { path, arrow, centre } = connection(edge, ends, layout.notation?.(edge), index === lit);
+        drawn.paths.push(path);
+        drawn.arrows.push(arrow);
+        if (row) {
+            for (const end of ends) drawn.paths.push({ pts: [[end[0], 0, row.z], end], tone: toneIndex('muted'), width: 1, dash: DASH_SOLID, flags: 0 });
+            drawn.captions.push({ ...captionAt(String(index + 1), [PAD - 25, row.height + 2, row.z], 'end'), role: 'step' });
+        }
+        if (index >= MAX_EDGE_CAPTIONS) continue;
+        const count = (edge.count ?? 1) > 1 ? ` (${edge.count})` : '';
+        drawn.captions.push(captionAt(`${layout.prefix?.(index) ?? ''}${edge.label ?? edgeKindLabel(labels, edge.kind)}${count}`, centre));
+    }
+}
+
+/** The ground a group's members stand on, with its name. */
+function groupGround(group: string, members: readonly Mark[]): { plane: NonNullable<Placement['planes']>[number]; caption: Caption } {
+    const xs = members.map(({ point }) => point[0]), zs = members.map(({ point }) => point[2]);
+    const left = Math.max(0, Math.min(...xs) - 30), start = Math.max(0, Math.min(...zs) - 34);
+    return {
+        plane: { kind: 'partition', min: [left, 0.1, start], max: [Math.max(...xs) + 30, 0.1, Math.max(...zs) + 30], tone: toneIndex('room'), edge: toneIndex('edge') },
+        caption: captionAt(group, [left + 4, 1, start + 9], 'start'),
+    };
+}
+
 /**
  * Diagram views supply data and placement to the existing stage, including imported nodes with no source slot. `lit` is the edge
  * being walked now (its index in the model), drawn over the rest.
  */
-export function placeDiagram({ id, model }: DiagramScene, labels: KnowledgeGraphLabels, generation: number, lit?: number) {
-    if (id === 'erdChen') {
-        const relationships = model.edges.map((edge, i) => ({ id: `relationship:${i}`, kind: 'relationship',
-            label: edge.label ?? edgeKindLabel(labels, edge.kind) }));
-        model = { nodes: [...model.nodes, ...relationships], edges: model.edges.flatMap((edge, i) => [
-            { from: edge.from, to: relationships[i]!.id, kind: edge.kind },
-            { from: relationships[i]!.id, to: edge.to, kind: edge.kind },
-        ]) };
-    }
-    const columns = Math.max(1, Math.ceil(Math.sqrt(model.nodes.length)));
-    const timing = id === 'timingDiagram', strategy = id === 'wardley', matrix = id === 'dsm';
-    const sequence = id === 'sequenceDiagram' || id === 'msc';
-    const flow = ['bpmnProcess', 'bpmnCollaboration', 'bpmnChoreography', 'bpmnConversation', 'flowchart', 'valueStream', 'activityDiagram', 'sdl', 'nassi'].includes(id);
-    const times = timing ? model.nodes.flatMap(({ x }) => x === undefined ? [] : [x]) : [];
-    const first = times.length ? Math.min(...times) : 0;
-    const duration = times.length ? Math.max(1, Math.max(...times) - first) : 1;
-    const bound = (value: number, max: number) => Math.min(max, Math.max(0, value));
-    const matrixStep = 44;
-    const grouped = new Map<string, number>();
-    for (const { group } of model.nodes) if (group && !grouped.has(group)) grouped.set(group, grouped.size);
-    const groupCount = new Map<string, number>();
-    const nodes: Mark[] = model.nodes.map((node, i) => {
-        const lane = node.group ? grouped.get(node.group) : undefined;
-        const next = node.group ? groupCount.get(node.group) ?? 0 : 0;
-        if (node.group) groupCount.set(node.group, next + 1);
-        const x = node.x === undefined ? (sequence ? i * STEP : lane !== undefined ? next * STEP : flow ? i % 12 * STEP : i % columns * STEP) : timing ? (node.x - first) / duration * 650
-            : strategy ? bound(node.x, 1) * 650 : bound(node.x, 2400);
-        const z = node.y === undefined ? (sequence ? 0 : lane !== undefined ? lane * STEP * 1.4 : Math.floor(i / (flow ? 12 : columns)) * STEP)
-            : strategy ? (1 - bound(node.y, 1)) * 480 : bound(node.y, 2400);
-        return { node, point: matrix ? [PAD + (i + 1) * matrixStep, 0, PAD] : [PAD + x, 0, PAD + z], key: diagramKey(node.id), label: diagramName(node) };
-    });
-    const byId = new Map(nodes.map((mark, i) => [mark.node.id, { ...mark, index: i }] as const));
-    const paths: WorldPath[] = [], arrows: WorldPath[] = [];
-    const captions: Caption[] = [];
-    const extra: Mark[] = [];
-    const sequenceEnd = PAD + (model.edges.length + 2) * 36;
-    if (sequence) for (const { point } of nodes) paths.push({
-        pts: [point, [point[0], 0, sequenceEnd]], tone: toneIndex('muted'), width: 1, dash: DASH_DESCRIBES, flags: 0,
-    });
-    if (matrix) for (const mark of nodes) captions.push(captionAt(mark.label, [PAD, 1, mark.point[0]], 'end'));
-    if (timing) {
-        for (const time of new Set(times)) captions.push(captionAt(String(time), [PAD + (time - first) / duration * 650, 1, PAD / 2]));
-        if (times.length) paths.push({ pts: [[PAD, 1, PAD / 2], [PAD + 650, 1, PAD / 2]], tone: TEXT, width: 1, dash: DASH_SOLID, flags: 0 });
-    }
-    if (strategy) {
-        const axis = { tone: toneIndex('muted'), width: 1, dash: DASH_SOLID, flags: 0 };
-        paths.push({ ...axis, pts: [[PAD - 14, 1, PAD - 18], [PAD - 14, 1, PAD + 505], [PAD + 680, 1, PAD + 505]] });
-        captions.push(captionAt(labels.surface.code.visibilityAxis, [PAD - 14, 1, PAD - 25], 'start'),
-            captionAt(labels.surface.code.evolutionAxis, [PAD + 680, 1, PAD + 507], 'end'));
-    }
-    const cells = new Map<string, number>();
-    for (const [index, edge] of model.edges.entries()) {
-        const a = byId.get(edge.from), b = byId.get(edge.to);
-        if (!a || !b) continue;
-        if (matrix) {
-            const key = JSON.stringify([a.index, b.index]);
-            cells.set(key, (cells.get(key) ?? 0) + (edge.count ?? 1));
-            continue;
-        }
-        const z = PAD + 36 * (index + 1);
-        const height = sequence ? 8 + (index % 3) * 4 : 0;
-        const from: Vec3 = sequence ? [a.point[0], height, z] : a.point;
-        const to: Vec3 = sequence ? [b.point[0], height, z] : b.point;
-        const edgeNotation = id === 'erdIdef1x' ? 'idef' : id === 'erd' && /many$/i.test(edge.kind) ? 'crow' : undefined;
-        const { path, arrow, centre } = connection(edge, from, to, edgeNotation, index === lit);
-        paths.push(path); arrows.push(arrow);
-        if (sequence) {
-            for (const endpoint of [from, to]) paths.push({
-                pts: [[endpoint[0], 0, z], endpoint], tone: toneIndex('muted'), width: 1, dash: DASH_SOLID, flags: 0,
-            });
-            captions.push({ ...captionAt(String(index + 1), [PAD - 25, height + 2, z], 'end'), role: 'step' });
-        }
-        const count = (edge.count ?? 1) > 1 ? ` (${edge.count})` : '';
-        const order = id === 'communicationDiagram' ? `${index + 1}. ` : '';
-        if (index < 120) captions.push(captionAt(`${order}${edge.label ?? edgeKindLabel(labels, edge.kind)}${count}`, centre));
-    }
-    for (const [key, count] of cells) {
-        const [row, col] = JSON.parse(key) as [number, number];
-        const from = nodes[row]!, to = nodes[col]!;
-        extra.push({ node: { id: key, kind: 'component', label: `${from.label} → ${to.label} · ${count}` },
-            key: `diagram-cell:${key}`, point: [to.point[0], 0, from.point[0]], label: String(count) });
-    }
-    const all = [...nodes, ...extra];
+export function placeDiagram({ id, model: given }: DiagramScene, labels: KnowledgeGraphLabels, generation: number, lit?: number) {
+    const model = drawnModel(id, given, labels);
+    const layout = diagramLayout(id, model);
+    const { nodes, groups } = placeNodes(model, layout);
+    const drawn: Drawn = { arrows: [], ...layout.backdrop?.(nodes, labels) ?? { paths: [], captions: [] } };
+    if (!layout.cells) drawEdges(model.edges, nodes, layout, { labels, lit, drawn });
+    const all = layout.cells ? [...nodes, ...countCells(model.edges, nodes)] : nodes;
     const cacheKey = `diagram:${id}:${generation}`;
     const { marks, paint, placed, top } = markScene(all.map(({ node, point, key, label }, slot) => {
-        const type = node.kind === 'process' && id === 'dfdGane' ? 'system' as const : diagramMarkType(node.kind);
+        const type = layout.markOf?.(node) ?? diagramMarkType(node.kind);
         return {
             key, type, point, label, name: node.label, title: node.ref ? pathOf(node.ref) ?? node.label : node.label,
             tone: toneIndex(type === 'data' ? 'catData' : type === 'interface' ? 'muted' : 'accent'), priority: slot < nodes.length ? 2 : 1,
         };
-    }), { digest: cacheKey, generation, radius: matrix ? 9 : RADIUS });
-    const width = Math.max(timing || strategy ? PAD + 720 : PAD * 2, ...all.map(({ point }) => point[0] + PAD)),
-        depth = matrix ? width : sequence ? sequenceEnd + PAD : Math.max(strategy ? PAD + 540 : PAD * 2, ...all.map(({ point }) => point[2] + PAD));
-    const planes: Placement['planes'] = [{ kind: 'room', min: [0, -4, 0], max: [width, 0, depth], tone: toneIndex('floor'), edge: toneIndex('edge') }];
-    for (const group of grouped.keys()) {
-        const members = nodes.filter(({ node }) => node.group === group);
-        const left = Math.max(0, Math.min(...members.map(({ point }) => point[0])) - 30);
-        const start = Math.max(0, Math.min(...members.map(({ point }) => point[2])) - 34);
-        const right = Math.max(...members.map(({ point }) => point[0])) + 30;
-        const end = Math.max(...members.map(({ point }) => point[2])) + 30;
-        planes.push({ kind: 'partition', min: [left, 0.1, start], max: [right, 0.1, end], tone: toneIndex('room'), edge: toneIndex('edge') });
-        captions.push(captionAt(group, [left + 4, 1, start + 9], 'start'));
-    }
+    }), { digest: cacheKey, generation, radius: layout.radius });
+    const width = Math.max(layout.least[0], ...all.map(({ point }) => point[0] + PAD));
+    const depth = layout.depth?.(width) ?? Math.max(layout.least[1], ...all.map(({ point }) => point[2] + PAD));
+    const grounds = [...groups].map(([group, members]) => groupGround(group, members));
     const placement: Placement = {
         generation, cacheKey, anchor: 'station', ...placed,
-        links: [polylineBatch('edge', paths, 'px'), polylineBatch('arrow', arrows, 'px')],
-        planes, captions,
+        links: [polylineBatch('edge', drawn.paths, 'px'), polylineBatch('arrow', drawn.arrows, 'px')],
+        planes: [{ kind: 'room', min: [0, -4, 0], max: [width, 0, depth], tone: toneIndex('floor'), edge: toneIndex('edge') }, ...grounds.map(({ plane }) => plane)],
+        captions: [...drawn.captions, ...grounds.map(({ caption }) => caption)],
         bounds: { min: [0, -4, 0], max: [width, top, depth] },
-        rig: floorRig(width, depth, top, matrix ? 70 : 47),
+        rig: floorRig(width, depth, top, layout.tilt),
     };
     return { marks, paint, placement };
 }

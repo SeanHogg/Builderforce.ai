@@ -1,6 +1,6 @@
-/** The Reviews panel's tab strip: `role=tablist`, arrow keys (and Home / End) move between tabs, a badge counts what is behind a tab. Tokens only; scrolls sideways rather than wrapping at 360px. */
+/** The Reviews panel's tabs: the shared icon row, with a badge that counts what is behind a tab. */
 
-import { useRef, type KeyboardEvent } from 'react';
+import { IconBar, type IconName } from '@builderforce/design-system/react';
 import type { KnowledgeGraphLabels } from '../../labels';
 import { cssVar, type ThemeTone } from '../../scene/themeColors';
 import { TYPE } from '../ui/type';
@@ -20,41 +20,20 @@ export interface ReviewsTabsProps {
 
 export const tabId = (panelId: string, tab: ReviewsTab): string => `${panelId}-tab-${tab}`;
 
+const ICONS: Record<ReviewsTab, IconName> = { review: 'review', runs: 'clock', server: 'database', diagnostics: 'diagnostics' };
+
 export function ReviewsTabs({ labels, tab, onTab, badges = {}, panelId }: ReviewsTabsProps) {
     const r = labels.surface.run.review;
     const names: Record<ReviewsTab, string> = { review: r.tabReview, runs: r.tabRuns, server: r.tabServer, diagnostics: r.tabDiagnostics };
-    const refs = useRef<Partial<Record<ReviewsTab, HTMLButtonElement | null>>>({});
-    const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-        const at = REVIEWS_TABS.indexOf(tab);
-        const next = e.key === 'ArrowRight' ? REVIEWS_TABS[(at + 1) % REVIEWS_TABS.length]
-            : e.key === 'ArrowLeft' ? REVIEWS_TABS[(at - 1 + REVIEWS_TABS.length) % REVIEWS_TABS.length]
-                : e.key === 'Home' ? REVIEWS_TABS[0] : e.key === 'End' ? REVIEWS_TABS[REVIEWS_TABS.length - 1] : undefined;
-        if (!next) return;
-        e.preventDefault();
-        onTab(next);
-        refs.current[next]?.focus();
+    const badgeOf = (id: ReviewsTab) => {
+        const badge = badges[id];
+        if (!badge || badge.count <= 0) return undefined;
+        return <span data-testid={`kg-tab-badge-${id}`} style={{ ...TYPE.tag, padding: '1px 6px', borderRadius: 999, color: cssVar('text'), background: cssVar(badge.tone === 'cycle' ? 'warnBg' : 'plane') }}>{badge.count.toLocaleString()}</span>;
     };
     return (
-        <div role="tablist" aria-label={r.tabsLabel} onKeyDown={onKeyDown} style={{ display: 'flex', gap: 4, overflowX: 'auto', borderBottom: `1px solid ${cssVar('border')}` }}>
-            {REVIEWS_TABS.map((id) => {
-                const on = id === tab;
-                const badge = badges[id];
-                return (
-                    <button
-                        key={id} ref={(el) => { refs.current[id] = el; }} type="button" role="tab" id={tabId(panelId, id)} aria-selected={on} aria-controls={panelId}
-                        tabIndex={on ? 0 : -1} onClick={() => onTab(id)}
-                        style={{
-                            ...(on ? TYPE.pillOn : TYPE.pill), flex: 'none', minHeight: 40, padding: '0 12px', cursor: 'pointer', background: 'transparent', color: cssVar('text'),
-                            border: 'none', borderBottom: `2px solid ${on ? cssVar('accent') : 'transparent'}`, display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap',
-                        }}
-                    >
-                        {names[id]}
-                        {badge && badge.count > 0 && (
-                            <span data-testid={`kg-tab-badge-${id}`} style={{ ...TYPE.tag, padding: '1px 6px', borderRadius: 999, color: cssVar('text'), background: cssVar(badge.tone === 'cycle' ? 'warnBg' : 'plane') }}>{badge.count.toLocaleString()}</span>
-                        )}
-                    </button>
-                );
-            })}
-        </div>
+        <IconBar
+            label={r.tabsLabel} value={tab} onPick={(id) => onTab(id as ReviewsTab)}
+            items={REVIEWS_TABS.map((id) => ({ id, label: names[id], icon: ICONS[id], badge: badgeOf(id), domId: tabId(panelId, id), controls: panelId }))}
+        />
     );
 }

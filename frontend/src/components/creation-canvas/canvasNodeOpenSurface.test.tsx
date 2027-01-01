@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { ReactFlowProvider } from '@xyflow/react';
 import type { CreationNodeData } from './types';
 
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')).realCatalogIntlMock(
@@ -11,25 +10,7 @@ const { CreationNode } = await import('./CreationNode');
 
 function renderNode(data: Partial<CreationNodeData>, onOpenSurface?: (nodeId: string, surface: string) => void) {
   const nodeData = { kind: 'website', title: 'GreenEdge Yard Care', pages: [], ...data } as unknown as CreationNodeData;
-  return render(
-    <ReactFlowProvider>
-      <CreationNode
-        id="site-1"
-        type="creation"
-        data={nodeData}
-        selected={false}
-        dragging={false}
-        zIndex={1}
-        isConnectable={false}
-        positionAbsoluteX={0}
-        positionAbsoluteY={0}
-        draggable={false}
-        selectable={false}
-        deletable={false}
-        {...(onOpenSurface ? { onOpenSurface } : {})}
-      />
-    </ReactFlowProvider>,
-  );
+  return render(<CreationNode id="site-1" data={nodeData} selected={false} {...(onOpenSurface ? { onOpenSurface } : {})} />);
 }
 
 describe('opening a card at full size from its own header', () => {
@@ -53,23 +34,12 @@ describe('opening a card at full size from its own header', () => {
   it('draws nothing for a kind with no surface at all, even when the board offers one', () => {
     const onOpenSurface = vi.fn();
     render(
-      <ReactFlowProvider>
-        <CreationNode
-          id="note-1"
-          type="creation"
-          data={{ kind: 'note', title: 'Quick note' } as unknown as CreationNodeData}
-          selected={false}
-          dragging={false}
-          zIndex={1}
-          isConnectable={false}
-          positionAbsoluteX={0}
-          positionAbsoluteY={0}
-          draggable={false}
-          selectable={false}
-          deletable={false}
-          onOpenSurface={onOpenSurface}
-        />
-      </ReactFlowProvider>,
+      <CreationNode
+        id="note-1"
+        data={{ kind: 'note', title: 'Quick note' } as unknown as CreationNodeData}
+        selected={false}
+        onOpenSurface={onOpenSurface}
+      />,
     );
     expect(screen.queryByRole('button', { name: /open/i })).toBeNull();
   });

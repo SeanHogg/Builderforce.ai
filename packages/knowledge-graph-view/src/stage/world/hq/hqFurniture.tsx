@@ -5,14 +5,15 @@
  * (`placeRoomFurnitureInWorld` — anywhere in the world, the room's own rule on its floor — `turnRoomFurniture`, `removeRoomFurniture`) written through the host's ONE room writer
  * (`WorldRoom.onChange`, the web board's room node) — no store of its own. A drag moves a PREVIEW, and only putting the piece
  * down writes the design, once — the Room designer's ONE drag preview (`useRoomDragPreview`), not a copy of it.
- * Only Design mode tags a piece: in Look and Walk the furniture is scenery, with no badge, no action bar and no click-to-turn.
- * A room with no writer is read-only: no tag in any mode, so Design mode draws no grip on it.
+ * Only Design mode moves a piece: in Look and Walk the furniture is scenery, with no badge, no action bar and no click-to-turn,
+ * but for a piece with others nested in it, which can be gone into (kind `nested`, `WorldRoom.view`).
+ * A room with no writer is read-only: Design mode draws no grip on it.
  */
 
 import { createContext, useContext, useMemo, useRef } from 'react';
 import { Vector3, type Group } from 'three';
 import {
-    ROOM_FURNITURE_SPECS, ROOM_ROTATE_STEP, isRoomDesignReadOnly, lockedRoomPieces, placeRoomFurnitureInWorld, removeRoomFurniture, turnRoomFurniture,
+    ROOM_FURNITURE_SPECS, ROOM_ROTATE_STEP, isRoomDesignReadOnly, isRoomPieceLocked, placeRoomFurnitureInWorld, removeRoomFurniture, roomPieceChildren, roomPieceWorldTransform, turnRoomFurniture,
     type CanvasRoomDesign, type RoomFurniture,
 } from '@builderforce/creation-canvas-contract';
 import { useRoomDragPreview, type RoomFurnitureDesigning, type RoomPieceGripProps } from '@builderforce/stage3d';
@@ -24,8 +25,8 @@ import { furnitureKey } from './pickedPiece';
 interface PieceFrame {
     /** Null before the piece is drawn. */
     toRoom(x: number, z: number): readonly [number, number] | null;
-    /** The floor's world y (the HQ stands raised on the plaza); 0 before the piece is drawn. */
-    floorY(): number;
+    /** The world y of a height above the room's floor (the HQ stands raised on the plaza); 0 before the piece is drawn. */
+    floorY(height?: number): number;
 }
 type PieceTag = (id: string, frame: PieceFrame) => HandleTag | null;
 
@@ -47,11 +48,11 @@ function FurniturePiece({ itemId, children }: RoomPieceGripProps) {
             const at = node.worldToLocal(ground.set(x, node.getWorldPosition(floor).y, z));
             return [at.x, at.z];
         },
-        floorY: () => {
+        floorY: (height = 0) => {
             const node = group.current;
             if (!node) return 0;
             node.updateWorldMatrix(true, false);
-            return node.getWorldPosition(floor).y;
+            return node.localToWorld(floor.set(0, height, 0)).y;
         },
     }), []);
     const tag = tagOf?.(itemId, frame);
@@ -79,15 +80,25 @@ export function useRoomFurnitureTags(design: CanvasRoomDesign, room: WorldRoom |
     const live = useRef({ room, fallbackName, drag });
     live.current = { room, fallbackName, drag };
 
+    // Something can be gone into: a host that keeps where a person is, and a piece with others nested in it.
+    const nests = Boolean(room?.view) && design.furniture.some((item) => item.parentId !== undefined);
     const tagOf = useMemo<PieceTag | null>(() => {
-        if (!writable) return null;
+        if (!writable && !nests) return null;
         const write = (next: CanvasRoomDesign) => { if (next !== live.current.drag.latest()) live.current.room?.onChange?.(next); };
         const nameOf = (piece: RoomFurniture) => live.current.room?.pieceName?.(piece) ?? live.current.fallbackName;
+        /** Into a piece that holds others; none for the one a person is already inside. */
+        const enterOf = (id: string): (() => void) | undefined => {
+            const view = live.current.room?.view;
+            return nests && view && view.inside !== id && roomPieceChildren(live.current.drag.current(), id).length ? () => live.current.room?.view?.enter(id) : undefined;
+        };
         return (id, frame) => {
             const { drag: d } = live.current;
             const piece = d.current().furniture.find((item) => item.id === id);
-            // A locked layer's pieces stay where they are: no grip, as in a room without a writer.
-            if (!piece || lockedRoomPieces(d.current()).has(id)) return null;
+            const enter = piece && enterOf(id);
+            // A locked layer's pieces stay where they are: no grip, as in a room without a writer. Going inside moves nothing.
+            if (!piece || !writable || isRoomPieceLocked(d.current(), id)) {
+                return piece && enter ? { key: furnitureKey(id), kind: 'nested', name: nameOf(piece), actions: { enter } } : null;
+            }
             const turns = !ROOM_FURNITURE_SPECS[piece.kind].wallMounted;
             return {
                 key: furnitureKey(id), kind: 'furniture', name: nameOf(piece),
@@ -99,8 +110,14 @@ export function useRoomFurnitureTags(design: CanvasRoomDesign, room: WorldRoom |
                 moveStart: () => d.begin(),
                 moveEnd: () => d.end(write),
                 moveCancel: () => d.cancel(),
-                moveHeight: () => frame.floorY(),
+                // The plane the piece slides on: the floor of its level, or the foot of the piece it is nested in.
+                moveHeight: () => {
+                    const now = d.current();
+                    const item = now.furniture.find((entry) => entry.id === id);
+                    return frame.floorY(item ? (roomPieceWorldTransform(now, id)?.position[1] ?? 0) - item.position[1] : 0);
+                },
                 actions: {
+                    ...(enter ? { enter } : {}),
                     ...(turns ? {
                         turnLeft: () => write(turnRoomFurniture(d.latest(), id, -ROOM_ROTATE_STEP)),
                         turnRight: () => write(turnRoomFurniture(d.latest(), id, ROOM_ROTATE_STEP)),
@@ -109,7 +126,7 @@ export function useRoomFurnitureTags(design: CanvasRoomDesign, room: WorldRoom |
                 },
             };
         };
-    }, [writable]);
+    }, [writable, nests]);
 
     // The picked piece is drawn with its selection ring (the mockup's glow on the picked piece, M:3616-3618).
     const seam = useMemo<RoomFurnitureDesigning | undefined>(() => (tagOf ? { selectedId: picked, Grip: FurniturePiece } : undefined), [tagOf, picked]);

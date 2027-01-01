@@ -6,20 +6,17 @@ import type { CanvasWalkthroughHandle } from '../CanvasWalkthrough';
 import { navigableArtifactUrl } from '@/lib/creationDeliverables';
 import { type CanvasExportAction, defaultExportAction } from '@/lib/canvasExports';
 import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
-import { useRevealCard } from './useRevealCard';
 import { useRevealOnGround } from './useRevealOnGround';
-import { useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasPanelsSlice, useCanvasRefsSlice, useCanvasSelection, useCanvasSurfaceSlice } from '../canvasBoardSlices';
+import { useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasPanelsSlice, useCanvasRefsSlice, useCanvasSelection } from '../canvasBoardSlices';
 
-/** The board, the reveal ref and the surface/inspector doors are read from context; carried are the export seam (`exportArtifact`, a sibling hook's result) and whether the World draws the destination board. */
-export function useCanvasFiles({ exportArtifact, worldOnStage }: { exportArtifact: (nodeId: string, action: CanvasExportAction) => Promise<string>; worldOnStage: boolean }) {
+/** The board, the reveal ref and the inspector door are read from context; carried is the export seam (`exportArtifact`, a sibling hook's result). */
+export function useCanvasFiles({ exportArtifact }: { exportArtifact: (nodeId: string, action: CanvasExportAction) => Promise<string> }) {
   const { revealObjectRef } = useCanvasRefsSlice();
   const { setInspectorFocus } = useCanvasPanelsSlice();
-  const { setSurface } = useCanvasSurfaceSlice();
   const { t } = useCanvasI18nSlice();
   const { nodes, edges } = useCanvasGraph();
   const { setSelectedId, setSelectedIds } = useCanvasSelection();
   const { setNotice } = useCanvasNoticeWriters();
-  const { revealCard, endReveal } = useRevealCard();
   const revealOnGround = useRevealOnGround();
   const { clearOpenPanel } = useSessionDockSlice();
   /** Every file this session holds, derived from the objects themselves so a new
@@ -28,25 +25,16 @@ export function useCanvasFiles({ exportArtifact, worldOnStage }: { exportArtifac
   const sessionFiles = useMemo(() => canvasFiles(nodes), [nodes]);
 
   /**
-   * Put the reader in front of one object, from wherever they are.
-   *
-   * Selecting a node, clearing the inspector and flying the viewport to it were three
-   * calls spelled out inline by the Files library; the app surface's "open the card"
-   * needs the identical four, plus the one the library did not need — HANDING THE BOARD
-   * BACK. A surface that has taken the centre is the one place where selecting a node
-   * changes nothing you can see, so "reveal" has to include leaving. On the World's
-   * ground the object stands there itself, so that is where it is shown.
+   * Put the reader in front of one object, from wherever they are: selected, its settings closed, any panel over the ground out of
+   * the way, and the object in view where it stands. A surface open over the World is left, or nothing visible would change.
    */
   const revealObject = useCallback((nodeId: string) => {
-    // In the World the board is drawn in the side panel, under any card or dock open there. Beside a flat board a dock covers nothing.
-    if (worldOnStage) clearOpenPanel();
+    clearOpenPanel();
     setInspectorFocus(null);
     setSelectedId(nodeId);
     setSelectedIds([nodeId]);
-    if (revealOnGround(nodeId)) return;
-    setSurface('graph');
-    revealCard(nodeId);
-  }, [clearOpenPanel, revealCard, revealOnGround, worldOnStage, setInspectorFocus, setSelectedId, setSelectedIds, setSurface]);
+    revealOnGround(nodeId);
+  }, [clearOpenPanel, revealOnGround, setInspectorFocus, setSelectedId, setSelectedIds]);
   // Mirrored after commit (the `useLatestRef` timing); only handlers read it.
   useInsertionEffect(() => { revealObjectRef.current = revealObject; });
 
@@ -83,5 +71,5 @@ export function useCanvasFiles({ exportArtifact, worldOnStage }: { exportArtifac
     const target = nodes.find((node) => node.id === file.nodeId);
     if (target) void exportArtifact(file.nodeId, defaultExportAction(target.data.kind)).then(setNotice);
   }, [exportArtifact, nodes, setNotice, t]);
-  return { worldOnStage, revealObject, endReveal, walkthroughRef, walkthroughStops, sessionFiles, downloadCanvasFile };
+  return { revealObject, walkthroughRef, walkthroughStops, sessionFiles, downloadCanvasFile };
 }

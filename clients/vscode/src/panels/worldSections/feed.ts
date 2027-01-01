@@ -41,6 +41,8 @@ export interface SectionGroup {
 
 /** Changes that arrive together repaint once. */
 export const SECTIONS_REPAINT_MS = 60;
+/** How long a group's first lists wait for the others before they are drawn without them. */
+export const SECTIONS_GRACE_MS = 150;
 /** Rows drawn per list before "Show more". */
 export const SECTION_PAGE = 200;
 
@@ -49,6 +51,13 @@ type ListSource = SectionSource & { readonly provider: NonNullable<SectionSource
 interface Target {
   run: () => unknown;
   actions: ReadonlyMap<string, () => unknown>;
+}
+
+/** One list being read: where it stands, what it draws, and the targets this pass collects. */
+interface ListRead {
+  readonly group: WorldSectionGroupId;
+  readonly source: ListSource;
+  readonly targets: Map<string, Target>;
 }
 
 const text = (value: string | vscode.MarkdownString | undefined): string | undefined =>
@@ -65,6 +74,8 @@ export class WorldSectionsFeed implements WorldPanelPart {
   private readonly timers = new Map<WorldSectionGroupId, ReturnType<typeof setTimeout>>();
   private readonly passes = new Map<WorldSectionGroupId, number>();
   private readonly targets = new Map<WorldSectionGroupId, Map<string, Target>>();
+  /** What each group on screen shows now. */
+  private readonly drawn = new Map<WorldSectionGroupId, readonly WorldSection[]>();
   /** What the person opened or closed; anything else keeps its own default. */
   private readonly toggled = new Map<string, boolean>();
   private readonly limits = new Map<string, number>();
@@ -121,7 +132,10 @@ export class WorldSectionsFeed implements WorldPanelPart {
   private watch(id: WorldSectionGroupId, on: boolean): void {
     if (on !== this.watched.has(id)) {
       if (on) this.watched.add(id);
-      else this.watched.delete(id);
+      else {
+        this.watched.delete(id);
+        this.drawn.delete(id);
+      }
       if (this.visible) this.groups.get(id)?.onWatched?.(on);
     }
     if (on) this.schedule(id);
@@ -148,28 +162,56 @@ export class WorldSectionsFeed implements WorldPanelPart {
     const pass = (this.passes.get(id) ?? 0) + 1;
     this.passes.set(id, pass);
     const targets = new Map<string, Target>();
-    const sections = await Promise.all(group.sections
-      .filter((section) => section.available?.() ?? true)
-      .map((section) => this.section(id, section, targets)));
-    // A newer read started, or the panel went away: this one is stale.
-    if (this.disposed || this.passes.get(id) !== pass) return;
-    this.targets.set(id, targets);
-    this.link.post({ type: WORLD_SECTIONS_FRAME, group: id, count: group.count?.() ?? 0, sections } satisfies WorldSectionsFrame & { type: string });
-    this.onRead();
+    const sources = group.sections.filter((section) => section.available?.() ?? true);
+    const read = new Map<SectionSource, WorldSection>();
+    const post = (): void => {
+      // A newer read started, or the panel went away: this one is stale.
+      if (this.disposed || this.passes.get(id) !== pass) return;
+      const whole = read.size === sources.length;
+      // Rows still drawn from the last read keep their actions until their own list is in.
+      this.targets.set(id, whole ? targets : new Map([...(this.targets.get(id) ?? []), ...targets]));
+      const last = this.drawn.get(id);
+      const sections = sources.map((source) => read.get(source) ?? this.pending(id, source, targets, last));
+      this.drawn.set(id, sections);
+      this.link.post({ type: WORLD_SECTIONS_FRAME, group: id, count: group.count?.() ?? 0, sections } satisfies WorldSectionsFrame & { type: string });
+      if (whole) this.onRead();
+    };
+    // Lists that answer together are posted together; once one is slow, the others stop waiting for it.
+    let late = false;
+    const grace = setTimeout(() => { late = true; post(); }, SECTIONS_GRACE_MS);
+    await Promise.all(sources.map(async (source) => {
+      read.set(source, await this.section(id, source, targets));
+      if (late && read.size < sources.length) post();
+    }));
+    clearTimeout(grace);
+    post();
+  }
+
+  /** A list whose read is not back yet: as it was last drawn, or its header over a loading line. */
+  private pending(group: WorldSectionGroupId, source: SectionSource, targets: Map<string, Target>, last: readonly WorldSection[] | undefined): WorldSection {
+    const head = this.head(group, source, targets);
+    return last?.find((section) => section.id === head.id && section.open === head.open) ?? { ...head, rows: [], loading: true };
+  }
+
+  /** A section's header, its commands entered in `targets`. */
+  private head(group: WorldSectionGroupId, source: SectionSource, targets: Map<string, Target>): Omit<WorldSection, "rows"> {
+    const id = `${group}/${source.id}`;
+    const open = source.provider && (this.toggled.get(id) ?? !source.collapsed);
+    const commands = (source.actions ?? []).filter(({ when }) => when?.() ?? true).map(({ command }) => command);
+    targets.set(id, { run: () => undefined, actions: new Map(commands.map((command) => [command, () => vscode.commands.executeCommand(command)])) });
+    return { id, label: source.label, ...(open !== undefined ? { open } : {}), actions: this.labelled(commands) };
   }
 
   private async section(group: WorldSectionGroupId, source: SectionSource, targets: Map<string, Target>): Promise<WorldSection> {
-    const id = `${group}/${source.id}`;
+    const head = this.head(group, source, targets);
     const { provider } = source;
-    const open = provider && (this.toggled.get(id) ?? !source.collapsed);
-    const commands = (source.actions ?? []).filter(({ when }) => when?.() ?? true).map(({ command }) => command);
-    targets.set(id, { run: () => undefined, actions: new Map(commands.map((command) => [command, () => vscode.commands.executeCommand(command)])) });
-    const rows = provider && open ? await this.rows(group, { ...source, provider }, id, undefined, targets) : [];
+    const rows = provider && head.open ? await this.rows({ group, source: { ...source, provider }, targets }, head.id, undefined) : [];
     const detail = source.describe?.();
-    return { id, label: source.label, ...(detail ? { detail } : {}), ...(open !== undefined ? { open } : {}), actions: this.labelled(commands), rows };
+    return { ...head, ...(detail ? { detail } : {}), rows };
   }
 
-  private async rows(group: WorldSectionGroupId, source: ListSource, parent: string, element: unknown, targets: Map<string, Target>): Promise<WorldSectionRow[]> {
+  private async rows(read: ListRead, parent: string, element: unknown): Promise<WorldSectionRow[]> {
+    const { group, source, targets } = read;
     try {
       const children: unknown[] = (await source.provider.getChildren(element)) ?? [];
       if (children.length === 0 && element === undefined && source.empty) {
@@ -183,7 +225,7 @@ export class WorldSectionsFeed implements WorldPanelPart {
         const own = item.id ?? nameOf(item);
         const nth = seen.get(own) ?? 0;
         seen.set(own, nth + 1);
-        return this.row(group, source, `${parent}/${own}${nth ? `#${nth}` : ""}`, child, item, targets);
+        return this.row(read, `${parent}/${own}${nth ? `#${nth}` : ""}`, child, item);
       }));
       const hidden = children.length - rows.length;
       if (hidden > 0) rows.push(this.note(`${parent}/more`, vscode.l10n.t("Show {0} more", hidden), () => {
@@ -197,10 +239,10 @@ export class WorldSectionsFeed implements WorldPanelPart {
     }
   }
 
-  private async row(group: WorldSectionGroupId, source: ListSource, id: string, element: unknown, item: vscode.TreeItem, targets: Map<string, Target>): Promise<WorldSectionRow> {
+  private async row(read: ListRead, id: string, element: unknown, item: vscode.TreeItem): Promise<WorldSectionRow> {
     const { command, contextValue, description, collapsibleState } = item;
     const actions = rowActions(contextValue);
-    targets.set(id, {
+    read.targets.set(id, {
       run: () => command && vscode.commands.executeCommand(command.command, ...(command.arguments ?? [])),
       actions: new Map(actions.map((name) => [name, () => vscode.commands.executeCommand(name, element)])),
     });
@@ -214,7 +256,7 @@ export class WorldSectionsFeed implements WorldPanelPart {
       ...(typeof description === "string" && description ? { detail: description } : {}),
       ...(tooltip ? { tooltip } : {}),
       ...(command ? { opens: true } : {}),
-      ...(parent ? { open, rows: open ? await this.rows(group, source, id, element, targets) : [] } : {}),
+      ...(parent ? { open, rows: open ? await this.rows(read, id, element) : [] } : {}),
     };
   }
 

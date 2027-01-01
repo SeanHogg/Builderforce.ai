@@ -72,7 +72,7 @@ describe('regions render from their providers, with no props', () => {
     render(
       <CanvasSurfaceActionsProvider>
         <CanvasTestValues
-          boardState={{ surface: 'graph', setSurface: vi.fn(), title: 'Marketing site' } as never}
+          boardState={{ surface: 'room', setSurface: vi.fn(), title: 'Marketing site' } as never}
           runtime={{ sessionApp: { app: null }, entryApp: { pending: false }, cardsEditable: true } as never}
           actions={{ intake: { appendAtCenter: vi.fn() } } as never}
         ><CanvasObjectPanelRegion /></CanvasTestValues>
@@ -84,7 +84,7 @@ describe('regions render from their providers, with no props', () => {
 
   const headerValues = (lensChrome: { topChrome: boolean; commandBar: boolean }, host = {}) => ({
     host,
-    boardState: { title: 'Plan', surface: 'graph', surfaceDef: { showsBoard: true }, setSurface: vi.fn(), barCollapsed: false, phoneViewport: false, presentMode: false } as never,
+    boardState: { title: 'Plan', surface: 'room', surfaceDef: { worldReading: 'room' }, setSurface: vi.fn(), barCollapsed: false, phoneViewport: false, presentMode: false } as never,
     runtime: { lensDef: { chrome: lensChrome }, showApp: vi.fn(), lockBlocked: false, sessionApp: { app: null }, sharedRoom: {}, inRoom: false, currentUserId: null, allMembers: [], pendingInvitations: [], sectionTour: { openOffer: vi.fn() } } as never,
     actions: { handlers, interaction: {}, intake: {}, files: {}, view: {}, brain: { rosterMembers: [], seatedAgents: [] } } as never,
     chat: { promptControlProps: null } as never,
@@ -136,7 +136,7 @@ describe('regions render from their providers, with no props', () => {
 
   it('regression: the composer region floats the ONE composer, and draws none when the prompt is docked in the Brain panel', () => {
     const values = (promptInBrainPanel: boolean) => ({
-      boardState: { surface: 'graph', actionsOpen: false, closeActionsSheet: vi.fn(), setObjectPicker: vi.fn(), setNodePanel: vi.fn() } as never,
+      boardState: { surface: 'room', actionsOpen: false, closeActionsSheet: vi.fn(), setObjectPicker: vi.fn(), setNodePanel: vi.fn() } as never,
       actions: { handlers } as never,
       chat: { promptInBrainPanel, composer: <div data-testid="composer" /> } as never,
     });

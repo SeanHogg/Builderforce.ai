@@ -18,12 +18,7 @@ import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
  * re-couple it to every runtime, which is the coupling the seam exists to prevent. The
  * host assembles each surface once with its proper props; the router only picks.
  *
- * ── WHY `graph` IS NOT IN THE MAP ────────────────────────────────────────────────
- * The flat board is not an overlay — it is the React Flow tree the host renders
- * unconditionally, so that panning, the viewport and every node's state survive a trip
- * through another surface and back. A surface that replaces it says so with
- * `showsBoard: false`, which is what the stylesheet suppresses the board from. So the
- * router returns nothing for `graph`: there is nothing to put ON TOP of it.
+ * The World (`room`, `knowledge`) is not in the map: it is the stage the others open over.
  */
 export type CanvasSurfaceNodes = Partial<Record<CanvasSurfaceId, ReactNode>>;
 
@@ -42,8 +37,7 @@ export interface CanvasSurfaceRouterProps {
    * extension host to talk to.
    *
    * So the host hands in the node for `chat` and the canvas renders it where its own
-   * would have gone. Everything else — the board behind it, the World it opens in, the
-   * `showsBoard`/`brainIsSurface` rules, the composer — is unchanged and shared, which
+   * would have gone. Everything else — the World it opens in, the `brainIsSurface` rule, the composer — is unchanged and shared, which
    * is the point: the editor gets ONE surface implemented differently, not a second
    * canvas.
    *
@@ -52,7 +46,7 @@ export interface CanvasSurfaceRouterProps {
   hostSurfaces?: CanvasSurfaceNodes;
 }
 
-/** Renders the active surface, or nothing when the board itself is the surface. */
+/** Renders the active surface, or nothing when the World itself is the surface. */
 export function CanvasSurfaceRouter({ surface, surfaces, hostSurfaces }: CanvasSurfaceRouterProps): ReactNode {
   return hostSurfaces?.[surface] ?? surfaces[surface] ?? null;
 }

@@ -24,7 +24,7 @@ const conflict = (id: string): SyncConflict => ({
 
 const actions = (boardId?: string) => render(
   <BrainSurfaceViewProvider boardId={boardId}>
-    <BrainSurfaceActions mode="docked" showExecutionSteps={false} onShowExecutionStepsChange={() => undefined} />
+    <BrainSurfaceActions showExecutionSteps={false} onShowExecutionStepsChange={() => undefined} />
   </BrainSurfaceViewProvider>,
 );
 

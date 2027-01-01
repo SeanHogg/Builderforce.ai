@@ -1,6 +1,6 @@
 /**
  * The camera segments of the toolbar (design prototype `#tools`): the *View* segment (the cameras from the registry, minus any marked `switcher: false`;
- * icon-only, the active one shows its label) and the *3D | Flat* pair (both labelled), one `.seg` each. They are fragments of ONE wrapping row
+ * icon-only, the active one shows its label) and the *3D | Flat* pair, one `IconBar` each. They are fragments of ONE wrapping row
  * (`SceneOverlay`), so on a narrow container the segments wrap instead of overflowing. "Out to" lives in the header, zoom and Fit on the stage nav.
  */
 
@@ -10,8 +10,9 @@ import { cssVar } from '../scene/themeColors';
 import { CONTROL } from '../styles';
 import type { ViewMode } from '../types';
 import type { CameraDef } from './registry';
-import { Seg } from './ui';
-import { cameraGlyph } from './ui/glyphs';
+import { IconBar } from '@builderforce/design-system/react';
+import { segItem } from './ui';
+import { cameraIcon } from './ui/glyphs';
 import { TYPE } from './ui/type';
 
 export interface CameraBarProps {
@@ -40,16 +41,16 @@ export function CameraBar({ labels, cameras, mode, onMode, flat = false, onFlat 
     const sc = labels.surface.scene;
     return (
         <>
-            <Seg
-                label={labels.viewModesLabel} value={mode} onPick={(id) => onMode(id as ViewMode)}
-                items={cameras.filter((c) => c.switcher !== false).map((c) => ({ id: c.id, label: labels[c.labelKey], glyph: cameraGlyph(c.id) }))}
+            <IconBar
+                mode="toggle" label={labels.viewModesLabel} value={mode} onPick={(id) => onMode(id as ViewMode)}
+                items={cameras.filter((c) => c.switcher !== false).map((c) => segItem(c.id, labels[c.labelKey], cameraIcon(c.id)))}
             />
             {onFlat && drawsOnStage && (
-                <Seg
-                    label={sc.flatToggle} value={flat ? 'flat' : '3d'} onPick={(id) => onFlat(id === 'flat')}
+                <IconBar
+                    mode="toggle" label={sc.flatToggle} value={flat ? 'flat' : '3d'} onPick={(id) => onFlat(id === 'flat')}
                     items={[
-                        { id: '3d', label: sc.view3d, glyph: cameraGlyph('depth3d'), labelled: true, testId: 'kg-dim-3d' },
-                        { id: 'flat', label: sc.viewFlat, glyph: cameraGlyph('flat'), labelled: true, testId: 'kg-dim-flat' },
+                        segItem('3d', sc.view3d, cameraIcon('depth3d'), { testId: 'kg-dim-3d' }),
+                        segItem('flat', sc.viewFlat, cameraIcon('flat'), { testId: 'kg-dim-flat' }),
                     ]}
                 />
             )}

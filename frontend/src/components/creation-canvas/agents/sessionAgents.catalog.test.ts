@@ -8,7 +8,7 @@ import fr from '@/i18n/messages/fr.json';
 import zh from '@/i18n/messages/zh.json';
 import { ASKABLE_TOOLS, toolLabelKey } from '@/lib/sessionAgents/agentDuty';
 import { AGENT_STEPS, NEXT_ACTIONS } from '@/lib/sessionAgents/agentSteps';
-import { RUNTIME_STOPPED, STEP_LIMIT } from '@/lib/sessionAgents/runEnds';
+import { RUNTIME_STOPPED, STEP_LIMIT } from '@builderforce/agent-workforce/session-run/contract';
 import { SUGGESTED_LEADS } from '@/lib/sessionAgents/sessionAgentRoster';
 
 const CATALOGS = { en, zh, es, fr, de } as Record<string, { sessionAgents: unknown }>;

@@ -13,7 +13,8 @@ import { muted } from '../../styles';
 import { TYPE } from '../ui/type';
 import type { PanelProps } from '../registry';
 import { Section } from '../drawers/ui';
-import { Segmented } from '../ui';
+import { IconBar } from '@builderforce/design-system/react';
+import { segItem } from '../ui';
 import { FixChecksList } from './FixChecksList';
 import { FixPreviewView } from './FixPreviewView';
 import { FixPrimary } from './FixPrimary';
@@ -43,9 +44,9 @@ export function FixFlowView({ finding, graph, labels, source, onCompose, onChang
         <div data-testid="kg-fix-flow" style={{ display: 'grid', gap: 16, minWidth: 0 }}>
             <Section title={t.title}>
                 <p data-testid="kg-fix-queue" style={{ ...muted, margin: 0 }}>{fixQueueText(counts, labels)}</p>
-                <Segmented
-                    label={t.mode.group} value={flow.mode} onChange={(id) => flow.setMode(id as FixMode)}
-                    items={[{ id: 'apply', label: t.mode.apply, disabled: !codemod, ...(codemod ? {} : { title: t.mode.noCodemod }) }, { id: 'prompt', label: t.mode.prompt }]}
+                <IconBar
+                    mode="toggle" label={t.mode.group} value={flow.mode} onPick={(id) => flow.setMode(id as FixMode)}
+                    items={[segItem('apply', t.mode.apply, 'tools', { disabled: !codemod, title: codemod ? undefined : t.mode.noCodemod }), segItem('prompt', t.mode.prompt, 'message')]}
                 />
                 {flow.mode === 'apply'
                     ? <FixPreviewView files={flow.preview.files} fromHost={flow.preview.fromHost} labels={labels} />

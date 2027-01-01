@@ -177,8 +177,9 @@
 .bf-ws__people { flex: 0 0 auto; height: 16px; }
 .bf-ws__actions { display: flex; flex-wrap: wrap; gap: 4px; }
 .bf-ws__more { flex: 0 0 auto; }
-.bf-ws__more[open] { flex: 1 1 100%; }
-.bf-ws__more > summary { width: 24px; margin-inline-start: auto; border-radius: 4px; text-align: center; line-height: 20px; list-style: none; cursor: pointer; }
+.bf-ws__more .aw-pop__menu { inset-inline: auto 0; max-width: min(18rem, calc(100vw - 48px)); }
+.bf-ws__more .aw-pop__item span { overflow-wrap: anywhere; }
+.bf-ws__more > summary { width: 24px; margin-inline-start: auto; border-radius: 4px; justify-content: center; line-height: 20px; list-style: none; cursor: pointer; }
 .bf-ws__more > summary::-webkit-details-marker { display: none; }
 .bf-ws__more > summary:hover { background: var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground)); }
 

@@ -38,6 +38,22 @@ describe('a connection’s path', () => {
         expect(ribbons.positions.every(Number.isFinite)).toBe(true);
     });
 
+    it('regression: the style a person chose is drawn: broken lines, the ends, and the shortest way', () => {
+        const curve = edgeCurve(box(0, 0), box(20, 0))!;
+        const triangles = (style?: Parameters<typeof drawEdge>[5]) => {
+            const ribbons = new Ribbons();
+            drawEdge(ribbons, curve, 0.05, 0, [1, 1, 1, 1], style);
+            return ribbons.index.length / 3;
+        };
+        const plain = triangles();
+        expect(triangles({ ends: 'both' })).toBe(plain + 1);
+        expect(triangles({ ends: 'none' })).toBe(plain - 1);
+        expect(triangles({ ends: 'open' })).toBe(plain + 3);
+        expect(triangles({ dash: 'dashed' })).toBeGreaterThan(plain);
+        expect(triangles({ dash: 'dotted' })).toBeGreaterThan(triangles({ dash: 'dashed' }));
+        expect(edgeCurve(box(0, 0), box(20, 0), true)!.c.z).toBe(0);
+    });
+
     it('follows an object on its way, and skips an end that is not on the field', () => {
         const objects = fieldObjects([row('a', 0, 0), row('b', 20, 0), { id: 'c', title: 'c' }]);
         const edges = [{ id: '1', from: 'a', to: 'b', label: '' }, { id: '2', from: 'a', to: 'c', label: '' }];

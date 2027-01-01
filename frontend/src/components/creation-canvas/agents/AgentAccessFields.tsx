@@ -4,6 +4,7 @@ import { Select } from '@/components/Select';
 import { Button, LabelField } from '@/components/ui';
 import { ASKABLE_TOOLS, toolLabelKey } from '@/lib/sessionAgents/agentDuty';
 import type { ObjectAccessLevel, SessionAgentAccess } from '@/lib/sessionAgentsApi';
+import { useBoardObjectNames } from './useBoardObjectNames';
 import styles from './sessionAgents.module.css';
 
 const OBJECT_LEVELS = ['read', 'edit', 'ask'] as const satisfies readonly ObjectAccessLevel[];
@@ -24,12 +25,14 @@ export function AgentAccessFields({ access, objects, onChange }: AgentAccessFiel
   const [adding, setAdding] = useState('');
   // Access is kept by the id as the API stores it: lowercase.
   const named = Object.entries(access.objects);
-  const nameOf = (id: string) => objects.find((object) => object.id.toLowerCase() === id)?.name ?? t('gone');
+  const boardName = useBoardObjectNames(objects);
+  const nameOf = (id: string) => boardName(id) ?? t('gone');
+  const asked = new Set(access.askFirst);
   const unnamed = objects.filter((object) => !(object.id.toLowerCase() in access.objects));
   const setObject = (id: string, level: ObjectAccessLevel) => onChange({ ...access, objects: { ...access.objects, [id]: level } });
   const removeObject = (id: string) => onChange({ ...access, objects: Object.fromEntries(named.filter(([other]) => other !== id)) });
   const toggleTool = (key: (typeof ASKABLE_TOOLS)[number]) => onChange({
-    ...access, askFirst: access.askFirst.includes(key) ? access.askFirst.filter((other) => other !== key) : [...access.askFirst, key],
+    ...access, askFirst: asked.has(key) ? access.askFirst.filter((other) => other !== key) : [...access.askFirst, key],
   });
 
   return (
@@ -66,7 +69,7 @@ export function AgentAccessFields({ access, objects, onChange }: AgentAccessFiel
         <summary>{t('askFirst', { count: access.askFirst.length })}</summary>
         {ASKABLE_TOOLS.map((key) => (
           <label key={key} className={styles.check}>
-            <input type="checkbox" checked={access.askFirst.includes(key)} onChange={() => toggleTool(key)} />
+            <input type="checkbox" checked={asked.has(key)} onChange={() => toggleTool(key)} />
             {t(`tool.${toolLabelKey(key)}` as 'tool.objects_add')}
           </label>
         ))}

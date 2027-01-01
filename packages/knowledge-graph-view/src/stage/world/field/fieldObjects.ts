@@ -18,6 +18,6 @@ export function fieldObjects(places: readonly AgentWorldRow[]): FieldObjects {
 export function fieldCurves(edges: readonly WorldObjectEdge[], objects: FieldObjects, state: Pick<FieldPreviewState, 'offsets' | 'size'>): (EdgeCurve | null)[] {
     return edges.map((edge) => {
         const from = objects.get(edge.from), to = objects.get(edge.to);
-        return from && to ? edgeCurve(previewRect(edge.from, from.at, state), previewRect(edge.to, to.at, state)) : null;
+        return from && to ? edgeCurve(previewRect(edge.from, from.at, state), previewRect(edge.to, to.at, state), edge.straight) : null;
     });
 }

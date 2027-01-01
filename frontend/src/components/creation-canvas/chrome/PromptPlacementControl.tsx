@@ -8,22 +8,20 @@ import styles from '../styles/studioHeader.module.css';
 export interface PromptPlacementControlProps {
   value: CanvasPromptPlacement;
   onChange: (placement: CanvasPromptPlacement) => void;
-  /** The Brain panel is a placement the prompt can be docked into. */
-  dockAvailable: boolean;
 }
 
 const ARROW_STEP: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
 /** Where the prompt sits: docked in Brain, floating over the board, or closed. */
-export function PromptPlacementControl({ value, onChange, dockAvailable }: PromptPlacementControlProps) {
+export function PromptPlacementControl({ value, onChange }: PromptPlacementControlProps) {
   const t = useTranslations('creationCanvas');
-  const options = PROMPT_PLACEMENT_OPTIONS.filter((option) => option.id !== 'docked' || dockAvailable || value === 'docked');
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = ARROW_STEP[event.key];
     if (!step) return;
-    const index = options.findIndex((option) => option.id === value);
-    const next = options[(index + step + options.length) % options.length];
+    const count = PROMPT_PLACEMENT_OPTIONS.length;
+    const index = PROMPT_PLACEMENT_OPTIONS.findIndex((option) => option.id === value);
+    const next = PROMPT_PLACEMENT_OPTIONS[(index + step + count) % count];
     if (!next) return;
     event.preventDefault();
     onChange(next.id);
@@ -38,7 +36,6 @@ export function PromptPlacementControl({ value, onChange, dockAvailable }: Promp
       className={styles.pill}
       aria-checked={value === option.id}
       tabIndex={value === option.id ? 0 : -1}
-      disabled={!options.includes(option)}
       aria-label={t(option.labelKey)}
       title={t(option.labelKey)}
       data-placement-option={option.id}

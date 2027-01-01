@@ -129,15 +129,22 @@ function readAccessor<T extends Float32Array | Uint32Array>(source: GltfSource, 
   const values = allocate(count * width);
   const scaled = accessor.normalized === true ? (value: number): number => Math.max(-1, value / component.max) : (value: number): number => value;
   elements?.((element, part, value) => { values[element * width + part] = scaled(value); });
-  return sparse && !applySparse(source, sparse, { component, width, count }, values, scaled) ? null : { values, width, count };
+  return sparse && !applySparse(source, sparse, { component, width, count, values, scaled }) ? null : { values, width, count };
 }
 
 /** A sparse accessor may have no base bytes at all, so nothing in the file bounds it but this. */
 const MAX_SPARSE_ELEMENTS = 3_000_000;
 
-function applySparse(
-  source: GltfSource, sparse: GltfObject, shape: { component: Component; width: number; count: number }, values: Float32Array | Uint32Array, scaled: (value: number) => number,
-): boolean {
+/** What a sparse accessor's changes are written over. */
+interface SparseTarget {
+  component: Component;
+  width: number;
+  count: number;
+  values: Float32Array | Uint32Array;
+  scaled(value: number): number;
+}
+
+function applySparse(source: GltfSource, sparse: GltfObject, { values, scaled, ...shape }: SparseTarget): boolean {
   const count = whole(sparse.count);
   const indices = isObject(sparse.indices) ? sparse.indices : null;
   const replaced = isObject(sparse.values) ? sparse.values : null;

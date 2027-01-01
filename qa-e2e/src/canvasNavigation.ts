@@ -32,7 +32,36 @@ export async function openPlace(page: Page, name: string) {
   await tools.locator('.aw-search-results').getByRole('button', { name, exact: true }).last().click();
 }
 
-/** The open Board's object picker, opened if it is not already. */
+/** An object's settings panel, whatever its kind. */
+const settingsPanel = (page: Page) => page.locator('[role="dialog"][data-testid^="canvas-node-panel-"]');
+
+/**
+ * Pick a kind and put it on the World's ground. The ground waits for a spot, and Enter takes the middle; with no ground drawn yet
+ * the object goes there by itself. Either way its settings open with it, and are returned.
+ */
+export async function addObject(page: Page, kind: string): Promise<Locator> {
+  const picker = await openObjectPicker(page);
+  await picker.locator('input').fill(kind);
+  await page.getByTestId(`canvas-picker-${kind}`).click();
+  const spot = page.getByTestId('aw-field-notice');
+  const settings = settingsPanel(page);
+  await expect(spot.or(settings).first()).toBeVisible();
+  if (await spot.isVisible()) await spot.press('Enter');
+  await expect(settings).toBeVisible();
+  return settings;
+}
+
+/** Add an object, close its settings and open the object itself by its title, in the World's object panel. */
+export async function openNewObject(page: Page, kind: string): Promise<void> {
+  const settings = await addObject(page, kind);
+  const title = await settings.getByRole('textbox', { name: 'Name', exact: true }).inputValue();
+  await settings.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(settings).toBeHidden();
+  await openPlace(page, title);
+  await expect(page.getByTestId('agent-world-object')).toBeVisible();
+}
+
+/** The World's object picker, opened if it is not already. */
 export async function openObjectPicker(page: Page): Promise<Locator> {
   const picker = page.getByTestId('canvas-object-picker');
   if (!(await picker.isVisible())) await page.getByTestId('canvas-quick-add').click();

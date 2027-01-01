@@ -7,7 +7,7 @@ const t = (key: string, values?: Record<string, unknown>) => `T:${key}${values ?
 
 vi.mock('@/lib/modelStudio/webModelStudioClient', () => ({ webModelStudioClient: { evaluateModel } }));
 vi.mock('../canvasBoardSlices', () => ({
-  useCanvasFlowRefs: () => ({ flowRef: { current: null }, placeAppendedRef: { current: (_b: unknown, n: unknown) => n } }),
+  useCanvasFlowRefs: () => ({ placeAppendedRef: { current: (_b: unknown, n: unknown) => n } }),
   useCanvasFocusSlice: () => ({ setTrainingFocus: vi.fn() }),
   useCanvasGraph: () => ({ nodes: state.nodes, setNodes: state.setNodes, setEdges: state.setEdges }),
   useCanvasI18nSlice: () => ({ t }),

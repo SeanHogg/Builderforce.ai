@@ -8,7 +8,8 @@
  *      attached host-side — the page never holds a token);
  *   3. a headless Chromium loads the launcher URL; the plugin runs the workforce (`createWorkforceRuntime`);
  *   4. `workforceChannel` binds the page's `runtime.call`, so `POST /workforce/call` reaches the live workforce;
- *   5. the run ends when the plugin reports (`__BF_SCHEDULED_RUN__`) or the ceiling passes; everything is torn down.
+ *   5. the plugin reports (`__BF_SCHEDULED_RUN__`) or the ceiling passes; after a success the session's assigned agents run
+ *      on this side (`sessionAgents.mjs`) while the app is up; then everything is torn down.
  *
  * The session tokens never leave this file's callers: they reach only the model relay, never a log line or the page.
  */
@@ -20,6 +21,7 @@ import { gatewayForwardAi, gatewayPlatformFetch } from './modelRelay.mjs';
 import { writeProjectFiles } from './projectFiles.mjs';
 import { pollForResult } from './runResult.mjs';
 import { createChatPublisher, startChatFlush } from './chatPublisher.mjs';
+import { withSessionAgents } from './sessionAgents.mjs';
 
 const DEFAULT_MAX_RUN_MS = 15 * 60_000;
 export const PLUGIN_ID = 'agents';
@@ -72,6 +74,8 @@ const defaultDeps = {
   readPlugin: () => readFile(PLUGIN_FILE, 'utf8'),
   // agent-workforce's `readJsonResponse`, as the build bundles it for Node (`plugin/readJson.entry.mjs`).
   readJsonResponse: async () => (await import('./plugins/readJson.mjs')).readJsonResponse,
+  // The host of the session's assigned agents, bundled the same way (`plugin/sessionAgents.entry.mjs`).
+  loadSessionAgentHost: () => import('./plugins/sessionAgents.mjs'),
   log: (line) => console.log(line),
 };
 
@@ -119,12 +123,13 @@ export async function runWorkforceSession(body, channel, deps = defaultDeps) {
   try {
     await writeProjectFiles(path.join(dir, 'project'), files);
     const module = await deps.readPlugin();
+    const platformFetch = gatewayPlatformFetch({ apiBaseUrl, tenantToken: body.session.tenantToken, readJsonResponse: await deps.readJsonResponse(), boardSessionId: sessionId, fetchImpl: deps.fetch });
     launcher = await deps.createLauncher({
       projectDir: path.join(dir, 'project'),
       tls: { storeDir: path.join(dir, 'ca') },
       forwardAi: gatewayForwardAi({ apiBaseUrl, tenantToken: body.session.tenantToken }),
       workforceStateApplicationId: projectId == null ? undefined : String(projectId),
-      platformFetch: gatewayPlatformFetch({ apiBaseUrl, tenantToken: body.session.tenantToken, readJsonResponse: await deps.readJsonResponse(), boardSessionId: sessionId }),
+      platformFetch,
       // The owner's pre-approved grant set (WC-G020) and the due objects (WC-G023) reach the plugin as config: grants and
       // object ids are data, never a credential, so they may sit in the page (the tenant token never does).
       plugins: [{ id: PLUGIN_ID, module, config: pluginConfig({ approvedGrants, dueObjectIds, sessionDue, dueAgents, unsupportedObjects, projectId, runId: body.runId, sessionId }) }],
@@ -147,7 +152,8 @@ export async function runWorkforceSession(body, channel, deps = defaultDeps) {
     // The report an agent settled with just before the run ended still reaches the chat.
     await stopChat?.();
     stopChat = undefined;
-    return outcome;
+    // Before the teardown below: these agents work in the app this run has up.
+    return await withSessionAgents(outcome, { sessionId, sessionDue, runId: body.runId, platformFetch, deadline, loadHost: deps.loadSessionAgentHost, log: deps.log });
   } finally {
     await stopChat?.().catch((error) => deps.log(`[session-runner] chat flush: ${String(error instanceof Error ? error.message : error).slice(0, 200)}`));
     detach?.();

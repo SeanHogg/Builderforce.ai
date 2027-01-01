@@ -1,12 +1,13 @@
 /** Selected, to the mockup (657-666): Agent / Object / Events sub-tabs. Events is the hub's log, one JSON object per line. */
 import { useState, type ReactNode } from 'react';
+import { IconBar, type IconName } from '@builderforce/design-system/react';
 import type { AgentWorldCopy } from './agentWorldTypes';
 
 const SUBS = [
-    { id: 'agent', labelKey: 'subAgent' },
-    { id: 'object', labelKey: 'subObject' },
-    { id: 'events', labelKey: 'subEvents' },
-] as const satisfies readonly { id: string; labelKey: keyof AgentWorldCopy }[];
+    { id: 'agent', labelKey: 'subAgent', icon: 'bot' },
+    { id: 'object', labelKey: 'subObject', icon: 'three-d' },
+    { id: 'events', labelKey: 'subEvents', icon: 'activity' },
+] as const satisfies readonly { id: string; labelKey: keyof AgentWorldCopy; icon: IconName }[];
 type Sub = (typeof SUBS)[number]['id'];
 
 export interface SelectedPaneProps {
@@ -28,10 +29,8 @@ export function SelectedPane({ copy, agent, object, events, initial }: SelectedP
     );
     return (
         <div className="aw-selected">
-            <div className="ds-tabs aw-subseg" role="tablist" aria-label={copy.tabSelected}>
-                {SUBS.map(s => <button key={s.id} type="button" role="tab" className="ds-tab" aria-selected={sub === s.id} data-testid={`agent-world-sub-${s.id}`}
-                    onClick={() => setSub(s.id)}>{copy[s.labelKey]}</button>)}
-            </div>
+            <IconBar label={copy.tabSelected} value={sub} onPick={id => setSub(id as Sub)}
+                items={SUBS.map(s => ({ id: s.id, label: copy[s.labelKey], icon: s.icon, data: { 'data-testid': `agent-world-sub-${s.id}` } }))} />
             <div role="tabpanel">{body ?? <p className="aw-empty">{copy.emptySelected}</p>}</div>
         </div>
     );

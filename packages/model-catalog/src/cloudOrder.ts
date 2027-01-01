@@ -17,7 +17,12 @@ export function cleanByoVendors(raw: unknown): string[] {
 
 /** Restrict existing candidates only. Keep the gateway's model ranking within each account. */
 export function orderedByo<T>(items: readonly T[], vendors: readonly string[], vendor: (item: T) => string | undefined): T[] {
-  return vendors.flatMap((id) => items.filter((item) => vendor(item) === id));
+  const held = new Map<string, T[]>(vendors.map((id) => [id, []]));
+  for (const item of items) {
+    const id = vendor(item);
+    if (id !== undefined) held.get(id)?.push(item);
+  }
+  return vendors.flatMap((id) => held.get(id)!);
 }
 
 export const CLOUD_ORDERS = ['inferred', 'free_first', 'byo_first'] as const;

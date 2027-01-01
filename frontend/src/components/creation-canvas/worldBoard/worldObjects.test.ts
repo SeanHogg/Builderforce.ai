@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '@/domains/canvas/domain/boardGraph';
 import { GROUND_PER_PX, boardToGround, groundCentreToBoard } from '@builderforce/knowledge-graph-view';
 import type { CreationFlowNode } from '../CreationNode';
-import { groundEdges, groundObjectOf, stepOutletsOf } from './worldObjects';
+import { cardResizeChange, groundEdges, groundObjectOf, stepOutletsOf } from './worldObjects';
 
 const node = (data: Record<string, unknown>, at = { x: 120, y: -40 }, size = { width: 300, height: 200 }) =>
   ({ id: 'n1', type: 'creation', position: at, ...size, data: { title: 'One', ...data } }) as unknown as CreationFlowNode;
@@ -35,6 +35,18 @@ describe('a board object on the World\'s ground', () => {
     expect(object.ink![0]!.points[1]!.z).toBeCloseTo(100 * GROUND_PER_PX);
   });
 
+  it('regression: a drawing is resized with its marks, below the smallest card, and a locked one is not', () => {
+    const marks = { kind: 'drawing', drawingWidth: 300, drawingHeight: 156, strokes: [{ id: 's', tool: 'pen', points: [{ x: 8, y: 8 }, { x: 292, y: 148 }], stroke: '#ff0000', strokeWidth: 10 }] };
+    const drawn = { ...node(marks), width: undefined, height: undefined, style: { width: 300, height: 200 } } as CreationFlowNode;
+    expect(groundObjectOf(drawn, same)!.object.resizable).toEqual({ width: 24 * GROUND_PER_PX, depth: 68 * GROUND_PER_PX });
+    expect(cardResizeChange(drawn, { width: 150, height: 122 })).toMatchObject({ type: 'replace', item: {
+      id: 'n1', position: { x: 120, y: -40 }, style: { width: 150, height: 122 },
+      data: { drawingWidth: 150, drawingHeight: 78, strokes: [{ id: 's', strokeWidth: 10, points: [{ x: 4, y: 4 }, { x: 146, y: 74 }] }] },
+    } });
+    expect(cardResizeChange(drawn, { width: 1, height: 1 })).toMatchObject({ item: { style: { width: 24, height: 68 } } });
+    expect(cardResizeChange(node({ ...marks, placementLocked: true }), { width: 150, height: 122 })).toBeNull();
+  });
+
   it('offers each way out of a step that decides, and one unnamed way out of every other object', () => {
     expect(stepOutletsOf(node({ kind: 'flowStep', stepKind: 'branch' }))).toEqual([{ id: 'outlet:true', name: 'true' }, { id: 'outlet:false', name: 'false' }]);
     expect(stepOutletsOf(node({ kind: 'flowStep', stepKind: 'agent' }))).toBeNull();
@@ -50,5 +62,16 @@ describe('a board object on the World\'s ground', () => {
       { id: 'e1', from: 'object:a', to: 'object:b', label: 'false', strong: true },
       { id: 'e2', from: 'object:b', to: 'object:c', label: '' },
     ]);
+  });
+
+  it('regression: a connection is drawn in the style it is stored with', () => {
+    const styled = (connectionStyle: unknown) => groundEdges([{ id: 'e', source: 'a', target: 'b', data: { connectionStyle } }] as unknown as Edge[])[0];
+    expect(styled({ line: 'dashed', ends: 'both', router: 'straight' })).toMatchObject({ dash: 'dashed', ends: 'both', straight: true });
+    expect(styled({ line: 'solid', ends: 'arrow', router: 'smoothstep' })).toEqual({ id: 'e', from: 'object:a', to: 'object:b', label: '' });
+  });
+
+  it('regression: a connection recedes only when both its ends are out of what is being read', () => {
+    const edges = [{ id: 'e1', source: 'a', target: 'b' }, { id: 'e2', source: 'b', target: 'c' }] as unknown as Edge[];
+    expect(groundEdges(edges, new Set(['a', 'b'])).map((edge) => edge.faint)).toEqual([true, undefined]);
   });
 });

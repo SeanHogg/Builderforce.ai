@@ -71,5 +71,7 @@ export interface ObjectViewModel {
     /** The host's publish flow is open now (Publish reads pressed). */
     publishActive?: boolean;
     onSelectToEdit?: (on: boolean) => void;
+    /** Goes inside the object. Absent ⇒ it has no inside. */
+    onEnter?: () => void;
     onClose: () => void;
 }

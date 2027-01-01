@@ -3,7 +3,7 @@ import { useTranslations } from 'next-intl';
 import { foldProtocol, type AskDecision, type WorldState } from '@builderforce/agent-world';
 import { isCanvasAgentToolKey } from '@builderforce/creation-canvas-contract';
 import { createSharedPoll, useSharedPoll } from '@/hooks/usePolledResource';
-import { faultText } from '@/lib/apiClient';
+import { useErrorText } from '@/i18n/useErrorMessage';
 import { approvalsApi } from '@/lib/builderforceApi';
 import { objectPlaceId } from '@/lib/canvas/worldPlaceIds';
 import { toolLabelKey } from '@/lib/sessionAgents/agentDuty';
@@ -37,22 +37,27 @@ const isQuestion = ({ kind }: Pick<SessionApproval, 'kind'>) => kind !== 'approv
 export function useSessionApprovalInbox(desk: WorldAskDesk): WorldAskDesk {
   const board = useCanvasBoardBridge();
   const t = useTranslations('sessionAgents');
+  const errorText = useErrorText();
   // Somebody who may not edit the board is not asked about changes to it.
   const sessionId = board?.persistence === 'server' && board.edits ? board.sessionId : null;
   const { value: waiting } = useSharedPoll(approvalsPoll, sessionId ?? '', sessionId !== null);
   const objects = board?.objects;
   const worldState = useMemo(() => {
+    if (waiting.length === 0) return desk.worldState;
     let state = desk.worldState;
+    const present = new Set(state.agents.map(({ id }) => id));
+    const objectOf = new Map((objects ?? []).map((object) => [object.id, object]));
     for (const approval of waiting) {
       const agentRef = approval.agentRef ?? `cloud-run:${approval.executionId ?? approval.id}`;
       const agentId = worldFigureId(state, agentRef);
       const stamp = { seq: 0, ts: Date.parse(approval.createdAt) || 0 };
-      if (!state.agents.some(({ id }) => id === agentId)) {
+      if (!present.has(agentId)) {
+        present.add(agentId);
         state = foldProtocol(state, { type: 'agent.joined', agentId, role: approval.agentName ?? agentId, ...(approval.agentName ? { name: approval.agentName } : {}), source: 'workforce' }, stamp);
       }
       const edit = approval.canvasEdit;
       const ids = edit?.objectIds ?? [];
-      const names = ids.flatMap((id) => { const object = objects?.find((candidate) => candidate.id === id); return object ? [creationObjectName(object.data)] : []; });
+      const names = ids.flatMap((id) => { const object = objectOf.get(id); return object ? [creationObjectName(object.data)] : []; });
       const action = edit && isCanvasAgentToolKey(edit.tool) ? t(`access.tool.${toolLabelKey(edit.tool)}` as 'access.tool.objects_add') : null;
       state = foldProtocol(state, {
         type: 'agent.waiting', agentId, askId: askIdOf(approval), kind: isQuestion(approval) ? 'question' : 'approval', options: [],
@@ -73,7 +78,7 @@ export function useSessionApprovalInbox(desk: WorldAskDesk): WorldAskDesk {
         : { status: decision.approved ? 'approved' : 'rejected', ...(answer ? { reviewNote: answer } : {}) });
     } catch (error) {
       // error-logging: the API client has reported the failed request. Thrown on, so the card stays open and never reads as answered.
-      const message = t('ask.failed', { reason: faultText(error) });
+      const message = t('ask.failed', { reason: errorText(error) });
       board?.notice(message);
       throw new Error(message, { cause: error });
     } finally {

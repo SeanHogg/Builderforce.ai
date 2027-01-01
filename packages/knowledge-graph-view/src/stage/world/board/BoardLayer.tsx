@@ -1,6 +1,6 @@
 /**
  * The board's world layer (`worldLayers.ts`, id `board`): the adapter that reads the shell's places (`usePlaceLayer`) and
- * lays the board behind the HQ (a card a person moved lies on its own spot instead, `placeRows`), its pad tagged for its rows (landmark `board`: Board, Ideas) and every card lying on it,
+ * lays the board behind the HQ (a card a person moved lies on its own spot instead, `placeRows`), its pad tagged for its rows (landmark `board`: Ideas on the web, the task board in the editor) and every card lying on it,
  * each tagged for its own row. The visuals (`BoardPad`, `BoardCard`) take only what `boardScene` derives here; the board's
  * plate comes from the one place-plate system (`placeAnchors`, anchor `board`). Everything it draws is in design units,
  * scaled by `U`.

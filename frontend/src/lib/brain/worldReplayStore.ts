@@ -30,6 +30,8 @@ interface DayState extends ReplayDayWindow {
   /** The last page said there was nothing more to read then. */
   ended: boolean;
   readAt: number;
+  /** The read that last wrote it; 0 before the first. */
+  reader: number;
 }
 
 export interface WorldReplayStore {
@@ -44,7 +46,7 @@ export interface WorldReplayStore {
   version(): number;
 }
 
-const freshDay = (from: number): DayState => ({ from, events: [], through: from, sources: [], days: [], loading: false, ended: false, readAt: -Infinity });
+const freshDay = (from: number): DayState => ({ from, events: [], through: from, sources: [], days: [], loading: false, ended: false, readAt: -Infinity, reader: 0 });
 
 /** Whether `state` has to be read on to show `at`, and may be now. */
 function wanted(state: DayState, at: number, now: number): boolean {
@@ -65,27 +67,31 @@ export function createWorldReplayStore(read: (query: WorldReplayQuery) => Promis
   let version = 0;
   let kept = DAYS_KEPT;
 
+  let readers = 0;
+
   const put = (state: DayState) => {
-    // A day dropped while it was being read stays dropped.
-    if (!days.has(state.from)) return;
     days.set(state.from, state);
     changed();
   };
+  /** A day dropped while it was being read stays dropped, and one looked at again since then belongs to its new read. */
+  const owns = ({ from, reader }: DayState) => days.get(from)?.reader === reader;
 
   async function load(from: number, at: number): Promise<void> {
-    let state = days.get(from);
-    if (!state || !wanted(state, at, clock())) return;
+    const found = days.get(from);
+    if (!found || !wanted(found, at, clock())) return;
+    let state: DayState = { ...found, reader: ++readers };
     put({ ...state, loading: true });
     try {
       do {
         const page = await read({ from, to: from + DAY_MS, ...(state.cursor ? { cursor: state.cursor } : {}) });
+        if (!owns(state)) return;
         state = withPage(state, page, clock());
         // Shown page by page; the day stays marked as loading until the time asked for is reached.
         put({ ...state, loading: !state.ended && state.through <= at });
-      } while (!state.ended && state.through <= at && days.has(from));
+      } while (!state.ended && state.through <= at && owns(state));
     } catch (caught) {
       // The client has reported it; here it is shown with the day, and the next look at the day tries again.
-      put({ ...state, loading: false, error: caught instanceof Error ? caught : new Error(String(caught)), readAt: clock() });
+      if (owns(state)) put({ ...state, loading: false, error: caught instanceof Error ? caught : new Error(String(caught)), readAt: clock() });
     }
   }
 

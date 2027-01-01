@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useCanvasDrawingSlice, useCanvasFlowRefs, useCanvasSurfaceSlice } from '../canvasBoardSlices';
+import { useCanvasFlowRefs, useCanvasSurfaceSlice } from '../canvasBoardSlices';
 import { useCanvasActionGroup } from '../canvasActionsContext';
 import { useCanvasChatPlacement } from '../canvasChatContext';
 import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
@@ -9,11 +9,10 @@ import styles from '../CreationCanvas.module.css';
 export function CanvasBoardStage({ children }: { children: ReactNode }) {
   const { flowWrapRef } = useCanvasFlowRefs();
   const { surface } = useCanvasSurfaceSlice();
-  const { drawingMode } = useCanvasDrawingSlice();
   const { brainDock } = useSessionDockSlice();
   const { brainDockDrawn: brainOpen } = useCanvasChatPlacement();
   const { brainDockReserved } = useCanvasActionGroup('brain');
-  const { onCanvasPointerDown: onPointerDown, onCanvasPointerMove: onPointerMove, onCanvasPointerUp: onPointerUp, onCanvasPointerCancel: onPointerCancel, onCanvasPointerLeave: onPointerLeave, onCanvasDragEnter: onDragEnter, onCanvasDragLeave: onDragLeave, onDrop } = useCanvasActionGroup('interaction');
+  const { onCanvasPointerMove: onPointerMove, onCanvasPointerLeave: onPointerLeave, onCanvasDragEnter: onDragEnter, onCanvasDragLeave: onDragLeave, onDrop } = useCanvasActionGroup('interaction');
   /** The edge the Brain dock takes from the board, or `none`. */
   const brainSide = brainDockReserved > 0 ? brainDock.side : 'none';
   return <div
@@ -23,8 +22,7 @@ export function CanvasBoardStage({ children }: { children: ReactNode }) {
         data-brain-side={brainSide}
         // A phone renders the DOCKED placement as one bottom sheet, so what the board
         // loses there is the bottom edge — not a side. The phone layout moves the
-        // board controls off that edge from this, not from the side. An inline Brain
-        // is an Object on the board and takes no edge, so it must not set this.
+        // board controls off that edge from this, not from the side.
         //
         // It is the SAME condition that decides whether the dock is drawn at all
         // (`brainDockDrawn`), which it was not before: a surface that IS the conversation
@@ -32,11 +30,9 @@ export function CanvasBoardStage({ children }: { children: ReactNode }) {
         // the board's rail moved up to `top:56px` to clear a sheet that was not there,
         // and landed on the conversation's own header.
         data-brain-open={brainOpen ? 'true' : 'false'}
-        // The active surface, published to the stylesheet. It keys on "not the board"
-        // rather than on any single id, so a new runtime suppresses the flat viewport,
-        // the palette and the remote cursors without a new rule being written for it.
+        // The active surface, published to the stylesheet.
         data-view={surface}
-        data-cursor-mode={drawingMode ? 'draw' : 'pan'} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} onPointerLeave={onPointerLeave} onDragEnter={onDragEnter} onDragLeave={onDragLeave} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; }} onDrop={onDrop}>
+        onPointerMove={onPointerMove} onPointerLeave={onPointerLeave} onDragEnter={onDragEnter} onDragLeave={onDragLeave} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; }} onDrop={onDrop}>
     {children}
   </div>;
 }

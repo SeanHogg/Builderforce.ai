@@ -29,6 +29,7 @@ describe('the chats the World lists', () => {
 });
 
 describe('useChatTitles', () => {
+  // Braces: a function returned from `beforeEach` is run as its teardown, and `mockReset` returns the mock.
   beforeEach(() => { bridge.request.mockReset(); });
   afterEach(cleanup);
   const stored = (titles: Record<number, string>) => bridge.request.mockImplementation(async (_type: string, { args }: { args: [number] }) => ({ title: titles[args[0]] }));

@@ -77,7 +77,12 @@ function canonical(fields: Pick<BoardFields, 'title' | 'mode' | 'folder'>): { ti
 }
 
 /** The `folderId` column a folder name stands for; nothing when the payload names none, or the caller has no segment. */
-async function folderColumn(db: Db, ctx: SyncImportContext, tenantId: number, segmentId: string | null | undefined, name: string | null | undefined): Promise<{ folderId?: string | null }> {
+async function folderColumn(
+  db: Db,
+  ctx: SyncImportContext,
+  { tenantId, segmentId }: { tenantId: number; segmentId?: string | null },
+  name: string | null | undefined,
+): Promise<{ folderId?: string | null }> {
   if (name === undefined) return {};
   if (name === null) return { folderId: null };
   if (!segmentId) return {};
@@ -113,7 +118,7 @@ async function createBoard(
   if (!quota.allowed) return rejected(creationSessionQuotaError(quota).code);
   try {
     await inSavepoint(tx, async (savepoint) => {
-      const filed = await folderColumn(savepoint as unknown as Db, ctx, tenantId, segmentId, fields.folder);
+      const filed = await folderColumn(savepoint as unknown as Db, ctx, { tenantId, segmentId }, fields.folder);
       const writes = newCreationSessionStatements(savepoint as unknown as Db, {
         sessionId: id,
         tenantId,
@@ -170,7 +175,7 @@ async function updateBoard(
   const stored = canonical(parsed.value);
   if (sameCanonical(current, stored)) return appliedExisting(current, stored);
   if (session.status === 'deleted') return rejected('canvas_board_deleted');
-  const filed = await folderColumn(tx as unknown as Db, ctx, session.tenantId, session.segmentId, parsed.value.folder);
+  const filed = await folderColumn(tx as unknown as Db, ctx, session, parsed.value.folder);
   return commitBoardEntityEdit(
     tx,
     ctx,

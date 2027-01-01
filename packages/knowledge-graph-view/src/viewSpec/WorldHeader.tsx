@@ -1,5 +1,6 @@
 /** The shell's header, to the mockup (583-592): brand, project menu, methodology strip, then the tools (Views, search with Pinpoint, More). Presentation only; state is the shell's. Drawn only where the host has no page header of its own. */
-import { Icon } from '@builderforce/design-system/react';
+import { Icon, IconBar } from '@builderforce/design-system/react';
+import { DEFAULT_STAGES } from './worldMenus';
 import type { AgentWorldCopy, LibraryAction, AgentWorldSurfaceProps } from './agentWorldTypes';
 import { MenuItem, PopMenu } from './PopMenu';
 import { stageStrip, WorldHeaderTools, type WorldHeaderToolsProps } from './WorldHeaderTools';
@@ -46,9 +47,9 @@ export function WorldHeader({ siteName, workspacePicker, projects, onProject, on
                     <p className="aw-pop__note">{copy.saved}</p>
                 </>}
             </PopMenu>
-            <nav className="aw-stage-strip meth" aria-label={copy.stagesHeading} data-testid="agent-world-stages">{strip.map(row =>
-                <button key={row.id} type="button" className="ds-chip pill" title={row.desc ?? row.title} data-ready={row.ready || undefined}
-                    aria-current={row.current ? 'step' : undefined} onClick={() => onStage(row.id)}>{row.title}</button>)}</nav>
+            <IconBar className="aw-stage-strip meth" mode="toggle" label={copy.stagesHeading} data={{ 'data-testid': 'agent-world-stages' }}
+                value={strip.find(row => row.current)?.id ?? null} onPick={onStage}
+                items={strip.map(row => ({ id: row.id, label: row.title, icon: DEFAULT_STAGES.find(stage => stage.id === row.id)?.icon, title: row.desc ?? row.title, data: { 'data-ready': row.ready ? 'true' : undefined } }))} />
             <span className="aw-spacer" />
             <WorldHeaderTools {...tools} />
         </header>

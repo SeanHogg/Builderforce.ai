@@ -1,5 +1,5 @@
 /** Who answers a Brain turn — the addressed or connected agents, and which of them are REAL agents. */
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '@/domains/canvas/domain/boardGraph';
 import { mentionedBoardAgents } from '@/lib/canvas/agentMentions';
 import { boardAgents } from '@/lib/canvas/boardAgents';
 import type { CanvasAgentParticipant } from '@/lib/creationAgentChat';

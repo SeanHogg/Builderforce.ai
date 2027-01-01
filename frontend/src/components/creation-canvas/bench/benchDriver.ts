@@ -16,7 +16,7 @@
 
 import { dropRun, getRunDeliveredTrace, getRunWorkflow, stopRun, type BrainAction, type BrainStreamFn } from '@seanhogg/builderforce-brain-embedded';
 import { canvasToolRequiresAccount } from '@builderforce/creation-canvas-contract';
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '@/domains/canvas/domain/boardGraph';
 import type { BenchDriver } from '@builderforce/pipeline-bench/contract';
 import { prepareBrowserWorkspace, nextBenchKey, runBenchDriver } from '@builderforce/pipeline-bench/driver-kit';
 import { CanvasRunAbortedError } from '@/lib/canvasAiErrors';

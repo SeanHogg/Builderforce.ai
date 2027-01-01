@@ -209,12 +209,13 @@
 .outlineActions { display:grid; gap:6px; }
 .canvasOutline .outlineActions button { justify-self:start; min-width:32px; min-height:32px; padding:4px 8px; border-radius:var(--radius-sm); }
 .canvasOutline .outlineAdd:hover,.canvasOutline .outlineActions button:hover { background:var(--canvas-hover); }
-.canvasOutline .outlineAdd:focus-visible,.canvasOutline .outlineActions :is(button,select):focus-visible { outline:2px solid var(--canvas-accent); outline-offset:1px; }
+.canvasOutline .outlineAdd:focus-visible,.canvasOutline .outlineActions :is(button,select,input):focus-visible { outline:2px solid var(--canvas-accent); outline-offset:1px; }
 .outlineActionsBody { display:grid; gap:6px; padding:0 8px 8px 0; }
 .outlineActionsBody label { display:grid; gap:3px; color:var(--canvas-muted); font-size:11px; }
-.outlineActionsBody select { box-sizing:border-box; width:100%; min-width:0; min-height:32px; }
+.outlineActionsBody :is(select,input) { box-sizing:border-box; width:100%; min-width:0; min-height:32px; }
+.outlineSize { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
 .canvasOutline .outlineActionsBody button[data-danger] { color:var(--danger-text); }
-@media (max-width:767px),(pointer:coarse) { .canvasOutline .outlineAdd,.canvasOutline .outlineActions button,.outlineActionsBody select { min-width:44px; min-height:44px; } }
+@media (max-width:767px),(pointer:coarse) { .canvasOutline .outlineAdd,.canvasOutline .outlineActions button,.outlineActionsBody :is(select,input) { min-width:44px; min-height:44px; } }
 .canvasOutlineEmpty { margin:0; padding:12px 10px; font-size:11px; }
 .canvasOutlineCount { margin:0; padding:7px 10px 0; color:var(--canvas-ink-soft); font-size:10px; }
 

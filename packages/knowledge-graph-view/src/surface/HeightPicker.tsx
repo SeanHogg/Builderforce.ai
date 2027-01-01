@@ -14,7 +14,10 @@ import type { ViewMode } from '../types';
 import { WorldGraphContext } from '../viewSpec/worldGraph';
 import { ChoiceMenu } from './ChoiceMenu';
 import { setBuildingHeight, useBuildingHeight } from './useBuildingHeight';
-import { Seg } from './ui/Seg';
+import { IconBar, type IconName } from '@builderforce/design-system/react';
+import { segItem } from './ui/segItem';
+
+const HEIGHT_ICONS: Readonly<Record<BuildingHeight, IconName>> = { layers: 'depth', loc: 'menu', parts: 'apps', changes: 'diff' };
 
 /** The cameras drawn as the level scene (Map and its 3D orbit). */
 const HEIGHT_MODES: readonly ViewMode[] = ['map', '3d'];
@@ -60,12 +63,9 @@ export function HeightPicker({ labels, mode, flat }: { labels: KnowledgeGraphLab
         );
     }
     return (
-        <Seg
-            label={sc.heightGroup} value={height} onPick={(id) => setBuildingHeight(id as BuildingHeight)}
-            items={[
-                { id: 'caption', label: sc.heightLabel, labelled: true, disabled: true },
-                ...BUILDING_HEIGHTS.map((id) => ({ id, label: heightWords(labels, id).label, title: heightWords(labels, id).say, labelled: true, testId: `kg-height-${id}` })),
-            ]}
+        <IconBar
+            mode="toggle" label={sc.heightGroup} value={height} onPick={(id) => setBuildingHeight(id as BuildingHeight)}
+            items={BUILDING_HEIGHTS.map((id) => segItem(id, heightWords(labels, id).label, HEIGHT_ICONS[id], { group: sc.heightLabel, title: heightWords(labels, id).say, testId: `kg-height-${id}` }))}
         />
     );
 }

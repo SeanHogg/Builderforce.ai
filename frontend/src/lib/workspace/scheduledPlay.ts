@@ -55,6 +55,8 @@ export function scheduledScopeFrom(search: string): { objectIds: string[]; sessi
 export interface ScheduledObjectsOutcome {
   ran: number;
   failures: string[];
+  /** Left out of a scheduled run on purpose, each with why. */
+  skipped?: string[];
 }
 
 /** The scheduled run this page was opened for, or null when it was not opened by one. */
@@ -154,8 +156,8 @@ async function withDueWork(played: ScheduledRunReport, noun: 'object' | 'agent',
   } catch (error) {
     return { status: 'failed', detail: `${played.detail}; the due ${noun}s could not run: ${message(error)}` };
   }
-  const { ran, failures } = outcome;
-  return foldDueWork(played, { ran, total: asked ?? ran + failures.length, failures, noun, verb: 'ran', always: asked !== undefined });
+  const { ran, failures, skipped } = outcome;
+  return foldDueWork(played, { ran, total: asked ?? ran + failures.length, failures, skipped, noun, verb: 'ran', always: asked !== undefined });
 }
 
 /**

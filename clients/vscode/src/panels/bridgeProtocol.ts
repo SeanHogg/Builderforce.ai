@@ -10,8 +10,8 @@
  * difference between "the host ignored this" and "the host has never heard of it".
  *
  * Naming every message in one union turns that class of bug into a compile error:
- * the sender cannot invent a name, and {@link assertHandled} lets a host prove at
- * compile time that its switch is exhaustive over the slice it owns.
+ * the sender cannot invent a name, and a host's handler record over the slice it
+ * owns is exhaustive at compile time.
  *
  * ── WHY NOT A PACKAGE ───────────────────────────────────────────────────────
  * The host (`src/`) and the webview (`webview/src/`) are one project tree, and the
@@ -389,20 +389,4 @@ export type LauncherEnvironmentCommand = (typeof LAUNCHER_ENVIRONMENT_COMMANDS)[
 
 export function isLauncherEnvironmentCommand(value: unknown): value is LauncherEnvironmentCommand {
   return typeof value === 'string' && (LAUNCHER_ENVIRONMENT_COMMANDS as readonly string[]).includes(value);
-}
-
-/**
- * Prove a host's `switch` covered every message in its slice.
- *
- * Call it in the `default` branch with the narrowed `msg.type`. Once every case is
- * present TypeScript narrows that value to `never` and the call compiles; the
- * moment a name is added to this file and not to that switch, it does not — which
- * is the whole point, because the runtime symptom is silence.
- *
- * It returns rather than throws: an unrecognised message at RUNTIME (an older
- * webview bundle against a newer host, which is a real state during an upgrade)
- * must be ignored, not crash the panel.
- */
-export function assertHandled(_exhausted: never): void {
-  /* compile-time only */
 }

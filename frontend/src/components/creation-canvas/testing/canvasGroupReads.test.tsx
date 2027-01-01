@@ -19,7 +19,7 @@ describe('what used to be carried is read from the published providers', () => {
   });
 
   it('regression: the inspector board is built beside its provider from the published action groups — each action bound to the inspected node', () => {
-    const setEdges = vi.fn();
+    const removeConnection = vi.fn();
     const runWorkflow = vi.fn();
     const openBrainDock = vi.fn();
     const startCanvasTurn = vi.fn();
@@ -28,13 +28,13 @@ describe('what used to be carried is read from the published providers', () => {
     const publishSite = vi.fn();
     const wrapper = ({ children }: { children: ReactNode }) => (
       <CanvasTestValues
-        board={{ setEdges, edges: [{ id: 'e1' }, { id: 'e2' }] } as never}
+        board={{ edges: [{ id: 'e1' }, { id: 'e2' }] } as never}
         boardState={{ inspectorFocus: null, brainTrace: [], creatingBuild: false, t: (key: string) => key } as never}
         sessionState={{ timeline: [] }}
         runtime={{ members: [], lockBlocked: false, updateNodeData: vi.fn(), updateWebsiteViewport: vi.fn() }}
         sites={{ publishSite }}
         actions={{
-          interaction: { openBrainDock, openBuiltinAgentSurface: vi.fn() }, intake: { openEvermindTraining, convertObjectToDiagram: vi.fn() }, publishing: { runWorkflow },
+          interaction: { openBrainDock, openBuiltinAgentSurface: vi.fn(), removeConnection }, intake: { openEvermindTraining, convertObjectToDiagram: vi.fn() }, publishing: { runWorkflow },
           turns: { startCanvasTurn }, files: { exportArtifact: vi.fn() }, resume: { tailorResumeFromNode },
         } as never}
       ><CanvasInspectorBoard>{children}</CanvasInspectorBoard></CanvasTestValues>
@@ -52,8 +52,7 @@ describe('what used to be carried is read from the published providers', () => {
     result.current.onResumeTailor('n1', 'shorter');
     expect(tailorResumeFromNode).toHaveBeenCalledWith('n1', 'shorter');
     result.current.onRemoveConnection('e1');
-    const update = setEdges.mock.calls[0]![0] as (current: Array<{ id: string }>) => Array<{ id: string }>;
-    expect(update([{ id: 'e1' }, { id: 'e2' }])).toEqual([{ id: 'e2' }]);
+    expect(removeConnection).toHaveBeenCalledWith('e1');
   });
 
   it('regression: the session action handlers read their groups themselves — pressing undo closes the sheet and undoes, and the guide withdraws on a small board', () => {

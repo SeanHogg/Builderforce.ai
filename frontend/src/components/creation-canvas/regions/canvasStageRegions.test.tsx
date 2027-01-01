@@ -27,12 +27,10 @@ vi.mock('../stage/CanvasShell', async () => {
   };
 });
 vi.mock('../chrome/CanvasTours', () => ({ CanvasTours: () => <div data-testid="tours" /> }));
-vi.mock('../stage/CanvasBoardFlow', () => ({ CanvasBoardFlow: () => <div data-testid="board-flow" /> }));
 vi.mock('../stage/CanvasBoardNotices', () => ({ CanvasFrameFocusBar: () => null, CanvasIntakeNotices: () => null, CanvasLargeSessionNotice: () => null, CanvasLoadingSkeleton: () => null }));
 vi.mock('../stage/CanvasDrawingToolbar', () => ({ CanvasDrawingToolbar: () => null }));
 vi.mock('../stage/CanvasPresentBar', () => ({ CanvasPresentBar: () => null }));
 vi.mock('../stage/CanvasSelectionToolbar', () => ({ CanvasSelectionToolbar: () => null }));
-vi.mock('../chrome/BoardViewControls', () => ({ BoardViewControls: () => <div data-testid="view-controls" /> }));
 vi.mock('./CanvasObjectPanelRegion', () => ({ CanvasObjectPanelRegion: () => <div data-testid="object-panel-region" /> }));
 vi.mock('../stage/CanvasSurfaceStage', () => ({ CanvasSurfaceStage: () => <div data-testid="surface-stage" /> }));
 vi.mock('../stage/CanvasSidePanels', () => ({ CanvasSidePanels: () => <div data-testid="side-panels" /> }));
@@ -66,7 +64,7 @@ const noop = vi.fn();
 describe('the stage-side regions render from their providers', () => {
   it('regression: the shell region wraps its children in the providers and shell, and draws tours only when the lens has them, read from context (AE-G089)', () => {
     const values = (tours: boolean) => ({
-      boardState: { shellRef: { current: null }, surface: 'graph', setSurface: noop, phase: 'idea', setPhase: noop, phaseReadiness: {}, thinking: false } as never,
+      boardState: { shellRef: { current: null }, surface: 'room', setSurface: noop, phase: 'idea', setPhase: noop, phaseReadiness: {}, thinking: false } as never,
       sessionState: { fullscreen: false, brainDock: { side: 'right', open: false } } as never,
       runtime: { lensDef: { tours }, sectionTour: {}, prepareTourStep: noop, currentUserId: null, cardsEditable: true } as never,
       actions: {
@@ -86,11 +84,11 @@ describe('the stage-side regions render from their providers', () => {
     expect(screen.getByTestId('tours')).toBeInTheDocument();
   });
 
-  it('regression: the stage region lays the board, the object panel and the surface router inside the board stage, with its children over them, read from context (AE-G089)', () => {
+  it('regression: the stage region lays the object panel and the surface router inside the board stage, with its children over them, read from context (AE-G089)', () => {
     const view = { fitViewAction: noop, objectsOnScreen: true, framedBoard: { memberIdsOf: noop, edges: [] }, boardFlowNodes: [], canvasNodeTypes: {}, cleanLayout: noop };
     render(
       <CanvasTestValues
-        boardState={{ minimapOpen: true, surface: 'graph', surfaceDef: { showsBoard: true }, phoneViewport: false, drawingMode: false, pendingViewportRef: { current: null } } as never}
+        boardState={{ surface: 'room', surfaceDef: { worldReading: 'room' }, phoneViewport: false, drawingMode: false, pendingViewportRef: { current: null } } as never}
         sessionState={{ presentStep: 0, brainDock: { side: 'left' } } as never}
         runtime={{ cardsEditable: true, liveMembers: [], presenceSelfId: null, effectiveSelectedIds: [], loadingSession: false } as never}
         actions={{ editing: {}, interaction: {}, intake: {}, view, brain: { brainDockReserved: 360, brainSurface: {} } } as never}
@@ -100,7 +98,7 @@ describe('the stage-side regions render from their providers', () => {
     // The REAL board stage: it reads the dock's edge and the reservation from context, so the edge is asserted on its own element.
     const stage = document.querySelector('[data-tour="creation-board"]') as HTMLElement;
     expect(stage).toHaveAttribute('data-brain-side', 'left');
-    for (const id of ['view-controls', 'board-flow', 'object-panel-region', 'surface-stage', 'over']) expect(stage).toContainElement(screen.getByTestId(id));
+    for (const id of ['object-panel-region', 'surface-stage', 'over']) expect(stage).toContainElement(screen.getByTestId(id));
   });
 
   it('regression: the panels region places the side panels and the change-set review from the session state and actions', () => {
@@ -121,7 +119,7 @@ describe('the stage-side regions render from their providers', () => {
       boardState: { presentMode: false, surfaceDef: { brainIsSurface: false }, thinking: false, setPresentMode: noop } as never,
       sessionState: { brainDock: { open, side: 'right' } } as never,
       runtime: { updateBrainDock: noop } as never,
-      actions: { brain: { brainPlacement: 'docked', brainNode: null, brainUnreadReplies: 0 }, files: { openHistory: noop } } as never,
+      actions: { brain: { brainUnreadReplies: 0 }, files: { openHistory: noop } } as never,
       chat: { brainDockDrawn: true, promptInBrainPanel: true, promptMoves: {}, composer: null, conversation: {} } as never,
     });
     render(<CanvasTestValues {...values(false)}><CanvasBrainRegion /></CanvasTestValues>);

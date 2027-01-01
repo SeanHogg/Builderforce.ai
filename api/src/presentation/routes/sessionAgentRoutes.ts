@@ -44,7 +44,7 @@ export function createSessionAgentRoutes(db: Db): Hono<HonoEnv> {
     const access = await requireRouteSession(db, c, 'editor');
     if (!access || access.session.status === 'deleted') return c.json(SESSION_NOT_EDITABLE, 404);
     const body = await parseBody(c, SaveAgentBody);
-    const agent = await saveSessionAgent(db, c.env as Env, access.session.tenantId, access.session.id, { ...body, savedBy: c.get('userId') as string });
+    const agent = await saveSessionAgent(db, c.env as Env, { tenantId: access.session.tenantId, sessionId: access.session.id }, { ...body, savedBy: c.get('userId') as string });
     return c.json({ agent });
   });
 
@@ -53,7 +53,7 @@ export function createSessionAgentRoutes(db: Db): Hono<HonoEnv> {
     if (!access || access.session.status === 'deleted') return c.json(SESSION_NOT_EDITABLE, 404);
     const agentRef = c.req.query('agentRef');
     if (!agentRef) return c.json({ error: 'agentRef is required' }, 400);
-    const removed = await removeSessionAgent(db, c.env as Env, access.session.tenantId, access.session.id, agentRef);
+    const removed = await removeSessionAgent(db, c.env as Env, { tenantId: access.session.tenantId, sessionId: access.session.id }, agentRef);
     return removed ? c.json({ removed: agentRef }) : c.json({ error: 'This agent is not assigned to the session' }, 404);
   });
 

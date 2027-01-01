@@ -17,7 +17,7 @@ import { frameCanvasCards } from '../frameCanvasCards';
 import { importSaveKey } from '../importActivity';
 import { timelineToLocal } from '../localTimeline';
 import { journalableTimeline } from './journalableTimeline';
-import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasLiveSlice, useCanvasNoticeWriters, useCanvasRefsSlice, useCanvasSelection, useCanvasSurfaceSlice, useCanvasTurnSlice } from '../canvasBoardSlices';
+import { useCanvasGraph, useCanvasI18nSlice, useCanvasLiveSlice, useCanvasNoticeWriters, useCanvasRefsSlice, useCanvasSelection, useCanvasSurfaceSlice, useCanvasTurnSlice } from '../canvasBoardSlices';
 import { useBoardCamera } from '../boardCamera';
 import { useCanvasHost } from '../canvasHostContext';
 import { useCanvasRuntimeState } from '../canvasRuntimeState';
@@ -40,9 +40,8 @@ export function useCanvasSessionSync({ ensureBoardSession, refreshFromServer, se
   const { nodes, edges } = useCanvasGraph();
   const { selectedIds, setSelectedId } = useCanvasSelection();
   const { setNotice, noteSaveState } = useCanvasNoticeWriters();
-  const { flowRef } = useCanvasFlowRefs();
   const camera = useBoardCamera();
-  const { activeMemberIdsRef, activePresenceInitializedRef, currentGraphRef, cursorRef, hydratedRef, lastSavedGraphRef, liveSocketRef, mobileViewportFittedRef, revisionRef, viewportRef } = useCanvasRefsSlice();
+  const { activeMemberIdsRef, activePresenceInitializedRef, currentGraphRef, cursorRef, hydratedRef, lastSavedGraphRef, liveSocketRef, pendingFocusRef, revisionRef, viewportRef } = useCanvasRefsSlice();
   const { followingUserId } = useCanvasLiveSlice();
   const { setSurface } = useCanvasSurfaceSlice();
   const { t } = useCanvasI18nSlice();
@@ -51,22 +50,6 @@ export function useCanvasSessionSync({ ensureBoardSession, refreshFromServer, se
   const { timeline, setTimelineOnScreen: setTimeline } = useSessionTimelineSlice();
   const { clearPresence, currentUserId, joinedCollaborator, loadingSession, presenceLive, presenceRelay, receivePresence, sendPresence, setCurrentUserId, setJoinedCollaborator, setMembers, setRealtimeState } = useCanvasRuntimeState();
   useEffect(() => { currentGraphRef.current = JSON.stringify({ nodes, edges }); }, [currentGraphRef, edges, nodes]);
-
-  // A persisted viewport is expressed in screen pixels, so restoring a camera
-  // saved on desktop can put the useful part of the graph beyond a phone's
-  // narrow viewport. Reframe once after hydration; subsequent pans and zooms
-  // remain entirely under the user's control.
-  useEffect(() => {
-    if (loadingSession || mobileViewportFittedRef.current || !nodes.length || typeof window === 'undefined' || window.innerWidth > 760) return;
-    const handle = window.setTimeout(() => {
-      if (!flowRef.current) return;
-      mobileViewportFittedRef.current = true;
-      // A full desktop graph can otherwise shrink to an illegible thumbnail on
-      // a phone. Keep objects readable and let the user pan to off-screen work.
-      void flowRef.current.fitView({ padding: 0.18, minZoom: 0.62, maxZoom: 0.82, duration: 280 });
-    }, 80);
-    return () => window.clearTimeout(handle);
-  }, [flowRef, loadingSession, mobileViewportFittedRef, nodes]);
 
   const appliedEntry = useRef<string | null>(null);
   useEffect(() => {
@@ -78,12 +61,14 @@ export function useCanvasSessionSync({ ensureBoardSession, refreshFromServer, se
     appliedEntry.current = entry;
     if (target) {
       setSelectedId(target.id);
-      frameCanvasCards(camera, [target.id], { padding: 0.45, duration: 350 });
+      // A link is followed before the World's ground is there: the World then opens at the object.
+      if (camera()) frameCanvasCards(camera, [target.id]);
+      else pendingFocusRef.current = target.id;
     }
     if (initialSurface === 'app') requestReading(initialReading ?? 'preview');
     if (initialSurface === 'app' && target?.data.kind === 'build') openApp(target.id);
     else if (initialSurface) setSurface(initialSurface, target?.id ?? null);
-  }, [camera, initialFocusId, initialReading, initialSurface, loadingSession, nodes, openApp, requestReading, setSelectedId, setSurface]);
+  }, [camera, initialFocusId, initialReading, initialSurface, loadingSession, nodes, openApp, pendingFocusRef, requestReading, setSelectedId, setSurface]);
 
   /**
    * AUTOSAVE. Debounced 300ms behind the edit that triggered it; a dropped file's card, and then its content, is saved at once
@@ -173,7 +158,7 @@ export function useCanvasSessionSync({ ensureBoardSession, refreshFromServer, se
         // Following is driven by the relay when it is up (see the follow effect);
         // this is the same move at poll speed for a client with no socket.
         const followed = relayed ? undefined : presence.members.find((member) => member.userId === followingUserId && member.viewport && typeof member.viewport.x === 'number' && typeof member.viewport.y === 'number' && typeof member.viewport.zoom === 'number');
-        if (followed?.viewport) camera()?.show({ x: Number(followed.viewport.x), y: Number(followed.viewport.y), zoom: Number(followed.viewport.zoom) }, { duration: 350 });
+        if (followed?.viewport) camera()?.show({ x: Number(followed.viewport.x), y: Number(followed.viewport.y), zoom: Number(followed.viewport.zoom) });
         if (presence.currentUserId) setCurrentUserId(presence.currentUserId);
         // The poll's own revision is the cheap probe; whether the board may
         // actually be replaced — and what happens to the objects this build

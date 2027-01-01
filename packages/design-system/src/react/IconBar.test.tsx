@@ -119,4 +119,42 @@ describe('<IconBar> toggle and actions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Beta' }));
     expect(onPick).toHaveBeenCalledWith('b');
   });
+
+  it('regression: an on/off action says so, shows its text while on, and is not announced as an open panel', () => {
+    render(<IconBar mode="actions" label="Tools" items={[{ id: 'p', label: 'Publish', icon: 'globe', pressed: true }, { id: 'q', label: 'Quiet', icon: 'home', pressed: false }]} value={null} />);
+    const publish = screen.getByRole('button', { name: 'Publish' });
+    expect(publish.getAttribute('aria-pressed')).toBe('true');
+    expect(publish.getAttribute('data-selected')).toBe('true');
+    expect(publish.getAttribute('aria-expanded')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Quiet' }).getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('regression: an item carries its host hooks, its own name and a live drawing', () => {
+    const ref = { current: null as HTMLButtonElement | null };
+    render(<IconBar mode="actions" label="Tools" value={null} data={{ 'data-testid': 'row' }} items={[
+      { id: 'n', label: 'North', name: 'Face north', icon: <i data-testid="needle" />, data: { 'data-nav': 'north' }, domId: 'n1', controls: 'p1', tone: 'danger', shown: true, buttonRef: ref },
+    ]} />);
+    const north = screen.getByRole('button', { name: 'Face north' });
+    expect(screen.getByTestId('row').getAttribute('role')).toBe('toolbar');
+    expect(north.contains(screen.getByTestId('needle'))).toBe(true);
+    expect([north.dataset.nav, north.id, north.getAttribute('aria-controls'), north.dataset.tone, north.dataset.shown]).toEqual(['north', 'n1', 'p1', 'danger', 'true']);
+    expect(ref.current).toBe(north);
+  });
+
+  it('regression: a column moves with Up and Down, and leaves Left and Right to the page', () => {
+    render(<IconBar mode="actions" orientation="vertical" label="Moves" items={ITEMS} value={null} />);
+    const [alpha, beta] = screen.getAllByRole('button');
+    expect(screen.getByRole('toolbar').getAttribute('aria-orientation')).toBe('vertical');
+    alpha!.focus();
+    fireEvent.keyDown(alpha!, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(alpha);
+    fireEvent.keyDown(alpha!, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(beta);
+  });
+});
+
+describe('nextIconBarIndex axes', () => {
+  it('regression: a radio group answers all four arrows', () => {
+    expect(['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].map((key) => nextIconBarIndex(key, 1, 3, 'both'))).toEqual([2, 2, 0, 0]);
+  });
 });

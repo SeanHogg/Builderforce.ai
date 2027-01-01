@@ -1,6 +1,6 @@
 /** The Brain's surface on this board — placement, messages, roster, room speech and the surface context value. */
 import { canvasRunKey } from '../brainTurn/canvasRunKey';
-import { type BrainDockMode, brainDockReservedWidth } from '../brainDockPreferences';
+import { brainDockReservedWidth } from '../brainDockPreferences';
 import { type RefObject, useCallback, useEffect, useMemo, useState } from 'react';
 import { useCanvasGraph, useCanvasI18nSlice, useCanvasLiveSlice, useCanvasSelection, useCanvasSurfaceSlice, useCanvasTurnSlice, useCanvasViewSlice } from '../canvasBoardSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
@@ -34,20 +34,20 @@ export function useCanvasBrainSurface({ cardActBoard, deleteObjects, openBrainDo
   openBrainDock: () => void;
   startCanvasTurnRef: RefObject<(text?: string) => void>;
 }) {
-  const { sharedRoom, inRoom, members, livePresence, joinedCollaborator, currentUserId, sendPresence } = useCanvasRoom();
+  const { sharedRoom, inRoom, members, livePresence, currentUserId, sendPresence } = useCanvasRoom();
   const { liveMembers, presenceSelfId } = useCanvasPresenceGroup();
   const { cardsEditable, updateNodeData } = useCanvasSync();
   const { roomSessionApp: sessionApp } = useCanvasLensScope();
-  const { updateBrainDock, runShapingControls, canvasConversation, canvasComposer } = useCanvasComposerRuntime();
+  const { runShapingControls, canvasConversation, canvasComposer } = useCanvasComposerRuntime();
   const { showExecutionSteps, setShowExecutionSteps } = runShapingControls;
   const { messages: brainMessages, ratings: brainRatings, rateMessage: rateBrainMessage } = canvasConversation;
   const composerCommands = canvasComposer.composerCommands.surface;
-  const { nodes, edges } = useCanvasGraph();
+  const { nodes } = useCanvasGraph();
   const { setSelectedId, setSelectedIds } = useCanvasSelection();
   const { sessionId, persistence, boardPath } = useCanvasSessionFacts();
   const { activeAgentIds, brainRunStartedAt, brainTrace, canvasComposerId, guestLimit, modelRefusal, setModelRefusal, thinking } = useCanvasTurnSlice();
   const { presentMode } = useCanvasLiveSlice();
-  const { surfaceDef, setSurface } = useCanvasSurfaceSlice();
+  const { setSurface } = useCanvasSurfaceSlice();
   const [worldAgentsRequest, setWorldAgentsRequest] = useState<{ agentId?: string; nonce: number }>();
   const openWorldAgent = useCallback((agentId?: string) => {
     setWorldAgentsRequest((request) => ({ agentId, nonce: (request?.nonce ?? 0) + 1 }));
@@ -59,24 +59,7 @@ export function useCanvasBrainSurface({ cardActBoard, deleteObjects, openBrainDo
   const { timeline } = useSessionTimelineSlice();
   const brainNode = nodes.find((node) => node.data.kind === 'chat') ?? null;
   useWorkforceRoomRuns(sessionId, sessionApp?.id ?? null);
-  /**
-   * Where the ONE Brain surface actually renders.
-   *
-   * Inline means "inside the Brain Object on the graph" — and every surface but the
-   * board replaces the flat view rather than floating over it, so while one is up there
-   * is no Object to render into and an inline Brain simply vanished: no transcript, no
-   * tabs, no controls, and nothing on screen offering a way back to it. A boardless
-   * surface therefore places Brain on the edge, which is the placement that survives
-   * losing the board. The stored preference is untouched, so coming back to the board
-   * puts Brain back in its Object.
-   *
-   * The exception is the surface that IS the conversation: it renders the transcript
-   * itself, so the edge dock stands down entirely rather than putting the same live
-   * conversation on screen twice — see `brainIsSurface` below.
-   */
-  const brainPlacement: BrainDockMode = surfaceDef.showsBoard ? brainDock.mode : 'docked';
-  // An inline Brain IS an Object on the board, so only a docked one is reserved.
-  const brainDockReserved = brainDockReservedWidth({ ...brainDock, mode: brainPlacement });
+  const brainDockReserved = brainDockReservedWidth(brainDock);
 
   /**
    * WHO IS HERE — the one roster, read by the command bar's collapsed cluster AND
@@ -186,11 +169,6 @@ export function useCanvasBrainSurface({ cardActBoard, deleteObjects, openBrainDo
    */
   const { onReplayMessage: replayBrainMessage, onAnswerQuestion: answerBrainQuestion } = useTranscriptReplies((text) => startCanvasTurnRef.current(text));
   /**
-   * Exactly one surface renders the conversation. When it is inline, the Brain Object
-   * reads this and becomes the chat; the edge dock is not rendered at all. Feeding both
-   * placements from ONE value is what guarantees the board can never show two.
-   */
-  /**
    * The conversion CTA a refused guest turn arms. Built once and handed to BOTH
    * Brain placements, so the button appears wherever the visitor is reading the
    * refusal — and returns them to THIS canvas, which is the promise the copy makes.
@@ -215,10 +193,7 @@ export function useCanvasBrainSurface({ cardActBoard, deleteObjects, openBrainDo
     unreadReplies: brainUnreadReplies,
     // Presenting no longer hides the Brain (`brainChatShown`), so it can always be revealed.
     canOpen: true,
-    mode: brainPlacement,
     showExecutionSteps,
-    running: brainRunning,
-    runStartedAt: brainRunShownStartedAt,
     // The run store's own reading — the optimistic bubble (`setPendingRunTurn` in
     // `useCanvasBrainTurn`) and the model the in-flight turn was served by, the same
     // snapshot fields the conversation surfaces serve through `usePendingTurns`.
@@ -226,26 +201,15 @@ export function useCanvasBrainSurface({ cardActBoard, deleteObjects, openBrainDo
     pendingRunTurn: runSnapshot.pendingTurn ?? null,
     runKey: canvasRunKey(sessionId),
     boardId: sessionId,
-    messages: brainMessages,
-    trace: brainTrace,
-    nodes,
-    edges,
-    collaborators: brainCollaborators,
-    joinedCollaborator,
-    onReplayMessage: replayBrainMessage,
-    onAnswerQuestion: answerBrainQuestion,
     // A guest board has no tenant to file a rating against, so the thumbs hide
     // rather than pretend — the component decides its own visibility from this.
     // Filed by the shared `rateMessage` (`canvasRatingPersistence`), keyed on the row's stable clientMessageId.
     ...(persistence === 'server' ? { onRateMessage: rateBrainMessage, ratings: brainRatings } : {}),
-    guestSignup: guestSignupPrompt,
     refusal: brainRefusal,
     composerId: refusalComposerId,
     composerCommands,
     onOpen: (nodeId) => { setSelectedId(nodeId); setSelectedIds([nodeId]); openBrainDock(); },
-    onModeChange: (mode) => updateBrainDock({ mode }),
     onShowExecutionStepsChange: setShowExecutionSteps,
-    onClose: () => updateBrainDock({ open: false }),
-  }), [brainCollaborators, composerCommands, showExecutionSteps, setShowExecutionSteps, brainMessages, brainPlacement, brainRatings, brainRunShownStartedAt, brainRunning, brainSurfaceOpen, brainTrace, brainUnreadReplies, edges, guestSignupPrompt, joinedCollaborator, nodes, openBrainDock, persistence, rateBrainMessage, brainRefusal, refusalComposerId, replayBrainMessage, answerBrainQuestion, runSnapshot.pendingTurn, runSnapshot.servedBy, sessionId, setSelectedId, setSelectedIds, updateBrainDock]);
-  return { openWorldAgent, worldAgentsRequest, brainSurfaceOpen, brainPlacement, rosterMembers, seatedAgents, agentNodes, boardBridge, spacePresence, brainDockReserved, brainSurface, brainMessages, brainReveal, brainRunning, brainRunShownStartedAt, brainNode, brainCollaborators, replayBrainMessage, answerBrainQuestion, guestSignupPrompt, roomOccupants, roomSpeechBySeat, revealSpeechInChat, rosterSelfId, brainUnreadReplies, brainRefusal, brainContextUsage };
+  }), [composerCommands, showExecutionSteps, setShowExecutionSteps, brainRatings, brainSurfaceOpen, brainUnreadReplies, openBrainDock, persistence, rateBrainMessage, brainRefusal, refusalComposerId, runSnapshot.pendingTurn, runSnapshot.servedBy, sessionId, setSelectedId, setSelectedIds]);
+  return { openWorldAgent, worldAgentsRequest, brainSurfaceOpen, rosterMembers, seatedAgents, agentNodes, boardBridge, spacePresence, brainDockReserved, brainSurface, brainMessages, brainReveal, brainRunning, brainRunShownStartedAt, brainNode, brainCollaborators, replayBrainMessage, answerBrainQuestion, guestSignupPrompt, roomOccupants, roomSpeechBySeat, revealSpeechInChat, rosterSelfId, brainUnreadReplies, brainRefusal, brainContextUsage };
 }

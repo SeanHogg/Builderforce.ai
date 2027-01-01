@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import {
-  AGENT_WORLD_ROOM_DOWNLOAD, AGENT_WORLD_ROOM_OPEN, AGENT_WORLD_ROOM_READ, AGENT_WORLD_ROOM_SELL, AGENT_WORLD_ROOM_UPLOAD,
-  AGENT_WORLD_ROOM_WRITE, WORLD_ROOM_FILE, type AgentWorldRoomReply, type AgentWorldRoomUploadReply,
+  AGENT_WORLD_ROOM_BINDINGS, AGENT_WORLD_ROOM_DOWNLOAD, AGENT_WORLD_ROOM_EXPORT, AGENT_WORLD_ROOM_OPEN, AGENT_WORLD_ROOM_READ,
+  AGENT_WORLD_ROOM_SELL, AGENT_WORLD_ROOM_UPLOAD, AGENT_WORLD_ROOM_WRITE, WORLD_ROOM_FILE, type AgentWorldRoomReply, type AgentWorldRoomUploadReply,
 } from "../panels/agentWorldFrames";
 import {
   ROOM_DESIGN_FILE_MAX_BYTES, canvasRoomDesignFrom, isNewerRoomDesign, isRoomDesignDocument, isRoomDesignReadOnly, type CanvasRoomDesign,
@@ -15,7 +15,9 @@ import { messageOf } from "../shared/messageOf";
  * the web canvas's storage, download and publish panel done the editor's way:
  *  - the design is kept in the workspace at `.builderforce/hq.room.json` (read when the World opens, written after each edit);
  *  - Download / Upload are VS Code's own save and open dialogs, so a `.room.json` moves between the editor and the web unchanged;
+ *  - an exported 3D model (`.glb`) goes where the person picks, through the same save dialog;
  *  - an uploaded model or picture is stored in the account with the extension's credential (`uploadToAccount`);
+ *  - whom a piece can belong to is read from the account (`worldRoomLists.ts`);
  *  - Sell needs an account: signed out ⇒ the sign-in prompt; signed in ⇒ a board holding this room, opened on its publish panel.
  * Every field the webview sends is checked here; the webview never names a path.
  */
@@ -97,16 +99,34 @@ async function writeRoom(design: unknown): Promise<void> {
   await writeJson(uri, canvasRoomDesignFrom(design));
 }
 
+/** Where the person wants a file, offered as `name` in the workspace; undefined when they cancel. */
+function askWhereToSave(name: string, filters: Record<string, string[]>, saveLabel: string): Thenable<vscode.Uri | undefined> {
+  const base = workspaceFolder();
+  return vscode.window.showSaveDialog({ ...(base && { defaultUri: vscode.Uri.joinPath(base, name) }), filters, saveLabel });
+}
+
 async function downloadRoom(design: unknown, fileName: unknown): Promise<void> {
   if (!isRoomDesignDocument(design)) return;
   const name = typeof fileName === "string" && /^[\w.-]+\.room\.json$/.test(fileName) ? fileName : "room.room.json";
-  const base = workspaceFolder();
-  const target = await vscode.window.showSaveDialog({
-    ...(base && { defaultUri: vscode.Uri.joinPath(base, name) }),
-    filters: ROOM_FILTERS(),
-    saveLabel: vscode.l10n.t("Download design"),
-  });
+  const target = await askWhereToSave(name, ROOM_FILTERS(), vscode.l10n.t("Download design"));
   if (target) await writeJson(target, canvasRoomDesignFrom(design));
+}
+
+/** The first bytes of every GLB file ("glTF"). */
+const GLB_MAGIC = 0x46546c67;
+
+async function exportRoomModel(base64: unknown, fileName: unknown): Promise<void> {
+  const bytes = typeof base64 === "string" ? Buffer.from(base64, "base64") : Buffer.alloc(0);
+  if (bytes.length < 12 || bytes.readUInt32LE(0) !== GLB_MAGIC) return;
+  const name = typeof fileName === "string" && /^[\w.-]+\.glb$/.test(fileName) ? fileName : "office.glb";
+  const target = await askWhereToSave(name, { [vscode.l10n.t("3D model")]: ["glb"] }, vscode.l10n.t("Save the file"));
+  if (!target) return;
+  try {
+    await vscode.workspace.fs.writeFile(target, new Uint8Array(bytes));
+  } catch (error) {
+    logLine(`[agent world] the exported 3D model could not be written: ${messageOf(error)}`);
+    void vscode.window.showWarningMessage(vscode.l10n.t("{0} could not be saved: {1}", nameOf(target), messageOf(error)));
+  }
 }
 
 async function openRoom(): Promise<AgentWorldRoomReply> {
@@ -181,6 +201,16 @@ export async function handleWorldRoomMessage(secrets: vscode.SecretStorage, msg:
       return true;
     case AGENT_WORLD_ROOM_UPLOAD:
       respond(msg.id, true, await uploadPiece(secrets, msg));
+      return true;
+    case AGENT_WORLD_ROOM_EXPORT:
+      await exportRoomModel(msg.base64, msg.fileName);
+      return true;
+    case AGENT_WORLD_ROOM_BINDINGS:
+      try {
+        // The lists load only when a piece is picked in the designer.
+        const { loadWorldRoomBindings } = await import("./worldRoomLists");
+        respond(msg.id, true, await loadWorldRoomBindings(secrets));
+      } catch (error) { respond(msg.id, false, undefined, messageOf(error)); }
       return true;
     case AGENT_WORLD_ROOM_SELL:
       await sellRoom(secrets, msg.design);

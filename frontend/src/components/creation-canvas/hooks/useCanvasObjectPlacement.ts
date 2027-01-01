@@ -9,14 +9,15 @@ import { type PaletteChoice, parsePaletteChoice, stencilSeed, stencilSize } from
 import { isStepChoice, parseStepChoice } from '@/domains/workflow/domain/flowStepObject';
 import { nodeKindLabel } from '@/domains/workflow/domain/stepCatalog';
 import { canvasNodeDimensions } from '../creationCanvasLayout';
-import { showAddedCanvasCards } from '../frameCanvasCards';
-import { addEdge } from '@xyflow/react';
+import { frameCanvasCards } from '../frameCanvasCards';
+import { addEdge } from '@/domains/canvas/domain/boardGraph';
 import { isCommandTimelineRow } from '@/lib/canvasCommandRows';
-import { useCanvasDrawingSlice, useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasPanelsSlice, useCanvasPromptSlice, useCanvasSelection } from '../canvasBoardSlices';
+import { useCanvasDrawingSlice, useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasPanelsSlice, useCanvasPromptSlice, useCanvasSelection, useCanvasViewSlice } from '../canvasBoardSlices';
 import { useBoardCamera, type BoardPoint } from '../boardCamera';
 import { useCanvasPlacing } from './useCanvasPlacing';
+import { useReturnToGround } from './useRevealOnGround';
 import { useCanvasSync, useCanvasTourRuntime } from '../canvasRuntimeContext';
-import { useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
+import { useSessionDockSlice, useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
 export function useCanvasObjectPlacement() {
@@ -32,6 +33,9 @@ export function useCanvasObjectPlacement() {
   const { setNotice } = useCanvasNoticeWriters();
   const { placeAppendedRef, worldCameraRef } = useCanvasFlowRefs();
   const camera = useBoardCamera();
+  const { phoneViewport } = useCanvasViewSlice();
+  const { clearOpenPanel } = useSessionDockSlice();
+  const returnToGround = useReturnToGround();
   const { placing, armPlacing, cancelPlacing } = useCanvasPlacing();
   const { sessionId, canEdit } = useCanvasSessionFacts();
   /**
@@ -80,7 +84,7 @@ export function useCanvasObjectPlacement() {
     if (!canEdit) { setNotice(t('roleCannotEdit')); return; }
     const node = appendAtCenter(kind, data, size);
     setSelectedId(node.id); setSelectedIds([node.id]);
-    showAddedCanvasCards(camera, [node.id]);
+    frameCanvasCards(camera, [node.id]);
     // A deliberate "add a Project/Task/Website" from the palette is a request to
     // configure it, not a glance at an existing card — so the panel opens WIDE here,
     // where a click on an existing card opens the short one.
@@ -129,8 +133,13 @@ export function useCanvasObjectPlacement() {
   const pickObject = useCallback((choice: PaletteChoice, fromNodeId?: string) => {
     setObjectPicker(null);
     const { kind, seed, size } = choiceSeed(choice);
-    // Over the World's ground a plain add waits for the spot to be pressed; on the flat board it goes to the middle.
-    if (!fromNodeId && canEdit && worldCameraRef?.current) { armPlacing({ choice, kind, size, ...(seed?.title && { title: seed.title }) }); return; }
+    // Over the World's ground a plain add waits for the spot to be pressed; with no ground drawn it goes to the middle.
+    if (!fromNodeId && canEdit && worldCameraRef?.current) {
+      // A phone's panel covers the ground, so the spot could not be pressed under it.
+      if (phoneViewport) { clearOpenPanel(); returnToGround(); }
+      armPlacing({ choice, kind, size, ...(seed?.title && { title: seed.title }) });
+      return;
+    }
     if (!fromNodeId) { addAtCenter(kind, seed, size); return; }
     if (!canEdit) { setNotice(t('roleCannotEdit')); return; }
     const source = nodes.find((node) => node.id === fromNodeId);
@@ -143,10 +152,10 @@ export function useCanvasObjectPlacement() {
     setNodes((current) => [...current, ...placeAppendedRef.current(current, [node])]);
     setEdges((current) => addEdge({ id: crypto.randomUUID(), source: fromNodeId, target: node.id, type: connectionKind }, current));
     setSelectedId(node.id); setSelectedIds([node.id]);
-    showAddedCanvasCards(camera, [node.id]);
+    frameCanvasCards(camera, [node.id]);
     if (node.data.kind !== 'chat') openNodeInspector(node.id);
     setNotice(t('objectAdded', { title: node.data.title }));
     trackActivity('creation_object_added', { sessionId, metadata: { clientSurface: canvasSurface(), objectKinds: [kind] } });
-  }, [addAtCenter, armPlacing, canEdit, choiceSeed, connectionKind, camera, nodes, openNodeInspector, placeAppendedRef, sessionId, setEdges, setNodes, setNotice, setObjectPicker, setSelectedId, setSelectedIds, t, worldCameraRef]);
+  }, [addAtCenter, armPlacing, canEdit, choiceSeed, clearOpenPanel, connectionKind, camera, nodes, openNodeInspector, phoneViewport, placeAppendedRef, returnToGround, sessionId, setEdges, setNodes, setNotice, setObjectPicker, setSelectedId, setSelectedIds, t, worldCameraRef]);
   return { addAtCenter, placeChoiceAt, placing, cancelPlacing, captureIdeaFromComposer, pickObject, appendAtCenter };
 }

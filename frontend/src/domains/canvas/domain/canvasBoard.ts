@@ -26,7 +26,7 @@
  * rather than a second copy of it.
  */
 
-import type { Edge } from '@xyflow/react';
+import type { Edge } from './boardGraph';
 import { canvasTitleTwin, formatResourceRef, isCreationObjectKind, parseResourceRef } from '@builderforce/creation-canvas-contract';
 import { edgeVisuals, readConnectionStyle } from '@/lib/canvasConnectionStyle';
 import { CANVAS_BOARD_INVARIANTS_BY_KEY, type CanvasBoardInvariantKey } from '@/lib/canvas/boundedContexts';

@@ -1245,6 +1245,13 @@ jobs:
         run: |
           ${{ matrix.run }}
 
+      # The container's own host code beside the plugin: plain `node --test`. It loads the runtime and the browser only in a
+      # real run, so it needs no install of its own.
+      - name: Session container tests
+        if: matrix.name == 'session plugin'
+        working-directory: api/session-container
+        run: npm test
+
       - name: Report product findings by rule
         if: matrix.name == 'guards (slow)'
         run: cat "$RUNNER_TEMP/product-scan/summary.md" >> "$GITHUB_STEP_SUMMARY"

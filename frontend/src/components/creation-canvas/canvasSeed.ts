@@ -2,7 +2,7 @@ import type { CanvasTextTranslator } from '@/domains/canvas/domain/canvasText';
 import type { CreationFlowNode } from './CreationNode';
 import { createFlowStepData } from '@/domains/workflow/domain/flowStepObject';
 import type { CreationNodeData } from './types';
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '@/domains/canvas/domain/boardGraph';
 
 export const SEED = {
   workflow: '00000000-0000-4000-8000-000000000001', website: '00000000-0000-4000-8000-000000000002',

@@ -7,6 +7,7 @@ import type { AnatomyIcon, ObjectPart } from '@builderforce/creation-canvas-cont
 import { polylineBatch, type WorldPath } from '../../compute/tasks/placement/links';
 import type { MarkType } from '../../shapes';
 import type { ThemeTone } from '../../scene/themeTokens';
+import type { InteriorFrame } from '../../viewSpec/interior/interiorLevel';
 import { floorRig, markScene } from '../host/markScene';
 import { toneIndex } from '../tones';
 import { DASH_DESCRIBES, DASH_SOLID, type Caption, type Placement, type Vec3 } from '../types';
@@ -35,9 +36,17 @@ const MARK_OF: Readonly<Partial<Record<AnatomyIcon, MarkType>>> = {
     data: 'data', number: 'data', people: 'entity', sender: 'entity', page: 'system', connection: 'system', step: 'function', check: 'claim', media: 'style',
 };
 
-const VERDICT_TONE: Readonly<Record<NonNullable<PartRoom['verdict']>, ThemeTone>> = { fail: 'violation', advice: 'warnTop', unknown: 'accent', pass: 'accent' };
+/** A pass is drawn as any part is. Unknown is neither a pass nor a fail: a tone of its own, and its words in the caption. */
+const VERDICT_TONE: Readonly<Record<Exclude<PartRoom['verdict'], 'pass' | null>, ThemeTone>> = { fail: 'violation', advice: 'warnTop', unknown: 'nodeSymbol' };
 
 const toneOf = ({ part, verdict }: PartRoom): ThemeTone => (verdict && verdict !== 'pass' ? VERDICT_TONE[verdict] : part.filled ? 'accent' : 'muted');
+
+const captionOf = ({ detail, verdict, says }: PartRoom): string => (verdict === 'unknown' ? [says, detail].filter(Boolean).join(' · ') : detail);
+
+/** The camera of one reading of one frame: two objects never share a view, however alike their floors are. */
+export const interiorCamera = (reading: 'parts' | 'flow', { placeId, path }: InteriorFrame): string => JSON.stringify([reading, placeId, ...path]);
+/** The camera is the key's second field (`placementCamera`), so a `|` in an id is escaped as JSON may. */
+export const interiorCacheKey = (generation: number, camera: string): string => `inside:${generation}|${camera.replaceAll('|', '\\u007c')}`;
 
 /** A room's walls, open at the front where its door is. A part with nothing written in it is only marked out. */
 function walls([x, , z]: Vec3, filled: boolean): WorldPath {
@@ -51,18 +60,20 @@ function walls([x, , z]: Vec3, filled: boolean): WorldPath {
 
 const short = (text: string): string => (text.length > MAX_CAPTION ? `${text.slice(0, MAX_CAPTION - 1).trimEnd()}…` : text);
 
-export function placeParts(rooms: readonly PartRoom[], name: string, generation: number) {
+/** `camera` is {@link interiorCamera}'s: a person's pan and zoom last for as long as it is the same. */
+export function placeParts(rooms: readonly PartRoom[], name: string, generation: number, camera = '') {
     const columns = Math.max(1, Math.ceil(Math.sqrt(rooms.length)));
     const points = rooms.map((_, index): Vec3 => [PAD + (index % columns) * STEP, 0, PAD + Math.floor(index / columns) * STEP]);
-    const cacheKey = `inside:${name}:${generation}`;
+    const cacheKey = interiorCacheKey(generation, camera);
     const { marks, paint, placed, top } = markScene(rooms.map((room, index) => ({
         key: partKey(room.part.id), type: MARK_OF[room.part.icon] ?? 'class', point: points[index]!, label: room.name,
         name: [room.name, room.detail, room.says].filter(Boolean).join('. '), title: room.detail || room.name, tone: toneIndex(toneOf(room)), priority: 2,
     })), { digest: cacheKey, generation, radius: RADIUS });
     const width = PAD * 2 + (columns - 1) * STEP, depth = PAD * 2 + Math.max(0, Math.ceil(rooms.length / columns) - 1) * STEP;
-    const captions = rooms.flatMap((room, index): Caption[] => (room.detail ? [{
-        text: short(room.detail), position: [points[index]![0], WALL_Y, points[index]![2] + ROOM / 2 - 8], anchor: 'middle', tone: toneIndex('muted'), project: true,
-    }] : []));
+    const captions = rooms.flatMap((room, index): Caption[] => {
+        const text = captionOf(room);
+        return text ? [{ text: short(text), position: [points[index]![0], WALL_Y, points[index]![2] + ROOM / 2 - 8], anchor: 'middle', tone: toneIndex('muted'), project: true }] : [];
+    });
     const placement: Placement = {
         generation, cacheKey, anchor: 'station', ...placed, captions,
         links: [polylineBatch('wall', rooms.map((room, index) => walls(points[index]!, room.part.filled)), 'px')],

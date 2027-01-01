@@ -14,7 +14,7 @@ import { fillTemplate, type KnowledgeGraphLabels } from '../labels';
 import { cssVar } from '../scene/themeColors';
 import { TYPE } from './ui/type';
 import { actionGlyph } from './ui/glyphs';
-import { Segmented } from './ui';
+import { BeforeAfter } from './ui';
 import { CardAction, cardAction } from './transit/CardActions';
 import type { CompareApi } from './useCompare';
 
@@ -62,13 +62,7 @@ export function CompareBar({ compare, graph, labels, onApply, status = null }: C
                 {state.source === 'restructure' && <span style={{ color: cssVar('accent'), display: 'inline-flex' }}>{actionGlyph('restructure')}</span>}
                 <b>{what}</b>
             </span>
-            <Segmented
-                label={t.sideGroup} value={state.side} onChange={(id) => compare.setSide(id as 'before' | 'after')}
-                items={[
-                    { id: 'before', label: labels.compareBefore, disabled: !hasBefore, ...(hasBefore ? {} : { title: t.noBefore }) },
-                    { id: 'after', label: labels.compareAfter },
-                ]}
-            />
+            <BeforeAfter labels={labels} label={t.sideGroup} value={state.side} noBefore={hasBefore ? null : t.noBefore} onPick={compare.setSide} />
             <CardAction id="compare-play" glyph="simulate" label={play} pressed={compare.playing} onClick={compare.play} />
             {state.source === 'restructure' && finding && onApply && (
                 <CardAction id="compare-apply" primary glyph="restructure" label={t.apply} title={t.applyTip} onClick={() => onApply(finding)} />

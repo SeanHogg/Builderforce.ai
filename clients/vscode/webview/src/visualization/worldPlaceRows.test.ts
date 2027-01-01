@@ -6,7 +6,7 @@ describe('the VS Code host\'s world places', () => {
   it('regression: the board, Project 360 and the review site stand on the same landmarks as on the web Canvas', () => {
     const rows = worldPlaceRows({ 'world.gate': 'City gate' }, [{ id: 'canvas:n1', title: 'Shop', kind: 'website', landmark: 'site' }]);
     expect(rows.map(row => [row.id, row.landmark])).toEqual([
-      ['canvas:board', SURFACE_LANDMARKS.graph], ['canvas:health', SURFACE_LANDMARKS.insights],
+      ['canvas:board', 'board'], ['canvas:health', SURFACE_LANDMARKS.insights],
       ['site:gate', 'gate'], ['site:office', 'office'], ['site:sources', 'sources'], ['site:depot', 'depot'],
       ['canvas:n1', 'site'],
     ]);

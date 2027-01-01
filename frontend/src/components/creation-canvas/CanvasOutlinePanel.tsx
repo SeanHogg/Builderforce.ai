@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '@/domains/canvas/domain/boardGraph';
 import styles from './styles/panels.module.css';
 import chromeStyles from './styles/chrome.module.css';
 import { CanvasPanelFilters } from './CanvasPanelFilters';

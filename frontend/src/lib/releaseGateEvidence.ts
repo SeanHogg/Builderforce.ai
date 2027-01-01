@@ -1,4 +1,4 @@
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '@/domains/canvas/domain/boardGraph';
 import { QA_SEVERITIES, type QaFindingSeverity } from '@builderforce/creation-canvas-contract';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import { type GateEvidence, readTestResults, summarizeRun } from '@/lib/canvasQa';

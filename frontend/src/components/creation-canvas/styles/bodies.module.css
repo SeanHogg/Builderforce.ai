@@ -196,17 +196,15 @@
 .flowStepContract dt { flex:none; font-size:8px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--canvas-muted); }
 .flowStepContract dd { margin:0; overflow-wrap:anywhere; font-size:9px; color:var(--canvas-ink); }
 
-/* The decision, drawn. One connection point per outlet, along the bottom, in the
-   order the executor evaluates them — see `FlowStepBody` for why the bottom and
-   why such a step draws no right-hand handle at all. `auto-fit` rather than a
-   fixed track count for the same reason `.workflowSteps` uses it:a switch has as
-   many cases as it has. */
-.flowStepOutlets { display:grid; grid-template-columns:repeat(auto-fit, minmax(74px, 1fr)); gap:6px; margin-top:2px; }
-.flowStepOutlet { position:relative; display:grid; gap:2px; padding:5px 6px 11px; border:1px solid var(--canvas-line); border-radius:var(--radius-sm); background:var(--canvas-panel-muted); }
+/* The decision, drawn. One name per outlet, along the bottom, in the order the
+   executor evaluates them — see `FlowStepBody` for why the bottom. `auto-fit`
+   rather than a fixed track count for the same reason `.workflowSteps` uses it:a
+   switch has as many cases as it has. */
+.flowStepOutlets { display:grid; grid-template-columns:repeat(auto-fit, minmax(74px, 1fr)); gap:6px; padding:0 11px 11px; }
+.flowStepOutlet { display:grid; gap:2px; padding:5px 6px; border:1px solid var(--canvas-line); border-radius:var(--radius-sm); background:var(--canvas-panel-muted); }
 .flowStepOutlet b { overflow-wrap:anywhere; font-size:9px; color:var(--canvas-ink); }
 .flowStepOutlet small { overflow-wrap:anywhere; font-size:8px; color:var(--canvas-muted); }
 .flowStepOutlet[data-fallback="true"] { border-style:dashed; }
-.flowStepOutletHandle { position:absolute!important; left:50%!important; bottom:-5px!important; width:9px!important; height:9px!important; border:2px solid var(--canvas-panel)!important; background:var(--canvas-accent)!important; transform:translateX(-50%); }
 .nodeActionBar { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
 .nodeActionBar button { flex:1 1 auto; min-width:92px; padding:7px 9px; border:1px solid color-mix(in srgb, var(--canvas-accent) 55%, var(--canvas-line)); border-radius:var(--radius-sm); background:color-mix(in srgb, var(--canvas-accent) 10%, transparent); color:var(--canvas-accent); font:inherit; font-size:10px; font-weight:700; cursor:pointer; }
 .nodeActionBar button:hover { background:color-mix(in srgb, var(--canvas-accent) 18%, transparent); }

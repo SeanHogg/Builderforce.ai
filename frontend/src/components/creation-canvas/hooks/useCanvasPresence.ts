@@ -18,7 +18,7 @@ export function useCanvasPresence() {
   const followedViewport = followingUserId ? livePresence[followingUserId]?.viewport : undefined;
   useEffect(() => {
     if (!followedViewport) return;
-    camera()?.show(followedViewport, { duration: 120 });
+    camera()?.show(followedViewport);
   }, [camera, followedViewport]);
 
   /**

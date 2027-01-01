@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { IconBar } from '@builderforce/design-system/react';
 import { askCards, chatEyes, focusText, setChatVisible, type AskDecision, type WorldActivityState } from '@builderforce/agent-world/stage';
 import { activityAgents, agentPausePort, type WorldActivity } from './worldActivity';
 import type { AgentWorldCopy, AgentWorldRow, AgentWorldTab } from './agentWorldTypes';
@@ -85,13 +86,14 @@ export function useWorldActivity({ world, copy, tab, open, live, choose, onAnswe
             return <div key={eye.chatId}>
                 {/* The chat's lead colour and its run state (mockup M:117-146). */}
                 <i className="aw-swatch" style={agentSwatch(eye.chatId)} data-state={lead?.waiting ? 'waiting' : lead?.paused ? 'paused' : lead?.state ?? 'idle'} aria-hidden="true" />
-                <button type="button" className="aw-btn" aria-pressed={focus === eye.chatId} aria-label={copy.focusChat + ' ' + label}
-                    onClick={() => setFocus(value => value === eye.chatId ? undefined : eye.chatId)}>{label}</button>
-                <button type="button" className="aw-btn" aria-pressed={eye.visible} aria-label={(eye.visible ? copy.hideChat : copy.showChat) + ' ' + label}
-                    onClick={() => {
-                        setHidden(current => setChatVisible(current, eye.chatId, !eye.visible));
-                        if (eye.visible) setFocus(value => value === eye.chatId ? undefined : value);
-                    }}>{eye.visible ? copy.hideChat : copy.showChat}</button>
+                <IconBar mode="actions" label={label} value={null} onPick={id => {
+                    if (id === 'focus') { setFocus(value => value === eye.chatId ? undefined : eye.chatId); return; }
+                    setHidden(current => setChatVisible(current, eye.chatId, !eye.visible));
+                    if (eye.visible) setFocus(value => value === eye.chatId ? undefined : value);
+                }} items={[
+                    { id: 'focus', label, name: copy.focusChat + ' ' + label, title: copy.focusChat + ' ' + label, icon: 'follow', shown: true, pressed: focus === eye.chatId },
+                    { id: 'visible', label: eye.visible ? copy.hideChat : copy.showChat, name: (eye.visible ? copy.hideChat : copy.showChat) + ' ' + label, icon: eye.visible ? 'eye' : 'eye-off' },
+                ]} />
             </div>;
         })}{focus && <button type="button" className="aw-btn" onClick={() => setFocus(undefined)}>{copy.backToAllChats}</button>}</div> } : {}),
         ...(roster.length ? { agents: <ul className="aw-rows">{roster.map(agent => <li key={agent.id}>

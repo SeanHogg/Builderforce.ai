@@ -17,7 +17,7 @@ function drawLauncher({ placement, preference, unread = 0, thinking = false }: {
       boardState={{ presentMode: false, surfaceDef: { brainIsSurface: false }, thinking, ...(preference ? { promptPlacement: preference } : {}) } as never}
       sessionState={{ brainDock: { open: false, side: 'right' } } as never}
       runtime={{ updateBrainDock: vi.fn() } as never}
-      actions={{ brain: { brainPlacement: 'docked', brainNode: null, brainUnreadReplies: unread } } as never}
+      actions={{ brain: { brainUnreadReplies: unread } } as never}
       chat={{ brainDockDrawn: false, ...(placement ? { effectivePromptPlacement: placement } : {}) } as never}
     ><CanvasBrainLauncher /></CanvasTestValues>,
   );

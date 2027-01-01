@@ -9,7 +9,7 @@
  * The inspector itself then takes only `{ node }`.
  */
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '@/domains/canvas/domain/boardGraph';
 import type { BrainTraceEvent } from '@seanhogg/builderforce-brain-embedded';
 import type { CanvasResumeShare, CreationSessionDetail, CreationSessionSummary } from '@/lib/builderforceApi';
 import type { CanvasExportAction } from '@/lib/canvasExports';
@@ -98,7 +98,7 @@ export const CanvasInspectorProvider = CanvasInspectorContext.Provider;
  */
 export function CanvasInspectorBoard({ children }: { children: ReactNode }) {
   const { sessionId, persistence, role, canEdit } = useCanvasSessionFacts();
-  const { nodes, edges, setEdges } = useCanvasGraph();
+  const { nodes, edges } = useCanvasGraph();
   const { inspectorFocus: focus } = useCanvasPanelsSlice();
   const { brainTrace } = useCanvasTurnSlice();
   const { creatingBuild } = useCanvasBranchingSlice();
@@ -107,7 +107,7 @@ export function CanvasInspectorBoard({ children }: { children: ReactNode }) {
   const { members } = useCanvasRoom();
   const { lockBlocked, updateNodeData, updateWebsiteViewport } = useCanvasSync();
   const { publishSite } = useCanvasSites();
-  const { openBrainDock, openBuiltinAgentSurface } = useCanvasActionGroup('interaction');
+  const { openBrainDock, openBuiltinAgentSurface, removeConnection } = useCanvasActionGroup('interaction');
   const intake = useCanvasActionGroup('intake');
   const publishing = useCanvasActionGroup('publishing');
   const { startCanvasTurn } = useCanvasActionGroup('turns');
@@ -117,7 +117,7 @@ export function CanvasInspectorBoard({ children }: { children: ReactNode }) {
     ...intake, ...publishing,
     nodes, edges, focus, timeline, brainTrace, sessionId, persistence, role, editable: canEdit && !lockBlocked, members, creatingBuild,
     updateNodeData, updateWebsiteViewport, publishWebsite: publishSite, openBuiltinAgent: openBuiltinAgentSurface, exportArtifact, trainEvermind: intake.openEvermindTraining,
-    removeConnection: (edgeId: string) => setEdges((current) => current.filter((edge) => edge.id !== edgeId)),
+    removeConnection,
     convertDiagram: async (nodeId: string, format: string, diagramId?: string) => {
       const result = await intake.convertObjectToDiagram(nodeId, format, diagramId);
       return result.ok ? t(diagramId && diagramId !== '__new__' ? 'diagramAddedStatus' : 'diagramCreatedStatus') : result.error || t('drawioAppendFailed');
@@ -125,7 +125,7 @@ export function CanvasInspectorBoard({ children }: { children: ReactNode }) {
     askBrain: (request: string) => { openBrainDock(); startCanvasTurn(request); },
     resumeTailor: resume.tailorResumeFromNode, resumeDetach: resume.detachResumeFromNode, resumeShare: resume.createResumeShare,
     resumeSharesList: resume.listResumeShares, resumeShareRevoke: resume.revokeResumeShare,
-  }), [brainTrace, canEdit, creatingBuild, edges, exportArtifact, focus, intake, lockBlocked, members, nodes, openBrainDock, openBuiltinAgentSurface, persistence, publishSite, publishing, resume, role, sessionId, setEdges, startCanvasTurn, t, timeline, updateNodeData, updateWebsiteViewport]);
+  }), [brainTrace, canEdit, creatingBuild, edges, exportArtifact, focus, intake, lockBlocked, members, nodes, openBrainDock, openBuiltinAgentSurface, persistence, publishSite, publishing, removeConnection, resume, role, sessionId, startCanvasTurn, t, timeline, updateNodeData, updateWebsiteViewport]);
   return <CanvasInspectorContext.Provider value={value}>{children}</CanvasInspectorContext.Provider>;
 }
 

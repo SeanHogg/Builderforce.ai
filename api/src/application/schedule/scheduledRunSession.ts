@@ -8,10 +8,12 @@
  * (`qa/issueQaSelfTestSession.ts`), so the headless container writes it into the app's storage
  * the same way (`api/session-container/server.mjs`).
  */
-import { eq } from 'drizzle-orm';
+import { eq, gte, sql } from 'drizzle-orm';
 import { resolveAppBaseUrl, type Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
-import { tenants, users } from '../../infrastructure/database/schema';
+import { adminAuditLog, authTokens, tenants, users } from '../../infrastructure/database/schema';
+import { scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { DAY_MS } from '../../domain/shared/time';
 import { decodeJwtPayload } from '../../infrastructure/auth/JwtService';
 import { mintWebSessionToken } from '../../infrastructure/auth/webSessionToken';
 import { mintTenantSessionToken } from '../../infrastructure/auth/tenantSessionToken';
@@ -29,6 +31,9 @@ export interface ScheduledRunBrowserSession {
   /** The auth session id — revoked when the run ends. Never sent to the container. */
   authSessionId: string;
 }
+
+/** The record every scheduled run's session leaves, and what {@link isScheduledRunToken} recognises one by. */
+const SESSION_ISSUED = 'SCHEDULED_RUN_SESSION_ISSUED';
 
 export class ScheduledRunOwnerError extends Error {}
 
@@ -57,7 +62,7 @@ export async function issueScheduledRunSession(
     expiresIn: input.ttlSeconds,
     sessionId: authSessionId,
   });
-  await writeAdminAudit(db, 'SCHEDULED_RUN_SESSION_ISSUED', null, {
+  await writeAdminAudit(db, SESSION_ISSUED, null, {
     tenantId: input.tenantId,
     targetUserId: user.id,
     metadata: { runId: input.runId, sessionId: input.sessionId, authSessionId },
@@ -72,6 +77,26 @@ export async function issueScheduledRunSession(
     ttlSeconds: input.ttlSeconds,
     authSessionId,
   };
+}
+
+/**
+ * Whether the token a request was authenticated with belongs to a scheduled run's session, its first token or one renewed from
+ * it. Read from what the server recorded when it issued the session, never from what the caller says. (The session's NAME is
+ * rewritten when a token is renewed, so it cannot tell.)
+ */
+export async function isScheduledRunToken(db: Db, token: { tenantId: number; userId: string; jti: string }): Promise<boolean> {
+  const [issued] = await db
+    .select({ id: adminAuditLog.id })
+    .from(adminAuditLog)
+    .innerJoin(authTokens, sql`${authTokens.sessionId}::text = ${adminAuditLog.metadata}->>'authSessionId'`)
+    .where(scopedToTenant(adminAuditLog, token.tenantId,
+      eq(adminAuditLog.event, SESSION_ISSUED),
+      eq(adminAuditLog.targetUserId, token.userId),
+      // A run's session lasts minutes: older records cannot be this one's.
+      gte(adminAuditLog.createdAt, new Date(Date.now() - DAY_MS)),
+      eq(authTokens.jti, token.jti)))
+    .limit(1);
+  return issued !== undefined;
 }
 
 export async function revokeScheduledRunSession(db: Db, env: Env, session: Pick<ScheduledRunBrowserSession, 'user' | 'authSessionId'>): Promise<void> {

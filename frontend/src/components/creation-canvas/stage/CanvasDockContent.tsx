@@ -10,13 +10,14 @@ import { useCanvasActionGroup } from '../canvasActionsContext';
 import { useCanvasSessionControls, useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
 import { useCanvasPhase } from '../phase/CanvasPhaseContext';
+import { cardResizeChange } from '../worldBoard/worldObjects';
 
 /** The same six board tools mount in the World drawer or beside the flat board. */
 export function CanvasDockContent({ inPlace = false }: { inPlace?: boolean }) {
   const { boardPath, canEdit } = useCanvasSessionFacts();
   const { connectedAccountGate } = useCanvasSessionControls();
   const { nodes, edges } = useCanvasGraph();
-  const { openNodePanel, openObjectPicker } = useCanvasPanelsSlice();
+  const { openObjectPicker } = useCanvasPanelsSlice();
   const { dockPanel, closeDockPanel, setOutlineHighlightIds } = useSessionDockSlice();
   const files = useCanvasActionGroup('files');
   const intake = useCanvasActionGroup('intake');
@@ -55,16 +56,19 @@ export function CanvasDockContent({ inPlace = false }: { inPlace?: boolean }) {
         {dockPanel === 'outline' && <CanvasOutlinePanel
           nodes={nodes}
           edges={edges}
-          // In the World the board takes this panel's place: the card is what was asked for, and its settings would cover it.
-          onFocus={(nodeId, rect) => { files.revealObject(nodeId); if (!files.worldOnStage) openNodePanel(nodeId, 'config', rect); }}
+          // The object is what was asked for: its settings would cover it, so they stay closed.
+          onFocus={files.revealObject}
           onClose={closeDockPanel}
           onVisibleChange={setOutlineHighlightIds}
           // The picker, and the spot on the ground it then asks for, would be under this panel.
           {...(canEdit && { onAdd: () => { closeDockPanel(); openObjectPicker(); }, renderActions: (node) => <CanvasOutlineActions
             node={node}
             nodes={nodes}
+            connections={edges}
+            onDisconnect={interaction.removeConnection}
             onConnect={(source, target, sourceHandle) => interaction.onConnect({ source, target, sourceHandle, targetHandle: null })}
             onMoveIntoFrame={(id, frameId) => editing.moveIntoFrame([id], frameId)}
+            onResize={(one, size) => { const resized = cardResizeChange(one, size); if (resized) interaction.onCanvasNodesChange([resized]); }}
             onDuplicate={(id) => editing.duplicateObjects([id])}
             onDelete={(id) => editing.deleteObjects([id])}
           /> })}

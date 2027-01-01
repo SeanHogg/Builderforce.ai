@@ -7,12 +7,21 @@ import { inTransaction, type Db } from '../database/connection';
 import { creationSessionObjects, runs } from '../database/schema';
 import { scopedToTenant } from '../database/tenantScope';
 import { isUniqueViolation } from '../database/uniqueViolation';
-import { CHECK_KIND, CONTROL_KIND, RUN_KIND, STEP_KIND, type RunRow, type SessionRunRow } from '../../application/canvas/agents/runs/sessionAgentRunModel';
+import { ACCEPTANCE_MAX } from '../../application/canvas/agents/sessionAgentAccess';
+import { CHECK_KIND, CONTROL_KIND, RUN_KIND, STEP_KIND, type CheckOutput, type ControlInput, type RunRow, type SessionRunRow, type SessionRunSummaryRow } from '../../application/canvas/agents/runs/sessionAgentRunModel';
 import type { SessionAgentRunStore } from '../../application/canvas/agents/runs/sessionAgentRunPorts';
 
 const ACTIVE_RUN_INDEX = 'uq_runs_session_agent_active';
-/** Runs whose rows are read together: the newest few of a session, each bounded by `RUN_STEPS_MAX`. */
-const CHILDREN_MAX = 20_000;
+/** Rows read under one run: well past the host's and the server's step limits, its criteria and its messages. */
+const CHILDREN_MAX = 5_000;
+/** Messages handed to a host in one answer. */
+const CONTROLS_MAX = 100;
+
+/** What `RunRow` holds, for a read that replaces `input` with a smaller one. */
+const ROW = {
+  id: runs.id, kind: runs.kind, parentRunId: runs.parentRunId, status: runs.status, startedAt: runs.startedAt, finishedAt: runs.finishedAt,
+  updatedAt: runs.updatedAt, error: runs.error, input: runs.input, output: runs.output,
+};
 
 const toRow = (row: typeof runs.$inferSelect): RunRow => ({
   id: row.id, kind: row.kind, parentRunId: row.parentRunId, status: row.status, startedAt: row.startedAt, finishedAt: row.finishedAt,
@@ -54,10 +63,31 @@ export function createSessionAgentRunStore(db: Db): SessionAgentRunStore {
     },
 
     async list(tenantId, objectId, limit) {
-      const rows = await db.select().from(runs)
+      const rows = await db.select({ ...ROW, input: sql`${runs.input} - 'instructions' - 'access'`.mapWith(runs.input) }).from(runs)
         .where(scopedToTenant(runs, tenantId, eq(runs.objectId, objectId), eq(runs.kind, RUN_KIND)))
         .orderBy(desc(runs.id)).limit(limit);
-      return rows.map((row) => toRow(row) as SessionRunRow);
+      return rows as SessionRunSummaryRow[];
+    },
+
+    async checksWithEvidence(tenantId, objectId, runIds) {
+      if (runIds.length === 0) return [];
+      // By the session's object, which criteria carry and steps do not: the runs' steps are never walked to find them.
+      const checks = await db.select(ROW).from(runs)
+        .where(scopedToTenant(runs, tenantId, eq(runs.objectId, objectId), eq(runs.kind, CHECK_KIND), inArray(runs.parentRunId, [...runIds])))
+        .orderBy(asc(runs.id)).limit(runIds.length * ACCEPTANCE_MAX);
+      const cited = [...new Set(checks.flatMap((check) => (check.output as CheckOutput | null)?.evidence ?? []))];
+      if (cited.length === 0) return checks;
+      const steps = await db.select({ ...ROW, input: sql`${runs.input} - 'detail'`.mapWith(runs.input) }).from(runs)
+        .where(scopedToTenant(runs, tenantId, inArray(runs.id, cited), eq(runs.kind, STEP_KIND), inArray(runs.parentRunId, [...runIds])))
+        .limit(cited.length);
+      return [...checks, ...steps];
+    },
+
+    async queuedControls(tenantId, runId) {
+      const rows = await db.select({ id: runs.id, input: runs.input }).from(runs)
+        .where(and(childOf(tenantId, runId, CONTROL_KIND), eq(runs.status, 'queued')))
+        .orderBy(asc(runs.id)).limit(CONTROLS_MAX);
+      return rows.map(({ id, input }) => ({ id, input: input as ControlInput }));
     },
 
     async children(tenantId, runIds) {
@@ -84,8 +114,9 @@ export function createSessionAgentRunStore(db: Db): SessionAgentRunStore {
       await db.update(runs).set({ output, updatedAt: now }).where(ofRun(tenantId, runId));
     },
 
-    async countSteps(tenantId, runId) {
-      const [row] = await db.select({ steps: count() }).from(runs).where(childOf(tenantId, runId, STEP_KIND));
+    async countSteps(tenantId, runId, types) {
+      const [row] = await db.select({ steps: count() }).from(runs)
+        .where(and(childOf(tenantId, runId, STEP_KIND), types && inArray(sql`${runs.input}->>'type'`, [...types])));
       return Number(row?.steps ?? 0);
     },
 

@@ -85,6 +85,28 @@
   clip-path: none;
 }
 
+.bf-iconbar__item[data-tone='danger'] { color: var(--bf-danger); }
+.bf-iconbar__item[data-tone='unset'] { border: 1px dashed var(--bf-text-muted); }
+
+/* A column. It does not scroll, so an action's text opens beside it and the column keeps its width. */
+.bf-iconbar[data-orientation='vertical'] {
+  flex-direction: column;
+  overflow: visible;
+}
+
+.bf-iconbar[data-orientation='vertical'] .bf-iconbar__item { position: relative; }
+
+.bf-iconbar[data-orientation='vertical'][data-mode='actions'] .bf-iconbar__item:not([data-shown]):is(:hover, :focus-visible, [data-selected='true']) .bf-iconbar__label {
+  position: absolute;
+  inset-inline-end: calc(100% + 6px);
+  padding: 6px 8px;
+  border: 1px solid var(--bf-border);
+  border-radius: 6px;
+  background: var(--bf-surface);
+  color: var(--bf-text);
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bf-iconbar__item { transition: none; }
 }

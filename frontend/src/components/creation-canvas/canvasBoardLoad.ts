@@ -1,5 +1,5 @@
 import type { CreationFlowNode } from './CreationNode';
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '@/domains/canvas/domain/boardGraph';
 import { boardFromPersistedGraph, type RejectedCanvasObject } from '@/domains/canvas/domain/canvasBoard';
 import type { CreationSessionDetail } from '@/lib/builderforceApi';
 

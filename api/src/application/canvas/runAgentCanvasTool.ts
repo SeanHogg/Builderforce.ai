@@ -71,7 +71,9 @@ export type AgentCanvasToolRefusalCodeOrAccess =
   /** The session's assignment: none where one is required, one that does not allow this, or one that asks a person first. */
   | 'not_assigned' | 'access_denied' | 'awaiting_approval'
   /** The session-agent run the call names is not the caller's, or is over. */
-  | 'run_not_active';
+  | 'run_not_active'
+  /** The run holds as many steps as it keeps, so a change could not be recorded. */
+  | 'run_full';
 
 export type AgentCanvasToolRunResult =
   | { status: 'ok'; revision: number; written: boolean; result: Record<string, unknown>; /** The objects an assigned agent's call changed. */ changedIds?: string[] }
@@ -97,7 +99,7 @@ export function agentCanvasToolDeps(db: Db, env: Env, input: RunAgentCanvasToolI
       input.tenantId,
       input.sessionId,
     ),
-    findAssignments: (refs) => findSessionAgents(db, env, input.tenantId, input.sessionId, refs),
+    findAssignments: (refs) => findSessionAgents(db, env, input, refs),
     requestEdit: (ask) => requestCanvasEdit(db, env, ask),
   };
 }
@@ -123,7 +125,7 @@ export async function runAgentCanvasTool(
   if (!personId || !(await deps.hasBoardRole(personId, spec.mutates ? 'editor' : 'viewer'))) return boardRefusal;
 
   // 2 + 3. The agent's assignment, grant and autonomy, all from storage.
-  const authority = await authorityOf(input, tool, personId, assignments, deps);
+  const authority = await authorityOf(input, { tool, personId, assignments }, deps);
   if (authority.kind === 'refused') return { status: 'refused', code: authority.code, reason: authority.reason };
   const { author, actor, removalWaits, assigned } = authority;
 

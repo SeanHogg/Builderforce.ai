@@ -1,6 +1,6 @@
 /**
  * The run-store key a canvas session's Brain turns run under (the shared `startRun`). One
- * key per session: the board dock, the Chat lens and the inline Brain Object all
+ * key per session: the dock, the Chat lens and the Brain Object all
  * observe — and Stop, and approve — the same run, which outlives whichever of them
  * started it.
  */

@@ -22,7 +22,8 @@ import {
 } from '../campaignTransports';
 import { campaignMemberKeys, isMemberBlocked } from '../suppression';
 import { suppressedSubset } from './audiences';
-import { CAMPAIGN_COLUMNS, type CampaignView } from './campaigns';
+import { isInt4 } from '../../../domain/runDelta/runDeltaShape';
+import { CAMPAIGN_COLUMNS, forgetCampaign, type CampaignView } from './campaigns';
 
 /** Rows per recipient INSERT: 6 binds each, so 2,000 is 12,000 of Postgres' 65,535 per statement. */
 const RECIPIENT_INSERT_CHUNK = 2_000;
@@ -45,6 +46,7 @@ export type StartResult =
  * start and then failed every message" happens.
  */
 export async function loadTransportBinding(db: Db, tenantId: number, campaignId: number) {
+  if (!isInt4(campaignId)) return null;
   const [row] = await db
     .select({
       id: marketingCampaigns.id,
@@ -239,6 +241,7 @@ export async function startCampaign(
     }
     throw error;
   }
+  await forgetCampaign(env, tenantId, campaignId);
 
   return {
     ok: true,

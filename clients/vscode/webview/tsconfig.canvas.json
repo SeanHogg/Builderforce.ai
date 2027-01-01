@@ -108,6 +108,8 @@
       "@builderforce/agent-workforce": ["../../../packages/agent-workforce/src/index.ts"],
       "@builderforce/agent-workforce/browser": ["../../../packages/agent-workforce/src/browser.ts"],
       "@builderforce/agent-workforce/grant-approval": ["../../../packages/agent-workforce/src/grantApproval.ts"],
+      "@builderforce/agent-workforce/session-run": ["../../../packages/agent-workforce/src/sessionRun/index.ts"],
+      "@builderforce/agent-workforce/session-run/contract": ["../../../packages/agent-workforce/src/sessionRun/contract.ts"],
       "@builderforce/agent-world": ["../../../packages/agent-world/src/index.ts"],
       "@builderforce/cost-levers": ["../../../packages/cost-levers/src/index.ts"],
       "@builderforce/difficulty-router": ["../../../packages/difficulty-router/src/index.ts"],

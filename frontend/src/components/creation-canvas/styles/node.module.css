@@ -21,7 +21,6 @@
 .workflowRunButton + .moreButton { margin-left:0; }
 .nodeBody { min-height:0; flex:1; overflow:auto; padding:11px; font-size:11px; }
 .nodeBody p { margin:6px 0; color:var(--canvas-muted); line-height:1.45; }
-.handle { width:8px !important; height:8px !important; background:var(--canvas-muted) !important; border:2px solid #fff !important; }
 .pipelineStepBadge { display:grid; place-items:center; width:18px; height:18px; flex:none; border-radius:50%; background:#7657df; color:var(--text-on-accent); font-size:8px; font-weight:800; }
 .pipelineNodeGuide { display:grid; grid-template-columns:auto 1fr; gap:3px 7px; align-items:center; padding:7px 8px; border:1px solid color-mix(in srgb,#7657df 38%,var(--canvas-line)); border-radius:var(--radius-md); background:color-mix(in srgb,#7657df 9%,var(--canvas-panel)); }.pipelineNodeGuide b { color:#7657df; font-size:8px; text-transform:uppercase; }.pipelineNodeGuide span { grid-column:1 / -1; color:var(--canvas-muted); font-size:7px; line-height:1.4; }.pipelineNodeGuide[data-start="true"] { border-color:#26a879; background:color-mix(in srgb,#26a879 11%,var(--canvas-panel)); box-shadow:0 0 0 2px color-mix(in srgb,#26a879 12%,transparent); }.pipelineNodeGuide[data-start="true"] b { color:#16835e; }
 .node_map { width:340px; }
@@ -31,7 +30,7 @@
 /* A framed page reports no height of its own, so a card whose body IS one collapses to
    the wrapper's floor — the React preview it replaced grew with its sections. A thumbnail
    of a page is a page-shaped rectangle, so the card gives it one; this is only a floor, so
-   the node resizer still owns the card's real height. */
+   an authored size still owns the card's real height. */
 .node_website .deviceFrameWrap,.node_prototype .deviceFrameWrap { min-height:270px; }
 
 /* THE framed document — see `CanvasDeviceFrame`. The live page panel, the app runtime,
@@ -51,28 +50,16 @@
    the activity bar and the "Open Brain chat" button stay pinned in view. Letting the
    node body scroll instead pushed the button off the card the moment a reply landed. */
 .node_chat .nodeBody { display:flex; flex-direction:column; overflow:hidden; }
-/* Inline placement:the Object IS the Brain surface. It needs the room a conversation
-   actually takes, so the Object grows past its anchor size — unless the user has
-   dragged it, in which case their inline width/height wins (React Flow writes those
-   as element styles, which beat these rules). :has keeps the decision in CSS so
-   CreationNode never has to read the placement and re-render every Object with it. */
-.node_chat:has(.brainObjectChat) { width:390px; height:clamp(420px,58vh,600px); min-height:420px; }
-.node_chat .nodeBody:has(.brainObjectChat) { padding:0; }
-.brainObjectChat { display:flex; flex-direction:column; flex:1; min-height:0; }
-
-/* Docked placement:the Object collapses to Brain's mark. A card repeating the latest
+/* While the dock is open the Object collapses to Brain's mark. A card repeating the latest
    exchange next to a full-height dock showing that same exchange is two frames of
    reference for one Brain, so the board keeps only what the dock cannot show — where
-   Brain sits in the graph, and that it is working. Same:has() decision as inline, so
-   CreationNode never reads the placement and re-renders every Object with it.
-   !important because React Flow writes a user's resize as an element style, and a
+   Brain sits in the graph, and that it is working. :has() keeps the decision in CSS, so
+   CreationNode never reads the dock's state and re-renders every Object with it.
+   !important because the card writes a user's resize as an element style, and a
    dragged-out Brain card must still collapse to the same mark as every other. */
 .node_chat:has(.brainMarker) { width:74px!important; min-width:0; height:74px!important; min-height:0; border-radius:50%; overflow:visible; }
 .node_chat:has(.brainMarker) .nodeHeader { display:none; }
 .node_chat:has(.brainMarker) .nodeBody { display:flex; padding:0; overflow:visible; }
-/* Resize handles on a mark would offer a size the placement does not have. */
-.node_chat:has(.brainMarker) .resizeLine,
-.node_chat:has(.brainMarker) .resizeHandle { display:none!important; }
 /* The Object's own disc is the mark's background — a second filled circle inside it
    reads as two rings rather than one Brain. */
 .brainMarker { position:relative; display:grid; flex:1; place-items:center; padding:0; border:0; border-radius:50%; background:transparent; color:var(--bf-accent); cursor:pointer; }
@@ -158,8 +145,8 @@
    degradation for an import from a board with shapes we do not model.
 
    `clip-path` rather than an SVG background: it clips the real element, so the
-   text inside stays selectable, the resizer still measures the node React Flow
-   thinks it has, and the author's pigment is still the element's own
+   text inside stays selectable, the card keeps the size
+   the board has for it, and the author's pigment is still the element's own
    background. The padding compensation on the clipped shapes keeps the text
    inside the visible area rather than under a cut corner. */
 .node_sticky[data-sticky-shape='circle'],
@@ -308,47 +295,9 @@
 .frameCount { font-size:9px; font-weight:600; color:var(--canvas-muted); }
 .objectSurfaceOpen:hover,
 .objectSurfaceOpen:focus-visible { border-color:var(--bf-accent); background:var(--canvas-hover); outline:none; }
-.resizeLine { border-color:var(--canvas-accent) !important; }
-.resizeHandle { width:9px !important; height:9px !important; border-radius:var(--radius-sm) !important; border:2px solid white !important; background:var(--canvas-accent) !important; }
-
-/* ---------------------------------------------------------------------------
-   Touch targets.
-
-   A 9px resize grip and an 8px connection dot are fine for a mouse and
-   unusable with a finger:WCAG 2.2 asks for 44px, and `COARSE_TARGET_MIN_PX`
-   in `canvasPointerMode.ts` is the same number.
-
-   The grips are expanded with a transparent `::before` rather than by growing
-   the visible dot, so the board looks identical on every device and only the
-   HIT AREA changes — a 44px blue square at each corner of every selected node
-   would bury the node itself. `(pointer:coarse)` is the right query, not a
-   width breakpoint:a touchscreen laptop is wide and still has fingers.
-   --------------------------------------------------------------------------- */
-@media (pointer:coarse) {
-  .resizeHandle::before,
-  .handle::before {
-    content:'';
-    position:absolute;
-    top:50%;
-    left:50%;
-    width:44px;
-    height:44px;
-    transform:translate(-50%, -50%);
-    /* Purely a hit target — never paints, and must not eat the node's own taps
-       beyond its own centre. */
-    background:transparent;
-  }
-  .resizeHandle,
-  .handle { position:relative !important; }
-  /* A connection dot is also the drag origin for a new edge, so it needs to be
-     findable as well as tappable — slightly larger ink on touch, still small
-     enough not to crowd the card. */
-  .handle { width:14px !important; height:14px !important; }
-}
 .nodeBody p { color:var(--canvas-muted); }
 .node_drawing .nodeHeader,
 .node_frame .nodeHeader { background:color-mix(in srgb, var(--canvas-panel) 88%, transparent); }
-.handle { border-color:var(--canvas-panel)!important; }
 :global(html:not([data-theme='light'])) .node {
   box-shadow:0 14px 38px rgba(0,0,0,.28);
 }
@@ -467,10 +416,9 @@
    is a target nobody can see they are pressing. */
 .node[data-density='preview'] .nodeBody { pointer-events: none; }
 
-/* MINIMIZED — the orb. A circle carrying the object's mark, its name underneath, and its
-   two connectors. Its own element rather than a CSS treatment of the card, because the
-   header row, the resizer and the body have to be ABSENT: React Flow measures what is
-   rendered, and a hidden card still reserves a card's worth of graph. */
+/* MINIMIZED — the orb. A circle carrying the object's mark, with its name underneath. Its
+   own element rather than a CSS treatment of the card, because the header row and the body
+   have to be ABSENT: a hidden card still reserves a card's worth of space. */
 .nodeOrb {
   position: relative;
   display: flex;
@@ -511,32 +459,6 @@
 .nodeOrb.selected { box-shadow: none; }
 .nodeOrb.selected .nodeOrbMark { border-color: var(--canvas-accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--canvas-accent) 22%, transparent), 0 10px 26px var(--canvas-shadow); }
 
-/* ── CONNECTORS, MADE PROMINENT ───────────────────────────────────────────────────
-   8px dots the colour of muted text were the least visible thing on a card that also
-   drew a title, a status chip and a body — so "drag from here to connect" was an
-   affordance you had to already know about. They are capsules now: a real target at the
-   card's edge, and they LIGHT UP on approach so the gesture announces itself.
-
-   `!important` throughout because React Flow writes its handle geometry inline — the
-   same reason the existing rule above carries it. */
-.handle {
-  width: 11px !important;
-  height: 26px !important;
-  border-radius: var(--radius-full) !important;
-  border: 2px solid var(--canvas-panel) !important;
-  background: var(--canvas-edge) !important;
-  transition: background .14s ease, width .14s ease, height .14s ease;
-}
-.node:hover .handle,
-.nodeOrb:hover .handle { background: var(--canvas-accent) !important; width: 13px !important; }
-.handle:hover, .handle:focus-visible {
-  width: 15px !important;
-  height: 32px !important;
-  background: var(--canvas-accent) !important;
-  outline: none;
-}
-@media (prefers-reduced-motion: reduce) { .handle { transition: none; } }
-
 /* ══════════════════════════════════════════════════════════════════════════════════
    NODE AFFORDANCES — the badges, the insert, and the panels they open
    ══════════════════════════════════════════════════════════════════════════════════ */
@@ -570,16 +492,7 @@
 .nodeBadge[data-severity='warning'] { background: var(--tone-warning-bg); color: var(--tone-warning-ink); }
 .nodeBadge[data-severity='info'] { background: var(--tone-info-bg); color: var(--tone-info-ink); }
 
-/* The `+` — what comes AFTER this object. On the card's right edge, where the connector
-   it will create leaves from, but ABOVE the connector rather than on top of it.
-
-   It used to sit at exactly 50%, which is exactly where React Flow puts the source
-   handle: a 28px button with `z-index: 4` covering a 26px capsule (32px on hover) meant
-   the only way to START A CONNECTION was blocked by the button that inserts a new object.
-   You could add a step after a card and never join two cards you already had.
-
-   The offset is derived from the two heights it has to clear rather than eyeballed:
-   half the handle at its HOVER size (32/2) + an 8px gap + the button's own 28px. */
+/* The `+` — what comes AFTER this object: on the middle of the card's right edge, half its own height up. */
 .nodeInsert {
   position: absolute;
   right: -17px;
@@ -589,7 +502,7 @@
   place-items: center;
   width: 28px;
   height: 28px;
-  margin-top: calc(-1 * (16px + 8px + 28px));
+  margin-top: -14px;
   padding: 0;
   border: 1px solid var(--canvas-line);
   border-radius: var(--radius-full);
@@ -605,8 +518,7 @@
 .nodeOrb:hover .nodeInsert,
 .nodeInsert:focus-visible { opacity: 1; }
 .nodeInsert:hover, .nodeInsert:focus-visible { border-color: var(--canvas-accent); color: var(--canvas-accent); outline: none; }
-/* Same rule on a mark: its handles are centred on the orb's own box, so the insert sits
-   clear above them instead of over the source capsule. */
+/* On a mark it stands at the top corner, clear of the badges and the name. */
 .nodeOrb .nodeInsert { right: -8px; top: 4px; margin-top: 0; }
 .nodeOrb .nodeAffordances { position: absolute; top: 58px; left: 8px; }
 @media (prefers-reduced-motion: reduce) { .nodeInsert { transition: none; } }

@@ -3,22 +3,20 @@ import { useCallback, useEffect, useMemo } from 'react';
 import { presentationSequence, presentationStepAt, presentationViewport, stepPresentation } from '@/lib/canvasPresentation';
 import { canvasNodeDimensions, canvasPlacementUnlocked } from '../creationCanvasLayout';
 import { isTypingTarget } from '@/lib/keyboardTarget';
-import type { Canvas3DControls } from '@/components/canvas/canvas3dControls';
 import { useCanvasFlowRefs, useCanvasGraph, useCanvasLiveSlice, useCanvasSelection } from '../canvasBoardSlices';
 import { useBoardCamera } from '../boardCamera';
 import { useSelectionInReach } from './useSelectionInReach';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
 
-/** The board, the session and the presentation state are read from context; what is carried is the editing commands the keys drive and the 3D controls. */
-export function useCanvasPresentation({ copyObjects, deleteObjects, duplicateObjects, pasteSelection, redo, selectionIds, threeDControls, undo }: {
+/** The board, the session and the presentation state are read from context; what is carried is the editing commands the keys drive. */
+export function useCanvasPresentation({ copyObjects, deleteObjects, duplicateObjects, pasteSelection, redo, selectionIds, undo }: {
   copyObjects: (ids: readonly string[]) => void;
   deleteObjects: (ids: readonly string[]) => void;
   duplicateObjects: (ids: readonly string[]) => void;
   pasteSelection: () => void;
   redo: () => void;
   selectionIds: () => string[];
-  threeDControls: Canvas3DControls | null;
   undo: () => void;
 }) {
   const { nodes, setNodes } = useCanvasGraph();
@@ -65,7 +63,7 @@ export function useCanvasPresentation({ copyObjects, deleteObjects, duplicateObj
     const screen = wrapper
       ? { width: wrapper.clientWidth, height: wrapper.clientHeight }
       : { width: typeof window === 'undefined' ? 1_280 : window.innerWidth, height: typeof window === 'undefined' ? 720 : window.innerHeight };
-    camera()?.show(presentationViewport(step.bounds, screen), { duration: 420 });
+    camera()?.show(presentationViewport(step.bounds, screen));
   }, [camera, flowWrapRef, presentationSteps, setPresentStep]);
 
   /**
@@ -96,11 +94,10 @@ export function useCanvasPresentation({ copyObjects, deleteObjects, duplicateObj
 
   const focusSelection = useCallback(() => {
     const ids = selectionIds(); if (!ids.length) return;
-    if (threeDControls) { threeDControls.focusObjects(ids); return; }
-    camera()?.focusObjects(ids, { padding: 0.28, duration: 350 });
-  }, [camera, selectionIds, threeDControls]);
+    camera()?.focusObjects(ids);
+  }, [camera, selectionIds]);
 
-  const reach = useSelectionInReach(selectionIds, threeDControls !== null);
+  const reach = useSelectionInReach(selectionIds);
 
   useEffect(() => {
     const keyboard = (event: KeyboardEvent) => {

@@ -140,4 +140,37 @@ export const LINE_ICONS = {
   'move': '<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>',
   /** Rotate: an orbit with its arrowhead. */
   'rotate': '<path d="M4 12a8 4 0 0 0 16 0 8 4 0 0 0-16 0"/><path d="m17 17.2 3-.7.9 3"/>',
+  /** Hidden: the eye, struck through. */
+  'eye-off': '<path d="M9.9 5.8A8.6 8.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-3 3.7M6.2 7.6A15.6 15.6 0 0 0 2.5 12S6 18.5 12 18.5a8.7 8.7 0 0 0 4-1"/><path d="M4 4l16 16"/>',
+  // The questions a code map answers, and the ways it can be drawn.
+  /** Missing: a thing that is not there yet, and the plus that adds it. */
+  'missing': '<circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><path d="M12 8.5v7M8.5 12h7"/>',
+  /** Where a path goes. */
+  'route': '<circle cx="5.5" cy="18.5" r="2"/><path d="M7.5 18.5h5.2a3.4 3.4 0 0 0 0-6.8h-1.4a3.4 3.4 0 0 1 0-6.8H19.5M16.5 2l3 3-3 3"/>',
+  'untested': '<rect x="4" y="4" width="16" height="16" stroke-dasharray="3.3 2.7"/>',
+  /** The same shape found in two places. */
+  'patterns': '<rect x="3.5" y="3.5" width="7" height="7"/><rect x="13.5" y="13.5" width="7" height="7"/><path d="M10.5 7H17v6.5M13.5 17H7v-6.5"/>',
+  'callers': '<path d="M3 6h6l4.5 6M3 18h6l4.5-6M13.5 12H21M18 9l3 3-3 3"/>',
+  'unused': '<circle cx="12" cy="12" r="8.5"/><path d="M6.2 17.8 17.8 6.2"/>',
+  /** Two offset sheets: an isometric map. */
+  'sheets': '<rect x="3.5" y="8.5" width="12" height="12" rx="1.5"/><rect x="8.5" y="3.5" width="12" height="12" rx="1.5"/>',
+  'graph-nodes': '<path d="m8.6 7.4 6.8 1.8M7 9.3l2.6 6.3M16.4 12l-4.1 4"/><circle cx="6" cy="6.8" r="2.6"/><circle cx="18" cy="9.8" r="2.6"/><circle cx="10.5" cy="18" r="2.6"/>',
+  /** A centre and its three spokes. */
+  'mind-map': '<path d="M12 9.8V6.3M14 13.2l3.5 2.4M10 13.2l-3.5 2.4"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/><circle cx="12" cy="4.5" r="1.8"/><circle cx="19.2" cy="16.8" r="1.8"/><circle cx="4.8" cy="16.8" r="1.8"/>',
+  'swatch': '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor" stroke="none"/>',
+  'steps': '<path d="M3.5 20H8v-4.5h4.5V11H17V6.5h3.5"/>',
+  /** Two lifelines, a call and its return. */
+  'sequence': '<path d="M6 3.5v17M18 3.5v17M6 9h10.5M14 6.5 16.5 9 14 11.5M18 15H7.5M10 12.5 7.5 15l2.5 2.5"/>',
+  /** A sheet standing over its ground line, and the same sheet from above. */
+  'tilted-sheet': '<path d="M5 9.8 12 4.5l7 5.3-7 5.2-7-5.2Z"/><path d="m5 14.3 7 5.2 7-5.2"/>',
+  'flat-sheet': '<rect x="3.5" y="6.5" width="17" height="11" rx="1.5"/><path d="M3.5 12h17"/>',
+  'braces': '<path d="M9 4C7 4 6 5 6 7v2.3C6 10.7 5.2 12 3.8 12 5.2 12 6 13.3 6 14.7V17c0 2 1 3 3 3M15 4c2 0 3 1 3 3v2.3c0 1.4.8 2.7 2.2 2.7-1.4 0-2.2 1.3-2.2 2.7V17c0 2-1 3-3 3"/>',
+  /** A surface with its side panel. */
+  'side-panel': '<rect x="3" y="4.5" width="18" height="15" rx="1.5"/><path d="M15 4.5v15"/>',
+  /** Lines added and lines taken away. */
+  'diff': '<path d="M8 4v10M3 9h10M12 18.5h9"/>',
+  /** Walk about: a person mid-stride. */
+  'walk': '<circle cx="13" cy="4" r="2"/><path d="M9 20l3-7 3 3v4M8 11l4-3 3 2 3 1"/>',
+  /** Design a room: a desk and the screen on it. */
+  'design-desk': '<path d="M4 20h16M6 16V9h12v7M9 9V6h6v3"/>',
 } as const satisfies Readonly<Record<string, string>>;

@@ -5,10 +5,12 @@
  * it: a cancelled run stops changing the board at once, whatever its runtime is still doing. What the call did is written down
  * by the server, which is what makes it evidence rather than a claim.
  */
+import { canvasAgentToolOf } from '@builderforce/creation-canvas-contract';
 import type { Db } from '../../../../infrastructure/database/connection';
 import type { Env } from '../../../../env';
 import { createSessionAgentRunStore } from '../../../../infrastructure/repositories/SessionAgentRunRepository';
 import { runAgentCanvasTool, type AgentCanvasToolRunResult, type RunAgentCanvasToolInput } from '../../runAgentCanvasTool';
+import { reportCaughtError } from '../../../observability/caughtErrorReporter';
 import { agentRefsOf } from '../sessionAgentIdentity';
 import { RUN_STEPS_MAX, boundedStep } from './sessionAgentRunModel';
 import type { SessionAgentRunStore } from './sessionAgentRunPorts';
@@ -18,10 +20,26 @@ const OVER: AgentCanvasToolRunResult = {
   reason: 'This run is over or is not yours, so its canvas calls are no longer served. Nothing changed. Stop working.',
 };
 
-/** Write one canvas call into its run. */
+const FULL: AgentCanvasToolRunResult = {
+  status: 'refused', code: 'run_full',
+  reason: 'This run has recorded as many steps as it can hold, so it may not change the board any more. Nothing changed. Finish the run; a person can start another.',
+};
+
+/** Report what could not be written about a call that is already done: its outcome stands. */
+const reportUnrecorded = (runId: number, operation: string) => (error: unknown): void =>
+  reportCaughtError(error, { source: 'application/canvas/agents/runs/canvasToolInRun.ts', operation, context: { runId } });
+
+/** Write one canvas call into its run. Never rejects: the call has happened, so a failure to record it is reported. */
 export async function recordCanvasStep(
   db: Db, tenantId: number, runId: number, call: Pick<RunAgentCanvasToolInput, 'tool' | 'args'>, outcome: AgentCanvasToolRunResult,
   store: SessionAgentRunStore = createSessionAgentRunStore(db), now: Date = new Date(),
+): Promise<void> {
+  await addCanvasStep(tenantId, runId, call, outcome, store, now).catch(reportUnrecorded(runId, 'recordCanvasStep'));
+}
+
+async function addCanvasStep(
+  tenantId: number, runId: number, call: Pick<RunAgentCanvasToolInput, 'tool' | 'args'>, outcome: AgentCanvasToolRunResult,
+  store: SessionAgentRunStore, now: Date,
 ): Promise<void> {
   if (await store.countSteps(tenantId, runId) >= RUN_STEPS_MAX) return;
   // The tool can turn a call down after it was allowed (a missing field, no such object): that is a call that did not work.
@@ -51,9 +69,12 @@ export async function runCanvasToolInRun(
     && agentRefsOf(input.agent.id).includes(run.input.agentRef);
   if (!mine) return OVER;
 
+  // A change is made only while it can also be recorded.
+  if (canvasAgentToolOf(input.tool)?.mutates && await store.countSteps(input.tenantId, runId) >= RUN_STEPS_MAX) return FULL;
+
   const outcome = await runAgentCanvasTool(db, env, input);
   const at = new Date();
   await recordCanvasStep(db, input.tenantId, runId, input, outcome, store, at);
-  await store.touch(input.tenantId, runId, at);
+  await store.touch(input.tenantId, runId, at).catch(reportUnrecorded(runId, 'touch'));
   return outcome;
 }

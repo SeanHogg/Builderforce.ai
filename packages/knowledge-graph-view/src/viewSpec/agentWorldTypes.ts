@@ -6,7 +6,9 @@ import type { RoomView } from '../roomDesigner/roomView';
 import type { ObjectViewModel } from './objectViewModel';
 import type { AgentWorldCopy } from './agentWorldCopyTypes';
 import type { RecordedReplay } from './recordedReplay';
+import type { RoomView } from '../roomDesigner/roomView';
 import type { WorldEditing, WorldObjectPlacement } from './worldEditing';
+import type { InteriorSource } from './interior/interiorSource';
 
 export const AGENT_WORLD_TABS = ['needsYou', 'chats', 'agents', 'selected', 'editor', 'reviews', 'changes'] as const;
 export type AgentWorldTab = (typeof AGENT_WORLD_TABS)[number];
@@ -229,6 +231,8 @@ export interface AgentWorldSurfaceProps {
     room?: WorldRoom;
     /** Lets a person arrange the placed objects on the ground (`AgentWorldRow.object`). Absent ⇒ the World only shows and opens places. */
     editing?: WorldEditing;
+    /** What places are made of, so a person can go inside one. Keep it between renders. Absent ⇒ places only open. */
+    interior?: InteriorSource;
     /**
      * Who draws the header row. 'shell' (the default): the shell's own WorldHeader (brand, project, stages, tools). A host whose
      * page already has a header passes `{ tools }`: the shell draws no header row and portals its tools (Views, Search with

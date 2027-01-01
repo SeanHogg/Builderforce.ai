@@ -35,7 +35,7 @@ export function useCanvasCleanLayout<NodeType extends Node, EdgeType extends Edg
       box?.width ?? (typeof window === 'undefined' ? 0 : window.innerWidth),
       box?.height ?? (typeof window === 'undefined' ? 0 : window.innerHeight),
     );
-    // The board's width in FLOW coordinates — see `useCanvasLayoutViewport` for why
+    // The board's width in FLOW coordinates, so
     // the zoom divides out. A budget in screen pixels would halve the number of
     // columns every time somebody zoomed out to see more of the board.
     const zoom = instanceRef.current?.getViewport?.().zoom;

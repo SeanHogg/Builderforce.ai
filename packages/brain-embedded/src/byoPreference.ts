@@ -25,7 +25,8 @@ export function createByoPreference(port: {
   let tail = Promise.resolve();
   function serial(work: () => Promise<void>) {
     const done = tail.then(work);
-    tail = done.catch(() => undefined);
+    // The caller gets `done` and its failure; the next piece of work only waits for this one to settle.
+    tail = done.then(() => undefined, () => undefined);
     return done;
   }
   async function flush(id: string) {

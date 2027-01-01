@@ -20,7 +20,7 @@ import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import type { CanvasTimelineMessage } from '../canvasBoardTypes';
 import { adoptableInitialMessage } from '../brainTurn/adoptableInitialMessage';
 import type { CanvasProposalStage } from '@/domains/canvas/application/CanvasProposalStage';
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '@/domains/canvas/domain/boardGraph';
 import type { CanvasNotices } from '@/lib/canvasNotices';
 import type { ChatModelSelection } from '@/components/ChatInput';
 import type { CanvasJournal } from '@/lib/canvasActionJournal';

@@ -34,6 +34,7 @@ import { canHoldRun } from '@seanhogg/builderforce-brain-embedded';
 import { roomDesignerLabelsFrom } from '@builderforce/knowledge-graph-view/room-designer';
 import type { RoomFurnitureKind } from '@builderforce/creation-canvas-contract';
 import { roomModelReader } from './roomModelReader';
+import { useRoomCrew } from './useRoomCrew';
 import { useWorldRoom } from './useWorldRoom';
 import { WorldRoomTab } from './WorldRoomTab';
 
@@ -144,7 +145,8 @@ export function AgentWorldHost({init, ports, copy: sharedCopy, stageLabels, stag
   const untitled = t('world.untitledChat', 'Untitled chat');
   const titleOf = useChatTitles(keys, world.agents, running.join(','), untitled);
   const activity = useMemo(() => nameChatAgents(shown, titleOf), [shown, titleOf]);
-  const rewind = useCallback((at: number) => nameChatAgents(scopedActivity(rewindReplay(log, at), chatId), titleOf), [log, chatId, titleOf]);
+  const rewindActivity = useCallback((at: number) => nameChatAgents(scopedActivity(rewindReplay(log, at), chatId), titleOf), [log, chatId, titleOf]);
+  const { crew, rewind } = useRoomCrew(worldRoom.design, activity, rewindActivity);
   const onAnswer = async (decision: AskDecision) => {
     const pending = activity.asks.find(ask => ask.id === decision.askId);
     if (!pending) return;
@@ -214,13 +216,17 @@ export function AgentWorldHost({init, ports, copy: sharedCopy, stageLabels, stag
   const needs = useWorldSections('needsYou');
 
   return <section className="bf-agent-world" aria-label={t('viz.ariaLabel', 'Agent World')} data-view="world">
-    <AgentWorldSurface {...(stageLabels && { stageLabels })} copy={copy} worldState={activity} onAnswer={onAnswer} stage={stage(destinations.audit)}
+    {destinations.placesFailed && <div className="bf-notice" role="status">
+      <span>{t('world.placesFailed', "This session's objects could not be read again. What you see may be out of date.")}</span>
+      <button type="button" className="ds-btn sm" onClick={destinations.retryPlaces}>{t('world.retry', 'Try again')}</button>
+    </div>}
+    <AgentWorldSurface {...(stageLabels && { stageLabels })} copy={copy} worldState={crew} onAnswer={onAnswer} stage={stage(destinations.audit)}
       replayHistory={replayWorldHistory} replay={requested.replay} agents={requested.agents}
       chats={chats} focusTab={focusTab} onTab={pinTab} hostNeedsCount={needs?.count ?? 0}
       selected={destinations.work?.kind === 'local' ? { id: destinations.work.node.key, title: destinations.work.node.label } :
         destinations.work?.kind === 'task' ? { id: String(destinations.work.task.id), title: destinations.work.task.title } : undefined}
-      places={destinations.places} onPlace={destinations.onPlace}
-      room={worldRoom.room} placePanels={{ room: <WorldRoomTab world={worldRoom} labels={roomLabels} /> }}
+      places={destinations.places} onPlace={destinations.onPlace} {...(destinations.interior && { interior: destinations.interior })}
+      room={worldRoom.room} placePanels={{ room: <WorldRoomTab world={worldRoom} labels={roomLabels} agents={activity.agents} places={destinations.places} /> }}
       {...(init.project && { siteName: init.project.name })}
       workspacePicker={{ label: t('world.workspacePicker', 'Switch or create a workspace'),
         projectLabel: t('world.projectPicker', 'Select or create a project…'), open: () => onLibrary('workspace') }}

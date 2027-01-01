@@ -8,9 +8,9 @@
  * The caller has proved the board role. `userId` is checked here only for reporting: a run is reported by the person whose
  * browser hosts it and nobody else, so a colleague cannot write evidence into it.
  */
-import { RUN_SILENT_AFTER_MS, CHECK_STATUS, CONTROL_KIND, CHECK_KIND, FINISHED_STATUSES, HOST_STEP_TYPES, HOST_STEPS_MAX, RUN_STEPS_MAX, STEP_KIND,
-  boundedStep, checkInputs, toRunDetail, toRunView,
-  type CheckInput, type ControlInput, type RunInput, type RunOutcome, type RunRow, type SessionAgentRunDetail, type SessionAgentRunView, type SessionRunRow, type StepInput } from './sessionAgentRunModel';
+import { RUN_SILENT_AFTER_MS, CHECK_STATUS, CHECK_KIND, FINISHED_STATUSES, HOST_STEP_TYPES, HOST_STEPS_MAX, RUN_STEPS_MAX, STEP_KIND,
+  boundedStep, checkInputs, stepsForReview, toRunDetail, toRunView,
+  type CheckInput, type RunInput, type RunOutcome, type RunRow, type SessionAgentRunDetail, type SessionAgentRunView, type SessionRunRow, type StepInput } from './sessionAgentRunModel';
 import type { SessionAgentRunStore } from './sessionAgentRunPorts';
 import { briefOf, toolsWithin, type SessionAgentBrief } from './sessionAgentBrief';
 import { reviewRun, type AskReviewer } from './reviewSessionAgentRun';
@@ -111,10 +111,17 @@ export class SessionAgentRuns {
     };
   }
 
+  /**
+   * The newest runs with their verdicts; a run's steps are in `detail`. Polled by everyone with the board open, so it reads
+   * nothing it does not answer with. Not cached: every heartbeat changes what it says (a run is `unresponsive` by the clock and
+   * the last report), so a cached copy would be invalidated as often as it is read, and the cache's other locations would still
+   * show a stopped run as working.
+   */
   async list(ref: SessionRef): Promise<SessionAgentRunView[]> {
-    const runs = await this.deps.store.list(ref.tenantId, ref.objectId, LIST_LIMIT);
-    const children = await this.deps.store.children(ref.tenantId, runs.map((run) => run.id));
-    return runs.map((run) => toRunView(run, children, this.deps.now()));
+    const { store, now } = this.deps;
+    const runs = await store.list(ref.tenantId, ref.objectId, LIST_LIMIT);
+    const children = await store.checksWithEvidence(ref.tenantId, ref.objectId, runs.map((run) => run.id));
+    return runs.map((run) => toRunView(run, children, now()));
   }
 
   async detail(ref: SessionRef, runId: number): Promise<RunResult<{ run: SessionAgentRunDetail }>> {
@@ -138,14 +145,14 @@ export class SessionAgentRuns {
     if (run.status !== 'running') return { ok: true, status: run.status, accepted: false, controls: [] };
 
     const at = now();
-    const room = events.length === 0 || await store.countSteps(ref.tenantId, runId) + events.length <= HOST_STEPS_MAX;
+    const room = events.length === 0 || await store.countSteps(ref.tenantId, runId, HOST_STEP_TYPES) + events.length <= HOST_STEPS_MAX;
     if (room) {
       await store.addSteps(ref.tenantId, runId, events.map(({ ok, ...event }) => ({ input: boundedStep(event), ok: ok !== false })), at);
     }
     await store.acknowledgeControls(ref.tenantId, runId, delivered, at);
     await store.touch(ref.tenantId, runId, at);
-    const waiting = (await store.children(ref.tenantId, [runId])).filter((row) => row.kind === CONTROL_KIND && row.status === 'queued');
-    return { ok: true, status: run.status, accepted: room, controls: waiting.map((row) => ({ id: row.id, message: (row.input as ControlInput).message })) };
+    const waiting = await store.queuedControls(ref.tenantId, runId);
+    return { ok: true, status: run.status, accepted: room, controls: waiting.map(({ id, input }) => ({ id, message: input.message })) };
   }
 
   async finish(ref: SessionRef, runId: number, userId: string, end: { outcome: RunOutcome; summary?: string; models: readonly string[]; error?: string }): Promise<RunResult<{ run: SessionAgentRunDetail }>> {
@@ -182,13 +189,13 @@ export class SessionAgentRuns {
     if (!run) return refuse('not_found');
     if (!(FINISHED_STATUSES as readonly string[]).includes(run.status)) return refuse('still_running');
 
-    await this.readBackObjects(ref, run, await store.children(ref.tenantId, [runId]));
+    const readBack = await this.readBackObjects(ref, run, await store.children(ref.tenantId, [runId]));
     const children = await store.children(ref.tenantId, [runId]);
     const result = await reviewRun({
       tenantId: ref.tenantId, userId, projectId: run.input.projectId, instructions: run.input.instructions,
       workerModels: [...new Set(run.output?.models ?? [])],
       checks: children.filter((row): row is RunRow & { input: CheckInput } => row.kind === CHECK_KIND),
-      steps: children.filter((row) => row.kind === STEP_KIND),
+      steps: stepsForReview(children, readBack),
     }, this.deps.reviewer(ref, userId, run.input.projectId));
 
     const at = now();
@@ -198,20 +205,22 @@ export class SessionAgentRuns {
     return reviewed ? { ok: true, run: await this.view(ref, reviewed) } : refuse('not_found');
   }
 
-  /** The objects the run changed, as they stand now: what a criterion about the result is judged on. */
-  private async readBackObjects(ref: SessionRef, run: SessionRunRow, children: readonly RunRow[]): Promise<void> {
+  /** Store the objects the run changed, as they stand now: what a criterion about the result is judged on. Answers the event ids written. */
+  private async readBackObjects(ref: SessionRef, run: SessionRunRow, children: readonly RunRow[]): Promise<ReadonlySet<string>> {
     const { store, now } = this.deps;
     const wrote = children.map((row) => (row.kind === STEP_KIND ? row.input as StepInput : null)).filter((step) => step?.type === 'canvas' && step.wrote);
     const ids = [...new Set(wrote.flatMap((step) => step!.objectIds))].slice(-REVIEWED_OBJECTS_MAX);
     const room = RUN_STEPS_MAX - children.filter((row) => row.kind === STEP_KIND).length;
     const objects = (await store.objects(ref.sessionId, ids)).slice(0, Math.max(0, room));
     const at = now();
-    await store.addSteps(ref.tenantId, run.id, objects.map((object) => ({
+    const steps = objects.map((object) => ({
       input: boundedStep({
         eventId: `object:${object.id}:${at.getTime()}`, type: 'object', title: `${object.kind} as it stands after the run`,
         detail: JSON.stringify(object.content), objectIds: [object.id],
       }),
       ok: true,
-    })), at);
+    }));
+    await store.addSteps(ref.tenantId, run.id, steps, at);
+    return new Set(steps.map(({ input }) => input.eventId));
   }
 }

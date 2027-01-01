@@ -36,7 +36,7 @@
  * component's job down to owning the ref.
  */
 
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '../domain/boardGraph';
 import type { CreationConnectionKind } from '@builderforce/creation-canvas-contract';
 import type { CanvasLayoutViewport } from '@/lib/canvasGridFit';
 import { patchWithProvenance, type Actor } from '@/lib/canvasApprovalGate';

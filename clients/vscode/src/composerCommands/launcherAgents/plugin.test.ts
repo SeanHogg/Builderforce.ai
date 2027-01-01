@@ -83,36 +83,19 @@ describe("the agents launcher plugin", () => {
     expect(JSON.stringify(sent[0]!.body)).toContain("Lead the growth team.");
   });
 
-  it("sends the edited growth brief to the executive only after review and submission", async () => {
+  it("regression: a whole growth team is reviewed and started like any other, and its duties are set where they are saved", async () => {
     const roles = { executive: "supervisor", research: "researcher", content: "writer", sales: "sales", knowledge: "librarian" };
     const agents = Object.fromEntries(Object.entries(roles).map(([id, role]) => [id, { ...MANIFEST.agents.executive, role }]));
-    const { context, panels, sent } = page({ manifest: { ...MANIFEST, agents } as LauncherPluginContext["manifest"] });
+    const savedDuties = "Set what each agent does in Agent World.";
+    const { context, panels } = page({ manifest: { ...MANIFEST, agents } as LauncherPluginContext["manifest"], config: { ...CONFIG, savedDuties } });
     await activate(context);
     const world = panels[0]!.element;
-    document.body.append(world);
-    const form = world.querySelector<HTMLFormElement>(".bfw-brief")!;
-    const review = world.querySelector<HTMLElement>(".bfw-grants")!;
-    const submit = form.querySelector("button")!;
-    expect(review.hidden).toBe(true);
-    submit.click();
-    expect(review.hidden).toBe(true);
-    const purpose = form.querySelector("textarea")!;
-    purpose.value = "Find emerging needs among small retailers.";
-    const sales = [...form.querySelectorAll("label")].find(label => label.textContent === "sales")!;
-    sales.querySelector("textarea")!.value = "Qualify independent stores only.";
-    submit.click();
-    expect(review.hidden).toBe(false);
-    review.querySelector<HTMLButtonElement>(".bfw-grant-accept")!.click();
-    await vi.waitFor(() => expect(submit.textContent).toBe(DEFAULT_WORLD_LABELS.sendBrief));
-    expect(sent).toEqual([]);
-    submit.click();
-    submit.click();
-    await vi.waitFor(() => expect(sent).toHaveLength(1));
-    const request = JSON.stringify(sent[0]!.body);
-    expect(request).toContain("Find emerging needs among small retailers.");
-    expect(request).toContain("sales: Qualify independent stores only.");
-    expect(request).toContain("Lead the growth team.");
-    world.remove();
+    // No form asks for duties this launch would not keep, and the review is not held behind one.
+    expect(world.querySelector("textarea")).toBeNull();
+    expect(world.textContent).toContain(savedDuties);
+    expect(world.querySelector<HTMLElement>(".bfw-grants")!.hidden).toBe(false);
+    world.querySelector<HTMLButtonElement>(".bfw-grant-accept")!.click();
+    await vi.waitFor(() => expect(world.querySelector<HTMLElement>(".bfw-start")!.hidden).toBe(false));
   });
 
   it("regression: the plugin starts the workforce behind the grant gate (awaitGrantAcceptance): nothing runs before Accept", async () => {

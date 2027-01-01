@@ -7,12 +7,17 @@
  * by `U`.
  */
 
-import { useContext, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, type ReactNode } from 'react';
 import { worldThemeOf } from '@builderforce/agent-world/placement';
 import { useRoomPalette } from '@builderforce/stage3d';
 import { U } from '../../../compute/tasks/placement/levelGeometry';
 import { WorldModeContext } from '../../../viewSpec/worldMode';
-import { StageBusContext } from '../../anchor/stageBus';
+import type { WorldRoom } from '../../../viewSpec/agentWorldTypes';
+import { frameOfView } from '../../../roomDesigner/roomView';
+import { StageBusContext, type StageBus } from '../../anchor/stageBus';
+import { worldCameraOf } from '../field/worldCamera';
+import { HQ_BASE, hqDesignOf } from './hqLayout';
+import { HQ_FLOOR_HEIGHT } from './hqShell';
 import { usePickedPiece } from './pickedPiece';
 import type { WorldLayerProps } from '../worldLayers';
 import { boardBands } from '../board/boardLayout';
@@ -45,12 +50,31 @@ export function hqRoomWiring(layer: Pick<PlaceLayerInput, 'site' | 'places'>, co
     };
 }
 
+/** Flies to what a person just chose to look at (a level, the inside of a piece) and back out with them; never on arrival. */
+export function useViewFraming(bus: StageBus | null, room: WorldRoom | undefined): void {
+    const view = room?.view;
+    const at = view ? `${view.level === undefined ? '' : JSON.stringify(view.level)}|${view.inside ?? ''}` : '|';
+    const live = useRef(room);
+    live.current = room;
+    const framed = useRef(at);
+    useEffect(() => {
+        if (framed.current === at) return;
+        framed.current = at;
+        const now = live.current;
+        if (!bus || !now?.view) return;
+        const frame = frameOfView(hqDesignOf(now.design), now.view);
+        worldCameraOf(bus).focus({ ...frame, y: HQ_BASE + HQ_FLOOR_HEIGHT / 2 + frame.y });
+    }, [bus, at]);
+}
+
 export function HqRoomLayer({ colors, world }: WorldLayerProps) {
     const layer = usePlaceLayer();
+    const bus = useContext(StageBusContext);
     const { mode } = useContext(WorldModeContext);
     const palette = useRoomPalette(roomTheme(world));
     // The ONE picked piece, shared with the host's Room design tab (the mockup's `ui.piece`).
-    const picked = usePickedPiece(useContext(StageBusContext), layer?.site.room, mode === 'design');
+    const picked = usePickedPiece(bus, layer?.site.room, mode === 'design');
+    useViewFraming(bus, layer?.site.room);
     if (!layer) return null;
     const { handle, bands } = hqRoomWiring(layer, colors, world);
     return <group scale={U}>

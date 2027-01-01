@@ -1,4 +1,5 @@
 /** The timeline over a recorded time: the moment shown, the next event, and what is known of that time (reading, nothing, failed, or only daily totals). */
+import { useEffect, useRef, useState } from 'react';
 import { IconBar, type IconBarItem } from '@builderforce/design-system/react';
 import { defaultFormatTime } from '../delta/history/formatters';
 import { fillTemplate } from '../template';
@@ -31,23 +32,38 @@ function statusOf(copy: AgentWorldCopy, reading: RecordedRange): string | undefi
     return reading.partial ? copy.replayPartial : undefined;
 }
 
+/** Try again stays in its place, disabled, while the retry reads. Once that succeeds it goes, and the keyboard's place moves from it to the slider. */
+function useRetryOffer(failed: boolean, loading: boolean) {
+    const slider = useRef<HTMLInputElement>(null), retryButton = useRef<HTMLButtonElement>(null);
+    const [kept, setKept] = useState(failed);
+    useEffect(() => {
+        if (failed) { setKept(true); return; }
+        if (loading) return;
+        const button = retryButton.current;
+        if (button && button.ownerDocument.activeElement === button) slider.current?.focus();
+        setKept(false);
+    }, [failed, loading]);
+    return { slider, retryButton, offered: failed || kept };
+}
+
 export function RecordedReplayBar({ copy, source, period, reading, at, onHold }: RecordedReplayBarProps) {
     const formatDay = source.formatDay ?? browserDay;
     const formatMoment = source.formatMoment ?? browserMoment;
     const { range } = period;
     const next = nextMoment(reading.moments, at);
     const status = statusOf(copy, reading);
-    const { detailFrom, totals } = reading;
+    const { detailFrom, totals, failed, loading } = reading;
+    const { slider, retryButton, offered } = useRetryOffer(failed, loading);
     const actions: IconBarItem[] = [
         { id: 'next', label: copy.replayNext, icon: 'chevron-right', disabled: next === undefined },
-        ...(reading.failed ? [{ id: 'retry', label: copy.replayRetry, icon: 'refresh' }] : []),
+        ...(offered ? [{ id: 'retry', label: copy.replayRetry, icon: 'refresh', disabled: !failed, buttonRef: retryButton }] : []),
     ];
     const act: Readonly<Record<string, () => void>> = { next: () => { if (next !== undefined) onHold(next); }, retry: source.retry };
     return (
         <div className="aw-recorded" role="group" aria-label={copy.replayPeriod} data-testid="agent-world-recorded">
             <div className="aw-recorded__row">
                 <time className="aw-recorded__at" dateTime={new Date(at).toISOString()} data-testid="agent-world-recorded-at">{formatMoment(at)}</time>
-                <input className="aw-recorded__slider" type="range" aria-label={copy.replayTime} aria-valuetext={formatMoment(at)} min={range.from} max={range.to}
+                <input ref={slider} className="aw-recorded__slider" type="range" aria-label={copy.replayTime} aria-valuetext={formatMoment(at)} min={range.from} max={range.to}
                     step={Math.max(1, Math.round((range.to - range.from) / SLIDER_STEPS))} value={at} onChange={event => onHold(Number(event.target.value))} />
                 <IconBar mode="actions" label={copy.replayActions} items={actions} value={null} onPick={id => act[id]?.()} />
                 <p className="aw-recorded__status" role="status" data-failed={reading.failed || undefined}>{status}</p>

@@ -9,7 +9,7 @@
  */
 import type { ToolExtension } from "@builderforce/agent-run";
 import { CANVAS_BOARD_TOOL_SCHEMAS, canvasAgentToolFunctionName, grantedCanvasAgentTools, type CanvasAgentToolRefusalCode } from "@builderforce/creation-canvas-contract";
-import { callPlatform, PlatformCallError, type FetchJson } from "./fetchJson.js";
+import { callPlatform, PlatformCallError, refusalReason, type FetchJson } from "./fetchJson.js";
 
 export const CANVAS_TOOL_PATH = "/api/workforce/canvas-tool";
 
@@ -68,12 +68,9 @@ export function createCanvasToolHttpClient({ fetchJson, path = CANVAS_TOOL_PATH 
         if (body.ok === true) return { ok: true, result: body.result };
         return { ok: false, code: refusalCode(body.code), reason: typeof body.reason === "string" ? body.reason : "The canvas call was refused." };
       } catch (error) {
-        if (error instanceof PlatformCallError) {
-          const why = typeof (error.body as { error?: unknown } | null)?.error === "string" ? (error.body as { error: string }).error : `status ${error.status}`;
-          return unavailable(`The canvas API refused the call (${why}). Nothing changed.`);
-        }
         // Reported to the agent (its model tells the person); the transport has already reported the failure to its own surface.
-        return unavailable(`The canvas API could not be reached (${error instanceof Error ? error.message : String(error)}). Nothing changed.`);
+        const failed = error instanceof PlatformCallError ? "refused the call" : "could not be reached";
+        return unavailable(`The canvas API ${failed} (${refusalReason(error)}). Nothing changed.`);
       }
     },
   };

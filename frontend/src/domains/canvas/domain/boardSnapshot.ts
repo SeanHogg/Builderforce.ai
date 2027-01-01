@@ -12,7 +12,7 @@
  * `localCanvasStore.ts` is deleted; its localStorage reader lives only in `legacyBoardImport.ts`.
  */
 
-import type { Edge } from '@xyflow/react';
+import type { Edge } from './boardGraph';
 import { formatResourceRef } from '@builderforce/creation-canvas-contract';
 import { NEW_CHAT_MODE, normalizeChatMode, type ChatMode } from '@/lib/brain';
 import { STICKY_COLORS } from './authoredColors';

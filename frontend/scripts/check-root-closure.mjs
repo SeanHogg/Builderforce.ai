@@ -45,6 +45,9 @@
  * got easier; only the noise around it went away.
  *
  * Deliberate raises, so a name in the baseline always has an argument:
+ *   +2 files (2026-12-31) — splits only, no new imports: `components/shell/usePanelStageSwitcher.tsx`, the stage switcher moved OUT
+ *     of `ShellPanel.tsx`, and `components/navigation/useAreaCollapse.ts`, the folded-areas hook moved OUT of `NavAreas.tsx`
+ *     (both already in the closure). Each is read by its old owner on first paint.
  *   +5 files (2026-12-31, the menu is places and sections) — mostly what `Sidebar`, `ShellIndex` and `TopBarArc` held inline,
  *     split out: `components/navigation/NavAreas.tsx` with `NavRow.tsx` (the rail's rows), `components/shell/ActivePlace.tsx`
  *     (the one `?tab=` reader and its Suspense boundary), `lib/navPlaces.ts` (the place table, data over `navGroups`) and

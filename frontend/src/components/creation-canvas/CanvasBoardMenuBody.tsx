@@ -38,7 +38,7 @@ import { useSessionDockSlice, useSessionPanelsSlice } from './chrome/canvasSessi
  * two hosts, no drift.
  *
  * ── WHY THE VIEW COMMANDS ARE IN HERE AND NOT IN A CORNER PILL ───────────────────
- * Zoom, fit, arrange, the mini map and the outline are not a stage of anything — they
+ * Zoom, fit, arrange and the outline are not a stage of anything — they
  * move the viewport, they do not advance the work — so they cannot be captioned by
  * the arc, and a sixth caption invented for them is what the whole regroup was
  * undoing. The obvious alternative was a small floating pill in the bottom-right
@@ -53,9 +53,8 @@ import { useSessionDockSlice, useSessionPanelsSlice } from './chrome/canvasSessi
  * folded into each host callback: the rule belongs to the row, not to the errand.
  *
  * It reads the board, the session and the actions itself and is handed only `onDismiss` (the sheet it is in).
- * Two view commands are about the flat React Flow board alone — a mini map is a map OF it, and pan-vs-marquee is a
- * decision about dragging on one — so they stand down where the surface registry says the board is not on screen
- * (`surfaceDef.showsBoard`). Two axes of connector, two controls: `kind` says what a connector MEANS (the board folds
+ * Two view commands are about the World's ground alone — what a drag on it does, and which phase's objects it marks — so
+ * they stand down while a surface is open over it. Two axes of connector, two controls: `kind` says what a connector MEANS (the board folds
  * `blocks` into a critical path and `verifies` into coverage, so it must never be chosen for how it looks) and `style`
  * says how it is DRAWN, restyling whatever edges are selected as well as arming the next draw.
  */
@@ -65,11 +64,10 @@ export type CanvasDockPanel = CanvasDockKey;
 
 export function CanvasBoardMenuBody({ onDismiss }: { onDismiss: () => void }) {
   const t = useTranslations('creationCanvas');
-  const tCommands = useTranslations('canvasCommands');
   const dockTitle = useCanvasDockTitle();
   const { connectedAccountGate: allow } = useCanvasSessionControls();
   const { surfaceDef } = useCanvasSurfaceSlice();
-  const { phoneViewport, minimapOpen, setMinimapOpen, showHidden, setShowHidden } = useCanvasViewSlice();
+  const { phoneViewport, showHidden, setShowHidden } = useCanvasViewSlice();
   const { canvasGesture: gesture, setCanvasGesture: setGesture, connectionKind, setConnectionKind, connectionStyle } = useCanvasDrawingSlice();
   const { branchParentId } = useCanvasBranchingSlice();
   const { setTemplateOpen } = useCanvasTemplatesSlice();
@@ -80,10 +78,8 @@ export function CanvasBoardMenuBody({ onDismiss }: { onDismiss: () => void }) {
   const intake = useCanvasActionGroup('intake');
   const files = useCanvasActionGroup('files');
   const view = useCanvasActionGroup('view');
-  const showsBoard = surfaceDef.showsBoard;
-  const threeD = view.threeDControls;
-  /** Fit, or — while a scene is up — reset that scene's camera. */
-  const onFit = phoneViewport || !showsBoard ? view.fitViewAction : undefined;
+  /** The World's own ground is what is on show, not a surface open over it. */
+  const onGround = surfaceDef.worldReading !== undefined;
   const marquee = gesture === 'select';
 
   return <>
@@ -92,21 +88,12 @@ export function CanvasBoardMenuBody({ onDismiss }: { onDismiss: () => void }) {
     <div className={styles.moreMenuTools} role="group" aria-label={t('canvasViewControls')}>
       <button type="button" className={styles.sessionActionButton} onClick={view.zoomInAction} aria-label={t('zoomIn')} title={t('zoomIn')}><Icon name="zoom-in" size={null} /></button>
       <button type="button" className={styles.sessionActionButton} onClick={view.zoomOutAction} aria-label={t('zoomOut')} title={t('zoomOut')}><Icon name="zoom-out" size={null} /></button>
-      {onFit && <button type="button" className={styles.sessionActionButton} onClick={onFit} aria-label={threeD ? tCommands('threeD.reset') : t('fitCanvas')} title={threeD ? tCommands('threeD.reset') : t('fitCanvas')}><Icon name={threeD ? 'reset-view' : 'fit-view'} size={null} /></button>}
+      <button type="button" className={styles.sessionActionButton} onClick={view.fitViewAction} aria-label={t('fitCanvas')} title={t('fitCanvas')}><Icon name="fit-view" size={null} /></button>
       <button type="button" className={styles.sessionActionButton} onClick={view.cleanLayout} aria-label={t('arrangeObjects')} title={t('arrangeObjects')}><Icon name="clean-layout" size={null} /></button>
-      {/* WHAT THE BOARD ALONE HAS — see `showsBoard` above. */}
-      {showsBoard && <>
-        <button type="button" className={styles.sessionActionButton} onClick={() => setMinimapOpen((value) => !value)} aria-pressed={minimapOpen} aria-label={minimapOpen ? tCommands('hideMiniMap') : tCommands('showMiniMap')} title={minimapOpen ? tCommands('hideMiniMap') : tCommands('showMiniMap')}><Icon name="minimap" size={null} /></button>
+      {/* WHAT THE GROUND ALONE HAS — see `onGround` above. */}
+      {onGround && <>
         <button type="button" className={styles.sessionActionButton} onClick={() => setGesture((current) => (current === 'select' ? 'pan' : 'select'))} aria-pressed={marquee} aria-label={t('canvasGestureToggle')} title={marquee ? t('canvasGestureSelectActive') : t('canvasGesturePanActive')}><Icon name="marquee-select" size={null} /></button>
         <PhaseFocusToggle />
-      </>}
-      {/* WHAT THE SCENE ADDS while it is up. These were the last commands living on the
-          bottom-left rail; with the rail gone they are contributed here, beside the zoom
-          and reset that already switch to the scene's own camera. */}
-      {threeD && <>
-        <button type="button" className={styles.sessionActionButton} onClick={threeD.toggleDepth} aria-pressed={threeD.depthMode !== 'flow'} aria-label={tCommands('threeD.depthGroup')} title={threeD.depthMode !== 'flow' ? tCommands('threeD.depthGroupActive') : tCommands('threeD.depthGroupInactive')}><Icon name="depth" size={null} /></button>
-        <button type="button" className={styles.sessionActionButton} onClick={threeD.toggleLayers} aria-pressed={threeD.layersVisible} aria-label={tCommands('threeD.layerGuides')} title={threeD.layersVisible ? tCommands('threeD.layerGuidesActive') : tCommands('threeD.layerGuidesInactive')}><Icon name="layer-guides" size={null} /></button>
-        {threeD.dropToLayers && <button type="button" className={styles.sessionActionButton} onClick={threeD.dropToLayers} aria-label={tCommands('threeD.dropToLayers')} title={tCommands('threeD.dropToLayers')}><Icon name="drop-to-layers" size={null} /></button>}
       </>}
       {/* WHAT EVERY SURFACE HAS. This canvas's files and its readable outline are about
           the SESSION, not about which way it is being read. On a phone this menu fills the

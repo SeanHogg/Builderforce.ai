@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, type ReactNode } from 'react';
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '@/domains/canvas/domain/boardGraph';
 import { CARD_ACTS } from '@/domains/canvas/application/cardActs';
 import { runCardAct } from '@/domains/canvas/application/CardAct';
 import type { CanvasObjectFactory } from '@/domains/canvas/application/MaterializeDataset';

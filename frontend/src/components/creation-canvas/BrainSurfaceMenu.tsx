@@ -8,7 +8,6 @@ import { AnchoredPopover } from '@/components/ui/AnchoredPopover';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { usePhoneViewport } from '@/lib/usePhoneViewport';
 import styles from './styles/brain.module.css';
-import { useCanvasSurfaceDefinition } from './canvasSurfaceContext';
 import { useCanvasDiagnosticsReport } from './canvasDiagnosticsContext';
 import type { BrainSurfaceActionsProps } from './BrainSurfaceActions';
 
@@ -36,13 +35,11 @@ export type BrainSurfaceMenuProps = Omit<BrainSurfaceActionsProps, 'onClose'>;
  * (`useCanvasDiagnosticsReport`).
  *
  * It decides for itself which rows apply, as the header always did: edge side and width
- * are meaningless for the Brain Object (its own handles size it), moving into the Brain
- * Object is withheld while no board is on screen, and the side switch is withheld on a
- * phone, where the panel is a bottom sheet with no edge to choose. Nothing left to offer
- * means no menu.
+ * are meaningless for the Chat lens (it is the whole page), and the side switch is withheld
+ * on a phone, where the panel is a bottom sheet with no edge to choose.
  */
 export function BrainSurfaceMenu({
-  mode, showExecutionSteps, onModeChange, onShowExecutionStepsChange,
+  showExecutionSteps, onShowExecutionStepsChange,
   side, size, onSideChange, onSizeChange, onUndockPrompt,
 }: BrainSurfaceMenuProps) {
   const t = useTranslations('creationCanvas');
@@ -50,11 +47,9 @@ export function BrainSurfaceMenu({
   const diagnostics = useCanvasDiagnosticsReport();
   const [open, setOpen] = useState(false);
   const anchorRef = useRef<HTMLButtonElement | null>(null);
-  const boardAvailable = useCanvasSurfaceDefinition().showsBoard;
   const phone = usePhoneViewport();
-  const inline = mode === 'inline';
   const expanded = size === 'expanded';
-  const edge = !inline && !!side && !!onSideChange && !!onSizeChange;
+  const edge = !!side && !!onSideChange && !!onSizeChange;
 
   const choose = (action: () => void) => () => { setOpen(false); action(); };
   const row = (key: string, icon: IconName, label: string, onClick: () => void, checked?: boolean): ReactNode => (
@@ -87,12 +82,6 @@ export function BrainSurfaceMenu({
         <div role="menu" aria-label={t('brainMenu.label')} className={styles.brainMenu}>
           {row('steps', 'activity', t('brainMenu.executionSteps'), () => onShowExecutionStepsChange(!showExecutionSteps), showExecutionSteps)}
           {onUndockPrompt && row('float', 'external-link', t('floatPrompt'), onUndockPrompt)}
-          {boardAvailable && onModeChange && row(
-            'placement',
-            inline ? 'collapse-horizontal' : 'canvas',
-            inline ? t('dockBrainToEdge') : t('showBrainInObject'),
-            () => onModeChange(inline ? 'docked' : 'inline'),
-          )}
           {edge && !phone && <>
             <div className={styles.brainMenuSep} role="separator" />
             {row('left', 'chevron-left', t('dockBrainLeft'), () => onSideChange!('left'), side === 'left')}

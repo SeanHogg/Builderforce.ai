@@ -15,7 +15,7 @@ import { creationSessionsApi } from '@/lib/builderforceApi';
 import type { CreationSessionCollaboration } from '@/lib/creationSessionCollaborationApi';
 import { faultText } from '@/lib/apiClient';
 import { useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
-import { useCanvasBranchingSlice, useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasRefsSlice, useCanvasSelection, useCanvasSurfaceSlice, useCanvasViewSlice } from '../canvasBoardSlices';
+import { useCanvasBranchingSlice, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasRefsSlice, useCanvasSelection, useCanvasSurfaceSlice, useCanvasViewSlice } from '../canvasBoardSlices';
 import { useCanvasRuntimeState } from '../canvasRuntimeState';
 import { useCanvasSessionControls, useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useSessionObjectsSlice, useSessionProposalsSlice, useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
@@ -41,7 +41,6 @@ export function useBoardOpen() {
   const { setNotice, noteSaveState } = useCanvasNoticeWriters();
   const { setNodesOnScreen: setNodes, setEdgesOnScreen: setEdges } = useCanvasGraph();
   const { setSelectedId, setSelectedIds } = useCanvasSelection();
-  const { flowRef } = useCanvasFlowRefs();
   const { commitRevision, currentGraphRef, hydratedRef, lastSavedGraphRef, pendingViewportRef, sessionOpenCorrelationRef, viewportRef } = useCanvasRefsSlice();
   const { setTitle, setCameraStored } = useCanvasViewSlice();
   const { setBranchParentId } = useCanvasBranchingSlice();
@@ -85,15 +84,14 @@ export function useBoardOpen() {
   }, [onScreen, sessionId]);
 
   /**
-   * Put the board's stored camera on screen: THE writer, for this device's copy and the server's alike. The state calls off the
-   * flow's own fit, so it is set no later than the render the cards land in; the ref is for a flow that mounts after this.
+   * Hand the World the camera the board was left with: THE writer, for this device's copy and the server's alike. The World takes
+   * it from the ref once its ground is there (`useWorldCamera`); the state tells a World that already is.
    */
   const placeStoredCamera = useCallback((camera: BoardViewport) => {
     viewportRef.current = camera;
     pendingViewportRef.current = camera;
     setCameraStored(true);
-    void flowRef.current?.setViewport(camera);
-  }, [flowRef, pendingViewportRef, setCameraStored, viewportRef]);
+  }, [pendingViewportRef, setCameraStored, viewportRef]);
 
   /** The server's facts about this SESSION (role, roster, personal camera) — not board records. */
   const applyServerDetail = useCallback((detail: CreationSessionCollaboration, objectIds: Set<string>, placeViewport: boolean) => {

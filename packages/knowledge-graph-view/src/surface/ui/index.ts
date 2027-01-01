@@ -1,4 +1,3 @@
-export { Segmented, type SegmentedItem, type SegmentedProps } from './Segmented';
 export { Pill, pillStyle, type PillProps } from './Pill';
 export { QuietButton, quietStyle, type QuietButtonProps } from './QuietButton';
 export { STATUS_TONE, type StatusState } from './statusTone';
@@ -7,5 +6,6 @@ export { Card, type CardProps } from './Card';
 export { Chip, type ChipProps } from './Chip';
 export { ProvenanceBadge } from './ProvenanceBadge';
 export { Pin } from './Pin';
-export { Seg, segButtonStyle, type SegItem, type SegProps } from './Seg';
 export { ghostButtonStyle } from './ghostButton';
+export { segItem } from './segItem';
+export { BeforeAfter, type BeforeAfterProps } from './BeforeAfter';

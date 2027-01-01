@@ -12,9 +12,12 @@ import type { StoredReviewRun } from '../../types';
 import { Section } from '../drawers/ui';
 import { counted } from '../plural';
 import { stationName } from '../stationName';
-import { Segmented } from '../ui';
+import { IconBar, type IconName } from '@builderforce/design-system/react';
+import { segItem } from '../ui';
 import { TYPE } from '../ui/type';
 import { STEP_FILTERS, visibleSteps, type StepFilter } from './runModel';
+
+const FILTER_ICONS: Record<StepFilter, IconName> = { all: 'menu', failed: 'warning', skipped: 'minus', cached: 'refresh' };
 
 const GLYPH: Record<ReviewStepOutcome, { mark: string; tone: ThemeTone }> = {
     ok: { mark: '✓', tone: 'agrees' },
@@ -29,9 +32,9 @@ export function RunSteps({ run, labels }: { run: StoredReviewRun; labels: Knowle
     const steps = visibleSteps(run.steps, filter);
     return (
         <Section title={run.steps.length > 0 ? counted(labels, 'runStep', run.steps.length) : t.stepsTitle}>
-            <Segmented
-                label={t.filterLabel} value={filter} onChange={(id) => setFilter(id as StepFilter)}
-                items={STEP_FILTERS.map((id) => ({ id, label: t.filters[id] }))}
+            <IconBar
+                mode="toggle" label={t.filterLabel} value={filter} onPick={(id) => setFilter(id as StepFilter)}
+                items={STEP_FILTERS.map((id) => segItem(id, t.filters[id], FILTER_ICONS[id]))}
             />
             {steps.length === 0 ? (
                 <p style={{ ...TYPE.bodyMuted, margin: 0 }}>{run.steps.length === 0 ? t.stepsNone : t.stepsNoneFiltered}</p>

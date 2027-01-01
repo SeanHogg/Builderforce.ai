@@ -372,10 +372,7 @@
        (`--canvas-top-chrome-space`, measured) and ends ON the composer
        (`--composer-space`, measured), so the two things a reader must keep — which canvas
        this is, and the box they type in — are never underneath it. `[data-size]` goes with
-       the height: a sheet between two measured edges has one size.
-
-       An inline Brain needs nothing here: it is an Object, and Objects already size
-       themselves to the board. */
+       the height: a sheet between two measured edges has one size. */
   .brainDock { top:calc(var(--canvas-top-chrome-space) + 8px); left:0; right:0; bottom:var(--composer-space); width:auto; height:auto; max-height:none; border-radius:var(--radius-lg) var(--radius-lg) 0 0; border-left:0; border-right:0; border-bottom:0; box-shadow:0 -10px 34px var(--canvas-shadow); }
   /* The bottom sheet claims no side (the side insets zero out with the dock width
        above), so a surface that has taken the centre gives up the bottom edge instead. */

@@ -10,7 +10,7 @@ afterEach(() => { window.localStorage.clear(); });
 
 describe('brain dock preferences — which edge the Brain claims', () => {
   it('regression: docks LEFT by default, open and slim', () => {
-    expect(DEFAULT_BRAIN_DOCK_PREFERENCES).toMatchObject({ mode: 'docked', side: 'left', size: 'slim', open: true });
+    expect(DEFAULT_BRAIN_DOCK_PREFERENCES).toMatchObject({ side: 'left', size: 'slim', open: true });
     expect(readBrainDockPreferences().side).toBe('left');
   });
 

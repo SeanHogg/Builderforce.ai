@@ -78,7 +78,9 @@ describe("post-login auth surface sync", () => {
     // A pinned local model let the board mount (and the mint was skipped), so presence
     // and ceremonies went out bare: "401 — Missing or malformed Authorization header".
     const gate = src("..", "webview", "src", "canvas", "useBoardAuth.ts");
-    expect(gate).toContain("setEmbedAuth(getToken())");
+    // One bridge hands the token to the web API client, for every screen `CanvasScreenProviders` holds.
+    expect(src("..", "webview", "src", "canvas", "useTokenBridge.ts")).toContain("setEmbedAuth(getToken())");
+    expect(src("..", "webview", "src", "canvas", "CanvasScreenProviders.tsx")).toContain("useTokenBridge();");
     expect(gate).toMatch(/!needsToken \|\| tokenReady/);
     // The board mints for itself — the root's gate skips a local route.
     expect(gate).toMatch(/if \(needsToken && signedIn && !getToken\(\)\) void retry\(\)/);

@@ -33,8 +33,12 @@ export const worldPlaceLabels = webviewLabels({
   "world.marketplace": "Marketplace",
   "world.refresh": "Refresh",
   "world.untitledChat": "Untitled chat",
+  "world.loading": "Loading…",
   "world.rowActions": "Actions for {name}",
   "world.toggleRow": "Show or hide {name}",
+  "world.openOnCanvas": "Open on its canvas",
+  "world.placesFailed": "This session's objects could not be read again. What you see may be out of date.",
+  "world.retry": "Try again",
 });
 
 /**

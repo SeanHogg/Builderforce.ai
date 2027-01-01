@@ -117,6 +117,21 @@ export function normalizeClassifications(value: unknown): ColumnClassification[]
   });
 }
 
+/** Whether a canvas object holds confidential or restricted data, by the classifications confirmed onto it: its name stays out of a file that leaves. */
+export function holdsPrivateData(object: object): boolean {
+  const { classifications } = object as { classifications?: unknown };
+  const highest = highestClassification(normalizeClassifications(classifications).map((entry) => entry.classification));
+  return highest === 'confidential' || highest === 'restricted';
+}
+
+/** Who sits where, and where a meeting is held, is personal data; an agent or a session is the workspace's own. */
+const ROOM_BINDING_CLASSIFICATION: Partial<Record<RoomBindingKind, DataClassification>> = { person: PII_CLASSIFICATION.name, meeting: 'confidential' };
+
+/** How private it is that a piece of a room belongs to this; undefined: nobody has to hide it. A private one, id included, stays out of a file that leaves. */
+export function roomBindingClassification({ kind }: Pick<RoomPieceBinding, 'kind'>): DataClassification | undefined {
+  return ROOM_BINDING_CLASSIFICATION[kind];
+}
+
 // ---------------------------------------------------------------------------
 // The use gate
 // ---------------------------------------------------------------------------
@@ -362,19 +377,4 @@ export function evaluateDatasetUse(
       return {
         allowed: false,
         code: 'special-category-needs-consent',
-        reason: `This dataset holds ${special.join(', ')} data. Training on it needs explicit consent as the lawful basis — "${policy?.lawfulBasis ?? 'none declared'}" is not enough for data of this category, because the weights outlive any basis that can later be withdrawn.`,
-        categories: special,
-      };
-    }
-    if (!policy?.purposes?.length) {
-      return {
-        allowed: false,
-        code: 'purpose-not-permitted',
-        reason: 'This dataset holds personal data and does not say which purposes it permits. Training has to be permitted explicitly — silence is not permission for the one use that cannot be undone.',
-        categories,
-      };
-    }
-  }
-
-  return { allowed: true };
-}
+        reason: `This dataset holds ${special.join(', ')} data. Training on it needs explicit consent as the lawful basi

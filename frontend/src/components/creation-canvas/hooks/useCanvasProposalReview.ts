@@ -13,6 +13,7 @@ import { trackActivity } from '@/lib/activity/tracker';
 import { canvasSurface } from '@/lib/canvasHost';
 import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasRefsSlice, useCanvasSelection, useCanvasSurfaceSlice, useCanvasTurnSlice } from '../canvasBoardSlices';
 import { useBoardCamera } from '../boardCamera';
+import { frameCanvasCards } from '../frameCanvasCards';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useSessionProposalsSlice, useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
 import { useCanvasHost } from '../canvasHostContext';
@@ -211,9 +212,7 @@ export function useCanvasProposalReview({ evaluateCanvas }: { evaluateCanvas: (p
     if (layoutViewportRef.current().narrow && materializedAdditions.length) {
       const brainId = nodes.find((node) => node.data.kind === 'chat')?.id;
       const focusIds = [brainId, ...materializedAdditions.map((change) => change.node.id)].filter((id): id is string => !!id);
-      window.setTimeout(() => {
-        camera()?.focusObjects(focusIds, { padding: .18, minZoom: .62, maxZoom: .9, duration: 350 });
-      }, 0);
+      frameCanvasCards(camera, focusIds);
     }
     if (actions.length) setPendingBrainActions((current) => [...current, ...actions.filter((change) => !deletedObjectIds.has(change.objectId)).map(({ objectId, action }) => ({ objectId, action }))]);
     setProposedChanges([]);

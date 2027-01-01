@@ -14,7 +14,10 @@
     "./grants": "./src/grants.ts",
     "./declared": "./src/declared.ts",
     "./due-objects": "./src/dueObjects.ts",
-    "./manifest-agent-ref": "./src/agentRef.ts"
+    "./manifest-agent-ref": "./src/agentRef.ts",
+    "./run-report": "./src/runReport.ts",
+    "./session-run": "./src/sessionRun/index.ts",
+    "./session-run/contract": "./src/sessionRun/contract.ts"
   },
   "types": "./src/index.ts",
   "scripts": {

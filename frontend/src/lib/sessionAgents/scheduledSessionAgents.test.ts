@@ -22,10 +22,17 @@ describe('runScheduledAgents', () => {
     expect(host.startSessionAgent).toHaveBeenCalledWith('s1', 'manifest:content', expect.objectContaining({ projectKey: '3' }));
   });
 
+  it('regression: an agent the API does not start on a schedule is skipped, with the reason', async () => {
+    api.list.mockResolvedValue([assignment({ agentRef: 'b', name: 'Scout' })]);
+    host.startSessionAgent.mockResolvedValue(null);
+    host.startFailureOf.mockReturnValue({ code: 'author_may_not_run', error: Object.assign(new Error('saved by someone else'), { code: 'author_may_not_run' }) });
+    expect(await runScheduledAgents('s1', '3')).toEqual({ ran: 0, failures: [], skipped: ['Scout: saved by someone else'] });
+  });
+
   it('names each agent that did not start or did not succeed, and lets the others run', async () => {
     api.list.mockResolvedValue([assignment(), assignment({ agentRef: 'b', name: 'Scout' }), assignment({ agentRef: 'c', name: 'Third' })]);
     host.startSessionAgent.mockImplementation(async (_session: string, ref: string) => (ref === 'b' ? null : { runId: ref === 'c' ? 9 : 7, over: Promise.resolve() }));
-    host.startFailureOf.mockReturnValue({ code: 'already_running', reason: 'It is already working.' });
+    host.startFailureOf.mockReturnValue({ code: 'already_running', error: new Error('It is already working.') });
     api.get.mockImplementation(async (_session: string, id: number) => agentRun(id === 9 ? { status: 'failed', error: 'No model' } : { status: 'succeeded' }));
     expect(await runScheduledAgents('s1', '3')).toEqual({ ran: 1, failures: ['Scout: It is already working.', 'Third: No model'] });
   });

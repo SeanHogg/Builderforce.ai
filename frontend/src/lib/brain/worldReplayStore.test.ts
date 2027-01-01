@@ -110,6 +110,25 @@ describe('the recorded days', () => {
     expect(read).toHaveBeenCalledTimes(3);
   });
 
+  it('regression: a day dropped and looked at again during its first read is written by the second read only', async () => {
+    const answers: Array<(answer: WorldReplayPage) => void> = [];
+    const read = vi.fn(({ from, to }: WorldReplayQuery) => (from === MORNING
+      ? new Promise<WorldReplayPage>((resolve) => { answers.push(resolve); })
+      : Promise.resolve({ ...page(to, false), from, to })));
+    const store = createWorldReplayStore(read, () => MORNING + 50 * DAY);
+    for (let i = 0; i < 5; i++) { store.day(MORNING + i * DAY); await settle(); }
+    store.day(MORNING);
+    await settle();
+    expect(answers).toHaveLength(2);
+    answers[0]!(page(MORNING + DAY, false, joined(1)));
+    await settle();
+    expect(store.day(MORNING)).toMatchObject({ events: [], loading: true });
+    answers[1]!(page(MORNING + DAY, false, joined(2)));
+    await settle();
+    expect(store.day(MORNING).events.map((event) => event.seq)).toEqual([2]);
+    expect(store.day(MORNING).loading).toBe(false);
+  });
+
   it('keeps the days looked at last', async () => {
     const read = vi.fn(async ({ from, to }: WorldReplayQuery) => ({ ...page(to, false), from, to }));
     const store = createWorldReplayStore(read, () => MORNING + 50 * DAY);

@@ -1,8 +1,8 @@
 import { useTranslations } from 'next-intl';
 import { Icon, type IconName } from '@builderforce/design-system/react';
 import { shownVerdict } from '@/lib/sessionAgents/agentSteps';
-import { isOpenRun } from '@/lib/sessionAgents/runSteps';
-import { RUNTIME_STOPPED, STEP_LIMIT } from '@/lib/sessionAgents/runEnds';
+import { evidenceReader, isOpenRun } from '@/lib/sessionAgents/runSteps';
+import { RUNTIME_STOPPED, STEP_LIMIT } from '@builderforce/agent-workforce/session-run/contract';
 import type { RunVerdict, SessionAgentRunDetail } from '@/lib/sessionAgentsApi';
 import { RunStepLine, type ObjectNameOf } from './RunStepLine';
 import styles from './sessionAgents.module.css';
@@ -27,6 +27,7 @@ export function AgentValidatePane({ name, run, checking, nameOf }: AgentValidate
   if (isOpenRun(run)) return <p className={styles.hint}>{t('stillOpen', { name })}</p>;
   const worded = WORDED_ERRORS.find((code) => code === run.error);
   const verdicts = run.checks.map(shownVerdict);
+  const evidenceOf = evidenceReader(run.steps);
   const count = (verdict: RunVerdict) => verdicts.filter((other) => other === verdict).length;
   return (
     <div className={styles.pane}>
@@ -40,7 +41,7 @@ export function AgentValidatePane({ name, run, checking, nameOf }: AgentValidate
       <ul className={styles.rows}>
         {run.checks.map((check, index) => {
           const verdict = verdicts[index]!;
-          const evidence = run.steps.filter((step) => check.evidence.includes(step.id));
+          const evidence = evidenceOf(check.evidence);
           return (
             <li key={check.criterionId} className={styles.verdict} data-verdict={verdict}>
               <p><span className={styles.badge}><Icon name={VERDICT_ICON[verdict]} size={16} /> {t(`verdict.${verdict}`)}</span> {check.text}</p>

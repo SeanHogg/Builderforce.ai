@@ -1,12 +1,13 @@
-import type { NodeProps } from '@xyflow/react';
 import type { CanvasExportAction } from '@/lib/canvasExports';
 import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import type { CanvasNodePanelId } from '@/lib/canvasNodeAffordances';
 import type { CreationNodeData } from './types';
 
-/** The props a card is drawn with: React Flow's own, plus the board's callbacks. Each callback is absent where it would do nothing (read-only, lock-blocked). */
-export type CreationNodeProps = NodeProps<CanvasObject> & {
+/** The props a card is drawn with: the object, plus the board's callbacks. Each callback is absent where it would do nothing (read-only, lock-blocked). */
+export type CreationNodeProps = {
+  id: string;
+  data: CreationNodeData;
+  selected?: boolean;
   canRun?: boolean;
   onRun?: (nodeId: string) => void;
   onOpenDetails?: (nodeId: string, focus?: 'knowledge' | 'test' | 'evaluation' | 'delivery') => void;

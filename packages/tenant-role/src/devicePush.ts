@@ -7,7 +7,7 @@
  * When the server refuses a push all the same, the membership grants less than the token says: the
  * scope steps down (everything, then boards, then nothing) for as long as that token is the session's.
  */
-import { hasMinRole } from './index';
+import { hasMinRole } from './roles';
 
 export type DevicePushScope = 'all' | 'boards' | 'none';
 

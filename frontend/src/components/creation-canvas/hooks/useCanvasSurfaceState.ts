@@ -1,7 +1,7 @@
 /** Which surface the board shows, and the per-viewer chrome preferences beside it — bar, prompt placement, phase. */
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { normalizeModelComparisonIds } from '@/lib/modelComparisonRequest';
-import { CANVAS_LANDING_SURFACE, canvasSurfaceDefinition, type CanvasSurfaceId, DEFAULT_CANVAS_SURFACE, writeCanvasSurface } from '@/lib/canvasSurfaces';
+import { CANVAS_LANDING_SURFACE, canvasSurfaceDefinition, type CanvasSurfaceId, writeCanvasSurface } from '@/lib/canvasSurfaces';
 import { readCanvasBarCollapsed, writeCanvasBarCollapsed } from '@/lib/canvasChrome';
 import { type CanvasPromptPlacement, DEFAULT_CANVAS_PROMPT_PLACEMENT, readCanvasPromptPlacement, writeCanvasPromptPlacement } from '@/lib/canvasPromptPlacement';
 import { type CanvasPhase, readChosenCanvasPhase, writeCanvasPhase } from '@/lib/canvasPhases';
@@ -37,22 +37,12 @@ export interface UseCanvasSurfaceStateDeps {
 
 export function useCanvasSurfaceState({ initialModelComparisonIds, initialSurface, sessionId, nodes }: UseCanvasSurfaceStateDeps) {
   /**
-   * WHICH SURFACE this canvas is being read through — the board, the 3D space, or the
-   * conversation. Every surface but the board replaces the flat view rather than
-   * floating over it: two live views of the same objects would compete for the same
-   * pointer, and the point of a surface is to read the work one way without distraction.
-   *
-   * ONE state, because it is one question. 3D used to keep its own boolean beside this
-   * (`useCanvasThreeD`, which the three other spatial canvases still use), and a second
-   * answer to "what am I looking at?" is a second control that can disagree with the
-   * first. The rail and the phone stack both drive THIS, and `data-view` publishes it to
-   * the stylesheet — see `lib/canvasSurfaces.ts`.
-   *
-   * A model comparison opens straight into the space: the whole point of running two
-   * models side by side is to read the results in depth.
+   * WHICH SURFACE this canvas is being read through — the World itself, or one of the places
+   * it opens in its object panel. ONE state, because it is one question; `data-view`
+   * publishes it to the stylesheet — see `lib/canvasSurfaces.ts`.
    */
   const comparisonModelIds = useMemo(() => normalizeModelComparisonIds(initialModelComparisonIds), [initialModelComparisonIds]);
-  // With no deep link the canvas lands on THE WORLD with no object open (`CANVAS_LANDING_SURFACE`), never on the Board's panel:
+  // With no deep link the canvas lands on THE WORLD with no object open (`CANVAS_LANDING_SURFACE`):
   // an object's panel opens only when the person clicks it, or a command / deep link (`initialSurface`) names it. A model
   // comparison lands there too: the World's room reading is the space the results are read in.
   const initialBoardSurface = initialSurface && canvasSurfaceDefinition(initialSurface).scope === 'board' ? initialSurface : CANVAS_LANDING_SURFACE;
@@ -90,7 +80,7 @@ export function useCanvasSurfaceState({ initialModelComparisonIds, initialSurfac
     setBarCollapsedState(next);
     writeCanvasBarCollapsed(next);
   }, []);
-  /** The return destination. Objects opened from the flat board infer it when the caller omits the origin. */
+  /** The return destination. Objects opened from the World infer its reading when the caller omits the origin. */
   const [surfaceOrigin, setSurfaceOrigin] = useState<CanvasSurfaceId | null>(null);
   const setSurface = useCallback((next: CanvasSurfaceId, targetId: string | null = null, origin?: CanvasSurfaceId | null) => {
     setSurfaceState(next);
@@ -98,8 +88,8 @@ export function useCanvasSurfaceState({ initialModelComparisonIds, initialSurfac
     const objectScoped = canvasSurfaceDefinition(next).scope === 'object';
     setSurfaceTarget(objectScoped ? targetId : null);
     setSurfaceOrigin(
-      origin === undefined && objectScoped && latestSurface.current === DEFAULT_CANVAS_SURFACE
-        ? DEFAULT_CANVAS_SURFACE
+      origin === undefined && objectScoped && canvasSurfaceDefinition(latestSurface.current).worldReading
+        ? latestSurface.current
         : origin ?? null,
     );
     // The registry decides what is worth remembering — a PLACE the user chose, never a
@@ -108,7 +98,7 @@ export function useCanvasSurfaceState({ initialModelComparisonIds, initialSurfac
     writeCanvasSurface(next);
   }, [latestSurface]);
   /** Return to the recorded origin, with the room as the default destination. */
-  const exitSurface = useCallback(() => setSurface(surfaceOrigin ?? 'room'), [setSurface, surfaceOrigin]);
+  const exitSurface = useCallback(() => setSurface(surfaceOrigin ?? CANVAS_LANDING_SURFACE), [setSurface, surfaceOrigin]);
   /**
    * Which stage of ITS OWN methodology this canvas is in — see `lib/canvasPhases.ts`
    * for why this is not `useFounderJourney()`. Remembered PER CANVAS: a choice made on
@@ -146,7 +136,7 @@ export function useCanvasSurfaceState({ initialModelComparisonIds, initialSurfac
     // the person selecting a stage, so it must not move them off the view they are on.
     if (options?.keepSurface) return;
     // Selecting a stage OPENS that stage's default view (`lib/workspaceViews.ts`: Idea and
-    // Reach the board, Make the preview, Run the runs, Measure the insights). Every default
+    // Reach the World, Make the preview, Run the runs, Measure the insights). Every default
     // surface is in its own phase's offer, so this also covers what the old narrowing did —
     // never leaving the reader on a surface the new phase does not offer.
     const view = workspaceViewDefinition(viewForStage(next));

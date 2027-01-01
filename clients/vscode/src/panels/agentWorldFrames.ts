@@ -35,6 +35,8 @@ export const AGENT_WORLD_GO = 'agentWorld.go' as const;
  *  - `download`: `{ design, fileName }`, saved where the person picks (save dialog).
  *  - `open` (request): a `.room.json` the person picks (open dialog), `{ design: unknown | null }` (null: cancelled).
  *  - `upload` (request): `{ name, mime, base64 }`, a model or picture stored in the account, `{ url: string | null }`.
+ *  - `export`: `{ base64, fileName }`, the room as a 3D model (`.glb`), saved where the person picks (save dialog).
+ *  - `bindings` (request): the people, agents, meetings and sessions a piece can belong to, {@link AgentWorldRoomBindingsReply}.
  *  - `sell`: list the room in the marketplace (signed out ⇒ the sign-in prompt).
  */
 export const AGENT_WORLD_ROOM_READ = 'agentWorld.room.read' as const;
@@ -42,9 +44,12 @@ export const AGENT_WORLD_ROOM_WRITE = 'agentWorld.room.write' as const;
 export const AGENT_WORLD_ROOM_DOWNLOAD = 'agentWorld.room.download' as const;
 export const AGENT_WORLD_ROOM_OPEN = 'agentWorld.room.open' as const;
 export const AGENT_WORLD_ROOM_UPLOAD = 'agentWorld.room.upload' as const;
+export const AGENT_WORLD_ROOM_EXPORT = 'agentWorld.room.export' as const;
+export const AGENT_WORLD_ROOM_BINDINGS = 'agentWorld.room.bindings' as const;
 export const AGENT_WORLD_ROOM_SELL = 'agentWorld.room.sell' as const;
 export const AGENT_WORLD_ROOM_MESSAGES = [
-  AGENT_WORLD_ROOM_READ, AGENT_WORLD_ROOM_WRITE, AGENT_WORLD_ROOM_DOWNLOAD, AGENT_WORLD_ROOM_OPEN, AGENT_WORLD_ROOM_UPLOAD, AGENT_WORLD_ROOM_SELL,
+  AGENT_WORLD_ROOM_READ, AGENT_WORLD_ROOM_WRITE, AGENT_WORLD_ROOM_DOWNLOAD, AGENT_WORLD_ROOM_OPEN, AGENT_WORLD_ROOM_UPLOAD,
+  AGENT_WORLD_ROOM_EXPORT, AGENT_WORLD_ROOM_BINDINGS, AGENT_WORLD_ROOM_SELL,
 ] as const;
 
 /** The workspace file the World's HQ room is kept in. */
@@ -56,6 +61,12 @@ export interface AgentWorldRoomReply {
 
 export interface AgentWorldRoomUploadReply {
   url: string | null;
+}
+
+export interface AgentWorldRoomBindingsReply {
+  choices: Record<'person' | 'agent' | 'meeting' | 'session', { id: string; name: string }[]>;
+  /** One of the lists could not be read; the others are whole. */
+  incomplete: boolean;
 }
 
 export const AGENT_WORLD_LIBRARY_ACTIONS = ['open', 'new', 'share', 'workspace'] as const;

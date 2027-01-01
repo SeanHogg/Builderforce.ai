@@ -24,7 +24,10 @@ afterEach(() => sessionStorage.clear());
 /** The mockup's rail, top to bottom (M:617-625). */
 const RAIL_ORDER = ['north', 'out', 'track', 'in', 'reset', 'flat', 'help'];
 
-const railOrder = (rail: HTMLElement) => [...rail.children].map(el => (el as HTMLElement).dataset.nav ?? (el.getAttribute('role') === 'slider' ? 'track' : '?'));
+const railOrder = (rail: HTMLElement) => [...rail.querySelectorAll<HTMLElement>('button, [role="slider"]')].map(el => el.dataset.nav ?? (el.getAttribute('role') === 'slider' ? 'track' : '?'));
+
+/** An icon-row item stays focusable while off (`aria-disabled`); a menu trigger is natively disabled. */
+const isOff = (button: HTMLButtonElement) => button.disabled || button.getAttribute('aria-disabled') === 'true';
 
 /** A host stage that never publishes a knowledge view, only a note of its own. */
 function NoProjectNote() {
@@ -36,14 +39,14 @@ function expectPendingRow() {
     const questions = within(row).getByRole('group', { name: L.surface.questionsLabel });
     for (const q of PRIMARY_QUESTIONS) {
         const button = within(questions).getByRole('button', { name: chipLabel(L, q.id) }) as HTMLButtonElement;
-        expect(button.disabled).toBe(true);
+        expect(isOff(button)).toBe(true);
         expect(button.title).toContain(copy.hudPending);
     }
     const words = pendingHudWords(L);
     for (const [control, text] of [['questions', words.all], ['colour', words.colour], ['height', words.height]] as const) {
         const button = row.querySelector<HTMLButtonElement>(`[data-pending-control="${control}"]`)!;
         expect(button.textContent).toContain(text);
-        expect(button.disabled).toBe(true);
+        expect(isOff(button)).toBe(true);
         expect(button.title).toContain(copy.hudPending);
     }
     return row;
@@ -58,7 +61,7 @@ describe('the pending HUD row (unit)', () => {
         const item = questionSegItem(L, 'look');
         expect(item.id).toBe('look');
         expect(item.label).toBe(chipLabel(L, 'look'));
-        expect(item.glyph).toBeTruthy();
+        expect(item.icon).toBeTruthy();
         const { container } = render(<span>{moreTrigger('more', 'All 13 questions')}</span>);
         expect(container.textContent).toBe('All 13 questions ▾');
     });
@@ -69,7 +72,7 @@ describe('the pending HUD row (unit)', () => {
         const buttons = [...row.querySelectorAll('button')];
         expect(buttons).toHaveLength(PRIMARY_QUESTIONS.length + 3);
         for (const button of buttons) {
-            expect(button.disabled).toBe(true);
+            expect(isOff(button)).toBe(true);
             expect(button.title).toContain('why');
         }
     });

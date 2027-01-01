@@ -12,7 +12,6 @@ export type { LocalCreationEntry };
 import { adoptRename } from './canvas/boardRenames';
 import { boardsToWrite, noteUnwritten, retryUnwritten, writeNoted, type NewBoard, type UnwrittenBoard } from './canvas/unwrittenBoards';
 import { mayPushBoards } from './localFirst/syncPushRole';
-import { rememberWorkspaceAccount } from './localFirst/workspaceAccounts';
 import { readLocalJson, writeLocalJson } from './storage';
 
 /**
@@ -74,11 +73,7 @@ export interface ClaimedDraft {
  */
 export function studioDestination(): EntityDestination {
   const tenant = getStoredTenant();
-  if (!tenant || !getStoredTenantToken()) return UNBOUND_DESTINATION;
-  // Beside the destination, never in it: the account is not part of the key records are filed under.
-  const user = getStoredUser();
-  if (user) rememberWorkspaceAccount(String(tenant.id), String(user.id));
-  return { kind: 'bound', tenantId: String(tenant.id) };
+  return tenant && getStoredTenantToken() ? { kind: 'bound', tenantId: String(tenant.id) } : UNBOUND_DESTINATION;
 }
 
 /** One bind per board id, however many callers ask for it. */

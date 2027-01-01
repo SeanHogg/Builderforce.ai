@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { IconBar } from '@builderforce/design-system/react';
 import { Button } from '@/components/ui';
-import { faultText } from '@/lib/apiClient';
+import { useErrorText } from '@/i18n/useErrorMessage';
 import { objectBeingTouched } from '@/lib/sessionAgents/runSteps';
 import { steerSessionRun, stopSessionRun } from '@/lib/sessionAgents/sessionAgentHost';
 import type { SessionAgentRunDetail } from '@/lib/sessionAgentsApi';
@@ -25,6 +25,7 @@ interface AgentWatchPaneProps {
 /** Watch: what the agent is doing now and did before, with Steer and Stop acting on the real run. */
 export function AgentWatchPane({ sessionId, name, run, nameOf, canControl }: AgentWatchPaneProps) {
   const t = useTranslations('sessionAgents.watch');
+  const errorText = useErrorText();
   const [steering, setSteering] = useState(false);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -41,7 +42,7 @@ export function AgentWatchPane({ sessionId, name, run, nameOf, canControl }: Age
       return true;
     } catch (error) {
       // error-logging: the API client has reported the failed request; its reason is shown here.
-      setOutcome({ ok: false, text: t('refused', { reason: faultText(error) }) });
+      setOutcome({ ok: false, text: t('refused', { reason: errorText(error) }) });
       return false;
     } finally {
       setBusy(false);

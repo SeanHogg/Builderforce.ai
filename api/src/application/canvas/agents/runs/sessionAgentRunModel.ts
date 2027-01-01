@@ -25,7 +25,7 @@ export const FINISHED_STATUSES: readonly RunRowStatus[] = ['succeeded', 'failed'
 
 /** A run with no report for this long has lost its runtime (the tab closed, the container stopped). */
 export const RUN_SILENT_AFTER_MS = 5 * 60_000;
-/** Steps kept per run: what the host may report, and the total with the server's own on top. */
+/** Steps kept per run: how many the host may report (its own types only), and the total at which the server stops adding its own. */
 export const HOST_STEPS_MAX = 500;
 export const RUN_STEPS_MAX = 1_000;
 const STEP_TEXT_MAX = 4_000;
@@ -88,6 +88,8 @@ export interface RunRow<I = unknown, O = unknown> {
   output: O | null;
 }
 export type SessionRunRow = RunRow<RunInput, RunOutput>;
+/** A run as a list reads it: without the two large parts of its input, which no list shows. */
+export type SessionRunSummaryRow = RunRow<Omit<RunInput, 'instructions' | 'access'>, RunOutput>;
 
 export type Verdict = 'passed' | 'failed' | 'not_checked';
 
@@ -152,6 +154,13 @@ export function isEvidence(row: RunRow): boolean {
 /** What a reviewer reads: everything that can prove a criterion, and a check that did not hold, which can only disprove one. */
 export const isReviewable = (row: RunRow): boolean => isEvidence(row) || (row.kind === STEP_KIND && stepOf(row).type === 'check');
 
+/**
+ * The steps one review may judge on. An object is judged as that review read it back (`readBack`: the event ids it wrote); an
+ * earlier read-back shows the object as it was then, so it is neither shown nor citeable.
+ */
+export const stepsForReview = (children: readonly RunRow[], readBack: ReadonlySet<string>): RunRow[] =>
+  children.filter((row) => row.kind === STEP_KIND && (stepOf(row).type !== 'object' || readBack.has(stepOf(row).eventId)));
+
 /** The ids of `children` that may back a `passed`. */
 export const evidenceIdsOf = (children: readonly RunRow[]): ReadonlySet<number> => new Set(children.filter(isEvidence).map((row) => row.id));
 
@@ -170,7 +179,7 @@ export function isSilent(run: Pick<RunRow, 'status' | 'updatedAt'>, now: Date): 
 }
 
 /** The run as the panel reads it. `children` may hold any of its rows; its checks and their evidence are read from them. */
-export function toRunView(run: SessionRunRow, children: readonly RunRow[], now: Date): SessionAgentRunView {
+export function toRunView(run: SessionRunSummaryRow,children: readonly RunRow[], now: Date): SessionAgentRunView {
   const own = children.filter((row) => row.parentRunId === run.id);
   const citeable = evidenceIdsOf(own);
   return {

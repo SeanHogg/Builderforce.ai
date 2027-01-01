@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '../domain/boardGraph';
 import { BRAIN_ACTOR, CanvasProposalStage, type CanvasObjectFactory } from './CanvasProposalStage';
 import type { CanvasObject, CreationObjectKind } from '../domain/canvasObject';
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { canvasRoomDesignFrom, defaultCanvasRoomDesign, isRoomDesignReadOnly, roomLayoutDesign, type CanvasRoomDesign, type RoomLayoutId } from '@builderforce/creation-canvas-contract';
 import type { WorldRoom } from '@builderforce/knowledge-graph-view';
-import type { RoomPieceSelection } from '@builderforce/knowledge-graph-view/room-designer';
+import { useRoomView, type RoomPieceSelection } from '@builderforce/knowledge-graph-view/room-designer';
 import { post, request } from '../bridge/bridgeTransport';
 import { AGENT_WORLD_ROOM_READ, AGENT_WORLD_ROOM_WRITE, type AgentWorldRoomReply } from '../../../src/panels/agentWorldFrames';
 
@@ -73,10 +73,12 @@ export function useWorldRoom(pieceName: (kind: string) => string, readModel?: Wo
   }, [schedule]);
   const applyPreset = useCallback((layout: RoomLayoutId) => change(roomLayoutDesign(layout)), [change]);
 
+  // Where the person is in the building, the same one on the stage and in the tab.
+  const view = useRoomView(design);
   const room = useMemo<WorldRoom>(() => ({
-    design, ...(isRoomDesignReadOnly(design) ? {} : { onChange: change }), pieceName: (piece) => pieceName(piece.kind), picked, onPick: setPicked,
+    design, ...(isRoomDesignReadOnly(design) ? {} : { onChange: change }), pieceName: (piece) => pieceName(piece.kind), picked, onPick: setPicked, view,
     ...(readModel ? { readModel } : {}),
-  }), [design, change, pieceName, picked, readModel]);
-  const selection = useMemo<RoomPieceSelection>(() => ({ id: picked, select: setPicked }), [picked]);
+  }), [design, change, pieceName, picked, view, readModel]);
+  const selection = useMemo<RoomPieceSelection>(() => ({ id: picked, select: setPicked, view }), [picked, view]);
   return { room, design, change, applyPreset, selection };
 }

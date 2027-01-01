@@ -24,7 +24,7 @@ import { getRunSnapshot, subscribeRun } from '@seanhogg/builderforce-brain-embed
 import { readLocalCreationSession, writeLocalCreationSession } from '@/lib/pendingWork';
 import { reportLocalFirstFailure } from '@/lib/localFirst/reportLocalFirstFailure';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import { type Edge, type Node, useEdgesState, useNodesState } from '@xyflow/react';
+import { applyEdgeChanges, applyNodeChanges, type Edge, type EdgeChange, type Node, type NodeChange } from '@/domains/canvas/domain/boardGraph';
 import { canvasRunKey } from './brainTurn/canvasRunKey';
 import type { CanvasTimelineMessage } from './canvasBoardTypes';
 import { timelineFromLocal, timelineToLocal } from './localTimeline';
@@ -164,16 +164,18 @@ export function useSessionBoardState<T>(
   return [value, useSessionBoardWriter(sessionId, persistence, key, setOnScreen), setOnScreen];
 }
 
-/** React Flow's `useNodesState`, with `setNodes` routed; also returns the on-screen setter. */
+/** The board's objects: the routed setter, the writer of changes made on screen, and the on-screen setter. */
 export function useSessionNodesState<N extends Node>(sessionId: string, persistence: 'local' | 'server', initial: N[]) {
-  const [nodes, setOnScreen, onNodesChange] = useNodesState<N>(initial);
-  return [nodes, useSessionBoardWriter(sessionId, persistence, 'nodes', setOnScreen), onNodesChange, setOnScreen] as const;
+  const [nodes, setNodes, setOnScreen] = useSessionBoardState<N[]>(sessionId, persistence, 'nodes', initial);
+  const onNodesChange = useCallback((changes: NodeChange<N>[]) => setOnScreen((current) => applyNodeChanges(changes, current)), [setOnScreen]);
+  return [nodes, setNodes, onNodesChange, setOnScreen] as const;
 }
 
-/** React Flow's `useEdgesState`, with `setEdges` routed; also returns the on-screen setter. */
+/** The board's connections, as {@link useSessionNodesState} holds its objects. */
 export function useSessionEdgesState<E extends Edge>(sessionId: string, persistence: 'local' | 'server', initial: E[]) {
-  const [edges, setOnScreen, onEdgesChange] = useEdgesState<E>(initial);
-  return [edges, useSessionBoardWriter(sessionId, persistence, 'edges', setOnScreen), onEdgesChange, setOnScreen] as const;
+  const [edges, setEdges, setOnScreen] = useSessionBoardState<E[]>(sessionId, persistence, 'edges', initial);
+  const onEdgesChange = useCallback((changes: EdgeChange<E>[]) => setOnScreen((current) => applyEdgeChanges(changes, current)), [setOnScreen]);
+  return [edges, setEdges, onEdgesChange, setOnScreen] as const;
 }
 
 /** Test seam: forget every registration and held write. */

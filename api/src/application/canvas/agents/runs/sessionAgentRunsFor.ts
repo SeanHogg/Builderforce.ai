@@ -9,14 +9,18 @@ import { appProjectIdOfSession } from '../../../workspace/sessionAppProject';
 import { sessionWorkforceOrgOf } from '../../sessionWorkforceOrg';
 import { findSessionAgents } from '../sessionAgentAssignments';
 import { reviewerFor } from './reviewSessionAgentRun';
+import { assertScheduledStart, type RunStarter } from './scheduledStart';
 import { SessionAgentRuns, type SessionRef } from './sessionAgentRuns';
 
-export function sessionAgentRunsFor(db: Db, env: Env): SessionAgentRuns {
+export function sessionAgentRunsFor(db: Db, env: Env, starter: RunStarter): SessionAgentRuns {
   return new SessionAgentRuns({
     store: createSessionAgentRunStore(db),
-    assignment: async ({ tenantId, sessionId }, agentRef) => {
-      const rows = await findSessionAgents(db, env, tenantId, sessionId, [agentRef]);
-      return rows.length === 1 ? rows[0]! : null;
+    // Read by a start only. Checked on the very row that start will use.
+    assignment: async (ref, agentRef) => {
+      const rows = await findSessionAgents(db, env, ref, [agentRef]);
+      if (rows.length !== 1) return null;
+      await assertScheduledStart(db, env, ref, rows[0]!, starter);
+      return rows[0]!;
     },
     org: ({ tenantId, sessionId }) => sessionWorkforceOrgOf(env, sessionManifestSourceFor(db, env), tenantId, sessionId),
     projectId: ({ tenantId, sessionId }) => appProjectIdOfSession(db, tenantId, sessionId),

@@ -50,7 +50,11 @@ export const PLUGIN_OUT = path.join(here, 'plugins', 'agents.js');
 export const READ_JSON_ENTRY = path.join(here, 'plugin', 'readJson.entry.mjs');
 export const READ_JSON_OUT = path.join(here, 'plugins', 'readJson.mjs');
 
-/** The notices of what both bundles contain; the Dockerfile refuses an image without them. */
+/** The Node-side host of the session's assigned agents (`sessionAgents.mjs` loads it). */
+export const SESSION_AGENTS_ENTRY = path.join(here, 'plugin', 'sessionAgents.entry.mjs');
+export const SESSION_AGENTS_OUT = path.join(here, 'plugins', 'sessionAgents.mjs');
+
+/** The notices of what the bundles contain; the Dockerfile refuses an image without them. */
 export const NOTICES_OUT = path.join(here, 'plugins', NOTICES_FILE);
 
 const readVersion = (file) => {
@@ -83,6 +87,7 @@ export async function buildPlugin() {
   };
   await esbuild.build({ ...shared, entryPoints: [PLUGIN_ENTRY], outfile: PLUGIN_OUT, platform: 'browser', target: 'es2022' });
   await esbuild.build({ ...shared, entryPoints: [READ_JSON_ENTRY], outfile: READ_JSON_OUT, platform: 'node', target: 'node24' });
+  await esbuild.build({ ...shared, entryPoints: [SESSION_AGENTS_ENTRY], outfile: SESSION_AGENTS_OUT, platform: 'node', target: 'node24' });
   notices.write(NOTICES_OUT);
   return PLUGIN_OUT;
 }

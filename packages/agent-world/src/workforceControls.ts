@@ -3,7 +3,6 @@ import { millicentsToUsd } from "@builderforce/spend-contract";
 import { budgetNotice } from "./budgetNotice.js";
 import { makeDom, type Children } from "./dom.js";
 import { createGrantReview, type GrantReviewPort } from "./grantReview.js";
-import { createGrowthBrief, type BriefResult } from "./growthBrief.js";
 import { installKeyboard } from "./keyboard.js";
 import { autonomyLabel as autonomyOf, formatLabel, resolveWorldLabels, type DeepPartial, type WorldLabels } from "./workforceLabels.js";
 import { worldCounts, type WorldStore } from "./state.js";
@@ -14,7 +13,7 @@ export interface WorkforceControlActions {
   /** A person's answer to an approval. */
   approve?(approvalId: string, approved: boolean): void;
   /** A person gives an agent a task. Absent: the inspector shows no task box. */
-  assign?(agentId: string, task: string): void | BriefResult;
+  assign?(agentId: string, task: string): void;
   /** A person starts the workforce on its objectives. Absent: no start button. */
   kickoff?(): void;
 }
@@ -28,11 +27,6 @@ export interface WorkforceControlOptions {
    * Decline; the start button and the task box wait for Accept, and a decline says nothing was started. Absent: no review.
    */
   grantReview?: GrantReviewPort;
-  /**
-   * `false`: the host keeps what each agent does itself (a session's saved assignments), so no one-off growth brief is offered
-   * in front of the start button.
-   */
-  growthBrief?: false;
   /** For numbers and money. Default: the document's language. */
   locale?: string;
   /** When a render runs after a change. Default: the next animation frame. */
@@ -94,18 +88,9 @@ export function mountWorkforceControls(parent: HTMLElement, options: WorkforceCo
     : undefined;
   /** Work starts only once the person accepted the grants AND the host finished activating, when there is a review at all. */
   const activated = () => !options.grantReview || (options.grantReview.state() === "accepted" && (options.grantReview.active?.() ?? true));
-  let reviewing = false;
-  const brief = options.growthBrief === false || !options.actions?.assign ? undefined : createGrowthBrief(dom, labels, options.store.get().agents, options.actions.assign,
-    () => activated() && options.store.get().running,
-    () => {
-      reviewing = true;
-      render();
-      review?.element.focus();
-    });
   const root = el("section", "bfw", [
     el("header", "bfw-head", [title, autonomy, status, spend, options.actions?.kickoff ? startButton : undefined]),
     announcer,
-    brief?.element,
     notices,
     review?.element,
     keyboardHint,
@@ -189,8 +174,7 @@ export function mountWorkforceControls(parent: HTMLElement, options: WorkforceCo
     if (!became) return false;
     const lost = !doc.activeElement || doc.activeElement === doc.body || (review ? review.element.contains(doc.activeElement) : false);
     if (!lost) return false;
-    if (brief) brief.focus();
-    else (startButton.hidden ? status : startButton).focus();
+    (startButton.hidden ? status : startButton).focus();
     return true;
   }
 
@@ -211,12 +195,9 @@ export function mountWorkforceControls(parent: HTMLElement, options: WorkforceCo
     spend.textContent = state.spentEstimated ? formatLabel(labels.spentEstimatedLine, { spent: spentText, estimated: labels.spentEstimated }) : spentText;
 
     // Offered until anything ran: after that, work comes from people and events. Never before the grants are accepted.
-    startButton.hidden = !!brief || !activated() || !state.running || state.agents.some((entry) => entry.runs > 0);
+    startButton.hidden = !activated() || !state.running || state.agents.some((entry) => entry.runs > 0);
     assignForm.hidden = !activated();
     review?.update();
-    const grantsPending = options.grantReview?.state() === "pending";
-    brief?.update(grantsPending);
-    if (brief && review && grantsPending && !reviewing) review.element.hidden = true;
     if (moveFocusAfterAccept()) keep = null;
     announce(state);
 

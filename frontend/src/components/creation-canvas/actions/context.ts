@@ -28,7 +28,7 @@ import type { useTranslations } from 'next-intl';
 import type { Formatter } from '@/i18n/format';
 import type { CanvasActionKind } from '@/lib/canvasActionJournal';
 import type { CanvasProposalStage } from '@/domains/canvas/application/CanvasProposalStage';
-import type { useCanvasLayoutViewport } from '@/components/canvas/useCanvasLayoutViewport';
+import type { CanvasLayoutViewport } from '@/lib/canvasGridFit';
 import { tabularFromObject } from '@/lib/canvasTabularData';
 import type { CanvasImageAsset } from '@/lib/canvasImageAssets';
 import { withCreationDeliverable, type CreationDeliverable } from '@/lib/creationDeliverables';
@@ -82,7 +82,7 @@ export interface CanvasActionStable {
   inFlightRequestRef: RefObject<string>;
   /** What the tools remember for the in-flight turn only (builds created, tools that failed). */
   turnScopeRef: RefObject<CanvasTurnScope | null>;
-  layoutViewportRef: RefObject<ReturnType<typeof useCanvasLayoutViewport>>;
+  layoutViewportRef: RefObject<() => CanvasLayoutViewport>;
   /** The executive use case this turn is running, if any — see `measurementGate`. */
   inFlightUseCaseIdRef: RefObject<string | null>;
   /** Tools called so far this turn. */

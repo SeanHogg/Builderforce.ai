@@ -2,7 +2,7 @@
 import { type RefObject, useCallback, useRef, useState } from 'react';
 import type { CreationFlowNode } from '../CreationNode';
 import type { FramedBoard } from '../useFramedBoard';
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '@/domains/canvas/domain/boardGraph';
 import { CanvasProposalStage } from '@/domains/canvas/application/CanvasProposalStage';
 import { createDefaultCreationData } from '../creationObjectRegistry';
 import { canvasNodeDimensions, nextCanvasObjectPosition } from '../creationCanvasLayout';

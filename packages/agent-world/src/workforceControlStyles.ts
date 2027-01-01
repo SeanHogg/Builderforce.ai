@@ -44,15 +44,6 @@ export const WORKFORCE_CONTROL_CSS = `
 @media (max-width: 760px) { .bfw-main, .bfw-lower { grid-template-columns: 1fr; } }
 .bfw-panel { background: var(--bfw-surface); border: 1px solid var(--bfw-border); border-radius: var(--bfw-radius); }
 .bfw-panel { padding: 10px 12px; min-width: 0; overflow-x: auto; }
-.bfw-brief { display: grid; gap: 14px; border-top: 3px solid var(--bfw-accent); }
-.bfw-brief h3 { font-size: 1.45em; margin: 0; }
-.bfw-brief label { display: grid; gap: 5px; font-weight: 600; }
-.bfw-brief textarea { box-sizing: border-box; width: 100%; padding: 8px; resize: vertical; font-weight: 400; }
-.bfw-duties summary { cursor: pointer; font-weight: 600; }
-.bfw-duty-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 10px; margin-top: 10px; }
-.bfw-brief button { justify-self: start; }
-.bfw-brief-intro, .bfw-brief-feedback { margin: 0; }
-.bfw-brief-feedback:empty { display: none; }
 .bfw-heading { margin: 0 0 8px; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--bfw-muted); }
 .bfw-empty { color: var(--bfw-muted); list-style: none; }
 .bfw [hidden] { display: none !important; }

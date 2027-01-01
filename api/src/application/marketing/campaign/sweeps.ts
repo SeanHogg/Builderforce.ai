@@ -9,6 +9,7 @@ import { marketingCampaignSends, marketingCampaigns } from '../../../infrastruct
 import { dueStatuses, statusesIn } from '../../shared/campaignLifecycle';
 import { ServiceUnavailableError } from '../../../domain/shared/errors';
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
+import { forgetCampaign } from './campaigns';
 import { resolveTrackingOrigin } from './render';
 import { runCampaignBatch, STALE_CLAIM_AFTER_MS, STALE_CLAIM_ERROR } from './send';
 import { startCampaign } from './start';
@@ -118,6 +119,8 @@ export async function runCampaignSendSweep(
           .update(marketingCampaigns)
           .set({ updatedAt: sql`NOW()` })
           .where(and(eq(marketingCampaigns.id, campaign.id), eq(marketingCampaigns.tenantId, campaign.tenantId)));
+        // A batch that settles drops the cached campaign itself; this one threw, maybe after the reap moved `failed`.
+        await forgetCampaign(env, campaign.tenantId, campaign.id);
       } catch (stampError) {
         reportCaughtError(stampError, {
           source: 'application/marketing/campaign/sweeps.ts',

@@ -2,7 +2,6 @@
 
 import { effectiveCanvasPromptPlacement, type CanvasPromptPlacement } from '@/lib/canvasPromptPlacement';
 import { useOnPreviewPick } from '@/lib/workspace/previewPick';
-import type { BrainDockMode } from '../brainDockPreferences';
 import type { PromptPlacementControlProps } from './PromptPlacementControl';
 
 /** What decides where THE ONE COMPOSER goes on this render. */
@@ -15,7 +14,6 @@ export interface CanvasPromptPlacementInputs {
   preference: CanvasPromptPlacement;
   setPreference: (next: CanvasPromptPlacement) => void;
   brainSurfaceOpen: boolean;
-  brainPlacement: BrainDockMode;
   /** The placement the active lens forces, or null. */
   lensPlacement: CanvasPromptPlacement | null | undefined;
   /** The first-run question is holding a turn — it is asked IN the composer, so a closed
@@ -45,7 +43,7 @@ export interface CanvasPromptPlacementState {
  * prompt reopens floating — and is drawn floating while the first-run question holds a turn.
  */
 export function useCanvasPromptPlacement(inputs: CanvasPromptPlacementInputs): CanvasPromptPlacementState {
-  const brainDockDrawn = inputs.brainSurfaceOpen && inputs.brainPlacement === 'docked' && !inputs.brainIsSurface;
+  const brainDockDrawn = inputs.brainSurfaceOpen && !inputs.brainIsSurface;
   const chosen = effectiveCanvasPromptPlacement({
     hostOwnsSurface: inputs.hostOwnsSurface,
     brainIsSurface: inputs.brainIsSurface,
@@ -70,7 +68,7 @@ export function useCanvasPromptPlacement(inputs: CanvasPromptPlacementInputs): C
     placement,
     inBrainPanel: placement === 'docked',
     control: movable && !inputs.presentMode && !inputs.brainIsSurface
-      ? { value: placement, onChange: choose, dockAvailable: inputs.brainPlacement === 'docked' }
+      ? { value: placement, onChange: choose }
       : null,
     panelMoves: {
       onUndockPrompt: movable ? () => setPreference('float') : null,

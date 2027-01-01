@@ -54,27 +54,32 @@ const isHeldConflict = (event: Readonly<JournalEvent>): boolean =>
 
 /**
  * The record the server holds for an entity, rebuilt from its snapshot; a tombstone when the snapshot omits it.
- * It carries who wrote that value and when (`snapshot.authors`), else the time it was captured.
+ * It carries who wrote that value and when (`snapshot.authors`), else the time it was captured. The snapshot is indexed
+ * once, so asking for many records of one board stays linear.
  */
-function remoteRecordOf(snapshot: ServerBoardSnapshot, local: LocalRecord, at: string): LocalRecord {
-  const version = snapshot.versions?.[local.id] ?? snapshot.revision;
-  const author = snapshot.authors?.[local.id];
-  const when = author?.updatedAt ?? at;
-  const base = { id: local.id, entityType: local.entityType, schemaVersion: local.schemaVersion, version, destination: local.destination, occurredAt: when, updatedAt: when, provenance: serverProvenance(author) };
-  if (local.entityType === CANVAS_OBJECT) {
-    const object = snapshot.graph.objects.find((row) => row.id === local.id);
-    return object
-      ? { ...base, payload: objectPayloadOf(snapshot.id, { ...object, canvasData: object.canvasData ?? {}, content: object.content ?? {} }) }
-      : { ...base, occurredAt: at, updatedAt: at, payload: local.payload, deletedAt: at };
-  }
-  if (local.entityType === CANVAS_EDGE) {
-    const connection = snapshot.graph.connections.find((row) => row.id === local.id);
-    return connection
-      ? { ...base, payload: edgePayloadOf(snapshot.id, { ...connection, metadata: connection.metadata ?? {} }) }
-      : { ...base, occurredAt: at, updatedAt: at, payload: local.payload, deletedAt: at };
-  }
-  // A board's server value is what a header edit can change: its title, mode and folder (one another writer changed is theirs).
-  return { ...base, payload: { title: snapshot.title, ...(snapshot.mode !== undefined ? { mode: snapshot.mode } : {}), ...(snapshot.folder !== undefined ? { folder: snapshot.folder } : {}) } };
+function remoteRecordsOf(snapshot: ServerBoardSnapshot, at: string): (local: LocalRecord) => LocalRecord {
+  const objects = new Map(snapshot.graph.objects.map((row) => [row.id, row]));
+  const connections = new Map(snapshot.graph.connections.map((row) => [row.id, row]));
+  return (local) => {
+    const version = snapshot.versions?.[local.id] ?? snapshot.revision;
+    const author = snapshot.authors?.[local.id];
+    const when = author?.updatedAt ?? at;
+    const base = { id: local.id, entityType: local.entityType, schemaVersion: local.schemaVersion, version, destination: local.destination, occurredAt: when, updatedAt: when, provenance: serverProvenance(author) };
+    if (local.entityType === CANVAS_OBJECT) {
+      const object = objects.get(local.id);
+      return object
+        ? { ...base, payload: objectPayloadOf(snapshot.id, { ...object, canvasData: object.canvasData ?? {}, content: object.content ?? {} }) }
+        : { ...base, occurredAt: at, updatedAt: at, payload: local.payload, deletedAt: at };
+    }
+    if (local.entityType === CANVAS_EDGE) {
+      const connection = connections.get(local.id);
+      return connection
+        ? { ...base, payload: edgePayloadOf(snapshot.id, { ...connection, metadata: connection.metadata ?? {} }) }
+        : { ...base, occurredAt: at, updatedAt: at, payload: local.payload, deletedAt: at };
+    }
+    // A board's server value is what a header edit can change: its title, mode and folder (one another writer changed is theirs).
+    return { ...base, payload: { title: snapshot.title, ...(snapshot.mode !== undefined ? { mode: snapshot.mode } : {}), ...(snapshot.folder !== undefined ? { folder: snapshot.folder } : {}) } };
+  };
 }
 
 /** What this device wants the server to hold for a record (a board: its synced fields only). */
@@ -139,6 +144,8 @@ export async function captureBoardConflicts(
     const settled = new Map(conflicts.filter((conflict) => conflict.resolvedAt).map((conflict) => [conflict.id, conflict]));
     const held: JournalEvent[] = [];
     await tx.scanPending((event) => { if (isHeldConflict(event)) held.push(event as JournalEvent); });
+    if (held.length === 0) return 0;
+    const theirsOf = remoteRecordsOf(remote, at);
     let recorded = 0;
     for (const event of held) {
       const id = conflictIdOf(event);
@@ -147,7 +154,7 @@ export async function captureBoardConflicts(
       if (!local) continue;
       const owner = event.entityType === CANVAS_BOARD ? event.clientEntityId : (event.payload as { boardId?: string } | null)?.boardId;
       if (owner !== remote.id) continue;
-      const theirs = remoteRecordOf(remote, local, at);
+      const theirs = theirsOf(local);
       known.add(id);
       const mine = localValueOf(local);
       const pending = await heldEventsOf(tx, local);
@@ -224,22 +231,30 @@ export const REFUSED_REASON = 'write_refused';
 /**
  * A write the server REFUSED is about to be replaced by the server's value: offer it to the person first. Returns true
  * when the row must keep its own value until they choose; false when the server already holds that value.
+ * One per read of the board: the stored conflicts and the snapshot are read once, at the first refused row, for all of them.
  */
-export async function offerRefusedWrite(tx: LocalFirstTransaction, remote: ServerBoardSnapshot, local: LocalRecord, at: string): Promise<boolean> {
-  const theirs = remoteRecordOf(remote, local, at);
-  if (!theirs.deletedAt && sameServerValue(local.entityType, localValueOf(local), theirs.payload)) return false;
-  const id = conflictIdOf({ entityType: local.entityType, clientEntityId: local.id });
-  const open = (await tx.conflicts()).find((conflict) => conflict.id === id && !conflict.resolvedAt);
-  await tx.putConflict({
-    id,
-    clientEntityId: local.id,
-    entityType: local.entityType,
-    local,
-    remote: theirs,
-    reason: theirs.deletedAt ? 'edit_vs_remote_delete' : REFUSED_REASON,
-    createdAt: open?.createdAt ?? at,
+export function refusedWriteOffers(tx: LocalFirstTransaction, remote: ServerBoardSnapshot, at: string): (local: LocalRecord) => Promise<boolean> {
+  const load = async () => ({
+    theirsOf: remoteRecordsOf(remote, at),
+    openSince: new Map((await tx.conflicts()).filter((conflict) => !conflict.resolvedAt).map((conflict) => [conflict.id, conflict.createdAt])),
   });
-  return true;
+  let loaded: ReturnType<typeof load> | undefined;
+  return async (local) => {
+    const { theirsOf, openSince } = await (loaded ??= load());
+    const theirs = theirsOf(local);
+    if (!theirs.deletedAt && sameServerValue(local.entityType, localValueOf(local), theirs.payload)) return false;
+    const id = conflictIdOf({ entityType: local.entityType, clientEntityId: local.id });
+    await tx.putConflict({
+      id,
+      clientEntityId: local.id,
+      entityType: local.entityType,
+      local,
+      remote: theirs,
+      reason: theirs.deletedAt ? 'edit_vs_remote_delete' : REFUSED_REASON,
+      createdAt: openSince.get(id) ?? at,
+    });
+    return true;
+  };
 }
 
 /** Close the offers whose refused write has since left the journal (a later write of the row was accepted). */

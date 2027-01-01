@@ -67,6 +67,15 @@ describe('one run', () => {
     expect((await read()).events).toEqual([]);
     expect(OTHER_PROJECT).not.toBe(PROJECT);
   });
+
+  it('regression: a run abandoned more than a day ago is not followed, and one that did end is', async () => {
+    const days = (n: number) => -n * 24 * 60;
+    await store.client.exec('DELETE FROM executions; DELETE FROM tool_audit_events');
+    await store.insert('executions', run(1, 10, days(3), null), run(2, 10, days(3), 9), run(3, 10, days(0.5), null));
+    await store.insert('tool_audit_events', call(1, 1, 2, 'abandoned'), call(2, 2, 3, 'long_run'), call(3, 3, 4, 'still_going'));
+    const tools = (await read()).events.flatMap((event) => (event.type === 'agent.tool' ? [event.tool] : []));
+    expect(tools).toEqual(['long_run', 'still_going']);
+  });
 });
 
 describe('pages', () => {
@@ -152,6 +161,16 @@ describe('where detail ends', () => {
     // Within full detail there is nothing to summarise.
     __clearL1CacheForTests();
     expect((await read()).days).toEqual([]);
+  });
+});
+
+describe('a summarised day holds only calls of runs', () => {
+  it('regression: a call no run made, which may be another project\'s, is not in it', async () => {
+    const day = new Date(FROM).toISOString().slice(0, 10);
+    const tally = (id: number, tool: string, runs: number) => ({ id, tenant_id: TENANT, day, tool_name: tool, category: 'tool', cloud_agent_ref: 'agent-7', events: 3, distinct_executions: runs, first_ts: at(2), last_ts: at(8) });
+    await store.insert('executions', run(1, 10, 1, 9));
+    await store.insert('tool_audit_daily', tally(1, 'read_file', 1), tally(2, 'pr_opened', 1), tally(3, 'runless', 0));
+    expect((await read({}, NOW + 40 * DAY_MS)).days.map((row) => row.tool)).toEqual(['read_file']);
   });
 });
 

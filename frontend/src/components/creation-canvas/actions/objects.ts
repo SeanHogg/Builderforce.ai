@@ -23,7 +23,7 @@ import { BRAND_BINDING_HINT } from '@/lib/marketingObjects';
 import { ACCOUNT_REQUIRED_OBJECT_ACTIONS, accountGateResult, DEDICATED_ACTION_TOOLS } from './accountGate';
 import { canInvokeCreationObjectAction, HANDOFF_ACTION_NOTES } from '@/domains/canvas/domain/canvasChange';
 import { erasureRefusal } from '@/lib/canvasConfidentiality';
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '@/domains/canvas/domain/boardGraph';
 import type { CanvasActionContext } from './context';
 
 export function canvasObjectActions(ctx: CanvasActionContext): BrainAction[] {

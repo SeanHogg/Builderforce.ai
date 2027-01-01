@@ -15,7 +15,7 @@
  * action.
  */
 
-import type { Edge } from '@xyflow/react';
+import type { Edge } from './boardGraph';
 import type { CreationConnectionKind } from '@builderforce/creation-canvas-contract';
 import type { CanvasObject, CanvasObjectData, CreationObjectKind } from './canvasObject';
 

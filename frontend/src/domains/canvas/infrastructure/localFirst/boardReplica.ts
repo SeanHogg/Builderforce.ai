@@ -49,7 +49,7 @@ import {
 } from './boardRecords';
 import type { RecordAuthor } from './boardAuthors';
 import { childRecordsOf } from './boardChildren';
-import { closeSupersededRefusals, offerRefusedWrite } from './boardConflicts';
+import { closeSupersededRefusals, refusedWriteOffers } from './boardConflicts';
 import { liveHeaderOf } from './boardHeader';
 import { heldBackRowsOf } from './heldBackRows';
 import { serverProvenance } from './boardWriter';
@@ -189,6 +189,21 @@ export function mappedKeysOf(store: LocalFirstStore, boardId: string, destinatio
   });
 }
 
+/** The board's header with the server's word on it, over what this device keeps there. */
+const headerPayloadOf = (snapshot: ServerBoardSnapshot, local: BoardPayload | undefined): BoardPayload => ({
+  ...(local ?? {}),
+  title: snapshot.title,
+  ...(snapshot.folder !== undefined ? { serverFolder: snapshot.folder } : {}),
+  // Mirrored, so a later save sends the server's folder back and not an older one. An unfiled answer does not
+  // clear a folder the server never held.
+  ...(snapshot.folder || (snapshot.folder === null && local?.serverFolder) ? { folder: snapshot.folder } : {}),
+  ...(snapshot.branchParentId !== undefined ? { branchParentId: snapshot.branchParentId } : {}),
+  ...(snapshot.role !== undefined ? { role: snapshot.role } : {}),
+  ...(snapshot.mode !== undefined ? { mode: snapshot.mode } : {}),
+  // Never backwards: a stale snapshot must not make a newer reconcile look unreconciled.
+  serverRevision: Math.max(snapshot.revision, local?.serverRevision ?? 0),
+});
+
 /**
  * Write the server's board into the store (no journal events). `replaceMissing` is for a COMPLETE
  * snapshot (a reconcile): records the server once held and no longer lists are tombstoned locally.
@@ -213,6 +228,7 @@ export async function ingestFromServer(
       else if (destinationKey(event.destination) === here) refused.add(key(event.entityType, event.clientEntityId));
     });
     await closeSupersededRefusals(tx, (row) => destinationKey(row.destination) !== here || refused.has(key(row.entityType, row.id)), stamp);
+    const offerRefused = refusedWriteOffers(tx, snapshot, stamp);
     const versionOf = (id: string): number => snapshot.versions?.[id] ?? snapshot.revision;
 
     /** One server row → one record, unless the device has an unsynced edit of it or deleted it. */
@@ -234,7 +250,7 @@ export async function ingestFromServer(
       // must be ingested (an equal payload returns just below).
       if (existing && snapshot.versions?.[id] !== undefined && known > version) return;
       // A refused message of the timeline has no card to choose on: only the board and what is on it are offered.
-      if (existing && entityType !== CANVAS_TIMELINE && refused.has(key(entityType, id)) && (await offerRefusedWrite(tx, snapshot, existing, stamp))) {
+      if (existing && entityType !== CANVAS_TIMELINE && refused.has(key(entityType, id)) && (await offerRefused(existing))) {
         result.skippedPending += 1;
         return;
       }
@@ -263,20 +279,7 @@ export async function ingestFromServer(
     };
 
     const header = await tx.get<BoardPayload>(CANVAS_BOARD, boardId);
-    const local = header?.payload;
-    await ingest<BoardPayload>(CANVAS_BOARD, boardId, {
-      ...(local ?? {}),
-      title: snapshot.title,
-      ...(snapshot.folder !== undefined ? { serverFolder: snapshot.folder } : {}),
-      // Mirrored, so a later save sends the server's folder back and not an older one. An unfiled answer does not
-      // clear a folder the server never held.
-      ...(snapshot.folder || (snapshot.folder === null && local?.serverFolder) ? { folder: snapshot.folder } : {}),
-      ...(snapshot.branchParentId !== undefined ? { branchParentId: snapshot.branchParentId } : {}),
-      ...(snapshot.role !== undefined ? { role: snapshot.role } : {}),
-      ...(snapshot.mode !== undefined ? { mode: snapshot.mode } : {}),
-      // Never backwards: a stale snapshot must not make a newer reconcile look unreconciled.
-      serverRevision: Math.max(snapshot.revision, local?.serverRevision ?? 0),
-    }, versionOf(boardId));
+    await ingest<BoardPayload>(CANVAS_BOARD, boardId, headerPayloadOf(snapshot, header?.payload), versionOf(boardId));
 
     const live = new Set<string>();
     for (const object of snapshot.graph.objects) {
@@ -305,7 +308,7 @@ export async function ingestFromServer(
         // A row the server only accepted AFTER this snapshot was read is missing from it because the
         // snapshot is older, not because the server deleted it.
         if (options.mappedBefore && !options.mappedBefore.has(key(row.entityType, row.id))) continue;
-        if (refused.has(key(row.entityType, row.id)) && (await offerRefusedWrite(tx, snapshot, row, stamp))) continue;
+        if (refused.has(key(row.entityType, row.id)) && (await offerRefused(row))) continue;
         await tx.put<ObjectPayload | EdgePayload>({ ...row, version: row.version + 1, baseVersion: row.version, updatedAt: stamp, deletedAt: stamp, provenance: serverProvenance() }, row.version);
         await settleRefusedWrites(tx, row);
         result.removed += 1;

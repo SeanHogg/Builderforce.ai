@@ -9,11 +9,11 @@ export const BOARD_GROUPS = {
   selection: ['selectedId', 'setSelectedId', 'selectedIds', 'setSelectedIds', 'selectedNode'],
   noticeText: ['notice'],
   noticeWriters: ['setNotice', 'noteSaveState'],
-  flow: ['flowRef', 'worldCameraRef', 'flowWrapRef', 'layoutViewportRef', 'placeAppendedRef'],
+  flow: ['worldCameraRef', 'flowWrapRef', 'layoutViewportRef', 'placeAppendedRef'],
 } as const;
 
 export const BOARD_STATE_GROUPS = {
-  refs: ['shellRef', 'hydratedRef', 'revisionRef', 'commitRevision', 'revealObjectRef', 'composerDockRef', 'topChromeSpaceRef', 'inFlightRequestRef', 'inFlightUseCaseIdRef', 'turnScopeRef', 'turnToolCallsRef', 'lastSavedGraphRef', 'sessionOpenCorrelationRef', 'currentGraphRef', 'saveInFlightRef', 'activePresenceInitializedRef', 'activeMemberIdsRef', 'viewportRef', 'cursorRef', 'liveSocketRef', 'pendingViewportRef', 'drawingPointsRef', 'initialPromptSubmittedRef', 'modelComparisonStartedRef', 'autoApplyRef', 'mobileViewportFittedRef'],
+  refs: ['shellRef', 'hydratedRef', 'revisionRef', 'commitRevision', 'revealObjectRef', 'composerDockRef', 'topChromeSpaceRef', 'inFlightRequestRef', 'inFlightUseCaseIdRef', 'turnScopeRef', 'turnToolCallsRef', 'lastSavedGraphRef', 'sessionOpenCorrelationRef', 'currentGraphRef', 'saveInFlightRef', 'activePresenceInitializedRef', 'activeMemberIdsRef', 'viewportRef', 'cursorRef', 'liveSocketRef', 'pendingViewportRef', 'pendingFocusRef', 'initialPromptSubmittedRef', 'modelComparisonStartedRef', 'autoApplyRef'],
   revision: ['revision'],
   surface: ['comparisonModelIds', 'setSurfaceState', 'surfaceTarget', 'surfaceOrigin', 'surface', 'exitSurface', 'surfaceDef', 'setSurface', 'promptPlacement', 'setPromptPlacement', 'barCollapsed', 'setBarCollapsed', 'phase', 'setPhase', 'phaseReadiness', 'settleLoadedPhase'],
   menus: ['shareOpen', 'setShareOpen', 'closeShareSheet', 'moreOpen', 'setMoreOpen', 'closeMoreMenu', 'toggleMoreMenu', 'actionsOpen', 'closeActionsSheet', 'toggleActionsSheet', 'closeActionMenus'],
@@ -22,7 +22,7 @@ export const BOARD_STATE_GROUPS = {
   focus: ['frameFocus', 'setFrameFocus', 'trainingFocus', 'setTrainingFocus', 'gameShipFocus', 'setGameShipFocus', 'publishFocus', 'setPublishFocus', 'releaseFocus', 'setReleaseFocus', 'talktrackOpen', 'setTalktrackOpen'],
   live: ['liveSession', 'presentMode', 'presentModeRef', 'setPresentMode', 'followingUserId', 'setFollowingUserId', 'liveRoom'],
   drawing: ['drawing', 'setDrawing', 'drawingMode', 'canvasGesture', 'setCanvasGesture', 'connectionKind', 'setConnectionKind', 'connectionStyle', 'setConnectionStyleState'],
-  view: ['minimapOpen', 'setMinimapOpen', 'cameraStored', 'setCameraStored', 'showHidden', 'setShowHidden', 'phoneViewport', 'runnableApp', 'title', 'setTitle', 'scopeMode', 'setScopeMode', 'evermindLiveByNodeId', 'setEvermindLiveByNodeId'],
+  view: ['cameraStored', 'setCameraStored', 'showHidden', 'setShowHidden', 'phoneViewport', 'runnableApp', 'title', 'setTitle', 'scopeMode', 'setScopeMode', 'evermindLiveByNodeId', 'setEvermindLiveByNodeId'],
   branching: ['branchParentId', 'setBranchParentId', 'mergeReview', 'setMergeReview', 'creatingBuild', 'setCreatingBuild'],
   i18n: ['fmt', 'locale', 't', 'canvasText', 'canvasTextRef', 'canvasNotices', 'templateText', 'tMiro', 'tSocial', 'tStep', 'tPoll', 'importLabel', 'errorText', 'router', 'toast'],
   turn: ['guestLimit', 'setGuestLimit', 'describeTurnError', 'modelRefusal', 'setModelRefusal', 'modeGate', 'canvasComposerId', 'canvasRun', 'thinking', 'brainRunStartedAt', 'brainTrace', 'activeAgentIds', 'setActiveAgentIds'],

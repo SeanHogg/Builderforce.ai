@@ -1,8 +1,10 @@
+import type { InteriorCopy } from './interior/interiorCopy';
+
 /**
  * The words the Agent World shell shows: every user-visible string, one key each. A host passes its translation
  * (the web's next-intl catalogs, VS Code's bundled `agentWorldShell` namespace); `AGENT_WORLD_COPY_EN` is the English.
  */
-export interface AgentWorldCopy {
+export interface AgentWorldCopy extends InteriorCopy {
     aria: string;
     openPanel: string;
     closePanel: string;
@@ -243,6 +245,9 @@ export interface AgentWorldCopy {
     openNewTabUnavailable: string;
     readings: string;
     furniture: string;
+    /** The HQ's elevator: the storey with no level of its own, and the way back to every storey at once. */
+    roomGround: string;
+    roomWhole: string;
     /** Over an uploaded model's box while its file loads, and when it cannot be drawn. */
     modelLoading: string;
     modelFailed: string;

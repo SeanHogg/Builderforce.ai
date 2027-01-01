@@ -43,8 +43,8 @@ import { SurfaceHeader } from '@seanhogg/builderforce-brain-ui';
  * roster had its own `+` removed for. The roster reports who is here; Share is the door.
  *
  * ── WHAT IS DELIBERATELY NOT IN HERE ─────────────────────────────────────────────
- * The body is `BrainSurface`, verbatim — the SAME component the edge dock and the inline
- * Brain Object render. A third copy of the chat is the one thing this placement must
+ * The body is `BrainSurface`, verbatim — the SAME component the edge dock
+ * renders. A second copy of the chat is the one thing this placement must
  * never become. The prompt is not OWNED here either — it is THE canvas composer — but it
  * is DOCKED here: when Brain is the surface there is no board for a floating prompt to sit
  * over, so the canvas hands it in (`effectiveCanvasPromptPlacement`) and it is the
@@ -97,11 +97,10 @@ export function CanvasChatSurface({
           ))}
         </span>}
         // The shared controls decide for themselves which apply here: the execution-detail
-        // toggle and nothing else — no `onModeChange` (no board to move into) and no
+        // toggle and nothing else — no side or width (this is the whole page) and no
         // `onClose` (dismissing a conversation that IS the page would leave nothing). The
         // way out is the footer, and the surface switcher on the rail.
         actions={<BrainSurfaceActions
-          mode="docked"
           showExecutionSteps={body.showExecutionSteps}
           onShowExecutionStepsChange={onShowExecutionStepsChange}
         />}

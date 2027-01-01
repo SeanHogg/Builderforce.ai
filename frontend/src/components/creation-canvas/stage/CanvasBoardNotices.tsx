@@ -6,6 +6,7 @@ import { useCanvasFocusSlice, useCanvasGraph, useCanvasPanelsSlice } from '../ca
 import { useCanvasRoom } from '../canvasRuntimeContext';
 import { useCanvasActionGroup } from '../canvasActionsContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useGroundOnStage } from './useGroundOnStage';
 import styles from '../styles/stage.module.css';
 
 /** A file is being dragged over the board from outside the browser. */
@@ -68,8 +69,8 @@ export function CanvasLargeSessionNotice() {
   const t = useTranslations('creationCanvas');
   const { nodes } = useCanvasGraph();
   const { openObjectPicker } = useCanvasPanelsSlice();
-  const { objectsOnScreen } = useCanvasActionGroup('view');
-  if (!objectsOnScreen || nodes.length <= LARGE_SESSION_OBJECTS) return null;
+  const onGround = useGroundOnStage();
+  if (!onGround || nodes.length <= LARGE_SESSION_OBJECTS) return null;
   return <div className={styles.performanceNotice} role="status"><strong>{t('largeSession', { count: nodes.length })}</strong><span>{t('largeSessionHint')}</span><button type="button" onClick={openObjectPicker}>{t('frame')}</button></div>;
 }
 

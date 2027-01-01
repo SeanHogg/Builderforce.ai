@@ -2,7 +2,7 @@
  * No `'use client'`: a hook, imported only from inside the `CreationCanvas` client boundary.
  */
 import { useCallback, useEffect, useMemo } from 'react';
-import type { NodeChange } from '@xyflow/react';
+import type { NodeChange } from '@/domains/canvas/domain/boardGraph';
 import { GROUND_PER_PX, groundCentreToBoard, groundToBoard, groundToBoardLength, type WorldEditing } from '@builderforce/knowledge-graph-view';
 import { beginStrokePath, endStrokePath, eraserRadius, extendStrokePath, STROKE_MIN_POINT_DISTANCE } from '@/lib/canvasDrawing';
 import { nodeIdOfPlace, objectPlaceId } from '@/lib/canvas/worldPlaceIds';
@@ -11,13 +11,15 @@ import { isSelfConnection } from '@/lib/flowConnection';
 import { useTheme } from '@/lib/useTheme';
 import { useCanvasActionGroup, type CanvasActions } from '../canvasActionsContext';
 import { useCanvasDrawingSlice, useCanvasGraph, useCanvasI18nSlice, useCanvasSelection } from '../canvasBoardSlices';
-import { carriedNodeIds } from '../canvasCarriedNodes';
+import { carriedNodesOf } from '../canvasCarriedNodes';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { canvasNodeDimensions, canvasPlacementUnlocked } from '../creationCanvasLayout';
 import type { CreationFlowNode } from '../CreationNode';
 import { useLatestRef } from '../hooks/useLatestRef';
+import { useBoardCamera } from '../boardCamera';
+import { usePhaseFocusIds } from '../phase/usePhaseFocusIds';
 import { useWorldCamera } from './useWorldCamera';
-import { groundEdges, inkOf, LEAST_CARD } from './worldObjects';
+import { cardResizeChange, groundEdges, inkOf } from './worldObjects';
 
 const NO_MEMBERS = () => [];
 const nodeIds = (placeIds: readonly string[]) => placeIds.flatMap((id) => nodeIdOfPlace(id) ?? []);
@@ -59,11 +61,11 @@ function useWorldTools(): Pick<WorldEditing, 'placing' | 'pen' | 'gesture'> {
 }
 
 /**
- * The board's editing, as the World's port (`WorldEditing`): the SAME selection, the SAME change path React Flow's drags go
- * through (so undo, offline and collaboration keep working) and the SAME connection rule. Undefined where the board publishes no
- * actions: the World then only shows and opens its places.
+ * The board's editing, as the World's port (`WorldEditing`): the ONE selection, the ONE change path (so undo, offline and
+ * collaboration keep working) and the ONE connection rule. Undefined where the board publishes no actions: the World then only
+ * shows and opens its places. `highlighted`: the objects a search found, ringed instead of the phase's own.
  */
-export function useWorldEditing(nodes: readonly CreationFlowNode[]): WorldEditing | undefined {
+export function useWorldEditing(nodes: readonly CreationFlowNode[], { people, sign, highlighted }: Pick<WorldEditing, 'people' | 'sign'> & { highlighted?: ReadonlySet<string> | null } = {}): WorldEditing | undefined {
   const interaction = useCanvasActionGroup('interaction') as CanvasActions['interaction'] | undefined;
   const editing = useCanvasActionGroup('editing') as CanvasActions['editing'] | undefined;
   const view = useCanvasActionGroup('view') as CanvasActions['view'] | undefined;
@@ -73,7 +75,12 @@ export function useWorldEditing(nodes: readonly CreationFlowNode[]): WorldEditin
   const tools = useWorldTools();
   const onCamera = useWorldCamera(nodes);
   const memberIdsOf = view?.framedBoard?.memberIdsOf ?? NO_MEMBERS;
-  const edges = useMemo(() => groundEdges(view?.framedBoard?.edges ?? []), [view?.framedBoard?.edges]);
+  const focus = usePhaseFocusIds(nodes);
+  const edges = useMemo(() => groundEdges(view?.framedBoard?.edges ?? [], focus.out), [focus.out, view?.framedBoard?.edges]);
+  const marked = useMemo(() => [...(highlighted ?? focus.in)].map(objectPlaceId), [focus.in, highlighted]);
+  const camera = useBoardCamera();
+  const keepView = useLatestRef(interaction?.onViewportChange);
+  const onView = useCallback(() => { const at = camera()?.viewport(); if (at) keepView.current?.(at); }, [camera, keepView]);
   const chosen = useMemo(() => (selectedIds.length ? selectedIds : selectedId ? [selectedId] : []), [selectedId, selectedIds]);
   const selected = useMemo(() => chosen.map(objectPlaceId), [chosen]);
   const latest = useLatestRef({ all, chosen });
@@ -87,7 +94,7 @@ export function useWorldEditing(nodes: readonly CreationFlowNode[]): WorldEditin
       : [...before.filter((id) => !named.has(id)), ...ids.filter((id) => !held.has(id))];
     setSelectedIds(next);
     setSelectedId(next.length === 1 ? next[0]! : null);
-    // React Flow keeps its own flag on each node and reports it back: the two must say the same.
+    // Each node carries its own flag too: the two must say the same.
     const on = new Set(next);
     const changes = now.filter((node) => (node.selected === true) !== on.has(node.id)).map<NodeChange<CreationFlowNode>>((node) => ({ type: 'select', id: node.id, selected: on.has(node.id) }));
     if (changes.length) change?.(changes);
@@ -97,19 +104,19 @@ export function useWorldEditing(nodes: readonly CreationFlowNode[]): WorldEditin
     const nodeOf = (place: string) => latest.current.all.find((node) => objectPlaceId(node.id) === place);
     return {
       move: (moves) => {
+        const standing = new Map(latest.current.all.map((node) => [objectPlaceId(node.id), node]));
         const changes = moves.flatMap<NodeChange<CreationFlowNode>>(({ id, x, z }) => {
-          const node = nodeOf(id);
+          const node = standing.get(id);
           return node && canEdit && canvasPlacementUnlocked(node) ? [{ type: 'position', id: node.id, position: groundCentreToBoard({ x, z }, canvasNodeDimensions(node)), dragging: false }] : [];
         });
         if (changes.length) change?.(changes);
       },
       resize: (id, size) => {
         const node = nodeOf(id);
-        if (!node || !canEdit || !canvasPlacementUnlocked(node)) return;
-        const dimensions = { width: Math.max(LEAST_CARD.width, groundToBoardLength(size.width)), height: Math.max(LEAST_CARD.height, groundToBoardLength(size.depth)) };
-        change?.([{ type: 'dimensions', id: node.id, dimensions, setAttributes: true, resizing: false }]);
+        const resized = node && canEdit && cardResizeChange(node, { width: groundToBoardLength(size.width), height: groundToBoardLength(size.depth) });
+        if (resized) change?.([resized]);
       },
-      carried: (ids) => [...new Set(nodeIds(ids).flatMap((id) => carriedNodeIds(latest.current.all, id, memberIdsOf)))].map(objectPlaceId),
+      carried: (ids) => [...new Set(nodeIds(ids).flatMap(carriedNodesOf(latest.current.all, memberIdsOf)))].map(objectPlaceId),
     };
   }, [canEdit, change, latest, memberIdsOf]);
 
@@ -141,8 +148,8 @@ export function useWorldEditing(nodes: readonly CreationFlowNode[]): WorldEditin
     };
   }, [canEdit, editing, latest]);
 
-  return useMemo(() => (change ? { editable: canEdit, selected, select, edges, ...arrange, ...connections, actions, ...tools, onCamera } : undefined),
+  return useMemo(() => (change ? { editable: canEdit, selected, select, edges, ...arrange, ...connections, actions, ...tools, onCamera, onView, marked, people, sign } : undefined),
     // `tools` is rebuilt each render: its three values are what it is.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [actions, arrange, canEdit, change, connections, edges, onCamera, select, selected, tools.gesture, tools.pen, tools.placing]);
+    [actions, arrange, canEdit, change, connections, edges, marked, onCamera, onView, people, select, selected, sign, tools.gesture, tools.pen, tools.placing]);
 }

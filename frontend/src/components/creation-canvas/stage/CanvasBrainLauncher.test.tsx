@@ -28,7 +28,7 @@ function Launcher({ presenting, brainDockDrawn, leavePresent = vi.fn(), updateBr
       boardState={{ presentMode: presenting, setPresentMode: leavePresent, surfaceDef: { brainIsSurface: false }, thinking: false } as never}
       sessionState={{ brainDock: { open: brainDockDrawn, side: 'right' } } as never}
       runtime={{ updateBrainDock } as never}
-      actions={{ brain: { brainPlacement: 'docked', brainNode: null, brainUnreadReplies: 0 } } as never}
+      actions={{ brain: { brainUnreadReplies: 0 } } as never}
       chat={{ brainDockDrawn } as never}
     ><CanvasBrainLauncher /></CanvasTestValues>
   );
@@ -45,7 +45,7 @@ describe('the Brain launcher\'s decision badge', () => {
     expect(launcher).toHaveAttribute('data-state', 'conflicts');
     fireEvent.click(launcher);
     expect(leavePresent).not.toHaveBeenCalled();
-    expect(updateBrainDock).toHaveBeenCalledWith({ open: true, mode: 'docked' });
+    expect(updateBrainDock).toHaveBeenCalledWith({ open: true });
   });
 
   it('regression: presenting never hides the Brain launcher, and clicking it opens the Brain without leaving the presentation', () => {

@@ -992,6 +992,8 @@ export const runs = pgTable('runs', {
     .where(sql`${t.kind} = 'session_agent' AND ${t.status} = 'running'`),
   uniqueIndex('uq_runs_session_agent_event').on(t.parentRunId, sql`(${t.input}->>'eventId')`)
     .where(sql`${t.kind} = 'session_agent_step'`),
+  // Migration 1437: the runs without their steps, for the session's list and their retention.
+  index('idx_runs_session_agent').on(t.objectId, t.id).where(sql`${t.kind} = 'session_agent'`),
 ]);
 
 /**

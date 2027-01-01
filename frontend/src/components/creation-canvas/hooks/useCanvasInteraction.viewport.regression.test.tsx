@@ -53,7 +53,7 @@ describe('the camera of a signed-in board', () => {
   it('regression: a pan is saved with no card changed', async () => {
     const { session, persistSnapshot, interaction, read } = await openServerBoard(true);
     const before = await read();
-    interaction.onViewportChange(null, viewport);
+    interaction.onViewportChange(viewport);
     await session.exclusive(async () => undefined);
     const after = await read();
     expect(after.header.payload.viewport).toEqual(viewport);
@@ -64,7 +64,7 @@ describe('the camera of a signed-in board', () => {
 
   it('saves nothing before the board is hydrated', async () => {
     const { session, interaction, read } = await openServerBoard(false);
-    interaction.onViewportChange(null, viewport);
+    interaction.onViewportChange(viewport);
     await session.exclusive(async () => undefined);
     expect((await read()).header.payload.viewport).toBeUndefined();
   });
@@ -73,7 +73,7 @@ describe('the camera of a signed-in board', () => {
     const { session, interaction } = await openServerBoard(true);
     const failure = new Error('store closed');
     vi.spyOn(session, 'keepViewport').mockRejectedValue(failure);
-    interaction.onViewportChange(null, viewport);
+    interaction.onViewportChange(viewport);
     await vi.waitFor(() => expect(report).toHaveBeenCalledWith('useCanvasInteraction.viewport', failure));
   });
 });

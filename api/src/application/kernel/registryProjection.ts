@@ -48,7 +48,7 @@ import { activityDatabase } from '../activity/activityLog';
  * detail route, one breadcrumb, recents derived rather than stored). A table
  * nobody opens does not need an addressable id.
  *
- * `idColumn` and `titleColumn` are raw column names, never interpolated user
+ * `idColumn`, `titleColumn` and `where` are raw SQL, never interpolated user
  * input: they come from the literal below or from the entity catalog, both of
  * which are module-load constants.
  */
@@ -58,6 +58,8 @@ type Projection = {
   domain: Domain;
   idColumn: string;
   titleColumn: string;
+  /** Which rows are entities of this kind, when not every row of the table is. */
+  where?: string;
 };
 
 const PLATFORM_PROJECTIONS: readonly Projection[] = [
@@ -80,7 +82,8 @@ const PLATFORM_PROJECTIONS: readonly Projection[] = [
   { table: 'artifacts', kind: 'artifact', domain: 'canvas', idColumn: 'id', titleColumn: 'title' },
   { table: 'threads', kind: 'thread', domain: 'canvas', idColumn: 'id', titleColumn: 'title' },
   { table: 'ide_agents', kind: 'agent', domain: 'agents', idColumn: 'id', titleColumn: 'name' },
-  { table: 'runs', kind: 'run', domain: 'agents', idColumn: 'id', titleColumn: 'label' },
+  // A run with a parent is a step, check or message of that run, not a run a person opens. `runs` has no title; its kind says what ran.
+  { table: 'runs', kind: 'run', domain: 'agents', idColumn: 'id', titleColumn: 'kind', where: 'parent_run_id IS NULL' },
   { table: 'catalog_items', kind: 'listing', domain: 'commerce', idColumn: 'id', titleColumn: 'title' },
   { table: 'party_roles', kind: 'party', domain: 'identity', idColumn: 'id', titleColumn: 'display_name' },
   { table: 'connections', kind: 'connection', domain: 'integrations', idColumn: 'id', titleColumn: 'display_name' },
@@ -172,7 +175,7 @@ async function registrationSource(db: Db, source: Db, p: Projection, titleColumn
            ${sql.raw(p.idColumn)}::text AS ref_id,
            LEFT(COALESCE(${sql.raw(titleColumn)}::text, ''), 300) AS title
       FROM ${sql.raw(p.table)}
-     WHERE tenant_id IS NOT NULL`;
+     WHERE tenant_id IS NOT NULL${p.where ? sql.raw(` AND (${p.where})`) : sql``}`;
   if (source === db) return sql`(${rows}) AS src`;
   return rowsTable('src', REGISTRATION_COLUMNS, rowsOf<Record<string, unknown>>(await source.execute(rows)));
 }

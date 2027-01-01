@@ -14,7 +14,7 @@ import { ComposerCommandFailure } from '@/components/brain/ComposerCommandFailur
 import type { SurfaceComposerCommands } from '@/lib/brain/composerCommands/useSurfaceComposerCommands';
 import { useModelIdentity } from '@/lib/useLlmModels';
 import { Icon } from '@/components/ui/Icon';
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '@/domains/canvas/domain/boardGraph';
 import styles from './styles/brain.module.css';
 import { creationObjectDefinition, creationObjectName } from './creationObjectRegistry';
 import type { CreationFlowNode } from './CreationNode';
@@ -26,9 +26,8 @@ import { webAttachmentDownload } from '@/lib/brain/webAttachmentDownload';
 import { useAgentStatusLabel } from './useAgentStatusLabel';
 
 /**
- * THE Brain surface on the Canvas — one body for all three placements: the edge dock
- * (`BrainDock`), the Chat lens (`CanvasChatSurface`) and the inline Brain Object
- * (`BrainObjectBody`). It renders through THE web surface (`WebAiSurface`) — the same
+ * THE Brain surface on the Canvas — one body for both placements: the edge dock
+ * (`BrainDock`) and the Chat lens (`CanvasChatSurface`). It renders through THE web surface (`WebAiSurface`) — the same
  * container as the Brain panel and the guest drawer — in the design's anatomy:
  *
  *   header · rail (who else is here) · thread (transcript, or its Context view)
@@ -112,7 +111,7 @@ export interface BrainSurfaceBodyProps {
 
 /** What a placement adds around the shared conversation. */
 export interface BrainSurfaceProps extends BrainSurfaceBodyProps {
-  /** The placement's own title row (`SurfaceHeader`, or the Object's action bar). */
+  /** The placement's own title row (`SurfaceHeader`). */
   header?: ReactNode;
   /** THE canvas prompt, when this placement hosts it — the footer's last row. */
   composer?: ReactNode;

@@ -26,7 +26,6 @@ export { FIX_CHECK_IDS, HOST_CHECK_IDS, FixStepError, type FixCheckId, type FixC
 export { findingDetail, findingRequest, findingBatchRequest, findingTitle } from './findingText';
 export { edgeKindLabel, kindLabel, packLabel } from './names';
 export { layout3d, planeOrder, type Layout3D, type LayoutOptions } from './scene/layout3d';
-export { Seg, type SegItem, type SegProps } from './surface/ui/Seg';
 export { chromeGlyph, cameraGlyph } from './surface/ui/glyphs';
 export { KG_TOKENS, cssVar, readThemeColors, useThemeColors, type ThemeTone, type ThemeColors } from './scene/themeColors';
 export type {
@@ -42,13 +41,16 @@ export type { ViewSpec } from './types';
 export { planViewSpec, type ViewSpecContext, type ViewSpecPlan, type ViewSpecReport } from './viewSpec/applyViewSpec';
 export { AgentWorldSurface, focusFromViewSpec, StageVeil } from './viewSpec/AgentWorldSurface';
 export { AGENT_WORLD_COPY_EN } from './viewSpec/agentWorldCopy';
+export { MenuItem, PopMenu } from './viewSpec/PopMenu';
 export type { AgentWorldRow, ObjectReadings, WorldRoom } from './viewSpec/agentWorldTypes';
 export type { RecordedMoment, RecordedRange, RecordedReplay, RecordedTotal, ReplayRange } from './viewSpec/recordedReplay';
-export type { GroundRect, GroundStroke, ObjectAction, WorldCamera, WorldEditing, WorldObjectEdge, WorldObjectPlacement, WorldPen, WorldPlacing } from './viewSpec/worldEditing';
+export type { GroundRect, GroundStroke, ObjectAction, WorldCamera, WorldEditing, WorldObjectEdge, WorldObjectPlacement, WorldPen, WorldPeople, WorldPerson, WorldPlacing, WorldSign } from './viewSpec/worldEditing';
 export { FIELD_ORIGIN, FIELD_WEST, GROUND_PER_PX, boardRectToGround, boardToGround, groundCentreToBoard, groundToBoard, groundToBoardLength, type BoardPoint, type BoardRect } from './stage/world/field/boardGround';
 export { boundsOf } from './stage/world/field/placedSlots';
-export { CANVAS_DOCK_IDS, REVIEW_SITE_LANDMARKS, SURFACE_LANDMARKS, TOUR_LANDMARK, landmarkOfSurface, type CanvasDockKey } from './viewSpec/placeLandmarks';
+export { CANVAS_DOCK_IDS, REVIEW_SITE_LANDMARKS, SURFACE_LANDMARKS, TASK_BOARD_LANDMARK, TOUR_LANDMARK, landmarkOfSurface, type CanvasDockKey } from './viewSpec/placeLandmarks';
 export type { AgentWorldLandmark } from './viewSpec/agentWorldTypes';
+export type { InteriorReading, InteriorSource } from './viewSpec/interior/interiorSource';
+export { useRoomView, type RoomView } from './roomDesigner/roomView';
 export { WorldProjectSitesContext, type WorldProjectSites, type WorldProjectSitesSink } from './viewSpec/worldProjectSites';
 export type { AgentWorldCopy, AgentWorldSurfaceProps, AgentWorldTab, PlaceTab, ReplaySelection, SiteSignState, WorldStage, ObjectViewModel, ConnectHost, WorldBudget, LibraryAction, WorldHeaderHost } from './viewSpec/AgentWorldSurface';
 export type { WorkingChange, WorkingChangeHunk, WorkingChangeRow, WorkingChangeSet, WorkingChangesPort, WorkingChangeStatus } from './surface/changes/types';

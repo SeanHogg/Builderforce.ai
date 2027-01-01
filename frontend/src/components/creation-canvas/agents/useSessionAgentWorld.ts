@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { foldProtocol, type WorldState } from '@builderforce/agent-world';
 import { objectPlaceId } from '@/lib/canvas/worldPlaceIds';
-import { objectBeingTouched, RUN_STEP_TOOLS } from '@/lib/sessionAgents/runSteps';
+import { RUN_STEP_TOOLS } from '@builderforce/agent-workforce/session-run/contract';
+import { objectBeingTouched } from '@/lib/sessionAgents/runSteps';
 import { figureIdOf } from '@/lib/sessionAgents/sessionAgentRoster';
 import { useSessionAgents } from '@/lib/sessionAgents/sessionAssignments';
 import { useOpenRunDetails } from '@/lib/sessionAgents/sessionRuns';

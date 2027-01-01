@@ -1,7 +1,7 @@
 /** Editing the board — undo/redo, selection operations, frames, locks and visibility. */
 import { useCallback, useRef } from 'react';
 import type { CreationFlowNode } from '../CreationNode';
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '@/domains/canvas/domain/boardGraph';
 import { useCanvasFlowRefs, useCanvasGraph, useCanvasNoticeWriters, useCanvasSelection } from '../canvasBoardSlices';
 import { useBoardCamera } from '../boardCamera';
 import { useCanvasActionHistory } from '../canvasHistoryContext';
@@ -9,7 +9,6 @@ import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useExpandFramesOnPlacement } from '@/domains/canvas/presentation/useExpandFramesOnPlacement';
 import { toFrameBox } from '../useFramedBoard';
 import { alignCanvasNodesLeft, canvasNodeDimensions, canvasPlacementUnlocked } from '../creationCanvasLayout';
-import { CANVAS_FIT_MIN_ZOOM } from '@/components/canvas/CanvasCommands';
 import { newNode } from '../canvasNodeHelpers';
 import { moveNodesIntoFrame } from '../canvasIntoFrame';
 import { creationObjectName } from '../creationObjectRegistry';
@@ -161,11 +160,11 @@ export function useCanvasEditing() {
     setFrameFocus(frameId);
     setNodePanel(null);
     // After the hidden flags land, or the fit measures the whole board.
-    window.setTimeout(() => { camera()?.fit({ padding: 0.14, minZoom: CANVAS_FIT_MIN_ZOOM }); }, 0);
+    window.setTimeout(() => { camera()?.fit(); }, 0);
   }, [camera, setFrameFocus, setNodePanel]);
   const exitFrame = useCallback(() => {
     setFrameFocus(null);
-    window.setTimeout(() => { camera()?.fit({ padding: 0.12, minZoom: CANVAS_FIT_MIN_ZOOM }); }, 0);
+    window.setTimeout(() => { camera()?.fit(); }, 0);
   }, [camera, setFrameFocus]);
 
   const frameSelection = useCallback(() => {

@@ -4,7 +4,7 @@ import {
   anatomyValueText, renameLegacyKind,
   type AnatomyBoard, type AnatomyDescriber, type AnatomyObject, type AnatomyText, type AnatomyTextValue,
 } from '@builderforce/creation-canvas-contract';
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '@/domains/canvas/domain/boardGraph';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import { makeSpecDeriveBoard, specFieldValue, specObjectNamespace, specObjectSpec, type SpecDeriveBoard } from '@/lib/specObjects';
 import { isSpecVerdict, isSpecVerdictResult, type SpecVerdict, type SpecVerdictResult, type SpecVerdictValue } from '@/lib/specVerdict';

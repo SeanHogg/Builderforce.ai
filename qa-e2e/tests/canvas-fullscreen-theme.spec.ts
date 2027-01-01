@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator } from '@playwright/test';
-import { openObjectPicker, prepareCanvasPage } from '../src/canvasNavigation';
+import { openNewObject, prepareCanvasPage } from '../src/canvasNavigation';
 import { expect, test } from '../src/sessionFixture';
 
 test.skip(!!process.env.BF_PROJECT_ID, 'Builderforce product conformance; skipped in customer-project mode');
@@ -28,18 +28,12 @@ for (const theme of ['light', 'dark'] as const) {
     await prepareCanvasPage(page);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.addInitScript((mode) => localStorage.setItem('bf-theme', mode), theme);
-    await page.goto(`/create/${randomUUID()}?surface=graph`);
-    const panel = page.getByTestId('agent-world-object');
-    await expect(panel).toBeVisible({ timeout: 30_000 });
+    await page.goto(`/create/${randomUUID()}`);
+    await expect(page.getByTestId('agent-world-surface')).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 
-    const picker = await openObjectPicker(page);
-    await picker.locator('input').fill('document');
-    await page.getByTestId('canvas-picker-document').click();
-    // Adding an object opens its settings, which cover the panel.
-    await page.locator('[role="dialog"][data-testid^="canvas-node-panel-"]').getByRole('button', { name: 'Close', exact: true }).click();
-    // By keyboard: the selection toolbar can lie over the card's header and take a pointer click.
-    await page.getByTestId('canvas-node-document').getByTestId('open-page-surface').first().press('Enter');
+    await openNewObject(page, 'document');
+    const panel = page.getByTestId('agent-world-object');
     await documentIn(panel).fill('Board update');
 
     // Both readings are taken at rest: nothing in the document focused, the pointer in the page's corner.

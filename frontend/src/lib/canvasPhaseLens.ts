@@ -48,81 +48,29 @@ export function phaseFirstKind(phase: CanvasPhase): string {
   return PHASE_FOCUS_KINDS[phase][0]!;
 }
 
-export interface LensNode {
-  position: { x: number; y: number };
-  measured?: { width?: number; height?: number };
+interface LensNode {
+  position?: { x: number; y: number };
+  measured?: { width?: number };
   width?: number;
-  height?: number;
 }
 
-/**
- * The part of the board a card can be SEEN in, in FLOW coordinates: the pane minus the
- * floating chrome over it (the top chrome, the prompt and command bar, a docked Brain).
- */
-export interface LensViewport {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-/** Same width a card is drawn at, for a node React Flow has not measured yet. */
+/** Same width a card is drawn at, for an object without a size of its own. */
 export const GHOST_CARD_WIDTH = 260;
-/** The ghost's own height, near enough to keep it clear of the chrome. */
 export const GHOST_CARD_HEIGHT = 150;
-/** A card's height before React Flow has measured it. */
-const UNMEASURED_CARD_HEIGHT = 120;
 /** Clear space between the board's edge and the ghost card. */
 export const GHOST_CARD_GAP = 80;
 
-type Point = { x: number; y: number };
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(value, max));
-}
-
 /**
- * Where the ghost card stands, in FLOW coordinates — the place the phase's first object
- * would go next, and somewhere the reader can SEE it. Tried in order, each pulled into
- * the clear area along the axis that does not touch the board:
- * - an empty board: the centre of the clear area;
- * - just right of everything on the board, top-aligned with it;
- * - just left of it;
- * - under it, left-aligned;
- * - above it.
- * Null when none fits: the ghost then stands down, and the path card above says the same
- * thing. A ghost half under the prompt or the Brain panel reads as a rendering bug.
- * A viewport with no measured size (no layout yet) places beside the board unchecked.
+ * Where the ghost card stands, in board px (its top-left corner) — the place the phase's first object would go next: just right of
+ * everything on the board and top-aligned with it, so it never covers an object; the board's own corner when it is empty.
  */
-export function ghostPosition(nodes: readonly LensNode[], clear: LensViewport): Point | null {
-  const unmeasured = clear.width <= 0 || clear.height <= 0;
-  const fits = (point: Point) => point.x >= clear.x && point.y >= clear.y
-    && point.x + GHOST_CARD_WIDTH <= clear.x + clear.width && point.y + GHOST_CARD_HEIGHT <= clear.y + clear.height;
-  const clampX = (x: number) => clamp(x, clear.x, clear.x + clear.width - GHOST_CARD_WIDTH);
-  const clampY = (y: number) => clamp(y, clear.y, clear.y + clear.height - GHOST_CARD_HEIGHT);
-
-  if (!nodes.length) {
-    const centre = { x: clear.x + clear.width / 2 - GHOST_CARD_WIDTH / 2, y: clear.y + clear.height / 2 - GHOST_CARD_HEIGHT / 2 };
-    return unmeasured || fits(centre) ? centre : null;
-  }
-  let left = Infinity;
+export function ghostPosition(nodes: readonly LensNode[]): { x: number; y: number } {
   let right = -Infinity;
   let top = Infinity;
-  let bottom = -Infinity;
   for (const node of nodes) {
-    const width = node.measured?.width ?? node.width ?? GHOST_CARD_WIDTH;
-    const height = node.measured?.height ?? node.height ?? UNMEASURED_CARD_HEIGHT;
-    left = Math.min(left, node.position.x);
-    right = Math.max(right, node.position.x + width);
+    if (!node.position) continue;
+    right = Math.max(right, node.position.x + (node.measured?.width ?? node.width ?? GHOST_CARD_WIDTH));
     top = Math.min(top, node.position.y);
-    bottom = Math.max(bottom, node.position.y + height);
   }
-  if (unmeasured) return { x: right + GHOST_CARD_GAP, y: top };
-  const candidates: Point[] = [
-    { x: right + GHOST_CARD_GAP, y: clampY(top) },
-    { x: left - GHOST_CARD_GAP - GHOST_CARD_WIDTH, y: clampY(top) },
-    { x: clampX(left), y: bottom + GHOST_CARD_GAP },
-    { x: clampX(left), y: top - GHOST_CARD_GAP - GHOST_CARD_HEIGHT },
-  ];
-  return candidates.find(fits) ?? null;
+  return right === -Infinity ? { x: 0, y: 0 } : { x: right + GHOST_CARD_GAP, y: top };
 }

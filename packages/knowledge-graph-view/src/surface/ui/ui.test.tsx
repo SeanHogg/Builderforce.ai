@@ -1,45 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { Menu, Segmented } from './index';
-
-const ITEMS = [{ id: 'a', label: 'Alpha' }, { id: 'b', label: 'Beta', disabled: true }, { id: 'c', label: 'Gamma' }];
-
-describe('Segmented', () => {
-    it('select mode: arrow keys skip disabled, wrap, and select', () => {
-        const Host = () => {
-            const [v, setV] = useState('a');
-            return <Segmented label="View" items={ITEMS} value={v} onChange={setV} />;
-        };
-        render(<Host />);
-        const group = screen.getByRole('radiogroup', { name: 'View' });
-        expect(screen.getByRole('radio', { name: 'Alpha' }).getAttribute('aria-checked')).toBe('true');
-        expect(screen.getByRole('radio', { name: 'Alpha' }).tabIndex).toBe(0);
-        expect(screen.getByRole('radio', { name: 'Gamma' }).tabIndex).toBe(-1);
-        fireEvent.keyDown(group, { key: 'ArrowRight' });
-        expect(screen.getByRole('radio', { name: 'Gamma' }).getAttribute('aria-checked')).toBe('true');
-        expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Gamma' }));
-        fireEvent.keyDown(group, { key: 'ArrowRight' });
-        expect(screen.getByRole('radio', { name: 'Alpha' }).getAttribute('aria-checked')).toBe('true');
-    });
-
-    it('toggle mode: aria-pressed, none selected, click again clears', () => {
-        const onChange = vi.fn();
-        const Host = () => {
-            const [v, setV] = useState<string | null>(null);
-            return <Segmented mode="toggle" label="Panels" items={ITEMS} value={v} onChange={(id) => { onChange(id); setV(id); }} />;
-        };
-        render(<Host />);
-        expect(screen.getByRole('group', { name: 'Panels' })).toBeTruthy();
-        const alpha = screen.getByRole('button', { name: 'Alpha' });
-        expect(alpha.getAttribute('aria-pressed')).toBe('false');
-        fireEvent.click(alpha);
-        expect(alpha.getAttribute('aria-pressed')).toBe('true');
-        fireEvent.click(alpha);
-        expect(onChange).toHaveBeenLastCalledWith(null);
-        expect(alpha.getAttribute('aria-pressed')).toBe('false');
-    });
-});
+import { Menu } from './index';
 
 describe('Menu', () => {
     const setup = (onSelect = vi.fn()) => {

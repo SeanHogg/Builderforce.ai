@@ -42,6 +42,16 @@ describe('GET /campaigns/:id', () => {
   it('refuses an id that is not a number', async () => {
     expect((await ask('/campaigns/abc', 7004, [])).status).toBe(400);
   });
+
+  it('regression: an id the column cannot hold is a campaign that does not exist, and never reaches the database', async () => {
+    caller.tenantId = 7007;
+    for (const [method, path] of [['GET', ''], ['PATCH', ''], ['POST', '/send']] as const) {
+      const db = fakeDb();
+      const res = await createGrowthRoutes(db as never).request(`/campaigns/2147483648${path}`, { method }, {} as never);
+      expect(res.status).toBe(404);
+      expect(db.calls).toEqual([]);
+    }
+  });
 });
 
 describe('getCampaign', () => {

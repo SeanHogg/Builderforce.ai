@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { FlowStepBody } from './FlowStepBody';
+import { CreationNode } from './CreationNode';
+import { FlowStepBody, FlowStepOutletRail } from './FlowStepBody';
 import type { CreationNodeData } from './types';
 
 const node = (data: Partial<CreationNodeData>): CreationNodeData =>
@@ -23,5 +24,24 @@ describe('FlowStepBody live run status', () => {
   it('hides the live-status row when the step has never run', () => {
     render(<FlowStepBody data={node({})} />);
     expect(screen.queryByTestId('flow-step-run-status')).not.toBeInTheDocument();
+  });
+});
+
+describe('the outlets of a step that decides', () => {
+  const outletNames = () => [...screen.getByTestId('flow-step-outlets').querySelectorAll('b')].map((name) => name.textContent);
+
+  it('regression: a card names every outlet once, as a card and as a mark', () => {
+    const decides = node({ stepKind: 'switch', stepConfig: { cases: [{ match: 'paid', name: 'Paid' }], fallback: 'Refused' } });
+    const { rerender } = render(<CreationNode id="step" data={decides} />);
+    expect(outletNames()).toEqual(['Paid', 'Refused']);
+    rerender(<CreationNode id="step" data={{ ...decides, density: 'minimized' }} />);
+    expect(outletNames()).toEqual(['Paid', 'Refused']);
+  });
+
+  it('names none on a step with one way on, or on any other object', () => {
+    const { container, rerender } = render(<FlowStepOutletRail data={node({})} />);
+    expect(container).toBeEmptyDOMElement();
+    rerender(<FlowStepOutletRail data={node({ kind: 'note', stepKind: 'switch' })} />);
+    expect(container).toBeEmptyDOMElement();
   });
 });

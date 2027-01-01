@@ -151,7 +151,7 @@ export function CanvasComposer({ docked, preferAsk, onAsk, onCaptureIdea, appAge
     // effect is invisible until you find the launcher reads as one that did nothing.
     const next = promptPlacement === 'docked' ? 'float' : 'docked';
     setPromptPlacement(next);
-    if (next === 'docked' && !brainDockDrawn) updateBrainDock({ open: true, mode: 'docked' });
+    if (next === 'docked' && !brainDockDrawn) updateBrainDock({ open: true });
   };
   const dockedPreference = promptPlacement === 'docked';
 
@@ -227,11 +227,11 @@ export function CanvasComposer({ docked, preferAsk, onAsk, onCaptureIdea, appAge
           submitOnEnter
           showVoice
           // What the next request is about: an element picked in the app's preview, and
-          // the board scope — only on a surface that SHOWS the board.
+          // the board scope — only where the objects it names are on show.
           contextControls={<>
             <CanvasActionsTrigger open={actionsOpen} onToggle={toggleActionsSheet} />
             <PreviewPickChips />
-            {surfaceDef.showsBoard && <CanvasScopeChip scopeMode={scopeMode} onScopeModeChange={setScopeMode} autoLabel={scopeLabel} selectionCount={effectiveSelectedIds.length} frameSelected={selectedNode?.data.kind === 'frame'} />}
+            {surfaceDef.worldReading && <CanvasScopeChip scopeMode={scopeMode} onScopeModeChange={setScopeMode} autoLabel={scopeLabel} selectionCount={effectiveSelectedIds.length} frameSelected={selectedNode?.data.kind === 'frame'} />}
           </>}
           starters={starters}
           {...(suggestions ? { suggestions } : {})}

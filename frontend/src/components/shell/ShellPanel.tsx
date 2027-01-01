@@ -29,17 +29,14 @@ import { TenantProjectSwitcher } from '@/components/TenantProjectSwitcher';
 import { panelWidth } from '@/lib/workbenchPolicy';
 import { destTitleKey, publicDestinationFor } from '@/lib/publicDestinations';
 import { seatHueVar } from '@/lib/seats';
-import { useStageNavigate } from '@/lib/useStageNavigate';
 import { brainAnchorStart, setPanelAnchored, useBrainDockLive } from '@/lib/canvas/panelDockLink';
-import { asMethodStage } from '@/lib/methodology';
-import { useFounderJourney } from '@/lib/useFounderJourney';
 import { useNavPlaces } from '@/lib/destinations/useNavPlaces';
 import { findActiveGroup } from '@/lib/navGroups';
-import { ActivePlace, ActivePlaceName } from './ActivePlace';
+import { ActivePlaceName } from './ActivePlace';
 import { ShellIndex } from './ShellIndex';
-import { useOwnReferenceRail, useReferenceChrome, useReferenceSelect, useStageSelect, type ReferenceChromeSection } from '@/lib/referenceChrome';
+import { useOwnReferenceRail, useReferenceChrome, useReferenceSelect, type ReferenceChromeSection } from '@/lib/referenceChrome';
 import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
-import { StageHeaderSwitcher } from './StageHeaderSwitcher';
+import { usePanelStageSwitcher } from './usePanelStageSwitcher';
 
 /**
  * The index rail for a reference page opened as a panel (§11.4.5).
@@ -176,7 +173,6 @@ export function ShellPanel({ children }: { children: React.ReactNode }) {
   // rail at all.
   const published = useReferenceChrome();
   const selectSection = useReferenceSelect();
-  const selectStage = useStageSelect();
   const ownTitle = published?.title || (reference ? tRoot(destTitleKey(reference)) : undefined);
   const sections: ReferenceChromeSection[] | undefined = published?.sections?.length ? published.sections : undefined;
   // Tell the page its tabs are on screen already, so it can drop its own copy of
@@ -184,14 +180,7 @@ export function ShellPanel({ children }: { children: React.ReactNode }) {
   // contents beside the page, not instead of anything in it.
   useOwnReferenceRail(sections != null && selectSection != null);
 
-  // The founder's-journey Idea/Make/Run/Measure switcher, on EVERY panel whose
-  // destination sits in the arc — not just the dashboard's own hand-wired one.
-  // A page opts in with `usePublishStageSelect` when it wants to own the click
-  // (the dashboard swaps its inline tab set); every other destination gets this
-  // default instead: the area of the open place. Account is not a step of the
-  // method, so it draws no switcher rather than one with nothing highlighted.
-  const journey = useFounderJourney();
-  const selectFallbackStage = useStageNavigate();
+  const stageSwitcher = usePanelStageSwitcher(published, group);
 
   // Over a board whose Brain is docked LEFT, the panel opens to the RIGHT of it so the
   // one composer stays live beside the destination (design `placePanel`). Where it sits
@@ -216,20 +205,7 @@ export function ShellPanel({ children }: { children: React.ReactNode }) {
       // it — leaving no way to choose what new items (a creation session, a
       // task, a quality collector) get created under while the panel is open.
       // Same switcher, carried into the one other place chrome can hide it.
-      headerCenter={
-        published?.stage && selectStage
-          ? <StageHeaderSwitcher phoneOnly activeStage={published.stage} currentStage={published.currentStage} onSelect={selectStage} />
-          : !published?.stage && group && asMethodStage(group.stage)
-            ? (
-              <ActivePlace>
-                {({ place }) => {
-                  const stage = asMethodStage(place?.stage ?? group.stage);
-                  return stage && <StageHeaderSwitcher phoneOnly activeStage={stage} currentStage={journey.stage} onSelect={selectFallbackStage} />;
-                }}
-              </ActivePlace>
-            )
-            : undefined
-      }
+      headerCenter={stageSwitcher}
       headerActions={<TenantProjectSwitcher />}
       title={ownTitle ?? <ActivePlaceName fallback={tPanel('title')} />}
       // The place can depend on `?tab=`, which only the title's own boundary reads;

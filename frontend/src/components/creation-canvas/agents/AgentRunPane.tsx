@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { SessionScheduleSettings } from '@/components/creation-sessions/SessionScheduleSettings';
+import { useErrorText } from '@/i18n/useErrorMessage';
 import type { AgentFacts } from '@/lib/sessionAgents/agentSteps';
 import type { RunStart } from '@/lib/sessionAgents/sessionAgentHost';
 import styles from './sessionAgents.module.css';
@@ -21,6 +22,7 @@ interface AgentRunPaneProps {
 /** Run: where the agent will work, why it did not start, and the session's schedule. The button itself is the panel's next step. */
 export function AgentRunPane({ sessionId, name, app, start, canSchedule }: AgentRunPaneProps) {
   const t = useTranslations('sessionAgents.run');
+  const errorText = useErrorText();
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const { failure, phase } = start;
   return (
@@ -29,7 +31,7 @@ export function AgentRunPane({ sessionId, name, app, start, canSchedule }: Agent
       {phase && <p role="status">{t(`phase.${phase}`, { name })}</p>}
       {failure && (
         <p role="alert" className={styles.bad}>
-          {isWorded(failure.code) ? t(`failure.${failure.code}`, { name }) : t('failure.other', { reason: failure.reason })}
+          {isWorded(failure.code) ? t(`failure.${failure.code}`, { name }) : t('failure.other', { reason: errorText(failure.error) })}
         </p>
       )}
       {canSchedule && (

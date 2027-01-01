@@ -105,6 +105,30 @@ describe('the log of a run', () => {
     expect(rewindReplay(log.get(), 1300).files).toEqual([]);
   });
 
+  it('regression: facts that are all gone are ended, and the listeners are told', () => {
+    const log = createWorldRunLog('run:7201');
+    log.observe(factsOf({ running: true, pendingConfirm: { name: 'publish', args: {} } }, { id: 'ask-1', ts: 1000 }), 1000);
+    const heard = vi.fn();
+    log.subscribe(heard);
+    log.observe([], 2000);
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(rewindReplay(log.get(), 1500).asks).toHaveLength(1);
+    expect(rewindReplay(log.get(), 2000).asks).toEqual([]);
+    log.observe([], 2100);
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+
+  it('regression: a run that starts with nothing to say yet is told, and still starts the files afresh', () => {
+    const log = createWorldRunLog('run:7201');
+    log.observe(factsOf({ running: false, trace: [wrote(1000, 'a.ts')] }), 1100);
+    log.observe([], 1200);
+    const heard = vi.fn();
+    log.subscribe(heard);
+    log.observe([], 2000, { agentId });
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(rewindReplay(log.get(), 2000).files).toEqual([]);
+  });
+
   it('keeps who was there when its oldest events are let go', () => {
     const log = createWorldRunLog('run:7201', 3);
     log.observe(factsOf({ ...thinking, trace: [1, 2, 3, 4].map((n) => wrote(1000 * n, `${n}.ts`)) }), 5000);

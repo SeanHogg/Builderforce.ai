@@ -24,7 +24,8 @@ import { useRecordedRun } from '../simulate/useRecordedRun';
 import { recordedRunOfTraces } from '../simulate/recordedRunOfTraces';
 import { stationSequencesOf } from '../simulate/runTraceStations';
 import { useRunTraces } from '../simulate/useRunTraces';
-import { Segmented } from '../ui';
+import { IconBar } from '@builderforce/design-system/react';
+import { segItem } from '../ui';
 import { Section } from './ui';
 
 export function SimulatePanel({ graph, labels, surface, source, rootId, sourcesTick, onCompose }: PanelProps) {
@@ -80,10 +81,10 @@ export function SimulatePanel({ graph, labels, surface, source, rootId, sourcesT
                 </div>
             </Section>
             <Section title={t.startFrom}>
-                <Segmented
-                    label={t.startFrom} value={startAt === 0 ? 'entry' : 'stop'}
-                    onChange={(id) => { setStartAt(id === 'entry' ? 0 : at); setSent(null); }}
-                    items={[{ id: 'entry', label: t.startEntry }, { id: 'stop', label: t.startStop, disabled: at === 0 && startAt === 0 }]}
+                <IconBar
+                    mode="toggle" label={t.startFrom} value={startAt === 0 ? 'entry' : 'stop'}
+                    onPick={(id) => { setStartAt(id === 'entry' ? 0 : at); setSent(null); }}
+                    items={[segItem('entry', t.startEntry, 'enter'), segItem('stop', t.startStop, 'pin', { disabled: at === 0 && startAt === 0 })]}
                 />
             </Section>
             <Section title={t.valuesLabel}>

@@ -28,11 +28,12 @@ export function worldBoardCamera(world: WorldCamera, shown: () => readonly Creat
     centre,
     zoomIn: () => world.zoom(ZOOM_STEP),
     zoomOut: () => world.zoom(1 / ZOOM_STEP),
-    zoomLevel: () => undefined,
+    // Kept over the HQ too: a board left there opens there.
     viewport: () => {
-      const at = centre();
-      const { width } = world.view();
-      if (!at || !(width > 0)) return undefined;
+      const view = world.view();
+      const { width } = view;
+      if (!(width > 0)) return undefined;
+      const at = groundToBoard(view);
       const { width: across, height: down } = stage();
       const zoom = (across * GROUND_PER_PX) / width;
       return { x: across / 2 - at.x * zoom, y: down / 2 - at.y * zoom, zoom };

@@ -1,11 +1,9 @@
 import { useMemo, type MouseEvent } from 'react';
-import { NodeResizer, Position, type NodeProps } from '@xyflow/react';
-import { CanvasNodeHandle } from '@/components/canvas/CanvasNodeHandle';
 import { useTranslations } from 'next-intl';
 import type { CreationNodeData } from './types';
 import type { CreationNodeProps } from './creationNodeProps';
 import { AUTHORED_FRAME_BORDER, AUTHORED_FRAME_FILL, STICKY_COLORS } from '@/domains/canvas/domain/authoredColors';
-import { FlowStepOutletRail, flowStepHasNamedOutlets } from './FlowStepBody';
+import { FlowStepOutletRail } from './FlowStepBody';
 import styles from './styles/node.module.css';
 import bodiesStyles from './styles/bodies.module.css';
 import { creationObjectDefinition } from './creationObjectRegistry';
@@ -151,8 +149,8 @@ export function CreationNode({ id, data, selected, canRun = true, onRun, onOpenD
    *
    * A board of fifteen cards each rendering four hundred words is a wall of documents
    * with the shape of the work invisible underneath it. `minimized` is the reading that
-   * turns it back into a graph: the object's mark, its name, its badges and its
-   * connectors, and no body at all.
+   * turns it back into a graph: the object's mark, its name and its badges, and no
+   * body at all.
    *
    * The rule lives in `lib/canvasNodeDensity.ts`; this only draws it.
    */
@@ -231,10 +229,9 @@ export function CreationNode({ id, data, selected, canRun = true, onRun, onOpenD
     className={`${styles.densityToggle} ${styles.nodeDelete} nodrag`}
   />;
 
-  // The mark, the name, the badges, the connectors. Drawn as its own element rather than
+  // The mark, the name, the badges. Drawn as its own element rather than
   // as a CSS treatment of the card, because a circle is not a small rectangle: the header
-  // row, the resizer, the body and the status chip all have to be ABSENT, not hidden, or
-  // React Flow keeps measuring a node the size of the card it is standing in for.
+  // row, the body and the status chip all have to be ABSENT, not hidden.
   if (density === 'minimized') return (
     <article
       data-testid={`canvas-node-${data.kind}`}
@@ -244,7 +241,6 @@ export function CreationNode({ id, data, selected, canRun = true, onRun, onOpenD
       data-phase-focus={phaseFocus}
       className={`${styles.nodeOrb} ${selected ? styles.selected : ''}`}
     >
-      <CanvasNodeHandle type="target" position={Position.Left} className={styles.handle} />
       <span className={styles.nodeOrbMark} style={data.accent ? { background: String(data.accent) } : undefined}>
         <Icon source={typeof data.toolIcon === 'string' ? data.toolIcon : creationObjectDefinition(data.kind).icon} size={30} />
       </span>
@@ -253,20 +249,12 @@ export function CreationNode({ id, data, selected, canRun = true, onRun, onOpenD
       {affordances}
       {insertButton}
       <span className={styles.nodeOrbName}><b>{data.title}</b>{statusText && <small>{statusText}</small>}<SiteRunBadge nodeId={id} kind={data.kind} /></span>
-      {/* A step that DECIDES draws its continuations along the bottom, one per named
-          outlet (see `FlowStepOutletRail`). It gets no right-hand handle at all, because
-          it has no unconditional "and then" — offering one would let an author draw an
-          arm the executor can never take, which is the failure outlets exist to end. */}
-      {flowStepHasNamedOutlets(data)
-        ? <FlowStepOutletRail data={data} />
-        : <CanvasNodeHandle type="source" position={Position.Right} className={styles.handle} />}
+      <FlowStepOutletRail data={data} />
     </article>
   );
 
   return (
     <article style={cardStyle} data-testid={`canvas-node-${data.kind}`} data-node-id={id} data-node-kind={data.kind} data-viewport={data.viewport} data-density={density} data-phase-focus={phaseFocus} className={`${styles.node} ${styles[`node_${data.kind}`]} ${selected ? styles.selected : ''} ${isWide ? styles.wideNode : ''}`}>
-      <NodeResizer isVisible={selected} minWidth={240} minHeight={130} lineClassName={styles.resizeLine} handleClassName={styles.resizeHandle} />
-      <CanvasNodeHandle type="target" position={Position.Left} className={styles.handle} />
       <header className={styles.nodeHeader}>
         {typeof data.pipelineStep === 'number' && <span className={styles.pipelineStepBadge}>{data.pipelineStep}</span>}
         <span className={styles.nodeIcon}><Icon source={typeof data.toolIcon === 'string' ? data.toolIcon : creationObjectDefinition(data.kind).icon} size={18} /></span>
@@ -333,13 +321,8 @@ export function CreationNode({ id, data, selected, canRun = true, onRun, onOpenD
             nothing when there is no prose to read. */}
         <ReadAloud text={canvasProseText(data)} className={styles.readAloudButton} />
       </div>
-      {/* A step that DECIDES draws its continuations along the bottom, one per named
-          outlet (see `FlowStepOutletRail`). It gets no right-hand handle at all, because
-          it has no unconditional "and then" — offering one would let an author draw an
-          arm the executor can never take, which is the failure outlets exist to end. */}
-      {flowStepHasNamedOutlets(data)
-        ? <FlowStepOutletRail data={data} />
-        : <CanvasNodeHandle type="source" position={Position.Right} className={styles.handle} />}
+      {/* Under the body, not in it: the preview density clamps the body, and the ways out of a decision stay readable there. */}
+      <FlowStepOutletRail data={data} />
     </article>
   );
 }

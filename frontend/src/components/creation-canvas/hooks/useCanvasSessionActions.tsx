@@ -2,14 +2,11 @@
  * Everything the board can DO — edit, place, import, build, publish, run, narrate — assembled once for the canvas to hand to its chrome, inspector and cards.
  */
 import { useCallback, useMemo } from 'react';
-import type { NodeTypes } from '@xyflow/react';
 import {
-  useCanvasFocusSlice, useCanvasGraph, useCanvasI18nSlice, useCanvasLiveSlice, useCanvasNoticeWriters, useCanvasPanelsSlice, useCanvasSelection, useCanvasSurfaceSlice,
+  useCanvasGraph, useCanvasI18nSlice, useCanvasLiveSlice, useCanvasNoticeWriters, useCanvasPanelsSlice, useCanvasSelection, useCanvasSurfaceSlice,
 } from '../canvasBoardSlices';
 import { useCanvasSessionControls, useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useSessionMetricsSlice, useSessionPanelsSlice, useSessionProposalsSlice } from '../chrome/canvasSessionSlices';
-import { CanvasNodeFace } from '@/components/canvas/CanvasNodeFace';
-import { useCanvas3DControls } from '@/components/canvas/canvas3dControls';
 import { canvasNavigate, canvasSurface } from '@/lib/canvasHost';
 import { CreationNode, type CreationFlowNode } from '../CreationNode';
 import { useAgentCanvasToolHost } from '@/lib/canvas/agentCanvasTools';
@@ -52,23 +49,20 @@ import { useCanvasDatasetViews } from './useCanvasDatasetViews';
 import { useCanvasInteraction } from './useCanvasInteraction';
 import { useCanvasFiles } from './useCanvasFiles';
 import { useLatestRef } from './useLatestRef';
-import { useGroundOnStage } from '../stage/useGroundOnStage';
 import { useCanvasCardActs } from './useCanvasCardActs';
 import { useCanvasTurnQueue } from './useCanvasTurnQueue';
 import { useCanvasResumeShares } from './useCanvasResumeShares';
 import { useCanvasEntryObject } from './useCanvasEntryObject';
 import { useCanvasStandup } from './useCanvasStandup';
 import { useCanvasBoardDrop } from './useCanvasBoardDrop';
-import { manifestAgentCards } from '@/lib/canvas/manifestAgents';
 import { useCanvasLensScope, useCanvasSync } from '../canvasRuntimeContext';
 
 /**
- * Everything the board can do, grouped by concern — what `CanvasActionsProvider` publishes (`useCanvasActionGroup`). It is handed only whether the World is
- * the stage: the board, the session, the host's entry and what the canvas derives (the runtime slices) are all read from their providers. Each group
+ * Everything the board can do, grouped by concern — what `CanvasActionsProvider` publishes (`useCanvasActionGroup`). It is handed nothing: the board, the session, the host's entry and what the canvas derives (the runtime slices) are all read from their providers. Each group
  * is the RESULTS of the hooks that build it (spread, so a result is named once, where its hook is read) — the inspector's board and the
  * session action handlers are built by their own providers from these groups. `publishSite` leaves separately: it is the sites context's.
  */
-export function useCanvasSessionActions({ worldOnStage }: { worldOnStage: boolean }) {
+export function useCanvasSessionActions() {
   const { boardLoaded, cardsEditable, stage, updateNodeData, moveDealFromNode } = useCanvasSync();
   const { lensDef } = useCanvasLensScope();
   // The board, the session and the state both own are read, not carried (`canvasBoardSlices`, `canvasSessionContext`).
@@ -79,8 +73,7 @@ export function useCanvasSessionActions({ worldOnStage }: { worldOnStage: boolea
   const { canRun } = useCanvasSessionControls();
   const { t, router } = useCanvasI18nSlice();
   const { openNodeInspector, openNodePanel, openInsertPicker } = useCanvasPanelsSlice();
-  const { surfaceDef, setSurface } = useCanvasSurfaceSlice();
-  const { frameFocus } = useCanvasFocusSlice();
+  const { setSurface } = useCanvasSurfaceSlice();
   const { setPresentMode } = useCanvasLiveSlice();
   const { setHistoryOpen } = useSessionPanelsSlice();
   const { setOutcomeMetricsOpen } = useSessionMetricsSlice();
@@ -93,24 +86,7 @@ export function useCanvasSessionActions({ worldOnStage }: { worldOnStage: boolea
   const editing = useCanvasEditing();
   const { selectionIds, redo, undo, deleteObjects, duplicateObjects, copyObjects, pasteSelection, openFrame, deleteNodeFromCard } = editing;
 
-  /**
-   * The commands the 3D scene publishes while it is on screen, and `null` in the
-   * flat view. Everything the canvas can do to its own camera — focus, zoom, fit
-   * — routes through this so there is ONE action per command that means the right
-   * thing in whichever view is live, rather than a control that quietly dies in
-   * the other one.
-   */
-  const threeDControls = useCanvas3DControls();
-  const groundOnStage = useGroundOnStage();
-  /**
-   * Whether this canvas's objects are on screen and workable. The registry answers
-   * for every surface but one: the room, whose session is a read-only diorama until
-   * it is opened at full size — and the projection says it is up by publishing its
-   * controls. The World's own ground shows them too (`useGroundOnStage`). Read once here, so the selection toolbar and the large-session notice
-   * cannot disagree about it.
-   */
-  const objectsOnScreen = surfaceDef.showsObjects || threeDControls !== null || groundOnStage;
-  const presentation = useCanvasPresentation({ copyObjects, deleteObjects, duplicateObjects, pasteSelection, redo, selectionIds, threeDControls, undo });
+  const presentation = useCanvasPresentation({ copyObjects, deleteObjects, duplicateObjects, pasteSelection, redo, selectionIds, undo });
   const datasetViews = useCanvasDatasetViews();
   const interaction = useCanvasInteraction();
   const { openBrainDock } = interaction;
@@ -144,7 +120,7 @@ export function useCanvasSessionActions({ worldOnStage }: { worldOnStage: boolea
   const publishSite = useSitePublish({ nodes, publishApp: publishing.publishApp, publishWebsite: publishing.publishWebsite, openReleases: shipPanels.openReleasesPanel });
   const creative = useCanvasCreativeGeneration();
   const { exportArtifact } = useCanvasArtifactExport();
-  const files = useCanvasFiles({ exportArtifact, worldOnStage });
+  const files = useCanvasFiles({ exportArtifact });
   const cardActs = useCanvasCardActs();
 
   // Brain's queued object actions, one at a time (select the object, perform the action, drop one whose object has gone).
@@ -165,17 +141,8 @@ export function useCanvasSessionActions({ worldOnStage }: { worldOnStage: boolea
   const { startCanvasTurnRef, exportFromNode } = turnQueue;
   const resume = useCanvasResumeShares({ startCanvasTurnRef });
   /**
-   * The same treatment for `runWorkflow`, which needed it just as badly and was
-   * missed.
-   *
-   * It closes over `resolveWorkflowNode`, which closes over `nodes` AND
-   * `selectedNode` — so it changed identity on every board edit and on every
-   * SELECTION, which handed React Flow a new `nodeTypes` and remounted every
-   * Object on the board each time. Most cards survive a remount because they are
-   * pure functions of their data; the ones that fetch do not. The catalog-tool
-   * card refetches its definition on mount, so clicking around a board with a
-   * diagnostic on it put that card back on "Loading…" indefinitely — one request
-   * per selection, hundreds in a session.
+   * `runWorkflow` closes over the objects and the selection, so it is a new function on every edit and every selection. It is read
+   * through a ref so that `renderThreeDCard` keeps its identity and the cards on screen are not redrawn for it.
    */
   const runWorkflowRef = useLatestRef(runWorkflow);
   const runWorkflowFromNode = useCallback((nodeId: string) => { runWorkflowRef.current(nodeId); }, [runWorkflowRef]);
@@ -193,32 +160,21 @@ export function useCanvasSessionActions({ worldOnStage }: { worldOnStage: boolea
   const openBuiltinAgentSurfaceFromNode = useCallback((nodeId: string, intent: BuiltinAgentSurfaceIntent) => {
     openBuiltinAgentSurfaceRef.current(nodeId, intent);
   }, [openBuiltinAgentSurfaceRef]);
-  // Brain reaches its Object through BrainSurfaceProvider, not through this memo:
-  // a per-token dependency here would hand React Flow a new nodeTypes object and
-  // remount every Object on the board on every streamed word.
-  const canvasNodeTypes = useMemo<NodeTypes>(() => ({
-    creation: (props) => <CreationNode {...props} canRun={canRun} onRun={runWorkflowFromNode} onExport={exportFromNode} onOpenBuiltinAgent={openBuiltinAgentSurfaceFromNode} onOpenPanel={openNodePanel} onInsertFrom={openInsertPicker} onOpenSurface={(nodeId, surface) => setSurface(surface, nodeId)} onOpenFrame={openFrame} onRevealObject={files.revealObject} {...(cardsEditable ? { onEditData: updateNodeData, onMoveDeal: moveDealFromNode, onDeleteNode: deleteNodeFromCard } : {})} onOpenDetails={(nodeId, focus) => {
+  /**
+   * An object's card, wherever the World shows one: the one component, so no two readings disagree about what an object looks like.
+   * The host draws its own selection. Brain reaches its card through BrainSurfaceProvider, not from here: a per-token dependency
+   * would redraw every card on every streamed word.
+   */
+  const renderThreeDCard = useCallback((node: CreationFlowNode) => (
+    <CreationNode id={node.id} data={node.data} selected={false} canRun={canRun} onRun={runWorkflowFromNode} onExport={exportFromNode} onOpenBuiltinAgent={openBuiltinAgentSurfaceFromNode} onOpenPanel={openNodePanel} onInsertFrom={openInsertPicker} onOpenSurface={(nodeId, surface) => setSurface(surface, nodeId)} onOpenFrame={openFrame} onRevealObject={files.revealObject} {...(cardsEditable ? { onEditData: updateNodeData, onMoveDeal: moveDealFromNode, onDeleteNode: deleteNodeFromCard } : {})} onOpenDetails={(nodeId, focus) => {
       setHistoryOpen(false); setOutcomeMetricsOpen(false);
       // Asking for a specific section (knowledge, test, evaluation, delivery) is asking
       // for the WIDE panel directly — the short one has no such section to scroll to.
       setSelectedId(nodeId); setSelectedIds([nodeId]); openNodeInspector(nodeId, focus || null);
-    }} />,
-  }), [canRun, cardsEditable, deleteNodeFromCard, exportFromNode, files.revealObject, moveDealFromNode, openBuiltinAgentSurfaceFromNode, openFrame, openInsertPicker, openNodeInspector, openNodePanel, runWorkflowFromNode, setHistoryOpen, setOutcomeMetricsOpen, setSelectedId, setSelectedIds, setSurface, updateNodeData]);
-  /**
-   * An object in the 3D space is drawn by the component that draws it on the board —
-   * a website shows its page, an agent its latest response — so the two readings of
-   * one board cannot disagree about what an object looks like. Depends on the node
-   * types alone, so each face redraws only when its own object changes.
-   */
-  const renderThreeDCard = useCallback(
-    (node: CreationFlowNode) => <CanvasNodeFace node={node} nodeTypes={canvasNodeTypes} />,
-    [canvasNodeTypes],
-  );
+    }} />
+  ), [canRun, cardsEditable, deleteNodeFromCard, exportFromNode, files.revealObject, moveDealFromNode, openBuiltinAgentSurfaceFromNode, openFrame, openInsertPicker, openNodeInspector, openNodePanel, runWorkflowFromNode, setHistoryOpen, setOutcomeMetricsOpen, setSelectedId, setSelectedIds, setSurface, updateNodeData]);
   const diagnostics = useCanvasDiagnostics({ canvasActions });
   const brain = useCanvasBrainSurface({ cardActBoard: cardActs.cardActBoard, deleteObjects, openBrainDock, startCanvasTurnRef });
-  // The app's manifest agents stand on the board as read-only cards (`manifest:<id>`), beside the board's own objects; not while a frame is focused.
-  const { agentNodes } = brain;
-  const boardFlowNodes = useMemo(() => (frameFocus || !agentNodes.length ? renderedBoard.framedBoard.nodes : [...renderedBoard.framedBoard.nodes, ...manifestAgentCards(renderedBoard.framedBoard.nodes, agentNodes) as CreationFlowNode[]]), [agentNodes, frameFocus, renderedBoard.framedBoard.nodes]);
 
   return {
     publishSite,
@@ -231,7 +187,7 @@ export function useCanvasSessionActions({ worldOnStage }: { worldOnStage: boolea
     turns: { canvasActions, ...proposalReview, ...turnQueue },
     publishing: { ...flowBuild, ...workflowRun, ...publishing, ...shipPanels, ...creative },
     files: { ...files, ...cardActs, ...history, exportArtifact },
-    view: { threeDControls, objectsOnScreen, cleanLayout, ...renderedBoard, canvasNodeTypes, renderThreeDCard, boardFlowNodes },
+    view: { cleanLayout, ...renderedBoard, renderThreeDCard },
     resume,
     diagnostics,
     brain,

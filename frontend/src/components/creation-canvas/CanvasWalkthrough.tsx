@@ -2,7 +2,7 @@
 // already a client component, so the boundary is inherited and a second declaration here
 // would only add another file to the architecture ratchet's client-component tally — the
 // same reason `CanvasSessionActions` and `CanvasCommandBar` omit it.
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo } from 'react';
+import { forwardRef, useCallback, useImperativeHandle, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { SectionTour, type SectionTourStep } from '@/components/onboarding/SectionTour';
 import { useSectionTour } from '@/components/onboarding/useSectionTour';
@@ -35,10 +35,9 @@ function escapeSelectorValue(value: string): string {
  * trapping, escape, spotlight geometry, the reduced-motion rule and the phone
  * layout — and the existing one already has all of them, tested. What is
  * different here is only WHAT is pointed at: the World stamps `data-handle` on
- * every object's handle and React Flow `data-id` on every node wrapper, so an
- * object is addressable by exactly the CSS selector `SectionTour` already takes. The one thing a DOM selector cannot do
- * is bring an off-screen card into view — the board is a transform, not a scroll
- * container — so `onReveal` moves the viewport as each step opens.
+ * every object's handle, so an object is addressable by exactly the CSS selector
+ * `SectionTour` already takes. The one thing a DOM selector cannot do is bring an
+ * off-screen object into view, so `onReveal` moves the camera as each step opens.
  *
  * ── WHY THE HOST DOES NOT OWN THE STATE ──────────────────────────────────────
  * Offered-once-per-board, which step you are on, and whether you dismissed it
@@ -75,12 +74,8 @@ export interface CanvasWalkthroughProps {
    * because that is somebody asking.
    */
   busy?: boolean;
-  /** The World's ground is what is on show: each stop marks the object's handle there, not its card on the board under it. */
-  onGround?: boolean;
-  /** Bring an object into view and select it. The board owns its viewport. */
+  /** Bring an object into view and select it. The canvas owns its camera. */
   onReveal: (objectId: string) => void;
-  /** The walk is over, finished or left: the board stops keeping the last stop in view. */
-  onEnd?: () => void;
 }
 
 /**
@@ -90,7 +85,7 @@ export interface CanvasWalkthroughProps {
 const WALKTHROUGH_VERSION = 1;
 
 export const CanvasWalkthrough = forwardRef<CanvasWalkthroughHandle, CanvasWalkthroughProps>(
-  function CanvasWalkthrough({ boardId, audienceId, stops, onReveal, onEnd, busy = false, onGround = false }, ref) {
+  function CanvasWalkthrough({ boardId, audienceId, stops, onReveal, busy = false }, ref) {
     const t = useTranslations('creationCanvas.walkthrough');
     const tCanvas = useTranslations('creationCanvas');
     const objectT = useTranslations('creationCanvas.object');
@@ -112,17 +107,15 @@ export const CanvasWalkthrough = forwardRef<CanvasWalkthroughHandle, CanvasWalkt
             : (stop.summary || t('stopBodyOne', { kind })),
           stop.overflowKinds > 0 ? t('stopOverflow', { count: stop.overflowKinds }) : '',
         ].filter(Boolean).join(' '),
-        // The handle's or the node's own attribute — see the header for why this is the
+        // The handle's own attribute — see the header for why this is the
         // whole integration rather than a bespoke highlighter. Object ids are
         // UUIDs and need no escaping, but they are not guaranteed to be, and a
         // selector built from unescaped data is how a tour silently points at
         // nothing; `CSS.escape` is absent in some test environments, so the
         // fallback keeps the id usable rather than throwing on render.
-        target: onGround
-          ? `[data-handle="${escapeSelectorValue(objectPlaceId(stop.focusObjectId))}"]`
-          : `.react-flow__node[data-id="${escapeSelectorValue(stop.focusObjectId)}"]`,
+        target: `[data-handle="${escapeSelectorValue(objectPlaceId(stop.focusObjectId))}"]`,
       };
-    }), [objectT, onGround, stops, t]);
+    }), [objectT, stops, t]);
 
     const tour = useSectionTour({
       sectionId: `creation-canvas-artifacts:${boardId}`,
@@ -142,9 +135,6 @@ export const CanvasWalkthrough = forwardRef<CanvasWalkthroughHandle, CanvasWalkt
       const stop = stops[step];
       if (stop) onReveal(stop.focusObjectId);
     }, [onReveal, stops]);
-
-    const walking = tour.phase === 'active';
-    useEffect(() => (walking ? onEnd : undefined), [onEnd, walking]);
 
     if (!steps.length) return null;
 

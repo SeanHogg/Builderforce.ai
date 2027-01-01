@@ -110,8 +110,14 @@ export function isAccountPoolCall(call: { model?: string; routingMode?: 'auto' |
 function orderedAccountPlan(plan: LocalFirstAttempt[], vendors: readonly string[], legs: Map<LocalFirstAttempt, string[]>): LocalFirstAttempt[] {
   const cloud = plan.find((step) => step.kind === 'cloud');
   const steps: LocalFirstAttempt[] = [];
+  // Each account's first local step in the plan.
+  const localOf = new Map<string, LocalFirstAttempt>();
+  for (const step of plan) {
+    const vendor = step.kind === 'local' ? localRuntime(step.provider).gatewayVendor : undefined;
+    if (vendor && !localOf.has(vendor)) localOf.set(vendor, step);
+  }
   for (const id of vendors) {
-    const local = plan.find((step) => step.kind === 'local' && localRuntime(step.provider).gatewayVendor === id);
+    const local = localOf.get(id);
     if (local) steps.push(local);
     else if (cloud) {
       const previous = steps.at(-1);

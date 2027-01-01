@@ -1,6 +1,4 @@
 import type { ReactNode } from 'react';
-import { ReactFlowProvider } from '@xyflow/react';
-import '@xyflow/react/dist/style.css';
 import '@seanhogg/builderforce-brain-ui/styles.css';
 import '@/lib/canvasKindSettings.people';
 import '@/lib/canvasKindSettings.simple';
@@ -12,7 +10,6 @@ import '@/lib/canvasKindSettings.outreach';
 import '@/lib/canvasKindSettings.dataArchitecture';
 import '@/lib/canvasKindSettings.qa';
 import '@/lib/canvasKindSettings.delivery';
-import { Canvas3DControlsProvider } from '@/components/canvas/canvas3dControls';
 import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
 import type { CanvasLens } from '@/lib/canvasLens';
 import type { CanvasSurfaceNodes } from './CanvasSurfaceRouter';
@@ -35,6 +32,7 @@ import { CanvasPanelsRegion } from './regions/CanvasPanelsRegion';
 import { CanvasBrainRegion } from './regions/CanvasBrainRegion';
 import { CanvasComposerRegion } from './regions/CanvasComposerRegion';
 import { WorldAreasProvider } from './worldBoard/worldAreas';
+import { CanvasBoardNodes } from './boardNodes';
 export { CREATION_CANVAS_TOUR } from './canvasSeed';
 
 /**
@@ -43,7 +41,7 @@ export { CREATION_CANVAS_TOUR } from './canvasSeed';
  */
 function CanvasInner() {
   return (
-    <WorldAreasProvider><CanvasRuntimeProvider><CanvasActionsProvider><CanvasHandlersProvider><CanvasInspectorBoard><CanvasChatProvider>
+    <CanvasBoardNodes><WorldAreasProvider><CanvasRuntimeProvider><CanvasActionsProvider><CanvasHandlersProvider><CanvasInspectorBoard><CanvasChatProvider>
       <CanvasShellRegion>
         <CanvasHeaderRegion />
         <CanvasInspectorRegion />
@@ -54,7 +52,7 @@ function CanvasInner() {
           <CanvasComposerRegion />
         </CanvasStageRegion>
       </CanvasShellRegion>
-    </CanvasChatProvider></CanvasInspectorBoard></CanvasHandlersProvider></CanvasActionsProvider></CanvasRuntimeProvider></WorldAreasProvider>
+    </CanvasChatProvider></CanvasInspectorBoard></CanvasHandlersProvider></CanvasActionsProvider></CanvasRuntimeProvider></WorldAreasProvider></CanvasBoardNodes>
   );
 }
 
@@ -71,8 +69,6 @@ export function CreationCanvas({ sessionId, persistence = 'server', lens = 'canv
   /** Workspace and project controls supplied by the web shell for the desktop header. */
   workspaceSwitcher?: ReactNode;
 }) {
-  // The 3D scene publishes its view commands to the canvas rail rather than carrying a toolbar of its own, so both
-  // live under one provider — and the app surface publishes ITS controls into the session bar for the same reason,
-  // which is what leaves this canvas with one bar instead of one per runtime.
-  return <ReactFlowProvider><CanvasBoardProvider sessionId={sessionId} persistence={persistence} initialShareOpen={initialShareOpen} initialPresent={initialPresent} initialModelComparisonIds={initialModelComparisonIds} hostSurfaces={hostSurfaces} initialSurface={initialSurface}><CanvasHistoryProvider sessionId={sessionId}><CanvasSessionHost sessionId={sessionId} persistence={persistence} lens={lens}><CanvasHostProvider hostSurfaces={hostSurfaces} initialSurface={initialSurface} initialFocusId={initialFocusId} initialPrompt={initialPrompt} initialStarter={initialStarter} initialReading={initialReading} stageActive={stageActive} onExitToLibrary={onExitToLibrary} workspaceSwitcher={workspaceSwitcher}><Canvas3DControlsProvider><CanvasSurfaceActionsProvider><CanvasInner /></CanvasSurfaceActionsProvider></Canvas3DControlsProvider></CanvasHostProvider></CanvasSessionHost></CanvasHistoryProvider></CanvasBoardProvider></ReactFlowProvider>;
+  // The app surface publishes its controls into the session bar, so the canvas has one bar instead of one per runtime.
+  return <CanvasBoardProvider sessionId={sessionId} persistence={persistence} initialShareOpen={initialShareOpen} initialPresent={initialPresent} initialModelComparisonIds={initialModelComparisonIds} hostSurfaces={hostSurfaces} initialSurface={initialSurface}><CanvasHistoryProvider sessionId={sessionId}><CanvasSessionHost sessionId={sessionId} persistence={persistence} lens={lens}><CanvasHostProvider hostSurfaces={hostSurfaces} initialSurface={initialSurface} initialFocusId={initialFocusId} initialPrompt={initialPrompt} initialStarter={initialStarter} initialReading={initialReading} stageActive={stageActive} onExitToLibrary={onExitToLibrary} workspaceSwitcher={workspaceSwitcher}><CanvasSurfaceActionsProvider><CanvasInner /></CanvasSurfaceActionsProvider></CanvasHostProvider></CanvasSessionHost></CanvasHistoryProvider></CanvasBoardProvider>;
 }

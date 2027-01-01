@@ -8,17 +8,20 @@
 import { and, asc, eq, isNotNull, ne, sql, type SQL } from 'drizzle-orm';
 import { executions, tasks } from '../../../infrastructure/database/schema';
 import { scopedToTenant } from '../../../infrastructure/database/tenantScope';
-import { DAY_MS } from '../../../domain/shared/time';
 import { ExecutionStatus, TaskType } from '../../../domain/shared/types';
 import { liveExecution } from '../../rehearsal/executionMode';
 import { runActor } from '../replayActors';
-import { inWindow, instantOf, instantSql, msOf, timestampSql } from '../replayKeyset';
+import { inWindow, instantSql, timestampSql } from '../replayKeyset';
 import type { ReplayAccess, ReplayContext, ReplayLane, ReplayRecord } from '../replayModel';
 
 /** How many runs already going are shown at work when a range begins. */
 export const REPLAY_OPENING_LIMIT = 200;
-/** A run that started longer ago than this and never recorded an end was abandoned, not at work. */
-const OPENING_REACH_MS = DAY_MS;
+
+/** When a run ended. One that never recorded an end is taken to have been abandoned a day after it started. */
+export const runEndSql: SQL = sql`coalesce(${executions.completedAt}, ${executions.startedAt} + interval '1 day')`;
+/** The runs at work at some moment from `from` up to, not including, `to`. */
+export const atWorkBetween = (from: string, to: string): SQL =>
+  sql`(${executions.startedAt} < ${timestampSql(to)} AND ${runEndSql} >= ${timestampSql(from)})`;
 
 /** The tickets whose work this viewer may see: the project's, without the security ones they may not open. */
 export function readableTaskSql(access: ReplayAccess): SQL | undefined {
@@ -59,11 +62,7 @@ export const runsStarted: ReplayLane = {
     return { records: rows.map((run) => started(context.access, run)) };
   },
   async opening(context, from) {
-    const rows = await readRuns(context, executions.startedAt, and(
-      sql`${executions.startedAt} < ${timestampSql(from)}`,
-      sql`${executions.startedAt} >= ${timestampSql(instantOf(msOf(from) - OPENING_REACH_MS))}`,
-      sql`(${executions.completedAt} IS NULL OR ${executions.completedAt} >= ${timestampSql(from)})`,
-    ), REPLAY_OPENING_LIMIT);
+    const rows = await readRuns(context, executions.startedAt, atWorkBetween(from, from), REPLAY_OPENING_LIMIT);
     return rows.map((run) => started(context.access, run, from));
   },
 };

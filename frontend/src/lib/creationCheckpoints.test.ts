@@ -7,7 +7,7 @@
  * no honest way to test shedding-and-retry against a stub that cannot run out.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '@/domains/canvas/domain/boardGraph';
 import type { CanvasObject as CreationFlowNode } from '@/domains/canvas/domain/canvasObject';
 import {
   LOCAL_CHECKPOINT_LIMIT, localCheckpointSummaries,

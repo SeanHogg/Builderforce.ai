@@ -7,6 +7,7 @@
 import { createContext } from 'react';
 import type { AgentWorldRow, ObjectViewModel, WorldRoom } from '../../../viewSpec/agentWorldTypes';
 import type { WorldEditing } from '../../../viewSpec/worldEditing';
+import type { InteriorDoor } from '../../../viewSpec/interior/interiorSource';
 import type { HandleTag } from '../../interaction/affordances';
 
 /** A place's run state: a website lot's Running, the App kiosk's screen. Absent from the map ⇒ stopped. */
@@ -47,6 +48,8 @@ export interface WorkspaceSiteValue {
     openId?: string;
     /** Brings the open object's panel forward (the drawer, on its object). */
     focusPanel?: () => void;
+    /** Goes inside a place, or out of one. Absent ⇒ nothing here can be entered. */
+    interior?: InteriorDoor;
 }
 
 export const WorkspaceSiteContext = createContext<WorkspaceSiteValue | null>(null);

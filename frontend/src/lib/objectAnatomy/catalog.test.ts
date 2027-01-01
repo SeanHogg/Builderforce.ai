@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createTranslator } from 'next-intl';
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '@/domains/canvas/domain/boardGraph';
 import {
   ANATOMY_NAMESPACE, anatomyDiagram, CREATION_CONNECTION_KINDS, CREATION_OBJECT_KINDS, resolveAnatomyText, WEBSITE_SECTION_KINDS,
   type AnatomyText, type AnatomyTranslate, type CreationObjectKind, type JourneyItemReason, type ObjectAnatomyReading, type ObjectPart,

@@ -28,7 +28,7 @@
  *    lets a test build objects without the registry at all.
  */
 
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '../domain/boardGraph';
 import {
   MAX_MATERIALIZED_ROWS,
   profileTabular,

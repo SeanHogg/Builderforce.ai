@@ -69,9 +69,7 @@ export function responsiblePerson(input: CanvasCallerInput, assignments: readonl
 /** What limits this call, or why it may not run. `personId` already holds the board role the tool needs. */
 export async function authorityOf(
   input: CanvasCallerInput,
-  tool: string,
-  personId: string,
-  assignments: readonly AgentAssignment[],
+  { tool, personId, assignments }: { tool: string; personId: string; assignments: readonly AgentAssignment[] },
   deps: CanvasAuthorityDeps,
 ): Promise<CanvasCallAuthority> {
   if (assignments.length > 1) {

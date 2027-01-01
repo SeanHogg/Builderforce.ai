@@ -48,7 +48,7 @@ export function CanvasTestValues({ board, boardState, session, sessionState, con
     edges: [], setEdges: noop, onEdgesChange: noop, setEdgesOnScreen: noop,
     selectedId: null, setSelectedId: noop, selectedIds: [], setSelectedIds: noop, selectedNode: null,
     notice: '', setNotice: noop, noteSaveState: noop,
-    flowRef: { current: null }, flowWrapRef: { current: null },
+    worldCameraRef: { current: null }, flowWrapRef: { current: null },
     layoutViewportRef: { current: () => ({ width: 1200, height: 800 }) },
     placeAppendedRef: { current: (_current: unknown, additions: readonly unknown[]) => [...additions] },
     ...board,

@@ -333,7 +333,7 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
       try {
         const session = await bfApi.createCreationSession(context.secrets, prompt);
         trackVsix("navigation", { ref: `creation-session:${session.id}` });
-        await openWorkspace(context, undefined, { surface: "graph", sessionId: session.id });
+        await openWorkspace(context, undefined, { surface: "room", sessionId: session.id });
       } catch (error) {
         surfaceError(error, "command:openCreateCanvas",
           vscode.l10n.t("Could not create a Canvas session: {0}", (error as Error).message));
@@ -356,7 +356,7 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
           description: new Date(session.lastActivityAt).toLocaleString(),
           session,
         })), { title: vscode.l10n.t("Open Creation Session"), placeHolder: vscode.l10n.t("Choose a shared canvas") });
-        if (picked) await openWorkspace(context, undefined, { surface: "graph", sessionId: picked.session.id });
+        if (picked) await openWorkspace(context, undefined, { surface: "room", sessionId: picked.session.id });
       } catch (error) {
         surfaceError(error, "command:openCreationSession",
           vscode.l10n.t("Could not open Creation Sessions: {0}", (error as Error).message));
@@ -367,7 +367,7 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
       return VisualizationPanel.openPlace(context, { kind: "work", record: value });
     }),
     vscode.commands.registerCommand("builderforce.openCreationSessionItem", (session: bfApi.BfCreationSessionSummary) =>
-      openWorkspace(context, undefined, { surface: "graph", sessionId: session.id })),
+      openWorkspace(context, undefined, { surface: "room", sessionId: session.id })),
     attention.onDidChange(() => {
       // Live state moved: repaint the Sessions icons/"Running" from the held list at
       // once, and revalidate it (throttled — it repaints again only if the list moved).
@@ -436,7 +436,7 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
     onChatsChanged,
     onPlatformWrite,
     onSelectProject: (projectId) => void selectProjectById(context, projects, projectId),
-    openBoard: (sessionId) => void openWorkspace(context, undefined, { surface: "graph", sessionId }),
+    openBoard: (sessionId) => void openWorkspace(context, undefined, { surface: "room", sessionId }),
   });
   // The `/` menu's help model follows the workspace (folders, each folder's .builderforce/builderforce.json): re-pushed to every surface.
   await pause();

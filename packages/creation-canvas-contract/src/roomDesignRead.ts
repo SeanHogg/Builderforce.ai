@@ -62,6 +62,48 @@ function structureOf(item: Record<string, unknown>): Pick<RoomFurniture, 'levelI
   return { ...(levelId ? { levelId } : {}), ...(layerId ? { layerId } : {}), ...(parentId ? { parentId } : {}), ...(modelId ? { modelId } : {}), ...(binding ? { binding } : {}) };
 }
 
+/** A nested object's fields; none when it is not one. */
+const fieldsOf = (value: unknown): Record<string, unknown> => (value && typeof value === 'object' ? value as Record<string, unknown> : {});
+
+/** A colour field, present only when it is one. */
+function tinted(value: unknown): { color?: string } {
+  const tint = color(value);
+  return tint ? { color: tint } : {};
+}
+
+const layoutFrom = (value: unknown): CanvasRoomDesign['layout'] => (typeof value === 'string' && isRoomLayoutId(value) ? value : ROOM_LAYOUT_CUSTOM);
+
+/** Where a design's pieces may stand, how large they may be, and whether they carry a building's structure. */
+interface PieceBounds { reach: RoomPieceReach; limits: RoomLimits; structured: boolean }
+
+/** One stored piece, or null when it is none. */
+function pieceFrom(entry: unknown, index: number, { reach, limits, structured }: PieceBounds): RoomFurniture | null {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
+  const item = entry as Record<string, unknown>;
+  if (!isFurnitureKind(item.kind)) return null;
+  const kind = item.kind;
+  const spec = ROOM_FURNITURE_SPECS[kind];
+  const p = Array.isArray(item.position) ? item.position : [];
+  const s = Array.isArray(item.scale) ? item.scale : [];
+  const scaleOf = (side: unknown): number => finite(side, 1, limits.minScale, limits.maxScale);
+  const imageUrl = spec.takesImage ? roomSafeUrl(item.imageUrl) : undefined;
+  const model = spec.takesModel ? roomFurnitureModel(item.model) : undefined;
+  // An uploaded piece whose file is gone is an invisible collider — drop it.
+  if (spec.takesModel && !model) return null;
+  const structure: ReturnType<typeof structureOf> = structured ? structureOf(item) : {};
+  return {
+    id: typeof item.id === 'string' && item.id ? item.id : `${kind}-${index}`,
+    kind,
+    position: placedWithin(p, structure.parentId !== undefined, reach, limits),
+    yaw: finite(item.yaw, 0, -Math.PI * 4, Math.PI * 4),
+    scale: [scaleOf(s[0]), scaleOf(s[1]), scaleOf(s[2])],
+    ...tinted(item.color),
+    ...(imageUrl ? { imageUrl } : {}),
+    ...(model ? { model } : {}),
+    ...structure,
+  };
+}
+
 /**
  * Read a design back from whatever a canvas object's `roomDesign` field actually
  * holds — untrusted at the type level (jsonb round-trip, a Brain-authored patch,
@@ -73,8 +115,8 @@ export function canvasRoomDesignFrom(value: unknown): CanvasRoomDesign {
   const fallback = defaultCanvasRoomDesign();
   if (!value || typeof value !== 'object' || Array.isArray(value)) return fallback;
   const raw = value as Record<string, unknown>;
-  const floor = raw.floor && typeof raw.floor === 'object' ? raw.floor as Record<string, unknown> : {};
-  const wall = raw.wall && typeof raw.wall === 'object' ? raw.wall as Record<string, unknown> : {};
+  const floor = fieldsOf(raw.floor);
+  const wall = fieldsOf(raw.wall);
   const width = finite(floor.width, fallback.floor.width, MIN_FLOOR, MAX_FLOOR);
   const depth = finite(floor.depth, fallback.floor.depth, MIN_FLOOR, MAX_FLOOR);
   // v1: onto the floor, as it always was. v2: anywhere in the world's reach.
@@ -83,51 +125,22 @@ export function canvasRoomDesignFrom(value: unknown): CanvasRoomDesign {
   // v3 and newer: a building, with its structure and its wider limits.
   const structured = typeof raw.schemaVersion === 'number' && raw.schemaVersion >= ROOM_DESIGN_STRUCTURE_SCHEMA_VERSION;
   const limits = structured ? ROOM_STRUCTURE_LIMITS : ROOM_PIECE_LIMITS;
-  const scaleOf = (side: unknown): number => finite(side, 1, limits.minScale, limits.maxScale);
-
-  const pieces = Array.isArray(raw.furniture) ? raw.furniture.slice(0, MAX_FURNITURE).flatMap((entry, index): RoomFurniture[] => {
-    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return [];
-    const item = entry as Record<string, unknown>;
-    if (!isFurnitureKind(item.kind)) return [];
-    const kind = item.kind;
-    const spec = ROOM_FURNITURE_SPECS[kind];
-    const p = Array.isArray(item.position) ? item.position : [];
-    const s = Array.isArray(item.scale) ? item.scale : [];
-    const tint = color(item.color);
-    const imageUrl = spec.takesImage ? roomSafeUrl(item.imageUrl) : undefined;
-    const model = spec.takesModel ? roomFurnitureModel(item.model) : undefined;
-    // An uploaded piece whose file is gone is an invisible collider — drop it.
-    if (spec.takesModel && !model) return [];
-    const structure: ReturnType<typeof structureOf> = structured ? structureOf(item) : {};
-    return [{
-      id: typeof item.id === 'string' && item.id ? item.id : `${kind}-${index}`,
-      kind,
-      position: placedWithin(p, structure.parentId !== undefined, reach, limits),
-      yaw: finite(item.yaw, 0, -Math.PI * 4, Math.PI * 4),
-      scale: [scaleOf(s[0]), scaleOf(s[1]), scaleOf(s[2])],
-      ...(tint ? { color: tint } : {}),
-      ...(imageUrl ? { imageUrl } : {}),
-      ...(model ? { model } : {}),
-      ...structure,
-    }];
-  }) : [];
+  const entries: unknown[] = Array.isArray(raw.furniture) ? raw.furniture : [];
+  const pieces = entries.slice(0, MAX_FURNITURE).flatMap((entry, index) => pieceFrom(entry, index, { reach, limits, structured }) ?? []);
   const levels = structured ? roomLevelsFrom(raw.levels) : [];
   const layers = structured ? roomLayersFrom(raw.layers) : [];
   const furniture = structured
     ? withSoundRoomStructure(pieces, levels, layers, (piece) => ({ ...piece, position: placedWithin(piece.position, false, reach, limits) }))
     : pieces;
 
-  const floorColor = color(floor.color);
-  const wallColor = color(wall.color);
   const sky = color(raw.sky);
-  const layout = typeof raw.layout === 'string' && raw.layout ? raw.layout : ROOM_LAYOUT_CUSTOM;
   const read: CanvasRoomDesign = {
     schemaVersion: inWorld ? ROOM_DESIGN_WORLD_SCHEMA_VERSION : CANVAS_ROOM_DESIGN_SCHEMA_VERSION,
     ...(levels.length ? { levels } : {}),
     ...(layers.length ? { layers } : {}),
-    layout: isRoomLayoutId(layout) || layout === ROOM_LAYOUT_CUSTOM ? layout : ROOM_LAYOUT_CUSTOM,
-    floor: { width, depth, ...(floorColor ? { color: floorColor } : {}) },
-    wall: { height: finite(wall.height, fallback.wall.height, MIN_WALL, MAX_WALL), ...(wallColor ? { color: wallColor } : {}) },
+    layout: layoutFrom(raw.layout),
+    floor: { width, depth, ...tinted(floor.color) },
+    wall: { height: finite(wall.height, fallback.wall.height, MIN_WALL, MAX_WALL), ...tinted(wall.color) },
     ...(sky ? { sky } : {}),
     furniture,
   };

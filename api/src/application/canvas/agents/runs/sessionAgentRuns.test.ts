@@ -115,6 +115,19 @@ describe('what the runtime reports', () => {
     await store.addSteps(7, id, Array.from({ length: HOST_STEPS_MAX }, (_, n) => ({ input: boundedStep({ eventId: `x${n}`, type: 'note', title: 'x' }), ok: true })), now);
     expect(await runs.report(ref, id, 'u1', [event('over')], [])).toMatchObject({ ok: true, accepted: false });
   });
+
+  it('regression: the canvas calls the server wrote do not use up what the host may report', async () => {
+    const id = await started();
+    await store.addSteps(7, id, Array.from({ length: HOST_STEPS_MAX }, (_, n) => ({ input: boundedStep({ eventId: `c${n}`, type: 'canvas', title: 'x', wrote: true }), ok: true })), now);
+    expect(await runs.report(ref, id, 'u1', [event('e1')], [])).toMatchObject({ ok: true, accepted: true });
+  });
+
+  it('regression: a list and a heartbeat never load every row of the runs', async () => {
+    const id = await started();
+    store.children = async () => { throw new Error('read every row'); };
+    expect(await runs.report(ref, id, 'u1', [event('e1')], [])).toMatchObject({ ok: true, controls: [] });
+    expect(await runs.list(ref)).toMatchObject([{ id, status: 'running', checks: [{ criterionId: 'a', verdict: 'not_checked' }] }]);
+  });
 });
 
 describe('stopping and steering', () => {
@@ -184,5 +197,36 @@ describe('the verdict', () => {
     await runs.review(ref, id, 'u1');
     expect(read).toContain('Budget 100');
     expect(await runs.detail(ref, id)).toMatchObject({ ok: true, run: { steps: [{ type: 'canvas' }, { type: 'object', source: 'server', evidence: true }] } });
+  });
+
+  it('regression: a later review reads an object as it stands now, and a pass on an earlier read-back is not checked', async () => {
+    const id = await started();
+    store.board.push({ id: CARD, kind: 'sticky', content: { title: 'Budget 100' } });
+    await store.addSteps(7, id, [{ input: boundedStep({ eventId: 'c1', type: 'canvas', title: 'update', objectIds: [CARD], wrote: true }), ok: true }], now);
+    await runs.finish(ref, id, 'u1', { outcome: 'succeeded', models: ['worker'] });
+    await runs.review(ref, id, 'u1');
+    const readBacks = () => store.rows.filter((row) => (row.input as { type?: string }).type === 'object').map((row) => row.id);
+    const old = readBacks()[0]!;
+
+    later(1);
+    store.board[0] = { id: CARD, kind: 'sticky', content: { title: 'Budget 7' } };
+    let read = '';
+    reviewer = async (_system, user) => { read = user; return { value: { checks: [{ criterionId: 'a', verdict: 'passed', evidence: [old] }] }, model: 'reviewer' }; };
+    expect(await runs.review(ref, id, 'u1')).toMatchObject({ ok: true, run: { checks: [{ verdict: 'not_checked', evidence: [] }] } });
+    expect(read).toContain('Budget 7');
+    expect(read).not.toContain('Budget 100');
+
+    // Deleted from the board: there is nothing newer to read, and the old read-back still proves nothing.
+    later(1);
+    store.board.length = 0;
+    reviewer = passes('reviewer', [readBacks().at(-1)!]);
+    expect(await runs.review(ref, id, 'u1')).toMatchObject({ ok: true, run: { checks: [{ verdict: 'not_checked' }] } });
+  });
+
+  it('regression: the list gives the same verdicts as the run itself', async () => {
+    const { id, evidence } = await finished();
+    reviewer = passes('reviewer', [evidence]);
+    await runs.review(ref, id, 'u1');
+    expect(await runs.list(ref)).toMatchObject([{ id, checks: [{ verdict: 'passed', evidence: [evidence] }] }]);
   });
 });

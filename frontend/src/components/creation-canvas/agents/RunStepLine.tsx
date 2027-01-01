@@ -2,7 +2,8 @@ import { useTranslations } from 'next-intl';
 import { Icon } from '@builderforce/design-system/react';
 import { isCanvasAgentToolKey } from '@builderforce/creation-canvas-contract';
 import { toolLabelKey } from '@/lib/sessionAgents/agentDuty';
-import { objectsOfStep, RUN_STEP_TOOLS } from '@/lib/sessionAgents/runSteps';
+import { RUN_STEP_TOOLS } from '@builderforce/agent-workforce/session-run/contract';
+import { objectsOfStep } from '@/lib/sessionAgents/runSteps';
 import type { SessionAgentRunStep } from '@/lib/sessionAgentsApi';
 import styles from './sessionAgents.module.css';
 

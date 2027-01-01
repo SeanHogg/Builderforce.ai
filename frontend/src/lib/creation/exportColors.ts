@@ -41,13 +41,13 @@ const UNRESOLVED = 'currentcolor';
 
 /**
  * A role, or a `var(--token)` a board pen may hold, as a colour a canvas and a file can
- * use. Anything else is already concrete and passes through.
+ * use. Anything else is already concrete and passes through. `within`: the element a token that is not the page's own is read at.
  */
-export function resolveExportColor(value: ExportColorRole | string): string {
+export function resolveExportColor(value: ExportColorRole | string, within?: Element | null): string {
   const token = value in EXPORT_COLOR_ROLES ? EXPORT_COLOR_ROLES[value as ExportColorRole] : /^var\(\s*(--[\w-]+)/.exec(value)?.[1];
   if (!token) return value;
   if (typeof document === 'undefined') return UNRESOLVED;
-  return getComputedStyle(document.documentElement).getPropertyValue(token).trim() || UNRESOLVED;
+  return getComputedStyle(within ?? document.documentElement).getPropertyValue(token).trim() || UNRESOLVED;
 }
 
 export function resolveExportPalette(): ExportPalette {

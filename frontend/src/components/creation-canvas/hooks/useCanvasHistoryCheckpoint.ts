@@ -14,7 +14,7 @@
 import { useEffect } from 'react';
 import { useCanvasGraph, useCanvasRefsSlice } from '../canvasBoardSlices';
 import { useCanvasActionHistory } from '../canvasHistoryContext';
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '@/domains/canvas/domain/boardGraph';
 import { describeGraphChange } from '@/lib/canvasActionJournal';
 import { withoutBrainMirror } from '@/lib/canvasBrainMirror';
 import { reportBackgroundFailure } from '@/lib/reportError';

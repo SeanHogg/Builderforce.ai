@@ -61,7 +61,7 @@ export function createWorldRunLog(stream: string, limit = WORLD_RUN_LOG_LIMIT): 
 
   /** A run begins on a chat that already ran: its agent's files start afresh, as the reducer does for any new run. */
   const startRun = (run: ObservedRun | undefined, now: number) => {
-    if (run && known.size && (!running || (run.id && running.id && run.id !== running.id))) append({ type: 'agent.status', agentId: run.agentId, newRun: true }, now);
+    if (run && seq && (!running || (run.id && running.id && run.id !== running.id))) append({ type: 'agent.status', agentId: run.agentId, newRun: true }, now);
     running = run;
   };
 
@@ -74,7 +74,6 @@ export function createWorldRunLog(stream: string, limit = WORLD_RUN_LOG_LIMIT): 
     observe(facts, now = Date.now(), run) {
       const before = log;
       startRun(run, now);
-      if (!facts.length) return;
       const place = facts.filter((fact) => fact.stands).at(-1)?.key;
       if (known.size) advance(facts, now, place);
       else begin(facts, now);

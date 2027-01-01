@@ -1,6 +1,6 @@
 // No 'use client': imported only into `CreationCanvas`'s client boundary.
 import { useMemo } from 'react';
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '@/domains/canvas/domain/boardGraph';
 import {
   frameMemberIds, hiddenByCollapsedFrames, isFrame, visibleEndpoint, type FrameBox,
 } from '@/domains/canvas/domain/canvasFrame';

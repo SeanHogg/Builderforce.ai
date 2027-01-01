@@ -29,6 +29,8 @@ export interface AgentsPluginConfig {
   /** The panel's tab. */
   tab: string;
   openWorld?: string;
+  /** Where what each agent does is set and saved: a launch has no session to save it to. */
+  savedDuties?: string;
   approvalApplicationId?: string;
   /** `{message}`: the workforce could not start. */
   failed: string;
@@ -58,6 +60,7 @@ export async function activate(context: LauncherPluginContext): Promise<void> {
   openButton.textContent = config.openWorld ?? config.tab;
   openButton.addEventListener("click", open, { signal: context.signal });
   element.append(openButton);
+  if (config.savedDuties) element.append(Object.assign(document.createElement("p"), { className: "bfw-hint", textContent: config.savedDuties }));
   context.panels.add({ id: "world", title: config.tab, element }, { primary });
   if (primary) open();
 

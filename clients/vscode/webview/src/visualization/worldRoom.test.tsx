@@ -20,6 +20,8 @@ vi.mock('../bridge/bridgeTransport', () => ({
     return host.answer(type, payload);
   }),
 }));
+// jsdom has no WebGL: the import page's preview is the one part left out.
+vi.mock('../../../../../packages/knowledge-graph-view/src/roomDesigner/RoomModelPreview', () => ({ default: () => null }));
 vi.mock('@builderforce/stage3d/palette', () => ({ useRoomPalette: () => ({ floor: '#202020', wall: '#303030', table: '#404040' }) }));
 
 import { useWorldRoom, WORLD_ROOM_WRITE_MS } from './useWorldRoom';
@@ -121,7 +123,7 @@ describe('useWorldRoom', () => {
 describe('WorldRoomTab', () => {
   function Tab() {
     const world = useWorldRoom(pieceName);
-    return <WorldRoomTab world={world} labels={ROOM_DESIGNER_LABELS_EN} />;
+    return <WorldRoomTab world={world} labels={ROOM_DESIGNER_LABELS_EN} agents={[]} places={[]} />;
   }
 
   it('renders the shared Room designer', async () => {
@@ -153,12 +155,20 @@ describe('WorldRoomTab', () => {
     host.answer = (type) => (type === 'agentWorld.room.upload' ? { url: 'https://files.example/chair.glb' } : { design: null });
     render(<Tab />);
     await act(async () => {});
-    const file = new File(['solid x'], 'chair.glb', { type: 'model/gltf-binary' });
-    await act(async () => { fireEvent.change(screen.getByLabelText(ROOM_DESIGNER_LABELS_EN.uploadModel, { selector: 'input' }), { target: { files: [file] } }); });
+    const stl = 'solid part\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 2 0\nvertex 0 0 4\nendloop\nendfacet\nendsolid part\n';
+    const button = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('button')].find((el) => (el.getAttribute('aria-label') ?? el.textContent) === name);
+    /** The engine is loaded and the file read off the render: give both their turns until `name` shows. */
+    const shown = async (name: string) => {
+      for (let turn = 0; turn < 500 && !button(name); turn++) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+      return button(name)!;
+    };
+    fireEvent.click(screen.getByRole('button', { name: ROOM_DESIGNER_LABELS_EN.uploadModel }));
+    fireEvent.change(screen.getByLabelText(ROOM_DESIGNER_LABELS_EN.uploadModel, { selector: 'input' }), { target: { files: [new File([stl], 'chair.stl', { type: 'model/stl' })] } });
+    fireEvent.click(await shown(ROOM_DESIGNER_LABELS_EN.importPlace));
+    expect(await shown(ROOM_DESIGNER_LABELS_EN.remove)).toBeTruthy();
     const upload = host.requests.find((r) => r.type === 'agentWorld.room.upload')!;
-    expect(upload.payload).toMatchObject({ name: 'chair.glb', mime: 'model/gltf-binary' });
-    expect(atob(upload.payload!.base64 as string)).toBe('solid x');
-    expect(screen.getByRole('button', { name: ROOM_DESIGNER_LABELS_EN.remove })).toBeTruthy();
+    expect(upload.payload).toMatchObject({ name: 'chair.stl', mime: 'model/stl' });
+    expect(atob(upload.payload!.base64 as string)).toBe(stl);
   });
 
   it('Sell goes to the host, which asks a signed-out person to sign in', async () => {

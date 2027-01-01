@@ -11,6 +11,7 @@
  *   POST /:id/agent-runs/:runId/review      → { run }                                               [runner]
  *
  * A refusal is `{ error, code }`: 404 for an unknown run, 403 when it is someone else's to report, otherwise 409.
+ * A scheduled run starts only agents whose last author may run agents here (`runs/scheduledStart.ts`, 409 `author_may_not_run`).
  * The reads are not cached: they are the live state of a run a person is watching.
  * Mounted ahead of the broad canvas router so its `/:id` catch-alls cannot shadow it.
  */
@@ -71,7 +72,8 @@ export function createSessionAgentRunRoutes(db: Db): Hono<HonoEnv> {
   const callOf = async (c: Context<HonoEnv>, minimum: SessionRole): Promise<RunCall | null> => {
     const access = await requireRouteSession(db, c, minimum);
     const ref = access && access.session.status !== 'deleted' ? await sessionRefOf(db, access.session) : null;
-    return ref && { runs: sessionAgentRunsFor(db, c.env as Env), ref, userId: c.get('userId') as string };
+    const userId = c.get('userId') as string;
+    return ref && { runs: sessionAgentRunsFor(db, c.env as Env, { userId, tokenJti: c.get('tokenJti') ?? null }), ref, userId };
   };
   /** A path segment that is not a run id names no run. */
   const runIdOf = (c: Context<HonoEnv>): number => {

@@ -61,6 +61,8 @@ export interface CanvasWorldSurfaceProps {
   /** The board's editing on the World's ground (`useWorldEditing`). Absent ⇒ the World shows its places and opens them. */
   editing?: AgentWorldSurfaceProps['editing'];
   onPlace?: AgentWorldSurfaceProps['onPlace'];
+  /** What the board's objects are made of, so a person can go inside one (`useCanvasInterior`). */
+  interior?: AgentWorldSurfaceProps['interior'];
   prompt?: ReactNode;
   /** The board's app kiosks and Terminal: where a build tool's call stands the agent. Absent ⇒ agents go by file only. */
   toolPlaces?: WorldToolPlaces;
@@ -69,7 +71,7 @@ export interface CanvasWorldSurfaceProps {
 const LIVE_REPLAY = { mode: 'live' } as const;
 
 /** The board and preview supply project ports to the same World used by the editor. */
-export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId, siteName, reading = 'knowledge', interactive, canRun, roomDesigner, objectView, room, agentsRequest, workforceKey, occupants, selfId, userSaid, places, editing, onPlace, prompt, toolPlaces }: CanvasWorldSurfaceProps) {
+export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId, siteName, reading = 'knowledge', interactive, canRun, roomDesigner, objectView, room, agentsRequest, workforceKey, occupants, selfId, userSaid, places, editing, onPlace, interior, prompt, toolPlaces }: CanvasWorldSurfaceProps) {
   const roomRequest = reading === 'room' ? agentsRequest : undefined;
   const { agentId } = roomRequest ?? {};
   const stationTab = useMemo(() => roomRequest ? { tab: 'agents' as const, nonce: roomRequest.nonce } : undefined, [roomRequest]);
@@ -126,6 +128,7 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
       replayHistory={replayWorldHistory}
       places={places}
       {...(editing && { editing })}
+      {...(interior && { interior })}
       {...areas}
       people={present}
       {...replay}

@@ -30,7 +30,6 @@
 /* Narrow desktop: the stepper gives up its words first — the dot alone still carries the
    colour, and `aria-selected`/`title` keep the name for anyone not reading it by eye. */
 @media (max-width:1180px) { .phaseStep span:not(.phaseStepDot) { display:none; } .phaseStep { padding:4px 6px; } }
-.edgeOut path { opacity:.35; }
 
 /* THE GHOST CARD — dashed, tinted, card-width; drawn in flow space, never a node. */
 .phaseGhost {

@@ -1,29 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { boardRectToGround, type WorldSign } from '@builderforce/knowledge-graph-view';
 import { GHOST_CARD_GAP, GHOST_CARD_HEIGHT, GHOST_CARD_WIDTH } from '@/lib/canvasPhaseLens';
-import { CanvasSurfaceProvider } from '../canvasSurfaceContext';
+import type { CreationFlowNode } from '../CreationNode';
 import { ALL_SIGNALS, renderWithPhase } from './testPhaseProvider';
-import { PhaseGhostCard } from './PhaseGhostCard';
+import { PhaseGhostCard, usePhaseGhost } from './PhaseGhostCard';
 
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations'))
   .realCatalogIntlMock((await import('@/i18n/messages/en.json')).default as Record<string, unknown>));
 
-/**
- * The React Flow store, as the ghost reads it: the board's nodes, the pane size and the
- * transform. Mocked because the ghost is drawn in FLOW coordinates through a portal that
- * only exists inside a mounted `<ReactFlow>` — what is under test is the decision of
- * whether and where, not React Flow's portal.
- */
-type FlowNode = { position: { x: number; y: number }; measured?: { width?: number; height?: number }; data?: { kind?: unknown } };
-const flow = vi.hoisted(() => ({
-  state: { nodeLookup: new Map<string, FlowNode>(), width: 1000, height: 600, transform: [0, 0, 1] as [number, number, number], domNode: null as HTMLElement | null },
-}));
-vi.mock('@xyflow/react', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@xyflow/react')>()),
-  useStore: (selector: (state: typeof flow.state) => unknown) => selector(flow.state),
-  ViewportPortal: ({ children }: { children: ReactNode }) => <div data-testid="viewport-portal">{children}</div>,
-}));
+const object = (id: string, kind: string, position = { x: 0, y: 0 }, measured?: { width: number; height: number }) =>
+  ({ id, type: 'creation', position, ...(measured && { measured }), data: { kind, title: id } }) as CreationFlowNode;
+
+/** Stands in for the World: it gives the sign the element the card is drawn into. */
+let sign: WorldSign | null = null;
+function Ground({ nodes = [] }: { nodes?: CreationFlowNode[] }) {
+  const ghost = usePhaseGhost(nodes);
+  sign = ghost.sign;
+  return <>{ghost.sign && <div ref={ghost.sign.slot} />}{ghost.card}</>;
+}
 
 // `usePhoneViewport` is `false` in jsdom by design; the phone case has to be driven.
 const viewport = vi.hoisted(() => ({ phone: false }));
@@ -33,108 +28,65 @@ vi.mock('@/lib/usePhoneViewport', async (importOriginal) => ({
 }));
 
 const ghost = () => screen.queryByTestId('canvas-phase-ghost');
-/** The element React Flow hands the store, carrying the shell's chrome bands. */
-const chromeHost = (bands: Record<string, string>) => {
-  const element = document.createElement('div');
-  for (const [property, value] of Object.entries(bands)) element.style.setProperty(property, value);
-  return element;
-};
-const setBoard = (nodes: Record<string, FlowNode>) => { flow.state.nodeLookup = new Map(Object.entries(nodes)); };
 
 describe('PhaseGhostCard — where the phase\'s first object would go', () => {
   beforeEach(() => {
     window.localStorage.clear();
     viewport.phone = false;
-    setBoard({});
-    flow.state.transform = [0, 0, 1];
-    flow.state.width = 1000;
-    flow.state.domNode = null;
+    sign = null;
   });
 
   describe('visibility', () => {
     it('draws on an empty board in a ready phase', () => {
-      renderWithPhase(<PhaseGhostCard />, { phase: 'idea' });
+      renderWithPhase(<Ground />, { phase: 'idea' });
       expect(ghost()).toBeInTheDocument();
       expect(ghost()).toHaveAttribute('data-ready', 'true');
     });
 
     it('draws when the board holds only cards the phase is NOT about', () => {
-      setBoard({ n: { position: { x: 0, y: 0 }, data: { kind: 'note' } } });
-      renderWithPhase(<PhaseGhostCard />, { phase: 'measure', signals: ALL_SIGNALS });
+      renderWithPhase(<Ground nodes={[object('n', 'note')]} />, { phase: 'measure', signals: ALL_SIGNALS });
       expect(ghost()).toBeInTheDocument();
     });
 
     it('draws nothing once a card the phase brings forward exists', () => {
-      setBoard({ n: { position: { x: 0, y: 0 }, data: { kind: 'note' } }, k: { position: { x: 300, y: 0 }, data: { kind: 'kpi' } } });
-      renderWithPhase(<PhaseGhostCard />, { phase: 'measure', signals: ALL_SIGNALS });
+      renderWithPhase(<Ground nodes={[object('n', 'note'), object('k', 'kpi', { x: 300, y: 0 })]} />, { phase: 'measure', signals: ALL_SIGNALS });
+      expect(sign).toBeNull();
       expect(ghost()).toBeNull();
     });
 
     it('draws nothing when the lens is off', () => {
       window.localStorage.setItem('builderforce:create:phaseFocus', 'false');
-      renderWithPhase(<PhaseGhostCard />, { phase: 'idea' });
+      renderWithPhase(<Ground />, { phase: 'idea' });
       expect(ghost()).toBeNull();
     });
 
     it('draws nothing on a phone — the path card covers it there', () => {
       viewport.phone = true;
-      renderWithPhase(<PhaseGhostCard />, { phase: 'idea' });
-      expect(ghost()).toBeNull();
-    });
-
-    it('draws nothing when the board is not what is on screen', () => {
-      renderWithPhase(<CanvasSurfaceProvider value="chat"><PhaseGhostCard /></CanvasSurfaceProvider>, { phase: 'idea' });
+      renderWithPhase(<Ground />, { phase: 'idea' });
       expect(ghost()).toBeNull();
     });
 
     it('draws nothing outside a canvas', () => {
-      render(<PhaseGhostCard />);
+      render(<Ground />);
       expect(ghost()).toBeNull();
     });
   });
 
   describe('position', () => {
-    it('stands at the viewport centre of an empty board', () => {
-      flow.state.transform = [100, 50, 2];
-      renderWithPhase(<PhaseGhostCard />, { phase: 'idea' });
-      // Centre in flow space: ((1000/2 - 100) / 2, (600/2 - 50) / 2) = (200, 125).
-      expect(ghost()!.style.transform).toBe(`translate(${200 - GHOST_CARD_WIDTH / 2}px, ${125 - GHOST_CARD_HEIGHT / 2}px)`);
+    const board = () => [object('a', 'note', { x: 0, y: 80 }, { width: 300, height: 100 }), object('b', 'note', { x: 500, y: 20 })];
+
+    it('stands on the ground just right of the board, top-aligned with it', () => {
+      renderWithPhase(<Ground nodes={board()} />, { phase: 'idea' });
+      const at = boardRectToGround({ x: 500 + GHOST_CARD_WIDTH + GHOST_CARD_GAP, y: 20, width: GHOST_CARD_WIDTH, height: GHOST_CARD_HEIGHT });
+      expect(sign).toMatchObject({ x: at.x, z: at.z, width: at.width });
     });
 
-    it('stands just right of the board, top-aligned with it', () => {
-      setBoard({
-        a: { position: { x: 0, y: 80 }, measured: { width: 300 }, data: { kind: 'note' } },
-        b: { position: { x: 500, y: 20 }, data: { kind: 'note' } },
-      });
-      flow.state.width = 2000;
-      renderWithPhase(<PhaseGhostCard />, { phase: 'idea' });
-      expect(ghost()!.style.transform).toBe(`translate(${500 + GHOST_CARD_WIDTH + GHOST_CARD_GAP}px, 20px)`);
-    });
-
-    it('drops under the board when the slot beside it is past the pane edge', () => {
-      setBoard({
-        a: { position: { x: 0, y: 80 }, measured: { width: 300, height: 100 }, data: { kind: 'note' } },
-        b: { position: { x: 500, y: 20 }, measured: { width: 260, height: 140 }, data: { kind: 'note' } },
-      });
-      renderWithPhase(<PhaseGhostCard />, { phase: 'idea' });
-      // Pane is 1000 wide; beside would be 840..1100. Under: left 0, bottom max(180, 160) + gap.
-      expect(ghost()!.style.transform).toBe(`translate(0px, ${180 + GHOST_CARD_GAP}px)`);
-    });
-
-    it('treats the pane under a docked Brain as off screen', () => {
-      // Beside the board is 340..600 — inside a 1000px pane, but under a 500px right dock.
-      setBoard({ a: { position: { x: 0, y: 0 }, measured: { width: 260, height: 100 }, data: { kind: 'note' } } });
-      flow.state.domNode = chromeHost({ '--brain-dock-right': '500px' });
-      renderWithPhase(<PhaseGhostCard />, { phase: 'idea' });
-      expect(ghost()!.style.transform).toBe(`translate(0px, ${100 + GHOST_CARD_GAP}px)`);
-    });
-
-    it('stands down when no slot clears the chrome', () => {
-      // A 600px pane with 200px of top chrome and 300px of prompt leaves 100px — less than the card.
-      setBoard({ a: { position: { x: 0, y: 0 }, measured: { width: 260, height: 100 }, data: { kind: 'note' } } });
-      flow.state.domNode = chromeHost({ '--canvas-top-chrome-space': '200px', '--composer-space': '300px' });
-      renderWithPhase(<PhaseGhostCard />, { phase: 'idea' });
-      expect(ghost()).toBeNull();
+    it('keeps its sign through an edit that moves nothing', () => {
+      const { rerenderWithPhase } = renderWithPhase(<Ground nodes={board()} />, { phase: 'idea' });
+      const first = sign;
+      expect(first).not.toBeNull();
+      rerenderWithPhase(<Ground nodes={board()} />);
+      expect(sign).toBe(first);
     });
   });
 

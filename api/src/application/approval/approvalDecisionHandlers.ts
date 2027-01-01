@@ -32,6 +32,7 @@ import {
 import { CANVAS_EDIT_ACTION, readCanvasEditRequest } from '../../domain/approval/canvasEditApproval';
 import { applyApprovedCanvasEdit } from '../canvas/agents/applyApprovedCanvasEdit';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { errorMessageOf, isClientError, statusOf } from '../../domain/shared/errors';
 
 export type ApprovalRow = typeof approvals.$inferSelect;
 export type ApprovalDecisionStatus = 'approved' | 'rejected' | 'answered';
@@ -111,10 +112,15 @@ const startApprovedWorkflow: ApprovalDecisionHandler = async (ctx) => {
   }
 };
 
+/** Make the approval decidable again, with the reason on it. */
+async function putBack(ctx: ApprovalDecisionContext, reason: string): Promise<void> {
+  await ctx.db.update(approvals).set({ status: 'pending', reviewNote: reason, updatedAt: new Date() })
+    .where(and(eq(approvals.id, ctx.approval.id), eq(approvals.tenantId, ctx.tenantId)));
+}
+
 /** The approved effect did not happen: the approval is pending again with the reason, and the approver is told why. */
 async function returnToPending(ctx: ApprovalDecisionContext, operation: string, error: string): Promise<ApprovalDecisionEffect> {
-  await ctx.db.update(approvals).set({ status: 'pending', reviewNote: error, updatedAt: new Date() })
-    .where(and(eq(approvals.id, ctx.approval.id), eq(approvals.tenantId, ctx.tenantId)));
+  await putBack(ctx, error);
   reportCaughtError(new Error(error), { source: 'application/approval/approvalDecisionHandlers.ts', operation });
   return { abort: { httpStatus: 409, error } };
 }
@@ -141,7 +147,19 @@ const applyCanvasEdit: ApprovalDecisionHandler = async (ctx) => {
   if (ctx.status !== 'approved') return;
   const request = readCanvasEditRequest(ctx.approval);
   if (!request) return returnToPending(ctx, 'applyApprovedCanvasEdit', 'This request does not hold a change that can be applied. Reject it.');
-  const applied = await applyApprovedCanvasEdit(ctx.db, ctx.env, { tenantId: ctx.tenantId, approverId: ctx.userId, request });
+  let applied: Awaited<ReturnType<typeof applyApprovedCanvasEdit>>;
+  try {
+    applied = await applyApprovedCanvasEdit(ctx.db, ctx.env, { tenantId: ctx.tenantId, approverId: ctx.userId, request });
+  } catch (error) {
+    // It rejects only before the edit lands (a failed run record is reported inside), so asking again cannot apply it twice.
+    const report = (caught: unknown) => reportCaughtError(caught, {
+      source: 'application/approval/approvalDecisionHandlers.ts', operation: 'applyApprovedCanvasEdit', context: { approvalId: ctx.approval.id },
+    });
+    report(error);
+    await putBack(ctx, isClientError(statusOf(error)) ? errorMessageOf(error) : 'The change could not be applied because of a problem on our side. Try again.').catch(report);
+    // Thrown on, so the approver gets the answer this error always has (a full workspace is a 402).
+    throw error;
+  }
   if (!applied.ok) return returnToPending(ctx, 'applyApprovedCanvasEdit', applied.error);
 };
 

@@ -36,7 +36,7 @@
  * in `domains/<context>/application/`.
  */
 
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '../domain/boardGraph';
 import type { CanvasObject, CanvasObjectData, CreationObjectKind } from '../domain/canvasObject';
 import type { CanvasTextTranslator } from '../domain/canvasText';
 import type { CanvasObjectFactory } from './MaterializeDataset';

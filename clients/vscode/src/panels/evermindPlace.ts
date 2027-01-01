@@ -7,7 +7,7 @@ import { canManageActiveWorkspace, invalidateProjectEvermind, projectEvermindHoo
 import { SECRET_KEY } from "../gateway/gateway";
 import { messageOf } from "../shared/messageOf";
 import { getSelectedProject } from "../project/projectState";
-import { assertHandled, EVERMIND_HOST_MESSAGES, type EvermindHostMessage } from "./bridgeProtocol";
+import { EVERMIND_HOST_MESSAGES, type EvermindHostMessage } from "./bridgeProtocol";
 import type { WorldPanelLink, WorldPanelMessage, WorldPanelPart } from "./worldPanelPart";
 import { compactMemoryFiles, compactionTargets, readMemorySource, type CompactRequest } from "../memory/memoryImport";
 import { chatAccountDestination } from "../auth/chatAccount";
@@ -33,50 +33,38 @@ export class EvermindPlace implements WorldPanelPart {
 
   async handle(message: WorldPanelMessage): Promise<boolean> {
     if (!EVERMIND_HOST_MESSAGES.some((type) => type === message.type)) return false;
-    await this.onMessage(message as unknown as EvermindMessage);
+    const msg = message as unknown as EvermindMessage;
+    await this.handlers[msg.type](msg);
     return true;
   }
 
-  private async onMessage(msg: EvermindMessage): Promise<void> {
-    switch (msg.type) {
-      case "evermind.access":
-        await this.access(msg.id);
-        break;
-      case "evermind.refresh":
-        // A refresh the person asked for must not be answered from the 60s head cache —
-        // that is the very read they are trying to redo (the toggle they just flipped
-        // in the web app). Drop it first so the next chat turn re-resolves too.
-        invalidateProjectEvermind();
-        this.link.post({ type: "refresh" });
-        break;
-      // Import step 1 — let the user pick a memory SOURCE (a builderforce-memory JSON
-      // snapshot or a Claude Code auto-memory folder); read + parse it and hand the
-      // webview the learnable entries, each tagged with the file it came from
-      // (already-stubbed ones are excluded so re-import is idempotent). The FILE touch
-      // lives here because only the host has fs.
-      case "evermind.pickMemory":
-        await this.pickMemory(msg.id, msg.projectId);
-        break;
-      // Import step 3 — after the gateway absorbed the entries, rewrite THOSE to terse
-      // stubs in place (preserving every other field), recovering the context they ate.
-      // The request carries one group PER SOURCE FILE, because a markdown memory
-      // directory holds each absorbed fact in its own file.
-      case "evermind.compactMemory":
-        await this.compactMemory(msg.id, msg, msg.version, msg.importId);
-        break;
-      // Diagnostics export. The clipboard write happens on the HOST because a webview is
-      // not reliably granted the Clipboard API — `vscode.env.clipboard` always works,
-      // and a copy button that silently fails is worse than none (the operator walks
-      // away believing they have the report).
-      case "evermind.copyText":
-        await this.copyText(msg.id, msg.text);
-        break;
-      default:
-        // Exhaustiveness over this place's OWN slice of the bridge vocabulary: add a name to
-        // `bridgeProtocol` without a case above and the build fails.
-        assertHandled(msg.type);
-    }
-  }
+  /** One handler per name in this place's OWN slice of the bridge vocabulary: a name added to `bridgeProtocol` without one fails the build. */
+  private readonly handlers: Record<EvermindHostMessage, (msg: EvermindMessage) => void | Promise<void>> = {
+    "evermind.access": (msg) => this.access(msg.id),
+    "evermind.refresh": () => {
+      // A refresh the person asked for must not be answered from the 60s head cache —
+      // that is the very read they are trying to redo (the toggle they just flipped
+      // in the web app). Drop it first so the next chat turn re-resolves too.
+      invalidateProjectEvermind();
+      this.link.post({ type: "refresh" });
+    },
+    // Import step 1 — let the user pick a memory SOURCE (a builderforce-memory JSON
+    // snapshot or a Claude Code auto-memory folder); read + parse it and hand the
+    // webview the learnable entries, each tagged with the file it came from
+    // (already-stubbed ones are excluded so re-import is idempotent). The FILE touch
+    // lives here because only the host has fs.
+    "evermind.pickMemory": (msg) => this.pickMemory(msg.id, msg.projectId),
+    // Import step 3 — after the gateway absorbed the entries, rewrite THOSE to terse
+    // stubs in place (preserving every other field), recovering the context they ate.
+    // The request carries one group PER SOURCE FILE, because a markdown memory
+    // directory holds each absorbed fact in its own file.
+    "evermind.compactMemory": (msg) => this.compactMemory(msg.id, msg, msg.version, msg.importId),
+    // Diagnostics export. The clipboard write happens on the HOST because a webview is
+    // not reliably granted the Clipboard API — `vscode.env.clipboard` always works,
+    // and a copy button that silently fails is worse than none (the operator walks
+    // away believing they have the report).
+    "evermind.copyText": (msg) => this.copyText(msg.id, msg.text),
+  };
 
   /** Whether the person may steer the training, in the workspace they are acting in now. */
   private async access(id: string | undefined): Promise<void> {

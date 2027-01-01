@@ -34,7 +34,7 @@ import { timelineFromLocal } from '../localTimeline';
 import { mergeTimelineTail } from './canvasTimelineTail';
 import { createRefreshGate, isScreenIdle, REFRESH_REFUSED, type RefreshResult } from './refreshGate';
 import { useLatestRef } from './useLatestRef';
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '@/domains/canvas/domain/boardGraph';
 
 /**
  * Whether two board signatures (`JSON.stringify({ nodes, edges })`) are the same board once the Brain

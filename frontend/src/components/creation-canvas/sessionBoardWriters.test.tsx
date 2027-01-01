@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { resetBrainRunStore, startEngineRun } from '@seanhogg/builderforce-brain-embedded';
 import { awaitBoardCreated, createLocalCreationSession, readLocalCreationSession } from '@/lib/pendingWork';
 import { canvasRunKey } from './brainTurn/canvasRunKey';
-import { drainSessionBoardWrites, resetSessionBoardWriters, useSessionBoardWriter } from './sessionBoardWriters';
+import { drainSessionBoardWrites, resetSessionBoardWriters, useSessionBoardWriter, useSessionEdgesState, useSessionNodesState } from './sessionBoardWriters';
 
 const SESSION = 'local-writers-test';
 
@@ -19,6 +19,31 @@ afterEach(() => {
   resetSessionBoardWriters();
   resetBrainRunStore();
   localStorage.clear();
+});
+
+describe('the board\'s objects and connections', () => {
+  it('regression: changes made on screen are applied to the list held, through one stable writer', () => {
+    const initial = [{ id: 'a', position: { x: 0, y: 0 }, data: {} }, { id: 'b', position: { x: 9, y: 9 }, data: {} }];
+    const { result } = renderHook(() => useSessionNodesState(SESSION, 'local', initial));
+    const onNodesChange = result.current[2];
+    act(() => onNodesChange([{ type: 'position', id: 'a', position: { x: 5, y: 6 } }]));
+    act(() => onNodesChange([{ type: 'select', id: 'a', selected: true }]));
+    expect(result.current[0]).toEqual([{ ...initial[0], position: { x: 5, y: 6 }, selected: true }, initial[1]]);
+    expect(result.current[2]).toBe(onNodesChange);
+  });
+
+  it('removes a connection, and routes a late write to the board on screen', () => {
+    const initial = [{ id: 'e', source: 'a', target: 'b' }];
+    const first = renderHook(() => useSessionEdgesState(SESSION, 'local', initial));
+    act(() => first.result.current[2]([{ type: 'remove', id: 'e' }]));
+    expect(first.result.current[0]).toEqual([]);
+    const staleSet = first.result.current[1];
+    first.unmount();
+    const second = renderHook(() => useSessionEdgesState(SESSION, 'local', initial));
+    act(() => drainSessionBoardWrites(SESSION));
+    act(() => staleSet((current) => [...current, { id: 'late', source: 'b', target: 'a' }]));
+    expect(second.result.current[0].map(({ id }) => id)).toEqual(['e', 'late']);
+  });
 });
 
 describe('useSessionBoardWriter', () => {

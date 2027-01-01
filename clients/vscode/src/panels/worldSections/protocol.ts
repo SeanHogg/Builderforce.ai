@@ -53,6 +53,8 @@ export interface WorldSectionRow {
 /** A list under its header. No `open` ⇒ a header alone, with its actions. */
 export interface WorldSection extends Omit<WorldSectionRow, "opens" | "tooltip" | "mark"> {
   rows: WorldSectionRow[];
+  /** Its first rows are still being read. */
+  loading?: true;
 }
 
 export interface WorldSectionsFrame {

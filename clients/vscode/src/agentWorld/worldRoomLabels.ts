@@ -6,12 +6,14 @@
  */
 
 import * as vscode from "vscode";
+import { worldRoomStructureWords } from "./worldRoomStructureLabels";
 
 export const WORLD_ROOM_LABEL_PREFIX = "worldRoom";
 
 export function worldRoomLabels(): Record<string, string> {
   const t = vscode.l10n.t;
   const words: Record<string, string> = {
+    ...worldRoomStructureWords(),
     rail: t("Room designer"),
     rooms: t("This room"),
     // vscode.l10n has no plural rules, so the summary carries its none / one / many forms; the webview picks one and fills `{n}` / `{area}`.
@@ -29,7 +31,6 @@ export function worldRoomLabels(): Record<string, string> {
     furniture: t("Add furniture"),
     uploadModel: t("Upload a 3D model"),
     uploadModelHint: t("STL, OBJ, glTF, GLB or STEP. Pieces can stand anywhere in the world: drag them out of HQ."),
-    modelFormat: t("That file is not a 3D model the room can show. Use STL, OBJ, glTF, GLB or STEP."),
     uploading: t("Uploading…"),
     uploadFailed: t("The upload did not go through. Try again."),
     selected: t("Selected piece"),

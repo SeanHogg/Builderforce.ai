@@ -1,10 +1,10 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import type { Edge, ReactFlowInstance } from '@xyflow/react';
+import type { Edge } from '@/domains/canvas/domain/boardGraph';
 import { useLocale } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useRunSnapshot } from '@seanhogg/builderforce-brain-embedded';
 import type { CreationConnectionKind } from '@builderforce/creation-canvas-contract';
-import { useCanvasLayoutViewport } from '@/components/canvas/useCanvasLayoutViewport';
+import { canvasLayoutViewport } from '@/lib/canvasGridFit';
 import type { ChatModelSelection } from '@/components/ChatInput';
 import { DEFAULT_BOARD_CAMERA } from '@/domains/canvas/infrastructure/localFirst/boardCamera';
 import { useToast } from '@/components/ToastProvider';
@@ -25,7 +25,6 @@ import type { BoardCamera } from './boardCamera';
 import { CanvasBoardValueProvider } from './canvasBoardSlices';
 import type { FramePreset, MergeReview } from './canvasBoardTypes';
 import { initialEdges, initialNodes } from './canvasSeed';
-import type { CanvasGesture } from './canvasPointerMode';
 import { placeAppendedCanvasNodes } from './creationCanvasLayout';
 import type { DrawingPreferences } from './drawingPreferences';
 import { useSessionEdgesState, useSessionNodesState } from './sessionBoardWriters';
@@ -79,7 +78,7 @@ function useBoardRefs(flowWrapRef: RefObject<HTMLDivElement | null>) {
   }, []);
   /**
    * "Bring that object forward", reachable from the callbacks declared ABOVE the one that implements it. `revealObject` needs the
-   * surface switcher and React Flow and so is defined late; `seatTeammate` needs it and is defined early. A ref rather than
+   * surface switcher and the camera and so is defined late; `seatTeammate` needs it and is defined early. A ref rather than
    * reordering two thousand lines of callbacks, and rather than a second hand-rolled select-and-fit that would drift from the real one.
    */
   const revealObjectRef = useRef<(objectId: string) => void>(() => undefined);
@@ -100,9 +99,10 @@ function useBoardRefs(flowWrapRef: RefObject<HTMLDivElement | null>) {
       cursorRef: useRef<{ x: number; y: number } | null>(null),
       /** The live socket, when it is open — the channel pointer frames go out on. */
       liveSocketRef: useRef<WebSocket | null>(null),
+      /** Where the World opens once its ground is there (`useWorldCamera`): the camera the board was left with, and the object asked for, which goes first. */
       pendingViewportRef: useRef<{ x: number; y: number; zoom: number } | null>(null),
-      drawingPointsRef: useRef<Array<{ x: number; y: number }>>([]), initialPromptSubmittedRef: useRef(false), modelComparisonStartedRef: useRef(false),
-      autoApplyRef: useRef(true), mobileViewportFittedRef: useRef(false),
+      pendingFocusRef: useRef<string | null>(null),
+      initialPromptSubmittedRef: useRef(false), modelComparisonStartedRef: useRef(false), autoApplyRef: useRef(true),
     },
   };
 }
@@ -133,8 +133,7 @@ function useBoardState({ sessionId, persistence, initialShareOpen, initialPresen
    */
   const [connectionStyle, setConnectionStyleState] = useState<ConnectionStyle>(DEFAULT_CONNECTION_STYLE);
   const [title, setTitle] = useState('Untitled session');
-  const [minimapOpen, setMinimapOpen] = useState(true);
-  /** The board opened with a camera of its own (`pendingViewportRef` holds it), so the flow must not fit over it. STATE: the flow renders on it. */
+  /** The board opened with a camera of its own (`pendingViewportRef` holds it). STATE: a World already on show takes it up on it. */
   const [cameraStored, setCameraStored] = useState(false);
   const surfaceState = useCanvasSurfaceState({ initialModelComparisonIds, initialSurface, sessionId, nodes });
   const menus = useCanvasChromeMenus(initialShareOpen);
@@ -155,7 +154,7 @@ function useBoardState({ sessionId, persistence, initialShareOpen, initialPresen
   /** The pen currently in hand — `null` means the pointer pans and selects. Colour, width and the last tool persist. */
   const [drawing, setDrawing] = useState<DrawingPreferences | null>(null);
   // Pan is the default in both pointer worlds; the toggle exists because a one-finger drag can only do one of the two things.
-  const [canvasGesture, setCanvasGesture] = useState<CanvasGesture>('pan');
+  const [canvasGesture, setCanvasGesture] = useState<'pan' | 'select'>('pan');
   const [showHidden, setShowHidden] = useState(false);
   const [branchParentId, setBranchParentId] = useState<string | null>(null);
   const [mergeReview, setMergeReview] = useState<MergeReview | null>(null);
@@ -187,7 +186,7 @@ function useBoardState({ sessionId, persistence, initialShareOpen, initialPresen
     focus: focusState,
     live: { ...liveControls, liveRoom },
     drawing: { drawing, setDrawing, drawingMode: drawing !== null, canvasGesture, setCanvasGesture, connectionKind, setConnectionKind, connectionStyle, setConnectionStyleState },
-    view: { minimapOpen, setMinimapOpen, cameraStored, setCameraStored, showHidden, setShowHidden, phoneViewport, runnableApp, title, setTitle, scopeMode, setScopeMode, evermindLiveByNodeId, setEvermindLiveByNodeId },
+    view: { cameraStored, setCameraStored, showHidden, setShowHidden, phoneViewport, runnableApp, title, setTitle, scopeMode, setScopeMode, evermindLiveByNodeId, setEvermindLiveByNodeId },
     branching: { branchParentId, setBranchParentId, mergeReview, setMergeReview, creatingBuild, setCreatingBuild },
     i18n: { fmt, locale, ...translators, errorText, router, toast },
     turn: { ...turnGate, canvasComposerId, canvasRun, thinking, brainRunStartedAt, brainTrace: canvasRun.trace, activeAgentIds, setActiveAgentIds },
@@ -201,8 +200,7 @@ const NO_MODEL_COMPARISON: readonly string[] = [];
 
 /**
  * The board itself: the objects and connections and their writers, what is selected (`selectedNode` is derived, never stored beside
- * the id), the pill, and the React Flow instance once the board is mounted with the element it is measured through and the placement
- * helpers built on both.
+ * the id), the pill, and the World's camera with the element it is measured through and the placement helpers built on both.
  */
 function useBoardGraph(sessionId: string, persistence: 'local' | 'server') {
   const { canvasText } = useCanvasTranslators();
@@ -211,16 +209,22 @@ function useBoardGraph(sessionId: string, persistence: 'local' | 'server') {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const { notice, setNotice, noteSaveState } = useCanvasNotice();
-  const flowRef = useRef<ReactFlowInstance<CreationFlowNode, Edge> | null>(null);
   /** The World's camera over the ground, in board terms, while the World is on show (`useWorldCamera`). */
   const worldCameraRef = useRef<BoardCamera | null>(null);
   const flowWrapRef = useRef<HTMLDivElement | null>(null);
   /**
    * How much board a layout has to spend, measured now — ONE reader for every placement decision (authoring, arranging,
    * pasting), reachable through a ref from things built once. `placeAppendedRef` places a batch against everything on the
-   * board INCLUDING the rest of the batch; it is a ref because 27 append sites read it and it closes over refs only.
+   * board INCLUDING the rest of the batch; it is a ref because 27 append sites read it and it closes over refs only. The zoom is
+   * divided out: seen from twice as far, the same screen has room for twice the board.
    */
-  const layoutViewport = useCanvasLayoutViewport({ boardRef: flowWrapRef, instanceRef: flowRef });
+  const layoutViewport = useCallback(() => {
+    const across = flowWrapRef.current?.getBoundingClientRect().width;
+    return canvasLayoutViewport({
+      boardWidth: across ? across / (worldCameraRef.current?.viewport()?.zoom || 1) : undefined,
+      screenWidth: typeof window === 'undefined' ? undefined : window.innerWidth,
+    });
+  }, []);
   const layoutViewportRef = useLatestRef(layoutViewport);
   const placeAppendedRef = useLatestRef<(current: readonly CreationFlowNode[], additions: readonly CreationFlowNode[]) => CreationFlowNode[]>(
     (current, additions) => placeAppendedCanvasNodes(current, additions, layoutViewport()),
@@ -229,7 +233,7 @@ function useBoardGraph(sessionId: string, persistence: 'local' | 'server') {
   return {
     graph: { nodes, setNodes, onNodesChange, setNodesOnScreen, edges, setEdges, onEdgesChange, setEdgesOnScreen },
     selection: { selectedId, setSelectedId, selectedIds, setSelectedIds, selectedNode },
-    noticeText: { notice }, noticeWriters: { setNotice, noteSaveState }, flow: { flowRef, worldCameraRef, flowWrapRef, layoutViewportRef, placeAppendedRef },
+    noticeText: { notice }, noticeWriters: { setNotice, noteSaveState }, flow: { worldCameraRef, flowWrapRef, layoutViewportRef, placeAppendedRef },
   };
 }
 

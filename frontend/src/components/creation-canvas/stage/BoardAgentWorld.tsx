@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import styles from '../styles/surfaces.module.css';
 import { CanvasWorldSurface } from '../canvasLazyPanels';
 import type { CanvasWorldSurfaceProps } from '../CanvasWorldSurface';
@@ -11,20 +11,21 @@ import { useCanvasSessionControls } from '../chrome/canvasSessionContext';
 import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
 import { useCanvasHandlers } from '../chrome/useCanvasSessionActionHandlers';
 import { CANVAS_DOCKS, openCanvasDock, useCanvasDockTitle } from '../canvasDocks';
-import { SURFACE_LANDMARKS, TOUR_LANDMARK, type AgentWorldLandmark, type WorldRoom } from '@builderforce/knowledge-graph-view';
-import { RoomDesignProvider, useRoomDesign } from '../room/useRoomDesign';
-import { RoomPieceSelectionProvider } from '../room/roomPieceSelection';
+import { SURFACE_LANDMARKS, TOUR_LANDMARK, type AgentWorldLandmark } from '@builderforce/knowledge-graph-view';
+import { BoardWorldRoomProvider, useBoardWorldRoom } from '../room/boardWorldRoom';
 import { creationObjectName } from '../creationObjectRegistry';
 import { openAppPanel } from '../chrome/openAppPanel';
 import { useWorldEditing } from '../worldBoard/useWorldEditing';
 import { useWorldGround } from '../worldBoard/useWorldGround';
+import { createPeopleStore, WorldPeopleFeed } from '../worldBoard/WorldPeopleFeed';
+import { usePhaseGhost } from '../phase/PhaseGhostCard';
+import { useCanvasInterior } from '../interior/useCanvasInterior';
 import { useBoardCardPanelView } from './useBoardCardPanelView';
 import { useCanvasThemedView } from './useCanvasThemedView';
 import { useDockPanelView } from './useDockPanelView';
 import { useObjectRename } from './useObjectRename';
 import { useWorldPresentationPanel } from './useWorldPresentationPanel';
 import { TERMINAL_PLACE_ID, objectPlaceId } from '@/lib/canvas/worldPlaceIds';
-import { readCanvasMediaBytes } from '@/lib/canvasMediaStore';
 import { idsKey, idsOfKey, type WorldToolPlaces } from '@/lib/brain/worldToolPlace';
 
 const CARD_LANDMARK: AgentWorldLandmark = 'card';
@@ -49,10 +50,13 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
   const { title } = useCanvasViewSlice();
   // The objects on show, and where each stands on the ground: a hidden one is not listed here either.
   const { nodes, standOnGround } = useWorldGround();
-  const editing = useWorldEditing(nodes);
-  const { setSurface } = useCanvasSurfaceSlice();
   // What is open in the side panel over the surface has ONE owner, the session (`useCanvasDockPanel`): a card or a dock, never both.
-  const { dockPanel, setDockPanel, openCardId, setOpenCardId } = useSessionDockSlice();
+  const { dockPanel, setDockPanel, openCardId, setOpenCardId, outlineHighlightIds } = useSessionDockSlice();
+  const people = useMemo(createPeopleStore, []);
+  const ghost = usePhaseGhost(nodes);
+  const editing = useWorldEditing(nodes, { people, sign: ghost.sign, highlighted: dockPanel === 'outline' ? outlineHighlightIds : null });
+  const interior = useCanvasInterior(nodes, props.projectId);
+  const { setSurface } = useCanvasSurfaceSlice();
   const { connectedAccountGate, canRun } = useCanvasSessionControls();
   const handlers = useCanvasHandlers();
   const { sessionApp, showApp } = useCanvasLensScope();
@@ -83,19 +87,7 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
   const objectView = useCanvasThemedView(cardView ?? dockView ?? props.objectView);
   // The HQ room in the world is the board's room: the Room designer's design, written through the same one writer. Read
   // ONCE here and provided below, so the Room designer the World hosts (`roomDesigner`) shares this reading.
-  const roomDesign = useRoomDesign();
-  const tRoom = useTranslations('creationCanvas.surface.room.design');
-  // The ONE picked piece (the mockup's `ui.piece`): the stage's Design mode and the Room design tab work on the same piece.
-  const [pickedPiece, setPickedPiece] = useState<string | null>(null);
-  const pieceSelection = useMemo(() => ({ id: pickedPiece, select: setPickedPiece }), [pickedPiece]);
-  const room = useMemo<WorldRoom>(() => ({
-    design: roomDesign.design,
-    ...(roomDesign.editable && { onChange: roomDesign.change }),
-    pieceName: (piece) => tRoom(`kind.${piece.kind}` as 'kind.chair'),
-    picked: pickedPiece,
-    onPick: setPickedPiece,
-    readModel: readCanvasMediaBytes,
-  }), [roomDesign.design, roomDesign.editable, roomDesign.change, tRoom, pickedPiece]);
+  const worldRoom = useBoardWorldRoom();
   const destinations = useMemo(() => {
     const destinations: Destination[] = boardCanvasSurfaces()
       .filter(({ id }) => id !== props.reading)
@@ -107,7 +99,7 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
         open: () => { startNewApp(); setSurface(id, null, props.reading); },
       } : {
         id: 'canvas:' + id,
-        title: t(`surface.${id}.label` as 'surface.graph.label'),
+        title: t(`surface.${id}.label` as 'surface.chat.label'),
         landmark: SURFACE_LANDMARKS[id],
         open: () => setSurface(id, null, props.reading),
       }));
@@ -165,22 +157,23 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
   };
   useWorldPresentationPanel(openPlace);
   return (
-    <RoomDesignProvider value={roomDesign}>
-      <RoomPieceSelectionProvider value={pieceSelection}>
+    <BoardWorldRoomProvider value={worldRoom} places={places} nodes={nodes}>
       <div className={styles.worldHost}>
         <CanvasWorldSurface
           {...props}
           canRun={canRun}
-          room={room}
+          room={worldRoom.room}
           siteName={title}
           places={places}
           editing={editing}
+          interior={interior}
           toolPlaces={toolPlaces}
           objectView={objectView}
           onPlace={openPlace}
         />
+        <WorldPeopleFeed store={people} />
+        {ghost.card}
       </div>
-      </RoomPieceSelectionProvider>
-    </RoomDesignProvider>
+    </BoardWorldRoomProvider>
   );
 }

@@ -86,7 +86,7 @@ export interface RoomDesignerPorts {
     readModel?: ReadModelFile;
     /** Save an exported 3D model as `fileName` (a `.glb`). Absent ⇒ no export. */
     saveFile?(data: ArrayBuffer, fileName: string): void;
-    /** Whom a piece can belong to; asked once, when the first piece is picked. Absent ⇒ no such field. */
+    /** Whom a piece can belong to, asked for when a piece is picked. The same function between renders. Absent ⇒ no such field. */
     bindings?(): Promise<RoomBindingLists>;
     /** Store a file the person chose (an uploaded model or a picture) and answer its URL; null when it could not be stored. */
     upload(file: File): Promise<string | null>;

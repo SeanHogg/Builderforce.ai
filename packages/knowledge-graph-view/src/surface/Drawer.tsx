@@ -20,7 +20,8 @@ import type { PanelDef, PanelProps, SurfaceEnv } from './registry';
 import { ACT_TAB, type DrawerState } from './useDrawer';
 import type { SurfaceModel } from './useSurface';
 import { ANSWER_COLUMN, SIDE_COLUMN } from '../layout';
-import { chromeGlyph } from './ui/glyphs';
+import { IconBar, type IconBarItem } from '@builderforce/design-system/react';
+import { chromeIcon } from './ui/glyphs';
 import { TYPE } from './ui/type';
 
 export type AnswerColumn = 'answer' | 'side' | 'pane';
@@ -82,17 +83,9 @@ export function Drawer(p: DrawerProps) {
     const nameOf = (t: PanelDef) => (t.id === 'run' && p.rootTitle ? p.rootTitle : labels[t.labelKey]);
     const subtitle = open ? (labels.surface.drawerSubtitle as Record<string, string | undefined>)[open.id] : undefined;
     const placement = COLUMN_PLACEMENT[p.column];
-    const tab = (id: string, name: string, on: boolean) => (
-        <button
-            key={id} type="button" role="tab" id={`kg-drawer-tab-${id}`} aria-selected={on} aria-controls="kg-drawer-body" title={name} aria-label={name} data-tab={id} onClick={() => drawer.pick(id)}
-            style={{
-                display: 'inline-flex', alignItems: 'center', gap: 6, height: 'calc(var(--kg-control, 40px) + 6px)', padding: '0 8px', border: 0, borderBottom: `2px solid ${on ? cssVar('accent') : 'transparent'}`,
-                background: 'none', font: 'inherit', ...TYPE.pill, fontWeight: on ? 700 : 400, color: on ? cssVar('text') : cssVar('muted'), cursor: 'pointer', whiteSpace: 'nowrap', flex: 'none',
-            }}
-        >
-            {chromeGlyph(id)}{on ? name : null}
-        </button>
-    );
+    const tab = (id: string, name: string): IconBarItem => ({
+        id, label: name, name, icon: chromeIcon(id), domId: `kg-drawer-tab-${id}`, controls: 'kg-drawer-body', data: { 'data-tab': id },
+    });
     const body = (
             <div
                 id="kg-drawer-body" role={world ? undefined : "tabpanel"} aria-labelledby={world ? undefined : `kg-drawer-tab-${tabId}`}
@@ -124,11 +117,11 @@ export function Drawer(p: DrawerProps) {
             onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); drawer.close(); } }}
             style={{ ...placement, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0, boxSizing: 'border-box', background: cssVar('panel'), color: cssVar('text'), maxWidth: '100%' }}
         >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '0 6px', borderBottom: `1px solid ${cssVar('border')}`, flex: 'none' }}>
-                <div role="tablist" aria-label={labels.surface.header.paneAnswer} style={{ display: 'flex', gap: 2, minWidth: 0, overflowX: 'auto', scrollbarWidth: 'none' }}>
-                    {tab(ACT_TAB, labels.surface.header.drawerTabAct, tabId === ACT_TAB)}
-                    {tabs.map((t) => tab(t.id, nameOf(t), t.id === tabId))}
-                </div>
+            <div style={{ display: 'flex', alignItems: 'center', padding: '3px 6px', borderBottom: `1px solid ${cssVar('border')}`, flex: 'none' }}>
+                <IconBar
+                    label={labels.surface.header.paneAnswer} value={tabId} onPick={drawer.pick}
+                    items={[tab(ACT_TAB, labels.surface.header.drawerTabAct), ...tabs.map((t) => tab(t.id, nameOf(t)))]}
+                />
             </div>
             {body}
         </aside>

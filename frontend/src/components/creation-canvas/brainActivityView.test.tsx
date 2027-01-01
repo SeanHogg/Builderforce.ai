@@ -30,27 +30,14 @@ vi.mock('@seanhogg/builderforce-brain-embedded', async (importOriginal) => {
   };
 });
 
-vi.mock('@xyflow/react', async () => {
-  const inert = () => null;
-  return {
-    Handle: inert, useNodeId: () => 'node', NodeResizer: inert, Position: { Left: 'left', Right: 'right' },
-    // An empty board: the Brain Object here has been given no authored size.
-    useStore: (selector: (state: { nodeLookup: Map<string, unknown> }) => unknown) => selector({ nodeLookup: new Map() }),
-  };
-});
-
-const nodeProps = {
-  id: 'brain-object', type: 'creation' as const, selected: false, dragging: false, zIndex: 0,
-  selectable: true, deletable: true, draggable: true, isConnectable: true,
-  positionAbsoluteX: 0, positionAbsoluteY: 0,
-};
+const nodeProps = { id: 'brain-object', selected: false };
 
 const toolEvent: BrainTraceEvent = { ts: '2026-08-05T00:00:00.000Z', category: 'tool', label: 'canvas.add_object' };
 
 const dockProps = {
-  mode: 'docked' as const, side: 'right' as const, size: 'slim' as const, width: 330,
+  side: 'right' as const, size: 'slim' as const, width: 330,
   showExecutionSteps: false,
-  onModeChange: vi.fn(), onSideChange: vi.fn(), onSizeChange: vi.fn(), onWidthChange: vi.fn(),
+  onSideChange: vi.fn(), onSizeChange: vi.fn(), onWidthChange: vi.fn(),
   onShowExecutionStepsChange: vi.fn(), onClose: vi.fn(),
   messages: [], node: null, nodes: [], edges: [],
 };

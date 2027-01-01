@@ -211,6 +211,15 @@ describe("World command and message destinations", () => {
     expect(vscode.commands.executeCommand).toHaveBeenCalledWith("builderforce.startTaskSession", { kind: "task", task });
   });
 
+  it("regression: an object opens on its own canvas, whatever place the World shows", async () => {
+    host.state.disposed = false;
+    await VisualizationPanel.openPlace(ctx, { kind: "needsYou" });
+    host.state.onMessage?.({ type: "agentWorld.openRecord", canvasOf: "s-9" });
+    await flush();
+    const vscode = await import("vscode");
+    expect(vscode.commands.executeCommand).toHaveBeenLastCalledWith("builderforce.openCreationSessionItem", { id: "s-9" });
+  });
+
   it("opens audit findings in their original revision and clears the archived source on a graph deep link", async () => {
     host.state.disposed = false;
     host.state.posted = [];

@@ -60,10 +60,33 @@ describe('a list the host draws in the World', () => {
     expect(document.querySelector('[data-section="chats/note"] h3 button')).toBeNull();
   });
 
+  it('regression: a row\'s menu closes on Esc and on a press outside', () => {
+    open();
+    const menu = document.querySelector('details')!;
+    const show = () => act(() => { menu.open = true; menu.dispatchEvent(new Event('toggle')); });
+    show();
+    act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })); });
+    expect(menu.open).toBe(false);
+    show();
+    act(() => { document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })); });
+    expect(menu.open).toBe(false);
+  });
+
+  it('regression: says it is loading until the first rows, and for each list still being read', () => {
+    render(<WorldSections group="chats" labels={{ ...labels, 'world.loading': 'Wird geladen…' }} />);
+    const lines = () => [...document.querySelectorAll('[role="status"]')].map((line) => line.textContent);
+    expect(lines()).toEqual(['Wird geladen…']);
+    act(() => bridge.deliver({ ...frame, sections: [{ id: 'chats/slow', label: 'Tasks', open: true, actions: [], rows: [], loading: true }, ...frame.sections] }));
+    expect(lines()).toEqual(['Wird geladen…']);
+    expect(document.querySelector('[data-section="chats/slow"] [role="status"]')).not.toBeNull();
+    act(() => bridge.deliver(frame));
+    expect(lines()).toEqual([]);
+  });
+
   it('ignores another group\'s rows, and says so when the host has no list', () => {
     const { container } = render(<WorldSections group="changes" labels={labels} empty="Nothing here" />);
     act(() => bridge.deliver(frame));
-    expect(container.textContent).toBe('');
+    expect(container.textContent).toBe('Loading…');
     act(() => bridge.deliver({ group: 'changes', count: 0, sections: [] }));
     expect(container.textContent).toBe('Nothing here');
   });

@@ -1,0 +1,122 @@
+/** Session-agent runs on real Postgres (PGlite, the whole schema): the narrow reads, and what their retention removes and keeps. */
+import { eq } from 'drizzle-orm';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { tenantsByHistoryWindow } from '../../application/maintenance/planHistoryRetention';
+import { runSessionAgentRunRetention } from '../../application/maintenance/sessionAgentRunRetention';
+import { HOST_STEP_TYPES, boundedStep, toRunView, type RunInput, type StepType } from '../../application/canvas/agents/runs/sessionAgentRunModel';
+import { DAY_MS } from '../../domain/shared/time';
+import { fullSchemaDatabase } from '../../test/pgliteSchema';
+import type { Db } from '../database/connection';
+import { creationSessions, objects, runs, tenants } from '../database/schema';
+import { createSessionAgentRunStore } from './SessionAgentRunRepository';
+
+vi.setConfig({ hookTimeout: 300_000, testTimeout: 60_000 });
+
+const NOW = new Date('2026-12-31T12:00:00.000Z');
+const ago = (ms: number) => new Date(NOW.getTime() - ms);
+let db: Db;
+let store: ReturnType<typeof createSessionAgentRunStore>;
+let tenantId: number;
+let sessionId: string;
+let objectId: string;
+let n = 0;
+
+beforeAll(async () => {
+  db = (await fullSchemaDatabase()).db;
+  // neon-http's atomic `batch` has no PGlite twin; the statements are the same, run in order.
+  Object.assign(db, { batch: async (statements: Array<PromiseLike<unknown>>) => { for (const statement of statements) await statement; } });
+  store = createSessionAgentRunStore(db);
+});
+
+beforeEach(async () => {
+  n += 1;
+  sessionId = crypto.randomUUID();
+  const [tenant] = await db.insert(tenants).values({ name: 'Runs', slug: `session-agent-runs-${n}` }).returning({ id: tenants.id });
+  tenantId = tenant!.id;
+  await db.insert(creationSessions).values({ id: sessionId, tenantId, title: 'Budget' });
+  const [object] = await db.insert(objects).values({ tenantId, kind: 'creation_session', refId: sessionId, domain: 'canvas' }).returning({ id: objects.id });
+  objectId = object!.id;
+});
+
+const input = (agentRef: string): RunInput => ({
+  sessionId, agentRef, agentKind: 'builtin', agentName: 'Ada', runtimeId: 'rt', projectId: null, instructions: 'Fix the budget', model: null,
+  access: { objects: {}, default: 'edit', askFirst: [], acceptance: [] }, startedBy: 'u1',
+});
+const step = (eventId: string, type: StepType) => ({ input: boundedStep({ eventId, type, title: eventId, detail: 'a long detail', wrote: true }), ok: true });
+/** A run with a criterion, a host step, a canvas step and a message: five rows. */
+async function seeded(agentRef: string, at: Date): Promise<number> {
+  const run = (await store.start(tenantId, objectId, input(agentRef), [{ criterionId: 'a', text: 'Adds up' }], at))!;
+  await store.addSteps(tenantId, run.id, [step('e1', 'evidence'), step('c1', 'canvas')], at);
+  await store.addControl(tenantId, run.id, { message: 'Use euros', sentBy: 'u2' }, at);
+  return run.id;
+}
+const mine = () => db.select().from(runs).where(eq(runs.tenantId, tenantId));
+
+describe('the narrow reads', () => {
+  it('regression: a list reads the criteria and only the steps they cite, without detail or instructions', async () => {
+    const first = await seeded('one', NOW);
+    const second = await seeded('two', NOW);
+    const rows = await store.children(tenantId, [first]);
+    const check = rows.find((row) => row.kind === 'session_agent_check')!;
+    const cited = rows.find((row) => row.kind === 'session_agent_step')!;
+    await store.saveCheck(tenantId, check.id, 'succeeded', { evidence: [cited.id] }, NOW);
+
+    const listed = await store.list(tenantId, objectId, 20);
+    expect(listed.map(({ id }) => id)).toEqual([second, first]);
+    expect(listed[0]!.input).toMatchObject({ agentRef: 'two', startedBy: 'u1' });
+    expect(listed[0]!.input).not.toHaveProperty('instructions');
+    expect(listed[0]!.input).not.toHaveProperty('access');
+
+    const read = await store.checksWithEvidence(tenantId, objectId, [first, second]);
+    expect(read.map(({ kind }) => kind).sort()).toEqual(['session_agent_check', 'session_agent_check', 'session_agent_step']);
+    expect(read.find(({ id }) => id === cited.id)!.input).not.toHaveProperty('detail');
+    expect(toRunView(listed[1]!, read, NOW).checks).toMatchObject([{ verdict: 'passed', evidence: [cited.id] }]);
+  });
+
+  it('regression: a heartbeat reads the undelivered messages only, and the host\'s limit counts the host\'s steps only', async () => {
+    const id = await seeded('one', NOW);
+    const [waiting, ...rest] = await store.queuedControls(tenantId, id);
+    expect(rest).toEqual([]);
+    expect(waiting!.input.message).toBe('Use euros');
+    await store.acknowledgeControls(tenantId, id, [waiting!.id], NOW);
+    expect(await store.queuedControls(tenantId, id)).toEqual([]);
+    expect(await store.countSteps(tenantId, id)).toBe(2);
+    expect(await store.countSteps(tenantId, id, HOST_STEP_TYPES)).toBe(1);
+  });
+});
+
+describe('retention', () => {
+  const sweep = async () => {
+    const failed: unknown[] = [];
+    await runSessionAgentRunRetention(db, NOW, (_name, error) => failed.push(error));
+    expect(failed).toEqual([]);
+  };
+  /** How many days this tenant's plan keeps history, as every other history purge reads it. */
+  const planDays = async () => [...await tenantsByHistoryWindow(db, NOW)].find(([, ids]) => ids.includes(tenantId))![0];
+
+  it('regression: a run is kept for as long as the tenant\'s plan keeps history, then goes with everything under it', async () => {
+    await db.update(tenants).set({ plan: 'teams', billingStatus: 'active' }).where(eq(tenants.id, tenantId));
+    const days = await planDays();
+    expect(days).toBeGreaterThan(365);
+    const old = ago((days + 1) * DAY_MS);
+    await seeded('old', old);
+    const recent = await seeded('recent', ago((days - 1) * DAY_MS));
+    await db.insert(runs).values({ tenantId, kind: 'job', status: 'succeeded', updatedAt: old });
+    await sweep();
+    const left = await mine();
+    expect(left.filter((row) => row.kind === 'session_agent').map(({ id }) => id)).toEqual([recent]);
+    expect(left.filter((row) => row.parentRunId !== null)).toHaveLength(4);
+    expect(left.filter((row) => row.kind === 'job')).toHaveLength(1);
+  });
+
+  it('regression: a long run that still reports is active, however long ago it started', async () => {
+    const id = await seeded('long', ago((await planDays() + 1) * DAY_MS));
+    await store.touch(tenantId, id, NOW);
+    await sweep();
+    expect(await mine()).toHaveLength(5);
+  });
+
+  it('regression: a deleted session keeps its runs while it can be restored, and loses them once it is purged', async () => {
+    const id = await seeded('one', ago(DAY_MS));
+    await store.move(tenantId, id, ['running'], 'succeeded', {}, ago(DAY_MS));
+    await db.update(creationSessions).set({ status: 'deleted', archivedAt: NOW }).where(eq(creationSessions.id, sessionId));

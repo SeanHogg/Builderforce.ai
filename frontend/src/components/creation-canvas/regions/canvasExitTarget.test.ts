@@ -13,11 +13,11 @@ describe('canvasExitTarget — where closing a surface lands', () => {
 
   it('closes to the recorded origin when there is one', () => {
     expect(canvasExitTarget('media', 'insights', 'knowledge')).toBe('knowledge');
-    expect(canvasExitTarget('canvas', 'site', 'graph')).toBe('graph');
+    expect(canvasExitTarget('canvas', 'site', 'room')).toBe('room');
   });
 
   it('keeps the lens exit for a surface drawn on its own (an object opened with no origin)', () => {
-    // The media lens's entry view is the flat board.
-    expect(canvasExitTarget('media', 'timeline', null)).toBe('graph');
+    // The media lens's entry view is the World.
+    expect(canvasExitTarget('media', 'timeline', null)).toBe('room');
   });
 });

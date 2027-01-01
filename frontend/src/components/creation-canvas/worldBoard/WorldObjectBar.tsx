@@ -49,15 +49,15 @@ export function WorldObjectBar() {
     fit: () => camera()?.fit(),
     map: () => { camera()?.fromAbove?.(); camera()?.fit(); },
   };
-  return <div ref={row} className={styles.bar} data-testid="world-object-bar">
+  return <div ref={row} className={styles.bar} data-testid="world-object-bar" data-tour="creation-object-palette">
     <IconBar
       label={t('label')} mode="toggle" value={objectPickerOpen ? 'add' : canvasGesture === 'select' ? 'select' : null} onPick={(id) => tools[id]?.()}
       items={[
-        ...(cardsEditable ? [{ id: 'add', label: t('add'), icon: 'add-object' }] : []),
+        ...(cardsEditable ? [{ id: 'add', label: t('add'), icon: 'add-object', data: { 'data-testid': 'canvas-quick-add' } }] : []),
         { id: 'select', label: t('select'), icon: 'marquee-select' },
         ...(cardsEditable ? [{ id: 'draw', label: t('draw'), icon: 'draw' }] : []),
       ]}
     />
-    <IconBar label={t('look')} mode="actions" value={null} onPick={(id) => looks[id]?.()} items={[{ id: 'fit', label: t('fit'), icon: 'fit-view' }, { id: 'map', label: t('map'), icon: 'minimap' }]} />
+    <IconBar label={t('look')} mode="actions" value={null} onPick={(id) => looks[id]?.()} items={[{ id: 'fit', label: t('fit'), icon: 'fit-view', data: { 'data-testid': 'canvas-view-fit' } }, { id: 'map', label: t('map'), icon: 'minimap' }]} />
   </div>;
 }

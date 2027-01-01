@@ -6,10 +6,8 @@ import bodiesStyles from '../styles/bodies.module.css';
 import nodeStyles from '../styles/node.module.css';
 import { useLiveActivityLabels } from '@/i18n/useLiveActivityLabels';
 import { CanvasRunActivity } from '../CanvasRunActivity';
-import { BrainSurface, type BrainSurfaceBodyProps } from '../BrainSurface';
+import type { BrainSurfaceBodyProps } from '../BrainSurface';
 import { BrainErrorBanner } from '@/components/brain/BrainErrorBanner';
-import { BrainSurfaceActions } from '../BrainSurfaceActions';
-import { BrainSurfaceViewProvider } from '../brainSurfaceView';
 import { useBrainSurface } from '../brainSurfaceContext';
 import type { CreationBodyProps } from './types';
 import { BrainMark } from '@seanhogg/builderforce-brain-ui';
@@ -31,102 +29,39 @@ function canvasChatMessages(data: CreationNodeData): CanvasChatMessage[] {
 }
 
 /**
- * The Brain Object — the conversation itself, its mark, or an anchor pointing at it.
+ * The Brain Object — Brain's mark, or a preview of the conversation with the way into it.
  *
- * There is exactly ONE Brain transcript on the canvas at a time. Where it renders is
- * the user's placement choice: docked to an edge, or right here in the graph. When it
- * is inline the Object IS the chat, because a small chat card hovering over a board
- * that already carries a Brain Object was two live views of one conversation — the
- * "which one am I actually talking to?" confusion this canvas exists to avoid.
+ * The conversation is never drawn in here: it lives in the dock, so there is exactly ONE
+ * Brain transcript on the canvas.
  *
- * When it is docked the Object collapses to Brain's MARK. A full card repeating the
- * latest exchange beside a full-height dock showing that same exchange is the same
- * confusion in a quieter form: two frames of reference for one Brain. Docked, the
- * board keeps Brain's place in the graph (its edges are what scope a prompt), shows
- * that it is working, and sends every reading of the conversation to the dock.
+ * While the dock is open the Object is Brain's MARK. A card repeating the latest exchange
+ * beside a full-height dock showing that same exchange is two frames of reference for one
+ * Brain, so the Object keeps Brain's place in the graph (its edges are what scope a
+ * prompt), shows that it is working, and sends every reading to the dock.
  *
- * The anchor — the latest exchange — survives for the cases where there is no visible
- * surface to defer to: presenting, and a Brain the user has closed. There the Object
- * is the only reading of the conversation left, so it keeps showing one.
+ * While the dock is closed the Object previews the latest exchange and opens the dock.
  *
- * Reading the placement from context rather than a prop is deliberate: `nodeTypes` has
- * to keep a stable identity or React Flow remounts the whole board, and consuming the
- * context HERE (not in CreationNode) means a streaming reply re-renders this node
- * alone rather than every Object on the canvas.
+ * It reads the surface from context HERE rather than in CreationNode, so a change of the
+ * surface re-renders this card alone rather than every Object on the canvas.
  */
 export function BrainObjectBody({ id: nodeId, data }: CreationBodyProps) {
-  const t = useTranslations('creationCanvas');
   const surface = useBrainSurface();
 
-  // `open` already excludes presenting, so the mark only ever stands in for a dock
-  // the user can actually see and get back to.
-  if (surface && surface.open && surface.mode === 'docked') {
+  if (surface?.open) {
     return <BrainMarkerBody data={data} onOpen={() => surface.onOpen(nodeId)} />;
   }
 
-  if (!surface || !surface.open || surface.mode !== 'inline') {
-    // No handler while presenting: nothing can reveal Brain there, and an anchor that
-    // offers a way in and then does nothing is worse than an anchor that stays quiet.
-    return <BrainAnchorBody
-      data={data}
-      // Replies that landed while this conversation was not on screen. The docked
-      // launcher pill wears the same number from the same count — published on the
-      // surface context (`useBrainUnreadReplies`) rather than counted twice, because two
-      // answers to "did anything arrive" drift the first time either changes.
-      unread={surface?.unreadReplies ?? 0}
-      runKey={surface?.runKey}
-      onOpen={surface?.canOpen ? () => surface.onOpen(nodeId) : undefined}
-      refusal={surface?.refusal ?? null}
-    />;
-  }
-
-  return (
-    // Clicks are contained here on purpose. Selecting the Brain Object reveals the
-    // conversation, so without this every control inside the conversation would also
-    // re-reveal it — closing Brain would reopen it on the way back up. The Object's
-    // header is outside this section and still selects the node normally.
-    <BrainSurfaceViewProvider>
-    <section
-      className={`${nodeStyles.brainObjectChat} nodrag nowheel`}
-      aria-label={t('brainDock')}
-      onClick={(event) => event.stopPropagation()}
-    >
-      <BrainSurface
-        header={<div className={styles.brainObjectChatBar}>
-          <BrainSurfaceActions
-            mode={surface.mode}
-            showExecutionSteps={surface.showExecutionSteps}
-            onModeChange={surface.onModeChange}
-            onShowExecutionStepsChange={surface.onShowExecutionStepsChange}
-            onClose={surface.onClose}
-          />
-        </div>}
-        showExecutionSteps={surface.showExecutionSteps}
-        messages={surface.messages}
-        trace={surface.trace}
-        running={surface.running}
-        runStartedAt={surface.runStartedAt}
-        pendingTurn={surface.pendingRunTurn}
-        servedBy={surface.runServedBy ?? undefined}
-        runKey={surface.runKey}
-        // No boardId: the conflicts card renders in the dock / chat lens only (one reader, one subscription).
-        node={surface.nodes.find((candidate) => candidate.id === nodeId) ?? null}
-        nodes={surface.nodes}
-        edges={surface.edges}
-        collaborators={surface.collaborators}
-        joinedCollaborator={surface.joinedCollaborator}
-        onReplayMessage={surface.onReplayMessage}
-        onAnswerQuestion={surface.onAnswerQuestion}
-        onRateMessage={surface.onRateMessage}
-        ratings={surface.ratings}
-        guestSignup={surface.guestSignup}
-        refusal={surface.refusal ?? null}
-        composerId={surface.composerId}
-        {...(surface.composerCommands ? { composerCommands: surface.composerCommands } : {})}
-      />
-    </section>
-    </BrainSurfaceViewProvider>
-  );
+  return <BrainAnchorBody
+    data={data}
+    // Replies that landed while this conversation was not on screen. The
+    // launcher pill wears the same number from the same count — published on the
+    // surface context (`useBrainUnreadReplies`) rather than counted twice, because two
+    // answers to "did anything arrive" drift the first time either changes.
+    unread={surface?.unreadReplies ?? 0}
+    runKey={surface?.runKey}
+    onOpen={surface?.canOpen ? () => surface.onOpen(nodeId) : undefined}
+    refusal={surface?.refusal ?? null}
+  />;
 }
 
 /** Whether the turn mirrored onto this Object is in flight, and since when. */
@@ -172,9 +107,8 @@ function BrainMarkerBody({ data, onOpen }: { data: CreationNodeData; onOpen: () 
 
 /**
  * The anchor: Brain's place in the graph (its connections are what scope a prompt)
- * plus the latest exchange — the reading shown when the board is the ONLY surface
- * left. That is presenting, where nothing can reveal Brain, and an inline Brain the
- * user closed, where the Object is where the conversation would come back.
+ * plus the latest exchange — the reading shown while the dock is closed, with the
+ * button that opens it.
  *
  * It narrates a running turn with the SAME signal as the dock — a Brain that is
  * clearly working on the board, not a card frozen on a stale reply — and keeps the

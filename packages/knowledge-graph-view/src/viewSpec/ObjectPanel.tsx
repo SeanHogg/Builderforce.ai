@@ -134,6 +134,7 @@ export function ObjectPanel({ copy, view }: { copy: AgentWorldCopy; view: Object
                 <span className="aw-otitle"><ObjectTitle copy={copy} title={view.title} onRename={view.onRename} />{view.kind ? <span className="ds-chip tag" data-testid="agent-world-object-kind">{view.kind}</span> : null}</span>
                 {view.readings ? <Readings copy={copy} readings={view.readings} /> : null}
                 {run}{publish}
+                {view.onEnter && <button type="button" className="ds-btn sm" data-testid="agent-world-object-enter" onClick={view.onEnter}><Icon name="enter" size={14} /><span>{copy.actEnter}</span></button>}
                 <button type="button" className="ds-btn sm icon" data-testid="agent-world-object-fullscreen" ref={trigger} aria-label={copy.fullScreen} title={copy.fullScreen} onClick={openFull}><Icon name="fullscreen" size={14} /></button>
                 <button type="button" className="ds-btn sm icon" data-testid="agent-world-object-close" aria-label={copy.close} title={copy.close} onClick={view.onClose}><Icon name="close" size={14} /></button>
             </div>

@@ -12,7 +12,6 @@ import {
   BRAIN_DOCK_MAX_WIDTH,
   BRAIN_DOCK_MIN_WIDTH,
   clampBrainDockWidth,
-  type BrainDockMode,
   type BrainDockSide,
   type BrainDockSize,
 } from './brainDockPreferences';
@@ -25,15 +24,12 @@ import {
  * which one they were talking to. The conversation, what Brain is doing right now,
  * what the turn cost, and its connected work were consolidated into one surface.
  *
- * That surface has three placements, and all render the SAME body (`BrainSurface`):
+ * That surface has two placements, and both render the SAME body (`BrainSurface`):
  *   - docked  (`BrainDock`)  — a full-height panel on the left or right edge
- *   - inline  (the Brain Object on the graph, `BrainObjectBody`)
  *   - the Chat lens (`CanvasChatSurface`) — the conversation as the whole canvas
  *
- * There is no small floating card any more. A card hovering over a board that
- * already carries a Brain Object put two live transcripts of one conversation on
- * screen at once — the very confusion this consolidation exists to remove. When the
- * surface is small it is now simply the Object, where Brain's connections already are.
+ * The conversation is never drawn inside a card or as a card floating over the stage: that
+ * put two live transcripts of one conversation on screen at once.
  *
  * The prompt is not OWNED here — it belongs to the canvas, which keeps it in the centre
  * of the page where every chat product people already use puts it. But it has a docked
@@ -67,12 +63,10 @@ export interface BrainDockProps extends BrainSurfaceBodyProps {
    *  which is the only state in which this panel is the one thing that can release it. */
   onUndockPrompt?: () => void;
   onHistory?: () => void;
-  mode: BrainDockMode;
   side: BrainDockSide;
   size: BrainDockSize;
   /** Current rendered width in px, preset or dragged. */
   width: number;
-  onModeChange: (mode: BrainDockMode) => void;
   onSideChange: (side: BrainDockSide) => void;
   onSizeChange: (size: BrainDockSize) => void;
   /** commit=false during a drag (live reflow only); true when the user settles. */
@@ -83,8 +77,8 @@ export interface BrainDockProps extends BrainSurfaceBodyProps {
 
 /** The edge placement: a full-height panel the board reserves width for. */
 export function BrainDock({
-  mode, side, size, width, composer, onUndockPrompt, onHistory,
-  onModeChange, onSideChange, onSizeChange, onWidthChange, onShowExecutionStepsChange, onClose,
+  side, size, width, composer, onUndockPrompt, onHistory,
+  onSideChange, onSizeChange, onWidthChange, onShowExecutionStepsChange, onClose,
   ...conversation
 }: BrainDockProps) {
   const t = useTranslations('creationCanvas');
@@ -130,7 +124,6 @@ export function BrainDock({
       <aside
         ref={dockRef}
         className={shellStyles.brainDock}
-        data-mode={mode}
         data-side={side}
         data-size={size}
         style={{ '--brain-dock-size': `${width}px` } as CSSProperties}
@@ -170,11 +163,9 @@ export function BrainDock({
           title={t('brain')}
           running={conversation.running}
           actions={<BrainSurfaceActions
-            mode={mode}
             side={side}
             size={size}
             showExecutionSteps={conversation.showExecutionSteps}
-            onModeChange={onModeChange}
             onSideChange={onSideChange}
             onSizeChange={onSizeChange}
             onShowExecutionStepsChange={onShowExecutionStepsChange}

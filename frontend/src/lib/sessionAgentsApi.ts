@@ -2,10 +2,11 @@
  * Client for the agents of a creation session: what each may do there, its runs, and what waits for a person
  * (api `presentation/routes/sessionAgentRoutes.ts`, `sessionAgentRunRoutes.ts`, and `GET /api/approvals?sessionId=`).
  *
- * A run executes in the browser that started it. That host reports through `report` (at least every few minutes, with no events
- * if there are none) and ends with `finish`; every canvas call it makes carries the brief's `canvasTool.agent`.
+ * A run executes in the browser that started it, or in the container of a scheduled run. That host
+ * reports through `report` (at least every few minutes, with no events if there are none) and ends with `finish`; every canvas call it makes carries the brief's `canvasTool.agent`.
  * Approvals listed here are decided with the approvals client, like any other.
  */
+import { sessionAgentPaths, type HostStepType, type SessionAgentRunEnd, type SessionAgentRunEvent, type SessionAgentRunReport, type SessionRunBrief } from '@builderforce/agent-workforce/session-run/contract';
 import type { CanvasAgentToolKey } from '@builderforce/creation-canvas-contract';
 import { apiRequest } from './apiClient';
 
@@ -80,8 +81,8 @@ export interface SessionAgentRun {
   checks: SessionAgentRunCheck[];
 }
 
-/** What a host may report; only `evidence` and `check` can back a verdict. */
-export type HostStepType = 'note' | 'step' | 'evidence' | 'check';
+/** What the host of a run exchanges with the API is shared with the scheduled container run, which hosts runs too. */
+export type { SessionAgentRunEvent, SessionAgentRunReport };
 
 export interface SessionAgentRunStep {
   id: number;
@@ -101,40 +102,11 @@ export interface SessionAgentRunStep {
 export interface SessionAgentRunDetail extends SessionAgentRun { steps: SessionAgentRunStep[] }
 
 /** What the runtime is given to run. */
-export interface SessionAgentBrief {
-  runId: number;
-  sessionId: string;
-  projectId: number | null;
+export interface SessionAgentBrief extends SessionRunBrief {
   agent: { ref: string; kind: SessionAgentKind; name: string };
-  model: string | null;
   instructions: string;
-  tools: CanvasAgentToolKey[];
   access: SessionAgentAccess;
   acceptance: AcceptanceCriterion[];
-  /** Send `agent` exactly as it is with every canvas call, or the call is not checked and recorded as this run's. */
-  canvasTool: { path: string; agent: { id: string; name: string; runId: number } };
-  prompt: string;
-}
-
-export interface SessionAgentRunEvent {
-  /** The host's own id: reporting an event twice stores it once. */
-  eventId: string;
-  type: HostStepType;
-  title: string;
-  detail?: string;
-  tool?: string;
-  objectIds?: string[];
-  /** False: the step failed, or the check did not hold. */
-  ok?: boolean;
-}
-
-export interface SessionAgentRunReport {
-  /** Anything but `running`: stop the agent. */
-  status: 'running' | 'succeeded' | 'failed' | 'cancelled';
-  /** False: the events were not stored (the run is over, or holds as many as it keeps). */
-  accepted: boolean;
-  /** Messages for the agent. Each is repeated until a later report lists its id as delivered. */
-  controls: Array<{ id: number; message: string }>;
 }
 
 export interface SessionApproval {
@@ -154,17 +126,16 @@ export interface SessionApproval {
   canvasEdit: { tool: string; args: Record<string, unknown>; objectIds: string[]; creates: boolean; runId: number | null } | null;
 }
 
-const sessionPath = (sessionId: string) => `/api/creation-sessions/${encodeURIComponent(sessionId)}`;
-const runPath = (sessionId: string, runId: number) => `${sessionPath(sessionId)}/agent-runs/${runId}`;
+const { agents: agentsPath, runs: runsPath, run: runPath } = sessionAgentPaths;
 const post = (body: unknown) => ({ method: 'POST', body: JSON.stringify(body) });
 
 export const sessionAgentsApi = {
   list: async (sessionId: string): Promise<SessionAgent[]> =>
-    (await apiRequest<{ agents: SessionAgent[] }>(`${sessionPath(sessionId)}/agents`)).agents,
+    (await apiRequest<{ agents: SessionAgent[] }>(agentsPath(sessionId))).agents,
   save: async (sessionId: string, agent: SaveSessionAgent): Promise<SessionAgent> =>
-    (await apiRequest<{ agent: SessionAgent }>(`${sessionPath(sessionId)}/agents`, { method: 'PUT', body: JSON.stringify(agent) })).agent,
+    (await apiRequest<{ agent: SessionAgent }>(agentsPath(sessionId), { method: 'PUT', body: JSON.stringify(agent) })).agent,
   remove: async (sessionId: string, agentRef: string): Promise<void> => {
-    await apiRequest(`${sessionPath(sessionId)}/agents?agentRef=${encodeURIComponent(agentRef)}`, { method: 'DELETE' });
+    await apiRequest(`${agentsPath(sessionId)}?agentRef=${encodeURIComponent(agentRef)}`, { method: 'DELETE' });
   },
   /** What waits for a person in this session: its agents' changes, and the cloud runs of its projects. */
   approvals: async (sessionId: string): Promise<SessionApproval[]> =>
@@ -174,15 +145,15 @@ export const sessionAgentsApi = {
 export const sessionAgentRunsApi = {
   /** 409 is an expected answer (`runtime_unavailable`, `already_running`, `no_instructions` …): the panel words it by its code. */
   start: (sessionId: string, agentRef: string, runtime?: { id: string }): Promise<{ run: SessionAgentRun; brief: SessionAgentBrief }> =>
-    apiRequest(`${sessionPath(sessionId)}/agent-runs`, { ...post({ agentRef, ...(runtime ? { runtime } : {}) }), expectedErrors: [409] }),
+    apiRequest(runsPath(sessionId), { ...post({ agentRef, ...(runtime ? { runtime } : {}) }), expectedErrors: [409] }),
   list: async (sessionId: string): Promise<SessionAgentRun[]> =>
-    (await apiRequest<{ runs: SessionAgentRun[] }>(`${sessionPath(sessionId)}/agent-runs`)).runs,
+    (await apiRequest<{ runs: SessionAgentRun[] }>(runsPath(sessionId))).runs,
   get: async (sessionId: string, runId: number): Promise<SessionAgentRunDetail> =>
     (await apiRequest<{ run: SessionAgentRunDetail }>(runPath(sessionId, runId))).run,
   report: (sessionId: string, runId: number, events: SessionAgentRunEvent[], delivered: number[] = []): Promise<SessionAgentRunReport> =>
     apiRequest(`${runPath(sessionId, runId)}/events`, post({ events, delivered })),
   /** `models`: every model that did the work. Without one the review cannot use a different model, so it checks nothing. */
-  finish: async (sessionId: string, runId: number, end: { outcome: 'succeeded' | 'failed'; models: string[]; summary?: string; error?: string }): Promise<SessionAgentRunDetail> =>
+  finish: async (sessionId: string, runId: number, end: SessionAgentRunEnd): Promise<SessionAgentRunDetail> =>
     (await apiRequest<{ run: SessionAgentRunDetail }>(`${runPath(sessionId, runId)}/finish`, { ...post(end), expectedErrors: [409] })).run,
   cancel: async (sessionId: string, runId: number): Promise<SessionAgentRunDetail> =>
     (await apiRequest<{ run: SessionAgentRunDetail }>(`${runPath(sessionId, runId)}/control`, { ...post({ action: 'cancel' }), expectedErrors: [409] })).run,

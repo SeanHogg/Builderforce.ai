@@ -1,5 +1,5 @@
 /** The board as ONE loop of a Brain turn sees it — the canvas snapshot the model reads. */
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '@/domains/canvas/domain/boardGraph';
 import { aiContextGate, boardInventory, scopeNote } from '@/lib/canvasContextSnapshot';
 import { specBoardOf } from '../canvasNodeHelpers';
 import { creationObjectDefinition } from '../creationObjectRegistry';

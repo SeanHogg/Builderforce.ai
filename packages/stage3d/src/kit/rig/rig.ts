@@ -247,11 +247,16 @@ export class RigController extends RigState {
         this.release();
         const o = this.orbit, k = 1 / Math.max(1e-6, this.pxPerWorld), yaw = (o.yaw * Math.PI) / 180;
         const c = Math.cos(yaw), s = Math.sin(yaw);
-        const limit = (this.fitView?.radius ?? Infinity) * 1.1, h = this.orbitHome;
-        this.orbit = { ...o, tx: clamp(o.tx - (dx * c + dy * s) * k, h.tx - limit, h.tx + limit), tz: clamp(o.tz + (dx * s - dy * c) * k, h.tz - limit, h.tz + limit) };
+        const limit = (this.fitView?.radius ?? Infinity) * 1.1, h = this.orbitHome, e = this.groundExtent;
+        this.orbit = { ...o,
+            tx: clamp(o.tx - (dx * c + dy * s) * k, Math.min(h.tx - limit, e?.minX ?? Infinity), Math.max(h.tx + limit, e?.maxX ?? -Infinity)),
+            tz: clamp(o.tz + (dx * s - dy * c) * k, Math.min(h.tz - limit, e?.minZ ?? Infinity), Math.max(h.tz + limit, e?.maxZ ?? -Infinity)) };
         this.moved = true; this.reframed = true;
         this.changed();
     }
+
+    /** How far the content reaches on the ground, so `groundPanBy` can carry the view to all of it; null = the fitted content alone. */
+    setGroundExtent(extent: GroundExtent | null): void { this.groundExtent = extent; }
 
     /** The view from straight above (the nav's Top): pitched nearly down and squared to the axes, tweened; the pitch stays in range. */
     topView(now: number, ms: number = TWEEN_MS): void {

@@ -30,21 +30,7 @@ vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')
   (await import('@/i18n/messages/en.json')).default as Record<string, unknown>,
 ));
 
-vi.mock('@xyflow/react', async () => {
-  const inert = () => null;
-  return {
-    Handle: inert, useNodeId: () => 'node', NodeResizer: inert, Position: { Left: 'left', Right: 'right' },
-    // An empty board: these cards are rendered on their own, so no object here has
-    // been given an authored size.
-    useStore: (selector: (state: { nodeLookup: Map<string, unknown> }) => unknown) => selector({ nodeLookup: new Map() }),
-  };
-});
-
-const nodeProps = {
-  id: 'object-1', type: 'creation' as const, selected: false, dragging: false, zIndex: 0,
-  selectable: true, deletable: true, draggable: true, isConnectable: true,
-  positionAbsoluteX: 0, positionAbsoluteY: 0,
-};
+const nodeProps = { id: 'object-1', selected: false };
 
 const renderNode = (data: CreationNodeData, overrides: Partial<React.ComponentProps<typeof CreationNode>> = {}) =>
   render(<CreationNode {...nodeProps} data={data} {...overrides} />);

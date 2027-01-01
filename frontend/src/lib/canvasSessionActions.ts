@@ -38,7 +38,7 @@
 
 import {
   canvasSurfaceDefinition,
-  DEFAULT_CANVAS_SURFACE,
+  CANVAS_LANDING_SURFACE,
   type CanvasSurfaceId,
 } from './canvasSurfaces';
 
@@ -92,15 +92,14 @@ export type CanvasSessionActionCluster = 'idea' | 'make' | 'run' | 'measure' | '
  * The bar used to be the same eight buttons on every surface, which put "align the
  * selected objects" and "read the outcome numbers for this board" on a conversation that
  * has no objects on it — a control whose only possible answer is nothing. The obvious fix
- * is `surfaces: ['graph', 'room']` on each entry, and it is the wrong one: every future
+ * is `surfaces: ['room', 'knowledge']` on each entry, and it is the wrong one: every future
  * surface would have to be added to every list that happens to apply to it, in a file
  * about actions, and the lists would drift the moment somebody forgot one.
  *
- * So an action declares its REQUIREMENT and the surface registry answers it. `objects`
- * reads `showsObjects`; `board` reads `showsBoard`. A new surface declares those two flags
- * once, as it already must, and the whole bar composes itself correctly for it.
+ * So an action declares its REQUIREMENT and the surface registry answers it: `objects` needs the World's ground, where this
+ * canvas's objects stand and take the pen (`worldReading`).
  */
-export type CanvasSessionActionNeed = 'objects' | 'board';
+export type CanvasSessionActionNeed = 'objects';
 
 export interface CanvasSessionActionDef {
   id: CanvasSessionActionId;
@@ -165,7 +164,7 @@ export const CANVAS_SESSION_ACTIONS: readonly CanvasSessionActionDef[] = [
   // Draw was a row in the ••• sheet, which filed "make a mark" alongside "export the
   // session" — one is the first thing anybody does on a canvas and the other is a
   // once-a-month errand.
-  { id: 'draw', cluster: 'idea', order: 0, chrome: 'icon', state: 'pressed', labelKey: 'draw', activeLabelKey: 'stopDrawing', needs: 'board' },
+  { id: 'draw', cluster: 'idea', order: 0, chrome: 'icon', state: 'pressed', labelKey: 'draw', activeLabelKey: 'stopDrawing', needs: 'objects' },
 
   // ── MAKE · "Build it." ──────────────────────────────────────────────────────────
   // The three ways you shape what is already down. The prompt toggle is contributed by
@@ -325,17 +324,12 @@ const BY_ID = new Map<CanvasSessionActionId, CanvasSessionActionDef>(
  *
  * ONE filter, asked by the bar, the actions sheet and the tests alike — so "is this button
  * on screen right now" has a single answer and a cluster of one can never be drawn as an
- * empty trough. Passing no surface answers for the board, which is what a caller that has
+ * empty trough. Passing no surface answers for the World, which is what a caller that has
  * not got one (a test, a story) means.
  */
-export function canvasSessionActionsFor(surface: CanvasSurfaceId = DEFAULT_CANVAS_SURFACE): readonly CanvasSessionActionDef[] {
-  const def = canvasSurfaceDefinition(surface);
-  return CANVAS_SESSION_ACTIONS.filter((action) => {
-    // The World's ground shows the objects and takes the pen, whichever reading of it is up.
-    if (action.needs === 'objects') return def.showsObjects || def.worldReading !== undefined;
-    if (action.needs === 'board') return def.showsBoard || def.worldReading !== undefined;
-    return true;
-  }).sort((a, b) => a.order - b.order);
+export function canvasSessionActionsFor(surface: CanvasSurfaceId = CANVAS_LANDING_SURFACE): readonly CanvasSessionActionDef[] {
+  const onGround = canvasSurfaceDefinition(surface).worldReading !== undefined;
+  return CANVAS_SESSION_ACTIONS.filter((action) => onGround || action.needs !== 'objects').sort((a, b) => a.order - b.order);
 }
 
 /** Declaration order, grouped into the troughs the bar draws on THIS surface. */

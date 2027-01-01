@@ -28,7 +28,7 @@
 // Types only: this module is reached from the root layout (Sidebar → SessionList → canvasBoard),
 // and the `MarkerType` VALUE import put all of React Flow + d3 in every Worker route function.
 // `EdgeMarker['type']` accepts React Flow's own marker strings, so the values below are its.
-import type { Edge, EdgeMarker } from '@xyflow/react';
+import type { Edge, EdgeMarker } from '@/domains/canvas/domain/boardGraph';
 
 /** How the stroke is drawn. */
 export const CONNECTION_LINES = ['solid', 'dashed', 'dotted'] as const;

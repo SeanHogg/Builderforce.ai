@@ -12,15 +12,14 @@ import type { SurfaceComposerCommands } from '@/lib/brain/composerCommands/useSu
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')).realCatalogIntlMock(
   (await import('@/i18n/messages/en.json')).default as Record<string, unknown>,
 ));
-vi.mock('@xyflow/react', async () => ({ Handle: () => null, useNodeId: () => 'node', NodeResizer: () => null, Position: { Left: 'left', Right: 'right' } }));
 vi.mock('@/components/brain/ComposerCommandFailure', () => ({
   ComposerCommandFailure: ({ commands }: { commands: { failure: unknown } }) => (commands.failure ? <div data-testid="command-failure" /> : null),
 }));
 
 const dockProps = {
-  mode: 'docked' as const, side: 'right' as const, size: 'slim' as const, width: 330,
+  side: 'right' as const, size: 'slim' as const, width: 330,
   showExecutionSteps: false,
-  onModeChange: vi.fn(), onSideChange: vi.fn(), onSizeChange: vi.fn(), onWidthChange: vi.fn(),
+  onSideChange: vi.fn(), onSizeChange: vi.fn(), onWidthChange: vi.fn(),
   onShowExecutionStepsChange: vi.fn(), onClose: vi.fn(),
   node: null, nodes: [], edges: [], trace: [], running: false,
 };

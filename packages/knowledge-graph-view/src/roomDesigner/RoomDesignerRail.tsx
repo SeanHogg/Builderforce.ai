@@ -1,34 +1,37 @@
 /**
  * THE ROOM DESIGNER — the World's Room design tab (mockup M:773, M:859, M:3969-3990), ONE component for the web canvas and the
  * VS Code World. Sections in the mockup's order: the rooms (what this room holds), a layout to start from, furniture to add (or a
- * model of one's own), the picked piece, the walls and floor; then the pinned footer: Sell, Download, Upload.
+ * 3D model of one's own), the picked piece, the levels and layers, the walls and floor; then the pinned footer: Sell, Download,
+ * Upload. Importing and exporting a 3D file are pages of their own, in the panel's place.
  *
  * Host-agnostic by contract (`roomDesignerTypes.ts`): the words are labels, and storing a file, saving a download, opening a
  * design and selling are ports. Every edit goes through the host's ONE writer (`change`), the same one the World's Design mode uses.
  */
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
     ROOM_DESIGN_FILE_MAX_BYTES, ROOM_FURNITURE_KINDS, ROOM_LAYOUT_PRESETS, canvasRoomDesignFrom, isRoomDesignDocument, isRoomDesignReadOnly, isRoomLayoutId,
-    meshFormatFromFileName, roomDesignSummary,
+    lockedRoomPieces, resizeRoomWalls, roomDesignSummary,
     updateRoomFloor, updateRoomWall, type CanvasRoomDesign, type RoomFurnitureKind, type RoomLayoutId,
 } from '@builderforce/creation-canvas-contract';
+import { IconBar } from '@builderforce/design-system/react';
 import { hexColor } from '@builderforce/design-system/tokens';
 import type { RoomPalette } from '@builderforce/stage3d';
+import { fillTemplate } from '../template';
+import { NumberField } from './NumberField';
+import { RoomExportPage } from './RoomExportPage';
+import { RoomImportPage } from './RoomImportPage';
+import { RoomLayersSection } from './RoomLayersSection';
+import { RoomLevelsSection } from './RoomLevelsSection';
 import { RoomPieceInspector } from './RoomPieceInspector';
 import { useFurnitureDesigner } from './useFurnitureDesigner';
-import type { RoomDesignerLabels, RoomDesignerPorts, RoomDesignerRooms, RoomPieceSelection } from './roomDesignerTypes';
+import { useOpenedOffice } from './useOpenedOffice';
+import type { RoomDesignerLabels, RoomDesignerPorts, RoomDesignerRooms, RoomPieceSelection, RoomSurroundings } from './roomDesignerTypes';
 import '../dsButton.css';
 import './roomDesigner.css';
 
 /** Everything a person can place by pressing a tile. An uploaded model has its own button. */
 const FURNITURE_TILES: readonly RoomFurnitureKind[] = ROOM_FURNITURE_KINDS.filter((kind) => kind !== 'model');
-const MODEL_ACCEPT = '.stl,.obj,.gltf,.glb,.step,.stp';
-
-function numberIn(value: string, min: number, max: number): number | null {
-    const n = Number.parseFloat(value);
-    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : null;
-}
 
 /** A design read from an uploaded file, or null when it is not a room (the contract's ONE predicate, `isRoomDesignDocument`). */
 export function roomDesignFromUpload(parsed: unknown): CanvasRoomDesign | null {
@@ -38,6 +41,21 @@ export function roomDesignFromUpload(parsed: unknown): CanvasRoomDesign | null {
 /** The `.room.json` name for a room titled `title`. */
 export function roomFileName(title: string): string {
     return `${title.replace(/[^\w-]+/g, '-').toLowerCase() || 'room'}.room.json`;
+}
+
+type Page = 'import' | 'export';
+
+/** The open page, and the keyboard back on the button that opened it once it closes. */
+function useRailPage() {
+    const [page, setPage] = useState<Page | null>(null);
+    const rail = useRef<HTMLElement>(null);
+    const from = useRef<Page | null>(null);
+    useEffect(() => {
+        if (page) { from.current = page; return; }
+        if (from.current) rail.current?.querySelector<HTMLElement>(`[data-iconbar-item="${from.current}"]`)?.focus();
+        from.current = null;
+    }, [page]);
+    return { page, setPage, rail, close: () => setPage(null) };
 }
 
 export interface RoomDesignerRailProps {
@@ -50,32 +68,26 @@ export interface RoomDesignerRailProps {
     /** Absent ⇒ the one HQ room, nothing to switch between. */
     rooms?: RoomDesignerRooms | undefined;
     selection: RoomPieceSelection;
+    /** What an export of the whole World puts around the office. Absent ⇒ the office is all there is to export. */
+    surroundings?: RoomSurroundings | undefined;
     palette: RoomPalette;
     labels: RoomDesignerLabels;
     ports: RoomDesignerPorts;
 }
 
-export function RoomDesignerRail({ design, change, applyPreset, title, rooms, selection, palette, labels, ports }: RoomDesignerRailProps) {
-    const modelInput = useRef<HTMLInputElement>(null);
+export function RoomDesignerRail({ design, change, applyPreset, title, rooms, selection, surroundings, palette, labels, ports }: RoomDesignerRailProps) {
     const designInput = useRef<HTMLInputElement>(null);
-    const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const { page, setPage, rail, close } = useRailPage();
     const designer = useFurnitureDesigner(design, change, selection);
+    const opened = useOpenedOffice(design, designer.editRoom);
     const summary = roomDesignSummary(design);
     const layoutName = (layout: string) => labels.layout[isRoomLayoutId(layout) ? layout : 'custom'];
     const counts = (seats: number, pieces: number, area: number) => labels.summary({ seats, pieces, area: Math.round(area) });
+    const name = title || layoutName(design.layout);
+    // A layout replaces every piece, and a locked one may not be deleted.
+    const presetsLocked = lockedRoomPieces(design).size > 0;
 
-    const uploadModel = async (file: File) => {
-        setError(null);
-        const format = meshFormatFromFileName(file.name);
-        if (!format) { setError(labels.refusal['unsupported-format']); return; }
-        setBusy(true);
-        const url = await ports.upload(file);
-        setBusy(false);
-        // `add` starts from the latest design, so an edit made while the model uploaded is kept.
-        if (url) designer.add('model', { model: { url, format } });
-        else setError(labels.uploadFailed);
-    };
     const takeDesign = (parsed: unknown) => {
         const next = roomDesignFromUpload(parsed);
         if (!next) setError(labels.uploadDesignFailed);
@@ -123,17 +135,29 @@ export function RoomDesignerRail({ design, change, applyPreset, title, rooms, se
         </div>
     </aside>;
 
-    return <aside className="aw-rd" aria-label={labels.rail} data-testid="room-designer">
+    if (page) return <aside ref={rail} className="aw-rd" aria-label={labels.rail} data-testid="room-designer">
+        {page === 'import'
+            ? <RoomImportPage designer={designer} palette={palette} labels={labels} ports={ports} onClose={close}
+                onOpened={(office, dropped) => { opened.take(office, dropped); selection.select(null); close(); }} />
+            : <RoomExportPage design={design} title={name} picked={designer.selected?.id ?? null} surroundings={surroundings} palette={palette} labels={labels} ports={ports} onClose={close} />}
+    </aside>;
+
+    return <aside ref={rail} className="aw-rd" aria-label={labels.rail} data-testid="room-designer">
         <div className="aw-rd-scroll">
+            {opened.notice && <section className="aw-rd-sect aw-rd-notice" role="status">
+                <p>{labels.importOpened}</p>
+                {opened.notice.dropped > 0 && <p>{fillTemplate(labels.importDropped, { n: opened.notice.dropped })}</p>}
+                <button type="button" className="ds-btn sm" onClick={opened.undo}>{labels.undo}</button>
+            </section>}
             {roomsSection}
 
             <section className="aw-rd-sect">
                 <h4>{labels.presets}</h4>
                 <div className="aw-rd-tiles">
-                    {ROOM_LAYOUT_PRESETS.map((preset) => <button key={preset.id} type="button" className="aw-rd-tile" aria-pressed={design.layout === preset.id}
+                    {ROOM_LAYOUT_PRESETS.map((preset) => <button key={preset.id} type="button" className="aw-rd-tile" aria-pressed={design.layout === preset.id} disabled={presetsLocked}
                         onClick={() => applyPreset(preset.id)}>{labels.layout[preset.id]}</button>)}
                 </div>
-                <p className="aw-rd-hint">{labels.presetHint}</p>
+                <p className="aw-rd-hint">{presetsLocked ? labels.presetsLocked : labels.presetHint}</p>
             </section>
 
             <section className="aw-rd-sect">
@@ -142,10 +166,11 @@ export function RoomDesignerRail({ design, change, applyPreset, title, rooms, se
                     {FURNITURE_TILES.map((kind) => <button key={kind} type="button" className="aw-rd-tile" data-testid={`room-add-${kind}`}
                         onClick={() => designer.add(kind)}>{labels.kind[kind]}</button>)}
                 </div>
-                <button type="button" className="ds-btn sm" disabled={busy} onClick={() => modelInput.current?.click()}>{busy ? labels.uploading : labels.uploadModel}</button>
-                <p className="aw-rd-hint">{labels.uploadModelHint}</p>
-                <input ref={modelInput} className="aw-rd-file" type="file" accept={MODEL_ACCEPT} aria-label={labels.uploadModel}
-                    onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void uploadModel(file); }} />
+                <h4>{labels.models}</h4>
+                <IconBar className="aw-rd-icons" mode="actions" label={labels.models} value={null} onPick={(id) => setPage(id as Page)} items={[
+                    { id: 'import', label: labels.uploadModel, icon: 'three-d' },
+                    ...(ports.saveFile ? [{ id: 'export', label: labels.exportModel, icon: 'download' }] : []),
+                ]} />
             </section>
 
             <section className="aw-rd-sect">
@@ -153,17 +178,14 @@ export function RoomDesignerRail({ design, change, applyPreset, title, rooms, se
                 <RoomPieceInspector designer={designer} design={design} view={selection.view} palette={palette} labels={labels} ports={ports} />
             </section>
 
+            <RoomLevelsSection design={design} designer={designer} view={selection.view} labels={labels} />
+            <RoomLayersSection design={design} designer={designer} labels={labels} />
+
             <section className="aw-rd-sect">
                 <h4>{labels.room}</h4>
-                <label className="aw-rd-field"><span>{labels.floorWidth}</span>
-                    <input type="number" min={6} max={60} step={0.5} value={design.floor.width}
-                        onChange={(event) => { const n = numberIn(event.target.value, 6, 60); if (n !== null) designer.resizeFloor({ width: n }); }} /></label>
-                <label className="aw-rd-field"><span>{labels.floorDepth}</span>
-                    <input type="number" min={6} max={60} step={0.5} value={design.floor.depth}
-                        onChange={(event) => { const n = numberIn(event.target.value, 6, 60); if (n !== null) designer.resizeFloor({ depth: n }); }} /></label>
-                <label className="aw-rd-field"><span>{labels.wallHeight}</span>
-                    <input type="number" min={2.4} max={10} step={0.1} value={design.wall.height}
-                        onChange={(event) => { const n = numberIn(event.target.value, 2.4, 10); if (n !== null) designer.editRoom((current) => updateRoomWall(current, { height: n })); }} /></label>
+                <NumberField label={labels.floorWidth} min={6} max={60} step={0.5} value={design.floor.width} onCommit={(width) => designer.resizeFloor({ width })} />
+                <NumberField label={labels.floorDepth} min={6} max={60} step={0.5} value={design.floor.depth} onCommit={(depth) => designer.resizeFloor({ depth })} />
+                <NumberField label={labels.wallHeight} min={2.4} max={10} step={0.1} value={design.wall.height} onCommit={(height) => designer.editRoom((current) => resizeRoomWalls(current, height))} />
                 <label className="aw-rd-field"><span>{labels.floorColor}</span>
                     <input type="color" value={hexColor(design.floor.color ?? palette.floor)} onChange={(event) => { const color = event.target.value; designer.editRoom((current) => updateRoomFloor(current, { color })); }} /></label>
                 <label className="aw-rd-field"><span>{labels.wallColor}</span>
@@ -179,7 +201,7 @@ export function RoomDesignerRail({ design, change, applyPreset, title, rooms, se
                 ? <><button type="button" className="ds-btn sm primary" onClick={() => ports.sell?.(design)}>{labels.sell}</button><p className="aw-rd-hint">{labels.sellHint}</p></>
                 : <p className="aw-rd-hint">{labels.saveFirst}</p>}
             <div className="aw-rd-row">
-                <button type="button" className="ds-btn sm" onClick={() => ports.download(design, roomFileName(title || layoutName(design.layout)))}>{labels.download}</button>
+                <button type="button" className="ds-btn sm" onClick={() => ports.download(design, roomFileName(name))}>{labels.download}</button>
                 <button type="button" className="ds-btn sm" onClick={() => void openDesign()}>{labels.uploadDesign}</button>
             </div>
             <input ref={designInput} className="aw-rd-file" type="file" accept="application/json,.json" aria-label={labels.uploadDesign}

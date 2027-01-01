@@ -1,5 +1,5 @@
 import type { CreationFlowNode } from './CreationNode';
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '@/domains/canvas/domain/boardGraph';
 import { readTestCases, relowerCase } from '@/lib/canvasQa';
 
 /**

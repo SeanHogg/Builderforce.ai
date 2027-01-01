@@ -32,12 +32,27 @@ export function workforceRunReport(input: { grants?: string | undefined; assignm
 /**
  * Fold what a wake's due work did (its objects, or the agents it directed) into a run that played:
  * failures fail it, by name; success says how many ran. With nothing run and nothing failed the report is unchanged,
- * unless `always` (the caller wants "0 ran" said).
+ * unless `always` (the caller wants "0 ran" said). What was `skipped` on purpose is always said, and fails nothing.
  */
 export function foldDueWork(
   played: ScheduledRunReportShape,
-  work: { ran: number; total: number; failures: readonly string[]; noun: string; verb: string; always?: boolean },
+  { skipped = [], ...work }: DueWork & { skipped?: readonly string[] | undefined },
 ): ScheduledRunReportShape {
+  const folded = foldRanAndFailed(played, work);
+  if (skipped.length === 0) return folded;
+  return { status: folded.status, detail: `${folded.detail}; ${plural(skipped.length, `scheduled ${work.noun}`)} skipped: ${skipped.join("; ")}` };
+}
+
+interface DueWork {
+  ran: number;
+  total: number;
+  failures: readonly string[];
+  noun: string;
+  verb: string;
+  always?: boolean;
+}
+
+function foldRanAndFailed(played: ScheduledRunReportShape, work: DueWork): ScheduledRunReportShape {
   if (work.failures.length > 0) {
     return { status: "failed", detail: `${played.detail}; ${work.failures.length} of ${work.total} scheduled ${work.noun}s failed: ${work.failures.join("; ")}` };
   }

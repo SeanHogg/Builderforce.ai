@@ -12,7 +12,8 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { fillTemplate, type KnowledgeGraphLabels } from './labels';
 import { cssVar } from './scene/themeColors';
-import { ghostButtonStyle, Seg } from './surface/ui';
+import { IconBar, type IconName } from '@builderforce/design-system/react';
+import { ghostButtonStyle, segItem } from './surface/ui';
 import { chromeGlyph } from './surface/ui/glyphs';
 import { DiagnosticsButton } from './surface/DiagnosticsButton';
 import { TYPE } from './surface/ui/type';
@@ -59,6 +60,7 @@ export interface ToolbarProps {
 }
 
 const icon = (id: string): ReactNode => chromeGlyph(id);
+const PANE_ICONS: Record<Pane, IconName> = { code: 'code', picture: 'graph-nodes', answer: 'target' };
 
 export function Toolbar({ labels, onSearch, question, askName, wrapped, outTo, onOut, spine, action, diagnostics, panes, askWrap, linesToggle, headerTools }: ToolbarProps) {
     // null = nothing typed. The input is in the row only while asking (the search button expands it), except where the row wraps: the button is gone there, so the input stays.
@@ -105,9 +107,9 @@ export function Toolbar({ labels, onSearch, question, askName, wrapped, outTo, o
             <div style={right}>
                 {headerTools}
                 {panes && panes.items.length > 1 && (
-                    <Seg
-                        label={s.header.panesLabel} value={panes.pane} onPick={(id) => panes.onPane(id as Pane)}
-                        items={panes.items.map((id) => ({ id, label: paneLabels[id], labelled: true }))}
+                    <IconBar
+                        mode="toggle" label={s.header.panesLabel} value={panes.pane} onPick={(id) => panes.onPane(id as Pane)}
+                        items={panes.items.map((id) => segItem(id, paneLabels[id], PANE_ICONS[id]))}
                     />
                 )}
                 {linesToggle}

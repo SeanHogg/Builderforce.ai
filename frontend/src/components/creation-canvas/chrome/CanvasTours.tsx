@@ -5,7 +5,6 @@ import { CanvasWalkthrough } from '../CanvasWalkthrough';
 import { useCanvasTurnSlice } from '../canvasBoardSlices';
 import { useCanvasRoom, useCanvasTourRuntime } from '../canvasRuntimeContext';
 import { useCanvasActionGroup } from '../canvasActionsContext';
-import { useGroundOnStage } from '../stage/useGroundOnStage';
 import { useCanvasSessionFacts } from './canvasSessionContext';
 
 /** What each of the six steps points at, in order. */
@@ -30,11 +29,10 @@ export function CanvasTours() {
   const t = useTranslations('creationCanvas');
   // `prepareTourStep` clears the chrome a step needs out of the way, or opens what it points at.
   const { sectionTour: tour, prepareTourStep: onStepChange } = useCanvasTourRuntime();
-  const { walkthroughRef, walkthroughStops: stops, revealObject: onReveal, endReveal } = useCanvasActionGroup('files');
+  const { walkthroughRef, walkthroughStops: stops, revealObject: onReveal } = useCanvasActionGroup('files');
   const { sessionId: boardId, persistence } = useCanvasSessionFacts();
   const { currentUserId } = useCanvasRoom();
   const { thinking: busy } = useCanvasTurnSlice();
-  const onGround = useGroundOnStage();
   /** Whose "already seen" history applies — the signed-in user, a guest, or nobody yet. */
   const audienceId = currentUserId || (persistence === 'local' ? 'guest' : null);
   const tourSteps = useMemo<SectionTourStep[]>(() => TOUR_TARGETS.map((target, index) => ({
@@ -49,9 +47,7 @@ export function CanvasTours() {
         audienceId={audienceId}
         stops={stops}
         busy={busy}
-        onGround={onGround}
         onReveal={onReveal}
-        onEnd={endReveal}
       />
       <SectionTour
         phase={tour.phase}

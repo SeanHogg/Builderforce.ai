@@ -1,21 +1,9 @@
 /**
  * Brain dock preferences — where the ONE Brain chat lives and how much it shows.
  *
- * The Canvas used to present three separate Brain surfaces (the Object transcript,
- * the details panel transcript, and the floating prompt). Users could not tell how
- * they related, so the conversation is consolidated into a single Brain surface.
- *
- * That surface has TWO placements:
- *   - inline: the conversation renders INSIDE the Brain Object on the graph
- *   - docked left / docked right: a full-height edge panel the board makes room for
- * A docked surface is dragged to any width between MIN and MAX; an inline one is
- * sized by dragging the Object itself, like every other Object on the board.
- *
- * There is deliberately no "small card floating over the canvas" placement any more.
- * A floating card and the Brain Object were two live transcripts of the same
- * conversation sitting on the same board, and nobody could tell which one they were
- * talking to — the exact confusion this consolidation exists to remove. Small now
- * means "in the graph", where Brain's connections already are.
+ * That chat is DOCKED, always: a full-height panel on the left or the right edge, dragged
+ * to any width between MIN and MAX, which the stage makes room for. The conversation is
+ * never drawn inside a card or over the World, so there is one transcript in one place.
  *
  * The prompt is deliberately NOT part of this. It stays in the centre of the page,
  * bottom-aligned, because that is where every chat product people already use puts
@@ -26,12 +14,9 @@
  */
 
 export type BrainDockSide = 'left' | 'right';
-export type BrainDockMode = 'docked' | 'inline';
 export type BrainDockSize = 'slim' | 'expanded';
 
 export interface BrainDockPreferences {
-  /** Inline renders in the Brain Object; docked claims an edge and reserves width. */
-  mode: BrainDockMode;
   side: BrainDockSide;
   size: BrainDockSize;
   /** Width the user dragged to, in px. Null keeps the size preset. */
@@ -48,7 +33,6 @@ export const BRAIN_DOCK_STORAGE_KEY = 'builderforce:create:brain-dock';
 export const BRAIN_DOCK_CHANGED_EVENT = 'builderforce:brain-dock-changed';
 
 export const DEFAULT_BRAIN_DOCK_PREFERENCES: BrainDockPreferences = {
-  mode: 'docked',
   // LEFT: the workspace reads Brain on the left, the stage on the right (the one shell both the
   // canvas and Studio draw). A person's SAVED side always wins — only a stored choice with no
   // side, or nothing stored, lands here.
@@ -74,23 +58,20 @@ export function brainDockWidth(preferences: Pick<BrainDockPreferences, 'size' | 
 }
 
 /**
- * The width the board gives up. An inline Brain is an Object on the canvas and a
- * closed one is not there at all, so only a docked Brain pushes the board in.
+ * The width the board gives up: the dock's while it is open, nothing while it is closed.
  *
  * A full-screen surface reserves it too. The panel is the same full-height column there
  * as it is on the board, so the surface owes it the same clearance — see `BrainDock`.
  */
 export function brainDockReservedWidth(preferences: BrainDockPreferences): number {
-  return preferences.open && preferences.mode === 'docked' ? brainDockWidth(preferences) : 0;
+  return preferences.open ? brainDockWidth(preferences) : 0;
 }
 
 export function sanitizeBrainDockPreferences(value: unknown): BrainDockPreferences {
   const record = value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  // A stored `mode` ('inline', 'floating', 'docked') is a retired choice: it is dropped here and gone
+  // with the next write, and the person's side, size, width and open state are kept.
   return {
-    // 'floating' is the retired overlay placement. Anyone who had chosen it wanted a
-    // small Brain on the board, which is now the Brain Object itself — migrate them
-    // to inline rather than silently snapping them back to a full edge panel.
-    mode: record.mode === 'inline' || record.mode === 'floating' ? 'inline' : 'docked',
     side: record.side === 'right' ? 'right' : 'left',
     size: record.size === 'expanded' ? 'expanded' : 'slim',
     width: typeof record.width === 'number' && Number.isFinite(record.width) ? clampBrainDockWidth(record.width) : null,

@@ -131,7 +131,7 @@ export function parseStepTriangles(source: string): GeometryTriangle[] {
   for (const match of flat.matchAll(/TRIANGULATED_FACE_SET\s*\(([\s\S]*?)\)\s*;/gi)) {
     const body = match[1]!;
     const reference = /#(\d+)/.exec(body)?.[1];
-    const points = reference ? coordinateLists.get(reference) : [...coordinateLists.values()][0];
+    const points = reference ? coordinateLists.get(reference) : coordinateLists.values().next().value;
     if (!points) continue;
     // The face set's last list of integer triples is its triangle table; the
     // lists before it are normals and per-point indices, which a shaded preview
@@ -151,11 +151,14 @@ export function parseStepTriangles(source: string): GeometryTriangle[] {
 /** How often a line of the text starts with `word` (leading blanks allowed), without building a list of lines. */
 function countLines(source: string, word: string, weigh: (line: string) => number = () => 1): number {
   let count = 0;
-  for (let at = source.indexOf(word); at >= 0; at = source.indexOf(word, at + word.length)) {
-    const lineStart = source.lastIndexOf('\n', at - 1) + 1;
-    if (source.slice(at > 0 ? lineStart : 0, at).trim() !== '') continue;
-    const end = source.indexOf('\n', at);
-    count += weigh(source.slice(at, end < 0 ? undefined : end));
+  // One walk over the lines: each is asked once what it starts with, however often the word comes back later in it.
+  for (let start = 0; start < source.length;) {
+    const newline = source.indexOf('\n', start);
+    const end = newline < 0 ? source.length : newline;
+    let at = start;
+    while (at < end && /\s/.test(source[at]!)) at += 1;
+    if (source.startsWith(word, at)) count += weigh(source.slice(at, end));
+    start = end + 1;
   }
   return count;
 }

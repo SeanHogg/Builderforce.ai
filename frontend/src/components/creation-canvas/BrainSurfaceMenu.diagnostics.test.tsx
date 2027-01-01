@@ -7,7 +7,7 @@ vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')
   (await import('@/i18n/messages/en.json')).default as Record<string, unknown>,
 ));
 
-const menu = () => <BrainSurfaceMenu mode="docked" showExecutionSteps={false} onShowExecutionStepsChange={() => undefined} />;
+const menu = () => <BrainSurfaceMenu showExecutionSteps={false} onShowExecutionStepsChange={() => undefined} />;
 const open = () => fireEvent.click(screen.getByRole('button', { name: 'More Brain options' }));
 
 describe('the Brain chat menu\'s Copy diagnostics', () => {

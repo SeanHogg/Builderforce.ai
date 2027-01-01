@@ -49,7 +49,7 @@
  * this is the part worth testing.
  */
 
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '@/domains/canvas/domain/boardGraph';
 import type { CanvasObject as CreationFlowNode } from '@/domains/canvas/domain/canvasObject';
 import type { CanvasObjectData as CreationNodeData, CreationObjectKind } from '@/domains/canvas/domain/canvasObject';
 import { STICKY_COLORS } from '@/domains/canvas/domain/authoredColors';

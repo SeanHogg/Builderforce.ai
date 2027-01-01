@@ -22,6 +22,7 @@ import { ToastProvider } from '@/components/ToastProvider';
 import { ConfirmProvider } from '@/components/ConfirmProvider';
 import { getToken, hostFetch, onHostMessage, post, refreshToken, type InitData } from '../bridge/vscodeBridge';
 import { installCanvasHost } from './hostActions';
+import { useTokenBridge } from './useTokenBridge';
 import { createHostPersistence } from '../bridge/hostPersistence';
 import { installHostRunDriver } from '../run/hostRunDriver';
 import { webviewLocalFetch } from '../engines/pageEngines';
@@ -35,7 +36,7 @@ function pickLocale(value: string | undefined): CanvasLocale {
   return (LOCALES as readonly string[]).includes(base) ? (base as CanvasLocale) : 'en';
 }
 
-/** The canvas's message catalog for this editor's language. */
+/** The canvas's message catalog for this editor's language. Every screen that reads the web catalogs takes them from here. */
 export function canvasMessages(init: InitData) {
   const locale = pickLocale(init.labels['canvas.locale']);
   return { locale, messages: catalogs[locale] ?? catalogs.en };
@@ -45,6 +46,7 @@ export function CanvasScreenProviders({ init, children }: { init: InitData; chil
   const session = init.session;
   const webOrigin = init.webOrigin ?? session?.webOrigin ?? 'https://builderforce.ai';
   const { locale, messages } = canvasMessages(init);
+  useTokenBridge();
 
   useEffect(() => {
     installCanvasHost(

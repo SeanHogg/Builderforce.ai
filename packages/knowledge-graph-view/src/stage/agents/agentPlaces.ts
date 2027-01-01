@@ -12,6 +12,7 @@ import { WorkspaceSiteContext } from '../world/hq/siteContext';
 import { hqPieceStands } from '../world/hq/hqPieceStands';
 import { hqSeats } from '../world/hq/hqSeats';
 import { hqDesignOf } from '../world/hq/hqLayout';
+import { designInView } from '../../roomDesigner/roomView';
 import { placeSpots, type PlaceSpot } from './placeSlots';
 
 export interface AgentPlaces {
@@ -27,9 +28,12 @@ export function useAgentPlaces(): AgentPlaces | null {
     const anchors = usePlaceAnchors();
     const places = site?.places;
     const design = site?.room?.design;
+    const view = site?.room?.view;
+    const level = view?.level, inside = view?.inside ?? null;
     return useMemo(() => {
         if (!places) return null;
-        const room = hqDesignOf(design);
+        // Nobody sits on a chair, or stands at a desk, that is not on show.
+        const room = designInView(hqDesignOf(design), { level, inside });
         return { spots: placeSpots(anchors, places, U), seats: hqSeats(room, U), pieces: hqPieceStands(room, U) };
-    }, [anchors, places, design]);
+    }, [anchors, places, design, level, inside]);
 }

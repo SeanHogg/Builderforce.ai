@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import { renderHook } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '@/domains/canvas/domain/boardGraph';
 
 vi.mock('@/lib/activity/tracker', () => ({ trackActivity: vi.fn() }));
 
@@ -19,18 +19,51 @@ const nodes = [
   { id: 'note', type: 'creation', position: { x: 0, y: 0 }, data: { kind: 'note', title: 'Brief' } },
 ];
 
+/** The interaction of a board with these objects selected, and what its next connection write makes of some connections. */
+function interaction(selectedIds: string[] = []) {
+  const setEdges = vi.fn(), setConnectionStyleState = vi.fn();
+  const wrapper = ({ children }: { children: ReactNode }) => <CanvasTestValues
+    board={{ nodes, setEdges, selectedIds } as never}
+    boardState={{ connectionKind: 'reference', connectionStyle: DEFAULT_CONNECTION_STYLE, setConnectionStyleState, canvasGesture: 'pan', drawing: null, drawingMode: false } as never}
+    sessionState={{}} runtime={{}}
+  >{children}</CanvasTestValues>;
+  const { result } = renderHook(useCanvasInteraction, { wrapper });
+  return { act: result.current, setConnectionStyleState, written: (edges: Edge[]) => (setEdges.mock.calls[0]![0] as (edges: Edge[]) => Edge[])(edges) };
+}
+
 it.each([
   ['branch', 'note', 'outlet:false', 'false'],
   ['note', 'branch', null, 'reference'],
 ])('regression: %s to %s by %s is stored as "%s"', (source, target, sourceHandle, label) => {
-  const setEdges = vi.fn();
-  const wrapper = ({ children }: { children: ReactNode }) => <CanvasTestValues
-    board={{ nodes, setEdges } as never}
-    boardState={{ connectionKind: 'reference', connectionStyle: DEFAULT_CONNECTION_STYLE, canvasGesture: 'pan', drawing: null, drawingMode: false } as never}
-    sessionState={{}} runtime={{}}
-  >{children}</CanvasTestValues>;
-  const { result } = renderHook(useCanvasInteraction, { wrapper });
-  result.current.onConnect({ source, target, sourceHandle, targetHandle: null });
-  const [edge] = (setEdges.mock.calls[0]![0] as (edges: Edge[]) => Edge[])([]);
-  expect(edge).toMatchObject({ source, target, sourceHandle, targetHandle: null, label });
+  const { act, written } = interaction();
+  act.onConnect({ source, target, sourceHandle, targetHandle: null });
+  const [stored] = written([]);
+  // An end with no named way out is stored without a handle.
+  expect(stored).toMatchObject({ source, target, ...(sourceHandle ? { sourceHandle } : {}), label });
+  if (!sourceHandle) expect(stored).not.toHaveProperty('sourceHandle');
+  expect(stored).not.toHaveProperty('targetHandle');
+});
+
+const EDGES: Edge[] = [{ id: 'e1', source: 'branch', target: 'note', data: { connectionKind: 'blocks' } }, { id: 'e2', source: 'note', target: 'other' }];
+
+it('regression: a style restyles the connections between the selected objects, and keeps what they mean', () => {
+  const { act, written, setConnectionStyleState } = interaction(['branch', 'note']);
+  act.setConnectionStyle({ line: 'dashed' });
+  const [between, other] = written(EDGES);
+  expect(between!.data).toEqual({ connectionKind: 'blocks', connectionStyle: { ...DEFAULT_CONNECTION_STYLE, line: 'dashed' } });
+  expect(between!.style).toMatchObject({ strokeDasharray: '8 5' });
+  expect(other).toBe(EDGES[1]);
+  expect(setConnectionStyleState).toHaveBeenCalledWith({ ...DEFAULT_CONNECTION_STYLE, line: 'dashed' });
+});
+
+it('regression: with nothing selected a style only arms the next connection', () => {
+  const { act, written } = interaction();
+  act.setConnectionStyle({ ends: 'both' });
+  expect(written(EDGES)).toBe(EDGES);
+});
+
+it('regression: one connection can be taken away', () => {
+  const { act, written } = interaction();
+  act.removeConnection('e1');
+  expect(written(EDGES).map((edge) => edge.id)).toEqual(['e2']);
 });

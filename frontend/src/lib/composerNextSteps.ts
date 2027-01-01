@@ -12,7 +12,7 @@ export interface ComposerNextStep {
 
 /**
  * What the composer suggests next, as DATA: the open workspace VIEW's own fixed list when it
- * declares one (`lib/workspaceViews.ts` — Board, Code, Data, Runs, Insights), else the
+ * declares one (`lib/workspaceViews.ts` — Code, Data, Runs, Insights), else the
  * surface's (the App surface: polish, phones, a section, real copy, fix errors — which is
  * what Preview shows), else the canvas phase's starters. Never a model call — a suggestion
  * that costs a turn to produce is a turn the person did not ask for.

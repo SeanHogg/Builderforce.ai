@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { ReactFlowProvider } from '@xyflow/react';
 import type { CreationNodeData } from './types';
 import { GAME_FRAME_SANDBOX, gameDocumentFrom, gamePayloadFrom } from '@/lib/gameTargets';
 import { controlLabels, gameAccent, gamePosterSvg, readGameControls } from '@/lib/gamePoster';
@@ -36,23 +35,12 @@ const ROBLOX_PLACE = `<roblox version="4">
 function renderGame(data: Partial<CreationNodeData> = {}, onOpenSurface?: (nodeId: string, surface: string) => void) {
   const nodeData = { kind: 'game', title: 'Space Blaster', ...data } as CreationNodeData;
   return render(
-    <ReactFlowProvider>
-      <CreationNode
-        {...(onOpenSurface ? { onOpenSurface: onOpenSurface as never } : {})}
-        id="game-1"
-        type="creation"
-        data={nodeData}
-        selected={false}
-        dragging={false}
-        zIndex={1}
-        isConnectable={false}
-        positionAbsoluteX={0}
-        positionAbsoluteY={0}
-        draggable={false}
-        selectable={false}
-        deletable={false}
-      />
-    </ReactFlowProvider>,
+    <CreationNode
+      {...(onOpenSurface ? { onOpenSurface: onOpenSurface as never } : {})}
+      id="game-1"
+      data={nodeData}
+      selected={false}
+    />,
   );
 }
 

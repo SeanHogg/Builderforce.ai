@@ -82,11 +82,11 @@ export const CANVAS_PHASES: readonly CanvasPhase[] = ARC_STAGES;
  * phase stepper names as each phase's additions (`surfacesAddedByPhase`).
  */
 const PHASE_SURFACES: Readonly<Record<CanvasPhase, readonly CanvasSurfaceId[]>> = {
-  idea: ['chat', 'graph', 'ideas', 'knowledge', 'room'],
-  make: ['chat', 'graph', 'ideas', 'knowledge', 'room', 'app'],
-  run: ['chat', 'graph', 'ideas', 'knowledge', 'room', 'app', 'operate'],
-  measure: ['chat', 'graph', 'ideas', 'knowledge', 'room', 'app', 'operate', 'insights', 'sessions'],
-  reach: ['chat', 'graph', 'ideas', 'knowledge', 'room', 'app', 'operate', 'insights', 'sessions', 'launch'],
+  idea: ['chat', 'ideas', 'knowledge', 'room'],
+  make: ['chat', 'ideas', 'knowledge', 'room', 'app'],
+  run: ['chat', 'ideas', 'knowledge', 'room', 'app', 'operate'],
+  measure: ['chat', 'ideas', 'knowledge', 'room', 'app', 'operate', 'insights', 'sessions'],
+  reach: ['chat', 'ideas', 'knowledge', 'room', 'app', 'operate', 'insights', 'sessions', 'launch'],
 };
 
 /** What a phase OFFERS that the phase before it did not — the "adds App" line on the

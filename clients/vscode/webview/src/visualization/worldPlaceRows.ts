@@ -1,9 +1,15 @@
 /** The VS Code host's world places, pure (`useWorldPlaces` lists them and routes their opens). */
-import { REVIEW_SITE_LANDMARKS, SURFACE_LANDMARKS, type AgentWorldLandmark } from '@builderforce/knowledge-graph-view';
+import { REVIEW_SITE_LANDMARKS, SURFACE_LANDMARKS, TASK_BOARD_LANDMARK, type AgentWorldLandmark } from '@builderforce/knowledge-graph-view';
 
 import { PROJECT_PAGE_VIEWS } from '../../../src/panels/worldPlaceProtocol';
 
-export interface ObjectPlace { id: string; title: string; kind: string; detail?: string; landmark?: AgentWorldLandmark }
+export interface ObjectPlace {
+  id: string; title: string; kind: string; detail?: string; landmark?: AgentWorldLandmark;
+  /** It holds confidential or restricted data: an exported World goes without its name. */
+  private?: true;
+}
+/** A place as the World draws it. */
+export interface WorldPlaceRow { id: string; title: string; landmark?: AgentWorldLandmark; private?: true }
 
 /** A review-site place's id (`site:gate`…): the landmark it stands as. Each opens the Reviews tab. */
 const REVIEW_SITE_PREFIX = 'site:';
@@ -26,9 +32,9 @@ function titledPlace(kind: string, title: string | undefined, landmark?: AgentWo
  * 360 at the Insights kiosk, the review site this host scans and reviews from (the city gate, the site office, the sources
  * kiosk and the server depot), the Knowledge and Marketplace pages, then the session's canvas objects.
  */
-export function worldPlaceRows(labels: Record<string, string>, objects: readonly ObjectPlace[]): { id: string; title: string; landmark?: AgentWorldLandmark }[] {
+export function worldPlaceRows(labels: Record<string, string>, objects: readonly ObjectPlace[]): WorldPlaceRow[] {
   return [
-    { id: 'canvas:board', title: labels['world.board'] ?? 'Board', landmark: SURFACE_LANDMARKS.graph },
+    { id: 'canvas:board', title: labels['world.board'] ?? 'Board', landmark: TASK_BOARD_LANDMARK },
     { id: 'canvas:health', title: labels['world.health'] ?? 'Project health', landmark: SURFACE_LANDMARKS.insights },
     ...REVIEW_SITE_LANDMARKS.map(kind => ({ id: REVIEW_SITE_PREFIX + kind, title: labels[`world.${kind}`] ?? kind, landmark: kind })),
     ...HOST_PAGES.flatMap(({ kind, landmark }) => titledPlace(kind, labels['world.' + kind], landmark)),

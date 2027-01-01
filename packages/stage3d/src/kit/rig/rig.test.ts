@@ -309,5 +309,18 @@ describe('the orbit rig (3D, a placement carrying rig.view)', () => {
             expect(rig.currentOrbit.yaw).toBe(0);
             expect(rig.currentOrbit.pitch).toBeGreaterThan(pitch);
         });
+
+        it('regression: a ground pan reaches content that lies beyond the fitted view, and no farther', () => {
+            const rig = new RigController();
+            rig.setHome(HOME, FITTED, 800, 600, 0, 0);
+            rig.groundPanBy(-1e7, 0);
+            const fitted = rig.currentOrbit.tx;
+            rig.setGroundExtent({ minX: 0, maxX: fitted + 5000, minZ: 0, maxZ: 0 });
+            rig.groundPanBy(-1e7, 0);
+            expect(rig.currentOrbit.tx).toBeCloseTo(fitted + 5000);
+            rig.setGroundExtent(null);
+            rig.groundPanBy(-1e7, 0);
+            expect(rig.currentOrbit.tx).toBeCloseTo(fitted);
+        });
     });
 });

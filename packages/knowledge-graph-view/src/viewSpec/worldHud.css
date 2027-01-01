@@ -10,15 +10,8 @@
 .aw-hud-group { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
 .aw-replaybar { display:flex; align-items:center; gap:8px; margin:0; padding:4px 8px; color:var(--bf-text); background:var(--bf-surface); border:1px solid var(--bf-border); border-radius:var(--bf-radius-sm,4px); }
 
-/* Look / Walk / Design: one segmented control; only the pressed tab shows its label (mockup 76-82). */
-.aw-modes { display:inline-flex; gap:0; padding:0; overflow:hidden; background:var(--bf-surface-2); border:1px solid var(--bf-border); border-radius:8px; box-shadow:var(--stage-shadow,none); }
-.aw-modes .ds-tab { display:inline-flex; align-items:center; gap:6px; min-height:var(--bf-ctl-size,32px); padding:0 9px; border:0; color:var(--bf-text-muted); background:transparent; font:inherit; font-size:12px; white-space:nowrap; cursor:pointer; }
-.aw-modes .ds-tab + .ds-tab { border-inline-start:1px solid var(--bf-border); }
-.aw-modes .ds-tab:hover { color:var(--bf-text); background:color-mix(in srgb,var(--bf-text) 6%,transparent); }
-.aw-modes .ds-tab[aria-pressed=true] { color:var(--bf-text); background:color-mix(in srgb,var(--bf-accent) 18%,transparent); }
-.aw-modes .ds-tab:focus-visible { outline:2px solid var(--stage-focus,var(--bf-accent)); outline-offset:-2px; }
-.aw-modes .ds-tab .lbl { display:none; }
-.aw-modes .ds-tab[aria-pressed=true] .lbl { display:inline; }
+/* Look / Walk / Design: the shared icon row on a card of its own; only the pressed one shows its label (mockup 76-82). */
+.aw-modes { background:var(--bf-surface-2); border:1px solid var(--bf-border); border-radius:8px; box-shadow:var(--stage-shadow,none); }
 .aw-stage[data-mode=walk] { cursor:grab; }
 .aw-iconbtn { display:inline-flex; align-items:center; justify-content:center; }
 
@@ -37,14 +30,11 @@
 .aw-notes { display:flex; flex-direction:column; gap:6px; flex-basis:100%; }
 .aw-notes:empty { display:none; }
 .aw-notes > .hud { display:flex; align-items:center; gap:8px; align-self:flex-start; padding:4px 8px; font-size:12px; background:var(--bf-surface); border:1px solid var(--bf-border); border-radius:8px; }
-.aw-focuschip button { padding:0 4px; border:0; color:inherit; background:transparent; font-size:16px; cursor:pointer; }
 
 /* The control column, pinned top-right (mockup 252-257): compass, −, the zoom track, +, fit, Flat / 3D, ?. */
 .aw-zoomrail { position:absolute; z-index:3; right:12px; top:12px; box-sizing:border-box; width:calc(var(--bf-ctl-size,32px) + 14px); display:flex; flex-direction:column; align-items:center; gap:5px; padding:6px; font-size:11px; color:var(--bf-text-muted); background:var(--stage-glass,var(--bf-surface)); border:1px solid var(--bf-border); border-radius:8px; box-shadow:var(--stage-shadow,none); }
-/* The rail's buttons are the ONE `ds-btn` (`../dsButton.css`), squared to the column, with the stage's focus tone. */
-.aw-zoomrail .ds-btn { width:var(--bf-ctl-size,32px); min-width:0; padding:0; font:600 11px var(--bf-font-sans,system-ui,sans-serif); }
-.aw-zoomrail .ds-btn:hover:not(:disabled) { border-color:var(--stage-focus,var(--bf-accent)); }
-.aw-zoomrail .ds-btn:focus-visible { outline-color:var(--stage-focus,var(--bf-accent)); }
+/* The rail's icon rows stand in the column, each item squared to it, its text opening beside it. */
+.aw-zoomrail .bf-iconbar__item { width:var(--bf-ctl-size,32px); padding:0; }
 .aw-zoomrail__compass { transition:transform .1s linear; }
 .aw-zoomrail__track { position:relative; flex:none; box-sizing:border-box; width:6px; height:120px; margin:4px 0; border-radius:3px; background:var(--bf-surface-2); border:1px solid var(--bf-border); cursor:pointer; touch-action:none; }
 .aw-zoomrail__track:focus-visible { outline:2px solid var(--stage-focus,var(--bf-accent)); outline-offset:4px; }
@@ -76,20 +66,19 @@
 @media (max-width:760px) {
   .aw-zoomrail__track { display:none; }
   .aw-topbar .aw-modes { background:var(--stage-ground-ring,var(--bf-surface)); }
-  .aw-modes .ds-tab { min-height:44px; }
-  .aw-modes .lbl, .aw-modes .ds-tab[aria-pressed=true] .lbl { display:none; }
+  .aw-modes .bf-iconbar__label { display:none; }
+  .aw-zoomrail [data-nav=reset] { display:none; }
 }
 /* The web canvas on a phone (never the editor's World): the HUD is two rows, three question icons with "All 13 questions",
    then Colour and Height. The pressed question is an icon too (its button has an accessible name), and the All questions words
-   shorten rather than wrap where a language, or the question they name, is longer than the row. `!important` is what wins over
-   the inline styles of `Seg` and `Menu`. */
+   shorten rather than wrap where a language, or the question they name, is longer than the row: the control after the icons
+   takes what the row has left. `!important` is what wins over the inline styles of `Menu` and the ghost button. */
 @media (max-width:760px) {
-  [data-canvas-shell]:not([data-host='editor']) .aw-hud-group > [role=group] > [data-seg] > .lbl { display:none; }
+  [data-canvas-shell]:not([data-host='editor']) .aw-hud-group > .bf-iconbar .bf-iconbar__label { display:none; }
   [data-canvas-shell]:not([data-host='editor']) .aw-hud-slot { min-width:0; }
-  [data-canvas-shell]:not([data-host='editor']) .aw-hud-group > [role=group] { flex-wrap:nowrap !important; }
-  [data-canvas-shell]:not([data-host='editor']) .aw-hud-group > [role=group] > [data-seg] { flex:none; }
-  [data-canvas-shell]:not([data-host='editor']) .aw-hud-group > [role=group] > div { flex:0 1 auto !important; min-width:0; }
-  [data-canvas-shell]:not([data-host='editor']) .aw-hud-group > [role=group] :is([data-pending-control], [aria-haspopup]) { min-width:0; max-width:100%; padding-inline:4px !important; gap:4px !important; }
+  [data-canvas-shell]:not([data-host='editor']) .aw-hud-group > .bf-iconbar { flex:none; }
+  [data-canvas-shell]:not([data-host='editor']) .aw-hud-group > .bf-iconbar + * { flex:1 1 0 !important; min-width:calc(100% - 156px) !important; }
+  [data-canvas-shell]:not([data-host='editor']) .aw-hud-group > .bf-iconbar + :is([data-pending-control], * [aria-haspopup]), [data-canvas-shell]:not([data-host='editor']) .aw-hud-group > .bf-iconbar + * > [aria-haspopup] { max-width:100%; padding-inline:4px !important; gap:4px !important; }
   [data-canvas-shell]:not([data-host='editor']) .aw-hud-group .kg-more-words { min-width:0; overflow:hidden; text-overflow:ellipsis; }
 }
 @media (max-width:420px) {
@@ -98,8 +87,7 @@
   .aw-topbar, .aw-zoomrail, .aw-sign { --aw-rail-ctl:max(32px, min(var(--bf-ctl-size,32px), 36px)); }
   .aw-topbar { left:36px; right:calc(var(--aw-rail-ctl) + 18px); gap:4px; }
   .aw-zoomrail { right:6px; top:8px; padding:3px; gap:3px; width:calc(var(--aw-rail-ctl) + 8px); max-height:calc(100% - 16px); overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; scrollbar-width:none; }
-  .aw-zoomrail .ds-btn { width:var(--aw-rail-ctl); height:var(--aw-rail-ctl); min-width:32px; min-height:32px; border-radius:7px; }
-  .aw-zoomrail .ds-btn[data-nav=flat] { font-size:10px; letter-spacing:-.01em; white-space:nowrap; overflow:hidden; }
+  .aw-zoomrail .bf-iconbar__item { width:var(--aw-rail-ctl); height:var(--aw-rail-ctl); min-width:32px; min-height:32px; border-radius:7px; }
   .aw-needs { padding:0 8px; }
 }
 @media (max-width:760px), (pointer:coarse) {

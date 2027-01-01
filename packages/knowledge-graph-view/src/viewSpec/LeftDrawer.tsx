@@ -1,4 +1,4 @@
-import { Icon, type IconName } from '@builderforce/design-system/react';
+import { Icon, IconBar, type IconName } from '@builderforce/design-system/react';
 import type { ReactNode } from 'react';
 export { clampDrawerWidth, readDrawerWidths } from './WorldSidePanel';
 import type { AgentWorldCopy, AgentWorldRow, AgentWorldTab } from './agentWorldTypes';
@@ -16,7 +16,7 @@ const TAB_COPY: Record<AgentWorldTab, keyof AgentWorldCopy> = {
 };
 
 const TAB_ICONS: Record<AgentWorldTab, IconName> = {
-    needsYou: 'alert', chats: 'message', agents: 'people', selected: 'cursor', reviews: 'code', changes: 'activity', editor: 'code',
+    needsYou: 'alert', chats: 'message', agents: 'people', selected: 'cursor', reviews: 'review', changes: 'activity', editor: 'code',
 };
 
 const EMPTY_COPY: Record<AgentWorldTab, keyof AgentWorldCopy> = {
@@ -64,24 +64,11 @@ export function LeftDrawer({
     const list = tab === 'selected' ? (selected ? [selected] : []) : rows[tab];
     return <>
                     <div className="aw-drawer__head">
-                        <div className="aw-tabs" role="tablist" aria-label={copy.aria}>
-                            {AGENT_WORLD_TABS.filter(id => id !== 'editor' || panels?.editor).map((id) => (
-                                <button
-                                    key={id}
-                                    type="button"
-                                    className="aw-tab"
-                                    role="tab"
-                                    id={`aw-tab-${id}`}
-                                    aria-selected={tab === id}
-                                    aria-label={copy[TAB_COPY[id]]} title={copy[TAB_COPY[id]]}
-                                    data-testid={`agent-world-tab-${id}`}
-                                    onClick={() => onTab(id)}
-                                >
-                                    <Icon name={TAB_ICONS[id]} size={15} /><span>{copy[TAB_COPY[id]]}</span>
-                                    {id === 'needsYou' && needsCount ? <span className="ds-chip count" data-testid="agent-world-needs-count">{needsCount}</span> : null}
-                                </button>
-                            ))}
-                        </div>
+                        <IconBar className="aw-tabs" label={copy.aria} value={tab} onPick={(id) => onTab(id as AgentWorldTab)}
+                            items={AGENT_WORLD_TABS.filter(id => id !== 'editor' || panels?.editor).map((id) => ({
+                                id, label: copy[TAB_COPY[id]], name: copy[TAB_COPY[id]], icon: TAB_ICONS[id], domId: `aw-tab-${id}`, data: { 'data-testid': `agent-world-tab-${id}` },
+                                badge: id === 'needsYou' && needsCount ? <span className="ds-chip count" data-testid="agent-world-needs-count">{needsCount}</span> : undefined,
+                            }))} />
                         <button type="button" className="aw-chevron aw-close" aria-expanded={true} aria-label={copy.closePanel} data-testid="agent-world-close" onClick={onClose}>
                             <Icon name="chevron-left" size={14} />
                         </button>

@@ -4,7 +4,8 @@
  * be edited (`WorldEditing`), mounts the gestures and grips (`FieldEditing`). Everything is in design units, scaled by `U`.
  */
 
-import { useContext, useMemo } from 'react';
+import { useContext, useEffect, useMemo } from 'react';
+import { rigOf } from '@builderforce/stage3d/kit';
 import { U } from '../../../compute/tasks/placement/levelGeometry';
 import { StageBusContext, type StageBus } from '../../anchor/stageBus';
 import type { WorldLayerProps } from '../worldLayers';
@@ -13,6 +14,7 @@ import { rowsIn } from '../placeRegistry';
 import { FieldFrame, FieldInk, FieldSheet, fieldSheet } from './FieldAreas';
 import { FieldEditing } from './FieldEditing';
 import { FieldEdges, FieldOutlines } from './FieldLines';
+import { PeopleSelections } from './FieldPeople';
 import { fieldObjects } from './fieldObjects';
 import { fieldPreviewOf } from './fieldPreview';
 import { boundsOf } from './placedSlots';
@@ -26,7 +28,15 @@ export function ObjectField(props: WorldLayerProps) {
 function Field({ bus, site, colors, world }: WorldLayerProps & { bus: StageBus; site: WorkspaceSiteValue }) {
     const { places, editing } = site;
     const objects = useMemo(() => fieldObjects(places), [places]);
-    const sheet = useMemo(() => fieldSheet(boundsOf([...objects.values()].map(({ at }) => at))), [objects]);
+    const bounds = useMemo(() => boundsOf([...objects.values()].map(({ at }) => at)), [objects]);
+    const sheet = useMemo(() => fieldSheet(bounds), [bounds]);
+    // A large board reaches past the World's own places: the view can be carried to all of it.
+    useEffect(() => {
+        if (!bounds) return undefined;
+        const rig = rigOf(bus);
+        rig?.setGroundExtent({ minX: (bounds.x - bounds.width / 2) * U, maxX: (bounds.x + bounds.width / 2) * U, minZ: (bounds.z - bounds.depth / 2) * U, maxZ: (bounds.z + bounds.depth / 2) * U });
+        return () => rig?.setGroundExtent(null);
+    }, [bounds, bus]);
     const on = (group: 'frame' | 'ink') => rowsIn(places, group).flatMap((row) => objects.get(row.id) ?? []);
     const preview = fieldPreviewOf(bus);
     return <>
@@ -35,6 +45,7 @@ function Field({ bus, site, colors, world }: WorldLayerProps & { bus: StageBus; 
             {on('frame').map((object) => <FieldFrame key={object.row.id} object={object} colors={colors} world={world} />)}
             {on('ink').map((object) => <FieldInk key={object.row.id} object={object} />)}
             {editing && <FieldEdges edges={editing.edges} objects={objects} preview={preview} colour={colors.edge} strong={colors.worldAccent} />}
+            {editing?.people && <PeopleSelections people={editing.people} objects={objects} preview={preview} />}
             {editing && <FieldOutlines editing={editing} objects={objects} preview={preview} focus={world?.worldFocus ?? colors.worldAccent} blocked={colors.errorText} />}
         </group>
         {editing && <FieldEditing bus={bus} editing={editing} objects={objects} preview={preview} />}

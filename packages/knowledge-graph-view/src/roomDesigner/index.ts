@@ -7,4 +7,9 @@ export { RoomDesignerRail, roomDesignFromUpload, roomFileName, type RoomDesigner
 export { RoomPieceInspector } from './RoomPieceInspector';
 export { useFurnitureDesigner, type FurnitureDesigner } from './useFurnitureDesigner';
 export { ROOM_DESIGNER_LABELS_EN, roomDesignerLabelsFrom } from './roomDesignerLabels';
-export type { RoomDesignerLabels, RoomDesignerPorts, RoomDesignerRoom, RoomDesignerRooms, RoomPieceSelection } from './roomDesignerTypes';
+export { ROOM_STRUCTURE_LABELS_EN } from './roomStructureLabels';
+export { roomPieceNames } from './roomWords';
+export { useRoomView, type RoomLevelChoice, type RoomView } from './roomView';
+export type {
+    RoomBindingChoice, RoomBindingLists, RoomDesignerLabels, RoomDesignerPorts, RoomDesignerRoom, RoomDesignerRooms, RoomPieceSelection, RoomSurroundings,
+} from './roomDesignerTypes';

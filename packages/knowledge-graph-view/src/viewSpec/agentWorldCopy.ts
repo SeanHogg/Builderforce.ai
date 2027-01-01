@@ -1,7 +1,9 @@
 import type { AgentWorldCopy } from './agentWorldTypes';
+import { INTERIOR_COPY_EN } from './interior/interiorCopy';
 
 /** English defaults. Hosts pass locale tables; they do not edit the shared catalogs. */
 export const AGENT_WORLD_COPY_EN: AgentWorldCopy = {
+    ...INTERIOR_COPY_EN,
     aria: 'Agent World',
     openPanel: 'Open the panel',
     closePanel: 'Close the panel',
@@ -229,6 +231,8 @@ export const AGENT_WORLD_COPY_EN: AgentWorldCopy = {
     openNewTabUnavailable: 'Nothing is running yet, so there is no live address to open. Start the site first.',
     readings: 'View',
     furniture: 'Furniture',
+    roomGround: 'Ground floor',
+    roomWhole: 'Whole building',
     modelLoading: 'Loading the model…',
     modelFailed: 'This model could not be shown',
     fullScreen: 'Full screen',

@@ -103,7 +103,7 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
       ctx,
       { webview: this.webview, owner: this.panel, frame: asVisualizationFrame, offersPageEngines: false },
       session,
-      "graph",
+      "room",
     );
     // The CAPTURED webview (via `post`): a knowledge review run can finish after the
     // panel closed, and re-reading `panel.webview` then throws "Webview is disposed".
@@ -250,6 +250,11 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
       return;
     }
     if (msg.type === "audit.source" && this.place?.kind === "audit") return openAuditSource(msg.location, msg.commit);
+    // An object's own canvas, asked for from inside the World. The API decides whether this person may open that session.
+    if (msg.type === "agentWorld.openRecord" && typeof msg.canvasOf === "string") {
+      await vscode.commands.executeCommand("builderforce.openCreationSessionItem", { id: msg.canvasOf });
+      return;
+    }
     if (msg.type === "agentWorld.openRecord" && this.place?.kind === "work") {
       const { record } = this.place;
       if (record.kind === "task") await vscode.commands.executeCommand("builderforce.startTaskSession", { kind: "task", task: record.task });

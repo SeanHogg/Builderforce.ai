@@ -23,14 +23,14 @@ import { canvasSurfaceDefinition, isCanvasSurfaceId, type CanvasSurfaceId } from
 /**
  * A board surface, or the timeline of a video identified by `focus`.
  * `?build=1` is the legacy spelling of `surface=app`, kept because published deep links
- * still carry it. A focus-only bookmark reveals the object on the Board.
+ * still carry it. Anything else, the retired `graph` board and a focus-only bookmark included, opens the lens's own view:
+ * the World, which reveals the object on its ground.
  */
 function entrySurface(params: { get: (name: string) => string | null }): CanvasSurfaceId | null {
   const asked = params.get('surface');
   if (asked === 'timeline' && params.get('focus')) return asked;
   if (isCanvasSurfaceId(asked) && canvasSurfaceDefinition(asked).scope === 'board') return asked;
-  if (params.get('build') === '1') return 'app';
-  return params.get('focus') ? 'graph' : null;
+  return params.get('build') === '1' ? 'app' : null;
 }
 
 /** Registers the workspace entry with the shell that retains the board. */

@@ -14,34 +14,28 @@ import { groundObjectOf, type GroundObject } from './worldObjects';
 
 type Place = { id: string; landmark: AgentWorldLandmark };
 
-/** The objects the board is not showing now: hidden ones, and what a collapsed or an unfocused frame holds. */
-function useHiddenIds(nodes: readonly CreationFlowNode[]): ReadonlySet<string> {
-  const view = useCanvasActionGroup('view') as CanvasActions['view'] | undefined;
-  const framed = view?.framedBoard?.nodes;
-  return useMemo(
-    () => new Set((framed ? framed.filter((node) => node.hidden === true) : nodes.filter((node) => node.hidden === true || node.data.placementHidden === true)).map((node) => node.id)),
-    [framed, nodes],
-  );
-}
-
-/** The board's objects as the World stands them: the ones on show, and a placement (`object`) for each place that is one. */
+/**
+ * The board's objects as the World stands them: the ones on show, and a placement (`object`) for each place that is one. They are
+ * the board AS DRAWN (`framedBoard`): live facts folded in, and what a collapsed or an unfocused frame holds put away.
+ */
 export function useWorldGround() {
-  const { nodes: all } = useCanvasGraph();
-  const hidden = useHiddenIds(all);
+  const { nodes: stored } = useCanvasGraph();
+  const view = useCanvasActionGroup('view') as CanvasActions['view'] | undefined;
+  const drawn = view?.framedBoard?.nodes;
   const { theme } = useTheme();
-  const nodes = useMemo(() => (hidden.size ? all.filter((node) => !hidden.has(node.id)) : all), [all, hidden]);
+  const nodes = useMemo(() => (drawn ? drawn.filter((node) => node.hidden !== true) : stored.filter((node) => node.hidden !== true && node.data.placementHidden !== true)), [drawn, stored]);
   // A node is replaced when it changes, so an untouched one keeps its placement; ink colours are read again in the other theme.
   const placed = useMemo(() => ({ theme, cache: new WeakMap<CreationFlowNode, GroundObject | null>() }).cache, [theme]);
   const standOnGround = useCallback(<P extends Place>(places: readonly P[]): (P & { object?: WorldObjectPlacement })[] => {
-    const byPlace = new Map(all.map((node) => [objectPlaceId(node.id), node]));
+    const shown = new Map(nodes.map((node) => [objectPlaceId(node.id), node]));
+    const away = new Set(stored.map((node) => objectPlaceId(node.id)).filter((id) => !shown.has(id)));
     return places.flatMap((place) => {
-      const node = byPlace.get(place.id);
-      if (!node) return [place];
-      if (hidden.has(node.id)) return [];
+      const node = shown.get(place.id);
+      if (!node) return away.has(place.id) ? [] : [place];
       if (!placed.has(node)) placed.set(node, groundObjectOf(node, resolveExportColor));
       const ground = placed.get(node);
       return ground ? [{ ...place, ...ground }] : [place];
     });
-  }, [all, hidden, placed]);
+  }, [nodes, placed, stored]);
   return { nodes, standOnGround };
 }

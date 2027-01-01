@@ -3,7 +3,7 @@
  * the web Canvas and the VS Code host put the same place on the same landmark.
  *
  * Each canvas surface has its one place (the design's "Its one place" table, M:2131-2147): a board surface is a door into
- * a place (Chat and the room are the HQ, the board and ideas lie on the Board, App and Insights are kiosks, Visitors is
+ * a place (Chat and the room are the HQ, ideas lie on the Board, App and Insights are kiosks, Visitors is
  * the Insights kiosk's screen, Operate is the operations yard, Launch the launch pad); an object surface stands as its
  * object (a website's lot, a 3D creation on its plinth, a game's portal, anything else lies flat as a card).
  */
@@ -12,13 +12,13 @@ import type { AgentWorldLandmark } from './agentWorldTypes';
 
 /** The canvas's surfaces (the web's `CanvasSurfaceId`; its test holds the two lists equal). */
 export const CANVAS_SURFACE_IDS = [
-    'chat', 'graph', 'ideas', 'knowledge', 'scene3d', 'app', 'operate', 'insights', 'sessions', 'launch', 'room', 'calendar',
+    'chat', 'ideas', 'knowledge', 'scene3d', 'app', 'operate', 'insights', 'sessions', 'launch', 'room', 'calendar',
     'form', 'page', 'play', 'site', 'timeline', 'world', 'facilitate', 'model3d',
 ] as const;
 type CanvasSurfaceKey = (typeof CANVAS_SURFACE_IDS)[number];
 
 export const SURFACE_LANDMARKS: Readonly<Record<CanvasSurfaceKey, AgentWorldLandmark>> = {
-    chat: 'hq', graph: 'board', ideas: 'board', knowledge: 'knowledge', room: 'hq', app: 'app', operate: 'ops',
+    chat: 'hq', ideas: 'board', knowledge: 'knowledge', room: 'hq', app: 'app', operate: 'ops',
     insights: 'insights', sessions: 'insights', launch: 'launch',
     site: 'site', model3d: 'model', scene3d: 'scene', world: 'world3d', play: 'game',
     page: 'card', timeline: 'card', facilitate: 'card', calendar: 'card', form: 'card',
@@ -30,6 +30,9 @@ export const SURFACE_LANDMARKS: Readonly<Record<CanvasSurfaceKey, AgentWorldLand
  */
 export const CANVAS_DOCK_IDS = ['files', 'outline', 'environments', 'miro', 'social', 'ads'] as const satisfies readonly AgentWorldLandmark[];
 export type CanvasDockKey = (typeof CANVAS_DOCK_IDS)[number];
+
+/** The project's task board (Kanban): a host's own page, never a canvas surface. */
+export const TASK_BOARD_LANDMARK: AgentWorldLandmark = 'board';
 
 /** The presentation tour: the talk track belongs to Reach, the launch pad (M:2145). */
 export const TOUR_LANDMARK: AgentWorldLandmark = 'launch';

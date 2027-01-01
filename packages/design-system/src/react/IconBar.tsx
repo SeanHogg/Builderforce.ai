@@ -1,8 +1,11 @@
 'use client';
 
-import { Fragment, useEffect, useRef, useState, type ElementType, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ElementType, type FocusEvent, type KeyboardEvent, type ReactElement, type ReactNode, type Ref } from 'react';
+import { nextIconBarIndex } from '../iconBarModel';
 import { iconName } from '../icons';
 import { Icon } from './Icon';
+
+export { nextIconBarIndex, type RovingAxis } from '../iconBarModel';
 
 /**
  * THE row of icon controls. Three uses, one look:
@@ -10,18 +13,21 @@ import { Icon } from './Icon';
  *  - `tabs`    which view you are in. The selected item shows icon + text, the rest the icon only.
  *              All items with an `href` → a navigation landmark of links; otherwise a tablist of buttons.
  *  - `toggle`  independent or exclusive on/off choices (`aria-pressed`).
- *  - `actions` icon only; the text appears on hover, on focus and while the item's panel is open.
+ *  - `actions` icon only; the text appears on hover, on focus, while the item's panel is open and while it is on.
  *
  * The label is ALWAYS in the DOM (hidden visually, never removed), so every item has an accessible name.
  * Looks live in `iconBar.css`, drawn from the `--bf-*` tokens.
  */
 export type IconBarMode = 'tabs' | 'toggle' | 'actions';
 
+/** `data-*` hooks a host puts on a row or an item (test ids, walkthrough anchors). */
+export type IconBarData = Readonly<Record<`data-${string}`, string | undefined>>;
+
 export interface IconBarItem {
   id: string;
   label: string;
-  /** Registry name or legacy glyph. Without one the label is always visible. */
-  icon?: string | undefined;
+  /** Registry name or legacy glyph; an element for artwork that moves. Without one the label is always visible. */
+  icon?: string | ReactElement<unknown> | undefined;
   /** Makes the item a link, drawn with `linkAs`. */
   href?: string | undefined;
   badge?: ReactNode;
@@ -31,6 +37,19 @@ export interface IconBarItem {
   title?: string | undefined;
   /** Caption drawn before the first item of each group. */
   group?: string | undefined;
+  /** The accessible name where the label alone does not say it ("Hide chat One"). */
+  name?: string | undefined;
+  /** Always draws the text: the item IS its text (a chat's name, a speed). */
+  shown?: boolean | undefined;
+  /** `actions` only: an on/off action and its state (`aria-pressed`). */
+  pressed?: boolean | undefined;
+  /** `danger` stops something; `unset` is offered but not set up yet (dashed). */
+  tone?: 'danger' | 'unset' | undefined;
+  /** The tab's own id and the id of the panel it controls. */
+  domId?: string | undefined;
+  controls?: string | undefined;
+  data?: IconBarData | undefined;
+  buttonRef?: Ref<HTMLButtonElement> | undefined;
 }
 
 export interface IconBarProps {
@@ -41,30 +60,23 @@ export interface IconBarProps {
   value: string | null;
   onPick?: ((id: string) => void) | undefined;
   mode?: IconBarMode | undefined;
+  /** A column: Up / Down move, and an action's text opens beside the column instead of widening it. */
+  orientation?: 'horizontal' | 'vertical' | undefined;
   /** The host's link component (`next/link`); this package imports no router. */
   linkAs?: ElementType | undefined;
   className?: string | undefined;
+  data?: IconBarData | undefined;
 }
 
 const ROW_ROLE = { tabs: 'tablist', toggle: 'group', actions: 'toolbar' } as const;
 const ITEM = '[data-iconbar-item]';
-
-/** Where an arrow / Home / End key leads from `index`, or `null` for a key the row does not use. */
-export function nextIconBarIndex(key: string, index: number, count: number): number | null {
-  if (count === 0) return null;
-  if (key === 'Home') return 0;
-  if (key === 'End') return count - 1;
-  if (key === 'ArrowRight') return (index + 1) % count;
-  if (key === 'ArrowLeft') return (index - 1 + count) % count;
-  return null;
-}
 
 /** The glyphs more than one item draws: such an item keeps its label, because its icon cannot tell it apart. */
 function sharedGlyphs(items: readonly IconBarItem[]): ReadonlySet<string> {
   const seen = new Set<string>();
   const shared = new Set<string>();
   for (const { icon } of items) {
-    if (!icon) continue;
+    if (typeof icon !== 'string' || !icon) continue;
     const glyph = iconName(icon);
     if (seen.has(glyph)) shared.add(glyph);
     seen.add(glyph);
@@ -73,18 +85,19 @@ function sharedGlyphs(items: readonly IconBarItem[]): ReadonlySet<string> {
 }
 
 /** The ARIA state an item carries, by mode. */
-function stateProps(mode: IconBarMode, asLinks: boolean, selected: boolean): Record<string, string | boolean | undefined> {
-  if (asLinks) return { 'aria-current': selected ? 'page' : undefined };
-  if (mode === 'tabs') return { role: 'tab', 'aria-selected': selected };
-  if (mode === 'toggle') return { 'aria-pressed': selected };
-  return { 'aria-expanded': selected ? true : undefined };
+function stateProps(mode: IconBarMode, asLinks: boolean, open: boolean, pressed: boolean | undefined): Record<string, string | boolean | undefined> {
+  if (asLinks) return { 'aria-current': open ? 'page' : undefined };
+  if (mode === 'tabs') return { role: 'tab', 'aria-selected': open };
+  if (mode === 'toggle') return { 'aria-pressed': open };
+  return { 'aria-expanded': open ? true : undefined, 'aria-pressed': pressed };
 }
 
-export function IconBar({ label, items, value, onPick, mode = 'tabs', linkAs: LinkTag = 'a', className }: IconBarProps) {
+export function IconBar({ label, items, value, onPick, mode = 'tabs', orientation = 'horizontal', linkAs: LinkTag = 'a', className, data }: IconBarProps) {
   const rowRef = useRef<HTMLDivElement>(null);
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const asLinks = mode === 'tabs' && items.length > 0 && items.every((item) => item.href != null);
   const roving = mode !== 'toggle';
+  const vertical = orientation === 'vertical';
   const ambiguous = sharedGlyphs(items);
   const has = (id: string | null) => id !== null && items.some((item) => item.id === id);
   const tabStop = has(focusedId) ? focusedId : has(value) ? value : (items.find((item) => !item.disabled) ?? items[0])?.id;
@@ -104,7 +117,7 @@ export function IconBar({ label, items, value, onPick, mode = 'tabs', linkAs: Li
     const nodes = Array.from(rowRef.current?.querySelectorAll<HTMLElement>(ITEM) ?? []);
     const at = nodes.findIndex((node) => node === event.target);
     if (at < 0) return;
-    const next = nextIconBarIndex(event.key, at, nodes.length);
+    const next = nextIconBarIndex(event.key, at, nodes.length, orientation);
     if (next === null) return;
     event.preventDefault();
     nodes[next]?.focus();
@@ -115,27 +128,37 @@ export function IconBar({ label, items, value, onPick, mode = 'tabs', linkAs: Li
 
   return (
     <div
+      {...data}
       ref={rowRef}
       className={['bf-iconbar', className].filter(Boolean).join(' ')}
       data-mode={mode}
+      data-orientation={vertical ? 'vertical' : undefined}
       role={asLinks ? 'navigation' : ROW_ROLE[mode]}
       aria-label={label}
+      aria-orientation={vertical && roving && !asLinks ? 'vertical' : undefined}
       onKeyDown={onKeyDown}
       onBlur={(event: FocusEvent<HTMLElement>) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocusedId(null);
       }}
     >
       {items.map((item, index) => {
-        const selected = item.id === value;
+        const open = item.id === value;
+        const selected = open || item.pressed === true;
+        const shown = item.shown || !item.icon || (mode !== 'actions' && selected) || (typeof item.icon === 'string' && ambiguous.has(iconName(item.icon)));
         const shared = {
+          ...item.data,
+          id: item.domId,
           className: 'bf-iconbar__item',
           'data-iconbar-item': item.id,
           'data-selected': selected ? 'true' : undefined,
-          'data-shown': !item.icon || (mode !== 'actions' && (selected || ambiguous.has(iconName(item.icon)))) ? 'true' : undefined,
+          'data-shown': shown ? 'true' : undefined,
+          'data-tone': item.tone,
+          'aria-label': item.name,
+          'aria-controls': item.controls,
           title: item.title ?? item.label,
           tabIndex: !roving || item.id === tabStop ? 0 : -1,
           onFocus: () => setFocusedId(item.id),
-          ...stateProps(mode, asLinks, selected),
+          ...stateProps(mode, asLinks, open, item.pressed),
         };
         const body = (
           <>
@@ -152,6 +175,7 @@ export function IconBar({ label, items, value, onPick, mode = 'tabs', linkAs: Li
               <button
                 type="button"
                 {...shared}
+                ref={item.buttonRef}
                 aria-disabled={item.disabled || undefined}
                 onClick={() => { if (!item.disabled) onPick?.(item.id); }}
               >

@@ -13,7 +13,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const colors = Object.fromEntries(Object.keys(KG_TOKENS).map((tone) => [tone, `kg:${tone}`])) as ThemeColors;
 const world = Object.fromEntries(Object.keys(WORLD_TOKENS).map((tone) => [tone, `tone:${tone}`])) as WorldColors;
 
-const graph: AgentWorldRow = { id: 'canvas:graph', title: 'Board', landmark: 'board' };
+const graph: AgentWorldRow = { id: 'canvas:board', title: 'Board', landmark: 'board' };
 const ideas: AgentWorldRow = { id: 'canvas:ideas', title: 'Ideas', landmark: 'board' };
 const note: AgentWorldRow = { id: 'object:note', title: 'Launch checklist', landmark: 'card', detail: 'Ship it\n\nTell people' };
 const prd: AgentWorldRow = { id: 'object:prd', title: 'Order discounts', landmark: 'card' };
@@ -23,7 +23,7 @@ describe('the board layer', () => {
         const placeAction = vi.fn();
         const scene = boardScene({ places: [graph, note, ideas, prd], placeAction }, [note, prd], colors, world);
         const pad = readHandleTag(scene.padTag)!;
-        expect(pad.key).toBe('canvas:graph');
+        expect(pad.key).toBe('canvas:board');
         expect(pad.name).toBe('Board · Ideas');
         expect(pad.alsoOpens).toEqual([{ id: 'canvas:ideas', name: 'Ideas' }]);
         expect(scene.cards.map((card) => readHandleTag(card.tag)?.key)).toEqual(['object:note', 'object:prd']);
@@ -43,7 +43,7 @@ describe('the board layer', () => {
     it('draws the pad for its board rows with no card, and no pad or tag with neither', () => {
         const alone = boardScene({ places: [graph] }, [], colors, null);
         expect(alone.pad).toEqual(boardPad(1));
-        expect(readHandleTag(alone.padTag)?.key).toBe('canvas:graph');
+        expect(readHandleTag(alone.padTag)?.key).toBe('canvas:board');
         const none = boardScene({ places: [] }, [], colors, null);
         expect(none.pad).toBeNull();
         expect(none.padTag).toBeUndefined();

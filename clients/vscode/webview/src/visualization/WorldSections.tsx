@@ -1,4 +1,5 @@
-import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { MenuItem, PopMenu } from '@builderforce/knowledge-graph-view';
 import { onHostMessage, post } from '../bridge/bridgeTransport';
 import type { LabelBundle } from '../bridge/bridgeTypes';
 import { makeT } from '../chat/chatLabels';
@@ -38,20 +39,16 @@ function Mark({ mark }: { mark: WorldRowMark }) {
 
 function Actions({ ctx, row, name, actions }: { ctx: ListContext; row: string; name: string; actions: readonly WorldSectionAction[] }) {
   if (actions.length === 0) return null;
-  const run = (id: string) => (event: MouseEvent<HTMLElement>) => {
-    event.currentTarget.closest('details')?.removeAttribute('open');
-    act(ctx, row, id);
-  };
-  const buttons = actions.map(({ id, label }) => (
-    <button key={id} type="button" className="ds-btn sm" data-action={id} onClick={run(id)}>{label}</button>
-  ));
-  if (actions.length <= INLINE_ACTIONS) return <span className="bf-ws__actions">{buttons}</span>;
+  if (actions.length <= INLINE_ACTIONS) return (
+    <span className="bf-ws__actions">{actions.map(({ id, label }) => (
+      <button key={id} type="button" className="ds-btn sm" data-action={id} onClick={() => act(ctx, row, id)}>{label}</button>
+    ))}</span>
+  );
   const menu = ctx.t('world.rowActions', 'Actions for {name}').replace('{name}', () => name);
   return (
-    <details className="bf-ws__more">
-      <summary aria-label={menu} title={menu}>⋯</summary>
-      <div className="bf-ws__actions">{buttons}</div>
-    </details>
+    <PopMenu className="bf-ws__more" summaryClassName="" summary="⋯" label={menu} keepMounted>{() => actions.map(({ id, label }) => (
+      <MenuItem key={id} onClick={() => act(ctx, row, id)}>{label}</MenuItem>
+    ))}</PopMenu>
   );
 }
 
@@ -105,10 +102,13 @@ function Section({ ctx, section }: { ctx: ListContext; section: WorldSection }) 
         {section.detail ? <small>{section.detail}</small> : null}
         <Actions ctx={ctx} row={id} name={label} actions={section.actions} />
       </div>
+      {section.loading ? <Loading t={ctx.t} /> : null}
       {open && section.rows.length ? <Rows ctx={ctx} rows={section.rows} /> : null}
     </section>
   );
 }
+
+const Loading = ({ t }: Pick<ListContext, 't'>) => <p className="aw-empty" role="status">{t('world.loading', 'Loading…')}</p>;
 
 /** Lists the host draws from its own providers: every row opens and acts through the host ({@link useWorldSections}). */
 export function WorldSectionList({ group, frame, labels, empty }: {
@@ -116,8 +116,8 @@ export function WorldSectionList({ group, frame, labels, empty }: {
   /** Shown when the host has no list for this group now. */
   empty?: ReactNode;
 }) {
-  if (!frame) return null;
   const ctx: ListContext = { group, t: makeT(labels) };
+  if (!frame) return <Loading t={ctx.t} />;
   if (frame.sections.length === 0) return empty ? <p className="aw-empty">{empty}</p> : null;
   return <div className="bf-ws" data-testid={`world-sections-${group}`}>{frame.sections.map((section) => <Section key={section.id} ctx={ctx} section={section} />)}</div>;
 }

@@ -13,7 +13,6 @@ import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { PERMISSIONS, type Permission } from '../../domain/permissions/permissionRegistry';
 import { TenantRole, hasMinRole } from '../../domain/shared/types';
 import { isUuid } from '../../domain/shared/uuid';
-import { cachedAppForSession } from '../canvas/convertSessionToApp';
 import { SESSION_ROLE_RANK, requireSessionRole } from '../creation/sessionAccess';
 import { boardsOfMember } from '../creation/sessionMemberSql';
 import { canAccessProjectMeetings } from '../meetings/meetingAccess';
@@ -21,6 +20,7 @@ import { projectInTenantCached } from '../project/projectOwnership';
 import { memberHasPermission } from '../rbac/effectivePermissions';
 import { SecurityTicketAccessService } from '../security/SecurityTicketAccessService';
 import { ticketViewerFor } from '../security/resolveTicketViewer';
+import { appProjectIdOfSession } from '../workspace/sessionAppProject';
 import type { ReplayAccess, ReplayTarget, ReplayViewer } from './replayModel';
 
 /** How many of a project's boards one replay reads, the most recently used first. */
@@ -36,7 +36,7 @@ export async function resolveReplayAccess(env: Env, db: DbHandle, viewer: Replay
     const [inTenant, canReadProject] = await Promise.all([projectInTenantCached(env, db, tenantId, target.projectId), may(PERMISSIONS.PROJECT_READ)]);
     if (!inTenant || !canReadProject) return null;
     const boards = await boardsOfProject(db, tenantId, userId, target.projectId);
-    return projectAccess(env, db, viewer, target.projectId, boards, may);
+    return projectAccess(env, db, { viewer, projectId: target.projectId, boards, may });
   }
 
   if (!isUuid(target.sessionId)) return null;
@@ -44,10 +44,10 @@ export async function resolveReplayAccess(env: Env, db: DbHandle, viewer: Replay
   if (!board || board.session.status === 'deleted') return null;
   const boards = { sessionIds: [board.session.id], sessionsPartial: false };
   // A superadmin may open a board of another workspace they were added to. That grants the board, never that workspace's project.
-  const app = board.session.tenantId === tenantId && await may(PERMISSIONS.PROJECT_READ)
-    ? await cachedAppForSession(db, env, tenantId, board.session.id)
+  const projectId = board.session.tenantId === tenantId && await may(PERMISSIONS.PROJECT_READ)
+    ? await appProjectIdOfSession(db, tenantId, board.session.id)
     : null;
-  if (app) return projectAccess(env, db, viewer, app.projectId, boards, may);
+  if (projectId !== null) return projectAccess(env, db, { viewer, projectId, boards, may });
   return {
     tenantId: board.session.tenantId, viewer, projectId: null, ...boards,
     canReadTasks: false, canReadSecurityTickets: false, isManager: false, allMeetings: false,
@@ -55,10 +55,12 @@ export async function resolveReplayAccess(env: Env, db: DbHandle, viewer: Replay
 }
 
 /** The access to a project the viewer may read: what of its tickets, commits and meetings is open to them. */
-async function projectAccess(
-  env: Env, db: DbHandle, viewer: ReplayViewer, projectId: number,
-  boards: Pick<ReplayAccess, 'sessionIds' | 'sessionsPartial'>, may: (permission: Permission) => Promise<boolean>,
-): Promise<ReplayAccess> {
+async function projectAccess(env: Env, db: DbHandle, { viewer, projectId, boards, may }: {
+  viewer: ReplayViewer;
+  projectId: number;
+  boards: Pick<ReplayAccess, 'sessionIds' | 'sessionsPartial'>;
+  may: (permission: Permission) => Promise<boolean>;
+}): Promise<ReplayAccess> {
   const { tenantId, userId, role } = viewer;
   const [canReadTasks, ticketViewer, ticketConfig, allMeetings] = await Promise.all([
     may(PERMISSIONS.TASK_READ),

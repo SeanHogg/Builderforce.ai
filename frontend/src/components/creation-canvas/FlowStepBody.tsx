@@ -1,7 +1,5 @@
 // No 'use client': rendered only inside `CreationNode.tsx`'s client boundary.
 import { useTranslations } from 'next-intl';
-import { Position } from '@xyflow/react';
-import { CanvasNodeHandle } from '@/components/canvas/CanvasNodeHandle';
 import { configSummary, nodeKindBlurb, NODE_GROUP_KEYS, NODE_KIND_MAP } from '@/domains/workflow/domain/stepCatalog';
 import { stepConfigOf, stepInputsOf, stepKindOf, stepOutputsOf } from '@/domains/workflow/domain/flowStepObject';
 import { isMultiOutletKind, stepOutlets } from '@/domains/workflow/domain/stepOutlets';
@@ -14,19 +12,14 @@ import { liveStepDotClass, normalizeLiveStepStatus } from './liveGraphStatus';
  * ONE EXECUTABLE STEP, DRAWN ON THE BOARD.
  *
  * ── WHY THE OUTLETS ARE AT THE BOTTOM ────────────────────────────────────────
- * Every object on this board has one connection point on each side: in on the
- * left, on to the right. That is the right shape for "and then", and it is the
- * wrong shape for a decision — a switch with five cases had ONE dot, so every arm
- * left from the same place and which case went where existed only in the author's
- * head (and in a `filter` step on each arm re-testing what the switch had already
- * decided).
+ * Every object on this board has one way on. That is the right shape for "and
+ * then", and it is the wrong shape for a decision — a switch with five cases had
+ * ONE way out, so which case went where existed only in the author's head (and in
+ * a `filter` step on each arm re-testing what the switch had already decided).
  *
- * A step that decides draws its outlets along the BOTTOM, one per case, each
- * named and separately connectable. Bottom rather than a stack on the right
- * because the arms of a decision are siblings and reading them as a row says so;
- * and because keeping the right-hand edge free would invite an "and then" out of a
- * node that has no unconditional continuation. Such a step therefore renders NO
- * right-hand handle — see `CreationNode`, which asks this module's own predicate.
+ * A step that decides names its outlets along the BOTTOM, one per case: the arms
+ * of a decision are siblings, and reading them as a row says so. See
+ * `FlowStepOutletRail`, which the card draws under this body.
  *
  * ── WHAT THE CARD SAYS ───────────────────────────────────────────────────────
  * The family (Flow Control, Tools, AI Agents …), the one line of config that
@@ -39,13 +32,6 @@ import { liveStepDotClass, normalizeLiveStepStatus } from './liveGraphStatus';
  * needs to draw is derivable from that data plus the catalog.
  */
 
-/** Whether this step's continuation is a set of NAMED outlets rather than one
- *  unconditional "and then". Asked by the card renderer to decide whether to draw
- *  its own right-hand source handle. */
-export function flowStepHasNamedOutlets(data: CreationNodeData): boolean {
-  return data.kind === 'flowStep' && isMultiOutletKind(stepKindOf(data));
-}
-
 export function FlowStepBody({ data }: { data: CreationNodeData }) {
   const t = useTranslations('creationCanvas');
   const tStep = useTranslations('evermindBuild');
@@ -56,7 +42,6 @@ export function FlowStepBody({ data }: { data: CreationNodeData }) {
   const summary = configSummary(stepKind, config);
   const inputs = stepInputsOf(data);
   const outputs = stepOutputsOf(data);
-  const named = isMultiOutletKind(stepKind);
   const liveStatus = typeof data.workflowRunStatus === 'string'
     ? normalizeLiveStepStatus(data.workflowRunStatus)
     : null;
@@ -92,38 +77,28 @@ export function FlowStepBody({ data }: { data: CreationNodeData }) {
           )}
         </dl>
       )}
-
-      {named && <FlowStepOutletRail data={data} />}
     </div>
   );
 }
 
 /**
- * The decision, drawn: one connection point per outlet, in the order the executor
- * evaluates them, with the fallback marked as the last resort it is.
+ * The decision, drawn: the named ways out of a step that decides, in the order the
+ * executor evaluates them, with the fallback marked as the last resort it is. Nothing
+ * for every other object, which has one unconditional "and then".
  *
- * Its own component because a step is drawn at two densities and BOTH have to offer
- * the outlets. A minimized step that fell back to the generic right-hand handle would
- * let an author draw an unlabeled arm out of a switch — an arm the executor never
- * prunes, so every case would run — which is precisely the failure outlets exist to
- * end. Zooming out must not change what a connection means.
+ * Its own component because the card names the outlets at every density (`CreationNode`).
+ * An arm is drawn from an outlet in the World or the Outline (`stepOutletsOf`).
  */
 export function FlowStepOutletRail({ data }: { data: CreationNodeData }) {
-  const config = stepConfigOf(data);
-  const outlets = stepOutlets(stepKindOf(data), config);
+  const stepKind = stepKindOf(data);
+  if (data.kind !== 'flowStep' || !isMultiOutletKind(stepKind)) return null;
+  const outlets = stepOutlets(stepKind, stepConfigOf(data));
   return (
     <div className={styles.flowStepOutlets} data-testid="flow-step-outlets">
       {outlets.map((outlet) => (
         <span key={outlet.id} className={styles.flowStepOutlet} data-fallback={outlet.fallback ? 'true' : undefined}>
           <b>{outlet.name}</b>
           {(outlet.condition || outlet.match) && <small>{outlet.condition || outlet.match}</small>}
-          <CanvasNodeHandle
-            type="source"
-            id={outlet.id}
-            position={Position.Bottom}
-            className={styles.flowStepOutletHandle}
-            data-testid={`flow-step-outlet-${outlet.id}`}
-          />
         </span>
       ))}
     </div>

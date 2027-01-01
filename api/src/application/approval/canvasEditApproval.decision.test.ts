@@ -65,6 +65,19 @@ describe('deciding one', () => {
     expect(sets).toMatchObject([{ status: 'pending', reviewNote: 'The object is gone' }]);
   });
 
+  it('regression: an apply that throws puts it back and keeps the error for the caller', async () => {
+    const full = Object.assign(new Error('Storage is full'), { status: 402 });
+    apply.mockRejectedValue(full);
+    await expect(decide('approved')).rejects.toBe(full);
+    expect(sets).toMatchObject([{ status: 'pending', reviewNote: 'Storage is full' }]);
+  });
+
+  it('regression: a diagnostic is not shown as the reason', async () => {
+    apply.mockRejectedValue(new Error('relation "x" does not exist'));
+    await expect(decide('approved')).rejects.toThrow(/relation/);
+    expect(sets).toMatchObject([{ status: 'pending', reviewNote: expect.stringMatching(/Try again/) }]);
+  });
+
   it('never applies a request it cannot read whole', async () => {
     expect(await decide('approved', '{"tool":"canvas.objects.delete"}')).toMatchObject({ abort: { httpStatus: 409 } });
     expect(apply).not.toHaveBeenCalled();

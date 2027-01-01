@@ -6,52 +6,20 @@
  * The World's own people, places and activity are not in here, so their contexts are closed round it. Its camera reaches the
  * shell's ONE rail. With no WebGL nothing is drawn: the panel's lists are the whole of it.
  */
-import { useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 import { DEFAULT_KNOWLEDGE_GRAPH_LABELS, type KnowledgeGraphLabels } from '../../labels';
-import type { Diagram } from '../../surface/diagrams/model';
 import { fillTemplate } from '../../template';
 import type { AgentWorldCopy } from '../../viewSpec/agentWorldCopyTypes';
-import { frameOfPart, verdictOf, wordsOf } from '../../viewSpec/interior/interiorLevel';
 import type { InteriorScene } from '../../viewSpec/interior/useWorldInterior';
 import { WorldActivityContext } from '../../viewSpec/worldActivity';
 import { WorldGraphContext, type WorldGraph } from '../../viewSpec/worldGraph';
 import { WorldModeContext, type WorldModeValue } from '../../viewSpec/worldMode';
 import { useOwnStage } from '../agents/useOwnStage';
-import { diagramKey, placeDiagram } from '../host/diagramPlacement';
+import { diagramKey } from '../host/diagramPlacement';
 import { Stage } from '../Stage';
 import { WorkspaceSiteContext, type WorkspaceSiteValue } from '../world/hq/siteContext';
-import { partKey, partOfKey, placeParts, type PartRoom } from './partsPlacement';
-
-/** The chosen step is drawn over the same diagram: new lines, the same marks and the same camera. */
-function useFlowScene(scene: InteriorScene, labels: KnowledgeGraphLabels, generation: () => number) {
-    const { diagram } = scene.level;
-    const on = scene.tab === 'flow';
-    const base = useMemo(() => {
-        if (!on) return null;
-        // The counts are already in each step's words, where a zero and "not counted" can be told apart.
-        const model: Diagram = { nodes: diagram.nodes.map(({ id, label, kind }) => ({ id, label, kind })), edges: diagram.edges.map(({ from, to, kind, label, measured }) => ({ from, to, kind, label, measured })) };
-        return { model, ...placeDiagram({ id: 'sequenceDiagram', model }, labels, generation()) };
-    }, [on, diagram, labels, generation]);
-    return useMemo(() => {
-        if (!base || scene.step === null) return base;
-        const { placement } = placeDiagram({ id: 'sequenceDiagram', model: base.model }, labels, base.marks.generation, scene.step);
-        return { ...base, placement };
-    }, [base, labels, scene.step]);
-}
-
-function usePartsScene({ level, source, tab }: InteriorScene, copy: AgentWorldCopy, generation: () => number) {
-    const on = tab !== 'flow';
-    return useMemo(() => {
-        if (!on) return null;
-        const words = wordsOf(source);
-        const says = { fail: copy.insideFail, advice: copy.insideAdvice, unknown: copy.insideUnknown, pass: copy.insidePass };
-        const rooms = level.parts.map((part): PartRoom => {
-            const verdict = verdictOf(level.checks, part.id);
-            return { part, name: words(part.name), detail: part.detail ? words(part.detail) : '', enterable: frameOfPart(level, part.id, source) !== null, verdict, says: verdict ? says[verdict] : '' };
-        });
-        return placeParts(rooms, level.name, generation());
-    }, [on, level, source, copy, generation]);
-}
+import { partKey, partOfKey } from './partsPlacement';
+import { useInteriorDrawing } from './useInteriorDrawing';
 
 const NO_PLACES: WorkspaceSiteValue['places'] = [];
 const nowhere = () => undefined;
@@ -62,13 +30,7 @@ export function InteriorStage({ scene, shell, labels = DEFAULT_KNOWLEDGE_GRAPH_L
     scene: InteriorScene; shell: WorldGraph; labels?: KnowledgeGraphLabels | undefined; copy: AgentWorldCopy;
 }) {
     const { box, setThemed, renderer, publish, view } = useOwnStage(scene.publishRig);
-    // Each drawing is a new generation: the stage never mixes one's marks with another's places.
-    const count = useRef(0);
-    const generation = useRef(() => (count.current += 1)).current;
-    const flow = useFlowScene(scene, labels, generation);
-    const parts = usePartsScene(scene, copy, generation);
-    const drawn = flow ?? parts;
-    const inFlow = flow !== null;
+    const { drawn, inFlow } = useInteriorDrawing(scene, labels, copy);
     const { step, level, chosen, leave } = scene;
     const selected = inFlow ? (step === null ? null : diagramKey(level.diagram.edges[step]?.to ?? '')) : chosen === null ? null : partKey(chosen);
     const nodeOfKey = (key: string) => key.slice(diagramKey('').length);

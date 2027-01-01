@@ -1,4 +1,4 @@
-import { DEFAULT_CANVAS_SURFACE, canvasWorldOpening, canvasWorldReading } from '@/lib/canvasSurfaces';
+import { CANVAS_LANDING_SURFACE, canvasWorldOpening, canvasWorldReading } from '@/lib/canvasSurfaces';
 import { useMemo, type ComponentType } from 'react';
 import { useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
 import { CanvasSurfaceRouter, type CanvasSurfaceNodes } from '../CanvasSurfaceRouter';
@@ -20,6 +20,7 @@ import { CanvasModel3dSurface, CanvasSceneGeneratorPanel, CanvasTimelineSurface,
 import type { CreationNodeData } from '../types';
 import type { SceneMovieDraft } from '@/hooks/useCloudScene';
 import { useCanvasGraph, useCanvasI18nSlice, useCanvasMenusSlice, useCanvasPromptSlice, useCanvasSurfaceSlice, useCanvasViewSlice } from '../canvasBoardSlices';
+import { BrainSurfaceProvider } from '../brainSurfaceContext';
 import { useCanvasHost } from '../canvasHostContext';
 import { useCanvasLensScope, useCanvasSync } from '../canvasRuntimeContext';
 import { useCanvasActionGroup, useCanvasSites } from '../canvasActionsContext';
@@ -39,9 +40,7 @@ const NO_SLOT = () => undefined;
 interface ObjectScopedProps { data: CreationNodeData; onExit: () => void; onEdit?: (patch: Partial<CreationNodeData>) => void }
 
 /**
- * The runtime that takes the centre. The board itself is not in the map — it is the React Flow tree above, rendered
- * unconditionally so the viewport, the selection and every node's state survive a trip through another surface and back; opened
- * in the World it is laid over the object panel's page frame (`objectSlot`, as the App is). Adding a
+ * The runtime that takes the centre: the World, with the open surface in its object panel. Adding a
  * runtime is a key here plus an entry in `canvasSurfaces.ts`. It is handed nothing: where a surface's doors lead and what it is
  * handed are decided here, from the board, the actions and the chat. (The App surface is NOT in this map: it opens in the World's
  * object panel over the still-visible world — the shared `ObjectPanel`, drawn from `objectView`, with the app kept alive by
@@ -136,7 +135,7 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLEl
     chat: <CanvasChatSurface
       {...conversation}
       composer={chatComposer}
-      onOpenBoard={() => setSurface('graph')}
+      onOpenBoard={() => setSurface(CANVAS_LANDING_SURFACE)}
       objectCount={nodes.length}
       participants={roster}
     />,
@@ -219,14 +218,12 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLEl
   // In the World every other surface is an object too: the World's ONE object panel draws it over the still-visible world.
   // What it is drawn as is the registry's ONE answer (`canvasWorldOpening`): a World reading is the 3D World itself, no panel.
   const inPanel = worldReading !== null && canvasWorldOpening(surface) === 'panel';
-  // The Board is the React Flow tree the stage keeps mounted: its panel is an empty page frame the stage lays that one board
-  // over (`BoardPanelFrame`, the same frame the App's kept-alive page uses), so it is never mounted twice nor re-mounted.
-  const boardFrame = inPanel && surface === DEFAULT_CANVAS_SURFACE ? objectSlot : undefined;
-  const panelBody = inPanel && !boardFrame ? surfaces[surface] ?? null : null;
-  const panelView = useSurfacePanelView({ surface, body: panelBody, bodySlot: boardFrame, object: surfaceNode?.data, onRename: renameSurfaceObject, onClose: exitToBoard });
+  const panelBody = inPanel ? surfaces[surface] ?? null : null;
+  const panelView = useSurfacePanelView({ surface, body: panelBody, object: surfaceNode?.data, onRename: renameSurfaceObject, onClose: exitToBoard });
   // `!worldReading` only narrows the `reading` prop: `worldOnStage` already implies a reading.
   if (!onScreen || !worldOnStage || !worldReading) return routed;
-  return <><BoardAgentWorld
+  // The provider is how a Brain card drawn in the World's panel knows whether the conversation is open.
+  return <BrainSurfaceProvider value={brain.brainSurface}><BoardAgentWorld
       reading={worldReading}
       objectView={objectView ?? panelView}
       roomDesigner={<WorldRoomDesignTab />}
@@ -240,5 +237,5 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLEl
       userSaid={userSaid}
       onExit={exitToBoard}
       composeDraft={composeDraft}
-    /><WorldObjectBar /></>;
+    /><WorldObjectBar /></BrainSurfaceProvider>;
 }

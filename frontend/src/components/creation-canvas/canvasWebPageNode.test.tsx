@@ -1,6 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { ReactFlowProvider } from '@xyflow/react';
 import type { CreationNodeData } from './types';
 import { CANVAS_PREVIEW_MESSAGE, CANVAS_PREVIEW_REPORT_LIMIT } from '@/lib/canvasPreviewReport';
 
@@ -18,25 +17,7 @@ const { CreationNode } = await import('./CreationNode');
 
 function renderPage(data: Partial<CreationNodeData> = {}, onEditData?: (id: string, patch: Partial<CreationNodeData>) => void) {
   const nodeData = { kind: 'browser', title: 'Live preview', ...data } as CreationNodeData;
-  return render(
-    <ReactFlowProvider>
-      <CreationNode
-        id="page-1"
-        type="creation"
-        data={nodeData}
-        selected={false}
-        dragging={false}
-        zIndex={1}
-        isConnectable={false}
-        positionAbsoluteX={0}
-        positionAbsoluteY={0}
-        draggable={false}
-        selectable={false}
-        deletable={false}
-        {...(onEditData ? { onEditData } : {})}
-      />
-    </ReactFlowProvider>,
-  );
+  return render(<CreationNode id="page-1" data={nodeData} selected={false} {...(onEditData ? { onEditData } : {})} />);
 }
 
 const probeResult = {

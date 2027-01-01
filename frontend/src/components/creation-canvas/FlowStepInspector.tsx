@@ -1,7 +1,7 @@
 // No 'use client': rendered only inside `CreationCanvas`'s client boundary.
 import { useId } from 'react';
 import { useTranslations } from 'next-intl';
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '@/domains/canvas/domain/boardGraph';
 import { StepConfigForm } from '@/domains/workflow/presentation/StepConfigForm';
 import {
   stepConfigOf, stepInputsOf, stepKindOf, stepOutputsOf,

@@ -5,7 +5,8 @@
  * (`DIAGRAM_FAMILIES`, the catalogue), the open diagram's run report and import the stage portals in, and "Ask an agent to draw one…". The button names what is
  * on show. Under 760px the menu is hidden (`hx-760`) and More draws the same Diagrams list in place.
  */
-import { Icon } from '@builderforce/design-system/react';
+import { Icon, IconBar } from '@builderforce/design-system/react';
+import { DIAGRAM_ICONS } from './diagramIcons';
 import type { KnowledgeGraphLabels } from '../labels';
 import { CAMERAS } from '../surface/cameras';
 import { CameraMenu, cameraMenuItems } from '../surface/CameraMenu';
@@ -62,11 +63,9 @@ export function WorldDiagramsList({ copy, graph, scene, labels, menu, setDiagram
         <h6>{copy.diagramsHeading}</h6>
         {DIAGRAM_FAMILIES.map((family) => <div key={family.id} className="aw-views__family" data-testid={`${testId}-family-${family.id}`}>
             <span className="aw-views__famname">{copy[DIAGRAM_FAMILY_COPY[family.id]]}</span>
-            <span className="aw-views__chips">{family.items.map(([id, kind]) => {
-                const route = diagramRoute(kind), name = labels.surface.code[id];
-                return <button key={id} type="button" className="ds-chip" data-diagram={id} disabled={route ? !graph : !scene}
-                    aria-current={scene?.diagram?.name === name || undefined} onClick={() => pickDiagram(id, name, route)}>{name}</button>;
-            })}</span>
+            <IconBar mode="toggle" label={copy[DIAGRAM_FAMILY_COPY[family.id]]} value={family.items.find(([id]) => scene?.diagram?.name === labels.surface.code[id])?.[0] ?? null}
+                onPick={(picked) => family.items.forEach(([id, kind]) => { if (id === picked) pickDiagram(id, labels.surface.code[id], diagramRoute(kind)); })}
+                items={family.items.map(([id, kind]) => ({ id, label: labels.surface.code[id], icon: DIAGRAM_ICONS[id], disabled: diagramRoute(kind) ? !graph : !scene, data: { 'data-diagram': id } }))} />
         </div>)}
         {setDiagrams ? <div ref={setDiagrams} className="aw-views__diagrams" /> : null}
         {/* The request goes to the host's ONE composer (web: the world's Brain prompt; VS Code: the BuilderForce chat). */}

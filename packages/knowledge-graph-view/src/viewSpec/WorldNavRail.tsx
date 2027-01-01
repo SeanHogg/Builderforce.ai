@@ -5,7 +5,7 @@
  * zoom the stage publishes.
  */
 import type { KeyboardEvent, PointerEvent } from 'react';
-import { Icon } from '@builderforce/design-system/react';
+import { IconBar, type IconBarItem } from '@builderforce/design-system/react';
 import { fillTemplate } from '../template';
 import type { AgentWorldCopy } from './agentWorldTypes';
 import type { NavAction, RigChrome } from './worldGraph';
@@ -50,8 +50,14 @@ function WorldCompass({ fallback }: { fallback: number }) {
     );
 }
 
+const navItem = (id: string, label: string, icon: IconBarItem['icon'], disabled: boolean): IconBarItem => ({ id, label, icon, disabled, data: { 'data-nav': id } });
+
 export function WorldNavRail({ copy, rig, flat, onFlat, onHelp }: WorldNavRailProps) {
-    const act = (action: NavAction) => rig?.nav(action);
+    const pick = (id: string) => {
+        if (id === 'flat') onFlat?.(!flat);
+        else if (id === 'help') onHelp?.();
+        else rig?.nav(id as NavAction);
+    };
     const level = zoomLevelOf(rig);
     const zoomTo = (target: number) => {
         if (!rig || level === undefined) return;
@@ -73,21 +79,21 @@ export function WorldNavRail({ copy, rig, flat, onFlat, onHelp }: WorldNavRailPr
     const percent = level === undefined ? undefined : Math.round(level * 100);
     const pending = !rig;
     return (
-        <div className="hud ds-toolbar aw-zoomrail" role="toolbar" aria-orientation="vertical" aria-label={copy.navGroup} data-testid="agent-world-zoomrail"
+        <div className="hud aw-zoomrail" role="group" aria-label={copy.navGroup} data-testid="agent-world-zoomrail"
             data-pending={pending || undefined} aria-busy={pending || undefined} title={pending ? copy.navPending : undefined}>
-            <button className="ds-btn icon" type="button" data-nav="north" disabled={!rig} title={copy.navNorth} aria-label={copy.navNorth} onClick={() => act('north')}>
-                <WorldCompass fallback={rig?.heading ?? 0} />
-            </button>
-            <button className="ds-btn icon" type="button" data-nav="out" disabled={!rig} title={copy.navOut} aria-label={copy.navOut} onClick={() => act('out')}><Icon name="minus" size={16} /></button>
+            <IconBar mode="actions" orientation="vertical" label={copy.navGroup} value={null} onPick={pick} items={[
+                navItem('north', copy.navNorth, <WorldCompass fallback={rig?.heading ?? 0} />, pending), navItem('out', copy.navOut, 'minus', pending),
+            ]} />
             <div className="aw-zoomrail__track" role="slider" tabIndex={rig ? 0 : -1} aria-orientation="vertical" aria-label={copy.navTrack} title={copy.navTrack}
                 aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={percent === undefined ? copy.navPending : fillTemplate(copy.navZoomLevel, { n: percent })}
                 aria-disabled={!rig || undefined} data-testid="agent-world-zoomtrack" onPointerDown={onTrackPointer} onKeyDown={onTrackKey}>
                 <div className="aw-zoomrail__knob" style={{ top: `${(level ?? 0.5) * 100}%` }} />
             </div>
-            <button className="ds-btn icon" type="button" data-nav="in" disabled={!rig} title={copy.navIn} aria-label={copy.navIn} onClick={() => act('in')}><Icon name="plus" size={16} /></button>
-            <button className="ds-btn icon aw-fitbtn" type="button" data-nav="reset" disabled={!rig} title={copy.navReset} aria-label={copy.navReset} onClick={() => act('reset')}><Icon name="fit-view" size={16} /></button>
-            <button className="ds-btn icon" type="button" data-nav="flat" disabled={!onFlat} aria-pressed={!!flat} title={flat ? copy.nav3d : copy.navFlat} onClick={() => onFlat?.(!flat)}>{flat ? copy.nav3d : copy.navFlat}</button>
-            <button className="ds-btn icon" type="button" data-nav="help" disabled={!onHelp} title={copy.navHelp} aria-label={copy.navHelp} onClick={() => onHelp?.()}>?</button>
+            {/* Flat / 3D names the view it goes to, so it is an action, not a pressed state beside a label that already swapped. */}
+            <IconBar mode="actions" orientation="vertical" label={copy.navGroup} value={null} onPick={pick} items={[
+                navItem('in', copy.navIn, 'plus', pending), navItem('reset', copy.navReset, 'fit-view', pending),
+                navItem('flat', flat ? copy.nav3d : copy.navFlat, flat ? 'three-d' : 'minimap', !onFlat), navItem('help', copy.navHelp, 'help', !onHelp),
+            ]} />
         </div>
     );
 }

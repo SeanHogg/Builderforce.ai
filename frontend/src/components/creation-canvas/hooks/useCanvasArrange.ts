@@ -1,16 +1,19 @@
-/** Arranging the whole board, framed afterwards by whichever camera is on show. */
+/** Arranging the whole board for the shape of the screen, then showing all of it. */
 import { useCallback } from 'react';
-import { useCanvasCleanLayout } from '@/components/canvas/CanvasCommands';
+import { canvasLayoutOrientation, cleanCanvasLayout } from '@/components/canvas/commands/cleanCanvasLayout';
+import { useBoardCamera } from '../boardCamera';
 import { useCanvasFlowRefs, useCanvasGraph } from '../canvasBoardSlices';
 
 export function useCanvasArrange(): () => void {
   const { setNodes, edges } = useCanvasGraph();
-  const { flowRef, flowWrapRef, worldCameraRef } = useCanvasFlowRefs();
-  // It frames the flat board itself, in the measure it laid the board out with.
-  const arrange = useCanvasCleanLayout({ boardRef: flowWrapRef, instanceRef: flowRef, setNodes, edges, padding: .16, maxZoom: .9 });
+  const { flowWrapRef, layoutViewportRef } = useCanvasFlowRefs();
+  const camera = useBoardCamera();
   return useCallback(() => {
-    arrange();
+    const box = flowWrapRef.current?.getBoundingClientRect();
+    const orientation = canvasLayoutOrientation(box?.width ?? window.innerWidth, box?.height ?? window.innerHeight);
+    const { width } = layoutViewportRef.current();
+    setNodes((current) => cleanCanvasLayout(current, edges, orientation, width));
     // After the new positions have landed, or the World frames the old ones.
-    window.setTimeout(() => { worldCameraRef.current?.fit(); }, 0);
-  }, [arrange, worldCameraRef]);
+    window.setTimeout(() => { camera()?.fit(); }, 0);
+  }, [camera, edges, flowWrapRef, layoutViewportRef, setNodes]);
 }

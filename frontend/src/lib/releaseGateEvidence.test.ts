@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '@/domains/canvas/domain/boardGraph';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import { releaseGateEvidence } from './releaseGateEvidence';
 

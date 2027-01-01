@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SessionAgentBrief, SessionAgentRunEvent, SessionAgentRunReport } from '@/lib/sessionAgentsApi';
 import { runAgentInRuntime, type HostedRunDeps } from './runAgentInRuntime';
-import { RUNTIME_STOPPED } from './runEnds';
+import { RUNTIME_STOPPED } from '@builderforce/agent-workforce/session-run/contract';
 import { agentRun, fakeAppSession, OBJECT_ID } from './sessionAgentTestkit';
 
 /** One agent, worked by the real kernel in a fake app, with a scripted model. */

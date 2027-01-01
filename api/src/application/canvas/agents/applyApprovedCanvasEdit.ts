@@ -21,7 +21,7 @@ export interface ApprovedCanvasEdit {
 const NO_LONGER_ASSIGNED = 'The agent is no longer assigned to this session, so its change was not applied. Reject the request.';
 
 export async function applyApprovedCanvasEdit(db: Db, env: Env, { tenantId, approverId, request }: ApprovedCanvasEdit): Promise<{ ok: true } | { ok: false; error: string }> {
-  const assigned = await findSessionAgents(db, env, tenantId, request.sessionId, [request.agentRef]);
+  const assigned = await findSessionAgents(db, env, { tenantId, sessionId: request.sessionId }, [request.agentRef]);
   if (assigned.length !== 1) return { ok: false, error: NO_LONGER_ASSIGNED };
 
   const input: RunAgentCanvasToolInput = {

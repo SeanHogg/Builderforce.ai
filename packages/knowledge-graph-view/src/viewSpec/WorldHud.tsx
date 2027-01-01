@@ -6,9 +6,18 @@ import type { AgentWorldCopy } from './agentWorldTypes';
 import { ToastContext } from './useToast';
 import { WorldCrumbs } from './WorldCrumbs';
 import type { SceneChrome } from './worldGraph';
-import { MODE_BUTTONS, WorldModeContext } from './worldMode';
+import { MODE_BUTTONS, WorldModeContext, type WorldMode } from './worldMode';
+import { IconBar, type IconName } from '@builderforce/design-system/react';
 import type { KnowledgeGraphLabels } from '../labels';
 import { WorldHudPending } from './WorldHudPending';
+
+interface NoteAction { id: string; label: string; icon: IconName; run(): void; testId?: string }
+
+/** What a note on the stage can do (back to live, close the diagram…), as one icon row after its words. */
+function NoteActions({ label, items }: { label: string; items: readonly NoteAction[] }) {
+    return <IconBar mode="actions" label={label} value={null} onPick={id => items.find(item => item.id === id)?.run()}
+        items={items.map(({ id, label: text, icon, testId }) => ({ id, label: text, icon, data: { 'data-testid': testId } }))} />;
+}
 
 export interface WorldHudProps {
     copy: AgentWorldCopy;
@@ -47,32 +56,28 @@ export function WorldHud({ copy, scene, view, breadcrumb, setHudSlot, pending, n
                 : breadcrumb && !scene ? <p className="hud aw-hud">{breadcrumb}</p> : null}
             <div ref={setHudSlot} className="hud aw-hud-slot" data-testid="agent-world-hud" />
             {pending ? <WorldHudPending labels={pending} reason={copy.hudPending} /> : null}
-            <div className="hud ds-tabs aw-modes" role="group" aria-label={copy.modeGroup} data-testid="agent-world-modes">
-                {MODE_BUTTONS.map(b => (
-                    <button key={b.id} type="button" className="ds-tab" aria-label={copy[b.labelKey]} aria-pressed={mode === b.id} title={copy[b.hintKey]} onClick={() => setMode(b.id)}>
-                        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <path d={b.path} />
-                            {b.circle && <circle cx={b.circle[0]} cy={b.circle[1]} r={b.circle[2]} />}
-                        </svg><span className="lbl">{copy[b.labelKey]}</span>
-                    </button>
-                ))}
-            </div>
+            <IconBar className="hud aw-modes" mode="toggle" label={copy.modeGroup} data={{ 'data-testid': 'agent-world-modes' }} value={mode} onPick={id => setMode(id as WorldMode)}
+                items={MODE_BUTTONS.map(b => ({ id: b.id, label: copy[b.labelKey], name: copy[b.labelKey], icon: b.icon, title: copy[b.hintKey] }))} />
             {needsCount > 0 ? <button type="button" className="ds-chip aw-needs" data-testid="agent-world-needs" onClick={onNeeds}>{fillTemplate(copy.needsYouCount, { n: needsCount })}</button> : null}
             {notInView ? <button type="button" className="hud aw-hidden-chip" data-testid="agent-world-not-in-view" disabled={!onNotInView} onClick={onNotInView}>{fillTemplate(copy.notInView, { n: notInView })}</button> : null}
             <div className="aw-notes">
                 {live ? null : <div className="hud aw-replaybar" role="status" data-testid="agent-world-replaybar"><span>{copy.replayingCommit}</span>
-                    <button type="button" className="ds-btn sm" onClick={onBackToLive}>{copy.backToLive}</button>
-                    {onOpenOnGithub ? <button type="button" className="ds-btn sm" data-testid="agent-world-open-github" onClick={onOpenOnGithub}>{copy.openOnGithub}</button> : null}</div>}
+                    <NoteActions label={copy.replayingCommit} items={[
+                        { id: 'live', label: copy.backToLive, icon: 'activity', run: onBackToLive },
+                        ...(onOpenOnGithub ? [{ id: 'github', label: copy.openOnGithub, icon: 'external-link', run: onOpenOnGithub, testId: 'agent-world-open-github' } as const] : []),
+                    ]} /></div>}
                 {crumbs.length > 1 ? <div className="hud aw-sitenote" role="status" data-testid="agent-world-sitenote">
                     <span>{fillTemplate(copy.insideSite, { name: crumbs.at(-1)!.name })}</span>
-                    <button type="button" className="ds-btn sm" onClick={() => scene?.climb(0)}>{copy.backToCity}</button></div> : null}
+                    <NoteActions label={copy.home} items={[{ id: 'city', label: copy.backToCity, icon: 'home', run: () => scene?.climb(0) }]} /></div> : null}
                 {diagram ? <div className="hud aw-diagramchip" data-testid="agent-world-diagram">
                     <span>{diagram.where ? fillTemplate(copy.diagramOnWhere, { where: diagram.where, name: diagram.name }) : fillTemplate(copy.diagramOn, { name: diagram.name })}</span>
-                    <button type="button" className="ds-btn sm" onClick={() => void copier.copy(diagram.mermaid())}>{copy.copyMermaid}</button>
-                    <button type="button" className="ds-btn sm" onClick={diagram.close}>{copy.close}</button></div> : null}
+                    <NoteActions label={diagram.name} items={[
+                        { id: 'copy', label: copy.copyMermaid, icon: 'copy', run: () => void copier.copy(diagram.mermaid()) },
+                        { id: 'close', label: copy.close, icon: 'close', run: diagram.close },
+                    ]} /></div> : null}
                 {focus ? <div className="hud aw-focuschip" data-testid="agent-world-focus">
                     <span>{fillTemplate(copy.focusedOn, { name: focus.name })}</span>
-                    <button type="button" aria-label={copy.clearFocus} title={copy.clearFocus} onClick={focus.clear}>×</button></div> : null}
+                    <NoteActions label={focus.name} items={[{ id: 'clear', label: copy.clearFocus, icon: 'close', run: focus.clear }]} /></div> : null}
             </div>
         </div>
     );

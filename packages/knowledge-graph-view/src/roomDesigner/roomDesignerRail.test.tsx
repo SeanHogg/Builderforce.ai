@@ -13,7 +13,20 @@ import {
 import type { RoomPalette } from '@builderforce/stage3d';
 import { ROOM_DESIGNER_LABELS_EN, RoomDesignerRail, roomDesignFromUpload, roomFileName, type RoomDesignerLabels, type RoomDesignerPorts } from './index';
 
+import { stlFile } from './railFixture';
+
+// jsdom has no WebGL: the import page's preview is the one part left out.
+vi.mock('./RoomModelPreview', () => ({ default: () => null }));
+
 afterEach(cleanup);
+
+/** Open the import page, read the file with the real engine, and ask for it as a piece. */
+async function placeFile(file: File): Promise<void> {
+    fireEvent.click(screen.getByRole('button', { name: ROOM_DESIGNER_LABELS_EN.uploadModel }));
+    fireEvent.change(screen.getByLabelText(ROOM_DESIGNER_LABELS_EN.uploadModel, { selector: 'input' }), { target: { files: [file] } });
+    const place = await screen.findByRole('button', { name: ROOM_DESIGNER_LABELS_EN.importPlace });
+    await act(async () => { fireEvent.click(place); });
+}
 
 const palette = { floor: '#202020', wall: '#303030', table: '#404040' } as unknown as RoomPalette;
 const labels: RoomDesignerLabels = { ...ROOM_DESIGNER_LABELS_EN, download: 'HOST download', uploadDesign: 'HOST upload', sell: 'HOST sell', saveFirst: 'HOST save first' };
@@ -103,19 +116,19 @@ describe('RoomDesignerRail', () => {
         const hostPorts = ports();
         const onChange = vi.fn();
         render(<Harness initial={roomLayoutDesign('standup')} hostPorts={hostPorts} onChange={onChange} />);
-        const file = new File(['solid x'], 'chair.glb', { type: 'model/gltf-binary' });
-        await act(async () => { fireEvent.change(screen.getByLabelText(ROOM_DESIGNER_LABELS_EN.uploadModel, { selector: 'input' }), { target: { files: [file] } }); });
+        const file = stlFile();
+        await placeFile(file);
         expect(hostPorts.upload).toHaveBeenCalledWith(file);
         const added = (onChange.mock.calls[0]![0] as CanvasRoomDesign).furniture.at(-1)!;
-        expect(added.model).toEqual({ url: 'https://files.example/model.glb', format: 'glb' });
+        expect(added.model).toEqual({ url: 'https://files.example/model.glb', format: 'stl', size: [0.25, 1, 0.5] });
     });
 
     it('regression: a piece added while a model uploads survives the upload landing', async () => {
         const upload = deferred<string | null>();
         const onChange = vi.fn();
         render(<Harness initial={roomLayoutDesign('standup')} hostPorts={ports({ upload: () => upload.promise })} onChange={onChange} />);
-        const file = new File(['solid x'], 'chair.glb', { type: 'model/gltf-binary' });
-        await act(async () => { fireEvent.change(screen.getByLabelText(ROOM_DESIGNER_LABELS_EN.uploadModel, { selector: 'input' }), { target: { files: [file] } }); });
+        await placeFile(stlFile());
+        fireEvent.click(screen.getByRole('button', { name: ROOM_DESIGNER_LABELS_EN.back }));
         fireEvent.click(screen.getByTestId('room-add-sofa'));
         await act(async () => { upload.resolve('https://files.example/late.glb'); await upload.promise; });
         const last = onChange.mock.calls.at(-1)![0] as CanvasRoomDesign;

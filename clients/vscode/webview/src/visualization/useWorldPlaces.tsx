@@ -1,58 +1,52 @@
-import { useCallback, useEffect, useState, type ComponentType } from 'react';
-import { onIntent, post, type InitData } from '../bridge/vscodeBridge';
+import { useCallback, useEffect, useMemo, useState, type ComponentType } from 'react';
+import { post, type InitData } from '../bridge/vscodeBridge';
 import { onHostMessage } from '../bridge/bridgeTransport';
 import { Project360Screen } from '../screens/Project360Screen';
 import { ProjectPageScreen } from '../screens/ProjectPageScreen';
-import type { AgentWorldTab, ObjectViewModel } from '@builderforce/knowledge-graph-view';
+import type { AgentWorldTab, InteriorSource, ObjectViewModel } from '@builderforce/knowledge-graph-view';
 import { hostPlace, isProjectPlace, type WorldPlace, type WorldPlaceFrame, type WorldWorkRecord } from '../../../src/panels/worldPlaceProtocol';
 import { ProjectBoardPlace } from './ProjectBoardPlace';
+import { useCanvasPlaces } from './useCanvasPlaces';
 import { WorldSections } from './WorldSections';
 import { reviewSiteLandmark, worldPlaceRows, type ObjectPlace } from './worldPlaceRows';
 
 export type { ObjectPlace } from './worldPlaceRows';
 /** A page of the host's own that needs no project (Knowledge, Marketplace). */
 export interface HostPageProps { init: InitData; place: WorldPlace }
+/** A session's objects as places, and the board they were read from, which only the port that read it looks into. */
+export interface WorldBoard { objects: ObjectPlace[]; graph?: unknown }
 export interface WorldPlacePorts {
-  loadObjects(init: InitData, session: { id: string; durable?: boolean }): Promise<ObjectPlace[]>;
+  loadObjects(init: InitData, session: { id: string; durable?: boolean }): Promise<WorldBoard>;
+  /** A hook: what those objects are made of, so a person can go inside one. Absent ⇒ they only open. */
+  useInterior?(graph: unknown, init: InitData): InteriorSource;
+  /** A hook: what a kind of object is called in the reader's language. */
+  useKindName?(): (kind: string) => string;
+  /** Tells when an object changed in the World is saved, so its board is read again. */
+  onBoardSaved?(listener: () => void): () => void;
   /** The pages by place kind, each on the place of the same name. */
   hostPages?: Partial<Record<WorldPlace['kind'], ComponentType<HostPageProps>>>;
 }
 
+const noInterior = (): InteriorSource | undefined => undefined;
+const kindId = (kind: string) => kind;
+const noKindNames = () => kindId;
+
 /** The places that are a drawer tab, not a page. */
 const PLACE_TABS: Partial<Record<WorldPlace['kind'], AgentWorldTab>> = { audit: 'reviews', changes: 'changes', needsYou: 'needsYou', chats: 'chats' };
-
-function useCanvasPlaces(init: InitData, loadObjects: WorldPlacePorts['loadObjects'], sessionId?: string) {
-  const [objects, setObjects] = useState<ObjectPlace[]>([]);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    const session = sessionId ? { id: sessionId, durable: true } : init.session;
-    if (!session) { setObjects([]); setError(''); return; }
-    setObjects([]);
-    let generation = 0;
-    const load = async () => {
-      const mine = ++generation;
-      try {
-        const rows = await loadObjects(init, session);
-        if (mine === generation) { setObjects(rows); setError(''); }
-      } catch (reason) {
-        if (mine === generation) { setObjects([]); setError(String(reason)); console.warn('[agent world] Could not load places', reason); }
-      }
-    };
-    void load();
-    const refresh = () => void load();
-    window.addEventListener('focus', refresh);
-    const off = onIntent(intent => { if (intent.kind === 'revalidate') refresh(); });
-    return () => { generation++; window.removeEventListener('focus', refresh); off(); };
-  }, [init, loadObjects, sessionId]);
-  return { objects, error };
-}
 
 export function useWorldPlaces(init: InitData, focus: (tab: AgentWorldTab) => void, ports: WorldPlacePorts) {
   const [frame, setFrame] = useState<WorldPlaceFrame | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const place = frame?.place;
   const work = place?.kind === 'work' ? place.record : null;
-  const { objects, error } = useCanvasPlaces(init, ports.loadObjects, work?.kind === 'session' ? work.id : undefined);
+  const openedSession = work?.kind === 'session' ? work.id : undefined;
+  const { objects: read, graph, failed, retry } = useCanvasPlaces(init, ports, openedSession);
+  // The ports are one constant of the host, so which hooks these are never changes.
+  const useKindName = ports.useKindName ?? noKindNames;
+  const kindName = useKindName();
+  const objects = useMemo(() => read.map(object => object.title ? object : { ...object, title: kindName(object.kind) }), [read, kindName]);
+  const useInterior = ports.useInterior ?? noInterior;
+  const interior = useInterior(graph, init);
   useEffect(() => onHostMessage<WorldPlaceFrame>('agentWorld.place', next => {
     setFrame(next);
     const place = next.place;
@@ -77,7 +71,10 @@ export function useWorldPlaces(init: InitData, focus: (tab: AgentWorldTab) => vo
   const places = worldPlaceRows(labels, objects);
   const review = selected && reviewSiteLandmark(selected) ? places.find(row => row.id === selected) : undefined;
   const object = objects.find(item => item.id === selected);
-  const objectBody = object ? <article><h3>{object.title}</h3><p>{object.kind}</p>{object.detail && <p>{object.detail}</p>}</article> : null;
+  // A board on this device alone has no session to open by its id.
+  const canvasOf = openedSession ?? (init.session?.durable === false ? undefined : init.session?.id);
+  const objectBody = object ? <article><h3>{object.title}</h3><p>{kindName(object.kind)}</p>{object.detail && <p>{object.detail}</p>}
+    {canvasOf && <button type="button" className="ds-btn" onClick={() => post('agentWorld.openRecord', { canvasOf })}>{labels['world.openOnCanvas'] ?? 'Open on its canvas'}</button>}</article> : null;
   let body = objectBody;
   let title = object?.title ?? review?.title;
   // The project's board, for the places panel and the shell's Board view alike.
@@ -104,10 +101,10 @@ export function useWorldPlaces(init: InitData, focus: (tab: AgentWorldTab) => vo
   const audit = place?.kind === 'audit' ? place.codeAnalysis : null;
   if (work?.kind === 'session' && selected === 'work') { title = work.title; body = details || null; }
   const objectView: ObjectViewModel | undefined = title && (body || review) ? {
-    title, running: false, chromeless: !object, graphReview: !!review, onClose: closeObject, body: <>{body}{error && <p role="status">{error}</p>}</>,
+    title, running: false, chromeless: !object, graphReview: !!review, onClose: closeObject, body,
   } : undefined;
   return { work, details, change: place?.kind === 'changes' ? place : null, places,
-    onPlace, audit, board, objectView };
+    onPlace, audit, board, objectView, interior, placesFailed: failed, retryPlaces: retry };
 }
 
 /** A record as the drawer shows it. A chat or a session is known by its name, never by its id. */

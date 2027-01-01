@@ -21,7 +21,7 @@ import { runTelemetryDatabase } from '../../shared/runTelemetryDatabase';
 import { actorWorldId, nameActors, runActor } from '../replayActors';
 import { inWindow, instantOf, instantSql, msOf, timestampSql } from '../replayKeyset';
 import type { ReplayContext, ReplayLane, SourceRetention } from '../replayModel';
-import { readableTaskSql } from './runs';
+import { atWorkBetween, readableTaskSql, runEndSql } from './runs';
 
 /** How many runs one read follows. Past it, the read stops where the next run begins and the page after goes on from there. */
 export const REPLAY_RUN_LIMIT = 1000;
@@ -35,6 +35,14 @@ const SUMMARY_LIMIT = 5000;
 /** The audit log also records model calls, thinking and lifecycle notes; these are the rows that are an agent using a tool. */
 const TOOL_CATEGORIES = ['tool', 'code_edit'];
 const isToolCall = (category: typeof toolAuditEvents.category | typeof toolAuditDaily.category) => or(isNull(category), inArray(category, TOOL_CATEGORIES));
+
+/**
+ * The tallies that are calls of runs, so that the agent's runs say whose they are. Moving a ticket to Done opens its pull
+ * request in the agent's name with no run (`taskFinalize.ts`), for any project; a tally mixes those with the ones a run
+ * opened, so that tool is left out whole. A tally that counts no run at all is left out whatever its tool.
+ */
+const RUNLESS_TOOL = 'pr_opened';
+const isOfRuns = sql`(${toolAuditDaily.toolName} <> ${RUNLESS_TOOL} AND ${toolAuditDaily.distinctExecutions} > 0)`;
 
 const FILE_CHANGE: Readonly<Partial<Record<FileToolKind, 'edit' | 'delete'>>> = { create: 'edit', edit: 'edit', delete: 'delete' };
 
@@ -59,8 +67,7 @@ export const toolCalls: ReplayLane = {
       .innerJoin(tasks, eq(tasks.id, executions.taskId))
       .where(scopedToTenant(
         executions, access.tenantId, liveExecution(), readableTaskSql(access),
-        sql`${executions.startedAt} < ${timestampSql(window.to)}`,
-        sql`(${executions.completedAt} IS NULL OR ${executions.completedAt} >= ${timestampSql(instantOf(msOf(window.at) - TRAILING_MS))})`,
+        atWorkBetween(instantOf(msOf(window.at) - TRAILING_MS), window.to),
       ))
       .orderBy(asc(executions.startedAt), asc(executions.id))
       .limit(REPLAY_RUN_LIMIT + 1);
@@ -108,13 +115,12 @@ async function daysOfThisProjectOnly({ db, access }: ReplayContext, from: number
     .innerJoin(tasks, eq(tasks.id, executions.taskId))
     .innerJoin(sql`LATERAL generate_series(
       date_trunc('day', greatest(${executions.startedAt}, ${timestampSql(instantOf(from))})),
-      least(coalesce(${executions.completedAt}, ${executions.startedAt}), ${timestampSql(instantOf(to - 1))}),
+      least(${runEndSql}, ${timestampSql(instantOf(to - 1))}),
       interval '1 day') AS worked(day)`, sql`true`)
     .where(scopedToTenant(
       executions, access.tenantId,
       sql`${executions.cloudAgentRef} IS NOT NULL`,
-      sql`${executions.startedAt} < ${timestampSql(instantOf(to))}`,
-      sql`coalesce(${executions.completedAt}, ${executions.startedAt}) >= ${timestampSql(instantOf(from))}`,
+      atWorkBetween(instantOf(from), instantOf(to)),
     ))
     .groupBy(sql`worked.day`, executions.cloudAgentRef)
     .having(ours);
@@ -140,7 +146,7 @@ export const toolRetention: SourceRetention = {
       .where(scopedToTenant(
         toolAuditDaily, access.tenantId,
         inArray(toolAuditDaily.cloudAgentRef, agents),
-        isToolCall(toolAuditDaily.category),
+        isToolCall(toolAuditDaily.category), isOfRuns,
         and(sql`${toolAuditDaily.day} >= ${isoDay(from)}::date`, sql`${toolAuditDaily.day} <= ${isoDay(to - 1)}::date`),
       ))
       .groupBy(toolAuditDaily.day, toolAuditDaily.cloudAgentRef, toolAuditDaily.toolName)

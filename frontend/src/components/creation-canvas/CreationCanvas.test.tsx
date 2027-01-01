@@ -11,6 +11,7 @@ import { persistCanonicalProjectPrd, projectEvermindNodePatch } from './canvasPr
 // canvas mount in jsdom (~8 s of a 692 s file) to assert something with no DOM in it.
 // What remains in this file is what genuinely needs the component rendered.
 import { writeSectionTourHistory } from '@/lib/onboarding/browserSectionTourHistory';
+import { BoardNodesProvider } from './boardNodes';
 import { CreationNode } from './CreationNode';
 import { BrainDock } from './BrainDock';
 import { specsApi } from '@/lib/builderforceApi';
@@ -77,28 +78,16 @@ vi.mock('@/lib/canvasDiagnosticsSection', async (importOriginal) => {
   };
 });
 
-/**
- * What React Flow's store would hold about each node.
- *
- * An object reads its authored size off that store (`useAuthoredNodeSize`), so
- * the mock has to be a store and not an empty stub — otherwise every card
- * renders sizeless. The board fills this from the nodes it is handed; a test
- * that renders one object on its own registers it here itself.
- */
-const nodeLookup = vi.hoisted(() => new Map<string, { width?: number; height?: number; style?: { width?: number; height?: number } }>());
-
 vi.mock('@xyflow/react', async () => {
   const React = await import('react');
   const inert = () => null;
   return {
     ReactFlowProvider: ({ children }: { children: React.ReactNode }) => React.createElement(React.Fragment, null, children),
     ReactFlow: ({ nodes, edges = [], nodeTypes, onNodeClick, children }: { nodes: Array<{ id: string; type?: string; data: unknown; style?: { width?: number; height?: number } }>; edges?: Array<{ id: string; source: string; target: string }>; nodeTypes: Record<string, React.ComponentType<Record<string, unknown>>>; onNodeClick?: (event: unknown, node: unknown) => void; children?: React.ReactNode }) => React.createElement('div', { 'data-testid': 'flow', 'data-edge-pairs': edges.map((edge) => `${edge.source}:${edge.target}`).join(','), 'data-edge-ids': edges.map((edge) => edge.id).join(',') }, children, nodes.map((node) => {
-      nodeLookup.set(node.id, node);
       const Component = nodeTypes[node.type || 'creation'];
       return Component ? React.createElement('div', { key: node.id, onClick: (event: React.MouseEvent<HTMLDivElement>) => onNodeClick?.(event, node) }, React.createElement(Component, { id: node.id, data: node.data, selected: false, width: node.style?.width, height: node.style?.height })) : null;
     })),
     useNodesState: (initial: unknown[]) => { const [nodes, setNodes] = React.useState(initial); return [nodes, setNodes, inert] as const; },
-    useStore: (selector: (state: { nodeLookup: typeof nodeLookup }) => unknown) => selector({ nodeLookup }),
     useEdgesState: (initial: unknown[]) => { const [edges, setEdges] = React.useState(initial); return [edges, setEdges, inert] as const; },
     addEdge: (edge: unknown, edges: unknown[]) => [...edges, edge],
     Background: inert,
@@ -109,7 +98,7 @@ vi.mock('@xyflow/react', async () => {
     ViewportPortal: ({ children }: { children?: React.ReactNode }) => React.createElement('div', { 'data-testid': 'viewport-portal' }, children),
     Controls: ({ children }: { children?: React.ReactNode }) => React.createElement('div', null, children),
     ControlButton: ({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) => React.createElement('button', props, children),
-    MiniMap: inert, Handle: inert, useNodeId: () => 'node', NodeResizer: inert,
+    MiniMap: inert,
     BackgroundVariant: { Dots: 'dots' }, MarkerType: { ArrowClosed: 'arrowclosed' }, Position: { Left: 'left', Right: 'right' },
     ConnectionMode: { Strict: 'strict', Loose: 'loose' },
   };
@@ -161,11 +150,10 @@ const openBoardMenu = () => {
 /**
  * The Brain header keeps Context, its menu and Close; every display and placement setting —
  * and Copy diagnostics — is a named row in its "More Brain options" menu. Opens that menu and returns the
- * row. The FIRST menu trigger is the docked panel's — the Brain Object's own header, when
- * one is on the board, comes later in document order.
+ * row.
  */
 function brainMenuItem(name: string): HTMLElement {
-  fireEvent.click(screen.getAllByRole('button', { name: 'More Brain options' })[0]!);
+  fireEvent.click(screen.getByRole('button', { name: 'More Brain options' }));
   return screen.queryByRole('menuitem', { name }) ?? screen.getByRole('menuitemcheckbox', { name });
 }
 
@@ -428,24 +416,8 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
   });
 
   it('fills the persisted project boundary with the visible project card', () => {
-    // Rendered on its own, so there is no board to publish its authored box.
-    nodeLookup.set('project-node', { width: 320, height: 220 });
-    render(<CreationNode
-      id="project-node"
-      type="creation"
-      data={{ kind: 'project', title: 'BuilderForce.AI' }}
-      selected
-      width={320}
-      height={220}
-      dragging={false}
-      zIndex={0}
-      selectable
-      deletable
-      draggable
-      isConnectable
-      positionAbsoluteX={0}
-      positionAbsoluteY={0}
-    />);
+    const project: CreationFlowNode = { id: 'project-node', type: 'creation', position: { x: 0, y: 0 }, width: 320, height: 220, data: { kind: 'project', title: 'BuilderForce.AI' } };
+    render(<BoardNodesProvider nodes={[project]}><CreationNode id={project.id} data={project.data} selected /></BoardNodesProvider>);
 
     expect(screen.getByRole('article')).toHaveStyle({ width: '320px', height: '220px' });
   });
@@ -453,9 +425,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
   it('makes the agent lifecycle discoverable from the canvas cards', () => {
     const onOpenDetails = vi.fn();
     const props = {
-      type: 'creation' as const, selected: false, dragging: false, zIndex: 0,
-      selectable: true, deletable: true, draggable: true, isConnectable: true,
-      positionAbsoluteX: 0, positionAbsoluteY: 0, onOpenDetails,
+      selected: false, onOpenDetails,
     };
     const { rerender } = render(<CreationNode {...props} id="agent-card" data={{ kind: 'agent', title: 'Customer Support Agent' }} />);
     fireEvent.click(screen.getByRole('button', { name: '1 · Add knowledge' }));
@@ -476,17 +446,8 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     const onOpenBuiltinAgent = vi.fn();
     render(<CreationNode
       id="manager-card"
-      type="creation"
       data={{ kind: 'agent', title: 'Manager', agentSeat: 'Manager', agentDomain: 'delivery' }}
       selected={false}
-      dragging={false}
-      zIndex={0}
-      selectable
-      deletable
-      draggable
-      isConnectable
-      positionAbsoluteX={0}
-      positionAbsoluteY={0}
       onOpenBuiltinAgent={onOpenBuiltinAgent}
     />);
 
@@ -502,17 +463,8 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     const onOpenBuiltinAgent = vi.fn();
     render(<CreationNode
       id="cfo-card"
-      type="creation"
       data={{ kind: 'agent', title: 'CFO', agentSeat: 'CFO', agentDomain: 'finance' }}
       selected={false}
-      dragging={false}
-      zIndex={0}
-      selectable
-      deletable
-      draggable
-      isConnectable
-      positionAbsoluteX={0}
-      positionAbsoluteY={0}
       onOpenBuiltinAgent={onOpenBuiltinAgent}
     />);
 
@@ -523,9 +475,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
   it('updates the project widget rendering when its project view changes', () => {
     const props = {
-      id: 'project-node', type: 'creation' as const, selected: false, dragging: false, zIndex: 0,
-      selectable: true, deletable: true, draggable: true, isConnectable: true,
-      positionAbsoluteX: 0, positionAbsoluteY: 0,
+      id: 'project-node', selected: false,
     };
     const { rerender } = render(<CreationNode {...props} data={{ kind: 'project', title: 'BuilderForce.AI', status: 'active' }} />);
     expect(screen.getByText('Project context')).toBeInTheDocument();
@@ -545,8 +495,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
   it('renders authored chart labels and values instead of an unlabeled placeholder mix', () => {
     render(<CreationNode
-      id="status-chart" type="creation" selected={false} dragging={false} zIndex={0}
-      selectable deletable draggable isConnectable positionAbsoluteX={0} positionAbsoluteY={0}
+      id="status-chart" selected={false}
       data={{
         kind: 'chart', title: 'Task status distribution', chartType: 'doughnut', chartTitle: 'Current task status', xAxisLabel: 'Status', yAxisLabel: 'Task count',
         chartLabels: ['In Progress', 'Ready', 'Done', 'To Do', 'Backlog', 'Blocked', 'In Review', 'Review'],
@@ -569,8 +518,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
   it('shows an empty dashboard as empty instead of inventing placeholder KPIs', () => {
     render(<CreationNode
-      id="blank-dashboard" type="creation" selected={false} dragging={false} zIndex={0}
-      selectable deletable draggable isConnectable positionAbsoluteX={0} positionAbsoluteY={0}
+      id="blank-dashboard" selected={false}
       data={{ kind: 'dashboard', title: 'Performance dashboard' }}
     />);
 
@@ -581,8 +529,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
   it('visualizes single-project quality diagnostics and recommendations', () => {
     render(<CreationNode
-      id="quality-node" type="creation" selected={false} dragging={false} zIndex={0}
-      selectable deletable draggable isConnectable positionAbsoluteX={0} positionAbsoluteY={0}
+      id="quality-node" selected={false}
       data={{
         kind: 'diagnostics', title: 'BuilderForce.AI quality', qualityScore: 72, qualityLabel: 'Needs attention',
         qualityHeadline: 'Two checks found release risk', diagnosticCount: 2, gapCount: 3,
@@ -601,8 +548,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
   it('compares quality across projects and prioritizes recommendations', () => {
     render(<CreationNode
-      id="comparison-node" type="creation" selected={false} dragging={false} zIndex={0}
-      selectable deletable draggable isConnectable positionAbsoluteX={0} positionAbsoluteY={0}
+      id="comparison-node" selected={false}
       data={{ kind: 'projectComparison', title: 'Portfolio quality', fetchedAt: '2026-08-02T12:00:00.000Z', projects: [
         { name: 'Alpha', status: 'active', qualityScore: 88, qualityLabel: 'Healthy', diagnosticCount: 2, gapCount: 1, progress: 70, open: 4, blocked: 0, diagnostics: [{ toolId: 'quality', name: 'Code quality', score: 88, gapCount: 1 }], recommendations: [{ title: 'Add edge-case tests', detail: 'Close the remaining gap.', diagnostic: 'Code quality', score: 88 }] },
         { name: 'Beta', status: 'active', qualityScore: 52, qualityLabel: 'At risk', diagnosticCount: 2, gapCount: 4, progress: 30, open: 9, blocked: 3, diagnostics: [{ toolId: 'delivery', name: 'Delivery readiness', score: 52, gapCount: 4 }], recommendations: [{ title: 'Stabilize CI first', detail: 'The build blocks delivery.', diagnostic: 'Delivery readiness', score: 52 }] },
@@ -617,7 +563,6 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
   it('visualizes every diagnostic with its result and next steps', () => {
     render(<CreationNode
       id="diagnostics-node"
-      type="creation"
       data={{
         kind: 'diagnostics', title: 'Build diagnostics', summary: 'Build completed with issues',
         diagnostics: [
@@ -629,14 +574,6 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
         nextSteps: ['Fix the failing type check', 'Run the suite again'],
       }}
       selected={false}
-      dragging={false}
-      zIndex={0}
-      selectable
-      deletable
-      draggable
-      isConnectable
-      positionAbsoluteX={0}
-      positionAbsoluteY={0}
     />);
 
     expect(screen.getByRole('region', { name: 'Diagnostics findings' })).toHaveTextContent('Type mismatch');
@@ -718,9 +655,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
   it('visualizes an agent collaborator avatar, thinking state, and latest response', () => {
     const base = {
-      id: 'agent-collaborator', type: 'creation' as const, selected: false, dragging: false, zIndex: 0,
-      selectable: true, deletable: true, draggable: true, isConnectable: true,
-      positionAbsoluteX: 0, positionAbsoluteY: 0,
+      id: 'agent-collaborator', selected: false,
     };
     const view = render(<CreationNode {...base} data={{ kind: 'agent', title: 'Research Partner', model: 'auto', collaborationState: 'thinking' }} />);
     expect(screen.getByText('RP')).toBeInTheDocument();
@@ -735,8 +670,8 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
   it('visualizes a person joining, composing, and authoring a shared prompt', () => {
     render(<BrainDock
-      mode="docked" side="right" size="slim" width={330} showExecutionSteps={false}
-      onModeChange={vi.fn()} onSideChange={vi.fn()} onSizeChange={vi.fn()} onWidthChange={vi.fn()}
+      side="right" size="slim" width={330} showExecutionSteps={false}
+      onSideChange={vi.fn()} onSizeChange={vi.fn()} onWidthChange={vi.fn()}
       onShowExecutionStepsChange={vi.fn()} onClose={vi.fn()}
       messages={[{ id: 1, seq: 1, role: 'user', content: 'Let us compare the research themes.', metadata: JSON.stringify({ authoredBy: { kind: 'human', ref: 'user-ada', name: 'Ada Rivera' } }), createdAt: new Date().toISOString() }]}
       trace={[]} running={false} node={null} nodes={[]} edges={[]}
@@ -788,8 +723,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
   it('shows task ownership, priority, PRD context, and completion criteria on the widget', () => {
     render(<CreationNode
-      id="task-node" type="creation" selected={false} dragging={false} zIndex={0} selectable deletable draggable isConnectable
-      positionAbsoluteX={0} positionAbsoluteY={0}
+      id="task-node" selected={false}
       data={{ kind: 'task', title: 'Ship task details', status: 'in_progress', assignee: 'Delivery Agent', priority: 'high', content: 'Close the information gaps.', prdTitle: 'Task widget parity', prdSummary: 'Show the context an agent needs.', acceptanceCriteria: 'Owner, state, and requirements are visible.' }}
     />);
 
@@ -930,7 +864,6 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     const dock = screen.getByRole('complementary', { name: 'Brain chat' });
     expect(dock).toHaveAttribute('data-side', 'left');
     expect(dock).toHaveAttribute('data-size', 'slim');
-    expect(dock).toHaveAttribute('data-mode', 'docked');
 
     fireEvent.click(brainMenuItem('Dock Brain to the right'));
     fireEvent.click(brainMenuItem('Expand Brain chat'));
@@ -1098,34 +1031,14 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     expect(shell).toHaveStyle('--canvas-prompt-height: 109px');
   });
 
-  it('moves Brain into its Object rather than putting a second chat on the board', () => {
+  it('regression: a Brain stored inside its Object opens in the dock, with one transcript and its width reserved', () => {
+    localStorage.setItem('builderforce:create:brain-dock', JSON.stringify({ mode: 'inline', open: true }));
     const { container } = render(<CreationCanvas initialSurface="graph" sessionId="brain-inline-test" persistence="local" />);
 
-    // Docked: the edge panel holds the conversation and the Object is Brain's mark.
-    const dock = screen.getByRole('complementary', { name: 'Brain chat' });
-    // The reservation is published on the shell — see the footprint test for why it
-    // moved off the board when the chrome band became four floating cards.
+    // THE invariant: one conversation, one transcript, in one place.
+    expect(screen.getByRole('complementary', { name: 'Brain chat' })).toBeInTheDocument();
+    expect(screen.getAllByRole('log', { name: 'Brain chat history' })).toHaveLength(1);
     const shell = container.querySelector<HTMLElement>('[data-fullscreen]');
-    expect(screen.getByRole('button', { name: 'Open Brain chat' })).toBeInTheDocument();
-
-    fireEvent.click(brainMenuItem('Show the chat in the Brain object'));
-
-    // THE invariant: one conversation, one transcript. The small placement used to be
-    // a card floating over a board that already carried the Brain Object, so the same
-    // chat was on screen twice and nobody could tell which one they were talking to.
-    expect(screen.queryByRole('complementary', { name: 'Brain chat' })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('log', { name: 'Brain chat history' })).toHaveLength(1);
-    expect(screen.getByRole('region', { name: 'Brain chat' })).toBeInTheDocument();
-    // The Object IS the chat now, so the anchor's way back to a panel is gone too.
-    expect(screen.queryByRole('button', { name: 'Open Brain chat' })).not.toBeInTheDocument();
-    // An inline Brain is an Object on the board, so the board gives up no width.
-    expect(shell?.style.getPropertyValue('--brain-dock-left')).toBe('0px');
-    expect(shell?.style.getPropertyValue('--brain-dock-right')).toBe('0px');
-    expect(JSON.parse(localStorage.getItem('builderforce:create:brain-dock')!)).toMatchObject({ mode: 'inline' });
-
-    fireEvent.click(brainMenuItem('Dock Brain to the edge'));
-    expect(screen.getByRole('complementary', { name: 'Brain chat' })).toHaveAttribute('data-mode', 'docked');
-    expect(screen.getAllByRole('log', { name: 'Brain chat history' })).toHaveLength(1);
     expect(shell?.style.getPropertyValue('--brain-dock-left')).toBe('330px');
   });
 
@@ -1150,21 +1063,6 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     const anchor = screen.getByRole('button', { name: 'Open Brain chat' });
     expect(anchor.textContent).toBe('Open Brain chat');
     expect(anchor.querySelector('svg.ui-icon')).toBeNull();
-  });
-
-  it('lets the Brain Object reopen an inline Brain without a second launcher', () => {
-    render(<CreationCanvas initialSurface="graph" sessionId="brain-inline-reopen-test" persistence="local" />);
-    fireEvent.click(brainMenuItem('Show the chat in the Brain object'));
-    fireEvent.click(screen.getByRole('button', { name: 'Close Brain chat' }));
-
-    // The Object is back to its anchor and offers the only way back — the floating
-    // launcher pill would be a second control for the same job on the same board.
-    expect(screen.queryByRole('region', { name: 'Brain chat' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Show Brain chat' })).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Open Brain chat' }));
-    expect(screen.getByRole('region', { name: 'Brain chat' })).toBeInTheDocument();
-    expect(screen.queryByRole('complementary', { name: 'Brain chat' })).not.toBeInTheDocument();
   });
 
   it('resizes Brain from the keyboard and remembers the width', () => {
@@ -1381,8 +1279,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
   it('renders authored WYSIWYG pages instead of the fixed ecommerce mock', () => {
     const onEditData = vi.fn();
     render(<CreationNode
-      id="acme-site" type="creation" selected={false} dragging={false} zIndex={0}
-      selectable deletable draggable isConnectable positionAbsoluteX={0} positionAbsoluteY={0}
+      id="acme-site" selected={false}
       onEditData={onEditData}
       data={{ kind: 'website', title: 'Acme Analytics', websiteTheme: { style: 'technical', accent: '#28c9b7' }, pages: [
         { id: 'home', name: 'Home', path: '/', sections: [
@@ -1430,9 +1327,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
   it('renders every imported row with success and failure highlighting', () => {
     const props = {
-      type: 'creation' as const, selected: false, dragging: false, zIndex: 0,
-      selectable: true, deletable: true, draggable: true, isConnectable: true,
-      positionAbsoluteX: 0, positionAbsoluteY: 0,
+      selected: false,
     };
     render(<CreationNode {...props} id="table-card" data={{
       kind: 'table', title: 'Shipment outcomes',
@@ -1462,9 +1357,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
   it('previews an attached non-tabular file instead of showing an opaque card', () => {
     const props = {
-      type: 'creation' as const, selected: false, dragging: false, zIndex: 0,
-      selectable: true, deletable: true, draggable: true, isConnectable: true,
-      positionAbsoluteX: 0, positionAbsoluteY: 0,
+      selected: false,
     };
     render(<CreationNode {...props} id="file-card" data={{
       kind: 'file', title: 'notes.md', fileName: 'notes.md', mimeType: 'text/markdown', fileSize: 2048,
@@ -1478,9 +1371,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
   it('draws a generated mesh on the object instead of pointing an image at the STL', () => {
     const props = {
-      type: 'creation' as const, selected: false, dragging: false, zIndex: 0,
-      selectable: true, deletable: true, draggable: true, isConnectable: true,
-      positionAbsoluteX: 0, positionAbsoluteY: 0,
+      selected: false,
     };
     const artifact = buildBrowserCreativeArtifact({ kind: 'model3d', title: 'Bracket' });
     const { rerender } = render(<CreationNode {...props} id="model-card" data={{
@@ -1543,7 +1434,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
     const patch = projectEvermindNodePatch(head, activity);
     expect(patch).toMatchObject({ evermindVersion: 9722, contributions: 17_112, learningMode: 'connected', inferenceEnabled: false, trainingLoss: 3.2246, quarantinedAt: head.quarantinedAt });
-    render(<CreationNode id="live-evermind" type="creation" data={{ kind: 'evermind', title: 'EverMind', ...patch }} selected={false} dragging={false} zIndex={0} selectable deletable draggable isConnectable positionAbsoluteX={0} positionAbsoluteY={0} />);
+    render(<CreationNode id="live-evermind" data={{ kind: 'evermind', title: 'EverMind', ...patch }} selected={false} />);
     expect(screen.getAllByText('v9722').length).toBeGreaterThan(0);
     expect(screen.getByText('17112')).toBeInTheDocument();
     expect(screen.getAllByText('Active project task').length).toBeGreaterThan(0);

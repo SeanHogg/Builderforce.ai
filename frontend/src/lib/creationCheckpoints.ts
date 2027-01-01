@@ -30,7 +30,7 @@
  * far more than one that kept twelve until the day it stopped.
  */
 
-import type { Edge } from '@xyflow/react';
+import type { Edge } from '@/domains/canvas/domain/boardGraph';
 import type { CanvasObject as CreationFlowNode } from '@/domains/canvas/domain/canvasObject';
 import { creationStorageKey } from '@/domains/canvas/domain/boardSnapshot';
 import { localStore, removeLocal } from './storage';

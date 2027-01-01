@@ -37,6 +37,7 @@ import { StageHalos } from './StageHalos';
 import { agentTargets, anchorOf, centreOf, floorTargets, markTargets, pinToPlates, rosterKey, tagTargets } from './targets';
 import { hoverTargetOn } from './hoverPick';
 import { bindStagePointer, type StagePointerPorts } from './stagePointer';
+import { bindInteriorDoor } from '../interior/interiorDoor';
 import { usePlaceAnchors } from '../world/placeAnchors';
 import { frameBeside } from './frameBeside';
 import { pickClaimed, publishStagePick } from './stagePick';
@@ -146,6 +147,7 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
 
     const ports = useMemo<ActionPorts>(() => ({
         ...(site ? { openPlace: (id: string) => site.openPlace(id), pickPlace: (id: string) => site.pickPlace(id) } : {}),
+        ...(site?.interior ? { interior: site.interior } : {}),
         selectMark: (key) => { selectMark(bus, key); },
         enterMark: (key) => { enterMark(bus, key); },
         enterFloor: (layerId) => { enterFloor(bus, layerId); },
@@ -205,6 +207,13 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
         const box = gl.domElement.closest<HTMLElement>('[data-stage]') ?? host;
         return box ? bindStagePointer(box, gl.domElement, () => onStageRef.current) : undefined;
     }, [gl, host]);
+    // Zooming into an object, or a double-click on it, goes inside; zooming out from inside leaves.
+    const interior = useRef(site?.interior);
+    interior.current = site?.interior;
+    useEffect(() => {
+        const box = gl.domElement.closest<HTMLElement>('[data-stage]') ?? host;
+        return box ? bindInteriorDoor(box, gl.domElement, bus, () => ({ ...onStageRef.current, door: interior.current })) : undefined;
+    }, [gl, host, bus]);
 
     const groundAt = useMemo(() => {
         const ground = new Plane(new Vector3(0, 1, 0), 0), hit = new Vector3();

@@ -17,8 +17,13 @@ export type FollowTarget = () => FollowPose | null;
 /** Where the third-person walker stands (the orbit target) and which way it faces (the camera's heading, degrees). */
 export interface WalkerPose { x: number; z: number; heading: number; moving: boolean }
 
+/** A rectangle of ground, world units. */
+export interface GroundExtent { minX: number; maxX: number; minZ: number; maxZ: number }
+
 export abstract class RigState {
     protected distanceBounds?: readonly [number, number];
+    /** Where the content reaches beyond the fitted view (`setGroundExtent`): a ground pan may go that far. */
+    protected groundExtent: GroundExtent | null = null;
     protected orbitTiltBounds?: [number, number];
     /** The placement's camera behaviour (zoom drives tilt, the mockup's limits and flight ease); null = the plain orbit. */
     protected model: CameraModel | null = null;

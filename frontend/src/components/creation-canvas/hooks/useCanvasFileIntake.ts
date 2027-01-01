@@ -6,7 +6,7 @@ import { holdImport } from '@/lib/canvasImportReceipt';
 import type { CreationNodeData, CreationObjectKind } from '../types';
 import { IMPORT_COLUMN_GAP, MAX_DROPPED_FILES, nextPaint } from '../canvasFileDrop';
 import { newNode } from '../canvasNodeHelpers';
-import { showAddedCanvasCards } from '../frameCanvasCards';
+import { frameCanvasCards } from '../frameCanvasCards';
 import { clearPhaseWhenGivenUp, setImportPhase } from '../importActivity';
 import { useBoardClosedSignal } from './useBoardClosedSignal';
 import { useCanvasCardImport } from './useCanvasCardImport';
@@ -110,7 +110,7 @@ export function useCanvasFileIntake({ addAtCenter, attachmentBytesStrategy, medi
     });
     setSelectedId(stubs[0]!.id);
     setSelectedIds(stubs.map((node) => node.id));
-    showAddedCanvasCards(camera, stubs.map((node) => node.id));
+    frameCanvasCards(camera, stubs.map((node) => node.id));
     openBrainDock();
     await nextPaint();
 

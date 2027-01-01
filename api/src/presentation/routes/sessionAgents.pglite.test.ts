@@ -125,6 +125,12 @@ describe('the session\'s agents', () => {
     expect(await db.select().from(agentAssignments).where(eq(agentAssignments.tenantId, tenantId))).toEqual([]);
   });
 
+  it('regression: an editor sets an agent up and may not run it', async () => {
+    expect((await save()).status).toBe(200);
+    expect((await send('eddie', 'POST', `/sessions/${SESSION}/agent-runs`, { agentRef: SEAT, runtime: { id: 'rt-1' } })).status).toBe(404);
+    expect(await db.select().from(runs).where(eq(runs.tenantId, tenantId))).toEqual([]);
+  });
+
   it('refuses an access it could not later read, and an agent that is not one', async () => {
     expect((await save({ access: { ...allowAll, default: 'everything' } })).status).toBe(400);
     expect((await save({ access: { ...allowAll, admin: true } })).status).toBe(400);
@@ -190,21 +196,22 @@ describe('an agent denied edit on an object', () => {
 });
 
 describe('a change that asks first', () => {
-  const change = ['canvas.objects.update', { objectId: CARD, fields: { status: 'Done' } }] as const;
+  // Built per call: the board's ids are made before each test, after this block is read.
+  const change = () => ['canvas.objects.update', { objectId: CARD, fields: { status: 'Done' } }] as const;
   beforeEach(async () => { await save({ access: { ...allowAll, objects: { [CARD]: 'ask' } } }); });
   const waiting = (as: string) => listSessionApprovals(db, env, tenantId, who(as), SESSION);
 
   it('raises one approval however often the agent retries, and the session\'s inbox lists it', async () => {
-    const first = (await tool(...change)).body;
+    const first = (await tool(...change())).body;
     expect(first).toMatchObject({ ok: false, code: 'awaiting_approval', approvalId: expect.any(String) });
-    expect((await tool(...change)).body.approvalId).toBe(first.approvalId);
+    expect((await tool(...change())).body.approvalId).toBe(first.approvalId);
     expect(await statusOf(CARD)).toBeUndefined();
-    expect(await waiting('victor')).toMatchObject([{ id: first.approvalId, source: 'canvas', agentRef: SEAT, canvasEdit: { tool: change[0], objectIds: [CARD] } }]);
+    expect(await waiting('victor')).toMatchObject([{ id: first.approvalId, source: 'canvas', agentRef: SEAT, canvasEdit: { tool: change()[0],objectIds: [CARD] } }]);
     expect(await waiting('nobody')).toBeNull();
   });
 
   it('is applied for an approver who edits the board, and for nobody else', async () => {
-    await tool(...change);
+    await tool(...change());
     const [row] = await db.select().from(approvals).where(eq(approvals.tenantId, tenantId));
     const request = readCanvasEditRequest(row!)!;
     expect(await applyApprovedCanvasEdit(db, env, { tenantId, approverId: who('victor'), request })).toMatchObject({ ok: false });
@@ -217,7 +224,11 @@ describe('a change that asks first', () => {
 describe('a run', () => {
   const path = (rest = '') => `/sessions/${SESSION}/agent-runs${rest}`;
   const start = (runtime: unknown = { id: 'rt-1' }) => send('eddie', 'POST', path(), { agentRef: SEAT, runtime });
-  beforeEach(async () => { await save({ acceptance: [{ id: 'a', text: 'Adds up' }] }); });
+  beforeEach(async () => {
+    // Running takes the board's `runner` role, one above the editor eddie is elsewhere.
+    await db.update(memberships).set({ role: 'runner' }).where(eq(memberships.memberRef, who('eddie')));
+    await save({ acceptance: [{ id: 'a', text: 'Adds up' }] });
+  });
 
   it('is one at a time per agent, by the database', async () => {
     expect((await send('eddie', 'POST', path(), { agentRef: SEAT })).body).toMatchObject({ code: 'runtime_unavailable' });

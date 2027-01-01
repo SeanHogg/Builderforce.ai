@@ -71,9 +71,8 @@ function WorkforceControls({ launched, store, agentId, oneOffTasks }: WorkforceC
     const controls = mountWorkforceControls(parent, {
       store, locale, labels: t.raw('agentWorld') as WorldLabels,
       grantReview: grants,
-      // What each agent does is saved in the session, never merged into one unsaved task for the manager.
-      growthBrief: false,
       actions: {
+        // In a session what each agent does is saved there, so no unsaved task is offered beside it.
         ...(oneOffTasks ? { assign: (id: string, task: string) => workforce.assign(id, task, 'person') } : {}),
         kickoff: () => void workforce.kickoff(),
       },

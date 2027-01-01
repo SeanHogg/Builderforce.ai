@@ -17,10 +17,21 @@ export class PlatformCallError extends Error {
  * The ONE platform call of the workforce's clients (agent memory, checkpoint, inbox, canvas tool): `body` (when given) goes
  * as JSON, a 2xx answer's body is returned, anything else THROWS a {@link PlatformCallError} (`<label> failed (<status>).`).
  */
-export async function callPlatform<T = unknown>(fetchJson: FetchJson, label: string, method: string, path: string, body?: unknown): Promise<T> {
-  const answer = await fetchJson(path, { method, ...(body !== undefined ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}) });
+export async function callPlatform<T = unknown>(fetchJson: FetchJson, label: string, method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  const answer = await fetchJson(path, {
+    method,
+    ...(body !== undefined ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}),
+    ...(signal ? { signal } : {}),
+  });
   if (answer.status < 200 || answer.status >= 300) throw new PlatformCallError(`${label} failed (${answer.status}).`, answer.status, answer.body);
   return answer.body as T;
+}
+
+/** Why a call failed: the reason the API gave in its `{ error }`, else its status, else what the transport threw. */
+export function refusalReason(error: unknown): string {
+  if (!(error instanceof PlatformCallError)) return error instanceof Error && error.message ? error.message : String(error);
+  const given = (error.body as { error?: unknown } | null)?.error;
+  return typeof given === "string" && given ? given : `status ${error.status}`;
 }
 
 /**

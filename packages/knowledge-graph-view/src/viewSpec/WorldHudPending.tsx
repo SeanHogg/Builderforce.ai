@@ -11,7 +11,8 @@ import { heightTrigger } from '../surface/HeightPicker';
 import { moreTrigger, questionSegItem } from '../surface/QuestionBar';
 import { allQuestionsLabel, PRIMARY_QUESTIONS } from '../surface/questions';
 import { defaultBuildingHeight } from '../surface/useBuildingHeight';
-import { Seg, segButtonStyle } from '../surface/ui';
+import { IconBar } from '@builderforce/design-system/react';
+import { ghostButtonStyle } from '../surface/ui';
 
 export interface WorldHudPendingProps {
     labels?: KnowledgeGraphLabels | undefined;
@@ -31,16 +32,14 @@ export function WorldHudPending({ labels = DEFAULT_KNOWLEDGE_GRAPH_LABELS, reaso
     return (
         <div className="hud aw-hud-slot" data-testid="agent-world-hud-pending" data-pending="" title={reason}>
             <div className="aw-hud-group" data-testid="agent-world-hud-pending-row">
-                <Seg
-                    label={labels.surface.questionsLabel} value={first} onPick={() => {}}
+                <IconBar
+                    mode="toggle" label={labels.surface.questionsLabel} value={first}
                     items={PRIMARY_QUESTIONS.map((q) => { const item = questionSegItem(labels, q.id); return { ...item, disabled: true, title: note(item.label) }; })}
-                    trailing={(
-                        <button type="button" disabled data-pending-control="questions" aria-label={words.all} title={note(words.all)}
-                            style={{ ...segButtonStyle(false, true), opacity: 0.5, cursor: 'default' }}>
-                            {moreTrigger('more', words.all)}
-                        </button>
-                    )}
                 />
+                <button type="button" disabled data-pending-control="questions" aria-label={words.all} title={note(words.all)}
+                    style={{ ...ghostButtonStyle(), opacity: 0.5, cursor: 'default' }}>
+                    {moreTrigger('more', words.all)}
+                </button>
                 <button type="button" className="ds-btn sm" disabled data-pending-control="colour" title={note(words.colour)}>
                     {words.colour} <span aria-hidden="true">▾</span>
                 </button>

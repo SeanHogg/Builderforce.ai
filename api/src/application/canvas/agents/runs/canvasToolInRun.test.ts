@@ -61,10 +61,18 @@ describe('a canvas call made inside a run', () => {
     ]);
   });
 
-  it('a full run stops recording but the call is still checked and served', async () => {
+  it('regression: a full run refuses a change before it is made, and still serves a read', async () => {
     await store.addSteps(7, run.id, Array.from({ length: RUN_STEPS_MAX }, (_, n) => ({ input: boundedStep({ eventId: `x${n}`, type: 'note', title: 'x' }), ok: true })), at);
-    expect(await call()).toMatchObject({ status: 'ok' });
+    expect(await call()).toMatchObject({ status: 'refused', code: 'run_full' });
+    expect(runTool).not.toHaveBeenCalled();
+    expect(await call({ tool: 'canvas.board.read', args: {} })).toMatchObject({ status: 'ok' });
     expect(await store.countSteps(7, run.id)).toBe(RUN_STEPS_MAX);
+  });
+
+  it('regression: a change that landed is answered as done when it could not be recorded', async () => {
+    store.addSteps = async () => { throw new Error('the database went away'); };
+    store.touch = async () => { throw new Error('the database went away'); };
+    expect(await call()).toMatchObject({ status: 'ok', written: true });
   });
 });
 

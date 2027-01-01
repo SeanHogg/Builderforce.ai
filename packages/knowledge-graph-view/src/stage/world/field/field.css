@@ -15,6 +15,17 @@
 .aw-field-box::before { content: ''; position: absolute; inset: 0; background: var(--stage-focus); opacity: 0.12; }
 .aw-field-box[hidden] { display: none; }
 
+/* Somebody else's pointer: an arrow head whose tip is the spot, and their name on their colour. */
+.aw-field-person { position: absolute; left: 0; top: 0; pointer-events: none; transition: transform 90ms linear; }
+.aw-field-person[hidden], .aw-field-sign[hidden] { display: none; }
+.aw-field-person i { display: block; width: 14px; height: 18px; background: currentColor; clip-path: polygon(0 0, 100% 60%, 45% 66%, 20% 100%); }
+.aw-field-person b {
+  display: block; margin-left: 12px; max-width: 160px; padding: 2px 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 600 11px/1.4 system-ui, sans-serif; color: var(--bf-text); background: var(--bf-surface); border: 1px solid currentColor; border-radius: 8px;
+}
+.aw-field-sign { position: absolute; left: 0; top: 0; pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) { .aw-field-person { transition: none; } }
+
 .aw-field-notice {
   position: absolute; left: 50%; top: 64px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); min-height: var(--bf-ctl-size);
   display: flex; align-items: center; padding: 8px 14px; text-align: center; pointer-events: auto;

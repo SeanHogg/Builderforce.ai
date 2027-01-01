@@ -15,8 +15,7 @@ import type { Node, NodeProps, NodeTypes } from '@xyflow/react';
  * Board state the node component reads (`useStore`) comes from the host's
  * `ReactFlowProvider`, which wraps both readings. What React Flow's node wrapper
  * would add is answered for a face that is looked at, not worked on: never
- * selected (the host draws its own selection), never dragged, never connected —
- * see `CanvasNodeHandle` for the connection points.
+ * selected (the host draws its own selection), never dragged, never connected.
  */
 export function CanvasNodeFace<N extends Node>({ node, nodeTypes }: { node: N; nodeTypes: NodeTypes }) {
   const Face = nodeTypes[node.type ?? 'default'] as ComponentType<NodeProps<N>> | undefined;

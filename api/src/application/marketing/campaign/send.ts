@@ -22,6 +22,7 @@ import {
   type RenderContext,
 } from './render';
 import { campaignMemberKeys, isMemberBlocked, suppressedEmails } from '../suppression';
+import { forgetCampaign } from './campaigns';
 import { loadTransportBinding } from './start';
 import { CAMPAIGN_DELIVERY_MAX_ATTEMPTS, failedDeliveryStatus } from '../../shared/campaignDelivery';
 import { isInFlight } from '../../shared/campaignLifecycle';
@@ -143,13 +144,8 @@ const ledgerCount = (rowStatus: 'sent' | 'failed') => sql`(SELECT count(*)::int 
  * statement, which runs AFTER the settles in the same transaction and so sees them: a batch whose
  * write-back threw, or an earlier batch's lost delta, cannot leave a failed campaign short.
  */
-async function failCampaign(
-  db: Db,
-  tenantId: number,
-  campaignId: number,
-  reason: string,
-): Promise<number> {
-  return inTransaction(db, async (tx) => {
+async function failCampaign(env: Env, db: Db, tenantId: number, campaignId: number, reason: string): Promise<number> {
+  const settled = await inTransaction(db, async (tx) => {
     const unattempted = await tx
       .update(marketingCampaignSends)
       .set({ status: 'failed', error: reason.slice(0, 1_000) })
@@ -181,6 +177,8 @@ async function failCampaign(
       .where(and(eq(marketingCampaigns.id, campaignId), eq(marketingCampaigns.tenantId, tenantId)));
     return settledHere;
   });
+  await forgetCampaign(env, tenantId, campaignId);
+  return settled;
 }
 
 /**
@@ -214,7 +212,7 @@ export async function runCampaignBatch(
     // sender un-verified, connection deleted). Every remaining recipient would
     // fail identically, so the campaign fails as a whole and says why — rather
     // than grinding through the audience writing the same error N times.
-    const failedHere = await failCampaign(db, tenantId, campaignId, resolved.error);
+    const failedHere = await failCampaign(env, db, tenantId, campaignId, resolved.error);
     return { sent: 0, failed: failedHere, remaining: 0, status: 'failed' };
   }
   const sender = resolved.sender;
@@ -475,7 +473,7 @@ export async function runCampaignBatch(
   }
 
   if (senderFailure !== null) {
-    const failedHere = await failCampaign(db, tenantId, campaignId, senderFailure);
+    const failedHere = await failCampaign(env, db, tenantId, campaignId, senderFailure);
     return { sent, failed: failed + failedHere, remaining: 0, status: 'failed' };
   }
 
@@ -529,6 +527,7 @@ export async function runCampaignBatch(
     })
     .where(and(eq(marketingCampaigns.id, campaignId), eq(marketingCampaigns.tenantId, tenantId)))
     .returning({ status: marketingCampaigns.status });
+  await forgetCampaign(env, tenantId, campaignId);
   // What the campaign now reads. Falls back to this batch's own view only if the row did not come back.
   const finalStatus = finished?.status ?? (done ? (sent === 0 && failed > 0 ? 'failed' : 'sent') : 'sending');
 

@@ -2,7 +2,7 @@
 import type { CanvasPhase } from './canvasPhases';
 import type { CanvasSurfaceId } from './canvasSurfaces';
 
-export type WorkspaceViewId = 'room' | 'board' | 'preview' | 'code' | 'data' | 'runs' | 'insights';
+export type WorkspaceViewId = 'room' | 'preview' | 'code' | 'data' | 'runs' | 'insights';
 
 /** The App surface's own readings. Spelled here (not imported from `components/builder`) because
  *  `lib/` does not reach into `components/`; it matches `CenterView` structurally. */
@@ -19,7 +19,7 @@ export interface WorkspaceViewDef {
   /** For an app view: the reading the App surface opens on. Absent for the other surfaces. */
   reading?: WorkspaceReading;
   /** The glyph on the tab — an `IconName` of `components/ui/Icon`. */
-  icon: 'room-surface' | 'board' | 'eye' | 'code' | 'database' | 'play' | 'insights';
+  icon: 'room-surface' | 'eye' | 'code' | 'database' | 'play' | 'insights';
   /**
    * Fixed next-step suggestions for the composer while this view is open — keys under
    * `creationCanvas.nextSteps.<view>.<key>.{label,prompt}`. Never a model call. Absent means
@@ -32,7 +32,6 @@ export interface WorkspaceViewDef {
 /** Declaration order is the order of the tabs. */
 export const WORKSPACE_VIEWS: readonly WorkspaceViewDef[] = [
   { id: 'room', surface: 'room', icon: 'room-surface' },
-  { id: 'board', surface: 'graph', icon: 'board', nextSteps: ['capture', 'interview', 'experiment'] },
   { id: 'preview', surface: 'app', reading: 'preview', icon: 'eye' },
   { id: 'code', surface: 'app', reading: 'code', icon: 'code', nextSteps: ['explain', 'tests', 'fix'] },
   { id: 'data', surface: 'app', reading: 'database', icon: 'database', nextSteps: ['table', 'import'] },
@@ -42,22 +41,22 @@ export const WORKSPACE_VIEWS: readonly WorkspaceViewDef[] = [
 
 /** The view each arc stage opens on (the arc and the board's phases are the same five words). */
 const STAGE_VIEWS: Readonly<Record<CanvasPhase, WorkspaceViewId>> = {
-  idea: 'board',
+  idea: 'room',
   make: 'preview',
   run: 'runs',
   measure: 'insights',
-  reach: 'board',
+  reach: 'room',
 };
 
 const BY_ID = new Map<WorkspaceViewId, WorkspaceViewDef>(WORKSPACE_VIEWS.map((def) => [def.id, def]));
 
-export const DEFAULT_WORKSPACE_VIEW: WorkspaceViewId = 'board';
+export const DEFAULT_WORKSPACE_VIEW: WorkspaceViewId = 'room';
 
 export function isWorkspaceView(value: unknown): value is WorkspaceViewId {
   return typeof value === 'string' && BY_ID.has(value as WorkspaceViewId);
 }
 
-/** The view's rules. Falls back to the board rather than throwing, like `canvasSurfaceDefinition`. */
+/** The view's rules. Falls back to the World rather than throwing, like `canvasSurfaceDefinition`. */
 export function workspaceViewDefinition(id: WorkspaceViewId): WorkspaceViewDef {
   return BY_ID.get(id) ?? BY_ID.get(DEFAULT_WORKSPACE_VIEW)!;
 }

@@ -1,4 +1,4 @@
-import { chooseLocalModels, openObjectPicker, openPlace, prepareCanvasPage, renameAndSync } from '../src/canvasNavigation';
+import { chooseLocalModels, openNewObject, openObjectPicker, openPlace, prepareCanvasPage, renameAndSync } from '../src/canvasNavigation';
 import { requireSyncRole } from '../src/canvasSyncChecks';
 import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
@@ -58,11 +58,10 @@ test('signed-in user can create and reopen a durable Canvas Session', async ({ p
   await expect(page.getByTestId('canvas-composer').filter({ visible: true })).toBeVisible();
 });
 
-test('the QA objects are in the object picker and land on the board', async ({ page }) => {
+test('the QA objects are in the object picker and land in the World', async ({ page }) => {
   await page.goto('/create/new');
   await expect(page.getByTestId('canvas-session-title')).toBeVisible();
 
-  await openPlace(page, 'Board');
   const picker = await openObjectPicker(page);
 
   // The picker's search matches on KIND as well as on the localized label, so
@@ -72,7 +71,7 @@ test('the QA objects are in the object picker and land on the board', async ({ p
     await expect(page.getByTestId(`canvas-picker-${kind}`), `${kind} is offered`).toBeVisible();
   }
 
-  await page.getByTestId('canvas-picker-testPlan').click();
+  await openNewObject(page, 'testPlan');
   await expect(page.getByTestId('canvas-node-testPlan')).toBeVisible();
 });
 
@@ -165,9 +164,9 @@ test('guest bookmarks keep distinct workspaces and explicit readings', async ({ 
     const entry = new URL(page.url());
     expect(entry.pathname).toBe('/create/' + first);
     expect(entry.searchParams.get('share')).toBe('1');
-    // `?surface=graph` is the Board, opened as the World's object panel (the board laid over its page frame).
-    await expect(page.getByTestId('agent-world-object')).toBeVisible();
-    await expect(page.getByTestId('canvas-board-frame').filter({ visible: true })).toHaveAttribute('data-in-panel', 'true');
+    // regression: `?surface=graph` named the flat board, which is gone. An old link opens the same session in the World, with no panel.
+    await expect(page.getByTestId('agent-world-surface')).toBeVisible();
+    await expect(page.getByTestId('agent-world-object')).toHaveCount(0);
     await page.goto('/create/' + second);
     await expect(page.getByTestId('agent-world-surface')).toBeVisible();
     expect(new URL(page.url()).pathname).toBe('/create/' + second);

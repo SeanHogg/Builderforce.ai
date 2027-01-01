@@ -3,7 +3,7 @@ import { useTranslations } from 'next-intl';
 import { IconBar } from '@builderforce/design-system/react';
 import { useConfirm } from '@/components/ConfirmProvider';
 import { Button } from '@/components/ui';
-import { faultText } from '@/lib/apiClient';
+import { useErrorText } from '@/i18n/useErrorMessage';
 import { AGENT_STEPS, BUSY_ACTIONS, nextAction, stepAt, type AgentFacts, type AgentStep, type NextAction } from '@/lib/sessionAgents/agentSteps';
 import { isOpenRun } from '@/lib/sessionAgents/runSteps';
 import { reviewSessionRun, startSessionAgent } from '@/lib/sessionAgents/sessionAgentHost';
@@ -19,6 +19,7 @@ import { AgentValidatePane } from './AgentValidatePane';
 import { AgentWatchPane } from './AgentWatchPane';
 import { useAgentDuty } from './useAgentDuty';
 import { useAgentRunState } from './useAgentRunState';
+import { useBoardObjectNames } from './useBoardObjectNames';
 import styles from './sessionAgents.module.css';
 
 const STEP_ICON: Record<AgentStep, string> = { describe: 'edit', save: 'archive', run: 'play', watch: 'eye', validate: 'check-square' };
@@ -41,6 +42,7 @@ interface SessionAgentPanelProps {
  */
 export function SessionAgentPanel({ sessionId, option, assigned, objects, app, canEdit, onBack }: SessionAgentPanelProps) {
   const t = useTranslations('sessionAgents');
+  const errorText = useErrorText();
   const confirm = useConfirm();
   const { name, ref } = option;
   const duty = useAgentDuty(sessionId, option, assigned);
@@ -67,7 +69,7 @@ export function SessionAgentPanel({ sessionId, option, assigned, objects, app, c
     focusForm.current = false;
     instructions.current?.focus();
   }, [shown]);
-  const nameOf = (id: string) => objects.find((object) => object.id.toLowerCase() === id.toLowerCase())?.name ?? null;
+  const nameOf = useBoardObjectNames(objects);
 
   const start = async () => {
     // The run step stays on screen while it starts, and when it could not: it says why.
@@ -82,7 +84,7 @@ export function SessionAgentPanel({ sessionId, option, assigned, objects, app, c
       await reviewSessionRun(sessionId, facts.run.id);
     } catch (error) {
       // error-logging: the API client has reported the failed request; its reason is shown here.
-      setReviewError(faultText(error));
+      setReviewError(errorText(error));
     } finally {
       setReviewing(false);
     }

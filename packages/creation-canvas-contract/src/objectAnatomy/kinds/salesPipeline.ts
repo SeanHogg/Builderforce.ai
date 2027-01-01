@@ -28,9 +28,15 @@ export const salesPipelineAnatomy: ObjectAnatomy<'salesPipeline'> = {
   parts(input) {
     const { object, board, readings } = input;
     const deals = readings?.deals;
+    const stages = stagesOf(input);
+    const standingIn = new Map<string, NonNullable<typeof deals>[number][]>(stages.map(({ stage }) => [stage, []]));
+    for (const deal of deals ?? []) {
+      const standing = standingIn.get(deal.stage);
+      if (standing && standing.length < MAX_CHILDREN) standing.push(deal);
+    }
     return [
-      ...stagesOf(input).map(({ stage, count }) => {
-        const standing = (deals ?? []).filter((deal) => deal.stage === stage).slice(0, MAX_CHILDREN);
+      ...stages.map(({ stage, count }) => {
+        const standing = standingIn.get(stage)!;
         return {
           id: stageId(stage), name: stageText(stage), icon: 'step' as const, filled: count > 0, edit: { field: 'stages' },
           detail: message('detail.deals', { count }),

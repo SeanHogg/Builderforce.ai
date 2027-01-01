@@ -318,7 +318,7 @@ describe('the one composer, read from context (AE-G089)', () => {
     const { setPromptPlacement, updateBrainDock } = renderComposer();
     fireEvent.click(screen.getByTestId('canvas-prompt-dock'));
     expect(setPromptPlacement).toHaveBeenCalledWith('docked');
-    expect(updateBrainDock).toHaveBeenCalledWith({ open: true, mode: 'docked' });
+    expect(updateBrainDock).toHaveBeenCalledWith({ open: true });
   });
 
   /** PRD 51 D3: the Canvas Agents tab carries the SAME failover control the web chat does. */

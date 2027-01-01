@@ -26,7 +26,7 @@ export interface CanvasLensDef {
    */
   chrome: { topChrome: boolean; commandBar: boolean; shellSidebar: boolean; shellMobileNav: boolean; shellTeamBar: boolean };
   /**
-   * The view the lens opens on (`lib/workspaceViews.ts`) — the ONE way the two lenses differ.
+   * The view the lens opens on (`lib/workspaceViews.ts`).
    * Applied when the board arrives with no surface chosen, and whenever the route moves the
    * board from one lens to the other; a surface a person already chose (a stored one, a
    * `?surface=` deep link) is never overridden on arrival.
@@ -62,7 +62,7 @@ export interface CanvasLensDef {
 export const CANVAS_LENSES: readonly CanvasLensDef[] = [
   { id: 'canvas', chrome: { topChrome: true, commandBar: true, shellSidebar: true, shellMobileNav: true, shellTeamBar: true }, initialView: 'room', holdsSurface: false, appModality: null, phaseFloor: null, brainDock: null, promptPlacement: null, tours: true, entryObject: null },
   // Media: the canvas chrome, opened on the board's video in the timeline editor.
-  { id: 'media', chrome: { topChrome: true, commandBar: true, shellSidebar: true, shellMobileNav: true, shellTeamBar: true }, initialView: 'board', holdsSurface: false, appModality: null, phaseFloor: 'make', brainDock: null, promptPlacement: null, tours: true, entryObject: { kind: 'video', surface: 'timeline' } },
+  { id: 'media', chrome: { topChrome: true, commandBar: true, shellSidebar: true, shellMobileNav: true, shellTeamBar: true }, initialView: 'room', holdsSurface: false, appModality: null, phaseFloor: 'make', brainDock: null, promptPlacement: null, tours: true, entryObject: { kind: 'video', surface: 'timeline' } },
 ];
 
 export const DEFAULT_CANVAS_LENS: CanvasLens = 'canvas';

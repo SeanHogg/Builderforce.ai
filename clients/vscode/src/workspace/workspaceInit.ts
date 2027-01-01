@@ -46,8 +46,8 @@ import { currentCapabilityInputs } from "../tools/capabilityContext";
 import { networkDenied } from "../tools/capabilityStates";
 import type { WorkspaceCanvasSession } from "./workspaceSession";
 
-/** The surfaces a host entry can open the board at (ids from `frontend/src/lib/canvasSurfaces.ts`). */
-export type WorkspaceEntrySurface = "chat" | "graph" | "app";
+/** The surfaces a host entry can open a session at (ids from `frontend/src/lib/canvasSurfaces.ts`): `room` is the World. */
+export type WorkspaceEntrySurface = "chat" | "room" | "app";
 
 /**
  * The `init` frame for the workspace bundle (board + chat): gateway URL, tenant token,

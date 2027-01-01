@@ -8,10 +8,11 @@ vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')
 
 const { CanvasOutlineActions } = await import('./CanvasOutlineActions');
 const { CanvasOutlinePanel } = await import('./CanvasOutlinePanel');
+const { cardResizeChange } = await import('./worldBoard/worldObjects');
 
 const node = (id: string, kind: string, title: string, data: Record<string, unknown> = {}) => ({ id, type: 'creation', position: { x: 0, y: 0 }, data: { kind, title, ...data } }) as unknown as CreationFlowNode;
 const BOARD = [node('a', 'note', 'Brief'), node('b', 'task', 'Ship it'), node('f', 'frame', 'Plan'), node('s', 'flowStep', 'Decide', { stepKind: 'branch' }), node('l', 'note', 'Fixed', { placementLocked: true })];
-const acts = { onConnect: vi.fn(), onMoveIntoFrame: vi.fn(), onDuplicate: vi.fn(), onDelete: vi.fn() };
+const acts = { onConnect: vi.fn(), onMoveIntoFrame: vi.fn(), onResize: vi.fn(), onDuplicate: vi.fn(), onDelete: vi.fn() };
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 const open = (id: string) => {
@@ -41,11 +42,45 @@ describe('what the outline can do without pointing at the board', () => {
     expect(acts.onConnect).toHaveBeenCalledWith('s', 'a', 'outlet:false');
   });
 
+  it('regression: a connection can be taken away without a flat board to select it on', () => {
+    const onDisconnect = vi.fn();
+    const connections = [{ id: 'e1', source: 'a', target: 'b', label: 'blocks' }, { id: 'e2', source: 'b', target: 'f' }];
+    render(<CanvasOutlineActions node={BOARD[0]!} nodes={BOARD} {...acts} connections={connections} onDisconnect={onDisconnect} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Brief' }));
+    const choice = screen.getByRole('combobox', { name: 'Remove a connection of Brief' });
+    expect(within(choice).getAllByRole('option').map((one) => one.textContent)).toEqual(['Choose a connection', 'Brief → Ship it: blocks']);
+    fireEvent.change(choice, { target: { value: 'e1' } });
+    expect(onDisconnect).toHaveBeenCalledWith('e1');
+  });
+
   it('neither moves nor deletes a locked object', () => {
     open('l');
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
     expect(screen.queryByRole('combobox', { name: 'Move Fixed into' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Duplicate' })).toBeInTheDocument();
+  });
+
+  it('regression: an object is resized here, by the rule the World resizes by', () => {
+    open('a');
+    const form = screen.getByRole('form', { name: 'Size of Brief' });
+    const width = within(form).getByRole('spinbutton', { name: 'Width' });
+    const height = within(form).getByRole('spinbutton', { name: 'Height' });
+    expect(width).toHaveValue(260);
+    expect([width, height].map((one) => one.getAttribute('min'))).toEqual(['240', '130']);
+    fireEvent.change(width, { target: { value: '500' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Resize' }));
+    expect(acts.onResize).toHaveBeenCalledWith(BOARD[0], { width: 500, height: 180 });
+    expect(cardResizeChange(BOARD[0]!, { width: 500, height: 10 })).toMatchObject({ type: 'dimensions', id: 'a', dimensions: { width: 500, height: 130 }, setAttributes: true });
+  });
+
+  it.each([
+    ['a locked object', node('x', 'note', 'X', { placementLocked: true })],
+    ['a frame that is put away', node('x', 'frame', 'X', { frameCollapsed: true })],
+  ])('offers no size for %s', (_, one) => {
+    render(<CanvasOutlineActions node={one} nodes={BOARD} {...acts} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for X' }));
+    expect(screen.queryByRole('form')).toBeNull();
+    expect(cardResizeChange(one, { width: 500, height: 500 })).toBeNull();
   });
 
   it('is offered in every row, with Add, only where the host gives it', () => {

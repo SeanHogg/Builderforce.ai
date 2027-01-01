@@ -16,16 +16,15 @@
  * did not have to change — a rename is a separate decision from a move, and
  * doing both at once makes the move unreviewable.
  *
- * ── WHY `Node` FROM `@xyflow/react` IS ALLOWED IN THE DOMAIN ─────────────────
- * It is a graph library type, and an anti-corruption layer around it would be
- * ceremony: `Node<Data, 'creation'>` is `{ id, position, data, ... }`, there is
- * no vendor vocabulary to keep out, and translating every object on every render
- * would cost real frames on a 500-object board for no invariant gained. The
- * anti-corruption boundary this context genuinely needs is against PERSISTENCE,
- * and that one is real and enforced — see `boardFromSession` in `canvasBoard.ts`.
+ * ── WHERE `Node` COMES FROM ─────────────────────────────────────────────────
+ * `boardGraph.ts`, the domain's own graph shape: `Node<Data, 'creation'>` is
+ * `{ id, position, data, ... }` as stored, so no surface translates an object to
+ * draw it. The anti-corruption boundary this context needs is against
+ * PERSISTENCE, and that one is enforced — see `boardFromPersistedGraph` in
+ * `canvasBoard.ts`.
  */
 
-import type { Node } from '@xyflow/react';
+import type { Node } from './boardGraph';
 import type { CreationObjectKind } from '@builderforce/creation-canvas-contract';
 
 export type { CreationObjectKind } from '@builderforce/creation-canvas-contract';

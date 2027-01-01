@@ -38,7 +38,7 @@ describe("the Agent World's labels in the launcher plugin", () => {
   it.each(["", ".de", ".es", ".fr", ".zh-cn"])("is translated in bundle.l10n%s.json, with the same placeholders", (locale) => {
     const bundle = JSON.parse(readFileSync(new URL(`../../../l10n/bundle.l10n${locale}.json`, import.meta.url), "utf8")) as Record<string, string>;
     const config = agentsPluginConfig();
-    const words = new Set([...leaves(config.labels).map(([, value]) => value), config.tab, config.failed, config.noModel]);
+    const words = new Set([...leaves(config.labels).map(([, value]) => value), config.tab, config.failed, config.noModel, config.savedDuties!]);
     for (const english of words) {
       expect(bundle[english], `${locale || "en"}: ${english}`).toBeTruthy();
       expect(placeholders(bundle[english]!), english).toEqual(placeholders(english));

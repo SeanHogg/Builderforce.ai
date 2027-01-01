@@ -16,7 +16,7 @@ import { composerShown } from './hooks/brainChatShown';
 /**
  * HOW THE PERSON TALKS TO BRAIN, decided once: where the prompt sits (`useCanvasPromptPlacement`), THE ONE composer element, the
  * app-agent declaration beside it and the live conversation both of its full-size placements take. The prompt is deliberately NOT
- * part of the Brain surface — it stays reachable whether Brain is inline, docked to either edge or closed — and is drawn in exactly
+ * part of the Brain surface — it stays reachable whether Brain is docked to either edge or closed — and is drawn in exactly
  * one of its three homes (floating over the board, the Brain panel's last row, the chat surface's footer), each of which READS it here.
  */
 function useBuildCanvasChat() {
@@ -39,7 +39,7 @@ function useBuildCanvasChat() {
   const brain = useCanvasActionGroup('brain');
   const { brainDockDrawn, placement: effectivePromptPlacement, inBrainPanel: promptInBrainPanel, control: promptControlProps, panelMoves: promptMoves } = useCanvasPromptPlacement({
     presentMode, openBrainDock: () => updateBrainDock({ open: true }), hostOwnsSurface: !!hostSurfaces?.[surface], brainIsSurface: surfaceDef.brainIsSurface, preference: promptPlacement,
-    setPreference: setPromptPlacement, brainSurfaceOpen: brain.brainSurfaceOpen, brainPlacement: brain.brainPlacement, lensPlacement: lensDef.promptPlacement, askingMode: modeGate.asking,
+    setPreference: setPromptPlacement, brainSurfaceOpen: brain.brainSurfaceOpen, lensPlacement: lensDef.promptPlacement, askingMode: modeGate.asking,
   });
   const composerSeedFocus = useCanvasComposerSeed({ value: prompt, setValue: setPrompt, reveal: () => { if (effectivePromptPlacement === 'closed') setPromptPlacement('float'); } });
   // A reader who may not write is offered no way to declare an agent in the app.

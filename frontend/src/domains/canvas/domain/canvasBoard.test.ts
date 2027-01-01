@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import type { Edge } from '@xyflow/react';
+import type { Edge } from './boardGraph';
 import { assertBoardInvariants, associateBrainWithArtifacts, boardFromPersistedGraph, boardInvariantViolations, canvasObjectTwin, edgesWithinBoard, mergeCollaboratorBoards, objectAtPoint, persistedGraphFromBoard, type CanvasBoard, type PersistedCanvasGraph } from './canvasBoard';
 import type { CanvasObject, CreationObjectKind } from './canvasObject';
 

@@ -20,11 +20,14 @@ import { fieldDrags } from './fieldDrags';
 import { bindFieldGestures, type ClientBox, type FieldGesturePorts } from './fieldGestures';
 import { FieldGrips } from './FieldGrips';
 import { FieldNotice } from './FieldNotice';
+import { PeopleCursors } from './FieldPeople';
+import { FieldSign } from './FieldSign';
 import type { FieldObjects } from './fieldObjects';
 import type { FieldPreview } from './fieldPreview';
 import { objectsInBox, type ScreenBox } from './fieldScreen';
 import { SelectingBox } from './SelectingBox';
 import { useFieldSelection } from './useFieldSelection';
+import { useSettledView } from './useSettledView';
 import { worldCameraOf } from './worldCamera';
 import './field.css';
 
@@ -43,6 +46,7 @@ export function FieldEditing({ bus, editing, objects, preview }: { bus: StageBus
 
     const { onCamera } = editing;
     useEffect(() => { onCamera(camera); return () => onCamera(null); }, [camera, onCamera]);
+    useSettledView(bus, camera, editing.onView);
     useFieldSelection(bus, editing, objects);
     useEffect(() => () => preview.clear(), [preview]);
 
@@ -95,9 +99,11 @@ export function FieldEditing({ bus, editing, objects, preview }: { bus: StageBus
     const grips = useMemo(() => fieldDrags(bus, scene, preview, () => live.current,
         (id, outlet) => setArmed((cur) => (cur?.from === id && cur.outlet === outlet ? null : { from: id, ...(outlet ? { outlet } : {}) }))), [bus, scene, preview]);
 
-    const { placing } = editing;
+    const { placing, people, sign } = editing;
     useOverlayRoot(host, <>
         {walking ? null : <EdgeLabels bus={bus} edges={editing.edges} objects={objects} preview={preview} />}
+        {sign && !walking ? <FieldSign bus={bus} sign={sign} /> : null}
+        {people ? <PeopleCursors bus={bus} people={people} /> : null}
         <FieldGrips bus={bus} copy={copy} objects={objects} selected={editing.selected} designing={mode === 'design'}
             hidden={walking || !editing.editable} armed={from} preview={preview} ports={grips} />
         <SelectingBox preview={preview} />

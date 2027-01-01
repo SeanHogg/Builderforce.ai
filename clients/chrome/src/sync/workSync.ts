@@ -61,6 +61,20 @@ async function stageChat(store: LocalFirstStore, chat: LocalChat, destination: E
   });
 }
 
+/** The task as a local ticket, once: a replay finds the one it made before, and refuses one that went somewhere else. */
+async function stageTicket(
+  store: LocalFirstStore, { task, chatClientId, projectId }: { task: LocalTask; chatClientId: string; projectId: string },
+  destination: EntityDestination, deviceId: string,
+): Promise<void> {
+  const existing = await store.read((tx) => tx.get<TicketValue>('ticket', task.id));
+  if (!existing) {
+    await createLocalWorkRepository({ store, deviceId, destination })
+      .createTicket({ id: task.id, chatClientId, projectId, title: task.title, description: task.description, occurredAt: task.createdAt });
+  } else if (destinationKey(existing.destination) !== destinationKey(destination) || existing.payload.projectId !== projectId) {
+    throw new Error('parked: task replay already belongs to another destination');
+  }
+}
+
 /** Replay new work through the shared protocol inside the existing per-chat outbox lane. */
 export function createWorkSync(deps: WorkSyncDependencies) {
   const pushGate = createDevicePushGate();
@@ -96,21 +110,7 @@ export function createWorkSync(deps: WorkSyncDependencies) {
     const destination: EntityDestination = { kind: 'bound', platformInstance: baseUrl, tenantId: String(tenantId), accountId };
     const deviceId = await deps.deviceId();
     await stageChat(store, chat, destination, deviceId);
-    const existing = await store.read((tx) => tx.get<TicketValue>('ticket', task.id));
-    if (existing) {
-      if (destinationKey(existing.destination) !== destinationKey(destination) || existing.payload.projectId !== String(projectId)) {
-        throw new Error('parked: task replay already belongs to another destination');
-      }
-    } else {
-      await createLocalWorkRepository({ store, deviceId, destination }).createTicket({
-        id: task.id,
-        chatClientId: chat.syncKey,
-        projectId: String(projectId),
-        title: task.title,
-        description: task.description,
-        occurredAt: task.createdAt,
-      });
-    }
+    await stageTicket(store, { task, chatClientId: chat.syncKey, projectId: String(projectId) }, destination, deviceId);
     const send = createAuthenticatedFetch({
       baseUrl, session,
       fetch: async (url, init) => {

@@ -10,7 +10,6 @@ import { fileURLToPath } from 'node:url';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { cssRules, mediaDeclarations } from '../testCss';
-import { Seg } from '../surface/ui';
 import { AGENT_WORLD_COPY_EN as copy } from './agentWorldCopy';
 import { SiteSign } from './SiteSign';
 import { WorldHudPending } from './WorldHudPending';
@@ -24,37 +23,28 @@ const hud = (selector: string) => mediaDeclarations(HUD, '@media (max-width:760p
 const CARD = '.aw-stage > .aw-sign[data-guidance]';
 const sign = (selector: string) => mediaDeclarations(SIGN, '@media (max-width: 760px)', WEB + selector);
 
-describe('regression: a segment\'s drawn label can be hidden without losing its name', () => {
-    it('regression: Seg marks the drawn label `lbl`, and every button is named with or without it', () => {
-        render(<Seg label="Questions" value="look" onPick={() => {}} items={[{ id: 'look', label: 'Look' }, { id: 'where', label: 'Where' }, { id: 'flat', label: 'Flat', labelled: true }]} />);
-        const drawn = (name: string) => screen.getByRole('button', { name }).querySelector('.lbl')?.textContent;
-        expect(drawn('Look')).toBe('Look');
-        expect(drawn('Flat')).toBe('Flat');
-        // Not drawn: its words are for assistive tech only.
-        expect(drawn('Where')).toBeUndefined();
-    });
-});
-
 describe('regression: the phone HUD is two rows', () => {
-    it('regression: the World\'s question segment hides the pressed question\'s words; the rule names no other segment', () => {
-        expect(hud('.aw-hud-group > [role=group] > [data-seg] > .lbl')).toContain('display:none');
-        const hides = cssRules(HUD).filter((rule) => rule.body.includes('display:none')).flatMap((rule) => rule.selectors).filter((selector) => /\.lbl$/.test(selector));
+    it('regression: the World\'s question row hides the pressed question\'s words; every button keeps its name, and the rule names no other row', () => {
+        expect(hud('.aw-hud-group > .bf-iconbar .bf-iconbar__label')).toContain('display:none');
+        render(<WorldHudPending reason="why" />);
+        for (const button of screen.getByTestId('agent-world-hud-pending-row').querySelectorAll('.bf-iconbar__item')) expect(button.getAttribute('aria-label')).toBeTruthy();
+        const hides = cssRules(HUD).filter((rule) => rule.body.includes('display:none')).flatMap((rule) => rule.selectors).filter((selector) => /\.bf-iconbar__label$/.test(selector));
         for (const selector of hides) expect(selector).toMatch(/\.aw-modes|\.aw-hud-group/);
     });
 
     it('regression: the row the rules name is the one drawn, and "All 13 questions" is not a hidden label', () => {
         render(<WorldHudPending reason="why" />);
         const row = screen.getByTestId('agent-world-hud-pending-row');
-        expect(row.querySelectorAll('.aw-hud-group > [role=group] > [data-seg] > .lbl')).toHaveLength(1);
-        const all = row.querySelector('[role=group] > [data-pending-control="questions"]')!;
+        expect(row.matches('.aw-hud-group')).toBe(true);
+        const all = row.querySelector(':scope > .bf-iconbar + [data-pending-control="questions"]')!;
         expect(all.querySelector('.kg-more-words')!.textContent).toBe('All 13 questions');
-        expect(all.querySelector('.lbl')).toBeNull();
+        expect(all.querySelector('.bf-iconbar__label')).toBeNull();
     });
 
     it('regression: long All questions words shorten instead of wrapping onto a row of their own', () => {
-        expect(hud('.aw-hud-group > [role=group]')).toContain('flex-wrap:nowrap !important');
+        expect(hud('.aw-hud-group > .bf-iconbar')).toContain('flex:none');
         expect(hud('.aw-hud-slot')).toContain('min-width:0');
-        expect(hud('.aw-hud-group > [role=group] > div')).toContain('min-width:0');
+        expect(hud('.aw-hud-group > .bf-iconbar + *')).toContain('flex:1 1 0');
         expect(hud('.aw-hud-group .kg-more-words')).toContain('text-overflow:ellipsis');
     });
 });

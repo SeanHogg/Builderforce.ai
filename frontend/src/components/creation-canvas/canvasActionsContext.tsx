@@ -2,7 +2,6 @@ import { useMemo, type ReactNode } from 'react';
 import { createGroupContext, createRequiredContext } from './canvasSliceContext';
 import type { useSitePublish } from './hooks/useSitePublish';
 import { useCanvasSessionActions } from './hooks/useCanvasSessionActions';
-import { useWorldOnStage } from './stage/useWorldOnStage';
 
 type SessionActions = ReturnType<typeof useCanvasSessionActions>;
 
@@ -41,7 +40,7 @@ export const useCanvasActionGroup = actionGroups.useGroup;
  * It is handed nothing: the host's entry, the board, the session and the canvas's runtime are all read from their providers.
  */
 export function CanvasActionsProvider({ children }: { children: ReactNode }) {
-  const { publishSite, ...groups } = useCanvasSessionActions({ worldOnStage: useWorldOnStage('graph') });
+  const { publishSite, ...groups } = useCanvasSessionActions();
   return (
     <actionGroups.Provider value={groups}>
       <CanvasSitesProvider publishSite={publishSite}>{children}</CanvasSitesProvider>

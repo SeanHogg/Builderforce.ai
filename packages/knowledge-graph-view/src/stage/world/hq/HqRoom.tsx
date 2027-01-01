@@ -20,7 +20,9 @@ import type { AgentWorldCopy, WorldRoom } from '../../../viewSpec/agentWorldType
 import { Part } from '../landmarks/parts';
 import { boxShape } from '../worldShapes';
 import { hqShell } from './hqShell';
+import { designInView, groundInView, levelsInView } from '../../../roomDesigner/roomView';
 import { useRoomFurnitureTags } from './hqFurniture';
+import { HqLevels } from './hqLevels';
 import { HQ_BASE, hqDesignOf } from './hqLayout';
 
 const WALL_SURFACE = { transparent: true, opacity: 0.92 } as const;
@@ -53,7 +55,11 @@ export function HqRoom({ colors, palette, room, designing, picked = null, furnit
     const given = room?.design;
     const stored = useMemo(() => hqDesignOf(given), [given]);
     const pieces = useRoomFurnitureTags(stored, room, furnitureCopy, designing, picked);
-    const design = pieces.shown;
+    const view = room?.view;
+    const level = view?.level, inside = view?.inside ?? null;
+    const arranged = pieces.shown;
+    // The level on show, or the inside of a piece: what is hidden is not drawn, so it is neither clicked nor lit.
+    const design = useMemo(() => designInView(arranged, { level, inside }), [arranged, level, inside]);
     const shell = useMemo(() => hqShell(design.floor.width, design.floor.depth, design.wall.height), [design]);
     const floorColor = design.floor.color ?? colors.roomFloor;
     const wallColor = design.wall.color ?? colors.worldWall;
@@ -65,9 +71,11 @@ export function HqRoom({ colors, palette, room, designing, picked = null, furnit
             {tableTop}
         </group>}
     </>;
+    const place = { level, inside };
     return <group position-y={HQ_BASE}>
-        {wrapShell ? wrapShell(body) : <group>{body}</group>}
+        {!groundInView(arranged, place) ? null : wrapShell ? wrapShell(body) : <group>{body}</group>}
         <group position-y={shell.floorTop}>
+            <HqLevels levels={levelsInView(arranged, place)} width={design.floor.width} depth={design.floor.depth} color={floorColor} />
             <pieces.Provider value={pieces.tagOf}>
                 <RoomFurnitureLayer design={design} palette={palette} designing={pieces.designing} renderModel={renderModel} />
             </pieces.Provider>

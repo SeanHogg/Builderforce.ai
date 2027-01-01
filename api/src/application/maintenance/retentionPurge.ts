@@ -32,6 +32,7 @@ import { DAY_MS } from '../../domain/shared/time';
 import { runReplayRetention } from '../replay/replayRetention';
 import { runPlanHistoryRetention } from './planHistoryRetention';
 import { runSoftDeletePurge } from './softDeletePurge';
+import { runSessionAgentRunRetention } from './sessionAgentRunRetention';
 
 const cutoff = (now: number, days: number) => new Date(now - days * DAY_MS);
 
@@ -161,6 +162,8 @@ export async function runRetentionPurge(
     // Soft-deleted chats and canvas sessions, hard-purged after their grace period. Core only
     // (both relations live there); the storage measurer already stopped counting them.
     { name: 'soft_deleted', run: () => runSoftDeletePurge(dbFor('primary'), new Date(now), report) },
+    // AFTER soft_deleted: the agent runs of the sessions it has just removed go in the same pass.
+    { name: 'session_agent_runs', run: () => runSessionAgentRunRetention(dbFor('primary'), new Date(now), report) },
     // Domain-table column/surplus retention (canvas command bodies,
     // surplus snapshots). Core only: none of these relations has a transactional copy.
     ...COLUMN_RETENTION.map((entry) => ({

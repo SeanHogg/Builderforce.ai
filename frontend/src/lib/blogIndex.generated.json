@@ -13,6 +13,20 @@
     "author": "Sean Hogg"
   },
   {
+    "slug": "step-inside-your-work",
+    "title": "Step inside your work: build it, run it and check it in one World",
+    "date": "2026-12-31",
+    "description": "Arrange your work on the ground of the Agent World, go inside a campaign to see what fails, give an agent a job and check the result against your own list, and model the office where it all happens.",
+    "tags": [
+      "creation-canvas",
+      "agents",
+      "3d",
+      "idea-to-real",
+      "product"
+    ],
+    "author": "Sean Hogg"
+  },
+  {
     "slug": "local-models-in-the-desktop-app",
     "title": "Your own AI models, on your own machine",
     "date": "2026-12-23",

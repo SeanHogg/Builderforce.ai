@@ -1,5 +1,5 @@
 /** A `SessionAgentRunStore` in memory, with the two rules the database enforces: one active run per agent, one row per event. */
-import { CHECK_KIND, CONTROL_KIND, RUN_KIND, STEP_KIND, type RunInput, type RunRow, type SessionRunRow, type StepInput } from '../sessionAgentRunModel';
+import { CHECK_KIND, CONTROL_KIND, RUN_KIND, STEP_KIND, type CheckOutput, type ControlInput, type RunInput, type RunRow, type SessionRunRow, type StepInput } from '../sessionAgentRunModel';
 import type { ReviewedObject, SessionAgentRunStore } from '../sessionAgentRunPorts';
 
 export interface MemoryRunStore extends SessionAgentRunStore {
@@ -44,6 +44,20 @@ export function memoryRunStore(): MemoryRunStore {
     async list(tenantId, objectId, limit) {
       return runsOf(tenantId, objectId).reverse().slice(0, limit).map(copy);
     },
+    async checksWithEvidence(tenantId, _objectId, runIds) {
+      const under = rows.filter((row) => row.parentRunId !== null && runIds.includes(row.parentRunId) && tenants.get(row.id) === tenantId);
+      const checks = under.filter((row) => row.kind === CHECK_KIND);
+      const cited = new Set(checks.flatMap((row) => (row.output as CheckOutput | null)?.evidence ?? []));
+      const steps = under.filter((row) => row.kind === STEP_KIND && cited.has(row.id));
+      return [...checks.map(copy), ...steps.map((row) => {
+        const { detail: _detail, ...input } = row.input as StepInput;
+        return { ...row, input };
+      })];
+    },
+    async queuedControls(tenantId, runId) {
+      return rows.filter((row) => row.parentRunId === runId && row.kind === CONTROL_KIND && row.status === 'queued' && tenants.get(row.id) === tenantId)
+        .map((row) => ({ id: row.id, input: row.input as ControlInput }));
+    },
     async children(tenantId, runIds) {
       return rows.filter((row) => row.parentRunId !== null && runIds.includes(row.parentRunId) && tenants.get(row.id) === tenantId).map(copy);
     },
@@ -60,8 +74,8 @@ export function memoryRunStore(): MemoryRunStore {
     async saveOutput(tenantId, runId, output, now) {
       Object.assign(own(tenantId, runId, RUN_KIND)!, { output, updatedAt: now });
     },
-    async countSteps(_tenantId, runId) {
-      return rows.filter((row) => row.parentRunId === runId && row.kind === STEP_KIND).length;
+    async countSteps(_tenantId, runId, types) {
+      return rows.filter((row) => row.parentRunId === runId && row.kind === STEP_KIND && (!types || types.includes((row.input as StepInput).type))).length;
     },
     async addSteps(tenantId, runId, steps, now) {
       for (const { input, ok } of steps) {

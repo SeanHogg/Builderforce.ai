@@ -13,7 +13,8 @@ import { useCanvasHandlers } from './useCanvasSessionActionHandlers';
  */
 export function CanvasPhoneActions() {
   const t = useTranslations('creationCanvas');
-  const { surface } = useCanvasSurfaceSlice();
+  const { surface, surfaceDef } = useCanvasSurfaceSlice();
+  const onGround = surfaceDef.worldReading !== undefined;
   const { actionsOpen: open, closeActionsSheet: onClose } = useCanvasMenusSlice();
   const { setObjectPicker, setNodePanel } = useCanvasPanelsSlice();
   const handlers = useCanvasHandlers();
@@ -22,7 +23,7 @@ export function CanvasPhoneActions() {
   // contributes it — through the same `CanvasBarGroupSlots` seam the bar uses.
   const slots = useMemo<CanvasBarGroupSlots>(() => ({
     idea: {
-      lead: surface === 'graph' ? <button
+      lead: onGround ? <button
         type="button"
         data-testid="canvas-actions-quick-add"
         aria-label={t('quickAdd')}
@@ -34,7 +35,7 @@ export function CanvasPhoneActions() {
         }}
       ><span aria-hidden><Icon name="add-object" size={null} /></span>{t('quickAdd')}</button> : undefined,
     },
-  }), [onClose, setNodePanel, setObjectPicker, surface, t]);
+  }), [onClose, setNodePanel, setObjectPicker, onGround, t]);
   if (!open) return null;
   return <CanvasActionsSheet
     surface={surface}
