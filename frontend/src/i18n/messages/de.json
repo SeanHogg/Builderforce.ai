@@ -29090,6 +29090,7 @@
     },
     "drawing": {
       "toolbar": "Zeichenwerkzeuge",
+      "tools": "Werkzeug",
       "color": "Farbe",
       "width": "Stärke",
       "tool": {

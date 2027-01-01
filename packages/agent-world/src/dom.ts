@@ -12,6 +12,7 @@ export type Children = Array<Node | string | false | undefined>;
  */
 export const ACTION_ICONS = {
   "arrow-up": "M12 19V5M5 12l7-7 7 7",
+  "arrow-up-right": "M7 17 17 7M9 7h8v8",
   check: "m5 12 4 4L19 6",
   close: "m6 6 12 12M18 6 6 18",
   play: "m8 5 11 7-11 7V5Z",

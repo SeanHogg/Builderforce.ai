@@ -29090,6 +29090,7 @@
     },
     "drawing": {
       "toolbar": "绘图工具",
+      "tools": "工具",
       "color": "颜色",
       "width": "粗细",
       "tool": {

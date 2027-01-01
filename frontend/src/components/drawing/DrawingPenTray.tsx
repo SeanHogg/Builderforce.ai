@@ -30,7 +30,7 @@ export const DrawingPenTray = memo(function DrawingPenTray({ pen, onChoose, chil
   const [fallbackHex, setFallbackHex] = useState('');
   useEffect(() => setFallbackHex(resolveExportColor('penFallback')), []);
   return <div className={[styles.tray, className].filter(Boolean).join(' ')} role="toolbar" aria-label={t('drawing.toolbar')}>
-    <IconBar mode="toggle" label={t('drawing.toolbar')} value={pen.tool} items={DRAWING_TOOLS.map((tool) => ({
+    <IconBar mode="toggle" label={t('drawing.tools')} value={pen.tool} items={DRAWING_TOOLS.map((tool) => ({
       id: tool, label: t(`drawing.tool.${tool}` as 'drawing.tool.pen'), icon: TOOL_ICON[tool], run: () => onChoose({ tool }),
     }))} />
     <label className={styles.color}>{t('drawing.color')}<input

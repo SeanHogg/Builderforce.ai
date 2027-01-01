@@ -27,6 +27,8 @@ export const WORKFORCE_CONTROL_CSS = `
   font-size: 14px;
   position: relative;
 }
+.bfw[hidden] { display: none; }
+.bfw > .bfw-button { justify-self: start; }
 .bfw-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .bfw-title { font-size: 1.1rem; margin: 0; }
 .bfw-badge { border: 1px solid var(--bfw-border); border-radius: 999px; padding: 2px 10px; font-size: 12px; }
@@ -101,6 +103,14 @@ export const WORKFORCE_CONTROL_CSS = `
 .bfw-inspector-facts dd { margin: 0; overflow-wrap: anywhere; }
 .bfw-assign { display: flex; gap: 8px; }
 .bfw-input { flex: 1; min-width: 0; min-height: var(--bfw-tap); padding: 0 8px; border-radius: var(--bfw-radius); border: 1px solid var(--bfw-border); background: var(--bfw-bg); color: var(--bfw-text); font: inherit; }
+/* A touch screen has no hover, so an action says what it does before the tap. Rows and long words wrap: nothing overflows. */
+@media (hover: none) {
+  .bfw-button { flex: 0 1 auto; max-width: 100%; padding: 4px 8px; white-space: normal; }
+  .bfw-button:not(:hover, :focus-visible) > .bfw-button-label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip-path: none; white-space: normal; }
+  .bfw-button-label { min-width: 0; overflow-wrap: anywhere; }
+  .bfw-approval-actions, .bfw-assign { flex-wrap: wrap; }
+  .bfw-input { flex-basis: 10rem; }
+}
 `;
 
 const adoptedRoots = new WeakSet<Document | ShadowRoot>();

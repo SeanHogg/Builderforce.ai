@@ -232,6 +232,17 @@ describe("labels and styles", () => {
     expect(hidden).not.toContain("display: none");
   });
 
+  it("regression: a touch screen, which has no hover, shows every action's text, and its rows wrap instead of overflowing", () => {
+    const hides = WORKFORCE_CONTROL_CSS.indexOf("> .bfw-button-label {");
+    const at = WORKFORCE_CONTROL_CSS.indexOf("@media (hover: none) {");
+    // The same selector as the rule that hides the text, and after it: that is what makes it win.
+    expect(at).toBeGreaterThan(hides);
+    const touch = WORKFORCE_CONTROL_CSS.slice(at, WORKFORCE_CONTROL_CSS.indexOf("\n}", at));
+    expect(touch).toMatch(/\.bfw-button:not\(:hover, :focus-visible\) > \.bfw-button-label \{[^}]*position: static;[^}]*width: auto;[^}]*clip-path: none;[^}]*white-space: normal;/);
+    expect(touch).toMatch(/\.bfw-button \{[^}]*max-width: 100%;[^}]*white-space: normal;/);
+    expect(touch).toMatch(/\.bfw-approval-actions, \.bfw-assign \{ flex-wrap: wrap; \}/);
+  });
+
   it("styles every class the view uses", () => {
     for (const name of ["bfw-panel", "bfw-link", "bfw-approval", "bfw-feed", "bfw-table", "bfw-inspector", "bfw-notice-fixture", "bfw-feed-item"]) expect(WORKFORCE_CONTROL_CSS).toContain(`.${name}`);
   });

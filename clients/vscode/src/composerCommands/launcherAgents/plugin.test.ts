@@ -63,6 +63,17 @@ describe("the agents launcher plugin", () => {
     abort.abort();
   });
 
+  it("regression: the open button is the view's icon action, inside the scope that holds its tokens", async () => {
+    const { context, panels, abort } = page({ hasPreview: true });
+    await activate(context);
+    const button = panels[0]!.element.querySelector<HTMLButtonElement>("button")!;
+    expect(button.querySelector("svg.bfw-icon")).not.toBeNull();
+    expect(button.querySelector(".bfw-button-label")!.textContent).toBe(CONFIG.openWorld);
+    expect(button.title).toBe(CONFIG.openWorld);
+    expect(button.closest(".bfw")).toBe(panels[0]!.element);
+    abort.abort();
+  });
+
   it("mounts the world as the first view, and runs the executive through the relay when a person starts it", async () => {
     const { context, panels, sent, report } = page();
     await activate(context);

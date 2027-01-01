@@ -35,6 +35,8 @@ it('regression: every pen tool is an icon, and only the one in hand shows its na
     return <DrawingPenTray pen={pen} onChoose={(patch) => { choose(patch); setPen((current) => ({ ...current, ...patch })); }} />;
   }
   render(<Tray />);
+  // The tray and the row of tools in it are told apart by name.
+  expect(screen.getByRole('toolbar', { name: 'Drawing tools' })).toContainElement(screen.getByRole('group', { name: 'Tool' }));
   expectItem('Pen', true);
   for (const name of ['Highlighter', 'Line', 'Box', 'Circle', 'Text', 'Eraser']) expectItem(name, false);
   fireEvent.click(button('Eraser'));

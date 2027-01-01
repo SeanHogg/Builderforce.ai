@@ -20,7 +20,7 @@ import type { LauncherPluginContext } from "@seanhogg/builderforce-webcontainers
 import { browserCapabilityRegistry, createWorkforceCapability, loadCapabilities, workforceHostServices } from "@seanhogg/builderforce-webcontainers/agents";
 import { declaresAgents, readWorkforce, worldIsPrimary } from "@builderforce/agent-workforce";
 import { bindManifestFollower, bindWorkforceSchedule, createManifestWorkforceRuntime, relayAgentMemory, relayFetchSource } from "@builderforce/agent-workforce/browser";
-import { createWorldStore, formatLabel, mapWorkforceEvent, mountWorkforceControls, type DeepPartial, type WorldLabels } from "@builderforce/agent-world";
+import { createWorldStore, formatLabel, makeDom, mapWorkforceEvent, mountWorkforceControls, type DeepPartial, type WorldLabels } from "@builderforce/agent-world";
 import { launcherApprovalReader } from "./approvalReader";
 import { AGENT_WORLD_REPORT_SUBJECT, OPEN_AGENT_WORLD_SUBJECT } from "./worldReport";
 
@@ -51,13 +51,11 @@ export async function activate(context: LauncherPluginContext): Promise<void> {
   const config = context.config as AgentsPluginConfig;
   if (!declaresAgents(context.manifest)) return;
   const element = document.createElement("div");
-  element.className = "bf-agents-panel";
+  // `bfw`: the scope that gives the button and the hint below the controls' own tokens.
+  element.className = "bf-agents-panel bfw";
   const primary = worldIsPrimary(readWorkforce(context.manifest), context.hasPreview);
   const open = () => context.report({ kind: "diagnostics", subject: OPEN_AGENT_WORLD_SUBJECT, text: "" });
-  const openButton = document.createElement("button");
-  openButton.type = "button";
-  openButton.className = "ds-btn bfw-button";
-  openButton.textContent = config.openWorld ?? config.tab;
+  const openButton = makeDom(document).action("arrow-up-right", "", config.openWorld ?? config.tab);
   openButton.addEventListener("click", open, { signal: context.signal });
   element.append(openButton);
   if (config.savedDuties) element.append(Object.assign(document.createElement("p"), { className: "bfw-hint", textContent: config.savedDuties }));

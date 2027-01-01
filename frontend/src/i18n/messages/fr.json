@@ -29090,6 +29090,7 @@
     },
     "drawing": {
       "toolbar": "Outils de dessin",
+      "tools": "Outil",
       "color": "Couleur",
       "width": "Épaisseur",
       "tool": {

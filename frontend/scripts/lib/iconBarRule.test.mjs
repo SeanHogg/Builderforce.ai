@@ -30,6 +30,29 @@ test('regression: the owner, tests, comments, selectors and other roles are not 
   ]) assert.deepEqual(keys(file, text), [], file);
 });
 
+test('regression: a hand-made ds-tabs row with role="group" is found once, however it is written', () => {
+  const file = 'packages/knowledge-graph-view/src/A.tsx';
+  for (const text of [
+    '<div className="ds-tabs" role="group" aria-label="Mode">',
+    '<div role="group" className="hud ds-tabs">',
+    '<div\n  className={`ds-tabs ${side}`}\n  onKeyDown={(event) => move(event)}\n  role="group"\n>',
+    'el("div", "ds-tabs", [], { role: "group" })',
+    '<div className="ds-tabs" role="tablist">',
+  ]) assert.deepEqual(keys(file, text), [`${file}#1`], text);
+  assert.deepEqual(keys(file, '<div className="ds-tabs" role="group"/>\n<div role="toolbar"/>'), [`${file}#1`, `${file}#2`]);
+});
+
+test('regression: another group, the class in prose or a selector, and a group beside a ds-tabs row are not findings', () => {
+  const file = 'packages/knowledge-graph-view/src/A.tsx';
+  for (const text of [
+    '<fieldset role="group" className="ds-card">',
+    '<code>.ds-tabs</code> group; <div role="group">',
+    `root.querySelector('.ds-tabs[role="group"]')`,
+    '<div className="ds-tabs"><div role="group">',
+    '<div className="ds-tabs-extra" role="group">',
+  ]) assert.deepEqual(keys(file, text), [], text);
+});
+
 test('regression: moving a row keeps its key, one fewer passes and one more in the same file fails', () => {
   const file = 'frontend/src/A.tsx';
   const row = '<div role="tablist">\n';

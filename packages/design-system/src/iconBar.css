@@ -107,6 +107,31 @@
   pointer-events: none;
 }
 
+/*
+ * A touch screen has no hover, so a row of actions shows icon + text before the tap. Where the texts do not all fit they
+ * shorten, down to the icons alone, so the row never grows past its host. A column keeps its width: no text in it.
+ */
+@media (hover: none) {
+  .bf-iconbar[data-mode='actions']:not([data-orientation='vertical']) .bf-iconbar__item:not([data-shown], [data-selected='true']) {
+    flex-shrink: 1;
+    min-width: max(var(--bf-ctl-size), calc(24px + 2 * var(--bf-ctl-pad-x)));
+  }
+
+  .bf-iconbar[data-mode='actions']:not([data-orientation='vertical']) .bf-iconbar__item > svg { flex: none; }
+
+  .bf-iconbar[data-mode='actions']:not([data-orientation='vertical']) .bf-iconbar__item:not([data-shown]) .bf-iconbar__label {
+    position: static;
+    width: auto;
+    min-width: 0;
+    height: auto;
+    margin: 0;
+    overflow: hidden;
+    clip-path: none;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bf-iconbar__item { transition: none; }
 }

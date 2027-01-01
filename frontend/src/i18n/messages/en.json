@@ -28348,6 +28348,7 @@
     },
     "drawing": {
       "toolbar": "Drawing tools",
+      "tools": "Tool",
       "color": "Colour",
       "width": "Width",
       "tool": {

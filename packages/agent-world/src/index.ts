@@ -12,6 +12,7 @@ export * from "./bindings.js";
 export * from "./mapWorkforce.js";
 export * from "./reduceAgents.js";
 export * from "./workforceLabels.js";
+export { makeDom } from "./dom.js";
 export * from "./workforceControls.js";
 export * from "./workforceControlStyles.js";
 export * from "./worldBudget.js";

@@ -463,9 +463,9 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'packages/agent-world/src/world.test.ts',
-    blob: 'c93219c96408c59b02ad1bc966906fc64cf65dee',
+    blob: '76d83ec88a859f1a487488a6bc6e78436f97a87e',
     changed: "Replaces desk geometry checks with roster coverage and a no-second-scene assertion. Message delivery is verified in the feed.",
-    reason: "Re-approved 2026-12-31: action buttons are icons, so the no-second-scene check ignores a button's own icon and still refuses any other svg or canvas; two icon cases are added. World geometry and communication now belong to the common stage. The workforce panel retains controls, events and governance.",
+    reason: "Re-approved 2026-12-31: action buttons are icons, so the no-second-scene check ignores a button's own icon and still refuses any other svg or canvas; icon cases and a touch-label case are added. World geometry and communication now belong to the common stage. The workforce panel retains controls, events and governance.",
     approvedBy: APPROVED_BY,
   },
   {
