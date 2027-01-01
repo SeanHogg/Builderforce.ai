@@ -38,6 +38,7 @@ import { removeAllSessionAgents } from '../../application/canvas/agents/sessionA
 import { listSessionApprovals } from '../../application/approval/sessionApprovals';
 import { SESSION_MEMBER_KIND, SESSION_OBJECT_KIND } from '../../application/creation/sessionMembers';
 import { readCanvasEditRequest } from '../../domain/approval/canvasEditApproval';
+import { LIST_ROW_CAP } from '../../domain/shared/boundedInt';
 import { fullSchemaDatabase } from '../../test/pgliteSchema';
 import { errorHandler } from '../middleware/errorHandler';
 import { createSessionAgentRoutes } from './sessionAgentRoutes';
@@ -244,15 +245,58 @@ describe('a change that asks first', () => {
     expect(await waiting('nobody')).toBeNull();
   });
 
-  it('regression: a cloud run\'s request is listed only for somebody whose decision is accepted, a board editor or not', async () => {
+  /** A cloud run on a ticket of a project the session is linked to. */
+  async function linkedExecution(): Promise<number> {
     const [project] = await db.insert(projects).values({ tenantId, key: `INBOX-${n}`, name: 'Inbox' }).returning({ id: projects.id });
     const [task] = await db.insert(tasks).values({ tenantId, projectId: project!.id, key: `INBOX-${n}-1`, title: 'Ship it' }).returning({ id: tasks.id });
     const [execution] = await db.insert(executions).values({ tenantId, taskId: task!.id, submittedBy: 'system:test' }).returning({ id: executions.id });
     await db.insert(creationSessionProjectLinks).values({ sessionId: SESSION, projectId: project!.id });
+    return execution!.id;
+  }
+
+  it('regression: a question behind more newer gates than one read holds is listed for the developer who may answer it', async () => {
+    const executionId = await linkedExecution();
+    const question = crypto.randomUUID();
+    const gate = { tenantId, executionId, kind: 'approval', actionType: 'governance.tool_call', description: 'Deploy', createdAt: new Date('2026-12-31T10:00:00.000Z') };
+    await db.insert(approvals).values(Array.from({ length: LIST_ROW_CAP + 1 }, () => ({ ...gate, id: crypto.randomUUID() })));
+    await db.insert(approvals).values({ ...gate, id: question, kind: 'question', actionType: 'ask_human', createdAt: new Date('2026-12-31T09:00:00.000Z') });
+    expect(await waiting('eddie', 'developer')).toMatchObject([{ id: question }]);
+    expect(await waiting('eddie', 'viewer')).toEqual([]);
+    const shown = (await waiting('olive', 'manager'))!.map(({ id }) => id);
+    expect(new Set(shown).size).toBe(LIST_ROW_CAP);
+  });
+
+  it('regression: no cloud run\'s request is read for a viewer who may decide none of them', async () => {
+    await db.insert(approvals).values({ id: crypto.randomUUID(), tenantId, executionId: await linkedExecution(), kind: 'question', actionType: 'ask_human', description: 'Which one?' });
+    const select = vi.spyOn(db, 'select');
+    const rowReads = () => select.mock.calls.filter(([fields]) => fields && 'approval' in fields).length;
+    try {
+      expect(await waiting('eddie', 'viewer')).toEqual([]);
+      expect(rowReads()).toBe(0);
+      expect(await waiting('eddie', 'developer')).toHaveLength(1);
+      expect(rowReads()).toBe(1);
+    } finally {
+      select.mockRestore();
+    }
+  });
+
+  it('regression: more newer requests than one read holds, expired or another person\'s own, do not hide an open one', async () => {
+    const executionId = await linkedExecution();
+    const question = crypto.randomUUID();
+    const row = { tenantId, executionId, kind: 'question', actionType: 'ask_human', description: 'Which one?', createdAt: new Date('2026-12-31T10:00:00.000Z') };
+    const many = (over: Partial<typeof approvals.$inferInsert>) => Array.from({ length: LIST_ROW_CAP }, () => ({ ...row, ...over, id: crypto.randomUUID() }));
+    await db.insert(approvals).values(many({ expiresAt: new Date('2020-01-01T00:00:00.000Z') }));
+    await db.insert(approvals).values(many({ actionType: 'synapse.step', requestedBy: who('olive') }));
+    await db.insert(approvals).values({ ...row, id: question, createdAt: new Date('2026-12-31T09:00:00.000Z') });
+    expect(await waiting('eddie', 'developer')).toMatchObject([{ id: question }]);
+  });
+
+  it('regression: a cloud run\'s request is listed only for somebody whose decision is accepted, a board editor or not', async () => {
+    const executionId = await linkedExecution();
     const [gate, question] = [crypto.randomUUID(), crypto.randomUUID()];
     await db.insert(approvals).values([
-      { id: gate, tenantId, executionId: execution!.id, kind: 'approval', actionType: 'governance.tool_call', description: 'Deploy' },
-      { id: question, tenantId, executionId: execution!.id, kind: 'question', actionType: 'ask_human', description: 'Which one?' },
+      { id: gate, tenantId, executionId, kind: 'approval', actionType: 'governance.tool_call', description: 'Deploy' },
+      { id: question, tenantId, executionId, kind: 'question', actionType: 'ask_human', description: 'Which one?' },
     ]);
     const listed = async (as: string, role: string) => (await waiting(as, role))!.map(({ id }) => id).sort();
     expect(await listed('eddie', 'viewer')).toEqual([]);

@@ -10,19 +10,19 @@
  * for somebody that route accepts the decision from (`decidableBy`): a board role says nothing about it. Not cached: it is an inbox,
  * and a decided request must be gone on the next read.
  */
-import { desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull, notInArray, or } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { approvals, creationSessionProjectLinks, executions, tasks } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { effectiveApprovalStatus } from '../../domain/approval/approvalExpiry';
 import type { CanvasEditRequest } from '../../domain/approval/canvasEditApproval';
-import { isApprovalVisibleTo } from '../../domain/approval/selfOwned';
+import { SELF_OWNED_ACTION_TYPES, isApprovalVisibleTo } from '../../domain/approval/selfOwned';
 import { LIST_ROW_CAP } from '../../domain/shared/boundedInt';
 import { isUuid } from '../../domain/shared/uuid';
 import { requireSessionRole } from '../creation/sessionAccess';
 import { resolveAgentIdentities } from '../brain/agentDisplayNames';
-import { decidableBy, type ApprovalDecider } from './approvalDeciders';
+import { DECIDED_PER_REQUEST, decidableBy, type ApprovalDecider } from './approvalDeciders';
 import { pendingCanvasEdits } from './canvasEditRequests';
 
 export interface SessionApproval {
@@ -55,17 +55,26 @@ const common = (row: ApprovalRow) => ({
 async function cloudRunApprovals(db: Db, env: Env, tenantId: number, sessionId: string, viewer: ApprovalDecider): Promise<SessionApproval[]> {
   const linked = db.select({ projectId: creationSessionProjectLinks.projectId }).from(creationSessionProjectLinks)
     .where(eq(creationSessionProjectLinks.sessionId, sessionId));
+  // Everything that keeps a request from the viewer is in the query, so the cap never hides one that is theirs behind ones that are not.
+  const inScope = scopedToTenant(approvals, tenantId, eq(approvals.status, 'pending'), inArray(tasks.projectId, linked),
+    notInArray(approvals.actionType, [...DECIDED_PER_REQUEST]),
+    or(notInArray(approvals.actionType, [...SELF_OWNED_ACTION_TYPES]), eq(approvals.requestedBy, viewer.userId)),
+    or(isNull(approvals.expiresAt), gt(approvals.expiresAt, new Date())));
+  const types = await db.selectDistinct({ kind: approvals.kind, actionType: approvals.actionType }).from(approvals)
+    .innerJoin(executions, eq(approvals.executionId, executions.id))
+    .innerJoin(tasks, eq(executions.taskId, tasks.id))
+    .where(inScope).limit(LIST_ROW_CAP);
+  const decidable = await decidableBy(db, env, tenantId, viewer, types.map((type) => ({ ...type, id: '', metadata: null })));
+  if (decidable.length === 0) return [];
   const rows = await db
     .select({ approval: approvals, taskId: tasks.id, projectId: tasks.projectId })
     .from(approvals)
     .innerJoin(executions, eq(approvals.executionId, executions.id))
     .innerJoin(tasks, eq(executions.taskId, tasks.id))
-    .where(scopedToTenant(approvals, tenantId, eq(approvals.status, 'pending'), inArray(tasks.projectId, linked)))
+    .where(and(inScope, or(...decidable.map(({ kind, actionType }) => and(eq(approvals.kind, kind), eq(approvals.actionType, actionType))))))
     .orderBy(desc(approvals.createdAt))
     .limit(LIST_ROW_CAP);
-  const pending = rows.filter(({ approval }) => isApprovalVisibleTo(approval, viewer.userId) && effectiveApprovalStatus(approval) === 'pending');
-  const decidable = new Set((await decidableBy(db, env, tenantId, viewer, pending.map(({ approval }) => approval))).map(({ id }) => id));
-  const waiting = pending.filter(({ approval }) => decidable.has(approval.id));
+  const waiting = rows.filter(({ approval }) => isApprovalVisibleTo(approval, viewer.userId) && effectiveApprovalStatus(approval) === 'pending');
   const names = await resolveAgentIdentities(db, tenantId, waiting.flatMap(({ approval }) => approval.cloudAgentRef ?? []));
   return waiting.map(({ approval, taskId, projectId }) => ({
     ...common(approval), source: 'cloud_run', agentRef: approval.cloudAgentRef,

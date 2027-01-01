@@ -64,6 +64,8 @@ const boardEditorRule: DeciderRule = async (db, env, request) => {
 };
 
 const RULES: ReadonlyMap<string, DeciderRule> = new Map([[CANVAS_EDIT_ACTION, boardEditorRule]]);
+/** The action types decided request by request. For every other, one request's answer holds for all of its kind and action type. */
+export const DECIDED_PER_REQUEST: readonly string[] = [...RULES.keys()];
 
 /** Why `request.actor` may not decide this approval, or null when they may. */
 export function decisionRefusal(db: Db, env: Env, request: DecisionRequest): Promise<DeciderRefusal | null> {
