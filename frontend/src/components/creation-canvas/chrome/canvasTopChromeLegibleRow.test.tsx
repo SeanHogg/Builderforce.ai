@@ -13,7 +13,11 @@ vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')
  * The World's ONE header row stays legible: the project's name never paints over where you are (the picker's `flex:none` trigger
  * once spilled out of its shrunk box, under what stood beside it), and the last place of the location is never hidden.
  */
-const TITLE = 'Untitled session';
+const PROJECT = 'Spring campaign for the whole northern region';
+vi.mock('@/lib/ProjectScopeContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/ProjectScopeContext')>()),
+  useOptionalProjectScope: () => ({ currentProjectId: 1, currentProject: { id: 1, name: PROJECT } }),
+}));
 const here = dirname(fileURLToPath(import.meta.url));
 const SESSION = readFileSync(join(here, '../styles/sessionHeader.module.css'), 'utf8');
 const HEADER = readFileSync(join(here, '../../../../../packages/knowledge-graph-view/src/viewSpec/worldHeader.css'), 'utf8');
@@ -21,15 +25,15 @@ const HIDES = /position:absolute|clip-path|display:none|visibility:hidden/;
 
 describe('CanvasTopChrome — the World\'s one header row is legible', () => {
   it('regression: the project\'s name sits in its own box, a sibling in flow before the location, never over it', () => {
-    render(<TestTopChrome worldTools title={TITLE} />);
+    render(<TestTopChrome worldTools title="Untitled session" />);
     const row = screen.getByTestId('agent-world-header');
     const [project, place] = Array.from(row.children);
-    const name = within(project as HTMLElement).getByText(TITLE);
+    const name = within(project as HTMLElement).getByText(PROJECT);
     expect(place).toBe(screen.getByTestId('canvas-world-tools'));
     // Nothing between the name and the row is lifted out of flow.
     for (let node: HTMLElement | null = name; node && node !== row; node = node.parentElement) expect(node.style.position).toBe('');
     // The name is drawn once: no second copy of it laid over the first.
-    expect(within(row).getAllByText(TITLE)).toHaveLength(1);
+    expect(within(row).getAllByText(PROJECT)).toHaveLength(1);
   });
 
   it('regression: the project menu\'s button is no wider than its share of the row, and cuts its own name instead of spilling', () => {

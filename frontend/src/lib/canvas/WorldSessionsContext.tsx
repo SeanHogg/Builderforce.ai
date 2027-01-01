@@ -9,7 +9,7 @@ import {
 } from '@builderforce/knowledge-graph-view';
 import { isPlacedArea, type BoardExtent, type SessionArea, type WorldSessionRow, type WorldSessionsResponse } from '@builderforce/creation-canvas-contract';
 import { useBrowserOnline } from '@/hooks/useBrowserOnline';
-import { useAuth } from '@/lib/AuthContext';
+import { useOptionalAuth } from '@/lib/AuthContext';
 import { ApiRequestError } from '@/lib/apiClient';
 import { creationSessionsApi } from '@/lib/builderforceApi';
 import { updateLocalCreationSession } from '@/lib/pendingWork';
@@ -72,9 +72,9 @@ export function WorldSessionsProvider({ here, showing, children }: { here: reado
   const router = useRouter();
   const nameOf = useSessionName();
   const online = useBrowserOnline();
-  const { isAuthenticated, user, tenant } = useAuth();
+  const auth = useOptionalAuth();
   const drafts = useDraftSessions();
-  const whose = isAuthenticated && tenant ? `${user?.id ?? ''}:${tenant.id}` : null;
+  const whose = auth?.isAuthenticated && auth.tenant ? `${auth.user?.id ?? ''}:${auth.tenant.id}` : null;
   const ground = useSyncExternalStore(subscribeWorldSessions, worldSessionsState, worldSessionsState);
   const { fits, listed: firstListed } = ground;
   const answer = whose === null ? NO_SESSIONS : ground.whose === whose ? ground.answer : null;

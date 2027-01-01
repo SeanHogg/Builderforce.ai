@@ -11,7 +11,10 @@ import { CanvasStage } from './CanvasStage';
 const state = vi.hoisted(() => ({ pathname: '/create' }));
 
 vi.mock('next/navigation', () => ({ usePathname: () => state.pathname, useRouter: () => ({ push: vi.fn() }) }));
-vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: true, tenant: { id: 'workspace' } }) }));
+vi.mock('@/lib/AuthContext', () => {
+  const auth = () => ({ isAuthenticated: true, tenant: { id: 'workspace' } });
+  return { useAuth: auth, useOptionalAuth: auth };
+});
 vi.mock('@/components/TenantProjectSwitcher', () => ({ TenantProjectSwitcher: () => null }));
 vi.mock('@/components/creation-canvas/CreationCanvas', () => ({
   CreationCanvas: () => <output data-testid="covered">{String(useBoardCovered())}</output>,

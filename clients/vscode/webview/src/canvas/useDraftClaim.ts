@@ -66,6 +66,9 @@ export function useDraftClaim(init: InitData): { problem: DraftProblem | null; r
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [here, signedIn, tenantId, attempt]);
 
+  // A claim that is answered after the screen is gone changes nothing here.
+  useEffect(() => () => { current.current = null; }, []);
+
   // Another draft in place of this one: it is the workspace's as soon as something is on it.
   const shown = useRef(draftId);
   useEffect(() => {

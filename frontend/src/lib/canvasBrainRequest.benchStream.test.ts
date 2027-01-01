@@ -3,10 +3,8 @@ import { newCanvasTurnState } from '@/lib/canvasTurnState';
 import { buildCanvasBrainRequest, type CanvasBrainRequestInput } from './canvasBrainRequest';
 
 const configStream = vi.hoisted(() => vi.fn(async () => ({ text: 'config', toolCalls: [], finishReason: 'stop' })));
-vi.mock('@seanhogg/builderforce-brain-embedded', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@seanhogg/builderforce-brain-embedded')>()),
-  resolveBrainStream: () => configStream,
-}));
+// Which route the config's stream takes is `worldRunStream`'s own to decide, and its own tests'.
+vi.mock('@/lib/brain/worldRunStream', () => ({ worldRunStream: () => configStream }));
 vi.mock('@/lib/brain/runtime', () => ({ brainConfig: {} }));
 vi.mock('@/lib/brain/guestRuntime', () => ({ guestBrainConfig: {} }));
 vi.mock('@/lib/brain/onDeviceTasks', () => ({ browserOnDeviceTasks: () => undefined }));

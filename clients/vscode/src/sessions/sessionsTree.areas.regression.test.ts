@@ -15,7 +15,7 @@ vi.mock("../project/projectNames", () => ({ projectLabel: () => "" }));
 vi.mock("../diagnostics/attention", () => ({ attentionFor: () => undefined, attentionIcon: vi.fn(), attentionDescriptionPrefix: vi.fn() }));
 vi.mock("./sessionsSnapshotStore", () => ({
   SessionsSnapshotStore: class {
-    current = { projectNameById: new Map(), agentNames: new Map([["w-1", "Ada Maria Lopez"], ["w-2", "Bo"]]), agentAreas: new Map([["w-1", "reach"]]) };
+    current = { sessions: [], chats: [], projectNameById: new Map(), agentNames: new Map([["w-1", "Ada Maria Lopez"], ["w-2", "Bo"]]), agentAreas: new Map([["w-1", "reach"]]) };
     onDidChange() {}
     dispose() {}
   },

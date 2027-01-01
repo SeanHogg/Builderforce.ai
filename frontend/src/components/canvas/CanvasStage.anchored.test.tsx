@@ -16,9 +16,10 @@ vi.mock('next/navigation', () => ({
   usePathname: () => state.pathname,
   useRouter: () => ({ push: vi.fn() }),
 }));
-vi.mock('@/lib/AuthContext', () => ({
-  useAuth: () => ({ isAuthenticated: state.isAuthenticated, tenant: { id: 'workspace' } }),
-}));
+vi.mock('@/lib/AuthContext', () => {
+  const auth = () => ({ isAuthenticated: state.isAuthenticated, tenant: { id: 'workspace' } });
+  return { useAuth: auth, useOptionalAuth: auth };
+});
 vi.mock('@/components/TenantProjectSwitcher', () => ({
   TenantProjectSwitcher: () => <button type="button">Workspace picker</button>,
 }));

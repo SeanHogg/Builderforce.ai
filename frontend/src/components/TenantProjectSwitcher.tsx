@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useAuth } from '@/lib/AuthContext';
+import { useOptionalAuth } from '@/lib/AuthContext';
 import { useOptionalProjectScope } from '@/lib/ProjectScopeContext';
 import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
 import { useOptionalLiveSession } from '@/lib/live/LiveSessionContext';
@@ -44,7 +44,8 @@ function Chevron() {
 export function TenantProjectSwitcher({ align = 'end' }: { align?: 'start' | 'end' } = {}) {
   const t = useTranslations('projectScope');
   const tPolicy = useTranslations('scopePolicy');
-  const { tenant, isAuthenticated } = useAuth();
+  const auth = useOptionalAuth();
+  const tenant = auth?.isAuthenticated ? auth.tenant : null;
   const scope = useOptionalProjectScope();
   const canvas = useOptionalActiveCanvas();
   const live = useOptionalLiveSession();
@@ -54,7 +55,7 @@ export function TenantProjectSwitcher({ align = 'end' }: { align?: 'start' | 'en
   const { open, toggle, close, ref } = useDismissable<HTMLDivElement>();
   const roomLive = live?.live ?? false;
 
-  if (!isAuthenticated || !tenant) return null;
+  if (!tenant) return null;
 
   const tenantName = tenant.name || tenant.id;
 

@@ -10,7 +10,7 @@ import { TeammateFace } from '@/components/team/TeammateFace';
 import { useNewCanvas } from '@/components/navigation/useNewCanvas';
 import { TenantProjectSwitcher } from '@/components/TenantProjectSwitcher';
 import { useAttention } from '@/lib/useAttention';
-import { useAuth } from '@/lib/AuthContext';
+import { useOptionalAuth } from '@/lib/AuthContext';
 import { useOptionalBrainContext } from '@/lib/brain';
 import { useAgentWorldCopy } from '@/lib/knowledge/useAgentWorldCopy';
 import { useTeamRoster } from '@/lib/team/useTeamRoster';
@@ -56,7 +56,7 @@ function WorldPeople() {
 function WholeWorldBrain() {
   const t = useTranslations('attention');
   const copy = useAgentWorldCopy();
-  const { hasTenant } = useAuth();
+  const hasTenant = useOptionalAuth()?.hasTenant ?? false;
   const brain = useOptionalBrainContext();
   const shut = !brain?.open;
   // Read only while the chat is shut: open, the panel reads it itself.
@@ -80,7 +80,7 @@ function WholeWorldBrain() {
  * team and Brain. Nothing is saved or shared here, so neither is offered: a board held behind this page is not what it is about.
  */
 export function WholeWorldHeader() {
-  const { isAuthenticated, tenant } = useAuth();
+  const auth = useOptionalAuth();
   const mount = useWorldHeaderToolsMount();
   const side = useWorldHeaderSideMounts();
   const th = useTranslations('creationCanvas.studioHeader');
@@ -88,7 +88,7 @@ export function WholeWorldHeader() {
   return <div className={`${shellStyles.canvasPortal} ${styles.header}`}>
     <WorldHeader
       logo={<PhoneLogo />}
-      project={<ProjectSwitcher currentId={null} workspace={isAuthenticated && tenant ? <TenantProjectSwitcher align="start" /> : undefined} />}
+      project={<ProjectSwitcher currentId={null} workspace={auth?.isAuthenticated && auth.tenant ? <TenantProjectSwitcher align="start" /> : undefined} />}
       place={<div ref={mount} className={styles.place} data-testid="whole-world-place" />}
       search={<div ref={side.search} className={styles.place} />}
       create={{ label: th('newApp'), run: () => void newCanvas() }}

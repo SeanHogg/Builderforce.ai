@@ -12,7 +12,7 @@ const leaveRoom = vi.fn();
 const confirm = vi.fn(async () => true);
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push, replace: vi.fn() }) }));
-vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ tenant: { id: 't1', name: 'Acme' }, isAuthenticated: true }) }));
+vi.mock('@/lib/AuthContext', () => ({ useOptionalAuth: () => ({ tenant: { id: 't1', name: 'Acme' }, isAuthenticated: true }) }));
 vi.mock('@/lib/ProjectScopeContext', () => ({
   useOptionalProjectScope: () => ({
     projects: [{ id: 7, name: 'Bakery' }], currentProjectId: null, currentProject: null, setProject, loading: false, reload: vi.fn(), adoptProject: vi.fn(),

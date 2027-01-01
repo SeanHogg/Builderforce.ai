@@ -30,6 +30,10 @@ vi.mock('./workspace/CommandPalette', () => ({ CommandPalette: () => <div data-t
 vi.mock('@/components/account/AccountMenu', () => ({
   AccountMenu: ({ variant }: { variant?: string }) => <button type="button" data-testid="account" data-variant={variant}>account</button>,
 }));
+// Signed out, the same place in the rail holds the guest's own control.
+vi.mock('@/components/account/GuestAccountMenu', () => ({
+  GuestAccountMenu: ({ variant }: { variant?: string }) => <button type="button" data-testid="account" data-variant={variant}>account</button>,
+}));
 vi.mock('./legal/LegalStrip', () => ({
   LegalStrip: ({ className }: { className: string }) => <div className={className} data-testid="legal" />,
 }));

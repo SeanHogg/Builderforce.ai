@@ -2,19 +2,19 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { givenBoardName } from '@builderforce/creation-canvas-contract';
 import { useToast } from '@/components/ToastProvider';
-import { useAuth } from '@/lib/AuthContext';
 import { renameOwnerOf, renameToReplay, saveRename, titleWithRename } from '@/lib/canvas/boardRenames';
 import { creationSessionsApi } from '@/lib/builderforceApi';
 import { isTermsGate } from '@/lib/errors/termsGateEvent';
 import { canSucceedLater } from '@/lib/errors/transportFailure';
 import { invalidateRecentCanvases, recordServerTitle, reportStudioFailure, updateLocalCreationSession } from '@/lib/pendingWork';
 import { isPlanLimitError, isPurchaseRequiredError } from '@/lib/planLimitError';
+import { useViewerSession } from '@/lib/viewerSession';
 import type { RecentBoards } from './useRecentBoards';
 
 /** Whose renames these are, or null until the stored session has been read: before that everyone looks like a guest. */
 export function useRenameOwner(): string | null {
-  const { authReady, tenant, user } = useAuth();
-  return authReady ? renameOwnerOf(user, tenant) : null;
+  const { ready, tenantId, user } = useViewerSession();
+  return ready ? renameOwnerOf(user, tenantId === null ? null : { id: tenantId }) : null;
 }
 
 export type RenameOutcome =

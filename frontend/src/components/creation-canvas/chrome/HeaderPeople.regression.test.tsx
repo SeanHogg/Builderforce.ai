@@ -39,14 +39,14 @@ describe('regression: who is here, in the header', () => {
 
   it('regression: an agent in the session has a face among them, the shared one, and is named', () => {
     const { trigger } = show();
-    expect(trigger).toHaveTextContent('AHBHK+4');
+    expect(trigger).toHaveTextContent('AHBHKA+4');
     expect(within(trigger).getByTitle('Kai')).toBeInTheDocument();
     expect(trigger).toHaveAttribute('title', '5 people on this canvas · Kai · Lee');
   });
 
   it('regression: alone with two agents, all three are seen', () => {
     const { trigger } = show(PEOPLE.slice(0, 1));
-    expect(trigger).toHaveTextContent(/^AHKL$/);
+    expect(trigger).toHaveTextContent(/^AHKALE$/);
   });
 
   it('opens everybody, each to follow, and the team to bring in', () => {
