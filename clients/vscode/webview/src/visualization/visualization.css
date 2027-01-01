@@ -187,9 +187,6 @@
 .bf-world-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .bf-world-page .bf-scroll-screen { height: auto; overflow: visible; }
 .bf-world-page__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.bf-world-page__bar .ds-tab { padding: 4px 10px; border: 1px solid var(--vscode-panel-border, var(--vscode-contrastBorder, transparent)); border-radius: 6px; background: none; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
-.bf-world-page__bar .ds-tab[aria-pressed='true'] { background: var(--vscode-button-secondaryBackground, transparent); color: var(--vscode-button-secondaryForeground, inherit); border-color: var(--vscode-focusBorder); }
-.bf-world-page__bar .ds-tab:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
 .bf-agent-world .bf-notice { flex-wrap: wrap; margin: 0 0 8px; }
 
 .bf-world-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(11rem, 1fr); gap: .5rem; overflow-x: auto; }

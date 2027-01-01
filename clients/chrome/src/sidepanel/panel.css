@@ -41,7 +41,22 @@
   --bf-link: var(--bf-accent);
   --bf-error-text: var(--rovr-error);
   --bf-danger: var(--rovr-error);
+
+  /* The control metrics the shared icon row (`iconBar.css`) is sized by, at the design system's values. */
+  --bf-ctl-size: 32px;
+  --bf-ctl-pad-x: 8px;
+  --bf-font-ui-xs: 11px;
+  --bf-font-ui-md: 13px;
+  --bf-motion-fast: 120ms;
+  --bf-ease: cubic-bezier(0.2, 0, 0, 1);
   color-scheme: light;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --bf-ctl-size: 44px;
+    --bf-ctl-pad-x: 10px;
+  }
 }
 
 @media (prefers-color-scheme: dark) {

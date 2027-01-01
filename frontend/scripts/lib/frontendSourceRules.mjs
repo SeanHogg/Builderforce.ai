@@ -15,6 +15,7 @@ import { designScaleRule } from './designScaleRule.mjs';
 import { collectionRule } from './collectionRule.mjs';
 import { clientBoundaryRule } from './clientBoundaryRule.mjs';
 import { designTokenRule } from './designTokenRule.mjs';
+import { iconBarRule } from './iconBarRule.mjs';
 import { sourceRule } from '../../../packages/agent-tools/src/scan/sourceRule.mjs';
 import { findHardcodedStrings, isGuardedPath } from '../../../packages/agent-tools/src/run-delta/rules/support/uiLiterals.mjs';
 
@@ -109,6 +110,7 @@ export const frontendSourceRules = [
   copyRule,
   retiredNamesRule,
   primitiveRule,
+  iconBarRule,
   ...canvasRules,
   architectureRule,
   layeringRule,

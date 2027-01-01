@@ -180,7 +180,7 @@ export type { InferenceModeGate } from './inferenceMode/useInferenceModeGate';
 // composer mode wiring every host builds from its own mode facts.
 export { modelRemedies, inferenceModeOption } from './inferenceMode/modelRemedies';
 export type { ModelRemedies, ModelRemedyPorts } from './inferenceMode/modelRemedies';
-export { useRovingRadioGroup, rovingRadioNextIndex } from './useRovingRadioGroup';
+export { useRovingRadioGroup } from './useRovingRadioGroup';
 export type { RovingRadioItemProps } from './useRovingRadioGroup';
 export type { InferenceModeFirstRunProps } from './inferenceMode/InferenceModeFirstRun';
 export { DEFAULT_INFERENCE_MODE_LABELS, INFERENCE_MODE_LABEL_FIELDS, inferenceModeCopy } from './inferenceMode/labels';

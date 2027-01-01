@@ -47,7 +47,7 @@ export const WORKFORCE_CONTROL_CSS = `
 .bfw-heading { margin: 0 0 8px; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--bfw-muted); }
 .bfw-empty { color: var(--bfw-muted); list-style: none; }
 .bfw [hidden] { display: none !important; }
-.bfw-sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.bfw-sr-only, .bfw-button:not(:hover, :focus-visible) > .bfw-button-label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .bfw-hint { margin: 0; color: var(--bfw-muted); font-size: 12px; }
 .bfw-grants { display: grid; gap: 8px; border-color: var(--bfw-warn); }
 .bfw-grants h3, .bfw-grants h4, .bfw-grants p, .bfw-grants ul { margin: 0; }
@@ -72,7 +72,8 @@ export const WORKFORCE_CONTROL_CSS = `
 .bfw-approval p { margin: 0 0 6px; overflow-wrap: anywhere; }
 .bfw-approval-summary { color: var(--bfw-muted); font-family: var(--bf-font-mono, monospace); font-size: 12px; }
 .bfw-approval-actions { display: flex; gap: 8px; }
-.bfw-button { min-height: var(--bfw-tap); padding: 0 12px; border-radius: var(--bfw-radius); border: 1px solid var(--bfw-border); background: var(--bfw-surface); color: var(--bfw-text); font: inherit; cursor: pointer; }
+.bfw-icon { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.bfw-button { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; min-width: var(--bfw-tap); min-height: var(--bfw-tap); padding: 0 8px; white-space: nowrap; border-radius: var(--bfw-radius); border: 1px solid var(--bfw-border); background: var(--bfw-surface); color: var(--bfw-text); font: inherit; cursor: pointer; }
 .bfw-approve, .bfw-primary { background: var(--bfw-accent); border-color: var(--bfw-accent); color: var(--bfw-accent-text); }
 .bfw-button:focus-visible, .bfw-link:focus-visible, .bfw-input:focus-visible { outline: 2px solid var(--bfw-accent); outline-offset: 2px; }
 .bfw-feed-item { display: flex; gap: 8px; overflow-wrap: anywhere; }
@@ -99,7 +100,7 @@ export const WORKFORCE_CONTROL_CSS = `
 .bfw-inspector-facts dt { color: var(--bfw-muted); }
 .bfw-inspector-facts dd { margin: 0; overflow-wrap: anywhere; }
 .bfw-assign { display: flex; gap: 8px; }
-.bfw-input { flex: 1; min-height: var(--bfw-tap); padding: 0 8px; border-radius: var(--bfw-radius); border: 1px solid var(--bfw-border); background: var(--bfw-bg); color: var(--bfw-text); font: inherit; }
+.bfw-input { flex: 1; min-width: 0; min-height: var(--bfw-tap); padding: 0 8px; border-radius: var(--bfw-radius); border: 1px solid var(--bfw-border); background: var(--bfw-bg); color: var(--bfw-text); font: inherit; }
 `;
 
 const adoptedRoots = new WeakSet<Document | ShadowRoot>();

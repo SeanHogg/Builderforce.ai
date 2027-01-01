@@ -1,0 +1,41 @@
+# Tab strips and toolbars written by hand instead of <IconBar>, by file and count. Shrink-only.
+# Regenerate: node scripts/check-icon-bar.mjs --update
+# A VERDICT DOES NOT BELONG HERE — this file is rewritten wholesale, so a '#' comment
+# explaining an accepted entry does not survive. Argue it in
+# scripts/adjudications/icon-bar.mjs instead, where it is data and is counted separately.
+frontend/src/app/career/CareerAiClient.tsx#1
+frontend/src/app/pricing/PricingPageClient.tsx#1
+frontend/src/components/ModelApiSamples.tsx#1
+frontend/src/components/SlideOutPanel.tsx#1
+frontend/src/components/builder/FilesPanel.tsx#1
+frontend/src/components/builder/WorkspaceBottomPanel.tsx#1
+frontend/src/components/builder/WorkspaceRail.tsx#1
+frontend/src/components/builder/database/DatabasePanel.tsx#1
+frontend/src/components/ceremony/CeremoniesContent.tsx#1
+frontend/src/components/collection/CollectionBulkBar.tsx#1
+frontend/src/components/creation-canvas/CanvasCommandBar.tsx#1
+frontend/src/components/creation-canvas/DocumentToolbar.tsx#1
+frontend/src/components/drawing/DrawingPenTray.tsx#1
+frontend/src/components/embedded/EmbeddedCapabilities.tsx#1
+frontend/src/components/home/MeetCarousel.tsx#1
+frontend/src/components/insights/bands/PageStage.tsx#1
+frontend/src/components/insights/issueList.tsx#1
+frontend/src/components/insights/kinds/FixesKind.tsx#1
+frontend/src/components/kernel/EntityBrowser.tsx#1
+frontend/src/components/learning/LearningView.tsx#1
+frontend/src/components/marketing/CompareArenaTabs.tsx#1
+frontend/src/components/marketplace/capability/CapabilityInstall.tsx#1
+frontend/src/components/marketplace/capability/SnippetTabs.tsx#1
+frontend/src/components/preview/LivePreviewPanel.tsx#1
+frontend/src/components/project-details/ProjectPanelTabBar.tsx#1
+frontend/src/components/replay/heatmap/HeatmapControls.tsx#1
+frontend/src/components/replay/heatmap/HeatmapControls.tsx#2
+frontend/src/components/replay/pageReview/BeforeAfter.tsx#1
+frontend/src/components/replay/pageReview/BeforeAfter.tsx#2
+frontend/src/components/replay/pageReview/DeviceSwitch.tsx#1
+frontend/src/components/replay/prompt/AudienceSwitch.tsx#1
+packages/brain-ui/src/promptOptions/PromptOptionsMenu.tsx#1
+packages/brain-ui/src/surface/SurfaceTabs.tsx#1
+packages/knowledge-graph-view/src/stage/overlay/CodeDock.tsx#1
+packages/model-studio/src/ModelStudio.tsx#1
+packages/model-studio/src/components/training/AITrainingPanel.tsx#1

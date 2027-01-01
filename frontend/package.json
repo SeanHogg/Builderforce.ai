@@ -45,6 +45,7 @@
     "check:public-copy-absolutes": "node scripts/check-public-copy-absolutes.mjs",
     "check:compare-vendor-facts": "node scripts/check-compare-vendor-facts.mjs",
     "check:primitives": "node scripts/check-primitive-duplication.mjs",
+    "check:icon-bar": "node scripts/check-icon-bar.mjs",
     "check:silent-catches": "node ../scripts/check-silent-catches.mjs --target frontend/src",
     "check:error-fallbacks": "node scripts/check-error-fallbacks.mjs",
     "check:collection-surfaces": "node scripts/check-collection-surfaces.mjs",

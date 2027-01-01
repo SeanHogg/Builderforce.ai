@@ -32,8 +32,11 @@ export function isReviewCrewRole(role: string | undefined): boolean {
 
 /** The events themselves, without the envelope a stream adds. */
 export type ProtocolBody =
-  /** `crew`: one of a review's crew (`isReviewCrewRole`), which walks in through the city gate (M:2558). */
-  | { type: "agent.joined"; agentId: string; role: string; name?: string; parentId?: string; department?: string; source: AgentSource; crew?: true }
+  /**
+   * `crew`: one of a review's crew (`isReviewCrewRole`), which walks in through the city gate (M:2558). `agentRef`: the workspace's
+   * own id of the agent a run works as; null when it works as none, absent when this source does not know.
+   */
+  | { type: "agent.joined"; agentId: string; role: string; name?: string; parentId?: string; department?: string; source: AgentSource; crew?: true; agentRef?: string | null }
   /**
    * A tool call. `phase: "start"` while it runs, `"end"` when it finished (`ok`). `path` names the file it read or wrote;
    * `place` names the world place it works at (a build's kiosk, the terminal: mockup M:1325-1329) and wins over `path`.

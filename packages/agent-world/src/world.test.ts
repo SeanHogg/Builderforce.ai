@@ -116,7 +116,22 @@ describe("mountWorkforceControls", () => {
   it("regression: a workforce controls panel exposes one named control per agent and no independent scene", () => {
     const { parent } = mount();
     expect([...parent.querySelectorAll("button[data-agent]")].map(button => button.getAttribute("data-agent"))).toEqual(["executive", "content", "sales"]);
-    expect(parent.querySelector("svg, canvas")).toBeNull();
+    // A button's own icon is a drawing, not a scene.
+    expect(parent.querySelector("svg:not(.bfw-icon), canvas")).toBeNull();
+  });
+
+  it("regression: every action button is an icon whose text stays its accessible name and tooltip", () => {
+    const { source, parent } = mount({ approve: () => undefined, assign: () => undefined, kickoff: () => undefined });
+    opening(source);
+    const buttons = [...parent.querySelectorAll<HTMLButtonElement>("button.bfw-button")];
+    const { start, approve, decline, inspectorClose, assign } = DEFAULT_WORLD_LABELS;
+    expect(buttons.map((button) => button.textContent).sort()).toEqual([start, approve, decline, inspectorClose, assign].sort());
+    for (const button of buttons) {
+      expect(button.querySelector("svg.bfw-icon")?.getAttribute("aria-hidden")).toBe("true");
+      expect(button.querySelector(".bfw-button-label")?.textContent).toBe(button.title);
+    }
+    // Pressing Enter in the task box still sends it.
+    expect(parent.querySelector<HTMLButtonElement>(".bfw-assign button")!.type).toBe("submit");
   });
 
   it("renders the workforce table and feed from the stream, with the host's labels", () => {
@@ -208,6 +223,13 @@ describe("labels and styles", () => {
     const labels = resolveWorldLabels({ feed: { finished: "{agent} fertig" } });
     expect(labels.feed.finished).toBe("{agent} fertig");
     expect(labels.feed.failed).toBe(DEFAULT_WORLD_LABELS.feed.failed);
+  });
+
+  it("regression: an action button's text is hidden visually until hover or keyboard focus, never removed", () => {
+    const hidden = WORKFORCE_CONTROL_CSS.split("\n").find((line) => line.includes("> .bfw-button-label"))!;
+    expect(hidden).toContain(".bfw-button:not(:hover, :focus-visible) > .bfw-button-label");
+    expect(hidden).toContain("clip-path: inset(50%)");
+    expect(hidden).not.toContain("display: none");
   });
 
   it("styles every class the view uses", () => {

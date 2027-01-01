@@ -64,6 +64,8 @@ export interface WorldAgent {
   parentId?: string;
   /** One of a review's crew: it walks in through the city gate (the design's `crew`, M:3658). */
   crew?: boolean;
+  /** The workspace's own id of the agent this run works as: a desk given to that agent is this one's too. */
+  agentRef?: string;
   lead: boolean;
   executive: boolean;
   state: AgentRunState;

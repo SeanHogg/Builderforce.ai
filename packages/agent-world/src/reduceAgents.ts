@@ -82,13 +82,20 @@ export function foldProtocol(state: WorldState, event: ProtocolBody, stamp: Fold
       if (known) {
         // Another source may have named the agent first (a run's sync before its owner's child list): fill what is still blank, change nothing else.
         const fill = { ...(event.name && !known.name ? { name: event.name } : {}), ...(event.parentId && !known.parentId ? { parentId: event.parentId } : {}), ...(event.crew && !known.crew ? { crew: true } : {}) };
-        return Object.keys(fill).length === 0 ? state : withAgent(state, known.id, (agent) => ({ ...agent, ...fill }));
+        // Whom a run works as is its latest word: the chat's next run may be another agent's, or nobody's.
+        const recast = event.agentRef !== undefined && (event.agentRef ?? undefined) !== known.agentRef;
+        if (Object.keys(fill).length === 0 && !recast) return state;
+        return withAgent(state, known.id, ({ agentRef, ...agent }) => {
+          const ref = recast ? event.agentRef : agentRef;
+          return { ...agent, ...fill, ...(ref ? { agentRef: ref } : {}) };
+        });
       }
       const agent = {
         ...newAgent(event.agentId, event.role, event.department),
         ...(event.name ? { name: event.name } : {}),
         ...(event.parentId ? { parentId: event.parentId } : {}),
         ...(event.crew ? { crew: true } : {}),
+        ...(event.agentRef ? { agentRef: event.agentRef } : {}),
         source: event.source,
         colorIndex: agentColourIndex(event.agentId),
       };

@@ -75,8 +75,8 @@ export function createGrantReview({ dom, labels, locale, usd, port }: GrantRevie
   ].filter((line): line is string => typeof line === "string");
 
   const decided = el("p", "bfw-grant-decided", [], { role: "status" });
-  const accept = el("button", "bfw-button bfw-primary bfw-grant-accept", [g.accept], { type: "button", "data-focus": "grant:accept" });
-  const decline = el("button", "bfw-button bfw-grant-decline", [g.decline], { type: "button", "data-focus": "grant:decline" });
+  const accept = dom.action("check", "bfw-primary bfw-grant-accept", g.accept, { "data-focus": "grant:accept" });
+  const decline = dom.action("close", "bfw-grant-decline", g.decline, { "data-focus": "grant:decline" });
   const actions = el("div", "bfw-grant-actions", [accept, decline]);
 
   const element = el("section", "bfw-panel bfw-grants", [

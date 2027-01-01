@@ -23,6 +23,18 @@ describe("foldProtocol: agents", () => {
     expect(again).toBe(named);
   });
 
+  it("regression: whom a run works as follows its latest join, and a source that does not know changes nothing", () => {
+    const named = fold(initialWorld(), joined("chat:1", { agentRef: "a1" }));
+    expect(agentOf(named, "chat:1").agentRef).toBe("a1");
+    expect(foldProtocol(named, joined("chat:1"), stamp)).toBe(named);
+    expect(foldProtocol(named, joined("chat:1", { agentRef: "a1" }), stamp)).toBe(named);
+    expect(agentOf(foldProtocol(named, joined("chat:1", { name: "Ada" }), stamp), "chat:1")).toMatchObject({ name: "Ada", agentRef: "a1" });
+    expect(agentOf(foldProtocol(named, joined("chat:1", { agentRef: "a2" }), stamp), "chat:1").agentRef).toBe("a2");
+    expect(agentOf(foldProtocol(named, joined("chat:1", { agentRef: null }), stamp), "chat:1")).not.toHaveProperty("agentRef");
+    const itself = fold(initialWorld(), joined("chat:1", { agentRef: null }));
+    expect(foldProtocol(itself, joined("chat:1", { agentRef: null }), stamp)).toBe(itself);
+  });
+
   it("removes an agent on leave", () => {
     const world = fold(initialWorld(), joined("a"), { type: "agent.left", agentId: "a" });
     expect(world.agents).toEqual([]);

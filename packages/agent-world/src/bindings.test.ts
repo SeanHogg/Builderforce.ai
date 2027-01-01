@@ -76,6 +76,16 @@ describe("standAtBindings", () => {
     expect(placed.agents[1]).toBe(world.agents[1]);
   });
 
+  it("regression: a run stands at the desk of the agent it works as, and its own desk comes first", () => {
+    const run = (agentRef?: string) => foldProtocol(initialWorld(), { ...joined("chat:3"), ...(agentRef ? { agentRef } : {}) }, { seq: 1, ts: 1 });
+    expect(standAtBindings(run("agent-7"), bindings).agents[0]!.focus).toBe("desk-2");
+    expect(standAtBindings(run("agent-7"), [...bindings, { pieceId: "desk-3", kind: "agent", refId: "chat:3" }]).agents[0]!.focus).toBe("desk-3");
+    const unnamed = run();
+    expect(standAtBindings(unnamed, bindings)).toBe(unnamed);
+    // A person's desk is never an agent's, whatever the agent is called.
+    expect(boundPlace({ agentId: "chat:3", agentRef: "u1" }, bindings)).toBeUndefined();
+  });
+
   it("with no bindings it is the same world", () => {
     expect(standAtBindings(world, [])).toBe(world);
   });

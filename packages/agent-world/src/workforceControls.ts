@@ -66,7 +66,7 @@ export function mountWorkforceControls(parent: HTMLElement, options: WorkforceCo
   const announcer = el("p", "bfw-sr-only bfw-announce", [], { role: "status", "aria-live": "polite", "aria-atomic": "true" });
   const keyboardHint = el("p", "bfw-hint", [labels.keyboardHint], { id: `bfw-hint-${Math.random().toString(36).slice(2, 8)}` });
   const spend = el("span", "bfw-spend");
-  const startButton = el("button", "bfw-button bfw-primary bfw-start", [labels.start], { type: "button", "data-focus": "start", hidden: "" });
+  const startButton = dom.action("play", "bfw-primary bfw-start", labels.start, { "data-focus": "start", hidden: "" });
   const notices = el("div", "bfw-notices");
   const approvalsList = el("ul", "bfw-approvals");
   const feedList = el("ol", "bfw-feed");
@@ -75,9 +75,9 @@ export function mountWorkforceControls(parent: HTMLElement, options: WorkforceCo
   const tallies = el("p", "bfw-tallies");
   const inspectorBody = el("dl", "bfw-inspector-facts");
   const inspectorTitle = el("h3", "bfw-inspector-title");
-  const closeButton = el("button", "bfw-button bfw-close", [labels.inspectorClose], { type: "button" });
+  const closeButton = dom.action("close", "bfw-close", labels.inspectorClose);
   const taskInput = el("input", "bfw-input", [], { type: "text", "aria-label": labels.assign });
-  const assignButton = el("button", "bfw-button", [labels.assign], { type: "submit" });
+  const assignButton = dom.action("arrow-up", "bfw-assign-send", labels.assign, { type: "submit" });
   const assignForm = el("form", "bfw-assign", [taskInput, assignButton]);
   const inspector = el("section", "bfw-inspector", [el("div", "bfw-inspector-head", [inspectorTitle, closeButton]), inspectorBody, options.actions?.assign ? assignForm : undefined], { hidden: "" });
 
@@ -213,8 +213,8 @@ export function mountWorkforceControls(parent: HTMLElement, options: WorkforceCo
             el("p", "bfw-approval-ask", [formatLabel(labels.approvalAsk, { agent: approval.agentId, tool: approval.tool })]),
             el("p", "bfw-approval-summary", [approval.summary]),
             options.actions?.approve && el("div", "bfw-approval-actions", [
-              el("button", "bfw-button bfw-approve", [labels.approve], { type: "button", "data-approval": approval.id, "data-answer": "yes", "data-focus": `approve:${approval.id}` }),
-              el("button", "bfw-button bfw-decline", [labels.decline], { type: "button", "data-approval": approval.id, "data-answer": "no", "data-focus": `decline:${approval.id}` }),
+              dom.action("check", "bfw-approve", labels.approve, { "data-approval": approval.id, "data-answer": "yes", "data-focus": `approve:${approval.id}` }),
+              dom.action("close", "bfw-decline", labels.decline, { "data-approval": approval.id, "data-answer": "no", "data-focus": `decline:${approval.id}` }),
             ]),
           ]),
         ));

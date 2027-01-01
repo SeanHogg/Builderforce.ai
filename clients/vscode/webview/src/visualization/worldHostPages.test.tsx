@@ -93,6 +93,17 @@ describe('the Knowledge place', () => {
     expect(bridge.post).toHaveBeenCalledWith('signin');
   });
 
+  it('regression: its pages are icons, and only the page on show spells its name', () => {
+    render(<KnowledgePlace init={initOf(true)} place={place('evermind')} />);
+    const shown = () => ['BuilderForce Models', 'Procedures'].map((name) => {
+      const button = screen.getByRole('button', { name });
+      return [button.getAttribute('aria-pressed'), button.getAttribute('data-shown'), button.getAttribute('title')];
+    });
+    expect(shown()).toEqual([['true', 'true', 'BuilderForce Models'], ['false', null, 'Procedures']]);
+    fireEvent.click(screen.getByRole('button', { name: 'Procedures' }));
+    expect(shown()).toEqual([['false', null, 'BuilderForce Models'], ['true', 'true', 'Procedures']]);
+  });
+
   it('regression: waits for the workspace\'s token instead of showing an empty list', async () => {
     bridge.token = null;
     render(<KnowledgePlace init={initOf(true)} place={place('evermind')} />);

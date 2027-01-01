@@ -33,6 +33,9 @@ export default [
   ['check:frontend-layering', 'check-layering.mjs'],
   ['check:root-closure', 'check-root-closure.mjs'],
   ['check:primitives', 'check-primitive-duplication.mjs'],
+  // A tab strip or toolbar is an <IconBar>: hand-made ones may only shrink, in the web, the packages and both clients.
+  ['check:icon-bar', 'check-icon-bar.mjs'],
+  ['check:icon-bar-rule', 'lib/iconBarRule.test.mjs'],
   ['check:collect-source-files', '../../scripts/lib/collectSourceFiles.test.mjs'],
   ['check:tsconfig-paths', '../../scripts/lib/tsconfigPaths.test.mjs'],
   ['check:hardcoded-strings-rule', 'check-hardcoded-strings.test.mjs'],

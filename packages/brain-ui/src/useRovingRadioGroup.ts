@@ -9,25 +9,7 @@
  * radio groups a person meets on the same settings journey behave identically.
  */
 import { useCallback, useRef, type KeyboardEvent } from 'react';
-
-/** Where a key moves focus from `index`, or null for a key the group does not handle. */
-export function rovingRadioNextIndex(key: string, index: number, count: number): number | null {
-  if (count <= 0) return null;
-  switch (key) {
-    case 'ArrowDown':
-    case 'ArrowRight':
-      return (index + 1) % count;
-    case 'ArrowUp':
-    case 'ArrowLeft':
-      return (index - 1 + count) % count;
-    case 'Home':
-      return 0;
-    case 'End':
-      return count - 1;
-    default:
-      return null;
-  }
-}
+import { nextIconBarIndex } from '@builderforce/design-system/react';
 
 export interface RovingRadioItemProps<T extends HTMLElement> {
   ref: (el: T | null) => void;
@@ -49,7 +31,7 @@ export function useRovingRadioGroup<T extends HTMLElement = HTMLButtonElement>(
     ref: (el) => { items.current[index] = el; },
     tabIndex: index === stop ? 0 : -1,
     onKeyDown: (event) => {
-      const to = rovingRadioNextIndex(event.key, index, count);
+      const to = nextIconBarIndex(event.key, index, count, 'both');
       if (to === null) return;
       event.preventDefault();
       items.current[to]?.focus();

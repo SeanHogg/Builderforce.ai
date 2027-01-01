@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { IconBar, type IconName } from '@builderforce/design-system/react';
 import { post, request } from '../bridge/vscodeBridge';
 import { makeT } from '../chat/chatLabels';
 import { EvermindScreen } from '../screens/EvermindScreen';
@@ -7,9 +8,9 @@ import type { KnowledgeSection } from '../../../src/panels/worldPlaceProtocol';
 import { AccountPage } from './AccountPage';
 import type { HostPageProps } from './useWorldPlaces';
 
-const SECTIONS: readonly { id: KnowledgeSection; label: string; fallback: string }[] = [
-  { id: 'evermind', label: 'world.models', fallback: 'BuilderForce Models' },
-  { id: 'skills', label: 'world.procedures', fallback: 'Procedures' },
+const SECTIONS: readonly { id: KnowledgeSection; icon: IconName; label: string; fallback: string }[] = [
+  { id: 'evermind', icon: 'brain', label: 'world.models', fallback: 'BuilderForce Models' },
+  { id: 'skills', icon: 'list-todo', label: 'world.procedures', fallback: 'Procedures' },
 ];
 
 /** What the project's own models know, and the procedures taught on this machine: one place, two pages. */
@@ -22,13 +23,11 @@ export function KnowledgePlace({ init, place }: HostPageProps) {
   return (
     <div className="bf-world-page">
       <div className="bf-world-page__bar">
-        <div className="ds-tabs bf-world-page__bar" role="group" aria-label={t('world.knowledge', 'Knowledge')}>
-          {SECTIONS.map(({ id, label, fallback }) => (
-            <button key={id} type="button" className="ds-tab" aria-pressed={section === id} onClick={() => setSection(id)}>{t(label, fallback)}</button>
-          ))}
-        </div>
+        <IconBar mode="toggle" label={t('world.knowledge', 'Knowledge')} value={section} onPick={(id) => setSection(id as KnowledgeSection)}
+          items={SECTIONS.map(({ id, icon, label, fallback }) => ({ id, icon, label: t(label, fallback) }))} />
         {section === 'evermind' && init.signedIn
-          ? <button type="button" className="ds-btn sm" onClick={() => post('evermind.refresh')}>{t('world.refresh', 'Refresh')}</button> : null}
+          ? <IconBar mode="actions" label={t('world.models', 'BuilderForce Models')} value={null} onPick={() => post('evermind.refresh')}
+              items={[{ id: 'refresh', icon: 'refresh', label: t('world.refresh', 'Refresh') }]} /> : null}
       </div>
       {section === 'skills' ? <SkillsScreen /> : <AccountPage init={init}><ProjectModels init={init} /></AccountPage>}
     </div>

@@ -21,6 +21,7 @@
  * only clickable is a regression against the stacked layout it replaces.
  */
 import { useCallback, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { nextIconBarIndex } from '@builderforce/design-system/react';
 import { C } from '../evermind/consoleStyles';
 
 export interface SurfaceTab {
@@ -50,20 +51,15 @@ export interface SurfaceTabsProps {
 export function SurfaceTabs({ tabs, activeId, onSelect, label, idPrefix, className, panelClassName }: SurfaceTabsProps) {
   const stripRef = useRef<HTMLDivElement | null>(null);
 
-  // Roving focus: Left/Right move between tabs, Home/End jump to the ends. Selection
+  // Roving focus: the shared row keys (Left/Right wrap, Home/End jump to the ends). Selection
   // follows focus (the standard automatic-activation pattern) — each panel is already
   // rendered client-side, so there is no cost to activating as you arrow through.
   const onKeyDown = useCallback((e: KeyboardEvent<HTMLDivElement>) => {
-    const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
-    if (!keys.includes(e.key)) return;
+    // An unknown `activeId` shows the first tab (below), so the keys start from it too.
+    const at = Math.max(0, tabs.findIndex((t) => t.id === activeId));
+    const next = nextIconBarIndex(e.key, at, tabs.length);
+    if (next === null) return;
     e.preventDefault();
-    const i = tabs.findIndex((t) => t.id === activeId);
-    const last = tabs.length - 1;
-    const next =
-      e.key === 'Home' ? 0
-        : e.key === 'End' ? last
-          : e.key === 'ArrowLeft' ? (i <= 0 ? last : i - 1)
-            : (i >= last ? 0 : i + 1);
     const target = tabs[next];
     if (!target) return;
     onSelect(target.id);
