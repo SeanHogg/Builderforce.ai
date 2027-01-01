@@ -1,4 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
+// The cache loads the reader on demand; loading it here keeps that load from outliving these cases.
+import '../models/index';
 import { holdModel, type ReadModelFile } from './modelCache';
 
 afterEach(() => { vi.useRealTimers(); });
