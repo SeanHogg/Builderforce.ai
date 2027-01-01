@@ -53,7 +53,10 @@ export function ActionBar({ bus, copy, ports, target, live, focusFirst, onClose 
         onClose();
     };
 
-    const ids = barActions(target, ports);
+    const all = barActions(target, ports);
+    // Deleting is never one press from Duplicate: it waits in the collapsed Danger zone at the end of the bar.
+    const remove = all.includes('delete') ? routeOf('delete', target, ports) : null;
+    const ids = all.filter((id) => id !== 'delete');
     return <div ref={bar} className="aw-actbar" data-below={below || undefined} role="toolbar" aria-label={copy.actionBar}
         data-testid="aw-actbar" data-key={target.key} onKeyDown={onKey}>
         <span className="aw-actbar__name"><Icon name={AFFORD[target.kind].icon} size={13} /><span>{target.name}</span></span>
@@ -69,5 +72,11 @@ export function ActionBar({ bus, copy, ports, target, live, focusFirst, onClose 
             data-act="open" data-also={also.id} onClick={() => ports.openPlace!(also.id)}>
             <Icon name={ACTIONS.open.icon} size={13} /><span>{also.name}</span>
         </button>)}
+        {remove ? <details key={`danger:${target.key}`} className="aw-actbar__danger">
+            <summary className="aw-btn aw-actbar__chip"><Icon name="warning" size={13} /><span>{copy.dangerZone}</span></summary>
+            <button type="button" className="aw-btn aw-actbar__chip aw-actbar__delete" data-act="delete" onClick={remove}>
+                <Icon name={ACTIONS.delete.icon} size={13} /><span>{copy.actDelete}</span>
+            </button>
+        </details> : null}
     </div>;
 }

@@ -1,0 +1,90 @@
+/* <IconBar> — the one row of icon controls (react/IconBar.tsx). Tokens only, so it follows either theme. */
+.bf-iconbar {
+  position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+
+.bf-iconbar__item {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-width: var(--bf-ctl-size);
+  min-height: var(--bf-ctl-size);
+  padding: 0 var(--bf-ctl-pad-x);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--bf-text-secondary);
+  font: inherit;
+  font-size: var(--bf-font-ui-md);
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--bf-motion-fast) var(--bf-ease), color var(--bf-motion-fast) var(--bf-ease);
+}
+
+.bf-iconbar__item:hover {
+  background: var(--bf-surface-2);
+  color: var(--bf-text);
+}
+
+.bf-iconbar__item[data-selected='true'] {
+  border-color: var(--bf-accent-border);
+  background: var(--bf-accent-bg);
+  color: var(--bf-text);
+}
+
+/* Inset: the row clips its overflow, and an outer ring would be cut off. */
+.bf-iconbar__item:focus-visible {
+  outline: 2px solid var(--bf-accent);
+  outline-offset: -2px;
+}
+
+.bf-iconbar__item[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.bf-iconbar__caption {
+  flex: 0 0 auto;
+  padding: 0 4px 0 8px;
+  color: var(--bf-text-muted);
+  font-size: var(--bf-font-ui-xs);
+  white-space: nowrap;
+}
+
+/* Out of sight, never out of the accessible name. */
+.bf-iconbar__item:not([data-shown]) .bf-iconbar__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.bf-iconbar[data-mode='actions'] .bf-iconbar__item:is(:hover, :focus-visible, [data-selected='true']) .bf-iconbar__label {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip-path: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bf-iconbar__item { transition: none; }
+}

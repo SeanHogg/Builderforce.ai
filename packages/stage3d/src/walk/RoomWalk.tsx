@@ -5,11 +5,11 @@
 import { useMemo } from 'react';
 import { CuboidCollider, CylinderCollider, Physics, RigidBody } from '@react-three/rapier';
 import {
-  ROOM_FURNITURE_SPECS, roomDesignSpawn,
+  ROOM_FURNITURE_SPECS, roomDesignSpawn, visibleRoomFurniture,
   type CanvasRoomDesign, type CanvasWorldTransform,
 } from '@builderforce/creation-canvas-contract';
 import PlayerController from './PlayerController';
-import { furnitureDims } from '../room/RoomFurnitureMesh';
+import { furnitureDims } from '../room/furnitureShapes';
 
 /**
  * WALKING THE ROOM — the room's walls and furniture as colliders, and a walker in it.
@@ -51,7 +51,10 @@ export function RoomWalk({ design, cameraView, walkerColor, walkerFaceUrl, respa
     return { position: [at.position[0], SPAWN_HEIGHT, at.position[2]], rotation: [0, at.yaw, 0], scale: [1, 1, 1] };
   }, [hw, hd]);
 
-  const solids = useMemo(() => design.furniture.filter((item) => ROOM_FURNITURE_SPECS[item.kind].solid), [design.furniture]);
+  const { furniture, levels, layers } = design;
+  const solids = useMemo(
+    () => visibleRoomFurniture({ furniture, levels, layers }).filter((item) => ROOM_FURNITURE_SPECS[item.kind].solid), [furniture, levels, layers],
+  );
 
   return (
     <Physics gravity={[0, -9.81, 0]}>

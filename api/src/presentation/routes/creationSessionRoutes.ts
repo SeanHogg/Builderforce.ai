@@ -103,6 +103,7 @@ import { isEmailConfigured, sendCreationSessionInviteEmail } from '../../infrast
 import { reportCaughtError, reportedFallback } from '../../application/observability/caughtErrorReporter';
 import { commitBoardGraph } from '../../application/canvas/commitBoardGraph';
 import { bumpPublicCanvasVersion, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
+import { removeAllSessionAgents } from '../../application/canvas/agents/sessionAgentAssignments';
 import { isOutcomePhase, normalizeOutcomeAction, recordOutcomeEvent } from '../../application/outcomes/outcomeLedger';
 import { buildAttributedOutcomes } from '../../application/outcomes/attributedOutcomes';
 import { readDeliveryCostMillicents } from '../../application/outcomes/deliveryCost';
@@ -1637,6 +1638,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
       eventType: 'session.deleted',
       payload: { retention: true },
     }, { exempt: 'cleanup' });
+    await removeAllSessionAgents(db, access.session.tenantId, access.session.id, c.env);
     c.executionCtx.waitUntil(bumpPublicCanvasVersion(c.env, access.session.tenantId));
     return c.json({ session: deleted, recoverable: true });
   });

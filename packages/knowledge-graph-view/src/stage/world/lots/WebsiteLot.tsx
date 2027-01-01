@@ -65,7 +65,7 @@ export function WebsiteLot({ shape, look, colours, box, reducedMotion }: Website
     const roofMesh = useRef<InstancedMesh>(null);
     useBoxes(storeyMesh, storeys);
     useBoxes(roofMesh, roofs);
-    return <group position={[shape.x, 0, shape.z]}>
+    return <group position={[shape.x, 0, shape.z]} scale={shape.scale}>
         <mesh geometry={box} material={padMaterial} position={[...shape.pad.at]} scale={[...shape.pad.size]} receiveShadow />
         <instancedMesh ref={storeyMesh} args={[box, undefined, LOT.maxFolders * LOT.maxStoreys]} material={storeyMaterial} {...SHADOWED} />
         <instancedMesh ref={roofMesh} args={[box, undefined, LOT.maxFolders]} material={roofMaterial} {...SHADOWED} />

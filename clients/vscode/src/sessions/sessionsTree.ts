@@ -34,7 +34,7 @@ export function keyOfSessionNode(node: SessionTreeNode): string | undefined {
 }
 
 /**
- * The sidebar list (Activity Bar → BuilderForce → Sessions): everything this
+ * The Sessions list of the World's Chats tab: everything this
  * workspace has made, in ONE recency-ordered list.
  *
  * ── WHY THERE IS NO LONGER A "CHATS" GROUP ───────────────────────────────────
@@ -107,8 +107,6 @@ export class SessionsTreeProvider implements vscode.TreeDataProvider<SessionTree
     // Load archive state from globalState.
     this._archiveState = this.ctx.globalState.get<ArchiveState>(ARCHIVE_STATE_KEY, {});
     this._showArchived = this.ctx.globalState.get<boolean>(SHOW_ARCHIVED_KEY, false);
-    // Seed the menu when-clause context so the right toggle icon shows on load.
-    void vscode.commands.executeCommand("setContext", SHOW_ARCHIVED_KEY, this._showArchived);
     // Schedule the archive sweep: run once now (on activation) and then daily.
     this.runSweep();
     const sweepInterval = setInterval(() => this.runSweep(), SWEEP_INTERVAL_MS);
@@ -124,7 +122,6 @@ export class SessionsTreeProvider implements vscode.TreeDataProvider<SessionTree
   setShowArchived(show: boolean): void {
     this._showArchived = show;
     void this.ctx.globalState.update(SHOW_ARCHIVED_KEY, show);
-    void vscode.commands.executeCommand("setContext", SHOW_ARCHIVED_KEY, show);
     this.repaint();
   }
 
@@ -283,7 +280,7 @@ export class SessionsTreeProvider implements vscode.TreeDataProvider<SessionTree
       label: conversationAccessibilityName(conversationTreeLabel(chat), time, ticketPct),
     };
     item.description = description;
-    item.contextValue = "builderforceSession";
+    item.contextValue = node.group === "archived" ? "builderforceArchivedSession" : "builderforceSession";
     item.command = { command: "builderforce.openWorldRecord", title: vscode.l10n.t("Agent World"), arguments: [{ kind: "chat", id: chat.id, chat: { title: chat.title, projectId: chat.projectId, ownerId: chat.ownerId ?? null } }] };
     return item;
   }

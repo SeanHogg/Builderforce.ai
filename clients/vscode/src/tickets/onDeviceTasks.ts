@@ -8,7 +8,7 @@
 import { completionOnDeviceTasks, type OnDeviceObserver } from "@seanhogg/builderforce-brain-embedded";
 import { isServableLocalModel } from "@seanhogg/builderforce-local-inference";
 import { getLocalModelsConfig, type ChatMessage } from "../gateway/gateway";
-import { probeOnDeviceRuntimes } from "../models/localModels";
+import { probeAutomaticRuntimes } from "../models/localModels";
 
 /** A completion on THIS machine only (`modelRouting.ts` `completeOnDevice`). */
 export type OnDeviceComplete = (
@@ -19,7 +19,7 @@ export type OnDeviceComplete = (
 
 /** Whether anything on this machine could serve an on-device completion right now. */
 export async function onDeviceModelAvailable(): Promise<boolean> {
-  return (await probeOnDeviceRuntimes(getLocalModelsConfig())).some((p) => p.models.some(isServableLocalModel));
+  return (await probeAutomaticRuntimes(getLocalModelsConfig())).some((p) => p.models.some(isServableLocalModel));
 }
 
 /**
@@ -27,7 +27,7 @@ export async function onDeviceModelAvailable(): Promise<boolean> {
  * that can serve now (the plan may pick any of them), undefined when none reports one.
  */
 export async function onDeviceWindow(): Promise<number | undefined> {
-  const windows = (await probeOnDeviceRuntimes(getLocalModelsConfig()))
+  const windows = (await probeAutomaticRuntimes(getLocalModelsConfig()))
     .flatMap((p) => p.models.filter(isServableLocalModel))
     .flatMap((m) => (m.contextTokens ? [m.contextTokens] : []));
   return windows.length > 0 ? Math.min(...windows) : undefined;

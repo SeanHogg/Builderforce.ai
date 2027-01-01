@@ -7,6 +7,8 @@
     ".": "./src/index.ts",
     "./stage": "./src/stage.ts",
     "./kit": "./src/kit/index.ts",
+    "./models": "./src/models/index.ts",
+    "./models/mesh": "./src/models/mesh/index.ts",
     "./pure": "./src/room/pure.ts",
     "./palette": "./src/room/useRoomPalette.ts",
     "./walk": "./src/walk/index.ts",

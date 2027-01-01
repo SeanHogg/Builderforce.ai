@@ -66,6 +66,9 @@ import { foldDaysBefore, type DayFoldResult } from './dayFold';
  */
 export const TOOL_AUDIT_ROLLUP_AFTER_DAYS = 30;
 
+/** Days a raw row keeps its `args`/`result`: the `redact` stage of the ladder above. */
+export const TOOL_AUDIT_REDACT_AFTER_DAYS = 14;
+
 /** What one fold pass did. The shared {@link DayFoldResult} — this rollup and the usage
  *  ledger's report the same four facts, and keeping two identical interfaces in step by
  *  hand buys nothing. */

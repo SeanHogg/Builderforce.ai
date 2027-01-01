@@ -10,6 +10,7 @@ import { approvals, executions, tasks } from '../../infrastructure/database/sche
 import { isApprovalVisibleTo } from '../../domain/approval/selfOwned';
 import { LIST_ROW_CAP } from '../../domain/shared/boundedInt';
 import { withEffectiveStatus } from '../../domain/approval/approvalExpiry';
+import { withoutBoardContent } from '../../domain/approval/canvasEditApproval';
 import { triggerOperationFromScope } from '../operations/triggerOperation';
 
 export interface ApprovalListFilter {
@@ -40,11 +41,11 @@ export async function listApprovals(db: Db, tenantId: number, viewerUserId: stri
   if (filter.status) rows = rows.filter((r) => r.status === filter.status);
   if (filter.agentHostId != null) rows = rows.filter((r) => r.agentHostId === filter.agentHostId);
   if (filter.projectId != null) rows = rows.filter((r) => r.projectId === filter.projectId);
-  return rows;
+  return rows.map(withoutBoardContent);
 }
 
 /** One approval the viewer may see, or null (a self-owned one is invisible to others). */
 export async function getApproval(db: Db, tenantId: number, viewerUserId: string | undefined, id: string) {
   const [row] = await db.select().from(approvals).where(and(eq(approvals.id, id), eq(approvals.tenantId, tenantId)));
-  return row && isApprovalVisibleTo(row, viewerUserId) ? withEffectiveStatus(row) : null;
+  return row && isApprovalVisibleTo(row, viewerUserId) ? withoutBoardContent(withEffectiveStatus(row)) : null;
 }

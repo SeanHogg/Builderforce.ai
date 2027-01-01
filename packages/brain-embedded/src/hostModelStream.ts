@@ -323,8 +323,12 @@ export function createHostModelStream(input: HostModelStreamInput): StreamFn {
       // (still strict) only when it leads that order, else after it as the fallback. Never a
       // device runtime and never the free pool, so no probes and no local-success predictor.
       if (isAccountPoolCall(opts)) {
-        const accounts = await readAccounts(opts);
-        if (accounts.accounts.length > 0) return localFirst([], accounts)(opts, handlers);
+        const [accounts, policy] = await Promise.all([readAccounts(opts), input.failoverPolicy?.({ routingMode: 'byo_pool' })]);
+        const vendors = policy?.byoVendors;
+        const poolCall = vendors?.length ? { ...opts, byoVendors: vendors } : opts;
+        if (accounts.accounts.length > 0) return localFirst([], accounts)(poolCall, handlers);
+        if (!cloud) throw new Error(noModel);
+        return cloud(poolCall, handlers);
       }
       if (strict) {
         if (!cloud) throw new Error(noModel);

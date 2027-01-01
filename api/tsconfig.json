@@ -79,6 +79,7 @@
       "@builderforce/ai-brief-contract": ["../packages/ai-brief-contract/src/index.ts"],
       "@builderforce/desktop-installers": ["../packages/desktop-installers/src/index.ts"],
       "@builderforce/voice-provenance": ["../packages/voice-provenance/src/index.ts"],
+      "@builderforce/agent-world/replay-page": ["../packages/agent-world/src/replayPage.ts"],
       "@builderforce/cost-levers": ["../packages/cost-levers/src/index.ts"],
       "@builderforce/difficulty-router": ["../packages/difficulty-router/src/index.ts"],
       "@builderforce/tool-output-policy": ["../packages/tool-output-policy/src/index.ts"],

@@ -13,9 +13,23 @@ export type WorldWorkRecord =
   | { kind: "chat"; id: number; chat: { title: string; projectId: number | null; ownerId?: string | null }; runKey?: number }
   | { kind: "session"; id: string; title: string }
   | { kind: "local"; node: { kind: "project" | "ticket" | "unfiled"; key: string; id: string; label: string; workStatus?: string; sync?: string } };
+/** The Knowledge place's two pages: the project's own models, and the procedures taught on this machine. */
+export type KnowledgeSection = "evermind" | "skills";
 export type WorldPlace = { kind: "work"; record: WorldWorkRecord } | { kind: ProjectPlace; project: { id: number; name: string } } |
   { kind: "changes"; path?: string } |
-  { kind: "audit"; codeAnalysis: CodeAnalysisComparison };
+  { kind: "audit"; codeAnalysis: CodeAnalysisComparison } |
+  { kind: "needsYou" } | { kind: "chats" } |
+  { kind: "knowledge"; section: KnowledgeSection } |
+  { kind: "marketplace" };
+
+/** The places that need no project, which the World may ask the host to open (and localize) by name. */
+const HOST_PLACES: Readonly<Record<string, WorldPlace>> = {
+  knowledge: { kind: "knowledge", section: "evermind" },
+  marketplace: { kind: "marketplace" },
+};
+export function hostPlace(kind: unknown): WorldPlace | undefined {
+  return typeof kind === "string" && Object.hasOwn(HOST_PLACES, kind) ? HOST_PLACES[kind] : undefined;
+}
 export interface WorldPlaceFrame {
   place: WorldPlace | null;
   labels: Record<string, string>;

@@ -16,6 +16,7 @@
 import type { AgentWorldLandmark, AgentWorldRow } from '../../../viewSpec/agentWorldTypes';
 import { U } from '../../../compute/tasks/placement/levelGeometry';
 import { PLACE_REGISTRY, isKindIn, rowsIn, type KindsIn, type LandmarkSite } from '../placeRegistry';
+import { placeRows } from '../field/placedSlots';
 
 export type { LandmarkSite };
 
@@ -83,9 +84,12 @@ export function landmarkAnchors(places: readonly AgentWorldRow[], unit: number =
         // Further creations step away from the plaza's centre line, so a row of plinths never crosses it.
         const away = x < 0 ? -1 : 1;
         const shares = perRow ? rows.map((row) => [row]) : [rows];
+        // A creation a person moved stands on its own spot; a shared place never has one.
+        const movable: readonly Pick<AgentWorldRow, 'object'>[] = perRow ? rows : [{}];
+        const stands = placeRows(movable, (count) => Array.from({ length: count }, (_, i) => ({ x: x + away * i * PER_ROW_STEP, z })), (object) => ({ x: object.x, z: object.z }));
         shares.forEach((share, i) => {
-            const mx = x + away * i * PER_ROW_STEP;
-            const gx = mx * unit, gz = z * unit;
+            const mx = stands[i]!.x;
+            const gx = mx * unit, gz = stands[i]!.z * unit;
             anchors.push({
                 id: perRow ? `landmark:${kind}:${share[0]!.id}` : `landmark:${kind}`,
                 group: 'landmark', kind, rows: share, position: [gx, 0, gz], label: [gx, labelY * unit, gz],

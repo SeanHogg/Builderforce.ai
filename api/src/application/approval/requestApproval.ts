@@ -17,6 +17,7 @@ import type { AgentHostRelayDO } from '../../infrastructure/relay/AgentHostRelay
 import { approvals } from '../../infrastructure/database/schema';
 import { normalizeRequestKind, type RequestKind } from '../../domain/approval/requestKind';
 import { isSelfOwnedApproval } from '../../domain/approval/selfOwned';
+import { SERVER_RAISED_ACTIONS } from '../../domain/approval/canvasEditApproval';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { resolveStakeholderVoice } from '../kanban/stakeholderVoice';
 import { notifyApprovalRequested, notifyRequesterOfOwnApproval } from './approvalNotifier';
@@ -38,6 +39,8 @@ export interface ApprovalRequestInput {
   /** Stored whole as JSON. Only an object form is read by the auto-approval rules. */
   metadata?: unknown;
   expiresAt?: string | number | null;
+  /** Set by the use case that prepared a {@link SERVER_RAISED_ACTIONS} request. Never by a route: no request body reaches it. */
+  raisedByServer?: boolean;
 }
 
 export type ApprovalRequestResult =
@@ -83,6 +86,12 @@ export async function requestApproval(db: Db, env: ApprovalEnv, input: ApprovalR
     return { ok: false, httpStatus: 400, error: `'task.execution' approvals are created by the execution gate, not by clients` };
   }
 
+  // An action whose approval APPLIES something the server prepared: a caller able to write one could have anything applied.
+  const serverRaised = SERVER_RAISED_ACTIONS.includes(actionType);
+  if (serverRaised && !input.raisedByServer) {
+    return { ok: false, httpStatus: 400, error: `'${actionType}' approvals are created by the server, not by clients` };
+  }
+
   const kind = normalizeRequestKind(input.kind);
 
   // A self-owned approval (a Synapse step on the caller's own desktop) belongs to the
@@ -93,8 +102,9 @@ export async function requestApproval(db: Db, env: ApprovalEnv, input: ApprovalR
     return { ok: false, httpStatus: 403, error: `'${actionType}' approvals are raised by a signed-in person` };
   }
 
-  // Only 'approval' kinds auto-resolve; a question needs a human to actually answer.
-  const autoApproved = kind === 'approval' && !selfOwned
+  // Only 'approval' kinds auto-resolve; a question needs a human to actually answer. A server-raised one was asked for by name
+  // ("ask me first") and applies its effect when a person decides it, so no rule answers it either.
+  const autoApproved = kind === 'approval' && !selfOwned && !serverRaised
     && await checkAutoApprovalRules(db, tenantId, actionType, asObject(input.metadata));
 
   // SINGLE VOICE PER TICKET (PRD 37 §5.5): an approval about a ticket (metadata.taskId) is

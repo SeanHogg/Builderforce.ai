@@ -6,6 +6,7 @@
 
 import { createContext } from 'react';
 import type { AgentWorldRow, ObjectViewModel, WorldRoom } from '../../../viewSpec/agentWorldTypes';
+import type { WorldEditing } from '../../../viewSpec/worldEditing';
 import type { HandleTag } from '../../interaction/affordances';
 
 /** A place's run state: a website lot's Running, the App kiosk's screen. Absent from the map ⇒ stopped. */
@@ -35,6 +36,8 @@ export interface WorkspaceSiteValue {
      * session starts with. No `onChange` ⇒ read-only: its furniture carries no move, turn or remove, so Design mode draws no grips.
      */
     room?: WorldRoom;
+    /** Lets a person arrange the placed objects on the ground. Absent ⇒ nothing in the world can be moved, connected or deleted. */
+    editing?: WorldEditing;
     /**
      * Runs a place's Play / Stop or Publish through the host's ONE action source (the object panel's): on the open object
      * at once, on another place once the host has opened it. Absent ⇒ the world offers no Run or Publish of its own.

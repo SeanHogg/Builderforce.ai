@@ -11,6 +11,8 @@ vi.mock('./proxySeed', () => ({
   buildCandidateChain: vi.fn((_rt: unknown, seed: string[], cooledSet: Set<string>) => seed.filter((m) => !cooledSet.has(m))),
 }));
 
+import { byoAutoSeedModels } from './modelPool';
+import { composeCompletionSeed } from './proxySeed';
 import { planRoute } from './proxyRoutePlan';
 import type { ChatCompletionRequest } from './proxyTypes';
 import type { ProxyRuntime } from './proxyConfig';
@@ -34,4 +36,12 @@ describe('planRoute first-account gate vs cooldown (PRD 51 D3)', () => {
     const plan = await planRoute(rt, body('auto'), undefined, { byoNoRotation: true });
     expect(plan.candidates).toEqual(['openai/gpt-b']);
   });
+});
+
+it('orders only selected accounts, including the seed used for all-cooled recovery', async () => {
+  const seed = ['direct/xai/grok', 'direct/kimi-code/k3', byoAutoSeedModels(new Set(['anthropic']), { agentic: true })[0]!];
+  vi.mocked(composeCompletionSeed).mockResolvedValueOnce({ seed, seedHead: seed, cooled: [] });
+  const plan = await planRoute(rt, body('byo_pool'), undefined, { byoVendors: ['anthropic', 'xai'] });
+  expect(plan.candidates).toEqual([seed[2], seed[0]]);
+  expect(plan.seedHead).toEqual(plan.candidates);
 });

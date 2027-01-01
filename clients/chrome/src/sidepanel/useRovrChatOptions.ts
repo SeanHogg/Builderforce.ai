@@ -12,6 +12,8 @@
  * Before the first message there is no chat yet: the choices are held here and seeded
  * onto the chat the first message creates (`draft`).
  */
+import { POOL_PICK } from '../inference/poolPreference';
+import { usePoolPreference } from './usePoolPreference';
 import { useCallback, useMemo, useState } from 'react';
 import {
   invalidateGatewayModelOptions,
@@ -56,6 +58,7 @@ export function useRovrChatOptions(chat: LocalChat | undefined, onChatsChanged: 
   const services = useServices();
   const signedIn = useSignedIn();
   const projectId = useSetting((s) => s.taskProjectId(), null);
+  const failover = usePoolPreference();
   const [pinned, choosePinned] = usePinnedModel();
   const [draft, setDraft] = useState<ChatOptionsPatch>({});
   const request = useMemo<JsonRequest | null>(() => (signedIn ? <T,>(path: string) => services.api.request<T>(path) : null), [services, signedIn]);
@@ -111,15 +114,13 @@ export function useRovrChatOptions(chat: LocalChat | undefined, onChatsChanged: 
     // forbids choosing — and names the plan the consumption snapshot reports meanwhile.
     () => composerModel({
       catalog,
-      selection: modelSelectionFrom({ model: pinned }),
-      onChange: (selection: ChatModelSelection) => choosePinned(selection.mode === 'model' ? selection.model : null),
+      selection: pinned === POOL_PICK ? { mode: 'byo_pool' } : modelSelectionFrom({ model: pinned }),
+      onChange: (selection: ChatModelSelection) => choosePinned(selection.mode === 'model' ? selection.model : selection.mode === 'byo_pool' ? POOL_PICK : null),
       fallbackIdentity: { product: productForPlan(isPaid), canChoose: false },
       localStore: store,
-      // The pin is one model string: "your connected accounts" has no route here, so it
-      // is not offered (a pick of it would quietly run as Auto).
-      byoPool: false,
+      ...(failover ? { failover } : {}),
     }),
-    [pinned, choosePinned, catalog, isPaid, store],
+    [pinned, choosePinned, catalog, isPaid, store, failover],
   );
 
   const source = chat ?? draft;

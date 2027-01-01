@@ -1,0 +1,88 @@
+/** A `SessionAgentRunStore` in memory, with the two rules the database enforces: one active run per agent, one row per event. */
+import { CHECK_KIND, CONTROL_KIND, RUN_KIND, STEP_KIND, type RunInput, type RunRow, type SessionRunRow, type StepInput } from '../sessionAgentRunModel';
+import type { ReviewedObject, SessionAgentRunStore } from '../sessionAgentRunPorts';
+
+export interface MemoryRunStore extends SessionAgentRunStore {
+  rows: RunRow[];
+  board: ReviewedObject[];
+}
+
+export function memoryRunStore(): MemoryRunStore {
+  const rows: RunRow[] = [];
+  const board: ReviewedObject[] = [];
+  const tenants = new Map<number, number>();
+  const boards = new Map<number, string>();
+  const put = (tenantId: number, kind: string, parentRunId: number | null, status: string, input: unknown, now: Date): RunRow => {
+    const row: RunRow = { id: rows.length + 1, kind, parentRunId, status, startedAt: now, finishedAt: null, updatedAt: now, error: null, input, output: null };
+    rows.push(row);
+    tenants.set(row.id, tenantId);
+    return row;
+  };
+  const own = (tenantId: number, id: number, kind: string) => rows.find((row) => row.id === id && row.kind === kind && tenants.get(id) === tenantId);
+  const copy = (row: RunRow) => ({ ...row }) as SessionRunRow;
+  const runsOf = (tenantId: number, objectId: string) => rows.filter((row) => row.kind === RUN_KIND && tenants.get(row.id) === tenantId && boards.get(row.id) === objectId);
+
+  return {
+    rows,
+    board,
+    async start(tenantId, objectId, input, checks, now) {
+      if (runsOf(tenantId, objectId).some((row) => row.status === 'running' && (row.input as RunInput).agentRef === input.agentRef)) return null;
+      const run = put(tenantId, RUN_KIND, null, 'running', input, now);
+      boards.set(run.id, objectId);
+      for (const check of checks) put(tenantId, CHECK_KIND, run.id, 'queued', check, now);
+      return copy(run);
+    },
+    async failSilent(tenantId, objectId, agentRef, before, error, now) {
+      for (const row of runsOf(tenantId, objectId)) {
+        if (row.status === 'running' && row.updatedAt < before && (row.input as RunInput).agentRef === agentRef) Object.assign(row, { status: 'failed', error, finishedAt: now });
+      }
+    },
+    async find(tenantId, runId) {
+      const row = own(tenantId, runId, RUN_KIND);
+      return row ? copy(row) : null;
+    },
+    async list(tenantId, objectId, limit) {
+      return runsOf(tenantId, objectId).reverse().slice(0, limit).map(copy);
+    },
+    async children(tenantId, runIds) {
+      return rows.filter((row) => row.parentRunId !== null && runIds.includes(row.parentRunId) && tenants.get(row.id) === tenantId).map(copy);
+    },
+    async move(tenantId, runId, from, to, patch, now) {
+      const row = own(tenantId, runId, RUN_KIND);
+      if (!row || !(from as readonly string[]).includes(row.status)) return null;
+      Object.assign(row, { status: to, updatedAt: now, finishedAt: now }, patch);
+      return copy(row);
+    },
+    async touch(tenantId, runId, now) {
+      const row = own(tenantId, runId, RUN_KIND);
+      if (row?.status === 'running') row.updatedAt = now;
+    },
+    async saveOutput(tenantId, runId, output, now) {
+      Object.assign(own(tenantId, runId, RUN_KIND)!, { output, updatedAt: now });
+    },
+    async countSteps(_tenantId, runId) {
+      return rows.filter((row) => row.parentRunId === runId && row.kind === STEP_KIND).length;
+    },
+    async addSteps(tenantId, runId, steps, now) {
+      for (const { input, ok } of steps) {
+        const stored = rows.some((row) => row.parentRunId === runId && row.kind === STEP_KIND && (row.input as StepInput).eventId === input.eventId);
+        if (!stored) put(tenantId, STEP_KIND, runId, ok ? 'succeeded' : 'failed', input, now);
+      }
+    },
+    async saveCheck(tenantId, checkId, status, output, now) {
+      Object.assign(own(tenantId, checkId, CHECK_KIND)!, { status, output, updatedAt: now });
+    },
+    async addControl(tenantId, runId, input, now) {
+      return put(tenantId, CONTROL_KIND, runId, 'queued', input, now).id;
+    },
+    async acknowledgeControls(tenantId, runId, ids, now) {
+      for (const id of ids) {
+        const row = own(tenantId, id, CONTROL_KIND);
+        if (row?.parentRunId === runId) Object.assign(row, { status: 'succeeded', finishedAt: now });
+      }
+    },
+    async objects(_sessionId, ids) {
+      return board.filter((object) => ids.includes(object.id));
+    },
+  };
+}

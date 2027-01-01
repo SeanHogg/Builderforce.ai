@@ -867,6 +867,50 @@
     "message": "Premium — metered at cost + 1¢ per request",
     "description": "Funding line: premium model"
   },
+  "failoverAutoSelect": {
+    "message": "Auto-select another model on failover",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverAutoSelectHint": {
+    "message": "If the model you picked fails, try another one of yours instead of stopping.",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverListHeading": {
+    "message": "Failover models, in order",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverListEmpty": {
+    "message": "No failover models yet - the turn stops if your pick fails.",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverAddModel": {
+    "message": "Add a failover model",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverListFull": {
+    "message": "The failover list is full - remove a model to add another.",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverAccountOrder": {
+    "message": "BYO accounts in order",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverCloudOrder": {
+    "message": "Use cloud order",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverMoveUp": {
+    "message": "Move up",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverMoveDown": {
+    "message": "Move down",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverRemove": {
+    "message": "Remove",
+    "description": "Connected account and model failover controls"
+  },
   "optPaidCostDetail": {
     "message": "{input} input / {output} output per 1M tokens + $$0.01 per request",
     "description": "Premium price line; keep {input} and {output}"

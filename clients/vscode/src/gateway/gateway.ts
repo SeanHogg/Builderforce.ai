@@ -593,41 +593,6 @@ export async function streamBuilderInsights(
   }
 }
 
-/** Non-streaming completion (used by the codebase scanner). */
-/** Sampling bounds a non-streaming completion may ask the gateway for; absent = the gateway's defaults. */
-export interface CompletionOptions { temperature?: number; maxTokens?: number }
-
-export async function complete(
-  secrets: vscode.SecretStorage,
-  messages: ChatMessage[],
-  model: string | undefined,
-  signal?: AbortSignal,
-  options: CompletionOptions = {},
-): Promise<string> {
-  const key = await getApiKey(secrets);
-  if (!key) throw new Error(NOT_SIGNED_IN);
-  const body: Record<string, unknown> = { messages, stream: false };
-  if (model) body.model = model;
-  if (options.temperature !== undefined) body.temperature = options.temperature;
-  if (options.maxTokens !== undefined) body.max_tokens = options.maxTokens;
-  const headers = gatewayAuthHeaders(key, { "content-type": "application/json" });
-  const res = await fetch(`${getBaseUrl()}/llm/v1/chat/completions`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body),
-    signal,
-  });
-  observeGatewayResponse(res, headers);
-  if (!res.ok) {
-    const txt = await res.text().catch(() => "");
-    throw new Error(`complete_failed_${res.status}: ${txt.slice(0, 200)}`);
-  }
-  const json = (await res.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
-  };
-  return json.choices?.[0]?.message?.content ?? "";
-}
-
 /**
  * Settled run outcomes waiting to reach learned routing — durable, so a run finished
  * offline still teaches the router once the gateway answers. Replays are safe: the

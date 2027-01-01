@@ -34,7 +34,7 @@ export const CanvasBoardFlow = memo(function CanvasBoardFlow() {
   const { flowRef } = useCanvasFlowRefs();
   const { pendingViewportRef } = useCanvasRefsSlice();
   const { drawingMode } = useCanvasDrawingSlice();
-  const { minimapOpen, setMinimapOpen } = useCanvasViewSlice();
+  const { minimapOpen, setMinimapOpen, cameraStored } = useCanvasViewSlice();
   const { surfaceDef } = useCanvasSurfaceSlice();
   const { liveMembers, presenceSelfId } = useCanvasPresenceGroup();
   const interaction = useCanvasActionGroup('interaction');
@@ -57,7 +57,9 @@ export const CanvasBoardFlow = memo(function CanvasBoardFlow() {
           onPaneClick={interaction.clearSelection}
           onMoveEnd={interaction.onViewportChange}
           onInit={onInit}
-          fitView
+          // A fit asked for on an empty board waits for the first cards to be measured, then runs over whatever camera
+          // was restored meanwhile. Turning the prop off is what cancels the waiting one.
+          fitView={!cameraStored}
           fitViewOptions={FIT_VIEW_OPTIONS}
           minZoom={CANVAS_FIT_MIN_ZOOM}
           maxZoom={1.6}

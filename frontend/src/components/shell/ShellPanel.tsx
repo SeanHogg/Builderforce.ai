@@ -12,10 +12,9 @@
  *
  *  - **Its width**, from `panelWidth(pathname)` — one of the three named widths
  *    (§2.4) and never a fourth invented at a call site.
- *  - **Its index column**, from `ShellIndex` — the destination's sub-views as a
- *    vertical list, which is what replaced the horizontal bar that could not
- *    hold Workforce's fourteen.
- *  - **Its crumb and title**, from the active nav group, so a panel over a board
+ *  - **Its section and view rows**, from `ShellIndex`, above the page. The index
+ *    COLUMN is only for a page that publishes its own sections.
+ *  - **Its crumb and title**, from the open place, so a panel over a board
  *    still says where you are without a page breadcrumb to sit in.
  *
  * Closing the panel is closing the PAGE — the board is what you go back to.
@@ -34,7 +33,10 @@ import { useStageNavigate } from '@/lib/useStageNavigate';
 import { brainAnchorStart, setPanelAnchored, useBrainDockLive } from '@/lib/canvas/panelDockLink';
 import { asMethodStage } from '@/lib/methodology';
 import { useFounderJourney } from '@/lib/useFounderJourney';
-import { ShellIndex, useShellDestination } from './ShellIndex';
+import { useNavPlaces } from '@/lib/destinations/useNavPlaces';
+import { findActiveGroup } from '@/lib/navGroups';
+import { ActivePlace, ActivePlaceName } from './ActivePlace';
+import { ShellIndex } from './ShellIndex';
 import { useOwnReferenceRail, useReferenceChrome, useReferenceSelect, useStageSelect, type ReferenceChromeSection } from '@/lib/referenceChrome';
 import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
 import { StageHeaderSwitcher } from './StageHeaderSwitcher';
@@ -45,8 +47,7 @@ import { StageHeaderSwitcher } from './StageHeaderSwitcher';
  * A reference page is long — `/soc2` is a hero, a report mock, twenty control
  * cards, four steps, a family grid and a FAQ. Opened at full width over a board
  * that is still running, "scroll until you find the controls" is the wrong
- * interaction, so the panel offers the page's own sections as an index, exactly
- * as `ShellIndex` offers a destination's tabs.
+ * interaction, so the panel offers the page's own sections as an index.
  *
  * The sections are DECLARED on the registry row, not discovered from the DOM: a
  * rail built by querying for `<section id>` silently loses a row the day
@@ -133,10 +134,10 @@ export function ShellPanel({ children }: { children: React.ReactNode }) {
   const tRefSection = useTranslations('referencePanel.section');
   const pathname = usePathname() || '';
   const router = useRouter();
-  // The destination, not the active tab: the panel wants the crumb and whether
-  // there is an index worth offering. Taking the query-reading hook here would
-  // put a CSR bailout above the page slot for a value it never reads.
-  const { group, items } = useShellDestination();
+  // The destination, not the active tab: reading `?tab=` here would put a CSR
+  // bailout above the page slot. What does depend on it sits in `ActivePlace`.
+  const { groups } = useNavPlaces();
+  const group = findActiveGroup(pathname, groups);
   const canvas = useOptionalActiveCanvas();
   const boardSessionId = canvas?.active?.sessionId ?? null;
 
@@ -176,6 +177,7 @@ export function ShellPanel({ children }: { children: React.ReactNode }) {
   const published = useReferenceChrome();
   const selectSection = useReferenceSelect();
   const selectStage = useStageSelect();
+  const ownTitle = published?.title || (reference ? tRoot(destTitleKey(reference)) : undefined);
   const sections: ReferenceChromeSection[] | undefined = published?.sections?.length ? published.sections : undefined;
   // Tell the page its tabs are on screen already, so it can drop its own copy of
   // them. Only a SELECTOR rail replaces a control — an anchor rail is a table of
@@ -186,14 +188,9 @@ export function ShellPanel({ children }: { children: React.ReactNode }) {
   // destination sits in the arc — not just the dashboard's own hand-wired one.
   // A page opts in with `usePublishStageSelect` when it wants to own the click
   // (the dashboard swaps its inline tab set); every other destination gets this
-  // default instead, straight off the registry row `useShellDestination` already
-  // resolved, so `StageHeaderSwitcher` reaches every panel without a second page
-  // having to wire it up. `group.stage` is one of the full `STAGES` (it can be
-  // 'admin'/'reach'/'expand'); the switcher only ever offers the four the method
-  // is sold as, so a stage outside that set renders no switcher at all rather
-  // than one with nothing highlighted.
+  // default instead: the area of the open place. Account is not a step of the
+  // method, so it draws no switcher rather than one with nothing highlighted.
   const journey = useFounderJourney();
-  const fallbackStage = published?.stage ? undefined : asMethodStage(group?.stage);
   const selectFallbackStage = useStageNavigate();
 
   // Over a board whose Brain is docked LEFT, the panel opens to the RIGHT of it so the
@@ -222,30 +219,31 @@ export function ShellPanel({ children }: { children: React.ReactNode }) {
       headerCenter={
         published?.stage && selectStage
           ? <StageHeaderSwitcher phoneOnly activeStage={published.stage} currentStage={published.currentStage} onSelect={selectStage} />
-          : fallbackStage
-            ? <StageHeaderSwitcher phoneOnly activeStage={fallbackStage} currentStage={journey.stage} onSelect={selectFallbackStage} />
+          : !published?.stage && group && asMethodStage(group.stage)
+            ? (
+              <ActivePlace>
+                {({ place }) => {
+                  const stage = asMethodStage(place?.stage ?? group.stage);
+                  return stage && <StageHeaderSwitcher phoneOnly activeStage={stage} currentStage={journey.stage} onSelect={selectFallbackStage} />;
+                }}
+              </ActivePlace>
+            )
             : undefined
       }
       headerActions={<TenantProjectSwitcher />}
-      title={
-        published?.title ? published.title
-        : reference ? tRoot(destTitleKey(reference))
-        : group ? t(group.labelKey)
-        : tPanel('title')
-      }
-      // An index of one is not a choice, and `DestinationIndex` already returns
-      // null for it — so the column is offered only when there is something in it.
+      title={ownTitle ?? <ActivePlaceName fallback={tPanel('title')} />}
+      // The place can depend on `?tab=`, which only the title's own boundary reads;
+      // the dialog is named by the destination the path alone already tells.
+      ariaLabel={ownTitle ?? (group ? t(group.labelKey) : tPanel('title'))}
       index={
-        sections
-          ? (
-            <ReferenceIndex
-              sections={sections}
-              label={tRefSection('label')}
-              activeId={published?.activeId}
-              onSelect={selectSection ?? undefined}
-            />
-          )
-          : items.length > 1 ? <ShellIndex orientation="vertical" /> : undefined
+        sections && (
+          <ReferenceIndex
+            sections={sections}
+            label={tRefSection('label')}
+            activeId={published?.activeId}
+            onSelect={selectSection ?? undefined}
+          />
+        )
       }
     >
       {/* `.panel-body` on BOTH branches, because the thing they share is the one
@@ -262,6 +260,7 @@ export function ShellPanel({ children }: { children: React.ReactNode }) {
           gutter so the hero stops running into the drawer's left border while
           the bands still paint edge to edge. */}
       <div className={reference ? 'panel-body ref-panel-body' : 'panel-body'}>
+        <ShellIndex />
         {children}
       </div>
     </SlideOutPanel>

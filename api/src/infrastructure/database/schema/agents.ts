@@ -909,8 +909,8 @@ export const artifactAssignments = pgTable('artifact_assignments', {
  * Canonical agent-assignment model (migration 0082). An agent is registered once
  * (tenant-scoped, identified by agentKind+agentRef) and ASSIGNED to many platform
  * aspects from one place:
- *   scope          — project | workflow | security | swimlane | brain | chat | global | workspace
- *   scopeId        — target id within that scope (project/workflow/swimlane id…); NULL for brain/global/workspace
+ *   scope          — project | workflow | security | swimlane | brain | chat | global | workspace | canvas
+ *   scopeId        — target id within that scope (project/workflow/swimlane id, creation session id for canvas…); NULL for brain/global/workspace
  *   executionScope — project | global (e.g. a workflow runs under a project, or tenant-wide)
  * This is the single source the surfaces read. Read and write it through
  * `application/agent/AgentAssignmentService.ts` (lane staffing through
@@ -932,19 +932,24 @@ export const artifactAssignments = pgTable('artifact_assignments', {
  * stage-specific columns documented below. Read it through
  * `application/swimlane/laneAgentAssignments.ts`, which is the only place the scope
  * predicate is written.
+ *
+ * ── AN AGENT IN A SESSION (migration 1435) ──────────────────────────────────
+ * `scope = 'canvas'` is an agent's work in one creation session (`scope_id` = its id): what it
+ * does (`taskTemplate`), on which `model`, and what it may touch (`access`). Read and written
+ * through `application/canvas/agents/sessionAgentAssignments.ts`.
  */
 export const agentAssignments = pgTable('agent_assignments', {
   id:             uuid('id').primaryKey().defaultRandom(),
   tenantId:       integer('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
   segmentId:      uuid('segment_id').references(() => segments.id, { onDelete: 'cascade' }),
-  agentKind:      varchar('agent_kind', { length: 16 }).notNull(),  // workforce | registered
+  agentKind:      varchar('agent_kind', { length: 16 }).notNull(),  // workforce | registered; canvas rows also builtin | manifest
   agentRef:       varchar('agent_ref', { length: 64 }).notNull(),
-  scope:          varchar('scope', { length: 24 }).notNull(),       // project|workflow|architecture|security|swimlane|brain|global
+  scope:          varchar('scope', { length: 24 }).notNull(),       // project|workflow|architecture|security|swimlane|brain|global|canvas
   scopeId:        varchar('scope_id', { length: 64 }),              // target id; NULL for brain/global
   executionScope: varchar('execution_scope', { length: 16 }).notNull().default('project'),  // project|global
   role:           varchar('role', { length: 64 }).notNull().default('default'),
   // ── SCOPE-QUALIFIED STAGE COLUMNS (migration 1085) ────────────────────────
-  // Null for every scope but 'swimlane'. A lane assignment carries stage semantics no
+  // Null for every scope but 'swimlane' (`taskTemplate` and `model` also serve 'canvas'). A lane assignment carries stage semantics no
   // other scope has, and folding `swimlane_agent_assignments` in without them would have
   // deleted the operator's runtime choice — the very data a previous fix had to restore
   // when the drag path ignored it and sent every lane agent to the cloud.
@@ -968,6 +973,9 @@ export const agentAssignments = pgTable('agent_assignments', {
   projectId:      bigint('project_id', { mode: 'number' }).references(() => projects.id, { onDelete: 'cascade' }),
   /** Per-agent rules bound into every run of this agent (project or workspace row). */
   governance:     text('governance'),
+  // ── SESSION COLUMN (migration 1435) ──────────────────────────────────────
+  /** 'canvas' rows only: object access, ask-first tools and acceptance criteria. Shape and parsing: `application/canvas/agents/sessionAgentAccess.ts`. */
+  access:         jsonb('access'),
   addedBy:        varchar('added_by', { length: 36 }).references(() => users.id, { onDelete: 'set null' }),
   createdAt:      timestamp('created_at').notNull().defaultNow(),
   updatedAt:      timestamp('updated_at').notNull().defaultNow(),

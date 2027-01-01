@@ -13,6 +13,7 @@
  * (unless a manifest of an earlier attach names it).
  */
 
+import { ASSET_MAX_MODEL_BYTES, modelMimeType } from '@builderforce/asset-limits';
 import { destinationKey, type LocalRecord } from '@builderforce/local-first';
 import { writeRecord } from './boardJournal';
 import { BoardCommitError, type BoardWriteContext } from './boardCommit';
@@ -63,7 +64,11 @@ async function attachOnce(ctx: BoardWriteContext, blobs: BlobStore, input: Attac
   if (!owner || owner.deletedAt) throw new BoardCommitError('board_not_found', `No local board: ${input.boardId}`);
   // Held already, manifest and bytes: nothing to write. Bytes that were evicted after their upload are put back for the new reference.
   if (input.mediaId && heldBy(await manifest()) && (await blobs.ids(mediaId)).includes(mediaId)) return { mediaId, url: mediaUrl(mediaId) };
-  const stored = await blobs.put(mediaId, input.file, { partition: destinationKey(owner.destination) });
+  const stored = await blobs.put(mediaId, input.file, {
+    partition: destinationKey(owner.destination),
+    // A 3D model keeps the workspace asset store's own ceiling for one; the browser often knows it only by its name.
+    ...(modelMimeType(input.file.type, input.name) ? { fileBytes: ASSET_MAX_MODEL_BYTES } : {}),
+  });
   try {
     await ctx.store.transact(async (tx) => {
       const header = await tx.get<BoardPayload>(CANVAS_BOARD, input.boardId);

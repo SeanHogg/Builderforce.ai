@@ -400,6 +400,19 @@ describe('createHostModelStream', () => {
       const kimi = { ref: 'local/kimi-code/k3', provider: 'kimi-code' as const, model: 'k3', endpoint: { baseUrl: 'https://api.kimi.ai/coding/v1', token: 't' } };
       const pool = { ...hello, routingMode: 'byo_pool' as const };
 
+      it('orders gateway legs around a host account and stops as soon as the host serves', async () => {
+        const order: string[] = [];
+        const stream = createHostModelStream({
+          accounts: async () => ({ accounts: [kimi] }),
+          failoverPolicy: () => ({ mode: 'auto-select', candidates: [], notify: true, byoVendors: ['xai', 'kimi-code', 'openai'] }),
+          cloud: () => async (call) => { order.push(...call.byoVendors!); throw new Error('offline'); },
+          fetch: async () => { order.push('kimi'); return sse('from-kimi'); },
+          fit: async (m) => m,
+        });
+        expect((await stream(pool)).text).toBe('from-kimi');
+        expect(order).toEqual(['xai', 'kimi']);
+      });
+
       it('Specific: a connected account (Kimi) serves; the gateway and the device runtimes are not called', async () => {
         const { cloud, calls } = fakeCloud();
         const probes = vi.fn(async () => [synapse]);

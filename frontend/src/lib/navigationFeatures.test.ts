@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NAV_GROUPS } from './navGroups';
-import { filterNavigationGroups, navigationFeatureForPath } from './navigationFeatures';
+import { filterNavigationGroups, NAVIGATION_FEATURE_IDS, navigationFeatureForPath } from './navigationFeatures';
 
 describe('navigation feature filtering', () => {
   it('keeps core navigation while hiding disabled optional modules', () => {
@@ -18,5 +18,10 @@ describe('navigation feature filtering', () => {
     expect(navigationFeatureForPath('/projects?tab=tasks')).toBe('projects');
     expect(navigationFeatureForPath('/workforce/plan')).toBe('workforce');
     expect(navigationFeatureForPath('/settings')).toBeUndefined();
+  });
+
+  it('regression: every switch the API accepts controls a real menu row', () => {
+    const ids = new Set(NAV_GROUPS.map((group) => group.id));
+    for (const id of NAVIGATION_FEATURE_IDS) expect(ids, id).toContain(id);
   });
 });

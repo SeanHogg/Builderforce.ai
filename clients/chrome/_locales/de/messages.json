@@ -741,6 +741,50 @@
     "message": "Premium – Abrechnung zum Selbstkostenpreis + 1 ¢ pro Anfrage",
     "description": "Funding line: premium model"
   },
+  "failoverAutoSelect": {
+    "message": "Bei Ausfall automatisch ein anderes Modell wählen",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverAutoSelectHint": {
+    "message": "Fällt das gewählte Modell aus, wird eines deiner anderen Modelle versucht, statt abzubrechen.",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverListHeading": {
+    "message": "Ausweichmodelle, in Reihenfolge",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverListEmpty": {
+    "message": "Noch keine Ausweichmodelle – der Durchlauf stoppt, wenn deine Wahl ausfällt.",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverAddModel": {
+    "message": "Ausweichmodell hinzufügen",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverListFull": {
+    "message": "Die Ausweichliste ist voll – entferne ein Modell, um ein weiteres hinzuzufügen.",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverAccountOrder": {
+    "message": "Reihenfolge eigener Konten",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverCloudOrder": {
+    "message": "Cloud-Reihenfolge verwenden",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverMoveUp": {
+    "message": "Nach oben",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverMoveDown": {
+    "message": "Nach unten",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverRemove": {
+    "message": "Entfernen",
+    "description": "Connected account and model failover controls"
+  },
   "optPaidCostDetail": {
     "message": "{input} Eingabe / {output} Ausgabe pro 1 Mio. Token + $$0.01 pro Anfrage",
     "description": "Premium price line; keep {input} and {output}"

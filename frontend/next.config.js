@@ -374,6 +374,10 @@ const nextConfig = {
       // install of its own: its imports resolve to the frontend's one copy (webpack: the
       // `resolve.modules` fallback below).
       three: './node_modules/three/build/three.module.js',
+      // The model import / export engine (`@builderforce/stage3d/models`): an alias covers only the specifier it names.
+      'three/examples/jsm/loaders/GLTFLoader.js': './node_modules/three/examples/jsm/loaders/GLTFLoader.js',
+      'three/examples/jsm/exporters/GLTFExporter.js': './node_modules/three/examples/jsm/exporters/GLTFExporter.js',
+      'three/examples/jsm/utils/SkeletonUtils.js': './node_modules/three/examples/jsm/utils/SkeletonUtils.js',
       '@react-three/fiber': './node_modules/@react-three/fiber/dist/react-three-fiber.esm.js',
       '@react-three/drei': './node_modules/@react-three/drei/index.js',
       '@react-three/rapier': './node_modules/@react-three/rapier/dist/react-three-rapier.esm.js',

@@ -22,6 +22,7 @@ import { isUndispatchedOutcome } from '../../../application/llm/deterministic/de
 import { pricesForCall } from '../../../application/llm/catalogView';
 import { GUEST_TOKEN_PREFIX } from '../../../application/guest/guestToken';
 import { proxyCanServe, proxyForCompletion, requestedRoutingMode } from '../../../application/llm/gatewayCompletionProxy';
+import { cleanByoVendors } from '@builderforce/model-catalog';
 import { requestByoRotation } from './requestByoRotation';
 import { expandGatewayModelRefs, recordGatewayChatModelActivity } from '../../../application/llm/gatewayChatSupport';
 import { logCascadeFailovers, logUsage } from '../../../application/llm/gatewayUsageLog';
@@ -133,10 +134,14 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
       creditPolicy,
       ...(routingMode ? { routingMode } : {}),
     });
+    // A host may split the pool around a locally dispatched account. Never forward routing metadata upstream.
+    const requestedVendors = cleanByoVendors(bodyAny.byoVendors);
+    delete bodyAny.byoVendors;
     const byoRotation = await requestByoRotation(c, access, {
       source: 'presentation/routes/llm/chatCompletionsRoutes.ts',
       ...(routingMode ? { requested: routingMode } : {}),
     });
+    if (routingMode === 'byo_pool' && requestedVendors.length) byoRotation.byoVendors = requestedVendors;
     // What kind of call this is, for the usage row — validated so a client can never write
     // an arbitrary string into the ledger. The proxy reads the same field to order the seed.
     const bodyRole = isModelRole(bodyAny.role) ? bodyAny.role : null;

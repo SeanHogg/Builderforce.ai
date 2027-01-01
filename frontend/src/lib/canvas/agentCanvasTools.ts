@@ -29,6 +29,7 @@ import {
 import { canvasChangesCanAutoApply, type ProposedCanvasChange } from '@/domains/canvas/domain/canvasChange';
 import { manifestAgentRef } from '@/lib/canvas/manifestAgents';
 import { callAgentCanvasToolApi } from '@/lib/canvas/agentCanvasToolApi';
+import { canvasCallRoute, wasAssigned } from '@/lib/sessionAgents/sessionAssignments';
 
 /** Who an agent's canvas call is attributed to. */
 export interface AgentCanvasAuthor {
@@ -163,6 +164,8 @@ function attribute(change: ProposedCanvasChange, author: AgentCanvasAuthor): Pro
 interface ConnectedCanvas {
   host: AgentCanvasToolHost;
   actions: () => readonly BrainAction[];
+  /** The server session the board belongs to, or null for a draft on this device (nobody can be assigned there). */
+  sessionId?: () => string | null;
 }
 
 let connected: ConnectedCanvas | null = null;
@@ -183,23 +186,28 @@ export function connectedAgentCanvasHost(): ConnectedCanvas | null {
 /**
  * The workforce's view of the canvas (agent-workforce `WorkforceCanvasPort`), resolved at call time.
  *
- * This tab's open canvas runs a call in-process (the Brain's own BrainActions). With no canvas open here, a call goes to the
- * board through the API (`callAgentCanvasToolApi`) when `boardSessionId` names one — so a workforce launched from the
- * dashboard, or a headless run, still builds the board — and is answered `unavailable` only when there is no board to name.
+ * An agent ASSIGNED to the session always works through the API (`callAgentCanvasToolApi`), which applies its saved access; the
+ * open board receives the change through its sync. For any other agent, this tab's open canvas runs the call in-process (the
+ * Brain's own BrainActions). With no canvas open here, a call goes to the board through the API when `boardSessionId` names
+ * one — so a workforce launched from the dashboard, or a headless run, still builds the board — and is answered
+ * `unavailable` only when there is no board to name.
  */
 export function workforceCanvasPort(grantsAccepted: () => boolean, boardSessionId?: () => string | null) {
+  const sessionOf = (canvas: ConnectedCanvas | null) => (canvas?.sessionId ?? boardSessionId)?.() ?? null;
   return {
     schemas(agent: { id: string; tools: readonly string[] }): ToolSchema[] {
       const canvas = connected;
-      if (canvas) return agentCanvasToolDefinitions(agent, canvas.actions());
-      // No canvas open at the run's start: advertise the grants with the contract's argument schemas, so the model can call
-      // them (through the API) or be answered with why it cannot run.
+      const sessionId = sessionOf(canvas);
+      if (canvas && !(sessionId && wasAssigned(sessionId, agent.id))) return agentCanvasToolDefinitions(agent, canvas.actions());
+      // The call will go through the API: advertise the grants with the contract's argument schemas, so the model can call
+      // them or be answered with why it cannot run.
       return grantedCanvasToolSchemas(agent) as ToolSchema[];
     },
     async call(agent: { id: string; tools: readonly string[] }, name: string, args: Record<string, unknown>): Promise<AgentCanvasToolOutcome> {
       const canvas = connected;
-      const sessionId = canvas ? null : boardSessionId?.() ?? null;
-      if (!canvas && sessionId) {
+      const sessionId = sessionOf(canvas);
+      // The route was asked for THIS canvas: one that closed or was replaced meanwhile is not written to.
+      if (sessionId && (!canvas || await canvasCallRoute(sessionId, agent.id) === 'session' || connected !== canvas)) {
         const decision = decideCanvasAgentToolCall(agent, name, grantsAccepted());
         if (!decision.allowed) return { ok: false, code: decision.code, reason: decision.reason };
         // The shared client already speaks the in-tab refusal vocabulary (the API's extra codes read as `unavailable`, reason intact).
@@ -216,6 +224,8 @@ export function workforceCanvasPort(grantsAccepted: () => boolean, boardSessionI
  * removal waits for a person even when the Brain's Auto mode is on.
  */
 export function useAgentCanvasToolHost(deps: {
+  /** The server session, or null for a draft on this device. */
+  sessionId: string | null;
   canvasActions: readonly BrainAction[];
   stage: AgentCanvasStage;
   proposedChanges: ProposedCanvasChange[];
@@ -241,6 +251,6 @@ export function useAgentCanvasToolHost(deps: {
         if (canvasChangesCanAutoApply(next)) live.current.setAutoApplyPending(true);
       },
     });
-    return connectAgentCanvasHost({ host, actions: () => live.current.canvasActions });
+    return connectAgentCanvasHost({ host, actions: () => live.current.canvasActions, sessionId: () => live.current.sessionId });
   }, [stage]);
 }

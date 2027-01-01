@@ -9,7 +9,7 @@
 
 import { useRef, useState } from 'react';
 import {
-    ROOM_DESIGN_FILE_MAX_BYTES, ROOM_FURNITURE_KINDS, ROOM_LAYOUT_PRESETS, canvasRoomDesignFrom, isRoomDesignDocument, isRoomLayoutId,
+    ROOM_DESIGN_FILE_MAX_BYTES, ROOM_FURNITURE_KINDS, ROOM_LAYOUT_PRESETS, canvasRoomDesignFrom, isRoomDesignDocument, isRoomDesignReadOnly, isRoomLayoutId,
     meshFormatFromFileName, roomDesignSummary,
     updateRoomFloor, updateRoomWall, type CanvasRoomDesign, type RoomFurnitureKind, type RoomLayoutId,
 } from '@builderforce/creation-canvas-contract';
@@ -78,7 +78,10 @@ export function RoomDesignerRail({ design, change, applyPreset, title, rooms, se
     };
     const takeDesign = (parsed: unknown) => {
         const next = roomDesignFromUpload(parsed);
-        if (next) change(next); else setError(labels.uploadDesignFailed);
+        if (!next) setError(labels.uploadDesignFailed);
+        // Taking it would write back only the part of it this version understands.
+        else if (isRoomDesignReadOnly(next)) setError(labels.newerVersion);
+        else change(next);
     };
     const uploadDesign = async (file: File) => {
         setError(null);
@@ -95,25 +98,34 @@ export function RoomDesignerRail({ design, change, applyPreset, title, rooms, se
         } catch { setError(labels.uploadDesignFailed); }
     };
 
+    const roomsSection = <section className="aw-rd-sect">
+        <h4>{labels.rooms}</h4>
+        <p className="aw-rd-status" role="status">{counts(summary.seats, summary.pieces, summary.area)}</p>
+        {rooms && rooms.list.length === 0 && <p className="aw-rd-hint">{labels.standupNote}</p>}
+        {rooms && rooms.list.length > 1 && rooms.list.map((candidate) => {
+            const here = rooms.activeId === candidate.id;
+            return <div key={candidate.id} className="aw-rd-roomrow">
+                <span className="aw-rd-roomname">
+                    <strong>{candidate.title || layoutName(candidate.layout)}</strong>
+                    <small>{counts(candidate.seats, candidate.pieces, candidate.area)}</small>
+                </span>
+                <button type="button" className="ds-btn sm" aria-pressed={here} disabled={here} onClick={() => rooms.choose(candidate.id)}>
+                    {here ? labels.meetingHere : labels.meetHere}
+                </button>
+            </div>;
+        })}
+    </section>;
+    // Another room can still be chosen; this one can only be looked at.
+    if (isRoomDesignReadOnly(design)) return <aside className="aw-rd" aria-label={labels.rail} data-testid="room-designer">
+        <div className="aw-rd-scroll">
+            {roomsSection}
+            <section className="aw-rd-sect"><p className="aw-rd-hint" data-testid="room-designer-newer">{labels.newerVersion}</p></section>
+        </div>
+    </aside>;
+
     return <aside className="aw-rd" aria-label={labels.rail} data-testid="room-designer">
         <div className="aw-rd-scroll">
-            <section className="aw-rd-sect">
-                <h4>{labels.rooms}</h4>
-                <p className="aw-rd-status" role="status">{counts(summary.seats, summary.pieces, summary.area)}</p>
-                {rooms && rooms.list.length === 0 && <p className="aw-rd-hint">{labels.standupNote}</p>}
-                {rooms && rooms.list.length > 1 && rooms.list.map((candidate) => {
-                    const here = rooms.activeId === candidate.id;
-                    return <div key={candidate.id} className="aw-rd-roomrow">
-                        <span className="aw-rd-roomname">
-                            <strong>{candidate.title || layoutName(candidate.layout)}</strong>
-                            <small>{counts(candidate.seats, candidate.pieces, candidate.area)}</small>
-                        </span>
-                        <button type="button" className="ds-btn sm" aria-pressed={here} disabled={here} onClick={() => rooms.choose(candidate.id)}>
-                            {here ? labels.meetingHere : labels.meetHere}
-                        </button>
-                    </div>;
-                })}
-            </section>
+            {roomsSection}
 
             <section className="aw-rd-sect">
                 <h4>{labels.presets}</h4>

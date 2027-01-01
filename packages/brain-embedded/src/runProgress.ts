@@ -36,6 +36,7 @@ import { callSignature, isCacheAnswered, oneSpelling, subjectOf, targetSignature
 import { BACK_TO_BACK_AT, WaitCeiling, delegatedChangedPathsOf, delegationReportedOf, isDelegationTool, waitDigestOf } from '@builderforce/agent-tools/run-guards';
 import { codeChangesOf } from './codeChanges';
 import type { BrainMessage } from './types';
+import { WORKFLOW_EVENT_PREFIX } from '@builderforce/agent-run';
 import { splitRuns } from './runSlices';
 
 /** One target the run went back to more than once. */
@@ -149,7 +150,7 @@ export interface RunProgress {
   /** Measured time inside model completions / inside tools (ms). */
   modelMs: number;
   toolMs: number;
-  /** The single slowest step, whatever kind — usually the one worth fixing. */
+  /** Slowest recorded step excluding the workflow spans that wrap the steps. */
   slowestStep: { label: string; ms: number } | null;
 }
 
@@ -310,12 +311,18 @@ function progressOf(events: BrainTraceEvent[], editIntent: boolean, workItemsAsk
     if (Number.isFinite(t)) timed.push({ t, ms });
     if (ev.category === 'llm') modelMs += ms;
     else if (ev.category === 'tool') toolMs += ms;
+    if (ev.label === WORKFLOW_EVENT_PREFIX || ev.label.startsWith(WORKFLOW_EVENT_PREFIX + '.')) continue;
     if (ms > 0 && (!slowestStep || ms > slowestStep.ms)) slowestStep = { label: ev.label, ms };
   }
   timed.sort((a, b) => a.t - b.t);
   let idleMs = 0;
-  for (let i = 1; i < timed.length; i++) {
-    const uncovered = timed[i]!.t - timed[i - 1]!.t - timed[i]!.ms;
+  // Walk backwards. A later completion can cover an apparent gap before a
+  // nested trace event (e.g. a child update during a ten-minute wait).
+  let coveredFrom = Infinity;
+  for (let i = timed.length - 1; i > 0; i--) {
+    const { t, ms } = timed[i]!;
+    coveredFrom = Math.min(coveredFrom, t - Math.max(0, ms));
+    const uncovered = coveredFrom - timed[i - 1]!.t;
     if (uncovered > IDLE_GAP_MS) idleMs += uncovered;
   }
   const wallClockMs = timed.length > 1 ? timed[timed.length - 1]!.t - timed[0]!.t : 0;

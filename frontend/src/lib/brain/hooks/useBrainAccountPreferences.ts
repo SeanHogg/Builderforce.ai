@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChatModelSelection } from '@/components/ChatInput';
 import type { BrainEffort } from '@/lib/brain';
 import { accountBrainPreferencesApi, type AccountBrainPreferences } from '@/lib/accountBrainPreferencesApi';
+import { webByoOrder } from '../webByoOrder';
 import { recordedFailure } from '@/lib/reportError';
 import { DEFAULT_FAILOVER_SETTINGS, changedPreferences, parseFailoverSettings, useExecutionStepsPreference, type FailoverSettings } from '@seanhogg/builderforce-brain-embedded';
 
@@ -26,21 +27,32 @@ export function useBrainAccountPreferences() {
   // not gate a human's authority over their own defaults.
   useEffect(() => {
     let live = true;
+    const request = webByoOrder.beginRead();
+    const scope = request.id;
+    const retry = () => { void webByoOrder.retry().catch(recordedFailure('Retrying BYO order', undefined)); };
+    window.addEventListener('online', retry);
     accountBrainPreferencesApi.get()
-      .then(({ preferences }) => {
+      .then(async ({ preferences }) => {
+        await webByoOrder.refresh(request, preferences.byoVendors).catch(recordedFailure('Caching BYO order', undefined));
         if (!live) return;
         setEffort(preferences.effort);
         setThinking(preferences.thinking);
         setWebBrowsing(preferences.webBrowsing);
         setModelSelection(preferences.modelSelection);
         setResponseInstructions(preferences.responseInstructions);
-        setFailover(parseFailoverSettings(preferences));
+        const settings = parseFailoverSettings(preferences);
+        if (scope && scope === webByoOrder.scope()) settings.byoVendors = webByoOrder.cached();
+        setFailover(settings);
         setStoredExecutionSteps(preferences.showExecutionSteps);
       })
       // Signed-out/embed surfaces keep the safe defaults; the reason is recorded (an API request the client already surfaced is not repeated).
-      .catch(recordedFailure('Reading the account Brain preferences', undefined))
+      .catch((error: unknown) => {
+        recordedFailure('Reading the account Brain preferences', undefined)(error);
+        const byoVendors = webByoOrder.cached();
+        if (live && byoVendors.length) setFailover({ ...DEFAULT_FAILOVER_SETTINGS, byoVendors });
+      })
       .finally(() => { if (live) setAccountPreferencesReady(true); });
-    return () => { live = false; };
+    return () => { live = false; window.removeEventListener('online', retry); };
   }, []);
   // What the server last held for THIS writer (loaded, or sent). Only keys that differ from it
   // are sent, so a surface that loaded before another one changed a value never overwrites it.
@@ -52,6 +64,16 @@ export function useBrainAccountPreferences() {
     saved.current ??= current;
     const patch = changedPreferences(saved.current, current);
     if (Object.keys(patch).length === 0) return;
+    if (patch.byoVendors && webByoOrder.scope()) {
+      const vendors = patch.byoVendors;
+      delete patch.byoVendors;
+      saved.current.byoVendors = vendors;
+      void webByoOrder.save(vendors).catch((error: unknown) => {
+        recordedFailure('Saving BYO order', undefined)(error);
+        setFailover((value) => value.byoVendors === vendors ? { ...value, byoVendors: webByoOrder.cached() } : value);
+      });
+      if (!Object.keys(patch).length) return;
+    }
     const timer = window.setTimeout(() => {
       void accountBrainPreferencesApi.update(patch)
         .then(() => { saved.current = { ...saved.current!, ...patch }; })

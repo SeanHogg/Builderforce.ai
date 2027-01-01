@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent World · Navigation | Builderforce.ai</title>
+<!-- Design: a one-row header and a short menu that hand navigation over to the 3D world.
+     Merges agent-world-sessions: sessions are areas on the coast (Idea Town), objects joined by streets are Systems.
+     Source: agent-world-navigation.src.html. Build: node build-code-visualizer.mjs agent-world-navigation -->
+<style>
+:root[data-theme="dark"] {
+  --bg:#0c1321; --surface:#101928; --raised:#172338; --hover:#1e2e47; --text:#e8eefa; --muted:#9aabc5; --line:#263550; --line-strong:#3a506e;
+  --accent:#4d9eff; --on-accent:#07162b; --ok:#34d399; --need:#ff7a72; --on-need:#2b0705; --glass:rgba(13,22,38,.94); --shadow:0 14px 44px rgba(0,0,0,.42);
+  --sky:#0f6f9c;
+  --idea:#fbbf24; --make:#4d9eff; --run:#34d399; --measure:#a78bfa; --reach:#f472b6; --mine:#5eead4;
+}
+:root[data-theme="light"] {
+  --bg:#f1f5f9; --surface:#ffffff; --raised:#f3f6fb; --hover:#e6edf7; --text:#0f172a; --muted:#51617a; --line:#dbe2ec; --line-strong:#b4c1d3;
+  --accent:#2d60ff; --on-accent:#ffffff; --ok:#047857; --need:#c62828; --on-need:#ffffff; --glass:rgba(255,255,255,.96); --shadow:0 14px 40px rgba(20,35,65,.18);
+  --sky:#2ba7d0;
+  --idea:#b45309; --make:#2d60ff; --run:#047857; --measure:#6d28d9; --reach:#be185d; --mine:#0f766e;
+}
+:root { --rail:76px; --head:52px; --foot:48px; --keep:100%; }
+:root[data-theme="light"] { --keep:62%; }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+html,body { height:100%; }
+body { margin:0; overflow:hidden; background:var(--bg); color:var(--text); font:14px/1.45 ui-sans-serif,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+button,input,select { font:inherit; color:inherit; }
+button { cursor:pointer; background:none; border:0; padding:0; text-align:inherit; }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+svg.i { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; }
+.muted { color:var(--muted); }
+.grow { flex:1; min-width:0; }
+.clip { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.count { min-width:18px; height:18px; padding:0 5px; border-radius:9px; background:var(--need); color:var(--on-need); font-size:11px; font-weight:700; line-height:18px; text-align:center; flex:none; font-variant-numeric:tabular-nums; }
+.tile { width:30px; height:30px; border-radius:8px; display:grid; place-items:center; flex:none; color:var(--h); background:color-mix(in srgb,var(--h) 15%,transparent); }
+.btn { display:inline-flex; align-items:center; justify-content:center; gap:7px; height:34px; padding:0 12px; border-radius:8px; border:1px solid var(--line); background:var(--raised); white-space:nowrap; font-weight:550; }
+.btn:hover { background:var(--hover); border-color:var(--line-strong); }
+.btn.quiet { border-color:transparent; background:none; }
+.btn.quiet:hover { background:var(--hover); }
+.btn.primary { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+.btn.sm { height:30px; padding:0 10px; font-size:13px; }
+.btn[aria-expanded="true"],.btn[aria-pressed="true"] { background:var(--hover); border-color:var(--line-strong); }
+
+/* header: one row */
+header { position:fixed; inset:0 0 auto 0; height:var(--head); z-index:40; display:flex; align-items:center; gap:6px; padding-right:12px; background:var(--surface); border-bottom:1px solid var(--line); }
+#logo { width:var(--rail); height:100%; display:grid; place-items:center; flex:none; }
+#logo svg { width:26px; height:28px; }
+#crumbs { display:flex; align-items:center; gap:2px; min-width:0; flex:1; }
+#crumbs .sep { color:var(--muted); display:inline-flex; } #crumbs .sep svg { width:14px; height:14px; }
+.crumb { height:34px; padding:0 9px; border-radius:8px; display:inline-flex; align-items:center; gap:7px; min-width:0; color:var(--muted); white-space:nowrap; }
+.crumb svg.i { width:15px; height:15px; }
+.crumb:hover { background:var(--hover); color:var(--text); }
+.crumb[aria-current] { color:var(--text); font-weight:650; }
+.crumb.project { color:var(--text); font-weight:650; }
+.crumb .dot { width:8px; height:8px; border-radius:3px; background:var(--h); flex:none; }
+#saved { display:inline-flex; align-items:center; gap:7px; color:var(--muted); font-size:13px; padding:0 8px; }
+#saved i { width:8px; height:8px; border-radius:50%; background:var(--ok); }
+.stack { display:flex; } .face { width:28px; height:28px; border-radius:50%; display:grid; place-items:center; font-size:11px; font-weight:700; background:color-mix(in srgb,var(--h) 26%,var(--surface)); color:var(--text); border:2px solid var(--surface); flex:none; }
+.stack .face + .face { margin-left:-4px; }
+#people { padding:0 8px 0 5px; border-radius:17px; }
+
+/* the menu: labelled rail, or a list that slides over the world */
+nav { position:fixed; top:var(--head); bottom:0; left:0; width:var(--rail); z-index:30; display:flex; flex-direction:column; background:var(--surface); border-right:1px solid var(--line); padding:8px; gap:2px; transition:width .24s cubic-bezier(.2,.8,.2,1); }
+nav.open { width:min(300px,100vw); box-shadow:var(--shadow); }
+.navscroll { flex:1; min-height:0; overflow:hidden auto; scrollbar-width:none; display:flex; flex-direction:column; gap:2px; margin:0 -8px; padding:0 8px; }
+.nav { position:relative; width:100%; min-height:54px; border-radius:10px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font-size:12px; color:var(--muted); flex:none; }
+.nav svg.i { width:21px; height:21px; }
+.nav:hover,.nav.hot { background:var(--hover); color:var(--text); }
+.nav .hue { color:var(--h); }
+.nav[aria-current] { color:var(--text); font-weight:650; background:color-mix(in srgb,var(--h) 16%,var(--surface)); }
+.nav .count { position:absolute; top:4px; right:2px; min-width:16px; height:16px; line-height:16px; padding:0 4px; }
+.nav kbd { display:none; }
+nav hr { width:calc(100% - 16px); border:0; border-top:1px solid var(--line); margin:6px 8px; flex:none; }
+nav.open .nav { flex-direction:row; justify-content:flex-start; min-height:42px; padding:0 12px 0 19px; gap:16px; font-size:14px; }
+nav.open .nav .count { position:static; margin-left:auto; }
+nav.open .nav kbd { display:inline; margin-left:auto; font:12px ui-monospace,Consolas,monospace; color:var(--muted); }
+.kids { display:none; } nav.open .kids { display:grid; gap:1px; padding:2px 0 8px 27px; position:relative; }
+nav.open .kids::before { content:""; position:absolute; left:29px; top:2px; bottom:10px; width:2px; border-radius:1px; background:color-mix(in srgb,var(--h) 45%,transparent); }
+.place { display:flex; align-items:center; gap:10px; width:100%; min-height:34px; padding:3px 12px; border-radius:8px; color:var(--muted); min-width:0; }
+.kids .place { padding-left:16px; }
+.place svg.i { width:16px; height:16px; color:var(--h); }
+.place:hover,.place.hot { background:var(--hover); color:var(--text); }
+.place[aria-current] { color:var(--text); font-weight:650; background:color-mix(in srgb,var(--h) 16%,transparent); }
+#me .face { width:30px; height:30px; border:0; background:#137b83; color:#fff; }
+nav.open #me { padding-left:14px; gap:12px; } nav.open #me small { display:block; }
+#me small { display:none; font-weight:400; color:var(--muted); font-size:12px; line-height:1.2; }
+#legal { display:flex; align-items:center; justify-content:center; gap:4px; border-top:1px solid var(--line); margin:4px -8px -8px; padding:5px 8px; min-height:44px; font-size:12px; color:var(--muted); flex:none; }
+#legal .txt { display:none; } nav.open #legal .txt { display:block; flex:1; padding-left:10px; line-height:1.3; white-space:nowrap; }
+.mini { position:relative; width:28px; height:32px; border-radius:8px; display:grid; place-items:center; color:var(--muted); } .mini:hover,.mini[aria-expanded="true"] { background:var(--hover); color:var(--text); }
+.mini .new { position:absolute; top:4px; right:2px; width:8px; height:8px; border-radius:50%; background:var(--accent); border:1.5px solid var(--surface); }
+#toggle svg { transition:transform .2s; } nav.open #toggle svg { transform:rotate(180deg); }
+
+/* world */
+main { position:fixed; top:var(--head); left:var(--rail); right:0; bottom:var(--foot); background:var(--sky); overflow:hidden; }
+canvas { display:block; width:100%; height:100%; touch-action:none; cursor:grab; } canvas.hit { cursor:pointer; } canvas.drag { cursor:grabbing; }
+#labels { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+.tag { position:absolute; left:0; top:0; pointer-events:auto; display:inline-flex; align-items:center; gap:7px; height:30px; padding:0 10px; border-radius:8px; background:var(--glass); border:1px solid var(--line-strong); font-size:13px; font-weight:550; white-space:nowrap; will-change:transform; opacity:0; visibility:hidden; transition:opacity .2s,border-color .15s; }
+.tag.on { opacity:1; visibility:visible; }
+body[data-build] .tag { pointer-events:none; }
+.tag svg.i { width:15px; height:15px; color:var(--h); }
+.tag:hover,.tag.hot { border-color:var(--h); z-index:3; }
+.tag.town { height:46px; padding:0 14px 0 8px; border-radius:12px; font-size:15px; font-weight:650; gap:10px; }
+.tag.town small { display:block; font-size:12px; font-weight:400; color:var(--muted); line-height:1.2; }
+.tag.town b { display:block; line-height:1.25; }
+.tag.room { border-radius:15px; } .tag.room[aria-current] { background:var(--h); color:var(--surface); border-color:var(--h); }
+#title { position:absolute; top:14px; left:14px; max-width:min(400px,calc(100% - 100px)); transition:transform .24s cubic-bezier(.2,.8,.2,1); pointer-events:none; padding:12px 16px 14px; border-radius:14px; background:var(--glass); border:1px solid var(--line); }
+#title h1 { margin:0; font-size:24px; line-height:1.2; letter-spacing:-.01em; font-weight:680; text-wrap:balance; }
+#title p { margin:4px 0 0; color:var(--muted); }
+#title button { pointer-events:auto; margin-top:10px; }
+#cam { position:absolute; right:14px; bottom:16px; display:grid; gap:2px; padding:4px; border-radius:12px; background:var(--glass); border:1px solid var(--line); transition:transform .24s cubic-bezier(.2,.8,.2,1); z-index:2; }
+#cam button { width:36px; height:36px; border-radius:8px; display:grid; place-items:center; color:var(--muted); font-size:12px; font-weight:600; } #cam button:hover,#cam button[aria-pressed="true"],#cam button[aria-expanded="true"] { background:var(--hover); color:var(--text); }
+#dock { position:absolute; bottom:66px; left:50%; display:flex; gap:2px; padding:4px; border-radius:12px; background:var(--glass); border:1px solid var(--line-strong); box-shadow:var(--shadow); z-index:2; }
+#dock button { height:36px; min-width:36px; padding:0 9px; border-radius:8px; display:inline-flex; align-items:center; justify-content:center; gap:7px; color:var(--muted); } #dock button:hover,#dock button[aria-pressed="true"],#dock button[aria-expanded="true"] { background:var(--hover); color:var(--text); }
+#dock i { width:1px; background:var(--line); margin:6px 4px; }
+#dock button.main { color:var(--on-accent); background:var(--accent); } #dock button.main:hover { background:color-mix(in srgb,var(--accent) 85%,var(--text)); color:var(--on-accent); }
+#dock button:disabled { opacity:.4; cursor:default; }
+#ask { position:absolute; bottom:14px; left:50%; width:min(560px,calc(100% - 150px)); display:flex; gap:6px; align-items:center; padding:5px 5px 5px 12px; border-radius:12px; background:var(--glass); border:1px solid var(--line-strong); box-shadow:var(--shadow); z-index:2; } #ask > svg.i { color:var(--accent); } #ask input { flex:1; min-width:0; height:34px; border:0; background:none; outline:0; } #ask:focus-within { border-color:var(--accent); }
+#hint { position:absolute; top:14px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:10px; padding:6px 8px 6px 16px; border-radius:10px; background:var(--glass); border:1px solid var(--accent); z-index:4; box-shadow:var(--shadow); white-space:nowrap; }
+.tag.session { height:36px; border-radius:10px; border-color:color-mix(in srgb,var(--h) 70%,transparent); font-weight:650; } .tag.session::before { content:""; width:9px; height:9px; border-radius:50%; background:var(--h); } .tag.session em { font-style:normal; font-size:12px; min-width:20px; text-align:center; padding:1px 5px; border-radius:6px; background:color-mix(in srgb,var(--h) 22%,transparent); }
+.tag.street { height:22px; border-radius:11px; font-size:12px; font-weight:400; padding:0 8px; color:var(--muted); pointer-events:none; }
+.tag[aria-current] { border-color:var(--h); }
+.dotc { width:10px; height:10px; border-radius:50%; background:var(--h); flex:none; margin:0 3px; } .place .num { color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
+.sw { display:flex; gap:8px; padding:4px 10px 8px; flex-wrap:wrap; } .sw button { width:30px; height:30px; border-radius:50%; background:var(--c); border:3px solid var(--surface); box-shadow:0 0 0 1px var(--line-strong); } .sw button[aria-pressed="true"] { box-shadow:0 0 0 2.5px var(--text); }
+.bars { display:flex; align-items:flex-end; gap:8px; height:210px; margin:14px 0; } .bars div { flex:1; text-align:center; font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; } .bars i { display:block; border-radius:5px 5px 2px 2px; background:var(--h); margin:4px 0; }
+.cells { display:grid; grid-template-columns:repeat(auto-fill,minmax(88px,1fr)); gap:8px; margin:12px 0; } .cells label { font-size:12px; color:var(--muted); } .cells input,.pbody textarea { width:100%; border:1px solid var(--line-strong); border-radius:8px; background:var(--raised); color:var(--text); font:inherit; padding:7px 10px; } .pbody textarea { min-height:230px; line-height:1.6; resize:vertical; margin-top:12px; }
+.site { border:1px solid var(--line-strong); border-radius:10px; overflow:hidden; margin:12px 0; } .site header { all:unset; display:block; padding:7px 12px; font-size:12px; color:var(--muted); background:var(--raised); border-bottom:1px solid var(--line); } .site div { padding:34px 24px; background:color-mix(in srgb,var(--h) 13%,var(--surface)); } .site h4 { font-size:22px; margin:0 0 8px; line-height:1.2; text-wrap:balance; } .site p { margin:0 0 16px; color:var(--muted); }
+.check { display:flex; gap:10px; align-items:center; padding:9px 0; width:100%; border-bottom:1px solid var(--line); } .check input { width:17px; height:17px; accent-color:var(--accent); }
+.acts { display:flex; gap:8px; flex-wrap:wrap; margin-top:18px; }
+.fly { position:fixed; left:0; top:0; z-index:60; pointer-events:none; box-shadow:0 6px 24px color-mix(in srgb,var(--h) 45%,transparent); background:var(--surface); border:1.5px solid var(--h); }
+footer { position:fixed; left:var(--rail); right:0; bottom:0; height:var(--foot); display:flex; align-items:center; gap:4px; padding:0 10px; background:var(--surface); border-top:1px solid var(--line); font-size:13px; color:var(--muted); z-index:5; }
+footer button { height:32px; padding:0 9px; border-radius:6px; display:inline-flex; align-items:center; gap:7px; } footer button:hover { background:var(--hover); color:var(--text); } footer svg.i { width:15px; height:15px; }
+footer button { flex:none; } #live i { width:8px; height:8px; border-radius:50%; background:var(--muted); } #live[aria-pressed="true"] { color:var(--text); } #live[aria-pressed="true"] i { background:var(--ok); }
+#track { position:relative; flex:1; min-width:80px; height:34px; border-radius:7px; background:var(--raised); border:1px solid var(--line); margin:0 6px; } #track b { position:absolute; height:2px; border-radius:1px; background:var(--h); opacity:.55; } #track u { position:absolute; width:6px; height:6px; margin:-2px 0 0 -3px; border-radius:2px; background:var(--h); } #track input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:ew-resize; } #track::after { content:""; position:absolute; top:0; bottom:0; left:var(--at); width:2px; margin-left:-1px; background:var(--accent); pointer-events:none; } #track:focus-within { outline:2px solid var(--accent); }
+#now { width:250px; flex:none; } #clock { font-variant-numeric:tabular-nums; }
+#moved { border:1px dashed var(--line-strong); color:var(--text); }
+
+/* a place, opened: the one left panel, over the world */
+#panel { position:fixed; top:var(--head); bottom:var(--foot); left:var(--rail); width:min(440px,calc(100vw - var(--rail))); z-index:20; background:var(--surface); border-right:1px solid var(--line); box-shadow:var(--shadow); display:flex; flex-direction:column; transform:translateX(-105%); visibility:hidden; transition:transform .28s cubic-bezier(.2,.8,.2,1),width .24s,visibility 0s .28s; }
+#panel.on { transform:none; visibility:visible; transition-delay:0s; }
+#panel.wide { width:min(960px,calc(100vw - var(--rail) - 120px)); }
+.phead { padding:12px 16px 0; }
+.phead .bar { display:flex; align-items:center; gap:2px; margin:0 -8px 8px; }
+.ptitle { display:flex; gap:12px; align-items:center; } .ptitle .tile { width:42px; height:42px; border-radius:11px; } .ptitle .tile svg { width:22px; height:22px; }
+.ptitle h2,.ptitle input { margin:0; font-size:20px; font-weight:680; line-height:1.25; letter-spacing:-.01em; }
+.ptitle input { width:100%; background:none; border:1px solid transparent; border-radius:6px; padding:2px 6px; margin-left:-7px; text-overflow:ellipsis; } .ptitle input:hover { border-color:var(--line-strong); }
+.ptitle p { margin:2px 0 0; color:var(--muted); font-size:13px; }
+.rooms { display:flex; flex-wrap:wrap; gap:6px; padding:14px 16px; border-bottom:1px solid var(--line); }
+.rooms button { height:30px; padding:0 11px; border-radius:15px; border:1px solid var(--line); color:var(--muted); font-size:13px; display:inline-flex; align-items:center; gap:6px; } .rooms button:hover { background:var(--hover); color:var(--text); }
+.rooms button[aria-current] { color:var(--text); font-weight:650; border-color:var(--h); background:color-mix(in srgb,var(--h) 16%,transparent); }
+.pbody { flex:1; overflow:auto; padding:8px 16px 24px; scrollbar-width:thin; scrollbar-color:var(--line-strong) transparent; }
+.pbody h3 { font-size:14px; margin:18px 0 6px; }
+.rowx { display:flex; align-items:center; gap:12px; padding:11px 0; border-bottom:1px solid var(--line); } .rowx:last-child { border:0; }
+.rowx b { display:block; font-weight:600; } .rowx small { color:var(--muted); font-size:13px; display:block; }
+.empty { padding:28px 0; color:var(--muted); }
+.big { display:flex; gap:28px; margin:12px 0 16px; } .big b { display:block; font-size:28px; line-height:1.1; font-variant-numeric:tabular-nums; } .big span { color:var(--muted); font-size:13px; }
+.meter { display:grid; grid-template-columns:130px 1fr 40px; gap:10px; align-items:center; font-size:13px; padding:4px 0; } .meter i { height:8px; border-radius:4px; background:var(--h); } .meter span:last-child { text-align:right; font-variant-numeric:tabular-nums; color:var(--muted); }
+.journey { display:flex; margin:12px 0 4px; } .journey div { flex:1; font-size:12px; color:var(--muted); display:grid; gap:5px; } .journey div::before { content:""; height:5px; background:var(--line); border-radius:3px; margin-right:4px; } .journey .now { color:var(--text); font-weight:650; } .journey .now::before { background:var(--h); }
+.doc { border:1px solid var(--line); border-radius:10px; padding:14px 18px; background:var(--raised); } .doc h4 { margin:0 0 6px; font-size:15px; } .doc p { margin:0 0 10px; } .doc p:last-child { margin:0; }
+
+/* Brain */
+#brainp { position:fixed; top:var(--head); bottom:var(--foot); right:0; width:min(340px,100vw); z-index:18; background:var(--surface); border-left:1px solid var(--line); display:flex; flex-direction:column; transform:translateX(105%); visibility:hidden; transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility 0s .28s; }
+#brainp.on { transform:none; visibility:visible; transition-delay:0s; }
+.chat { flex:1; overflow:auto; padding:8px 16px; display:flex; flex-direction:column; gap:12px; } .chat .you { align-self:flex-end; background:var(--hover); padding:9px 13px; border-radius:14px 14px 4px 14px; max-width:86%; }
+.compose { margin:12px; border:1px solid var(--line-strong); border-radius:12px; padding:8px; background:var(--raised); display:flex; gap:6px; } .compose input { flex:1; min-width:0; border:0; background:none; outline:0; padding:0 6px; }
+.compose:focus-within { border-color:var(--accent); }
+
+/* menus */
+#pop,#flyout { position:fixed; z-index:50; width:300px; max-width:calc(100vw - 16px); max-height:calc(100vh - 70px); overflow:auto; background:var(--surface); border:1px solid var(--line-strong); border-radius:14px; box-shadow:var(--shadow); padding:8px; scrollbar-width:thin; }
+#flyout { width:264px; z-index:35; }
+.mh { padding:8px 12px 6px; font-weight:650; display:flex; align-items:center; gap:8px; } .mh small { font-weight:400; color:var(--muted); margin-left:auto; }
+#pop hr { border:0; border-top:1px solid var(--line); margin:7px 4px; }
+.mi { display:flex; align-items:center; gap:11px; width:100%; min-height:36px; padding:4px 12px; border-radius:8px; } .mi:hover,.mi.sel { background:var(--hover); } .mi svg.i { width:17px; height:17px; color:var(--muted); } .mi small { color:var(--muted); display:block; font-size:12.5px; } .mi .end { margin-left:auto; color:var(--muted); font-size:12.5px; }
+.seg { display:flex; margin:4px 8px 6px; padding:3px; border-radius:9px; background:var(--raised); border:1px solid var(--line); } .seg button { flex:1; text-align:center; height:28px; border-radius:6px; font-size:13px; color:var(--muted); } .seg button[aria-pressed="true"] { background:var(--hover); color:var(--text); font-weight:600; }
+.usage { padding:4px 12px 8px; font-size:13px; color:var(--muted); } .usage div { height:6px; border-radius:3px; background:var(--raised); margin-top:6px; overflow:hidden; } .usage i { display:block; height:100%; width:62%; background:var(--accent); }
+.field { display:flex; gap:8px; padding:6px 10px; } .field input,.field select { flex:1; min-width:0; height:34px; border-radius:8px; border:1px solid var(--line-strong); background:var(--raised); padding:0 10px; }
+#pop.search { width:min(600px,calc(100vw - 16px)); } #pop.search input { width:100%; height:44px; border:0; outline:0; background:none; font-size:16px; padding:0 12px; }
+#pop.movedp { width:min(430px,calc(100vw - 16px)); } .mv { display:grid; grid-template-columns:1fr 14px 1.15fr; gap:8px; align-items:center; width:100%; padding:7px 12px; border-radius:8px; font-size:13px; line-height:1.35; } .mv:hover { background:var(--hover); } .mv svg.i { width:14px; height:14px; color:var(--muted); } .mv span:first-child { color:var(--muted); }
+.vs { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:4px 12px 8px; } .vs div { background:var(--raised); border-radius:10px; padding:10px 12px; font-size:13px; color:var(--muted); } .vs b { display:block; color:var(--text); font-size:19px; font-variant-numeric:tabular-nums; }
+.pulse { animation:pulse .55s ease-in-out 3; } @keyframes pulse { 50% { box-shadow:0 0 0 4px var(--accent); } }
+#toast { position:fixed; left:50%; bottom:58px; transform:translate(-50%,20px); opacity:0; pointer-events:none; background:var(--text); color:var(--bg); padding:9px 16px; border-radius:9px; font-weight:550; z-index:70; transition:.2s; max-width:calc(100vw - 24px); } #toast.on { opacity:1; transform:translate(-50%,0); }
+.phone { display:none !important; }
+
+@media (max-height:760px) and (min-width:701px) { nav:not(.open) .nav { min-height:46px; } nav hr { margin:3px 8px; } nav { gap:0; } }
+@media (max-width:1100px) { #saved span { display:none; } }
+@media (max-width:860px) { #people .face + .face, #now, #clock { display:none; } .btn .t { display:none; } #share { display:none; } }
+@media (max-width:700px) {
+  :root { --rail:0px; --foot:60px; } .phone { display:inline-flex !important; } footer,#saved,#crumbs .sep,#crumbs .crumb:not([aria-current]):not(.project),#toggle,#legal,nav .wide,nav hr { display:none !important; }
+  #crumbs .crumb[aria-current]:not(:only-child) { display:none; }
+  header { padding:0 6px; gap:0; } #logo { width:40px; } header .btn { height:44px; min-width:42px; padding:0 8px; }
+  nav,nav.open { top:auto; height:60px; width:100vw; flex-direction:row; border:0; border-top:1px solid var(--line); padding:4px; box-shadow:none; } .navscroll { flex-direction:row; margin:0; padding:0; flex:6; } .navscroll > * { flex:1; min-width:0; }
+  .nav { min-height:50px; font-size:11px; } #me { flex:1; } #me .face { width:24px; height:24px; font-size:10px; } .nav .count { top:1px; right:2px; }
+  #panel,#panel.wide { left:0; width:100vw; top:auto; height:58vh; transform:translateY(110%); border-top:1px solid var(--line-strong); border-radius:16px 16px 0 0; } #panel.on { transform:none; }
+  #brainp { width:100vw; top:auto; height:62vh; transform:translateY(110%); z-index:21; } #brainp.on { transform:none; }
+  #title { top:8px; left:8px; padding:8px 12px 10px; } #title p { display:none; } .tag > svg.i,.tag.town .tile { display:none; } #title h1 { font-size:20px; } #cam { right:8px; bottom:8px; } #cam .opt { display:none; } #dock,#ask { display:none; } #hint { white-space:normal; width:calc(100% - 16px); } .tag.session { height:28px; } .tag.session em,.tag.street { display:none; }
+  .tag { height:26px; font-size:12px; padding:0 6px; } .tag { gap:4px; } .tag.town { height:32px; font-size:13px; padding:0 9px; gap:6px; border-color:var(--h); } .tag.town small { display:none; }
+  #pop { left:8px !important; right:8px; width:auto !important; top:auto !important; bottom:68px !important; max-height:72vh; } .mi,.place { min-height:44px; }
+}
+@media (prefers-reduced-motion:reduce) { *,*::before { transition-duration:0s !important; animation:none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <button id="logo" data-go="" aria-label="Show the whole world"><svg viewBox="0 0 24 26" aria-hidden="true"><defs><linearGradient id="lg" x2="0" y2="1"><stop stop-color="#00dbff"/><stop offset="1" stop-color="#653bff"/></linearGradient></defs><path fill="url(#lg)" d="M6 2h13q5 1 0 9 7 5-5 10L1 25l5-10H1z"/><path fill="var(--surface)" d="M14 3l-8 10h5l-5 8 12-12h-6z"/></svg></button>
+  <div id="crumbs"></div>
+  <button class="btn quiet phone" data-pop="search" aria-label="Search">@search</button>
+  <button class="btn quiet phone" data-pop="new" aria-label="New session">@plus</button>
+  <span id="saved" title="Everything is saved. This only speaks up when it is not."><i></i><span>Saved</span></span>
+  <button class="btn quiet" id="people" data-pop="people" aria-label="People and agents"><span class="stack"><span class="face" style="--h:var(--reach)">SH</span><span class="face" style="--h:var(--run)">CM</span><span class="face" style="--h:var(--make)">MA</span></span></button>
+  <button class="btn" id="share" data-pop="share">@share<span class="t">Share</span></button>
+  <button class="btn" id="brain" data-act="brain" aria-pressed="false" aria-label="Brain">@spark<span class="t">Brain</span></button>
+</header>
+<nav id="nav" aria-label="Main"></nav>
+<main>
+  <canvas aria-label="The 3D world. Every place in it is also in the menu."></canvas>
+  <div id="labels"></div>
+  <div id="title"></div>
+  <div id="hint" role="status" hidden></div>
+  <div id="dock" role="toolbar" aria-label="World tools"></div>
+  <form id="ask"></form>
+  <div id="cam" role="toolbar" aria-label="View">
+    <button data-act="north" aria-label="Turn back to the front" title="Turn back to the front" id="compass">@compass</button>
+    <button data-act="in" aria-label="Zoom in" title="Zoom in">@plus</button>
+    <button data-act="out" aria-label="Zoom out" title="Zoom out">@minus</button>
+    <button data-act="fit" class="opt" aria-label="Fit" title="Fit">@fit</button>
+    <button data-act="flat" class="opt" aria-pressed="false" title="See it from above">Flat</button>
+    <button data-pop="views" class="opt" aria-label="Views" title="Views">@layers</button>
+  </div>
+</main>
+<section id="panel" aria-label="Place"></section>
+<section id="brainp" aria-label="Brain"></section>
+<footer>
+  <button id="play" data-act="play" aria-label="Replay today">@run</button><button id="speed" data-act="speed" aria-label="Replay speed">1×</button><button id="live" data-act="live" aria-pressed="true"><i></i>Live</button>
+  <div id="track" style="--at:100%"></div>
+  <span id="clock"></span><span id="now" class="clip"></span>
+  <button id="moved" data-pop="moved" title="Design note, not part of the product">@swap Where things moved</button>
+</footer>
+<div id="flyout" hidden></div>
+<div id="pop" role="dialog" hidden></div>
+<div id="toast" role="status"></div>
+<script type="text/plain" id="three-core">/*__THREE_CORE__*/</script>
+<script type="text/plain" id="three-module">/*__THREE_MODULE__*/</script>
+<script type="module">
+// ================= THE ONE LIST =================
+// Menu, world, search, breadcrumb, badges and panel are all read from TOWNS + PLACES.
+const PATHS = {
+  plus:'M12 5v14M5 12h14', minus:'M5 12h14', close:'M6 6l12 12M18 6L6 18', down:'M6 9l6 6 6-6', right:'M9 6l6 6-6 6', left:'M15 6l-6 6 6 6', arrow:'M5 12h14m-5-5 5 5-5 5', up:'M12 19V5m-6 6 6-6 6 6',
+  search:'M10.5 4a6.5 6.5 0 1 0 .01 0M15.5 15.5 21 21', world:'M12 3a9 9 0 1 0 .01 0M3 12h18M12 3q-8 9 0 18 8-9 0-18', spark:'M11 3q0 8.500-8 9 8 .5 8 9 0-8.500 8-9-8-.5-8-9M19 3v4m-2-2h4', layers:'M3 8l9-5 9 5-9 5zM3 12.500l9 5 9-5M3 17l9 5 9-5',
+  clock:'M12 3a9 9 0 1 0 .01 0M12 7v5l3.500 2', help:'M12 3a9 9 0 1 0 .01 0M9.200 9.200a2.900 2.900 0 1 1 4 2.700q-1.200.7-1.200 2M12 17h.01', fit:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5', compass:'M12 3l4 9H8zM8 12h8l-4 9z', share:'M9 4a3.500 3.500 0 1 0 .01 0M2.500 20q0-7 6.500-7t6.500 7M19 7v6m-3-3h6', swap:'M4 8h15l-4-4M20 16H5l4 4',
+  idea:'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 11q.5.500.5 1.500h6q0-1 .5-1.500A6 6 0 0 0 12 3', make:'M14 6l4 4M4 20l9.500-9.500M12 5q4-3 8 0l-3 3 1 2-2 2-6-5z', run:'M7 4l13 8-13 8z', measure:'M4 20V10m5.300 10V4m5.400 16v-7M20 20V7', reach:'M4 10v4l3 .5V20h3v-5l9 4V5L7 9.500z', mine:'M12 4a4 4 0 1 0 .01 0M4 21q0-8 8-8t8 8',
+  board:'M4 5h16v11H4zM12 16v5M8 21h8', chart:'M4 4v16h16M8 16v-4m4 4V8m4 8v-6', doc:'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6m-6 4h6', web:'M3 5h18v14H3zM3 9h18M6 7h.01', folder:'M3 6h6l2 2h10v11H3z', table:'M4 5h16v14H4zM4 10h16M10 5v14', people:'M9 5a3 3 0 1 0 .01 0M3 19q0-6 6-6t6 6M16 6a2.500 2.500 0 1 1 0 5M17 13.500q4 .5 4 5.500', chip:'M7 7h10v10H7zM10 3v4m4-4v4m-4 10v4m4-4v4M3 10h4m-4 4h4m10-4h4m-4 4h4', bug:'M8 9q0-4 4-4t4 4v5q0 5-4 5t-4-5zM4 8l4 2m8 0 4-2M3 14h5m8 0h5M5 20l3.500-3m7 0L19 20', bell:'M6 16V11q0-6 6-6t6 6v5l2 2H4zM10 21h4', book:'M12 6q-3-2-8-2v14q5 0 8 2 3-2 8-2V4q-5 0-8 2zM12 6v14', mail:'M3 6h18v12H3zM3 7l9 7 9-7', coin:'M12 3a9 9 0 1 0 .01 0M15 9q-1-1.500-3-1.500-3 0-3 2.200t3 2.300 3 2.300-3 2.200q-2 0-3-1.500M12 6v12', trend:'M3 17l6-6 4 4 8-9M15 6h6v6', heart:'M12 20Q3 14 3 8.500 3.500 5 7 5q3.500 0 5 3 1.500-3 5-3 3.500 0 4 3.500 0 5.500-9 11.500', cap:'M2 9l10-5 10 5-10 5zM6 11.500V17q6 4 12 0v-5.500', bag:'M4 8h16v11H4zM9 8V5h6v3M4 13h16', gem:'M6 4h12l4 6-10 11L2 10zM2 10h20', shield:'M12 3l8 3v6q0 6-8 9-8-3-8-9V6zM9 12l2 2 4-4', chat:'M4 5h16v11H11l-5 4v-4H4z', target:'M12 3a9 9 0 1 0 .01 0M12 8a4 4 0 1 0 .01 0', scale:'M12 4v16M7 20h10M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z', store:'M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-6h4v6', puzzle:'M4 8h5q-1.500-4 1.500-4T12 8h5v5q4-1.500 4 1.500T17 16v4H4z', robot:'M5 8h14v11H5zM12 8V4M9 13v1m6-1v1', box:'M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10', joy:'M12 3a3 3 0 1 0 .01 0M12 9v7M5 16h14v5H5z', camera:'M4 7h4l1.500-2h5L16 7h4v12H4zM12 10a3 3 0 1 0 .01 0', funnel:'M3 5h18l-7 8v6l-4 2v-8z', home:'M4 11l8-7 8 7v9h-5v-6H9v6H4z', gear:'M12 8.500a3.500 3.500 0 1 0 .01 0M12 2v4m0 12v4M2 12h4m12 0h4M5 5l2.800 2.800m8.400 8.400L19 19M19 5l-2.800 2.800m-8.400 8.400L5 19', card:'M3 6h18v12H3zM3 10h18M6 15h4', plug:'M9 3v5m6-5v5M6 8h12v3q0 5-6 5t-6-5zM12 16v5', lock:'M6 11h12v9H6zM8 11V8q0-4 4-4t4 4v3', out:'M10 4H4v16h6M9 12h11m-4-4 4 4-4 4', undo:'M9 5L4 10l5 5M4 10h10q6 0 6 6v2', redo:'M15 5l5 5-5 5M20 10H10q-6 0-6 6v2', pen:'M4 20l1-5L16 4l4 4L9 19z', pause:'M8 5v14M16 5v14', tick:'M5 12.500l4.500 4.500L19 7', city:'M3 21V10h6v11M9 21V4h6v17M15 21v-8h6v8M12 8h.01M12 12h.01M6 14h.01M18 17h.01', data:'M12 3q7 0 7 3t-7 3-7-3 7-3M5 6v12q0 3 7 3t7-3V6M5 12q0 3 7 3t7-3', check:'M4 6h4v4H4zM4 14h4v4H4zM11 8h9M11 16h9', build:'M4 20l8-8M10 5l5-2 6 6-2 5zM12 7l5 5', tree:'M12 3l6 8h-3l4 6H5l4-6H6zM12 17v4', area:'M4 4h3m4 0h3m3 0h3v3m0 4v3m0 3v3h-3m-4 0h-3m-3 0H4v-3m0-4v-3m0-3V4', trash:'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13', link:'M10 14l4-4M9 9l-3 3a4 4 0 0 0 6 6l2-2M15 15l3-3a4 4 0 0 0-6-6l-2 2', present:'M3 5h18v11H3zM10 8l5 2.500-5 2.500zM8 21l4-5 4 5', more:'M5 12h.01M12 12h.01M19 12h.01', expand:'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7', phone:'M5 4h4l2 5-3 2q2 4 5 5l2-3 5 2v4q-14 2-15-15', keys:'M3 7h18v11H3zM7 11h.01M12 11h.01M17 11h.01M8 15h8',
+};
+const icon = (k) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[k] ?? PATHS.box}"/></svg>`;
+const fmt = (s) => s.replace(/@(\w+)/g, (m, k) => (PATHS[k] ? icon(k) : m));
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+for (const el of [$('header'), $('footer'), $('#cam')]) el.innerHTML = fmt(el.innerHTML);
+
+// sx, sy: where the town sits on screen at the default angle. cols: lots per row.
+const TOWNS = [
+  { id:'idea', name:'Idea Town', short:'Idea', icon:'idea', cols:3, sx:0, sy:-25, line:'Your sessions, on open ground. Enter one, or draw a new one.' },
+  { id:'make', name:'Make Town', short:'Make', icon:'make', cols:3, sx:-28, sy:20, line:'Where ideas get built, tested and kept healthy.' },
+  { id:'run', name:'Run Town', short:'Run', icon:'run', cols:4, sx:2, sy:25, line:'The business, day to day: customers, money and people.' },
+  { id:'measure', name:'Measure Town', short:'Measure', icon:'measure', cols:4, sx:33, sy:17, line:'What is working, what is not, and what it costs.' },
+  { id:'reach', name:'Reach Town', short:'Reach', icon:'reach', cols:2, sx:18, sy:2, line:'Sell it, list it, and open it to other builders.' },
+  { id:'mine', name:'My account', short:'Account', icon:'mine', cols:3, sx:-10, sy:2.500, line:'Your profile, your hours and your settings.' },
+];
+// id | town | name | icon | what it is for | rooms (today's tabs) | rows: [room, title, detail, action?]. A row with an action needs you.
+const PLACES = [
+  ['create','idea','Create','idea','Start from a prompt, a sketch or a challenge',['Brain Storm','Workflows','Challenges'],[[0,'What will you build?','Describe it and Brain lays out the session'],[1,'Weekly revenue update','Runs every Monday at 9:00'],[2,'Cut onboarding to one step','3 entries so far']]],
+  ['library','idea','All 32 sessions','folder','Every session and folder, newest first',['Unfiled','Folders','Archived'],[[0,'28 more sessions','Put one on the ground to work in it'],[1,'No folders yet','Make a folder to group sessions'],[2,'Nothing archived','Archived sessions wait here']]],
+
+  ['projects','make','Projects','table','Plans, tasks and delivery',['Projects','Tasks','Manager','Planning','Portfolio','Ceremonies','Templates','RFP'],[[0,'BuilderForce.AI','14 of 22 tasks done'],[1,'Fix header overflow on phones','Waiting on your answer','Answer'],[1,'Write import tests','In progress, CTO agent'],[5,'Sprint review','Tomorrow, 10:00']]],
+  ['workforce','make','Workforce','people','Your people and agents, in one team',['Workforce','Roles','Teams','Meetings','Calendar','Talent','Rewards','Co-founder','Performance','Planning','Chats','Approvals','Agentic QA','Coordination','Memory','Rehearsal'],[[0,'22 agents, 3 people','9 working now'],[11,'Deploy to production','Security agent asks for approval','Review'],[12,'Nightly QA run','41 passed, 1 failed']]],
+  ['embedded','make','Embedded','chip','Firmware and devices',[],[[0,'Sensor board v2','Prototype, last flashed Friday']]],
+  ['quality','make','Quality','bug','Errors, and what people say about them',['Errors','Collectors','Feedback'],[[0,'Null project on import','12 people hit it today','Assign'],[0,'Slow board load','Down 40% since the last release'],[2,'"Love the new timeline"','From a beta tester']]],
+  ['reliability','make','Reliability','bell','Incidents, monitors and who is on call',['Incidents','Monitors','On-call','Escalation','Contacts','Reporting'],[[0,'No open incidents','Last one closed 6 days ago'],[1,'8 monitors healthy','Checked a minute ago'],[2,'On call: CTO agent','Until Monday']]],
+  ['knowledge','make','Knowledge','book','What the team knows, and how it works',['Knowledge','Skills','Personas','Prompts','Facts'],[[0,'Release checklist','Updated yesterday'],[1,'26 skills installed','4 used this week'],[4,'312 facts','Learned from your boards']]],
+
+  ['city','make','City & HQ','city','Your code as a city, with the agents’ headquarters',['HQ','Districts','Reviews'],[[0,'9 agents at work','Room design, approvals and calls live here'],[1,'api, frontend, vscode and docs','Each building is a component, each floor a layer'],[2,'Reviewed 2 hours ago','No new findings']]],
+
+  ['growth','run','Growth','reach','Campaigns, audiences and brand',['Mailboxes','Audiences','From addresses','Brand assets','Templates','Campaigns'],[[0,'hello@builderforce.ai','Connected, checked a minute ago'],[5,'Beta launch email','Ready to send to 1,240 people','Approve'],[1,'Beta testers','1,240 contacts'],[3,'Logo and colors','Updated last week']]],
+  ['inbox','run','Inbox','mail','Mail and calls, in one queue',['Mail','Phone'],[[0,'Contract question from Northwind','Waiting 2 hours','Reply'],[0,'Partnership request','Waiting since yesterday','Reply'],[1,'Missed call, 9:42','Voicemail, 38 seconds']]],
+  ['finance','run','Finance','coin','Runway, cash and reports',['Runway','Cashflow','Dashboard','Reports'],[[0,'14 months of runway','At the current burn'],[1,'Hosting invoice','Due Friday','Pay'],[3,'November close','Ready to read']]],
+  ['revenue','run','Revenue','trend','Deals and what they are worth',[],[[0,'Northwind renewal','In negotiation'],[0,'Pipeline','18 open deals']]],
+  ['peopleops','run','People','heart','The team and how they are doing',[],[[0,'3 people, all active','Next review in January']]],
+  ['learning','run','Learning','cap','Courses and practice',[],[[0,'Agent basics','2 of 5 lessons done']]],
+  ['hiring','run','Hiring','bag','From first message to signed offer',['Pipeline','Sourcing','Interview kits','Offers'],[[0,'Product designer','6 candidates, 2 to review','Review'],[2,'Design interview kit','5 questions']]],
+  ['career','run','Résumé','doc','Your own résumé and applications',[],[[0,'Résumé','Last edited in October']]],
+  ['investor','run','Investors','gem','Your raise, from pack to diligence',['Companies','Listing','Interest','The Round','Investors','Data room','Diligence','Pack'],[[0,'BuilderForce.AI','Raising a seed round'],[2,'2 investors want an intro','Received this week','Reply'],[5,'Data room','14 files, 3 viewers']]],
+  ['governance','run','Governance','shield','Policies, controls and evidence',[],[[0,'SOC 2 controls','61 of 64 met']]],
+  ['support','run','Support','chat','Help your customers',[],[[0,'Queue is clear','Average answer in 4 minutes']]],
+  ['orchestration','run','Orchestration','target','How agents hand work to each other',[],[[0,'9 agents running','2 waiting on another agent']]],
+  ['disputes','run','Disputes','scale','Disagreements and refunds',[],[[0,'No open disputes','Nothing to settle']]],
+
+  ['overview','measure','Overview','home','The numbers that matter most',[],[[0,'Shipping is up 18%','Compared with last month'],[0,'Agent spend is flat','$412 this month']]],
+  ['ai','measure','AI Insights','robot','What your agents did and what it was worth',[],[[0,'182 tasks finished by agents','Up from 140']]],
+  ['delivery','measure','Delivery','box','How fast work ships',[],[[0,'Lead time: 1.8 days','Down from 2.6']]],
+  ['autonomy','measure','Autonomy','joy','How much runs without you',[],[[0,'74% of runs needed no help','Target is 80%']]],
+  ['costs','measure','Finance','coin','What everything costs',[],[[0,'$412 on models','62% of this month’s budget']]],
+  ['devex','measure','DevEx','heart','How it feels to build here',[],[[0,'Survey score: 8.1','From 11 answers']]],
+  ['compliance','measure','Compliance','shield','Proof that the rules hold',[],[[0,'3 controls need evidence','Due in January','Add']]],
+  ['alerts','measure','Alerts','bell','Tell me when a number moves',[],[[0,'Budget over 80%','Will email you']]],
+  ['reviews','measure','Reviews','camera','A saved picture of every month',[],[[0,'November review','Saved on 1 December']]],
+  ['import','measure','Import','funnel','Bring your numbers in',[],[[0,'2 sources connected','Synced an hour ago']]],
+
+  ['marketplace','reach','Marketplace','store','Buy, sell and hire',[],[[0,'Your listing: Room pack','31 downloads'],[0,'Hire talent','120 people available']]],
+  ['developers','reach','Developers','puzzle','Build on BuilderForce',[],[[0,'1 app in review','Submitted on Monday']]],
+  ['sales','reach','Sales Hub','trend','Sell BuilderForce and earn',[],[[0,'4 referrals','1 became a customer']]],
+
+  ['dashboard','mine','My Dashboard','home','Your week at a glance',[],[[0,'2 projects active','BuilderForce.AI, Room pack']]],
+  ['profile','mine','My Profile','mine','How others see you',[],[[0,'Profile is 80% complete','Add a photo to finish it']]],
+  ['workspace','mine','My Workspace','bag','Work you do for other teams',[],[[0,'No open gigs','Find work in the Marketplace']]],
+  ['timecard','mine','Timecard','clock','Your tracked hours, ready for approval',['Today','Timecards'],[[1,'Week of 28 December','Resolve it to create a timecard','Resolve']]],
+  ['settings','mine','Settings','gear','Your workspace, plan and connections',['General','Viewpoint','Security','Integrations','My LLMs','Billing','Workspaces'],[[0,'Language','English'],[2,'Two-step sign-in','On'],[3,'6 services connected','GitHub, Google and 4 more'],[5,'Enterprise plan','Renews in March']]],
+].map(([id, town, name, ic, line, rooms = [], rows = []]) => ({ id, town, name, icon:ic, line, rooms, rows, path:town + '/' + id }));
+// YOUR LAND. Sessions are areas; an object belongs to the area its centre is in; streets join objects into Systems.
+// u runs left to right and v away from you, at the default angle. Everything Build changes is in LAND.
+const COLORS = ['#34d9ae', '#b592ff', '#ffb04d', '#62b1ff', '#ff86a6', '#e6d34a'];
+const TYPES = { chat:['Chat','chat','#5b96ff','ai'], data:['Dataset','data','#35d3b0','db'], chart:['Chart','chart','#a886ff','salesboard'], doc:['Document','doc','#ffa943','onepage'], web:['Website','web','#f77f9e','landing'], task:['Task list','check','#f3c63f','board'] };
+let LAND = {
+  sessions:[ { id:'sales', name:'Sales', color:COLORS[0], u:-29, v:-18.5, w:24, h:11 }, { id:'studio', name:'Launch studio', color:COLORS[1], u:-2.500, v:-18.500, w:24, h:11 }, { id:'daily', name:'Day to day', color:COLORS[2], u:-17, v:-33, w:23, h:10 }, { id:'research', name:'Customer interviews', color:COLORS[3], u:11, v:-33, w:23, h:10 } ],
+  objects:[ ['brain','chat','Brain',-37,-18.5], ['revenue','data','Weekly revenue',-29,-15.4,[120,145,132,168,190,175,210,245]], ['trend','chart','Revenue trend',-21,-18.5], ['update','doc','One-page update',-29,-21.7,'Revenue reached $245K in Week 8, up 104% from Week 1.\n\nAfter a dip in Week 6, sales recovered to $210K and then $245K.\n\nNext steps\nReview the Week 6 dip and update the forecast.'],
+    ['copy','doc','Launch copy',-9.5,-15.6,'A new home for the product launch.\n\nOne line on what it is, one on who it is for, one button.'], ['page','web','Launch page',-10,-21.3,'Your numbers, in one page'], ['engage','chart','Engagement',-1.5,-18.5], ['campaign','data','Campaigns',5.5,-18.5,[40,62,58,81,96]],
+    ['checkin','chat','Daily check-in',-24.5,-33], ['today','task','Today’s tasks',-17,-33,[['Review the import error',0],['Approve the beta email',0],['Plan sprint review',1]]], ['notes','doc','Team notes',-9.5,-33,'Standup moved to 9:30.\n\nAsk Northwind about the renewal.'],
+    ['calls','data','12 interviews',4,-31.5,[3,5,4]], ['themes','doc','What people said',11.5,-34,'Setup takes too long.\n\nReports are the reason people stay.'], ['plan','task','Follow-ups',18.5,-31.5,[['Send the summary',0],['Book two more calls',0]]],
+  ].map(([id, type, name, u, v, body]) => ({ id, type, name, u, v, body })),
+  streets:[ ['brain','revenue','requests'], ['revenue','trend','feeds into'], ['trend','update','updates'], ['brain','update','drafts'], ['copy','page','publishes to'], ['page','engage','tracks'], ['campaign','engage','reports to'], ['checkin','today','assigns'], ['today','notes','summarizes'], ['calls','themes','feeds into'], ['themes','plan','suggests'] ],
+  decor:[],
+};
+const objOf = (id) => LAND.objects.find((o) => o.id === id), sessOf = (id) => LAND.sessions.find((x) => x.id === id);
+const inside = (a, o) => Math.abs(a.u - o.u) <= a.w / 2 && Math.abs(a.v - o.v) <= a.h / 2;
+const ownerOf = (o) => LAND.sessions.find((a) => inside(a, o))?.id ?? 'open', members = (id) => LAND.objects.filter((o) => ownerOf(o) === id);
+const objPath = (o) => `idea/${ownerOf(o)}/${o.id}`;
+function systemOf(id) { const seen = new Set([id]), todo = [id]; while (todo.length) { const x = todo.pop(); for (const [a, b] of LAND.streets) for (const y of a === x ? [b] : b === x ? [a] : []) if (!seen.has(y)) { seen.add(y); todo.push(y); } } return [...seen]; }
+function systemsIn(id) { const left = new Set(members(id).map((o) => o.id)), out = []; for (const x of left) { const g = systemOf(x).filter((y) => left.has(y)); g.forEach((y) => left.delete(y)); out.push(g.map(objOf)); } return out; }
+// every session is also a place, so the menu, search, breadcrumb and labels need no second list
+function syncPlaces() {
+  const rest = PLACES.filter((p) => !p.session), open = members('open').length ? [{ id:'open', name:'Open ground', color:'#9fb4c9' }] : [];
+  PLACES.length = 0; PLACES.push(...[...LAND.sessions, ...open].map((a) => ({ id:a.id, town:'idea', name:a.name, icon:'area', line:'', rooms:[], rows:[], path:'idea/' + a.id, session:true, color:a.color })), ...rest);
+}
+const past = [], future = [], shot = () => JSON.stringify(LAND);
+function record(before) { if (before === shot()) return; past.push(before); future.length = 0; }
+function travel(from, to) { if (!from.length) return; to.push(shot()); LAND = JSON.parse(from.pop()); landChanged(); }
+function landChanged() { syncPlaces(); drawLand(); plantTrees(); const at = pathNow(); Object.assign(loc, parse(at)); if (location.hash.slice(1) !== pathNow()) history.replaceState(null, '', '#' + pathNow()); render(); }
+function change(fn) { const b = shot(); fn(); record(b); landChanged(); }
+const ALIAS = { timecard:'hours time sheet', settings:'preferences plan invoice api keys', finance:'money cash', costs:'money spend', projects:'tasks todo', workforce:'agents team', library:'boards folders recent', knowledge:'docs', city:'code headquarters room' };
+const AGENTS = [ ['CM','CMO','reach','growth','Preparing the beta launch email'], ['MA','Manager','make','projects','Planning the next sprint'], ['RE','Recruiter','idea','hiring','Reading 6 applications'], ['CF','CFO','run','finance','Closing November'], ['CR','CRO','idea','revenue','Updating the pipeline'], ['HR','HR','mine','peopleops','Preparing January reviews'], ['SE','Security','reach','workforce','Waiting for your approval'], ['CT','CTO','make','quality','Fixing the import error'], ['CE','CEO','measure','overview','Reading this week’s numbers'] ];
+const townOf = (id) => TOWNS.find((t) => t.id === id), placeOf = (id) => PLACES.find((p) => p.id === id), inTown = (id) => PLACES.filter((p) => p.town === id);
+const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+const needs = (p) => p.rows.filter((r) => r[3]).length, townNeeds = (id) => inTown(id).reduce((n, p) => n + needs(p), 0);
+const colorOf = (p) => p.color ?? p.town, hue = (h) => `--h:${h[0] === '#' ? `color-mix(in srgb,${h} var(--keep),#0b1530)` : `var(--${h})`}`;
+const badge = (n) => (n ? `<span class="count" aria-label="${n} need you">${n}</span>` : '');
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+// ================= WHERE YOU ARE =================
+const loc = { town:'', place:'', room:0, obj:'' };
+const ui = { nav:false, wide:false, brain:false, flat:false, hover:'', names:true, pins:true, agents:true, trees:true, pop:'', details:false, build:'', tool:'', from:'', decor:'', draft:null, ghost:null, bad:false };
+const isSession = (l = loc) => !!placeOf(l.place)?.session;
+const level = (l = loc) => (l.obj ? 'object' : isSession(l) ? 'session' : l.place ? 'place' : l.town ? 'town' : 'world');
+const panelOn = () => !!loc.place && (!isSession() || !!loc.obj || ui.details);
+const pathNow = () => [loc.town, loc.place, loc.obj || (loc.place && loc.room ? slug(placeOf(loc.place).rooms[loc.room]) : '')].filter(Boolean).join('/');
+function parse(path) {
+  const [t = '', p = '', r = ''] = path.split('/'), town = townOf(t), o = t === 'idea' && objOf(r), place = placeOf(o ? ownerOf(o) : p), out = { town:town ? t : '', place:'', room:0, obj:'' };
+  if (!town || !place || place.town !== t) return out;
+  return { ...out, place:place.id, obj:o ? o.id : '', room:place.session ? 0 : Math.max(0, place.rooms.findIndex((x) => slug(x) === r)) };
+}
+function go(path, { from = null, fly = true, push = true } = {}) {
+  const next = parse(path), moved = next.town !== loc.town || next.place !== loc.place, same = !moved && next.obj === loc.obj;
+  if (moved) { ui.details = false; if (!ui.build) stopTool(); }
+  Object.assign(loc, next);
+  if (!panelOn()) ui.wide = false; else ui.nav = false; // one panel at a time: the place replaces the open menu
+  if (push && location.hash.slice(1) !== pathNow()) history.pushState(null, '', '#' + pathNow());
+  closePop(); hideFlyout(); picked = loc.town; render();
+  if (fly && !same) { flyTo(goalFor()); if (from && loc.town) sendTile(from); }
+}
+addEventListener('popstate', () => go(location.hash.slice(1), { push:false }));
+const upPath = () => (loc.obj ? 'idea/' + loc.place : loc.place ? loc.town : '');
+function stopTool() { Object.assign(ui, { tool:'', from:'', decor:'', draft:null, ghost:null }); }
+
+// ================= CHROME =================
+function render() {
+  const a = document.activeElement, back = a?.id ? '#' + a.id : a?.dataset?.go != null && a.closest('nav,header,#panel') ? `${a.closest('nav') ? 'nav' : a.closest('header') ? 'header' : '#panel'} [data-go="${a.dataset.go}"]` : '';
+  document.body.dataset.level = level();
+  renderCrumbs(); renderNav(); renderTitle(); renderPanel(); renderDock(); renderAsk(); renderBrain(); markLand(); syncLabels(); wake();
+  if (back && !a.isConnected) $(back)?.focus({ preventScroll:true });
+}
+function renderCrumbs() {
+  const t = townOf(loc.town), p = placeOf(loc.place), sep = `<span class="sep">${icon('right')}</span>`;
+  const c = (path, html, cur) => `<button class="crumb" data-go="${path}"${cur ? ' aria-current="page"' : ''}>${html}</button>`;
+  $('#crumbs').innerHTML = `<button class="crumb project" id="project" data-pop="project"><span class="clip">BuilderForce.AI</span>${icon('down')}</button>${sep}${c('', 'World', !t)}`
+    + (t ? sep + c(t.id, `<span class="dot" style="${hue(t.id)}"></span>${t.name}`, !p) : '') + (p ? sep + c(p.path, `<span class="clip">${esc(p.name)}</span>`, !loc.obj) : '') + (loc.obj ? sep + c(pathNow(), `<span class="clip">${esc(objOf(loc.obj).name)}</span>`, true) : '');
+}
+const placeRow = (p) => `<button class="place" style="${hue(colorOf(p))}" data-go="${p.path}"${loc.place === p.id ? ' aria-current="page"' : ''}>${p.session ? '<span class="dotc"></span>' : icon(p.icon)}<span class="grow clip">${esc(p.name)}</span>${p.session ? `<span class="num" title="Objects">${members(p.id).length}</span>` : badge(needs(p))}</button>`;
+function renderNav() {
+  const nav = $('#nav'), keep = $('.navscroll')?.scrollTop ?? 0;
+  nav.classList.toggle('open', ui.nav);
+  const town = (t) => { const here = loc.town === t.id; return `<button class="nav" style="${hue(t.id)}" data-go="${t.id}" data-town="${t.id}"${here ? ' aria-current="true"' : ''}><span class="hue" style="display:grid">${icon(t.icon)}</span>${t.short}${badge(townNeeds(t.id))}</button>${ui.nav && here ? `<div class="kids" style="${hue(t.id)}">${inTown(t.id).map(placeRow).join('')}</div>` : ''}`; };
+  nav.innerHTML = `<button class="nav wide" id="newb" data-pop="new">${icon('plus')}New</button><button class="nav wide" id="search" data-pop="search">${icon('search')}Search<kbd>Ctrl K</kbd></button><hr>
+    <div class="navscroll"><button class="nav" style="--h:var(--accent)" data-go=""${loc.town ? '' : ' aria-current="true"'}>${icon('world')}World</button>${TOWNS.filter((t) => t.id !== 'mine').map(town).join('')}</div>
+    <button class="nav" id="me" style="${hue('mine')}" data-pop="account"${loc.town === 'mine' ? ' aria-current="true"' : ''}><span class="face">SH</span><span class="clip">${ui.nav ? 'My account<small>Sean Hogg, Enterprise</small>' : 'Account'}</span>${badge(townNeeds('mine'))}</button>
+    <div id="legal"><span class="txt">© 2026 Builderforce.ai<br>Version 2026.10.113</span><button class="mini" id="help" data-pop="help" aria-label="Help, feedback and what’s new" title="Help, feedback and what’s new">${icon('help')}<span class="new"></span></button><button class="mini" id="toggle" data-act="nav" aria-expanded="${ui.nav}" aria-label="${ui.nav ? 'Close the menu' : 'Open the full menu'}" title="${ui.nav ? 'Close the menu' : 'Open the full menu'}">${icon('right')}</button></div>`;
+  $('.navscroll').scrollTop = keep;
+}
+function renderTitle() {
+  const t = townOf(loc.town), p = placeOf(loc.place), el = $('#title'); el.hidden = panelOn() || !!ui.build || !!ui.tool;
+  if (el.hidden) return;
+  if (p) { el.innerHTML = `<h1>${esc(p.name)}</h1><p>${members(p.id).length ? `${plural(members(p.id).length, 'object')}, ${plural(systemsIn(p.id).length, 'system')}. Click one to open it.` : 'Nothing here yet. Add an object to start.'}</p><button class="btn sm" data-act="details">${icon('table')}Session details</button>`; return; }
+  const n = t ? townNeeds(t.id) : TOWNS.reduce((s, x) => s + townNeeds(x.id), 0), first = PLACES.find((x) => (!t || x.town === t.id) && needs(x));
+  el.innerHTML = `<h1>${t ? t.name : 'Where to?'}</h1><p>${t ? t.line : 'Enter a town or a session. Drag to turn, scroll to zoom.'}</p>${first ? `<button class="btn sm" data-go="${first.path}"><span class="count">${n}</span>${n === 1 ? 'thing needs' : 'things need'} you${icon('arrow')}</button> ` : ''}${t ? `<button class="btn sm phone" data-pop="list">${icon('table')}List</button>` : ''}`;
+}
+const panelShell = (o) => `<div class="phead"><div class="bar"><button class="btn quiet sm" ${o.back}>${icon('left')}${esc(o.backName)}</button><span class="grow"></span><button class="btn quiet sm" data-act="wide" aria-pressed="${ui.wide}" aria-label="${ui.wide ? 'Narrower' : 'Wider'}" title="${ui.wide ? 'Narrower' : 'Wider'}">${icon('expand')}</button><button class="btn quiet sm" ${o.back} aria-label="Close">${icon('close')}</button></div>
+    <div class="ptitle"><span class="tile">${icon(o.icon)}</span><div class="grow">${o.rename ? `<input value="${esc(o.name)}" data-rename="${o.rename}" aria-label="Name">` : `<h2>${esc(o.name)}</h2>`}<p>${esc(o.line)}</p></div></div></div>${o.rooms ?? ''}<div class="pbody">${o.body}</div>`;
+function renderPanel() {
+  const el = $('#panel'), p = placeOf(loc.place), on = panelOn(); el.classList.toggle('on', on); el.classList.toggle('wide', ui.wide); if (!on) return;
+  const key = pathNow(); if (el._key === key && el.contains(document.activeElement) && document.activeElement.matches('input,textarea')) return; el._key = key; // never redraw under someone typing
+  const o = objOf(loc.obj); el.style.cssText = hue(o ? TYPES[o.type][2] : colorOf(p));
+  if (o) { el.innerHTML = panelShell({ back:`data-go="${p.path}"`, backName:p.name, icon:TYPES[o.type][1], name:o.name, rename:'obj:' + o.id, line:`${TYPES[o.type][0]} in ${p.name}`, body:objectBody(o) }); return; }
+  if (p.session) { el.innerHTML = panelShell({ back:'data-act="details"', backName:'Back to the ground', icon:'area', name:p.name, rename:p.id === 'open' ? '' : 'session:' + p.id, line:p.id === 'open' ? 'Objects outside every session' : 'Session in Idea Town', body:sessionBody(p) }); return; }
+  const t = townOf(p.town), rows = p.rows.map((r, i) => [r, i]).filter(([r]) => r[0] === loc.room);
+  const list = rows.map(([r, i]) => `<div class="rowx"><div class="grow"><b>${esc(r[1])}</b><small>${esc(r[2])}</small></div>${r[3] ? `<button class="btn sm" data-done="${p.id}:${i}">${r[3]}</button>` : ''}</div>`).join('');
+  el.innerHTML = panelShell({ back:`data-go="${p.town}"`, backName:t.name, icon:p.icon, name:p.name, line:p.line,
+    rooms:p.rooms.length ? `<div class="rooms">${p.rooms.map((r, i) => `<button data-go="${p.path}/${slug(r)}"${i === loc.room ? ' aria-current="true"' : ''}>${esc(r)}${badge(p.rows.filter((x) => x[0] === i && x[3]).length)}</button>`).join('')}</div>` : '',
+    body:(p.id === 'timecard' && loc.room === 0 ? timeBody() : list || `<p class="empty">Nothing in ${esc(p.rooms[loc.room] ?? p.name)} right now.</p>`) + (p.id === 'city' ? '<div class="acts"><a class="btn primary" style="text-decoration:none" href="agent-world.html">Enter the city</a></div>' : '') });
+}
+const timeBody = () => `<div class="big"><div><b>19.3h</b><span>active today</span></div><div><b>992</b><span>actions</span></div></div>${[['Moving around',362],['Working on boards',198],['Staying active',200],['Getting set up',205],['Other',27]].map(([n, v]) => `<div class="meter"><span>${n}</span><i style="width:${v / 3.62}%"></i><span>${v}</span></div>`).join('')}<h3>This week</h3><div class="rowx"><div class="grow"><b>Week of 28 December</b><small>Turn your activity into a timecard for approval</small></div><button class="btn sm" data-go="mine/timecard/timecards">Open</button></div>`;
+const swatches = (cur) => `<div class="sw" role="group" aria-label="Colour">${COLORS.map((c, i) => `<button type="button" style="--c:${c}" data-color="${c}" aria-pressed="${c === cur}" aria-label="Colour ${i + 1}"></button>`).join('')}</div>`;
+function sessionBody(p) {
+  const real = p.id !== 'open', systems = systemsIn(p.id), row = (o) => `<button class="rowx" style="width:100%;${hue(TYPES[o.type][2])}" data-go="${objPath(o)}"><span class="tile">${icon(TYPES[o.type][1])}</span><span class="grow"><b>${esc(o.name)}</b><small>${TYPES[o.type][0]}</small></span>${icon('right')}</button>`;
+  return `${real ? `<div class="journey" aria-label="Stage: Idea">${TOWNS.slice(0, 5).map((t) => `<div class="${t.id === 'idea' ? 'now' : ''}">${t.short}</div>`).join('')}</div><div class="rowx"><div class="grow"><b>Next: prove the idea</b><small>One customer interview opens Make Town for this session</small></div><button class="btn sm" data-toast="Brain would draft the interview">Plan it</button></div>` : ''}
+    ${systems.map((g) => `<h3>${g.length > 1 ? esc(g[0].name) + ' system' : 'On its own'}</h3>${g.map(row).join('')}`).join('') || '<p class="empty">Nothing here yet. Add an object, or tell Brain what to make.</p>'}
+    ${real ? `<h3>Boundary colour</h3>${swatches(p.color)}<div class="acts"><button class="btn sm" data-act="unbound">${icon('trash')}Remove the boundary</button></div><p class="muted" style="font-size:13px">Objects and streets stay where they are.</p>` : ''}`;
+}
+const sources = (o) => LAND.streets.filter(([, b]) => b === o.id).map(([a]) => objOf(a));
+const valuesFor = (o) => sources(o).find((x) => x.type === 'data')?.body ?? LAND.streets.filter(([a]) => a === o.id).map(([, b]) => objOf(b)).find((x) => x.type === 'data')?.body ?? [];
+const OBJECT_BODY = {
+  chat:(o) => `<div class="chat" style="padding:12px 0">${thread(loc.place).map(bubble).join('')}</div><button class="btn sm" data-act="brain">${icon('spark')}Continue in Brain</button>`,
+  data:(o) => `<div class="cells">${o.body.map((v, i) => `<label>Week ${i + 1}<input type="number" value="${v}" data-cell="${o.id}:${i}"></label>`).join('')}</div><p class="muted">Charts this feeds change as you type.</p>`,
+  chart:(o) => { const v = valuesFor(o), m = Math.max(1, ...v); return v.length ? `<div class="bars">${v.map((x, i) => `<div>${x}<i style="height:${Math.max(2, x / m * 150)}px"></i>W${i + 1}</div>`).join('')}</div><p class="muted">Drawn from ${esc(LAND.objects.find((x) => x.body === v)?.name ?? 'its dataset')}.</p>` : '<p class="empty">Connect a dataset and its numbers show up here.</p>'; },
+  doc:(o) => `<textarea data-text="${o.id}" aria-label="Document">${esc(o.body)}</textarea>`,
+  web:(o) => `<div class="site"><header>${slug(o.name)}.builderforce.ai</header><div><h4>${esc(o.body)}</h4><p>See what changed, why, and what to do next.</p><span class="btn sm primary">Try it</span></div></div><div class="acts" style="margin-top:0"><button class="btn primary" data-toast="Would run this site">${icon('run')}Run</button><button class="btn" data-toast="Would publish this site">Publish</button></div>`,
+  task:(o) => o.body.map(([t, d], i) => `<label class="check"><input type="checkbox" data-task="${o.id}:${i}" ${d ? 'checked' : ''}>${esc(t)}</label>`).join(''),
+};
+function objectBody(o) {
+  const near = LAND.streets.filter((x) => x.includes(o.id));
+  return `${OBJECT_BODY[o.type](o)}<h3>Connected to</h3>${near.map(([a, b, l]) => { const x = objOf(a === o.id ? b : a); return `<button class="rowx" style="width:100%;${hue(TYPES[x.type][2])}" data-go="${objPath(x)}"><span class="tile">${icon(TYPES[x.type][1])}</span><span class="grow"><b>${esc(x.name)}</b><small>${a === o.id ? `This ${l} it` : `It ${l} this`}</small></span></button>`; }).join('') || '<p class="muted">Nothing yet.</p>'}<div class="acts"><button class="btn sm" data-act="connect">${icon('link')}Connect</button><button class="btn sm" data-act="removeobj">${icon('trash')}Remove</button></div>`;
+}
+const MODES = [['object','box','Object','Drag any object. Drop it in another session to move it there.'],['system','link','System','Drag one object and everything connected to it comes along.'],['session','area','Session','Drag a session to move it. Drag a white corner to resize it.'],['landscape','tree','Landscape','Pick something to plant, then click the ground. Click a planted piece to remove it.']];
+const DECOR = [['palm','Palm'],['pine','Pine'],['parasol','Parasol'],['rock','Rock'],['lamp','Lamp'],['bench','Bench']];
+function renderDock() {
+  const el = $('#dock'), ideas = !loc.town || loc.town === 'idea', here = isSession() && loc.place !== 'open'; el.hidden = !ideas || (loc.place && !isSession()); document.body.toggleAttribute('data-build', !!ui.build || ui.tool === 'draw');
+  const b = (i, l, attr, show = true, cls = '') => `<button ${attr} class="${cls}" aria-label="${l}" title="${l}">${icon(i)}${show ? l : ''}</button>`, undo = b('undo', 'Undo', `data-act="undo" ${past.length ? '' : 'disabled'}`, false) + b('redo', 'Redo', `data-act="redo" ${future.length ? '' : 'disabled'}`, false);
+  el.innerHTML = ui.build ? MODES.map(([k, i, l]) => b(i, l, `data-build="${k}" aria-pressed="${ui.build === k}"`)).join('') + '<i></i>' + undo + '<i></i>' + b('tick', 'Done', 'data-act="build"', true, 'main')
+    : (here ? b('plus', 'Add object', 'data-pop="add" id="addb"', true, 'main') + b('link', 'Connect', `data-act="connect" aria-pressed="${ui.tool === 'connect'}"`) : b('plus', 'New session', 'data-pop="new" id="newd"', true, 'main')) + b('build', 'Build', 'data-act="build"') + '<i></i>' + undo + (here ? b('run', 'Run', 'data-toast="Would run this session"', false) + b('present', 'Present', 'data-toast="Would present this session"', false) : '') + b('more', 'More tools', 'data-pop="more" id="moreb"', false);
+  const hint = ui.tool === 'draw' ? `Drag on open grass or sand to draw ${esc(ui.draft.name)}, or click once` : ui.tool === 'connect' ? (ui.from ? `Now click what ${esc(objOf(ui.from).name)} feeds` : 'Click the object to start from') : ui.build ? MODES.find((m) => m[0] === ui.build)[3] : '';
+  const h = $('#hint'); h.hidden = !hint; h.innerHTML = hint && `<span>${hint}</span>${ui.build === 'landscape' ? `<span style="display:flex;gap:4px">${DECOR.map(([k, l]) => `<button class="btn sm quiet" data-decor="${k}" aria-pressed="${ui.decor === k}">${l}</button>`).join('')}</span>` : ''}${ui.build ? '' : '<button class="btn sm" data-act="cancel">Cancel</button>'}`;
+}
+function renderAsk() { const el = $('#ask'), p = isSession() && placeOf(loc.place); el.hidden = ui.brain || !!ui.build || !!ui.tool; if (el.contains(document.activeElement)) return; el.innerHTML = `${icon('spark')}<input placeholder="${p ? `Ask Brain about ${esc(p.name)}` : 'Ask Brain, or name a place'}" aria-label="Message Brain"><button class="btn primary sm" aria-label="Send">${icon('up')}</button>`; }
+const slot = () => { const a = sessOf(loc.place); for (let k = 0; k < 400; k++) { const o = { u:a.u + (((k * 7) % 20) / 19 - .5) * (a.w - 4), v:a.v + ((Math.floor(k / 20)) / 19 - .5) * (a.h - 4) }; if (LAND.objects.every((x) => Math.hypot(x.u - o.u, x.v - o.v) > 3.7)) return o; } return null; };
+function addObject(type) {
+  const at = slot(); if (!at) return toast('This session is full. Make it bigger in Build.');
+  const id = 'o' + Date.now().toString(36), body = { data:[10, 20, 30], doc:'', web:'Say it in one line', task:[['First thing to do', 0]] }[type]; change(() => LAND.objects.push({ id, type, name:'New ' + TYPES[type][0].toLowerCase(), ...at, body })); go(`idea/${loc.place}/${id}`);
+}
+function pickForStreet(id) {
+  if (!ui.from) { ui.from = id; render(); return; } const a = ui.from; if (a === id) return toast('Pick a different object');
+  stopTool(); if (LAND.streets.some((x) => x[0] === a && x[1] === id)) { render(); return toast('Those are already connected'); }
+  change(() => LAND.streets.push([a, id, 'feeds into'])); toast(`${objOf(a).name} now feeds ${objOf(id).name}`);
+}
+
+// ================= MENUS =================
+const mi = (i, t, attr = '', end = '', sub = '') => `<button class="mi" ${attr}>${icon(i)}<span class="grow">${t}${sub ? `<small>${sub}</small>` : ''}</span>${end ? `<span class="end">${end}</span>` : ''}</button>`;
+const say = (t) => `data-toast="${esc(t)}"`;
+const MOVED = [
+  ['From the sessions design', [['New session, draw a boundary','New, in the menu','pop:new'],['Session labels on the ground','Same, and listed under Idea','go:idea'],['Overview and session switcher','Location in the header','sel:#crumbs'],['Build: object, system, session, landscape','Build, bottom centre','sel:#dock'],['Systems and streets','Session details','go:idea/sales'],['Conversation for each session','Brain bar, follows where you are','sel:#ask'],['City & HQ','A place in Make Town','go:make/city'],['Map','World','sel:#nav [data-go=""]'],['Timeline','Same, at the bottom','sel:footer']]],
+  ['Header', [['Workspace and project crumbs','One project menu','pop:project'],['Session title and rename','Session details, click the name','go:idea/sales'],['Sync status','Saved dot, speaks up on trouble','sel:#saved'],['Idea to Reach stage strip','The five towns','sel:.navscroll'],['Stage locks','Progress line in session details','go:idea/sales'],['Views, fit, full screen, map','View controls, bottom right','sel:#cam'],['Search','Menu, or Ctrl K','sel:#search'],['Avatars, +22, preview role, manager status','People','pop:people'],['Undo, redo, play, present','World tools, bottom centre','sel:#dock'],['Record, standup, history','More, in the world tools','sel:#dock'],['Metrics','Measure Town','go:measure'],['Layout, comment and close buttons','Brain button','sel:#brain']]],
+  ['Left menu', [['Home','World','sel:#nav [data-go=""]'],['Manage sessions and folders','All 32 sessions, in Idea Town','go:idea/library'],['Projects, Workforce, Quality…','Make Town','go:make'],['Growth, Inbox, Finance, Hiring…','Run Town','go:run'],['Insights','Measure Town','go:measure'],['Marketplace, Developers, Sales Hub','Reach Town','go:reach'],['My Dashboard, Profile, Workspace, Timecard','My account','pop:account'],['Usage','My account','pop:account'],['Help and feedback, Feedback tab','? beside the version','pop:help'],['Terms, Policy, what’s new','? beside the version','pop:help']]],
+];
+const POPS = {
+  account: { at:'#me', html:() => `<div class="mh"><span class="face" style="--h:var(--mine)">SH</span><span>Sean Hogg<br><small style="margin:0">Enterprise, BuilderForce.AI</small></span></div><hr>${inTown('mine').map(placeRow).join('')}<hr><div class="usage">62% of this month’s usage<div><i></i></div></div>${mi('card','Billing','data-go="mine/settings/billing"')}${mi('swap','Switch workspace',say('Would list your workspaces'),'BuilderForce.AI')}<button class="mi phone" data-pop="help">${icon('help')}Help and feedback</button><div class="seg" role="group" aria-label="Appearance">${['Dark','Light','System'].map((m) => `<button data-theme-set="${m}" aria-pressed="${ui.theme === m}">${m}</button>`).join('')}</div>${mi('out','Sign out',say('Would sign you out'))}` },
+  help: { at:'#help', html:() => mi('book','Guides and docs',say('Would open the docs')) + mi('chat','Send feedback',say('Would open the feedback form')) + mi('phone','Contact support',say('Would open a support chat')) + mi('spark','What’s new',say('Would list 9 updates'),'9 updates') + mi('keys','Keyboard shortcuts','data-pop="keys"') + '<hr>' + mi('doc','Terms',say('Would open the terms'),'v2.2.0') + mi('lock','Privacy policy',say('Would open the policy'),'v2.1.0') + '<div class="usage">© 2026 Builderforce.ai. App and API 2026.10.113</div>' },
+  keys: { at:'#help', html:() => `<div class="mh">Keyboard shortcuts</div>${[['Search','Ctrl K'],['The whole world','0'],['Idea to Reach','1 to 5'],['My account','6'],['Up one level','Esc'],['Open the full menu','M']].map(([a, b]) => `<div class="mi"><span class="grow">${a}</span><span class="end">${b}</span></div>`).join('')}` },
+  people: { at:'#people', html:() => `<div class="mh">Working now<small>9 of 22 agents</small></div>${AGENTS.map(([k, n, h, at, doing]) => `<button class="mi" data-go="${placeOf(at).path}"><span class="face" style="--h:var(--${h})">${k}</span><span class="grow">${n}<small>${esc(doing)}</small></span>${icon('arrow')}</button>`).join('')}<hr>${mi('phone','Start a call',say('Would start a call'))}${mi('share','Invite someone','data-pop="share"')}<div class="field"><select aria-label="Preview as a role"><option>Preview as a role</option><option>Contributor</option><option>Viewer</option><option>Client</option></select></div>` },
+  share: { at:'#people', html:() => `<div class="mh">Share this ${loc.place ? 'place' : 'world'}</div><div class="field"><input type="email" placeholder="name@company.com" aria-label="Email to invite"><button class="btn primary" ${say('Would send the invitation')}>Invite</button></div>${mi('link','Copy a link to this spot','data-act="copy"')}${mi('out','Export',say('Would export this session'))}` },
+  project: { at:'#project', html:() => `<div class="mh">Projects</div>${mi('table','BuilderForce.AI','data-go=""','Open now')}${mi('table','Room pack',say('Would load the Room pack world'))}<hr>${mi('plus','New project',say('Would start a new project'))}${mi('folder','All sessions and folders','data-go="idea/library"')}${mi('gear','Project settings','data-go="mine/settings"')}` },
+  views: { at:'#cam', html:() => `<div class="mh">Show in the world</div>${[['names','Place names'],['pins','What needs you'],['agents','Agents'],['trees','Trees and lamps']].map(([k, t]) => `<button class="mi" data-view="${k}" role="menuitemcheckbox" aria-checked="${ui[k]}"><span class="grow">${t}</span><span class="end">${ui[k] ? 'On' : 'Off'}</span></button>`).join('')}` },
+  new: { at:'#newb', html:() => `<form id="newform"><div class="mh">Start a session</div><div class="field"><input id="newname" maxlength="40" placeholder="Name, like Customer success" aria-label="Session name"></div>${swatches(ui.draftColor)}<div class="field"><button class="btn primary" style="flex:1">${icon('area')}Draw it on the ground</button></div></form>`, open:() => $('#newname').focus() },
+  add: { at:'#addb', html:() => `<div class="mh">Add to ${esc(placeOf(loc.place).name)}</div>${Object.entries(TYPES).map(([k, [l, i, c]]) => `<button class="mi" data-add="${k}"><span class="tile" style="${hue(c)}">${icon(i)}</span><span class="grow">${l}</span></button>`).join('')}` },
+  more: { at:'#moreb', html:() => mi('box', 'Save layout', 'data-act="save"', '', 'In this browser') + mi('folder', 'Load layout', 'data-act="load"') + '<hr>' + ['clock|History','book|Templates','phone|Start a standup','camera|Record'].map((x) => { const [i, t] = x.split('|'); return mi(i, t, say(t + ' would open here')); }).join('') },
+  list: { at:'#title', html:() => `<div class="mh">${townOf(loc.town)?.name}</div>${inTown(loc.town).map(placeRow).join('')}` },
+  search: { at:null, cls:'search', html:() => '<input id="q" placeholder="Go to a place, a tab or a board" aria-label="Search" autocomplete="off"><div id="hits"></div>', open:() => { hits(''); $('#q').focus(); } },
+  moved: { at:'#moved', cls:'movedp', html:() => `<div class="mh">Where things moved<small>Design note</small></div><div class="vs"><div><b>38 → 5</b>header controls, two rows to one</div><div><b>22 → 11</b>menu buttons, now with names</div></div>${MOVED.map(([h, rows]) => `<div class="mh">${h}</div>${rows.map(([a, b, act]) => `<button class="mv" data-show="${esc(act)}"><span>${a}</span>${icon('arrow')}<span>${b}</span></button>`).join('')}`).join('')}` },
+};
+function openPop(name, anchor) {
+  const d = POPS[name], pop = $('#pop'); if (ui.pop === name) return closePop(); closePop(); hideFlyout(); ui.pop = name;
+  pop.className = d.cls ?? ''; pop.innerHTML = d.html(); pop.hidden = false; pop.setAttribute('aria-label', name); pop.scrollTop = 0;
+  let a = name === 'new' && anchor?.offsetWidth ? anchor : d.at && $(d.at); if (!a || !a.offsetWidth) a = anchor?.isConnected && anchor.offsetWidth ? anchor : a; const w = pop.offsetWidth, h = pop.offsetHeight;
+  if (!d.at) { pop.style.left = (innerWidth - w) / 2 + 'px'; pop.style.top = '84px'; } else {
+    const r = a.getBoundingClientRect(), side = a.closest('nav'), low = r.top > innerHeight / 2;
+    const x = side ? r.right + 10 : a.id === 'cam' ? r.left - w - 8 : r.left + (r.left > innerWidth / 2 ? r.width - w : 0), y = side || a.id === 'cam' ? r.bottom - h : low ? r.top - h - 8 : r.bottom + 8;
+    pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, x)) + 'px'; pop.style.top = Math.max(8, Math.min(innerHeight - h - 8, y)) + 'px';
+    a.setAttribute('aria-expanded', 'true'); pop._a = a;
+  }
+  d.open?.();
+}
+function closePop() { if (!ui.pop) return; ui.pop = ''; const p = $('#pop'); p.hidden = true; p._a?.removeAttribute('aria-expanded'); p._a = null; }
+// one matcher for Search and for Brain ("take me to timecards")
+function find(q) {
+  const words = q.toLowerCase().replace(/\b(take|me|to|the|go|open|show|my|please|in)\b/g, ' ').replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean).map((w) => (w.length > 4 ? w.replace(/s$/, '') : w)), out = [];
+  const add = (path, name, sub, ic, h, extra = '') => { const n = name.toLowerCase(), all = `${n} ${sub} ${extra}`.toLowerCase(); if (words.every((w) => all.includes(w))) out.push({ path, name, sub, ic, h, s:(words[0] && n.startsWith(words[0]) ? 0 : words.some((w) => n.includes(w)) ? 1 : 2) + (path.split('/').length > 2 ? .5 : 0) }); };
+  for (const t of TOWNS) add(t.id, t.name, plural(inTown(t.id).length, 'place'), t.icon, t.id);
+  if (words.length) for (const o of LAND.objects) add(objPath(o), o.name, `${TYPES[o.type][0]}, ${placeOf(ownerOf(o)).name}`, TYPES[o.type][1], TYPES[o.type][2]);
+  for (const p of PLACES) { add(p.path, p.name, p.session ? 'Session, Idea Town' : townOf(p.town).name, p.icon, colorOf(p), ALIAS[p.id]); if (words.length) p.rooms.forEach((r, i) => i && add(`${p.path}/${slug(r)}`, r, `${p.name}, ${townOf(p.town).name}`, p.icon, p.town)); }
+  return words.length ? out.sort((a, b) => a.s - b.s) : out.slice(0, 6);
+}
+function hits(q) {
+  const r = find(q).slice(0, 9);
+  $('#hits').innerHTML = r.map((h, i) => `<button class="mi${i ? '' : ' sel'}" data-go="${h.path}"><span class="tile" style="${hue(h.h)}">${icon(h.ic)}</span><span class="grow">${esc(h.name)}<small>${esc(h.sub)}</small></span></button>`).join('') || '<p class="empty" style="padding:12px">No place has that name. Try a town, like Run.</p>';
+}
+let flyT = 0, picked = ''; // picked: the town just chosen; its list stays shut until the pointer moves on
+function showFlyout(btn) {
+  const t = townOf(btn.dataset.town), f = $('#flyout'); if (ui.nav || ui.pop || innerWidth <= 700 || picked === t.id) return;
+  f.innerHTML = `<div class="mh">${t.name}<small>${plural(inTown(t.id).length, 'place')}</small></div>${inTown(t.id).map(placeRow).join('')}`; f.hidden = false; f.dataset.town = t.id;
+  const r = btn.getBoundingClientRect(); f.style.left = r.right + 10 + 'px'; f.style.top = Math.max(8, Math.min(innerHeight - f.offsetHeight - 8, r.top - 6)) + 'px';
+}
+function hideFlyout() { clearTimeout(flyT); $('#flyout').hidden = true; }
+let toastT; function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 2200); }
+// one conversation for each session, one for the world
+const threads = { world:[['brain', 'Your update is ready in Sales. I can also take you anywhere: try “take me to my timecard”.']], sales:[['you', 'Turn our weekly revenue into a chart and a one-page update.'], ['brain', 'Done. The numbers feed Revenue trend, and the trend updates your one-page summary. Revenue is up 104% since Week 1.']], studio:[['you', 'Prepare the launch page and release notes.'], ['brain', 'The page is drafted from Launch copy. Engagement will fill in once it is live.']], daily:[['brain', 'Three tasks today, one already done.']], research:[['brain', 'I read all 12 interviews. Slow setup comes up most.']] };
+const threadKey = () => (isSession() && loc.place !== 'open' ? loc.place : 'world'), thread = (k = threadKey()) => (threads[k] ??= []), bubble = ([w, t]) => `<div class="${w === 'you' ? 'you' : ''}">${esc(t)}</div>`;
+function renderBrain() {
+  const el = $('#brainp'), k = threadKey(); el.classList.toggle('on', ui.brain); $('#brain').setAttribute('aria-pressed', ui.brain); if (!ui.brain) return;
+  const typing = el.contains(document.activeElement), draft = $('.compose input', el)?.value ?? '';
+  el.innerHTML = `<div class="mh" style="padding:12px 16px">${icon('spark')}Brain<span class="muted clip" style="font-weight:400">${esc(k === 'world' ? 'Whole world' : placeOf(k).name)}</span><span class="grow"></span><button class="btn quiet sm" data-act="brain" aria-label="Close Brain">${icon('close')}</button></div><div class="chat">${thread().map(bubble).join('') || '<p class="muted">Nothing said here yet.</p>'}</div><form class="compose"><input placeholder="Ask, or name a place" aria-label="Message Brain"><button class="btn primary sm" aria-label="Send">${icon('up')}</button></form>`;
+  $('.chat', el).scrollTop = 1e6; $('.compose input', el).value = draft; if (typing) $('.compose input').focus({ preventScroll:true });
+}
+function ask(q) {
+  const type = isSession() && loc.place !== 'open' && /^(add|make|create)\b/i.test(q) && Object.keys(TYPES).find((k) => q.toLowerCase().includes(TYPES[k][0].toLowerCase().split(' ')[0])), h = !type && find(q)[0], log = thread();
+  log.push(['you', q], ['brain', type ? `Added a ${TYPES[type][0].toLowerCase()} to ${placeOf(loc.place).name}.` : h ? `Taking you to ${h.name}.` : 'In the product I would start on that. In this design I can add objects to a session and take you places.']);
+  if (type) addObject(type); else if (h) go(h.path); else if (innerWidth > 700) ui.brain = true;
+  if (h || type) toast(log.at(-1)[1]); render();
+}
+function setTheme(m) { ui.theme = m; document.documentElement.dataset.theme = m === 'System' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : m.toLowerCase(); paint(); }
+const ACTS = {
+  nav() { ui.nav = !ui.nav; if (ui.nav && panelOn()) { const keep = true; go(isSession() ? 'idea/' + loc.place : loc.town); ui.details = false; ui.nav = keep; render(); } else { hideFlyout(); renderNav(); wake(); } }, brain() { ui.brain = !ui.brain; renderBrain(); renderAsk(); wake(); }, wide() { ui.wide = !ui.wide; renderPanel(); wake(); },
+  details() { ui.details = !ui.details; if (ui.details) ui.nav = false; render(); flyTo(goalFor()); },
+  build() { const on = !ui.build; stopTool(); ui.build = on ? 'session' : ''; ui.details = false; if (on && loc.obj) go('idea/' + loc.place); else render(); drawLand(); },
+  cancel() { stopTool(); drawLand(); render(); }, undo() { travel(past, future); }, redo() { travel(future, past); },
+  connect() { const o = loc.obj; stopTool(); if (o) go('idea/' + loc.place); ui.build = ''; ui.tool = 'connect'; ui.from = o; render(); },
+  removeobj() { const id = loc.obj, name = objOf(id).name; go('idea/' + loc.place); change(() => { LAND.objects = LAND.objects.filter((o) => o.id !== id); LAND.streets = LAND.streets.filter((x) => !(x[0] === id || x[1] === id)); }); toast(`Removed ${name}. Undo brings it back.`); },
+  unbound() { const id = loc.place; go('idea'); change(() => { LAND.sessions = LAND.sessions.filter((a) => a.id !== id); }); toast('Boundary removed. The objects stayed.'); },
+  save() { closePop(); try { localStorage.setItem('aw-nav-layout', JSON.stringify({ LAND, threads })); toast('Layout saved in this browser'); } catch (err) { console.warn('save layout', err); toast('This browser would not save the layout'); } },
+  load() { closePop(); let d = null; try { d = JSON.parse(localStorage.getItem('aw-nav-layout')); } catch (err) { console.warn('load layout', err); } if (!d) return toast('No saved layout in this browser'); Object.assign(threads, d.threads); change(() => { LAND = d.LAND; }); toast('Layout loaded'); },
+  play() { time.on = !time.on; if (time.on && time.t >= DAY) time.t = 0; tick(0); wake(); }, speed() { time.k = time.k === 1 ? 2 : time.k === 2 ? 4 : 1; $('#speed').textContent = time.k + '×'; }, live() { time.on = false; time.t = DAY; tick(0); },
+  in() { zoomBy(.72); }, out() { zoomBy(1.39); }, fit() { flyTo(goalFor()); }, north() { flyTo({ ...goalFor(), x:cam.x, z:cam.z, d:cam.d }); }, flat() { ui.flat = !ui.flat; $('[data-act=flat]').setAttribute('aria-pressed', ui.flat); flyTo({ ...goalFor(), az:cam.az }); },
+  copy() { navigator.clipboard?.writeText(location.href).then(() => toast('Link copied'), () => toast('Could not copy. Use the address bar.')); closePop(); },
+};
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'), d = b?.dataset; if (!b) { if (!e.target.closest('#pop')) closePop(); return; }
+  if (d.go != null && ui.tool === 'connect' && objOf(d.go.split('/')[2])) pickForStreet(d.go.split('/')[2]);
+  else if (d.go != null) go(d.go, { from:b.closest('nav,#flyout,#pop') ? b : null });
+  else if (d.pop) openPop(d.pop, b); else if (d.act) { if (!['copy'].includes(d.act)) closePop(); ACTS[d.act](); }
+  else if (d.toast) { toast(d.toast); closePop(); } else if (d.themeSet) { setTheme(d.themeSet); $$('[data-theme-set]').forEach((x) => x.setAttribute('aria-pressed', x === b)); }
+  else if (d.view) { ui[d.view] = !ui[d.view]; $('#pop').innerHTML = POPS.views.html(); syncLabels(); syncLayers(); }
+  else if (d.build) { ui.build = d.build; ui.decor = ''; renderDock(); drawLand(); } else if (d.decor) { ui.decor = ui.decor === d.decor ? '' : d.decor; renderDock(); } else if (d.add) addObject(d.add);
+  else if (d.color) { if (b.closest('#pop')) { ui.draftColor = d.color; $$('#pop [data-color]').forEach((x) => x.setAttribute('aria-pressed', x === b)); } else change(() => { sessOf(loc.place).color = d.color; }); }
+  else if (d.done) { const [id, i] = d.done.split(':'), r = placeOf(id).rows[i]; toast(`${r[3]}: done`); r[3] = null; render(); }
+  else if (d.show) { const [k, v] = [d.show.slice(0, d.show.indexOf(':')), d.show.slice(d.show.indexOf(':') + 1)]; closePop(); if (k === 'go') go(v); else { if (k === 'pop') openPop(v); const el = k === 'pop' ? $(POPS[v].at) : $(v); el?.classList.add('pulse'); setTimeout(() => el?.classList.remove('pulse'), 1700); } }
+});
+document.addEventListener('submit', (e) => {
+  e.preventDefault(); const i = $('input', e.target), q = i.value.trim();
+  if (e.target.id === 'newform') { stopTool(); ui.build = ''; ui.draft = { name:q || 'Untitled session', color:ui.draftColor }; ui.tool = 'draw'; closePop(); go('idea'); ui.tool = 'draw'; ui.draft = { name:q || 'Untitled session', color:ui.draftColor }; render(); return; }
+  if (!q) return; i.value = ''; if (e.target.id === 'ask') i.blur(); ask(q);
+});
+document.addEventListener('input', (e) => {
+  const t = e.target, d = t.dataset; if (t.id === 'q') hits(t.value); if (t.id === 'seek') { time.on = false; time.t = +t.value; tick(0); }
+  if (d.rename) { const [k, id] = d.rename.split(':'), x = k === 'obj' ? objOf(id) : sessOf(id); x.name = t.value || 'Untitled'; syncPlaces(); renderCrumbs(); syncLabels(); }
+  if (d.cell) { const [id, i] = d.cell.split(':'); objOf(id).body[i] = +t.value || 0; } if (d.text) objOf(d.text).body = t.value; if (d.task) { const [id, i] = d.task.split(':'); objOf(id).body[i][1] = +t.checked; }
+});
+document.addEventListener('pointerover', (e) => {
+  if (e.pointerType === 'touch') return; const b = e.target.closest?.('[data-go]'); if (e.target.tagName !== 'CANVAS') setHover(b ? b.dataset.go : '');
+  const t = e.target.closest?.('nav [data-town]'); if (t?.dataset.town !== picked) picked = ''; if (t) { clearTimeout(flyT); flyT = setTimeout(() => showFlyout(t), $('#flyout').hidden ? 220 : 60); } else if (!e.target.closest?.('#flyout')) { clearTimeout(flyT); flyT = setTimeout(hideFlyout, 180); } else clearTimeout(flyT);
+});
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); return openPop('search'); }
+  if (ui.pop === 'search') { const a = $$('#hits .mi'), i = a.findIndex((x) => x.classList.contains('sel')); if (e.key === 'Enter' && e.target.id === 'q') { e.preventDefault(); a[i]?.click(); } if (/^Arrow(Up|Down)$/.test(e.key) && a.length) { e.preventDefault(); a[i]?.classList.remove('sel'); a[(i + (e.key === 'ArrowDown' ? 1 : a.length - 1)) % a.length].classList.add('sel'); } }
+  if (e.key === 'Escape') { if (ui.pop) { const a = $('#pop')._a; closePop(); a?.focus(); } else if (!$('#flyout').hidden) hideFlyout(); else if (ui.tool) ACTS.cancel(); else if (ui.build) ACTS.build(); else if (ui.nav) ACTS.nav(); else if (isSession() && ui.details && !loc.obj) ACTS.details(); else if (loc.town) go(upPath()); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.target.closest('input,textarea')) { e.preventDefault(); return ACTS[e.shiftKey ? 'redo' : 'undo'](); }
+  if (e.target.closest('input,select,textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^[0-6]$/.test(e.key)) go(e.key === '0' ? '' : TOWNS[e.key - 1].id); else if (e.key.toLowerCase() === 'm') ACTS.nav();
+});
+// ================= TIMELINE =================
+const DAY = 54, time = { t:DAY, on:false, k:1 };
+const EVENTS = [[3,'idea/sales','chat','Brain read the weekly revenue'],[8,'idea/sales/trend','chart','Brain drew the revenue trend'],[13,'make/quality','make','CTO found the import error'],[18,'idea/daily','task','Manager planned the day'],[23,'run/hiring','idea','Recruiter read 6 applications'],[28,'idea/sales/update','doc','Brain wrote the one-page update'],[33,'make/workforce','reach','Security asked for a deploy approval'],[38,'idea/studio/page','web','Brain drafted the launch page'],[43,'run/finance','run','CFO matched the hosting invoice'],[49,'run/growth','reach','CMO finished the beta launch email']];
+const evHue = (k) => TYPES[k]?.[2] ?? k; let lastEv = -1;
+$('#track').innerHTML = EVENTS.map(([t, , k], i) => `<b style="${hue(evHue(k))};top:${4 + (i % 5) * 6}px;left:${t / DAY * 100 - 5}%;width:${10 + (i % 3) * 6}%"></b><u style="${hue(evHue(k))};top:${4 + (i % 5) * 6}px;left:${t / DAY * 100}%"></u>`).join('') + `<input id="seek" type="range" min="0" max="${DAY}" step=".1" value="${DAY}" aria-label="Replay today">`;
+function tick(dt) {
+  if (time.on) { time.t = Math.min(DAY, time.t + dt * time.k); if (time.t === DAY) time.on = false; }
+  const live = time.t >= DAY && !time.on, i = EVENTS.findLastIndex((e) => e[0] <= time.t), mmss = (x) => `00:${String(Math.floor(x)).padStart(2, '0')}`;
+  $('#track').style.setProperty('--at', time.t / DAY * 100 + '%'); $('#seek').value = time.t; $('#clock').textContent = `${mmss(time.t)} / ${mmss(DAY)}`; $('#live').setAttribute('aria-pressed', live);
+  const mode = time.on ? 'pause' : 'run'; if ($('#play').dataset.icon !== mode) { $('#play').dataset.icon = mode; $('#play').innerHTML = icon(mode); $('#play').setAttribute('aria-label', time.on ? 'Pause' : 'Replay today'); }
+  const e = EVENTS[i], key = live ? 'live' : i; if (key === lastEv) return; lastEv = key; $('#now').innerHTML = e ? `<button data-go="${e[1]}" style="${hue(evHue(e[2]))};max-width:100%"><span class="dotc"></span><span class="clip">${e[3]}</span></button>` : ''; setHover(live || !e ? '' : e[1]);
+}
+
+// ================= THE WORLD =================
+const blob = (t) => URL.createObjectURL(new Blob([t], { type:'text/javascript' }));
+const coreUrl = blob($('#three-core').textContent);
+const T = await import(blob($('#three-module').textContent.replaceAll('./three.core.min.js', coreUrl)));
+const canvas = $('canvas'), main = $('main'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const gl = new T.WebGLRenderer({ canvas, antialias:true, alpha:true }); gl.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFShadowMap; gl.shadowMap.autoUpdate = false;
+const scene = new T.Scene(), FOV = 28, camera = new T.PerspectiveCamera(FOV, 1, 1, 900);
+const hemi = new T.HemisphereLight(0xffffff, 0x6d7fae, 1.9), sun = new T.DirectionalLight(0xfff1de, 2.2);
+sun.position.set(18, 70, 46); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.normalBias = .06; Object.assign(sun.shadow.camera, { left:-70, right:70, top:70, bottom:-70, near:1, far:190 }); scene.add(hemi, sun);
+
+// colours: a token per theme, a town hue ("run", "run+" lighter, "run-" darker), or a literal. "!" = unlit.
+const TINT = {
+  dark: { sea2:'#1384ad', shallow:'#35b6c9', foam:'#d8f6ee', wet:'#c99e62', sand:'#e9c47f', grass:'#4a9a63', wood2:'#26694f', cliff:'#13223b', slab:'#2a4063', pad:'#48608a', road:'#17263f', edge:'#3f5c87', dash:'#9db8da', w:'#e4ecfb', g:'#93a9cb', d:'#33476b', k:'#17233c', lit:'#ffe3a1', gold:'#f5b942', wood:'#b07a4e', red:'#f2655f', leaf1:'#1c7a72', leaf2:'#38b394', glass:'#8ed3ff', idea:'#fbbf24', make:'#4d9eff', run:'#34d399', measure:'#a78bfa', reach:'#f472b6', mine:'#4fd8c4' },
+  light: { sea2:'#3fc0de', shallow:'#7fdde3', foam:'#ffffff', wet:'#dcb479', sand:'#fbdd9d', grass:'#8fcf8c', wood2:'#58ab74', cliff:'#a9b9c6', slab:'#dce5f1', pad:'#ffffff', road:'#8797ae', edge:'#dbe4ef', dash:'#ffffff', w:'#ffffff', g:'#a9bad3', d:'#5b7093', k:'#2b3a57', lit:'#ffd987', gold:'#f0ad2d', wood:'#b9855a', red:'#e8574f', leaf1:'#2f9470', leaf2:'#57bd8b', glass:'#8ccdf7', idea:'#f5b01e', make:'#3b82f6', run:'#22b981', measure:'#8b6cf0', reach:'#ec5fa5', mine:'#25b5a3' },
+};
+const mats = new Map(), white = new T.Color('#fff'), black = new T.Color('#0b1530');
+function tint(m, key) { const k = key.replace('!', ''), pal = TINT[document.documentElement.dataset.theme], up = k.endsWith('+'), dn = k.endsWith('-'), b = up || dn ? k.slice(0, -1) : k; m.color.set(pal[b] ?? b); if (up) m.color.lerp(white, .42); if (dn) m.color.lerp(black, .38); }
+function mat(key) { let m = mats.get(key); if (!m) { m = key[0] === '!' ? new T.MeshBasicMaterial() : new T.MeshLambertMaterial(); tint(m, key); mats.set(key, m); } return m; }
+function paint() { mats.forEach(tint); const L = document.documentElement.dataset.theme === 'light'; hemi.intensity = L ? 2.3 : 1.9; sun.intensity = L ? 1.9 : 2.2; wake(); }
+
+// kit of parts: y is always the BASE of the part. o: { r corner, rx, ry, rz }
+const geos = new Map(); let G = scene;
+const geo = (k, f) => geos.get(k) ?? geos.set(k, f()).get(k);
+function put(g, c, x, y, z, o = {}) { const m = new T.Mesh(g, mat(c)); m.position.set(x, y, z); m.rotation.set(o.rx ?? 0, o.ry ?? 0, o.rz ?? 0); m.castShadow = c[0] !== '!'; m.receiveShadow = c[0] !== '!'; G.add(m); return m; }
+function B(c, x, y, z, w, h, d, o = {}) {
+  return put(geo(`b${w},${h},${d},${o.r ?? 0}`, () => { if (!o.r) return new T.BoxGeometry(w, h, d).translate(0, h / 2, 0);
+    const s = new T.Shape(), a = w / 2, b = d / 2, r = o.r; s.moveTo(-a + r, -b); s.lineTo(a - r, -b); s.quadraticCurveTo(a, -b, a, -b + r); s.lineTo(a, b - r); s.quadraticCurveTo(a, b, a - r, b); s.lineTo(-a + r, b); s.quadraticCurveTo(-a, b, -a, b - r); s.lineTo(-a, -b + r); s.quadraticCurveTo(-a, -b, -a + r, -b);
+    return new T.ExtrudeGeometry(s, { depth:h, bevelEnabled:false, curveSegments:6 }).rotateX(-Math.PI / 2); }), c, x, y, z, o);
+}
+const C = (c, x, y, z, r, h, t = r, n = 28, o) => put(geo(`c${r},${h},${t},${n}`, () => new T.CylinderGeometry(t, r, h, n).translate(0, h / 2, 0)), c, x, y, z, o);
+const S = (c, x, y, z, r, half) => put(geo(`s${r},${half}`, () => new T.SphereGeometry(r, 28, half ? 12 : 20, 0, Math.PI * 2, 0, half ? Math.PI / 2 : Math.PI)), c, x, y, z);
+const R = (c, x, y, z, r, t, o) => put(geo(`r${r},${t}`, () => new T.TorusGeometry(r, t, 12, 40)), c, x, y, z, o);
+const P = (c, pts, z, depth, x, y, o) => put(geo('p' + pts + depth, () => { const s = new T.Shape(); pts.forEach(([a, b], i) => (i ? s.lineTo(a, b) : s.moveTo(a, b))); return new T.ExtrudeGeometry(s, { depth, bevelEnabled:false }).translate(0, 0, -depth / 2); }), c, x, y, z, o);
+const wins = (x, y, z, w, rows, cols, gy = .5) => { for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) B((i * 3 + j) % 4 ? '!lit' : 'd', x + (j - (cols - 1) / 2) * w, y + i * gy, z, w * .55, .26, .05); };
+const roof = (c, x, y, z, w, h, d) => P(c, [[-w / 2, 0], [w / 2, 0], [0, h]], z, d, x, y);
+const mini = (c, x, z, s = 1, y = 0) => { const g = new T.Group(), o = G; g.position.set(x, y, z); g.scale.setScalar(s); o.add(g); G = g; B(c, 0, .12, 0, .42, .42, .32, { r:.1 }); B('w', 0, .58, 0, .5, .38, .4, { r:.12 }); B('k', 0, .67, .2, .36, .18, .04); B('!lit', -.09, .72, .225, .07, .08, .02); B('!lit', .09, .72, .225, .07, .08, .02); C(c, 0, .96, 0, .025, .16); S(c, 0, 1.15, 0, .06); G = o; return g; };
+
+function bake(g) {
+  g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert(), by = new Map();
+  g.traverse((m) => { if (m.isMesh) (by.get(m.material) ?? by.set(m.material, []).get(m.material)).push(m.geometry.clone().toNonIndexed().applyMatrix4(inv.clone().multiply(m.matrixWorld))); });
+  g.clear(); for (const [mt, list] of by) { const out = new T.BufferGeometry(); for (const k of ['position', 'normal']) { const a = new Float32Array(list.reduce((n, x) => n + x.attributes[k].array.length, 0)); let i = 0; for (const x of list) { a.set(x.attributes[k].array, i); i += x.attributes[k].array.length; } out.setAttribute(k, new T.BufferAttribute(a, 3)); } list.forEach((x) => x.dispose()); const m = new T.Mesh(out, mt), lit = !mt.isMeshBasicMaterial; m.castShadow = m.receiveShadow = lit; g.add(m); }
+}
+
+const MODELS = {
+  db(h) { for (let i = 0; i < 3; i++) { C(h, 0, i * .85, 0, 1.15, .72); C(h + '+', 0, i * .85 + .72, 0, 1.15, .13); for (const x of [-.3, 0, .3]) S('w', x, i * .85 + .36, 1.12, .07); } C(h + '-', 0, 2.55, 0, .85, .03); },
+  city(h) { B('g', 0, 0, 0, 3.4, .2, 3.4, { r:.3 }); [[-1, -1, 2.6, 'w'], [.1, -1.1, 3.6, h], [1.1, -.8, 2, 'd'], [-1.1, .3, 1.5, h + '+'], [1.1, .5, 1.4, 'w']].forEach(([x, z, y, c]) => { B(c, x, .2, z, .85, y, .85); wins(x, .4, z + .43, .24, Math.floor(y / .5) - 1, 3); }); C('gold', 0, .2, .8, .75, .35, .75, 32); C('!lit', 0, .55, .8, .5, .06); },
+  create(h) { C('g', 0, 0, 0, 1.25, .35); C('d', 0, .35, 0, .62, .75); R('g', 0, .6, 0, .62, .05, { rx:Math.PI / 2 }); R('g', 0, .85, 0, .62, .05, { rx:Math.PI / 2 }); C(h, 0, 1.1, 0, .6, .6, 1); S('!' + h + '+', 0, 2.35, 0, 1.2); },
+  board(h) { B('wood', -.9, 0, 0, .14, 1, .14); B('wood', .9, 0, 0, .14, 1, .14); B('d', 0, .8, 0, 2.9, 1.95, .16); B('w', 0, .9, .06, 2.7, 1.75, .12); },
+  onepage(h) { B('g', 0, 0, 0, 2.6, .3, 1.6, { r:.2 }); [[h + '-', -.45], [h, -.05], ['w', .35]].forEach(([c, z]) => B(c, z * .5, .3, z, 1.8, 2.4, .2)); B(h, .17, 2.2, .47, 1.2, .22, .04); for (let i = 0; i < 4; i++) B('g', .1, 1.8 - i * .3, .47, 1.3 - (i % 2) * .3, .1, .04); },
+  landing(h) { B('g', 0, 0, 0, 1.4, .18, .9, { r:.2 }); B('g', 0, .18, 0, .3, .7, .2); B('k', 0, .8, 0, 2.9, 1.9, .22); B(h, 0, 2.4, .12, 2.9, .3, .04); B('w', -.6, 1.75, .12, 1.3, .24, .04); B('g', -.6, 1.45, .12, 1.3, .12, .04); B(h, -.95, 1.05, .12, .6, .24, .04); B('glass', .8, 1.05, .12, .95, 1.1, .04); },
+  salesboard(h) { [1.1, 1.7, 1.4, 2.4, 3].forEach((v, i) => { B(i % 2 ? h : h + '+', -1.2 + i * .6, 0, 0, .46, v, 1.1); wins(-1.2 + i * .6, .2, .56, .18, Math.floor(v / .5), 2); }); },
+  library(h) { B('g', 0, 0, 0, 3, .25, 2.2); B('w', 0, .25, 0, 2.8, 1.5, 1.9); for (let i = 0; i < 6; i++) B(i % 3 ? 'd' : h, -1.1 + i * .44, .45, .97, .3, 1.1, .06); B(h, 0, 1.75, 0, 3.1, .22, 2.2); B('w', 0, 1.97, -.2, 1.9, .7, 1.1); wins(0, 2.15, .37, .4, 1, 4); B(h, 0, 2.67, -.2, 2.1, .16, 1.3); },
+  projects(h) { B('g', -.4, 0, .2, 1.9, 1.1, 1.7); B('w', -.4, 1.1, .2, 1.7, 1, 1.5); wins(-.4, .25, 1.06, .42, 2, 4, .45); wins(-.4, 1.3, .96, .42, 1, 3); for (const x of [-1.1, .3]) for (const z of [-.4, .8]) B(h, x, 2.1, z, .1, .8, .1); B('gold', 1.2, 0, -.8, .22, 3.9, .22); B('gold', .1, 3.6, -.8, 3, .18, .18); B('d', 1.5, 3.2, -.8, .5, .42, .4); B('k', -1.1, 2.6, -.8, .03, 1, .03); B(h, -1.1, 2.3, -.8, .5, .32, .4); },
+  workforce(h) { B('w', 0, 0, -.7, 3, 1.6, 1.2); wins(0, .3, -.08, .44, 2, 6, .6); B(h, 0, 1.6, -.7, 3.2, .2, 1.4); B('w', 0, 1.8, -.8, 1.3, 1.1, .9); wins(0, 2.1, -.33, .36, 1, 3); B(h, 0, 2.9, -.8, 1.5, .18, 1.1); mini(h, -1, .7); mini('gold', 0, 1); mini('reach', 1, .7); },
+  embedded(h) { B('k', 0, .3, 0, 2.5, .5, 2.5, { r:.2 }); B(h, 0, .8, 0, 1.5, .18, 1.5, { r:.15 }); B('!' + h + '+', 0, .98, 0, .7, .05, .7); for (let i = 0; i < 5; i++) for (const s of [-1, 1]) { B('gold', -.9 + i * .45, 0, s * 1.4, .18, .42, .34); B('gold', s * 1.4, 0, -.9 + i * .45, .34, .42, .18); } },
+  quality(h) { C('g', 0, 0, 0, 1.5, .4); S('glass', 0, .4, 0, 1.35, true); C(h, 0, .4, 0, 1.4, .12); S('red', 0, 1.7, 0, .42); B('k', 0, 1.7, 0, .06, .46, .86); for (const s of [-1, 1]) for (const z of [-.22, 0, .22]) B('k', s * .48, 1.72, z, .3, .05, .05); },
+  reliability(h) { C('w', 0, 0, 0, .85, 2.3, .55); C(h, 0, .7, 0, .78, .3, .74); C('d', 0, 2.3, 0, .6, .15, 1); C('glass', 0, 2.45, 0, 1, .5, 1.1, 8); C(h, 0, 2.95, 0, 1.2, .2); C('g', 0, 3.15, 0, .05, .5); S('!red', 0, 3.7, 0, .15); },
+  knowledge(h) { ['make-', h, 'w', 'make+'].forEach((c, i) => { B(c, (i % 2) * .18 - .1, i * .5, 0, 2.6, .46, 1.8, { ry:(i % 2 ? -.08 : .1) }); B('w', (i % 2) * .18, i * .5 + .08, .04, 2.6, .3, 1.8, { ry:(i % 2 ? -.08 : .1) }); }); P(h, [[-1, 0], [0, .16], [1, 0], [1.1, .5], [0, .3], [-1.1, .5]], 0, 1.3, 0, 2.05); },
+  growth(h) { C('d', 0, 0, 0, .14, 1.7); C('g', 0, 0, 0, .8, .2); C(h, .9, 2.1, 0, .95, 1.6, .28, 28, { rz:Math.PI / 2 }); C('w', 1.1, 2.1, 0, 1, .2, .95, 28, { rz:Math.PI / 2 }); C('d', -.65, 2.1, 0, .32, .4, .32, 28, { rz:Math.PI / 2 }); B(h + '-', -.4, 1.2, 0, .25, .8, .25); },
+  inbox(h) { B('wood', 0, 0, 0, .3, 1.2, .3); B(h, 0, 1.2, 0, 1.4, .8, 2.2); C(h, 0, 2, -1.1, .7, 2.2, .7, 28, { rx:Math.PI / 2 }); B('k', 0, 1.35, 1.11, 1, .7, .05); B('w', 0, 1.45, 1.2, .8, .5, .3); B('red', .78, 1.9, .3, .08, .9, .12); B('red', .78, 2.5, .05, .08, .32, .5); },
+  finance(h) { B('g', 0, 0, 0, 3.1, .22, 2.3); B('g', 0, .22, 0, 2.8, .16, 2); B('w', 0, .38, -.2, 2.2, 1.4, 1.2); for (const x of [-1.05, -.35, .35, 1.05]) C('w', x, .38, .7, .16, 1.4); B('w', 0, 1.78, 0, 2.8, .25, 2); roof(h, 0, 2.03, 0, 2.9, .85, 2.1); C('gold', 0, 2.35, 1.05, .26, .08, .26, 24, { rx:Math.PI / 2 }); },
+  revenue(h) { [.8, 1.5, 2.2, 3.1].forEach((v, i) => B(i === 3 ? h : h + (i % 2 ? '+' : '-'), -1.15 + i * .75, 0, 0, .62, v, 1.3)); P('w', [[-1.4, 1.2], [-.4, 2], [.2, 1.8], [1.1, 3.4], [.85, 3.45], [1.45, 3.9], [1.55, 3.15], [1.32, 3.25], [.3, 1.5], [-.4, 1.7], [-1.3, 1]], .85, .1, 0, .15); },
+  peopleops(h) { for (const [x, z, c] of [[-.85, -.6, h], [.85, -.6, 'gold'], [0, .8, 'reach']]) { B('w', x, 0, z, 1.2, .9, 1); roof(c, x, .9, z, 1.45, .7, 1.2); B('k', x, 0, z + .51, .26, .55, .04); B('!lit', x + .38, .4, z + .51, .22, .25, .04); } },
+  learning(h) { B('w', 0, 0, 0, 2.5, 1.3, 1.5); wins(0, .25, .76, .5, 2, 4, .5); B('g', 0, 1.3, 0, 2.7, .14, 1.7); C('k', 0, 1.44, 0, .75, .5, .7); B(h, 0, 1.94, 0, 2.1, .14, 2.1, { ry:.785 }); S('gold', 0, 2.1, 0, .12); B('gold', 1.2, 1.2, .5, .06, .8, .06); },
+  hiring(h) { B('d', 0, 0, 0, 2.8, 1.9, 1.3, { r:.2 }); B(h, 0, .75, 0, 2.86, .28, 1.36, { r:.2 }); B('gold', 0, .65, .7, .42, .5, .1); for (const x of [-.5, .5]) B('k', x, 1.9, 0, .16, .5, .2); B('k', 0, 2.3, 0, 1.16, .16, .2); },
+  career(h) { B('g', 0, 0, 0, 2.2, .25, 1.1, { r:.2 }); B('w', 0, .25, 0, 2, 2.8, .22); C(h, -.5, 2.5, .13, .28, .06, .28, 24, { rx:Math.PI / 2 }); B(h, .4, 2.55, .12, .8, .14, .04); B('g', .4, 2.3, .12, .8, .1, .04); for (let i = 0; i < 5; i++) B('g', 0, 1.75 - i * .27, .12, 1.5 - (i % 2) * .4, .1, .04); },
+  investor(h) { B('g', 0, 0, 0, 1.7, .25, 1.7); B('d', 0, .25, 0, 1.4, 2.3, 1.4); wins(0, .5, .71, .32, 4, 4, .5); C(h, 0, 2.6, 0, .05, .75, .75, 6); C(h + '+', 0, 3.35, 0, .75, .35, .45, 6); },
+  governance(h) { B('g', 0, 0, 0, 2.2, 1.6, 1.6); for (const x of [-1.15, 1.15]) { C('w', x, 0, .2, .5, 2.2); C(h, x, 2.2, .2, .65, .8, 0); } for (let i = 0; i < 4; i++) B('g', -.6 + i * .4, 1.6, .7, .22, .25, .2); P(h, [[0, -.65], [.55, -.2], [.55, .45], [0, .6], [-.55, .45], [-.55, -.2]], .85, .12, 0, .85); B('w', 0, .6, .93, .12, .55, .04); B('w', 0, .85, .93, .4, .12, .04); },
+  support(h) { B('g', 0, 0, 0, 1.8, .2, 1.2, { r:.2 }); B(h, -.2, .9, 0, 2.3, 1.4, .6, { r:.2 }); P(h, [[0, 0], [.7, .7], [-.2, .7]], 0, .5, -.9, .35); for (const x of [-.8, -.2, .4]) S('w', x, 1.6, .32, .15); B('w', .9, .4, .5, 1.1, .8, .4, { r:.12 }); B(h, .9, .75, .72, .7, .1, .04); },
+  orchestration(h) { C('g', 0, 0, 0, 1.4, .25); R(h, 0, 1.9, 0, 1.35, .1); R(h + '+', 0, 1.9, 0, 1.05, .08, { ry:1.1 }); R('w', 0, 1.9, 0, .75, .07, { rx:1.2 }); S('!' + h + '+', 0, 1.9, 0, .36); C('d', 0, .25, 0, .1, .4); },
+  disputes(h) { C('g', 0, 0, 0, .9, .25); C('w', 0, .25, 0, .12, 2.5); S(h, 0, 2.85, 0, .2); B(h, 0, 2.45, 0, 2.7, .12, .14); for (const x of [-1.2, 1.2]) { C('g', x, 1.25, 0, .02, 1.2); C('gold', x, 1.1, 0, .3, .2, .62); } },
+  overview(h) { C('w', 0, 0, 0, 1.3, 1.2); for (let i = 0; i < 7; i++) { const a = -.6 + i * .45; B('!lit', Math.sin(a) * 1.29, .45, Math.cos(a) * 1.29, .24, .4, .06, { ry:a }); } C(h, 0, 1.2, 0, 1.42, .16); S(h + '+', 0, 1.36, 0, 1.25, true); C('d', .2, 1.9, .2, .22, 1.7, .26, 20, { rx:.75, rz:-.5 }); },
+  ai(h) { C('d', 0, 0, 0, .9, .35); B(h, 0, .35, 0, 2.3, 1.7, 1.7, { r:.35 }); B('k', 0, .75, .86, 1.7, .85, .06); B('!lit', -.4, 1, .9, .2, .4, .04); B('!lit', .4, 1, .9, .2, .4, .04); C('g', 0, 2.05, 0, .06, .5); S('!' + h + '+', 0, 2.7, 0, .2); for (const s of [-1, 1]) C('g', s * 1.15, 1.2, 0, .36, .2, .36, 20, { rz:-s * Math.PI / 2 }); },
+  delivery(h) { B('d', 0, .3, 0, 3, .2, 1.2); B('w', -.45, .5, 0, 2, 1.5, 1.3); B(h, -.45, 1, .66, 1.6, .4, .04); B(h, 1.05, .5, 0, .9, 1.05, 1.2); B('glass', 1.3, 1, 0, .46, .42, 1.1); for (const x of [-.95, .95]) for (const z of [-.62, .62]) C('k', x, .34, z - .1, .33, .2, .33, 20, { rx:Math.PI / 2 }); },
+  autonomy(h) { B('d', 0, 0, 0, 2.4, .7, 2, { r:.3 }); B(h, 0, .7, 0, 2.1, .12, 1.7, { r:.3 }); C('g', -.3, .8, 0, .13, 1.5); S('red', -.3, 2.5, 0, .42); C('gold', .65, .82, .3, .2, .16); C('run', .65, .82, -.3, .2, .16); },
+  costs(h) { [[-.7, .2, 5], [.55, -.4, 9], [.5, .85, 3]].forEach(([x, z, n]) => { for (let i = 0; i < n; i++) C(i % 2 ? 'gold' : 'idea-', x, i * .24, z, .62, .22); C('!gold+', x, n * .24, z, .36, .02); }); },
+  devex(h) { B('w', 0, 0, 0, 2.8, 2, 1, { r:.2 }); B('k', 0, .35, .5, 2.3, 1.3, .06); P('!' + h + '+', [[-1.05, 0], [-.5, 0], [-.3, .4], [-.05, -.4], [.2, .15], [.35, 0], [1.05, 0], [1.05, -.09], [.3, -.09], [.2, 0], [-.05, -.6], [-.3, .2], [-.45, -.09], [-1.05, -.09]], .57, .04, 0, 1.05); B(h, 0, 2, 0, 2.8, .16, 1, { r:.2 }); },
+  compliance(h) { C('g', 0, 0, 0, 1, .25); P(h, [[0, 0], [1.05, .85], [1.05, 2.3], [0, 2.75], [-1.05, 2.3], [-1.05, .85]], 0, .5, 0, .2); P('w', [[-.55, 1.45], [-.15, 1], [.6, 1.9], [.42, 2.05], [-.15, 1.35], [-.4, 1.62]], .3, .1, 0, .2); },
+  alerts(h) { C('g', 0, 0, 0, .9, .2); S(h + '-', 0, .55, 0, .26); C(h, 0, .7, 0, 1.15, .3, .95); C(h, 0, 1, 0, .95, 1.1, .7); S(h, 0, 2.1, 0, .7, true); C('gold', 0, 2.75, 0, .13, .3); S('!red', .75, 2.6, .5, .3); },
+  reviews(h) { B('d', 0, .2, 0, 2.7, 1.7, 1, { r:.25 }); B(h, 0, 1.4, 0, 2.74, .24, 1.04, { r:.25 }); B('g', -.7, 1.9, 0, .7, .25, .6); C('w', 0, 1, .45, .62, .4, .62, 28, { rx:Math.PI / 2 }); C('k', 0, 1, .8, .45, .1, .45, 28, { rx:Math.PI / 2 }); C('glass', 0, 1, .86, .26, .08, .26, 24, { rx:Math.PI / 2 }); },
+  import(h) { for (const a of [.8, 2.4, 4, 5.5]) B('g', Math.sin(a) * .8, 0, Math.cos(a) * .8, .12, 1.6, .12); C(h, 0, .8, 0, .28, .7); C(h, 0, 1.5, 0, .28, 1.2, 1.35); C(h + '+', 0, 2.7, 0, 1.4, .14); B('gold', -.3, 2.84, .2, .45, .45, .45, { ry:.4 }); B('w', .4, 2.84, -.2, .5, .5, .5); },
+  marketplace(h) { B('wood', 0, 0, .1, 2.9, .75, 1.3); for (const x of [-1.35, 1.35]) for (const z of [-.7, .85]) B('w', x, 0, z, .12, 2.1, .12); for (let i = 0; i < 6; i++) B(i % 2 ? 'w' : h, -1.25 + i * .5, 2, .1, .5, .14, 2.3, { rx:.22 }); [['red', -.9], ['gold', -.3], ['run', .3], ['make', .9]].forEach(([c, x]) => { S(c, x, .92, .35, .2); S(c, x + .2, .9, -.05, .18); }); },
+  developers(h) { B('k', 0, 0, 0, 3, .3, 1.5, { r:.2 }); for (const s of [-1, 1]) P(h, [[0, 0], [.75, 1], [.45, 1], [-.35, 0], [.45, -1], [.75, -1]].map(([a, b]) => [a * s, b]), 0, .5, s * -1.05, 1.5, {}); B('w', 0, .6, 0, .24, 1.9, .5, { rz:-.25 }); },
+  sales(h) { B('w', -.95, 0, 0, .95, 1.1, 1.1); B(h, 0, 0, 0, .95, 1.8, 1.1); B('w', .95, 0, 0, .95, .7, 1.1); C('gold', 0, 1.8, 0, .3, .12); C('gold', 0, 1.9, 0, .08, .35); C('gold', 0, 2.2, 0, .2, .6, .45); for (const s of [-1, 1]) R('gold', s * .42, 2.55, 0, .16, .05); },
+  dashboard(h) { B('w', 0, 0, 0, 2.5, 1.4, 1.8); roof(h, 0, 1.4, 0, 3, 1.25, 2.1); B('wood', -.5, 0, .91, .5, .95, .05); B('!lit', .5, .5, .91, .7, .55, .05); B('g', .8, 1.9, -.4, .32, 1, .32); },
+  profile(h) { C('g', 0, 0, 0, .95, .5); C('w', 0, .5, 0, .8, .15); C(h, 0, .65, 0, .75, 1.1, .42); S('w', 0, 2.2, 0, .55); },
+  workspace(h) { B('wood', 0, .95, 0, 2.7, .16, 1.4); for (const x of [-1.2, 1.2]) for (const z of [-.55, .55]) B('d', x, 0, z, .12, .95, .12); B('k', 0, 1.35, -.2, 1.6, 1, .1); B('!' + h + '+', 0, 1.45, -.14, 1.4, .8, .02); B('g', 0, 1.1, -.2, .2, .3, .1); B('w', 0, 1.11, .35, 1, .06, .36); C('red', 1, 1.11, .2, .13, .28); },
+  timecard(h) { B('w', 0, 0, 0, 1.3, 2.5, 1.3); B(h, 0, .35, 0, 1.36, .16, 1.36); C(h, 0, 1.75, .6, .52, .1, .52, 32, { rx:Math.PI / 2 }); C('!#fffdf5', 0, 1.75, .68, .43, .04, .43, 32, { rx:Math.PI / 2 }); B('k', 0, 1.75, .73, .06, .32, .02); B('k', .1, 1.72, .73, .24, .06, .02); B(h, 0, 2.5, 0, 1.55, .14, 1.55); C(h, 0, 2.64, 0, 1.05, 1.05, 0, 4, { ry:.785 }); },
+  settings(h) { C('d', 0, 0, 0, 1, .25); const g = new T.Group(), o = G; g.position.set(0, 1.55, 0); o.add(g); G = g; C(h, 0, 0, -.25, .85, .5, .85, 32, { rx:Math.PI / 2 }); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; B(h, Math.sin(a) * .95, Math.cos(a) * .95 - .19, 0, .38, .38, .46); } C('w', 0, 0, -.27, .38, .56, .38, 28, { rx:Math.PI / 2 }); G = o; },
+};
+
+// layout
+const LOT = 5.4, AZ = Math.PI / 4, TOP = .9, towns = new Map(), sites = new Map(), picks = [], people = [], trees = [], lamps = [];
+let ready = false; const landscape = new T.Group(), crew = new T.Group(); scene.add(landscape, crew);
+for (const t of TOWNS) { t.x = t.sx * Math.cos(AZ) - t.sy * Math.sin(AZ); t.z = -t.sx * Math.sin(AZ) - t.sy * Math.cos(AZ); const n = inTown(t.id).length; t.rows = Math.ceil(n / t.cols); t.w = t.cols * LOT + 1; t.d = t.rows * LOT + 1; t.r = Math.hypot(t.w, t.d) / 2; }
+const lotAt = (t, i) => [t.x + ((i % t.cols) - (t.cols - 1) / 2) * LOT, t.z + (Math.floor(i / t.cols) - (t.rows - 1) / 2) * LOT];
+const rand = ((s) => () => ((s = (s * 16807) % 2147483647) / 2147483647))(20261231);
+// the ground: one island in the view's own frame, so the coast faces you. yard-local x is u, -z is v.
+const yard = new T.Group(); yard.rotation.y = AZ; scene.add(yard);
+const toW = (u, v) => [u * Math.cos(AZ) - v * Math.sin(AZ), -u * Math.sin(AZ) - v * Math.cos(AZ)], toUV = (x, z) => [x * Math.cos(AZ) - z * Math.sin(AZ), -x * Math.sin(AZ) - z * Math.cos(AZ)];
+const wob = (a) => 1 + .03 * Math.sin(3 * a + 1) + .022 * Math.sin(5 * a + 2.4) + .012 * Math.sin(11 * a);
+const blobShape = (cu, cv, ru, rv) => { const s = new T.Shape(); for (let i = 0; i <= 160; i++) { const a = i / 160 * Math.PI * 2, k = wob(a); s[i ? 'lineTo' : 'moveTo'](cu + Math.cos(a) * ru * k, cv + Math.sin(a) * rv * k); } return s; };
+function layer(c, y, ...e) { const m = new T.Mesh(new T.ShapeGeometry(blobShape(...e)).rotateX(-Math.PI / 2), mat(c)); m.position.y = y; m.receiveShadow = c[0] !== '!'; yard.add(m); }
+const LANDR = [62, 48], CV = -3; // half width, half depth, centre
+layer('!sea2', -1, 0, CV, 86, 70); layer('!shallow', -.85, 0, CV, 73, 58); layer('!foam', -.7, 0, CV, 66.5, 52.4); layer('!shallow', -.6, 0, CV, 65.4, 51.3); layer('!foam', -.5, 0, CV, 64.4, 50.4); layer('wet', -.4, 0, CV, 63.6, 49.6); layer('sand', -.3, 0, CV, 61.6, 47.6); layer('grass', -.15, 0, 9, 58.5, 35.6); layer('wood2', 0, 0, 25, 47, 17.5);
+const COAST = { create:[17.5, -18], library:[25, -18] }; // Idea Town's two buildings stand on open ground
+const inLand = (u, v, k = 1) => (u / (LANDR[0] * k)) ** 2 + ((v - CV) / (LANDR[1] * k)) ** 2 < .92;
+// roads: the arc is a ring through the five towns, with a lane from each to your place in the middle
+for (const p of [[-33, -10.6], [24, -10.6], [-12, -10.6]]) { const [x, z] = toW(...p); C('edge', x, 0, z, 1.37, .05).castShadow = false; C('road', x, 0, z, 1.15, .092).castShadow = false; }
+const roadPts = [];
+function road(a, b, w, bend = 0) {
+  const mid = new T.Vector3((a.x + b.x) / 2, 0, (a.z + b.z) / 2), out = mid.clone().normalize().multiplyScalar(bend); const c = new T.QuadraticBezierCurve3(new T.Vector3(a.x, 0, a.z), mid.add(out), new T.Vector3(b.x, 0, b.z));
+  const ribbon = (wd, y, key) => { const v = [], ix = [], N = 40; for (let i = 0; i <= N; i++) { const p = c.getPoint(i / N), g = c.getTangent(i / N); v.push(p.x - g.z * wd, y, p.z + g.x * wd, p.x + g.z * wd, y, p.z - g.x * wd); if (i < N) { const k = i * 2; ix.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setIndex(ix); g.computeVertexNormals(); const m = new T.Mesh(g, mat(key)); m.material.side = T.DoubleSide; m.receiveShadow = true; scene.add(m); };
+  ribbon(w + .22, .05, 'edge'); ribbon(w, .09, 'road'); roadPts.push(...c.getPoints(30)); const L = c.getLength(), dashes = new T.Group(); scene.add(dashes); G = dashes; for (let s = .5; s < L; s += 1.5) { const u = s / L, p = c.getPointAt(u), g = c.getTangentAt(u); const m = B('!dash', p.x, .1, p.z, .1, .03, .7, { ry:Math.atan2(g.x, g.z) }); m.castShadow = false; } bake(dashes); G = scene;
+  return c;
+}
+const spot = (u, v) => { const [x, z] = toW(u, v); return { x, z }; }, mineT = townOf('mine'), PROM = -10.6;
+const [, mk, rn, ms, rc] = TOWNS, west = spot(-33, PROM), east = spot(24, PROM), roads = [road(west, mk, 1.15, 3), road(mk, rn, 1.15, 4), road(rn, ms, 1.15, 4), road(ms, rc, 1.15), road(rc, east, 1.15), road(east, west, 1.15)];
+for (const t of [mk, rn, rc]) road(t, mineT, .75); road(mineT, spot(-12, PROM), .75);
+for (const t of TOWNS.slice(1)) {
+  B('cliff', t.x, 0, t.z, t.w + .7, .3, t.d + .7, { r:1.6 }); const rim = B(t.id, t.x, .3, t.z, t.w + .7, .16, t.d + .7, { r:1.6 }); const slab = B('slab', t.x, .44, t.z, t.w, .24, t.d, { r:1.4 }); slab.userData.path = t.id; picks.push(slab); towns.set(t.id, { rim, hue:t.id });
+  const places = inTown(t.id); places.forEach((p, i) => raise(p, i));
+  for (let i = places.length; i < t.cols * t.rows; i++) { const [x, z] = lotAt(t, i); B('leaf1', x, .68, z, 4.2, .1, 4.2, { r:.8 }); for (const [a, b, s] of [[-1, -.9, 1.3], [1, -.4, 1], [-.3, 1, 1.15], [1.1, 1.2, .8]]) trees.push([x + a, .78, z + b, s]); }
+  for (const a of [-1, 1]) for (const b of [-1, 1]) lamps.push([t.x + a * (t.w / 2 - .5), .68, t.z + b * (t.d / 2 - .5)]);
+}
+for (const id of Object.keys(COAST)) raise(placeOf(id));
+function raise(p, i) {
+  const t = townOf(p.town), [x, z] = COAST[p.id] ? toW(...COAST[p.id]) : lotAt(t, i), g = new T.Group(), old = G; g.position.set(x, COAST[p.id] ? .05 : .68, z); scene.add(g); G = g;
+  const rim = B(p.town, 0, 0, 0, 4.5, .12, 4.5, { r:.85 }); B('pad', 0, .1, 0, 4.14, .14, 4.14, { r:.7 }); const body = new T.Group(); body.position.y = .24; g.add(body); G = body; MODELS[p.id](p.town); bake(body); G = old;
+  const hit = new T.Mesh(geo('hit', () => new T.BoxGeometry(4.4, 3.4, 4.4).translate(0, 1.7, 0)), mat('w')); hit.visible = false; hit.userData.path = p.path; g.add(hit); picks.push(hit);
+  sites.set(p.id, { p, x, z, g, body, rim, hue:p.town, s:1 });
+}
+// trees: instanced, thick in the north; any that a session or an object covers step aside
+const clearOf = (x, z, m = 1.8, rd = 6) => !TOWNS.slice(1).some((t) => Math.abs(x - t.x) < t.w / 2 + m && Math.abs(z - t.z) < t.d / 2 + m) && !roadPts.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < rd);
+const wild = []; for (let i = 0; i < 1500 && wild.length < 330; i++) { const u = (rand() - .5) * 118, v = 44 - rand() ** 1.25 * 72, [x, z] = toW(u, v); if ((u / 56) ** 2 + ((v - 9) / 33.5) ** 2 < 1 && clearOf(x, z) && Object.values(COAST).every(([a, b]) => Math.hypot(a - u, b - v) > 4.5)) wild.push([x, 0, z, 1 + rand() * 1.2, u, v]); }
+const many = (g, key, items, f) => { const m = new T.InstancedMesh(g, mat(key), items.length), o = new T.Object3D(); items.forEach((it, i) => { f(o, it); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.castShadow = key[0] !== '!'; landscape.add(m); return m; };
+const cone = (r, h) => new T.ConeGeometry(r, h, 8).translate(0, h / 2, 0), at = (dy) => (o, [x, y, z, s = 1]) => { o.position.set(x, y + dy * s, z); o.scale.setScalar(s); };
+const treeParts = () => [[new T.CylinderGeometry(.09, .1, .5, 6).translate(0, .25, 0), 'wood', 0], [cone(.55, .95), 'leaf1', .35], [cone(.4, .8), 'leaf2', .85]];
+for (const [g, k, dy] of treeParts()) many(g, k, trees, at(dy)); const wildMesh = treeParts().map(([g, k, dy]) => [many(g, k, wild, at(dy)), at(dy)]);
+function plantTrees() { const o = new T.Object3D(), hide = wild.map(([, , , , u, v]) => LAND.sessions.some((a) => Math.abs(a.u - u) < a.w / 2 + 1 && Math.abs(a.v - v) < a.h / 2 + 1) || LAND.objects.some((b) => Math.hypot(b.u - u, b.v - v) < 2.6)); for (const [m, f] of wildMesh) { wild.forEach((it, i) => { f(o, it); if (hide[i]) o.scale.setScalar(0); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.instanceMatrix.needsUpdate = true; } gl.shadowMap.needsUpdate = true; }
+many(new T.CylinderGeometry(.05, .06, 1.1, 8).translate(0, .55, 0), 'd', lamps, at(0)); many(new T.SphereGeometry(.17, 12, 10), '!lit', lamps, at(1.2));
+// beach things, also what Build can plant
+const PIECES = {
+  palm() { for (let i = 0; i < 4; i++) C('wood', i * i * .07, i * .62, 0, .15 - i * .015, .7, .13 - i * .015, 8, { rz:-.12 * i }); for (let i = 0; i < 7; i++) { const a = i * .9; P(i % 2 ? '#4fc487' : 'leaf2', [[0, -.05], [.7, .22], [1.75, -.45], [.75, -.02]], 0, .42, .75, 2.5, { ry:a }); } S('wood', .75, 2.45, 0, .16); },
+  pine() { C('wood', 0, 0, 0, .1, .5); C('leaf1', 0, .35, 0, .6, 1, 0, 8); C('leaf2', 0, .9, 0, .45, .9, 0, 8); },
+  parasol() { C('w', 0, 0, 0, .05, 1.7); C('red', 0, 1.35, 0, 1.1, .5, 0, 8); B('w', .9, .03, .5, .6, .08, 1.5, { ry:.3 }); },
+  rock() { put(geo('rock', () => new T.IcosahedronGeometry(.8, 0)), 'g', 0, .3, 0); put(geo('rock2', () => new T.IcosahedronGeometry(.5, 0)), 'd', .85, .2, .3); },
+  lamp() { C('d', 0, 0, 0, .06, 1.2); S('!lit', 0, 1.35, 0, .2); }, bench() { B('wood', 0, .4, 0, 1.8, .1, .6); B('wood', 0, .55, -.3, 1.8, .5, .08); for (const x of [-.7, .7]) B('d', x, 0, 0, .1, .4, .5); },
+  boat() { P('w', [[-1.7, .7], [1.8, .7], [1.1, 0], [-1.1, 0]], 0, 1.2, 0, 0); B('wood', -.2, .55, 0, 2, .12, 1); C('d', .1, .5, 0, .05, 2.6); P('red', [[0, 0], [1.4, 0], [0, 2]], 0, .04, .16, 1); },
+  pier() { for (let i = 0; i < 12; i++) B(i % 2 ? 'wood' : 'wood+', 0, .25, i * .82, 2.8, .14, .74); for (const x of [-1.3, 1.3]) for (let i = 0; i < 4; i++) C('wood-', x, -1, i * 2.9 + .4, .14, 1.7); },
+};
+function piece(kind, u, v, s = 1, ry = 0, y = 0) { const g = new T.Group(), old = G; g.position.set(u, y, -v); g.scale.setScalar(s); g.rotation.y = ry; G = g; PIECES[kind](); G = old; bake(g); return g; }
+for (const [k, u, v, z = 1, ry = 0, y = -.28] of [['palm',-48,-24,1.5,.4],['palm',-46,-28,1.2,2],['palm',-50,-20,1.3,1],['palm',28,-28,1.5,3],['palm',31.500,-26,1.2,.8],['palm',50,-20,1.4,2.4],['palm',-3,-41,1.2,1.6],['parasol',34,-34,1.1],['parasol',38,-30,1.1,1],['parasol',-10,-42,1],['rock',42,-27,1.3],['rock',-31,-39,1.2,1],['rock',26,-41,1.3,2],['boat',-44,-50,1.6,.3,-.75],['boat',47,-47,1.6,-.5,-.75],['pier',5,-46,1.1,0,-.35],['bench',40,-22,1.2]]) landscape.add(yardPiece(k, u, v, z, ry, y));
+function yardPiece(k, u, v, z, ry, y) { const g = piece(k, u, v, z, ry + AZ, y), [x, zz] = toW(u, v); g.position.set(x, y, zz); return g; }
+
+// ---- your land in 3D: areas, streets, objects ----
+const areaLayer = new T.Group(), plants = new T.Group(), objs = new Map(), borders = new Map(), glass = new Map(); let landPicks = []; yard.add(areaLayer, plants);
+const clear = (c, o) => { const k = c + o; if (!glass.has(k)) glass.set(k, new T.MeshBasicMaterial({ color:c, transparent:true, opacity:o, depthWrite:false })); return glass.get(k); };
+const round = (w, h, r, P2 = T.Shape) => { const s = new P2(), a = w / 2, b = h / 2; s.moveTo(-a + r, -b); s.lineTo(a - r, -b); s.quadraticCurveTo(a, -b, a, -b + r); s.lineTo(a, b - r); s.quadraticCurveTo(a, b, a - r, b); s.lineTo(-a + r, b); s.quadraticCurveTo(-a, b, -a, b - r); s.lineTo(-a, -b + r); s.quadraticCurveTo(-a, -b, -a + r, -b); return s; };
+function flat(shape, m, u, v, y) { const x = new T.Mesh(new T.ShapeGeometry(shape, 8).rotateX(-Math.PI / 2), m); x.position.set(u, y, -v); areaLayer.add(x); return x; }
+function drawLand() {
+  const shared = new Set(geos.values()); areaLayer.traverse((m) => { if (m.geometry && !shared.has(m.geometry)) m.geometry.dispose(); }); areaLayer.clear(); borders.clear(); landPicks = []; const old = G, build = ui.build === 'session';
+  for (const a of [...LAND.sessions, ...(ui.ghost ? [ui.ghost] : [])]) {
+    const bad = ui.bad === a.id || (a === ui.ghost && ui.bad), c = bad ? '#ff4d4d' : a.color, edge = round(a.w, a.h, 1.3); edge.holes.push(round(a.w - .36, a.h - .36, 1.15, T.Path));
+    const f = flat(round(a.w, a.h, 1.3), clear(c, loc.place === a.id ? .5 : .46), a.u, a.v, .03); borders.set(a.id, flat(edge, mat('!' + c), a.u, a.v, .06)); if (a === ui.ghost) continue; f.userData.path = 'idea/' + a.id; f.userData.session = a.id; landPicks.push(f);
+    if (build) for (const x of [-1, 1]) for (const z of [-1, 1]) { G = areaLayer; const k = B('!#ffffff', a.u + x * a.w / 2, .1, -(a.v + z * a.h / 2), .8, .5, .8), h = new T.Mesh(geo('grab', () => new T.BoxGeometry(2.4, 1.4, 2.4)), k.material); h.visible = false; h.position.copy(k.position); h.userData = { session:a.id, corner:[x, z] }; areaLayer.add(h); landPicks.push(h); }
+  }
+  for (const [a, b] of LAND.streets) { const A = objOf(a), E = objOf(b), du = E.u - A.u, dv = E.v - A.v, len = Math.hypot(du, dv), g = new T.Group(); g.position.set((A.u + E.u) / 2, 0, -(A.v + E.v) / 2); g.rotation.y = Math.atan2(du, -dv); areaLayer.add(g); G = g;
+    const bar = (c, x, y, z, w, d) => { const m = B(c, x, y, z, 1, .05, 1); m.scale.set(w, 1, d); return m; }; bar('edge', 0, .07, 0, 1.15, len); bar('road', 0, .1, 0, .95, len); for (let s = -len / 2 + 1.8; s < len / 2 - 2.2; s += .8) bar('!dash', 0, .13, s, .07, .4); for (const x of [-1, 1]) { const m = bar('!glass', x * .13, .14, len / 2 - 2.05, .09, .42); m.rotation.y = -x * .7; } }
+  for (const o of LAND.objects) { let x = objs.get(o.id); const [, , c, model] = TYPES[o.type];
+    if (!x) { const g = new T.Group(), body = new T.Group(); g.scale.setScalar(.72); g.rotation.y = -.57; yard.add(g); G = g; B('cliff', 0, 0, 0, 4.2, .3, 4.2, { r:.7 }); const rim = B(c, 0, .3, 0, 4.1, .1, 4.1, { r:.7 }); B('pad', 0, .32, 0, 3.8, .16, 3.8, { r:.6 }); body.position.y = .48; g.add(body); G = body; MODELS[model](c); bake(body); const h = new T.Mesh(geo('ohit', () => new T.BoxGeometry(4.2, 3.6, 4.2).translate(0, 1.8, 0)), mat('w')); h.visible = false; h.userData.obj = o.id; g.add(h); objs.set(o.id, x = { g, rim, hue:c, h, body, s:.05, path:'' }); }
+    x.g.position.set(o.u, .1, -o.v); x.path = x.h.userData.path = objPath(o); landPicks.push(x.h); G = areaLayer; const d = new T.Mesh(geo('halo', () => new T.CircleGeometry(2.4, 40).rotateX(-Math.PI / 2)), clear(ui.bad === o.id ? '#ff4d4d' : c, .28)); d.position.set(o.u, .065, -o.v); areaLayer.add(d); }
+  for (const [id, x] of objs) if (!objOf(id)) { yard.remove(x.g); objs.delete(id); }
+  plants.clear(); LAND.decor.forEach((p, i) => { const g = piece(p.kind, p.u, p.v, 1.25, i, inWood(p) ? 0 : -.28), h = new T.Mesh(geo('phit', () => new T.BoxGeometry(1.8, 3, 1.8).translate(0, 1.5, 0)), mat('w')); h.visible = false; h.userData.decor = i; g.add(h); plants.add(g); landPicks.push(h); });
+  G = old; gl.shadowMap.needsUpdate = true; wake();
+}
+const inWood = (p) => p.v > -24;
+function markLand() { for (const [id, m] of borders) { const a = sessOf(id); if (a) m.material = mat('!' + a.color + (loc.place === id ? '+' : '')); } }
+// where things may stand: on the island, clear of the fixed towns, the coast buildings and each other
+function free4(a) {
+  const pts = []; for (const i of [-1, -.5, 0, .5, 1]) for (const j of [-1, 0, 1]) pts.push([a.u + i * a.w / 2, a.v + j * a.h / 2]);
+  return pts.every(([u, v]) => { const [x, z] = toW(u, v); return inLand(u, v) && clearOf(x, z, .4, 3.5) && Object.values(COAST).every(([p, q]) => Math.abs(p - u) > 3.4 || Math.abs(q - v) > 3.4); }) && Object.values(COAST).every(([u, v]) => !inside({ ...a, w:a.w + 5, h:a.h + 5 }, { u, v })) && LAND.sessions.every((b) => b.id === a.id || Math.abs(a.u - b.u) >= (a.w + b.w) / 2 + .4 || Math.abs(a.v - b.v) >= (a.h + b.h) / 2 + .4);
+}
+const freeObj = (o, skip) => { const [x, z] = toW(o.u, o.v); return inLand(o.u, o.v) && clearOf(x, z, 1.6) && Object.values(COAST).every(([u, v]) => Math.hypot(u - o.u, v - o.v) > 4.6) && LAND.objects.every((b) => skip.has(b.id) || Math.hypot(b.u - o.u, b.v - o.v) > 3.4); };
+
+// agents stand where they work; a few walk the road
+G = crew; for (const [, , h, at_] of AGENTS) { const s = sites.get(at_); mini(h, s.x - 1.6, s.z + 1.6, 1, .92); }
+const walkers = ['reach', 'idea', 'mine', 'measure', 'run', 'make', 'idea'].map((h, i) => ({ m:mini(h, 0, 0, 1.5, .1), u:i * .85, v:.022 + (i % 3) * .006 })); walkers.forEach((w) => w.m.traverse((o) => { o.castShadow = false; })); G = scene;
+
+// ---- labels: buttons that follow the world ----
+const tags = [];
+function tag(cls, path, html, h, pos) { const el = document.createElement('button'); el.className = 'tag ' + cls; el.dataset.go = path; el.style.cssText = hue(h); el.innerHTML = html; $('#labels').append(el); const t = { el, path, pos, cls:cls.trim() }; tags.push(t); if (cls === 'street') { delete el.dataset.go; el.tabIndex = -1; } return t; }
+function syncLabels() {
+  if (!towns.size) return; tags.splice(0).forEach((t) => t.el.remove()); const lv = level(), pin = (n) => (ui.pins ? badge(n) : '');
+  if (lv === 'world') for (const t of TOWNS) { const n = inTown(t.id).length; if (t.id !== 'idea') tag('town', t.id, `<span class="tile">${icon(t.icon)}</span><span><b>${innerWidth <= 700 ? t.short : t.name}</b><small>${plural(n, 'place')}</small></span>${pin(townNeeds(t.id))}`, t.id, () => [t.x, .6, t.z, t.r * .8]); }
+  if ((lv === 'world' && innerWidth > 700) || lv === 'session' || (lv === 'town' && loc.town === 'idea')) for (const a of LAND.sessions) { if (lv === 'session' && a.id === loc.place) continue; const t = tag('session', 'idea/' + a.id, `<span>${esc(a.name)}</span><em>${members(a.id).length}</em>`, a.color, () => { const [x, z] = toW(a.u, a.v + a.h / 2); return [x, .4, z, 0]; }); t.s = a.id; }
+  if (loc.place && isSession()) { const mine = members(loc.place); for (const o of mine) { const c = TYPES[o.type][2], t = tag('', objPath(o), `${icon(TYPES[o.type][1])}<span>${esc(o.name)}</span>`, c, () => { const [x, z] = toW(o.u, o.v - 2.1); return [x, .3, z, 0]; }); if (o.id === loc.obj) t.el.setAttribute('aria-current', 'true'); } if (ui.names && lv === 'session') for (const [a, b, l] of LAND.streets) { const A = objOf(a), E = objOf(b); if (mine.includes(A) && mine.includes(E)) tag('street', '', l, '#9fb4c9', () => { const [x, z] = toW((A.u + E.u) / 2, (A.v + E.v) / 2); return [x, .2, z, 0]; }); } }
+  if (lv === 'world') tag('town', 'idea', `<span class="tile">${icon('idea')}</span><span><b>${innerWidth <= 700 ? 'Idea' : 'Idea Town'}</b><small>${plural(LAND.sessions.length, 'session')} on the ground</small></span>`, 'idea', () => { const [x, z] = toW(-38, -31); return [x, 0, z, 0]; });
+  if (lv === 'town') for (const s of sites.values()) if (s.p.town === loc.town && placeOf(s.p.id) && (ui.names || (ui.pins && needs(s.p)))) tag('', s.p.path, `${icon(s.p.icon)}${ui.names ? `<span>${esc(s.p.name)}</span>` : ''}${pin(needs(s.p))}`, s.p.town, () => [s.x, .9, s.z, 2.35]);
+  if (lv === 'place') { const s = sites.get(loc.place), n = s?.p.rooms.length ?? 0; if (n && innerWidth > 700) s.p.rooms.forEach((r, i) => { const t = tag('room', `${s.p.path}/${slug(r)}`, esc(r) + pin(s.p.rows.filter((x) => x[0] === i && x[3]).length), s.p.town, () => { const a = cam.az + (i + .5) / n * Math.PI * 2, k = n > 9 ? 4.4 : 3.5; return [s.x + Math.sin(a) * k, 1, s.z + Math.cos(a) * k, 0]; }); if (i === loc.room) t.el.setAttribute('aria-current', 'true'); }); }
+  wake();
+}
+function syncLayers() { crew.visible = ui.agents; landscape.visible = plants.visible = ui.trees; gl.shadowMap.needsUpdate = true; wake(); }
+const V = new T.Vector3();
+function project(x, y, z) { V.set(x, y, z).project(camera); return [(1 + V.x) * W / 2, (1 - V.y) * H / 2, V.z]; }
+function placeLabels() {
+  const boxes = []; for (const t of tags) { const [x, y, z, near] = t.pos(), sx = x + Math.sin(cam.az) * near, sz = z + Math.cos(cam.az) * near, [px, py, d] = project(sx, y, sz); t.w ??= t.el.offsetWidth; t.h ??= t.el.offsetHeight; t.px = px - t.w / 2; t.py = t.cls === 'town' ? py + 4 : t.cls === 'session' ? py - t.h : py - t.h / 2; t.on = !(flight && !flight.zoom && flight.t < .72) && d < 1 && px > -40 && px < W + 40 && py > -20 && py < H + 20; }
+  for (const t of [...tags].sort((a, b) => a.py - b.py)) { if (!t.on) { t.el.classList.remove('on'); continue; } for (let k = 0; k < 6; k++) { const hit = boxes.find((b) => t.px < b.px + b.w + 4 && b.px < t.px + t.w + 4 && t.py < b.py + b.h + 3 && b.py < t.py + t.h + 3); if (!hit) break; t.py = hit.py + hit.h + 4; } boxes.push(t); t.el.classList.add('on'); t.el.style.transform = `translate(${t.px.toFixed(1)}px,${t.py.toFixed(1)}px)`; }
+}
+function setHover(path) { if (path === ui.hover) return; const mark = (p, on) => { if (!p) return; const [a, b, c] = p.split('/'), o = c && objs.get(c) || (b ? sites.get(b) : towns.get(a)), edge = !c && borders.get(b); if (edge) edge.material = mat('!' + (on ? '#ffffff' : sessOf(b).color)); if (o) o.rim.material = mat(on ? '!' + o.hue + '+' : o.hue); $$('[data-go]').forEach((e) => { if (e.dataset.go === p) e.classList.toggle('hot', on); }); }; mark(ui.hover, false); ui.hover = path; mark(path, true); wake(); }
+
+// ---- camera ----
+let W = 1, H = 1; const cam = { x:0, z:0, d:170, az:AZ, el:.72 }; let flight = null, offX = 0, offY = 0, seen = false;
+const unit = 2 * Math.tan(FOV * Math.PI / 360);
+function free() { const phone = innerWidth <= 700, on = panelOn(), l = phone ? 0 : on ? (ui.wide ? Math.min(960, innerWidth - 196) : Math.min(440, innerWidth - 76)) : ui.nav ? 300 - 76 : 0, r = phone || !ui.brain ? 0 : 340, b = phone ? (on || ui.brain ? innerHeight * .58 : 0) : $('#ask').hidden && $('#dock').hidden ? 0 : 84; return { l, r, b }; }
+const FULL = { rx:59, ry:48 };
+function frameOf(l) { // centre and half extents of a place, seen from the default angle
+  const o = objOf(l.obj), a = sessOf(l.place), s = sites.get(l.place), t = townOf(l.town), uv = (u, v, rx, ry, h) => { const [x, z] = toW(u, v); return { x, z, rx, ry, h }; };
+  if (o) return uv(o.u, o.v, 5, 4, 3); if (a) return uv(a.u, a.v, a.w / 2 + 2, a.h / 2 + 2, 2); if (l.place === 'open' && isSession(l)) { const m = members('open'), c = (k) => m.reduce((n, x) => n + x[k], 0) / m.length; return uv(c('u'), c('v'), 12, 8, 2); }
+  if (s) return { x:s.x, z:s.z, rx:4.7, ry:4.7, h:3 }; if (l.town === 'idea') return uv(-3, -26, 46, 14.5, 2); if (t) return { x:t.x, z:t.z, rx:t.r, ry:t.r, h:3 }; return uv(0, -3, FULL.rx, FULL.ry, 0);
+}
+function goalFor(l = loc) {
+  const f = free(), k = frameOf(l), lv = level(l), tall = H > W, el = ui.flat ? 1.5 : lv === 'world' ? (tall ? 1.05 : .82) : l.town === 'idea' && !sites.has(l.place) ? (tall ? 1.05 : .85) : lv === 'town' && tall ? 1.1 : .68, fw = Math.max(260, W - f.l - f.r - 30), fh = Math.max(220, H - f.b - (lv === 'world' ? 20 : 70));
+  return { x:k.x, z:k.z, el, az:AZ, d:Math.max((2 * k.ry * Math.sin(el) + k.h) * H / (unit * fh), 2 * k.rx * H / (unit * fw)) };
+}
+function flyTo(to) { if (calm || !seen) { Object.assign(cam, to); flight = null; return wake(); } const from = { ...cam }, turn = Math.PI * 2; from.az = to.az + ((((from.az - to.az + Math.PI) % turn) + turn) % turn) - Math.PI; const far = Math.hypot(to.x - from.x, to.z - from.z); flight = { from, to, t:0, dur:.75 + Math.min(.6, far / 90), hop:far > 9 ? Math.max(0, far * 1.3 + 20 - Math.max(from.d, to.d) * .4) : 0 }; wake(); }
+function zoomBy(k) { const d = Math.max(16, Math.min(300, (flight?.to.d ?? cam.d) * k)); flyTo({ ...cam, d }); flight && (flight.dur = .3, flight.zoom = true); if (calm) settle(); }
+// zooming is navigating: close enough to a town and you are in it; far enough and you are out
+function settle() {
+  if (ui.build || ui.tool || loc.obj) return; const here = goalFor().d, near = (l) => { const k = frameOf(l), [u, v] = toUV(cam.x, cam.z), [a, b] = toUV(k.x, k.z); return Math.abs(u - a) < k.rx * .8 && Math.abs(v - b) < k.ry * .9 && cam.d < goalFor(l).d * 1.12; };
+  if (loc.town && cam.d > here * 1.45) { const up = upPath(); return go(up && cam.d > goalFor(parse(up)).d * 1.45 ? '' : up, { fly:false }); }
+  if (level() === 'place' || level() === 'session') return;
+  const next = loc.town ? inTown(loc.town).map((p) => p.path) : TOWNS.map((t) => t.id), hit = next.find((p) => near(parse(p))); if (hit) go(hit, { fly:!!loc.town });
+}
+// the menu row's own icon travels to its building, so the list teaches the map
+let tile = null;
+function sendTile(btn) { if (calm) return; tile?.el.remove(); const r = btn.getBoundingClientRect(), el = document.createElement('div'), t = loc.place ? loc.town : loc.town; el.className = 'tile fly'; el.style.cssText = hue(t); el.innerHTML = icon((placeOf(loc.place) ?? townOf(loc.town)).icon); document.body.append(el); tile = { el, x:r.left + (r.width || 60) / 2 - 15, y:r.top + (r.height || 40) / 2 - 15, t:0 }; }
+let last = 0, lag = .016, light = false, live = 0, awake = true; function wake() { awake = true; }
+function frame(now) {
+  requestAnimationFrame(frame); const dt = Math.min(.25, (now - last) / 1000 || .016); last = now;
+  // a busy computer: keep flights on time, draw fewer pixels, and let the walkers rest
+  lag = lag * .94 + dt * .06; if (!light && lag > .06 && now > 4000) { light = true; gl.setPixelRatio(1); gl.setSize(W, H, false); awake = true; } const f = free(), gx = (f.l - f.r) / 2, gy = f.b / 2;
+  if (flight) { flight.t = Math.min(1, flight.t + dt / flight.dur); const k = flight.t, e = k < .5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2; for (const q of ['x', 'z', 'd', 'az', 'el']) cam[q] = flight.from[q] + (flight.to[q] - flight.from[q]) * e; cam.d += Math.sin(Math.PI * e) * flight.hop; if (k === 1) { const z = flight.zoom; flight = null; if (z) settle(); } awake = true; }
+  if (Math.abs(gx - offX) + Math.abs(gy - offY) > .4) { const k = calm || !seen ? 1 : 1 - Math.exp(-dt * 11); offX += (gx - offX) * k; offY += (gy - offY) * k; awake = true; }
+  for (const s of sites.values()) { const g = ui.hover === s.p.path ? 1.06 : 1; if (Math.abs(g - s.s) > .003) { s.s += (g - s.s) * (calm ? 1 : 1 - Math.exp(-dt * 10)); s.body.scale.setScalar(s.s); if (s.s < .96) gl.shadowMap.needsUpdate = true; awake = true; } }
+  for (const x of objs.values()) { const g = ui.hover === x.path || ui.from === x.h.userData.obj ? 1.1 : 1; if (Math.abs(g - x.s) > .003) { x.s += (g - x.s) * (calm ? 1 : 1 - Math.exp(-dt * 9)); x.body.scale.setScalar(x.s); if (x.s < .96) gl.shadowMap.needsUpdate = true; awake = true; } }
+  if (time.on) { tick(dt); awake = true; }
+  live += dt; const stroll = !calm && !light && ui.agents && live > .033 && !document.hidden; if (!awake && !stroll) return;
+  if (stroll) { for (const w of walkers) { w.u = (w.u + w.v * live) % roads.length; const c = roads[Math.floor(w.u)], p = c.getPoint(w.u % 1), g = c.getTangent(w.u % 1); w.m.position.set(p.x - g.z * .55, .1 + Math.abs(Math.sin(now / 130 + w.v * 999)) * .09, p.z + g.x * .55); w.m.rotation.y = Math.atan2(g.x, g.z); w.m.visible = !TOWNS.slice(1).some((t) => Math.abs(p.x - t.x) < t.w / 2 + .6 && Math.abs(p.z - t.z) < t.d / 2 + .6); } live = 0; }
+  awake = false; camera.aspect = W / H; camera.near = cam.d * .25; camera.far = cam.d * 3 + 60; camera.position.set(cam.x + Math.sin(cam.az) * Math.cos(cam.el) * cam.d, Math.sin(cam.el) * cam.d, cam.z + Math.cos(cam.az) * Math.cos(cam.el) * cam.d); camera.lookAt(cam.x, loc.place ? 1.2 : 0, cam.z); camera.setViewOffset(W, H, -offX, offY, W, H); camera.updateMatrixWorld();
+  gl.render(scene, camera); placeLabels(); $('#compass svg').style.transform = `rotate(${(cam.az - AZ) * 180 / Math.PI}deg)`; $('#title').style.transform = `translateX(${Math.max(0, f.l)}px)`; $('#cam').style.transform = `translateX(${-f.r}px)`; for (const q of ['#dock', '#ask', '#hint']) $(q).style.transform = `translateX(calc(-50% + ${offX}px))`;
+  if (tile) { tile.t = Math.min(1, tile.t + dt / 1.05); const q = frameOf(loc), r = main.getBoundingClientRect(), [px, py] = project(q.x, 2.2, q.z), k = 1 - (1 - tile.t) ** 3; tile.el.style.transform = `translate(${tile.x + (r.left + px - 15 - tile.x) * k}px,${tile.y + (r.top + py - 15 - tile.y) * k - Math.sin(Math.PI * k) * 50}px) scale(${1 + Math.sin(Math.PI * k) * .5})`; tile.el.style.opacity = tile.t > .82 ? (1 - tile.t) / .18 : 1; if (tile.t === 1) { tile.el.remove(); tile = null; } awake = true; }
+  seen = true;
+}
+new ResizeObserver(() => { W = main.clientWidth || 1; H = main.clientHeight || 1; gl.setSize(W, H, false); if (!flight) Object.assign(cam, goalFor(), { az:cam.az }); tags.forEach((t) => { t.w = t.h = undefined; }); wake(); }).observe(main);
+
+// ---- hands on the world ----
+const ray = new T.Raycaster(), pts = new Map(); let drag = null;
+const aim = (e) => { const r = canvas.getBoundingClientRect(); ray.setFromCamera({ x:2 * (e.clientX - r.left) / W - 1, y:1 - 2 * (e.clientY - r.top) / H }, camera); };
+const ground = (e) => { aim(e); const o = ray.ray.origin, d = ray.ray.direction, k = -o.y / d.y; return [o.x + d.x * k, o.z + d.z * k]; };
+const seenAt = (e, list) => { aim(e); return ray.intersectObjects(list, false)[0]?.object.userData; };
+const under = (e) => { const h = seenAt(e, [...picks, ...landPicks.filter((m) => m.userData.path)]); if (!h) return null; const [t, p, o] = h.path.split('/'); if (o) return p === loc.place || p === 'open' ? h.path : 'idea/' + p; if (h.session) return h.path === 'idea/' + loc.place ? null : h.path; return !loc.town || t !== loc.town ? t : h.path === t || p === loc.place ? null : h.path; };
+// ---- building: grab, drag, drop ----
+const uvAt = (e) => toUV(...ground(e)); let grab = null;
+function startGrab(e) {
+  if (e.button) return null; const at = uvAt(e), before = shot(); if (ui.tool === 'draw') return { kind:'draw', at }; if (!ui.build) return null; const h = seenAt(e, landPicks); if (!h) return null;
+  const base = (ids) => ids.map((id) => { const o = objOf(id); return [id, o.u, o.v]; });
+  if (ui.build === 'landscape') return h.decor != null ? { kind:'decor', i:h.decor, at, before } : null;
+  if (ui.build === 'session') { const a = sessOf(h.session ?? ownerOf(objOf(h.obj) ?? { u:999, v:999 })); return a ? { kind:h.corner ? 'size' : 'area', corner:h.corner, a:{ ...a }, id:a.id, base:base(members(a.id).map((o) => o.id)), at, before } : null; }
+  return h.obj ? { kind:'objs', id:h.obj, base:base(ui.build === 'system' ? systemOf(h.obj) : [h.obj]), at, before } : null;
+}
+function moveGrab(e) {
+  const [u, v] = uvAt(e), g = grab, du = u - g.at[0], dv = v - g.at[1], shift = () => g.base.forEach(([id, a, b]) => Object.assign(objOf(id), { u:a + du, v:b + dv })); ui.bad = false;
+  if (g.kind === 'draw') { ui.ghost = { id:'ghost', color:ui.draft.color, u:(u + g.at[0]) / 2, v:(v + g.at[1]) / 2, w:Math.max(3, Math.abs(du)), h:Math.max(3, Math.abs(dv)) }; ui.bad = !free4(ui.ghost); }
+  if (g.kind === 'area') { const a = Object.assign(sessOf(g.id), { u:g.a.u + du, v:g.a.v + dv }); shift(); if (!free4(a)) ui.bad = g.id; }
+  if (g.kind === 'size') { const [x, y] = g.corner, w = Math.max(8, g.a.w + du * x), h = Math.max(7, g.a.h + dv * y), a = Object.assign(sessOf(g.id), { w, h, u:g.a.u + (w - g.a.w) / 2 * x, v:g.a.v + (h - g.a.h) / 2 * y }); if (!free4(a)) ui.bad = g.id; }
+  if (g.kind === 'objs') { shift(); const ids = new Set(g.base.map((b) => b[0])); if (!g.base.every(([id]) => freeObj(objOf(id), ids))) ui.bad = g.id; }
+  if (g.kind === 'decor') Object.assign(LAND.decor[g.i], { u, v }); drawLand();
+}
+function endGrab(e, moved) {
+  const g = grab, bad = ui.bad; grab = null; ui.bad = false;
+  if (g.kind === 'draw') { let a = moved && ui.ghost; if (!a || a.w < 7 || a.h < 6) a = { u:g.at[0], v:g.at[1], w:15, h:9 }; ui.ghost = null; if (!free4(a)) { drawLand(); return toast('Not there. Pick open grass or sand, clear of other places.'); } const id = 's' + Date.now().toString(36), { name, color } = ui.draft; stopTool(); change(() => LAND.sessions.push({ id, name, color, u:a.u, v:a.v, w:a.w, h:a.h })); return go('idea/' + id); }
+  if (g.kind === 'decor' && !moved) return change(() => LAND.decor.splice(g.i, 1)); if (!moved) return;
+  if (bad) { LAND = JSON.parse(g.before); landChanged(); return toast('That spot is taken, so it went back.'); }
+  const was = JSON.parse(g.before), o = objOf(g.id); record(g.before); landChanged(); if (g.kind === 'objs') { const old = was.objects.find((x) => x.id === g.id), from = was.sessions.find((a) => inside(a, old))?.id ?? 'open', to = ownerOf(o); if (from !== to) toast(`${o.name} moved to ${placeOf(to).name}`); }
+}
+const pan = (dx, dy) => { const k = unit * cam.d / H, c = Math.cos(cam.az), s = Math.sin(cam.az), v = dy / Math.sin(cam.el); cam.x -= (dx * c + v * s) * k; cam.z -= (-dx * s + v * c) * k; const r = Math.hypot(cam.x, cam.z); if (r > 58) { cam.x *= 58 / r; cam.z *= 58 / r; } };
+canvas.addEventListener('pointerdown', (e) => { closePop(); hideFlyout(); canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); grab = pts.size > 1 ? null : startGrab(e); drag = { x:e.clientX, y:e.clientY, moved:pts.size > 1, pan:e.button === 2 || e.shiftKey }; });
+canvas.addEventListener('pointermove', (e) => {
+  if (!drag) { if (e.pointerType !== 'touch') { if (ui.build || ui.tool === 'draw') { canvas.classList.toggle('hit', ui.tool === 'draw' || !!ui.decor || !!seenAt(e, landPicks)); return; } const p = under(e); canvas.classList.toggle('hit', !!p); if (time.t >= DAY || p) setHover(p ?? ''); } return; }
+  const prev = pts.get(e.pointerId); if (!prev) return; const dx = e.clientX - prev[0], dy = e.clientY - prev[1]; if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return; drag.moved = true; flight = null; canvas.classList.add('drag');
+  if (grab) { moveGrab(e); pts.set(e.pointerId, [e.clientX, e.clientY]); return; }
+  if (pts.size === 2) { const o = [...pts].find(([id]) => id !== e.pointerId)[1], a = Math.hypot(prev[0] - o[0], prev[1] - o[1]), b = Math.hypot(e.clientX - o[0], e.clientY - o[1]); cam.d = Math.max(16, Math.min(300, cam.d * a / Math.max(1, b))); pan(dx / 2, dy / 2); }
+  else if (drag.pan) pan(dx, dy); else { cam.az -= dx * .006; if (!ui.flat) cam.el = Math.max(.35, Math.min(1.35, cam.el + dy * .004)); }
+  pts.set(e.pointerId, [e.clientX, e.clientY]); wake();
+});
+const drop = (e) => { if (!pts.delete(e.pointerId) || pts.size) return; canvas.classList.remove('drag'); const d = drag; drag = null; if (e.type === 'pointercancel') { if (grab?.before) { LAND = JSON.parse(grab.before); landChanged(); } grab = null; ui.ghost = null; return; } if (grab) return endGrab(e, d.moved); if (d.moved) return settle();
+  if (ui.tool === 'connect') { const h = seenAt(e, landPicks); if (h?.obj) pickForStreet(h.obj); return; }
+  if (ui.build === 'landscape' && ui.decor) { const [u, v] = uvAt(e); return inLand(u, v) ? change(() => LAND.decor.push({ kind:ui.decor, u, v })) : toast('That is the sea. Pick land.'); } if (ui.build) return;
+  const p = under(e); if (p) go(p); };
+canvas.addEventListener('pointerup', drop); canvas.addEventListener('pointercancel', drop); canvas.addEventListener('contextmenu', (e) => e.preventDefault()); canvas.addEventListener('pointerleave', () => { if (!drag && time.t >= DAY) setHover(''); });
+let wheelT; canvas.addEventListener('wheel', (e) => { e.preventDefault(); flight = null; const a = ground(e), k = Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * .0032), d = Math.max(16, Math.min(300, cam.d * k)), q = 1 - d / cam.d; cam.d = d; if (q > 0) { cam.x += (a[0] - cam.x) * q; cam.z += (a[1] - cam.z) * q; } wake(); clearTimeout(wheelT); wheelT = setTimeout(settle, 140); }, { passive:false });
+
+ready = true; W = main.clientWidth; H = main.clientHeight; setTheme('Dark'); ui.draftColor = COLORS[4]; syncPlaces(); drawLand(); plantTrees(); tick(0); go(location.hash.slice(1), { push:false }); Object.assign(cam, goalFor()); requestAnimationFrame(frame);
+window.__nav = { go, loc, ui, cam, toW, time, get LAND() { return LAND; }, members, free4, TOWNS, PLACES, tags, gl, project, busy:() => !!flight || !!tile };
+</script>
+</body>
+</html>

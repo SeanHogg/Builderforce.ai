@@ -186,9 +186,7 @@ export const brainChatLabels = webviewLabels({
   // The same chat opened on the web reads the same mode, which is the whole point:
   // one conversation means one thing on every surface.
   // The "Changes (N)" pill in the ticket rail — the chat's own "this turn left
-  // code on disk" signal — and the drawer it opens. The pill word is the SAME
-  // source string as the Changes sidebar's title, and the status words are the
-  // ones `pendingChangesTree.ts` renders, so one catalog entry serves both.
+  // code on disk" signal — and the drawer it opens.
   "changes.pill": "Changes",
   "changes.summary": "{count} uncommitted changes",
   "changes.summaryOne": "1 uncommitted change",

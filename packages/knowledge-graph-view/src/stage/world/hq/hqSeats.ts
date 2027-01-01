@@ -13,5 +13,5 @@ import { HQ_FLOOR_HEIGHT } from './hqShell';
 export function hqSeats(design: CanvasRoomDesign, unit: number): Seat[] {
     const floor = (HQ_BASE + HQ_FLOOR_HEIGHT / 2) * unit;
     // The room's yaw 0 seats a person looking toward −Z, as the stage figure's yaw 0 faces: the turn carries over as it is.
-    return roomDesignSeats(design).map(({ position: [x, , z], yaw }) => ({ x: x * unit, y: floor, z: z * unit, yaw }));
+    return roomDesignSeats(design).map(({ position: [x, y, z], yaw }) => ({ x: x * unit, y: floor + y * unit, z: z * unit, yaw }));
 }

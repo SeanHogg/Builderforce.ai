@@ -13,7 +13,8 @@ import { canonicalModelId, resolveStrictPin } from './modelPool';
 import { buildCandidateChain, composeCompletionSeed, loadSeedCooldowns } from './proxySeed';
 import type { CooledModelInfo } from './byoCooldown';
 import { applyExcludedModels } from './requestFit';
-import type { VendorId } from './vendors';
+import { orderedByo } from '@builderforce/model-catalog';
+import { vendorForModel, type VendorId } from './vendors';
 import type { ProxyRuntime } from './proxyConfig';
 import type { ChatCompletionRequest } from './proxyTypes';
 import type { CompleteOptions } from './proxyCompletion';
@@ -65,7 +66,12 @@ export async function planRoute(
   callerModel: unknown,
   opts?: CompleteOptions,
 ): Promise<RoutePlan> {
-  const { seed: ordered, seedHead, cooled, ownTenantModels } = await composeCompletionSeed(rt, body, callerModel, opts);
+  const { seed: rawSeed, seedHead: rawHead, cooled, ownTenantModels } = await composeCompletionSeed(rt, body, callerModel, opts);
+  const vendors = body.routingMode === 'byo_pool' ? opts?.byoVendors : undefined;
+  // Apply the restriction both before cooldown recovery and after candidate expansion.
+  const restrict = (models: readonly string[]) => vendors ? orderedByo(models, vendors, vendorForModel) : [...models];
+  const ordered = restrict(rawSeed);
+  const seedHead = restrict(rawHead);
   const guest = opts?.guestTurn && !seedHead.length
     ? guestPool(ordered, body, rt.cfg.random ?? routingRandom, rt.funding.vendorEnv())
     : undefined;
@@ -76,20 +82,20 @@ export async function planRoute(
   // still applies. The seed's head (pin OR strongest connected flagship) is the cascade HEAD
   // so a deliberately-seeded connected account leads verbatim (see composeFreeCappedCascade).
   const pinnedHint = seedHead.length > 0 ? seedHead[0] : undefined;
-  const chain = applyExcludedModels(
+  const chain = restrict(applyExcludedModels(
     buildCandidateChain(rt, seed, cooledSet, cooledVendors, pinnedHint, seedHead, ownTenantModels),
     body.excludeModels,
-  );
+  ));
   if (!rotationGated(body, opts)) {
     return { seed, seedHead, pinnedHint, cooledSet, cooledVendors, candidates: chain, fullChainLength: chain.length, cooled };
   }
   // PRD 51 D3: the first account is the head of the chain BEFORE cooldown drops anything. If that
   // account is cooled it is simply absent from `chain`; the second account must NOT take its place,
   // so the cut is applied to the uncooled chain and then intersected with what is still available.
-  const uncooledChain = applyExcludedModels(
+  const uncooledChain = restrict(applyExcludedModels(
     buildCandidateChain(rt, seed, new Set<string>(), new Set<VendorId>(), pinnedHint, seedHead, ownTenantModels),
     body.excludeModels,
-  );
+  ));
   const candidates = firstAccountOnly(uncooledChain, body, opts).filter((m) => chain.includes(m));
   return { seed, seedHead, pinnedHint, cooledSet, cooledVendors, candidates, fullChainLength: uncooledChain.length, cooled };
 }

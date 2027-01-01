@@ -37,6 +37,8 @@ export interface BoardSession {
   readonly boardId: string;
   /** Write what changed since the last commit, in order after any earlier commit. */
   commit(state: BoardState, options?: AdoptOptions): Promise<BoardCommitResult>;
+  /** Keep this device's own camera now: a pan changes no card, so no commit would follow to carry it. */
+  keepViewport(viewport: BoardViewport): Promise<void>;
   /** Append transcript rows now (commenters and viewers keep their chat turns; nothing waits on the autosave debounce). */
   appendMessages(messages: StoredTimeline): Promise<void>;
   /** The store's board replaced what this session holds (a server reconcile): diff from it from now on. */
@@ -104,6 +106,13 @@ export function openBoardSession(ctx: BoardWriteContext, replica: BoardReplica):
     return run;
   };
 
+  /** This device's own camera: written locally, never journaled (its synced payload is unchanged). Runs INSIDE a `serial` turn. */
+  const writeViewport = async (next: BoardViewport): Promise<void> => {
+    if (sameViewport(viewport, next)) return;
+    await updateBoardHeader(ctx, boardId, { viewport: next });
+    viewport = next;
+  };
+
   const session: BoardSession = {
     boardId,
     commit: (state, options) => serial(async () => {
@@ -132,13 +141,10 @@ export function openBoardSession(ctx: BoardWriteContext, replica: BoardReplica):
       }
       mediaChecked = true;
       await writeMessages();
-      if (state.viewport && !sameViewport(viewport, state.viewport)) {
-        // This device's own camera: written locally, never journaled (its synced payload is unchanged).
-        await updateBoardHeader(ctx, boardId, { viewport: state.viewport });
-        viewport = state.viewport;
-      }
+      if (state.viewport) await writeViewport(state.viewport);
       return result;
     }),
+    keepViewport: (next) => serial(() => writeViewport(next)),
     appendMessages: (messages) => serial(async () => (await transcript.prepare(messages))()),
     exclusive: (work) => serial(work),
     rebase(next) {
@@ -146,7 +152,8 @@ export function openBoardSession(ctx: BoardWriteContext, replica: BoardReplica):
       prevSignature = boardSignature(prev);
       versions = { ...next.versions };
       transcript.follow(next.timeline);
-      viewport = next.header.payload.viewport;
+      // The held camera stays: `next` may have been read before this tab's last camera write, and a move back to
+      // exactly the camera it names would then be skipped as already stored.
       unshown.clear();
       mediaMoved = false;
     },

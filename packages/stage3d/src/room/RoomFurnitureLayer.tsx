@@ -2,8 +2,8 @@
  * No `'use client'` — mounted only inside surfaces reached through a
  * `dynamic(..., { ssr: false })` import, since WebGL has no server-side render.
  */
-import type { ComponentType, ReactNode } from 'react';
-import type { CanvasRoomDesign, RoomFurniture } from '@builderforce/creation-canvas-contract';
+import { useMemo, type ComponentType, type ReactNode } from 'react';
+import { visibleRoomFurniture, type CanvasRoomDesign, type RoomFurniture } from '@builderforce/creation-canvas-contract';
 import type { RoomPalette } from './roomSeating';
 import { RoomFurnitureMesh, type RenderFurnitureModel } from './RoomFurnitureMesh';
 
@@ -43,9 +43,11 @@ function pieceKey(item: RoomFurniture): string {
 }
 
 export function RoomFurnitureLayer({ design, palette, designing, renderModel }: RoomFurnitureLayerProps) {
+  // Each piece where it really stands, its level and the pieces it is nested in counted; a hidden layer's are not drawn.
+  const pieces = useMemo(() => visibleRoomFurniture(design), [design]);
   return (
     <>
-      {design.furniture.map((item) => (designing
+      {pieces.map((item) => (designing
         ? (
           <designing.Grip key={pieceKey(item)} itemId={item.id}>
             <RoomFurnitureMesh item={item} palette={palette} selected={designing.selectedId === item.id} renderModel={renderModel} />

@@ -49,6 +49,7 @@ export interface CompleteOptions {
    *  failover" tries its FIRST account only - no rotation across the connected accounts and no
    *  paid backstop - so a failure surfaces as the gateway's own error (the client's remedy banner). */
   byoNoRotation?: boolean;
+  byoVendors?: string[];
 }
 
 export async function completeChat(
@@ -75,7 +76,7 @@ export async function completeChat(
 
   // ── EXACT-MATCH RESPONSE CACHE ──────────────────────────────────────────
   // See `responseCacheKeyFor` for the double opt-in.
-  const cacheKey = await responseCacheKeyFor(body, grant);
+  const cacheKey = opts?.byoVendors ? null : await responseCacheKeyFor(body, grant);
   if (cacheKey) {
     const hit = await readResponseCacheHit(cfg.env, cacheKey);
     if (hit) return finalize(hit, tid, startedAt, [hit.resolvedModel], 'response_cache_hit');
@@ -84,7 +85,7 @@ export async function completeChat(
   // ── SEMANTIC CACHE (B2) ─────────────────────────────────────────────────
   // A paraphrase of an answered request, scoped and grounds-checked — see
   // `semanticChatCache`. Lever off ⇒ no embedding is ever computed.
-  const semantic = grant && isCostLeverOn(cfg.env, 'b2_semantic_cache', grant.tenantId)
+  const semantic = !opts?.byoVendors && grant && isCostLeverOn(cfg.env, 'b2_semantic_cache', grant.tenantId)
     ? await planSemanticChat(cfg.env, body, grant, opts?.semanticDeps)
     : null;
   if (semantic && grant) {
@@ -216,7 +217,7 @@ async function dispatchUncached(
   // trace still records everything that was tried. Uses `effectiveBody` so a
   // schema-downgraded request floors onto the backstop in json_object mode too.
   // No rotation (PRD 51 D3) also means no platform backstop: nothing answers on a model the person did not choose.
-  const backstop = cfg.disablePaidOverflow || opts?.byoNoRotation ? null : await dispatcher.dispatchBackstop(effectiveBody, requestHeaders);
+  const backstop = cfg.disablePaidOverflow || opts?.byoVendors || opts?.byoNoRotation ? null : await dispatcher.dispatchBackstop(effectiveBody, requestHeaders);
   if (backstop) {
     backstop.failovers = [...primary.failovers, ...backstop.failovers];
     backstop.retries   = primary.retries + backstop.retries;

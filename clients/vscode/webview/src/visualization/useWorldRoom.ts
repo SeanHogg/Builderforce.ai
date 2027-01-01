@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { canvasRoomDesignFrom, defaultCanvasRoomDesign, roomLayoutDesign, type CanvasRoomDesign, type RoomLayoutId } from '@builderforce/creation-canvas-contract';
+import { canvasRoomDesignFrom, defaultCanvasRoomDesign, isRoomDesignReadOnly, roomLayoutDesign, type CanvasRoomDesign, type RoomLayoutId } from '@builderforce/creation-canvas-contract';
 import type { WorldRoom } from '@builderforce/knowledge-graph-view';
 import type { RoomPieceSelection } from '@builderforce/knowledge-graph-view/room-designer';
 import { post, request } from '../bridge/bridgeTransport';
@@ -22,8 +22,10 @@ export interface WorldRoomState {
  * `.builderforce/hq.room.json` (`agentWorld/worldRoomHost.ts`): read once when the World opens, written after each edit (debounced,
  * and flushed when the World closes). One writer (`change`) for the stage's grips and the tab's buttons, as on the web canvas.
  */
-export function useWorldRoom(pieceName: (kind: string) => string): WorldRoomState {
+export function useWorldRoom(pieceName: (kind: string) => string, readModel?: WorldRoom['readModel']): WorldRoomState {
   const [design, setDesign] = useState<CanvasRoomDesign>(defaultCanvasRoomDesign);
+  /** The stored room is a newer client's: it is shown, and nothing here writes over it. */
+  const readOnly = useRef(false);
   const [picked, setPicked] = useState<string | null>(null);
   const loaded = useRef(false);
   /** The person's latest edit made before the stored design arrived: it wins over the late read, and is written once it lands. */
@@ -50,9 +52,11 @@ export function useWorldRoom(pieceName: (kind: string) => string): WorldRoomStat
       .then((reply) => {
         if (!live) return;
         loaded.current = true;
+        const stored = reply?.design != null ? canvasRoomDesignFrom(reply.design) : null;
+        readOnly.current = stored !== null && isRoomDesignReadOnly(stored);
         // An edit made while the read was in flight is newer than the file: keep it on screen and write it, never the read.
-        if (early.current) schedule(early.current);
-        else if (reply?.design != null) setDesign(canvasRoomDesignFrom(reply.design));
+        if (early.current && !readOnly.current) schedule(early.current);
+        else if (stored) setDesign(stored);
       })
       .catch((error) => console.warn('[agent world] the HQ room could not be read', error))
       .finally(() => { if (live) { loaded.current = true; early.current = null; } });
@@ -60,6 +64,7 @@ export function useWorldRoom(pieceName: (kind: string) => string): WorldRoomStat
   }, [schedule]);
 
   const change = useCallback((next: CanvasRoomDesign) => {
+    if (readOnly.current) return;
     setDesign(next);
     // Nothing is written before the stored design arrived (an unanswered read must not let the default room overwrite the
     // file); the edit is held and written when the read lands, in place of what it read.
@@ -69,8 +74,9 @@ export function useWorldRoom(pieceName: (kind: string) => string): WorldRoomStat
   const applyPreset = useCallback((layout: RoomLayoutId) => change(roomLayoutDesign(layout)), [change]);
 
   const room = useMemo<WorldRoom>(() => ({
-    design, onChange: change, pieceName: (piece) => pieceName(piece.kind), picked, onPick: setPicked,
-  }), [design, change, pieceName, picked]);
+    design, ...(isRoomDesignReadOnly(design) ? {} : { onChange: change }), pieceName: (piece) => pieceName(piece.kind), picked, onPick: setPicked,
+    ...(readModel ? { readModel } : {}),
+  }), [design, change, pieceName, picked, readModel]);
   const selection = useMemo<RoomPieceSelection>(() => ({ id: picked, select: setPicked }), [picked]);
   return { room, design, change, applyPreset, selection };
 }

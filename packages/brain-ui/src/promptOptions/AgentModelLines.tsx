@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { ChatModelSelection, ModelIdentityContext } from '@seanhogg/builderforce-brain-embedded';
 import type { PromptOptionsInferenceMode } from '../inferenceMode/types';
 import type { AgentModelLineView, AgentRoleName } from './agentRows';
+import { FailoverControl } from './FailoverControl';
+import { ByoAccountOrder } from './ByoAccountOrder';
 import { ModelChoiceList } from './ModelChoiceList';
 import { ModelPane, offeredFailover, type PromptOptionsModel } from './ModelPane';
 import type { ComposerMenuSection } from './PromptOptionsMenu';
@@ -34,6 +36,8 @@ export function AgentModelLines({
   if (open && !lines.some((line) => line.role === open)) setOpen(null);
   const buttons = useRef<Partial<Record<AgentModelLineView['role'], HTMLButtonElement | null>>>({});
   const { tier, items } = agentsModel;
+  const vendors = [...new Set(model.options.byo.map((m) => m.vendor).filter(Boolean))];
+  const usesPool = lines.some((line) => line.activeKey === 'byo_pool');
   // The failover control takes the focus itself, once the opened list has drawn it.
   const failoverTakesFocus = focusSection === 'failover' && !!offeredFailover(model, identity, tier);
   useEffect(() => {
@@ -94,6 +98,14 @@ export function AgentModelLines({
           {open === line.role && <div className="bf-agents__lineList">{listFor(line)}</div>}
         </div>
       ))}
+      {model.failover && tier !== 'signedOut' && (usesPool || (!vendors.length && !!model.failover.settings.byoVendors?.length)) && (
+        <>
+          <ByoAccountOrder vendors={vendors} failover={model.failover} />
+          {usesPool && (open !== 'main' || !offeredFailover(model, identity, tier)) && (
+            <FailoverControl failover={model.failover} candidates={[]} />
+          )}
+        </>
+      )}
     </>
   );
 }

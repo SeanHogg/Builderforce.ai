@@ -142,6 +142,18 @@ describe('computeRunProgress', () => {
     expect(p.spinning).toBe(false);
   });
 
+  it('does not charge nested progress during a wait to the user or rank workflow envelopes as tools', () => {
+    const at = (ms: number) => new Date(ms).toISOString();
+    const p = computeRunProgress([
+      llm({ ts: at(0) }),
+      { category: 'message', label: 'child.update', ts: at(250_000) },
+      tool('wait_agents', {}, { ts: at(600_000), durationMs: 600_000 }),
+      { category: 'message', label: 'workflow.stage.1.completed', ts: at(610_000), durationMs: 610_000 },
+    ]);
+    expect(p.idleMs).toBe(0);
+    expect(p.slowestStep).toEqual({ label: 'wait_agents', ms: 600_000 });
+  });
+
   it('attributes time to the model and to tools separately', () => {
     clock = 0;
     const events = [llm({ durationMs: 2_000 }), tool('search_code', { query: 'x' }, { durationMs: 67_000 })];
@@ -363,7 +375,7 @@ describe('formatRunProgress', () => {
     expect(p.idleMs).toBe(threeHours - 10_000);
     const time = formatRunProgress(p).find((l) => l.startsWith('Time:'))!;
     expect(time).toContain('Time: 25s wall clock');
-    expect(time).toContain('waiting on the user between turns, excluded');
+    expect(time).toContain('unmeasured gaps excluded');
   });
 
   it('counts no idle time for a run whose steps follow one another', () => {

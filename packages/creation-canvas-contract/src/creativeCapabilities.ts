@@ -6,8 +6,8 @@ import type { CreationObjectKind } from './objectKinds.js';
  * ── WHY THIS FIELD EXISTS ────────────────────────────────────────────────────────
  * `CREATIVE_CAPABILITIES` is served to the MODEL through `builtinMcpService`, so whatever
  * it lists is what Brain offers a person — and several entries were aspirational. `model3d`
- * advertised OBJ, STEP and GLB while `creativeRoutes` has only ever emitted ASCII STL (the
- * OBJ/GLTF/GLB/STEP code in `creativeGeometry.ts` is a READER, for imports); `podcast`
+ * advertised OBJ, STEP and GLB while `creativeRoutes` only ever emitted ASCII STL (the
+ * OBJ/GLTF/GLB/STEP code in `@builderforce/stage3d/models/mesh` is a READER, for imports); `podcast`
  * advertised MP3, M4A, OGG, WAV and MP4 while its generator emits a Markdown script and its
  * own comment says no audio render is claimed. A prompt naming something that does not
  * exist fails silently; a CAPABILITY naming something that does not exist fails in front of
@@ -19,7 +19,7 @@ import type { CreationObjectKind } from './objectKinds.js';
  *
  *   `creativeRoutes`  the native generator (api/src/presentation/routes/creativeRoutes.ts)
  *   `gameTarget`      the five game target adapters (api/src/application/game/gameTarget.ts)
- *   `canvasExports`   the browser-side export path (frontend/src/lib/canvasExports.ts)
+ *   `canvasExports`   the browser-side export path (frontend/src/lib/canvasExports.ts, and a model's own model3dExport.ts)
  *   `exportsApi`      the server renderer (`POST /api/exports` — DOCX, PPTX, XLSX, PDF)
  *   `studioModel`     the TENANT'S OWN connected image/video/audio model. The one honest
  *                     answer for `image`, `comic`, `animation`, `video` and `voice`: the
@@ -92,8 +92,8 @@ const MARKETPLACE: CreativePublishDestination = { id: 'marketplace', label: 'Bui
  * ── WHAT CHANGED, AND WHY IT IS NARROWER ─────────────────────────────────────────
  * Every format below now names its producer, and the ones that named no producer are gone:
  *
- *   • `model3d` loses OBJ, STEP and GLB. `creativeRoutes` emits ASCII STL and nothing else;
- *     the OBJ/GLTF/GLB/STEP code beside it is an IMPORT reader.
+ *   • `model3d` keeps STL (the generator and the model editor) and STEP (the model editor), and
+ *     loses OBJ and GLB, which are read on import only.
  *   • `podcast` loses MP3, M4A, OGG, WAV and MP4. Its generator emits a Markdown script and
  *     says so in its own comment. Restoring them is an audio-render job, not a list edit.
  *   • `cad` loses SVG and PDF, which no adapter writes — the route emits DXF.
@@ -209,11 +209,13 @@ export const CREATIVE_CAPABILITIES = [
     publishDestinations: [MARKETPLACE],
   },
   {
-    // ASCII STL, and only that. The OBJ/GLTF/GLB/STEP code in `creativeGeometry.ts` reads
-    // those formats for IMPORT; nothing writes them.
+    // The generator writes ASCII STL; the model editor saves STL and STEP in the browser (`model3dExport.ts`). OBJ, glTF and
+    // GLB are only READ for a model3d object. A whole World leaves as GLB through `@builderforce/stage3d/models`, which is
+    // not a model3d output.
     kind: 'model3d', capabilityId: 'creative.model3d', mediaKind: 'model3d',
     outputProfiles: [
       { format: 'STL', extension: 'stl', mimeType: 'model/stl', producer: 'creativeRoutes' },
+      { format: 'STEP', extension: 'step', mimeType: 'model/step', producer: 'canvasExports' },
     ],
     publishDestinations: [MARKETPLACE],
   },

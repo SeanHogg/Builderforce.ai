@@ -1,0 +1,166 @@
+/**
+ * THE CHECKS BEFORE ANY GEOMETRY IS BUILT. A glTF document says in its JSON how many nodes, triangles and pictures it has and where
+ * they live, so everything the limits ask is answered from the JSON and the picture headers; a mesh format is counted from its text.
+ * Nothing here decodes a vertex, loads a picture or follows an address.
+ */
+
+import { imageHeader } from './imageSize';
+import { dataUriBytes } from './mesh/glbContainer';
+import {
+  bufferViewBytes, gltfEntry, gltfList, gltfSource, isObject, triangleCountOf, TRIANGLES, type GltfObject, type GltfSource,
+} from './mesh/gltfDocument';
+import { nodeChildren, sceneRoots } from './mesh/gltfTriangles';
+import { binaryStlCount, countAsciiStl, countObj, isBinaryStl } from './mesh/triangles';
+import { MODEL_LIMITS, ModelRefused, withinModelLimit, type ModelWarning } from './modelLimits';
+
+export interface GltfFacts {
+  triangles: number;
+  nodes: number;
+  textures: number;
+  warnings: ModelWarning[];
+}
+
+/** Compressed data three reads only with a separate decoder, which this engine does not ship. Refused even as an option. */
+const COMPRESSED = new Set(['KHR_draco_mesh_compression', 'EXT_meshopt_compression', 'KHR_meshopt_compression', 'KHR_texture_basisu']);
+/** What a file may REQUIRE: the extensions `GLTFLoader` reads on its own. */
+const READABLE = new Set([
+  'KHR_lights_punctual', 'KHR_materials_anisotropy', 'KHR_materials_clearcoat', 'KHR_materials_dispersion', 'KHR_materials_emissive_strength',
+  'KHR_materials_ior', 'KHR_materials_iridescence', 'KHR_materials_sheen', 'KHR_materials_specular', 'KHR_materials_transmission',
+  'KHR_materials_unlit', 'KHR_materials_volume', 'KHR_mesh_quantization', 'KHR_texture_transform', 'EXT_materials_bump',
+  'EXT_mesh_gpu_instancing', 'EXT_texture_webp',
+]);
+
+const names = (value: unknown): string[] => (Array.isArray(value) ? (value as unknown[]).filter((name): name is string => typeof name === 'string') : []);
+
+/** Refuse a document that asks for anything outside itself. Extensions may carry addresses too, so the whole tree is searched. */
+function refuseExternal(document: GltfObject): void {
+  const pending: unknown[] = [document];
+  for (let value = pending.pop(); value !== undefined; value = pending.pop()) {
+    if (Array.isArray(value)) {
+      for (const entry of value as unknown[]) if (typeof entry === 'object' && entry) pending.push(entry);
+    } else if (isObject(value)) {
+      if (typeof value.uri === 'string' && value.uri && !/^data:/i.test(value.uri)) throw new ModelRefused('external-reference');
+      // `extras` is the author's own notes: nothing reads an address from there.
+      for (const [key, entry] of Object.entries(value)) if (key !== 'extras' && typeof entry === 'object' && entry) pending.push(entry);
+    }
+  }
+}
+
+function refuseUnreadable(document: GltfObject): void {
+  const used = names(document.extensionsUsed);
+  const required = names(document.extensionsRequired);
+  const subject = [...used, ...required].find((name) => COMPRESSED.has(name)) ?? required.find((name) => !READABLE.has(name));
+  if (subject) throw new ModelRefused('unsupported-extension', { subject });
+}
+
+/** Every node has one parent at most and no node is above itself: the only shape glTF allows, and the only one a loader survives. */
+function refuseTangledNodes(nodes: readonly GltfObject[], roots: readonly number[]): void {
+  const parents = new Uint8Array(nodes.length);
+  for (const index of [...nodes.flatMap(nodeChildren), ...roots]) {
+    if (!nodes[index] || parents[index]) throw new ModelRefused('malformed');
+    parents[index] = 1;
+  }
+}
+
+/** The nodes the scene really uses. With one parent each, a walk from the roots ends. */
+function usedNodes(nodes: readonly GltfObject[], roots: readonly number[]): GltfObject[] {
+  const used: GltfObject[] = [];
+  const pending = [...roots];
+  for (let index = pending.pop(); index !== undefined; index = pending.pop()) {
+    used.push(nodes[index]!);
+    pending.push(...nodeChildren(nodes[index]!));
+  }
+  return used;
+}
+
+/** How often a node draws its mesh: once, or as often as GPU instancing says. */
+function instancesOf(source: GltfSource, node: GltfObject): number {
+  const instancing = isObject(node.extensions) ? node.extensions.EXT_mesh_gpu_instancing : undefined;
+  const attributes = isObject(instancing) && isObject(instancing.attributes) ? Object.values(instancing.attributes) : [];
+  return Math.max(1, ...attributes.map((accessor) => Number(gltfEntry(source.accessors, accessor)?.count) || 0));
+}
+
+const primitivesOf = (mesh: GltfObject | undefined): GltfObject[] => (Array.isArray(mesh?.primitives) ? (mesh.primitives as unknown[]).filter(isObject) : []);
+
+/** The corners a primitive walks, as its accessors declare them. */
+export function cornersOf(source: GltfSource, primitive: GltfObject): number {
+  const attributes = isObject(primitive.attributes) ? primitive.attributes : {};
+  const accessor = gltfEntry(source.accessors, primitive.indices ?? attributes.POSITION);
+  return Number(accessor?.count) || 0;
+}
+
+function countGeometry(source: GltfSource, used: readonly GltfObject[]): Pick<GltfFacts, 'triangles' | 'nodes'> & { skipped: boolean } {
+  const meshes = gltfList(source.document, 'meshes');
+  let triangles = 0;
+  let objects = used.length;
+  let skipped = false;
+  for (const node of used) {
+    const primitives = primitivesOf(gltfEntry(meshes, node.mesh));
+    const instances = instancesOf(source, node);
+    // Each primitive after the first becomes an object of its own.
+    objects += Math.max(0, primitives.length - 1);
+    for (const primitive of primitives) {
+      const corners = cornersOf(source, primitive);
+      triangles += triangleCountOf(primitive.mode, corners) * instances;
+      skipped ||= typeof primitive.mode === 'number' && primitive.mode < TRIANGLES;
+    }
+  }
+  return { triangles, nodes: objects, skipped };
+}
+
+/** An accessor no buffer backs (a sparse one) could still ask for gigabytes of zeros. */
+function refuseHugeAccessors(source: GltfSource): void {
+  const limit = MODEL_LIMITS.triangles;
+  for (const { count } of source.accessors) {
+    if (typeof count === 'number' && count > limit * 3) throw new ModelRefused('too-many-triangles', { actual: Math.floor(count / 3), limit });
+  }
+}
+
+/** The bytes of an image the file embeds, or null when it has none. */
+export function embeddedImage(source: GltfSource, image: GltfObject): Uint8Array | null {
+  return typeof image.uri === 'string' && image.uri ? dataUriBytes(image.uri)?.bytes ?? null : bufferViewBytes(source, image.bufferView);
+}
+
+function checkImages(source: GltfSource): number {
+  const images = gltfList(source.document, 'images');
+  for (const image of images) {
+    const bytes = embeddedImage(source, image);
+    const size = bytes && imageHeader(bytes);
+    if (!size) throw new ModelRefused('unreadable-texture');
+    withinModelLimit('texture', Math.max(size.width, size.height));
+  }
+  return images.length;
+}
+
+/** Judge a glTF document. Throws `ModelRefused`; what it returns is what the file really holds. */
+export function checkGltf(document: GltfObject, bin: Uint8Array | null): { source: GltfSource; roots: number[]; facts: GltfFacts } {
+  refuseExternal(document);
+  refuseUnreadable(document);
+  const nodes = gltfList(document, 'nodes');
+  withinModelLimit('nodes', nodes.length);
+  const roots = sceneRoots(document);
+  refuseTangledNodes(nodes, roots);
+  const source = gltfSource(document, bin);
+  if (source.buffers.includes(null)) throw new ModelRefused('malformed');
+  refuseHugeAccessors(source);
+  const { triangles, nodes: objects, skipped } = countGeometry(source, usedNodes(nodes, roots));
+  withinModelLimit('nodes', objects);
+  withinModelLimit('triangles', triangles);
+  if (triangles === 0) throw new ModelRefused('no-geometry');
+  const warnings: ModelWarning[] = [
+    ...(gltfList(document, 'animations').length ? ['animation-ignored' as const] : []),
+    ...(names(document.extensionsUsed).includes('KHR_lights_punctual') ? ['lights-ignored' as const] : []),
+    ...(skipped ? ['primitive-skipped' as const] : []),
+  ];
+  return { source, roots, facts: { triangles, nodes: objects, textures: checkImages(source), warnings } };
+}
+
+/** Refuse an STL with too many facets before reading one. */
+export function checkStl(data: ArrayBuffer): void {
+  withinModelLimit('triangles', isBinaryStl(data) ? binaryStlCount(data) : countAsciiStl(new TextDecoder().decode(data)));
+}
+
+/** Refuse an OBJ whose faces fan into too many triangles before reading one. */
+export function checkObj(data: ArrayBuffer): void {
+  withinModelLimit('triangles', countObj(new TextDecoder().decode(data)));
+}

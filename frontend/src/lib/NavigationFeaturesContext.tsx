@@ -51,6 +51,13 @@ export function NavigationFeaturesProvider({ children }: { children: React.React
   return <NavigationFeaturesContext.Provider value={value}>{children}</NavigationFeaturesContext.Provider>;
 }
 
+const ALL_ENABLED: ReadonlySet<NavigationFeatureId> = new Set(NAVIGATION_FEATURE_IDS);
+
+/** The switched-on features, for chrome that also renders outside the provider: all on, as before preferences load. */
+export function useEnabledNavigationFeatures(): ReadonlySet<NavigationFeatureId> {
+  return useContext(NavigationFeaturesContext)?.enabled ?? ALL_ENABLED;
+}
+
 export function useNavigationFeatures(): NavigationFeaturesValue {
   const value = useContext(NavigationFeaturesContext);
   if (!value) throw new Error('useNavigationFeatures must be used inside NavigationFeaturesProvider');

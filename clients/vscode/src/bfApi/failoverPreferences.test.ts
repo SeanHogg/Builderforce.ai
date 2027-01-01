@@ -7,6 +7,7 @@ vi.mock("../diagnostics/errorReporter", () => ({ logLine: (...a: unknown[]) => l
 
 import {
   applyFailoverPatch,
+  bindByoOrders,
   failoverPatchOf,
   fetchFailoverSettings,
   invalidateFailoverCache,
@@ -129,4 +130,29 @@ describe("failoverPatchOf / writeFailoverSettings", () => {
     await writeFailoverSettings(secrets, { autoSelectOnFailover: true });
     expect(authed).toHaveBeenCalledWith(secrets, "/api/account/brain-preferences", expect.objectContaining({ method: "PUT", body: JSON.stringify({ autoSelectOnFailover: true }) }));
   });
+});
+
+it("retains an offline BYO edit through reload and retries only as its owner", async () => {
+  const rows = new Map<string, unknown>();
+  const workspaceState = {
+    get: (key: string) => rows.get(key),
+    update: async (key: string, value: unknown) => { rows.set(key, value); },
+  };
+  const bind = () => bindByoOrders({ workspaceState, secrets } as never, () => true, vi.fn());
+  setSessionIdentityProvider(() => "1:alice");
+  bind();
+  authed.mockRejectedValueOnce(new TypeError("fetch failed"));
+  await writeFailoverSettings(secrets, failoverPatchOf({ byoVendors: ["xai", "openai", "xai"] }));
+  resetFailoverCache();
+  const retry = bind();
+  expect(lastKnownFailoverSettings()?.byoVendors).toEqual(["xai", "openai"]);
+  setSessionIdentityProvider(() => "1:bob");
+  await retry();
+  expect(authed).toHaveBeenCalledTimes(1);
+  setSessionIdentityProvider(() => "1:alice");
+  authed.mockResolvedValueOnce({ preferences: {} });
+  await retry();
+  expect(authed).toHaveBeenLastCalledWith(secrets, "/api/account/brain-preferences", expect.objectContaining({
+    asTenant: 1, method: "PUT", body: JSON.stringify({ byoVendors: ["xai", "openai"] }),
+  }));
 });

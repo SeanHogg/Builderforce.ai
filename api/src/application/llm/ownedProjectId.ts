@@ -1,6 +1,6 @@
 /**
  * The tenant boundary every project-scoped catalog tool (blueprint, app manifest,
- * `runtime.agents.*`) runs before it reads or writes anything.
+ * `runtime.agents.list`) runs before it reads or writes anything.
  *
  * A leaf module on purpose: the manifest catalog needs this check, and taking it from
  * the blueprint catalog pulled blueprint detection -> repos -> runtime -> `builtinMcpService`

@@ -97,7 +97,7 @@ export abstract class WebviewPanelBase<M extends WebviewInbound = WebviewInbound
     );
     this.webview = this.panel.webview;
     this.panel.iconPath = vscode.Uri.joinPath(ctx.extensionUri, "media", "icon.png");
-    // Listener before html — same race as EvermindViewProvider: the bundle posts
+    // Listener before html — same race as the chat view: the bundle posts
     // `ready` at module load, and a dropped ready leaves the panel on the sign-in wall.
     this.webview.onDidReceiveMessage((m) => void this.dispatchMessage(m as M), undefined, this.disposables);
     this.webview.html = this.renderHtml(this.webview);

@@ -10,6 +10,7 @@
 import type { ToolExtension } from "@builderforce/agent-run";
 import { stringList as list, canvasAgentToolBrief, canvasAgentToolFunctionName, canvasAgentToolUnavailable, grantedCanvasAgentTools, isCanvasAgentToolKey } from "@builderforce/creation-canvas-contract";
 import type { AuditTrail } from "./actions.js";
+import { canvasToolExtension } from "./canvasToolExtension.js";
 import { clipText } from "@builderforce/spend-contract";
 import type { EventLog } from "./events.js";
 import { untrustedEnvelope, type SourceRegistry } from "./intel.js";
@@ -288,23 +289,16 @@ export function workforceToolBrief(agent: Pick<WorkforceAgent, "tools">): string
 /** One run's extension: exactly the agent's allowed workforce tools. */
 export function workforceExtension(call: ToolCallContext, deps: WorkforceToolDeps): ToolExtension | undefined {
   const tools = allowedWorkforceTools(call.agent);
-  const canvas = canvasSchemas(call.agent, deps.canvas);
-  if (tools.length === 0 && canvas.length === 0) return undefined;
+  // Agent World phase E: the host's canvas runs its tools behind its grant gate; no canvas here is a refusal, not a failure of the run.
+  const canvas = canvasToolExtension(canvasSchemas(call.agent, deps.canvas), async (name, args) =>
+    deps.canvas ? deps.canvas.call(call.agent, name, args) : { ok: false, ...canvasAgentToolUnavailable(name) });
+  if (tools.length === 0 && canvas.schemas().length === 0) return undefined;
   const byName = new Map(tools.map((tool) => [toolName(tool.key), tool]));
-  const canvasNames = new Set(canvas.map((schema) => schema.function.name));
   return {
-    schemas: () => [...tools.map((tool) => ({ type: "function" as const, function: { name: toolName(tool.key), description: tool.description, parameters: tool.parameters } })), ...canvas],
-    handles: (name) => byName.has(name) || canvasNames.has(name),
+    schemas: () => [...tools.map((tool) => ({ type: "function" as const, function: { name: toolName(tool.key), description: tool.description, parameters: tool.parameters } })), ...canvas.schemas()],
+    handles: (name) => byName.has(name) || canvas.handles(name),
     async dispatch(name, args) {
-      if (canvasNames.has(name)) {
-        // Agent World phase E: the host's canvas runs it behind its grant gate; no canvas here is a refusal, not a failure of the run.
-        try {
-          const data = deps.canvas ? await deps.canvas.call(call.agent, name, args) : { ok: false, ...canvasAgentToolUnavailable(name) };
-          return { data, ...((data as { ok?: unknown })?.ok === false ? { isError: true } : {}) };
-        } catch (error) {
-          return { data: refuse(error instanceof Error ? error.message : String(error)), isError: true };
-        }
-      }
+      if (canvas.handles(name)) return canvas.dispatch(name, args);
       const tool = byName.get(name);
       if (!tool) return { data: refuse(`\`${name}\` is not one of your tools.`), isError: true };
       try {

@@ -24,7 +24,7 @@
  * signed-in person is never asked to sign in.
  */
 import {
-  createHostModelStream,
+  createHostModelStream, failoverPolicyFor, type FailoverSettings,
   pageRuntimePin,
   streamChatCompletion,
   withUsageSurface,
@@ -35,6 +35,7 @@ import {
   type LocalSuccessStore,
   type ModelFallbackEvent,
 } from '@seanhogg/builderforce-brain-embedded';
+import { POOL_PICK } from './poolPreference';
 import type { InferenceMode } from '@builderforce/local-first';
 import type {
   ByoOrderQuery,
@@ -65,6 +66,7 @@ export interface RovrRouteDeps {
    * The model the person pinned in the side panel's picker (Rovr settings), or null for
    * automatic routing. Read per call, so a pick applies from the next turn.
    */
+  poolSettings?(): FailoverSettings;
   pinned?(): Promise<string | null>;
   /**
    * Where a pin served by a CONNECTED ACCOUNT runs (a Kimi model, called from this browser
@@ -113,40 +115,48 @@ export function createRovrStream(deps: RovrRouteDeps): BrainStreamFn {
   // The account pins resolved for the refs in flight, keyed by ref so two concurrent turns
   // on different pins never read each other's endpoint.
   const accountPins = new Map<string, HostLocalPin>();
-  return createHostModelStream({
-    // The picker's pick: a page model (`local/bfi/…`, `local/webllm/…`) runs in this panel
-    // through the engines' fetch; a gateway model goes to the gateway. What the pick means
-    // is the mode's (the shared step): Hybrid tries it first and falls back to Auto,
-    // Specific hard-pins it with no fallback. A page pin this panel cannot serve (no page
-    // engines) routes automatically under Hybrid.
-    pinned: async () => {
-      const ref = deps.pinned ? await deps.pinned() : null;
-      // A connected account's endpoint is hosted — it leaves the device — so Local only
-      // never resolves (or fetches a token for) one; the shared step sets the pin aside.
-      const account = ref && deps.accountPin && deps.mode?.() !== 'local-only' ? await deps.accountPin(ref) : null;
-      if (ref && account) accountPins.set(ref, account);
-      return ref;
-    },
-    localPin: (ref) => accountPins.get(ref) ?? (deps.page ? pageRuntimePin(ref) : null),
-    probes: async () => {
-      const [probes, page] = await Promise.all([
-        deps.endpoints().then((e) => deps.prober.probe(e)),
-        deps.page ? deps.page.probe() : Promise.resolve([]),
-      ]);
-      return [...resolveLoopbackProbes(probes), ...page];
-    },
-    ...(deps.accounts ? { accounts: deps.accounts } : {}),
-    cloud: async () => {
-      const key = await deps.key();
-      if (!key || (deps.gatewayAllowed && !deps.gatewayAllowed())) return null;
-      return gatewayStream(deps.baseUrl, key, deps.gatewayFetch?.() ?? deps.fetch);
-    },
-    signedIn: async () => (await deps.key()) !== null,
-    ...(deps.mode ? { mode: deps.mode } : {}),
-    fetch: deps.page?.fetch ?? deps.fetch,
-    ...(deps.onAttempt ? { onAttempt: deps.onAttempt } : {}),
-    ...(deps.onFallback ? { onFallback: deps.onFallback } : {}),
-    ...(deps.localSuccess ? { localSuccess: deps.localSuccess } : {}),
-    ...(deps.localSuccessFederation ? { localSuccessFederation: deps.localSuccessFederation } : {}),
-  });
+  return async (opts, handlers) => {
+    const selected = await deps.pinned?.();
+    const pool = selected === POOL_PICK;
+    const stream = createHostModelStream({
+      ...(pool && deps.poolSettings ? { failoverPolicy: () => failoverPolicyFor({
+        model: null, routingMode: 'byo_pool', settings: deps.poolSettings!(), surface: null,
+      }) } : {}),
+      // The picker's pick: a page model (`local/bfi/…`, `local/webllm/…`) runs in this panel
+      // through the engines' fetch; a gateway model goes to the gateway. What the pick means
+      // is the mode's (the shared step): Hybrid tries it first and falls back to Auto,
+      // Specific hard-pins it with no fallback. A page pin this panel cannot serve (no page
+      // engines) routes automatically under Hybrid.
+      pinned: async () => {
+        const ref = pool ? null : selected ?? null;
+        // A connected account's endpoint is hosted — it leaves the device — so Local only
+        // never resolves (or fetches a token for) one; the shared step sets the pin aside.
+        const account = ref && deps.accountPin && deps.mode?.() !== 'local-only' ? await deps.accountPin(ref) : null;
+        if (ref && account) accountPins.set(ref, account);
+        return ref;
+      },
+      localPin: (ref) => accountPins.get(ref) ?? (deps.page ? pageRuntimePin(ref) : null),
+      probes: async () => {
+        const [probes, page] = await Promise.all([
+          deps.endpoints().then((e) => deps.prober.probe(e)),
+          deps.page ? deps.page.probe() : Promise.resolve([]),
+        ]);
+        return [...resolveLoopbackProbes(probes), ...page];
+      },
+      ...(deps.accounts ? { accounts: deps.accounts } : {}),
+      cloud: async () => {
+        const key = await deps.key();
+        if (!key || (deps.gatewayAllowed && !deps.gatewayAllowed())) return null;
+        return gatewayStream(deps.baseUrl, key, deps.gatewayFetch?.() ?? deps.fetch);
+      },
+      signedIn: async () => (await deps.key()) !== null,
+      ...(deps.mode ? { mode: deps.mode } : {}),
+      fetch: deps.page?.fetch ?? deps.fetch,
+      ...(deps.onAttempt ? { onAttempt: deps.onAttempt } : {}),
+      ...(deps.onFallback ? { onFallback: deps.onFallback } : {}),
+      ...(deps.localSuccess ? { localSuccess: deps.localSuccess } : {}),
+      ...(deps.localSuccessFederation ? { localSuccessFederation: deps.localSuccessFederation } : {}),
+    });
+    return stream(pool ? { ...opts, routingMode: 'byo_pool' } : opts, handlers);
+  };
 }

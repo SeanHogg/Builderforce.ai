@@ -15,10 +15,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 /**
  * The account-only contributions that may read `builderforce.signedIn`, by `id` (views) or `command`
- * (menus, keybindings) or `view` (viewsWelcome). Welcome IS the sign-in surface; Work (tickets) and Inbox are account data
- * (PRD 41 A1 table: "Tickets, inbox, cloud runs, team features").
+ * (menus, keybindings) or `view` (viewsWelcome): the two account commands themselves.
  */
-export const SIGNED_IN_ALLOWLIST = Object.freeze(["builderforce.welcome", "builderforce.signIn", "builderforce.signOut"]);
+export const SIGNED_IN_ALLOWLIST = Object.freeze(["builderforce.signIn", "builderforce.signOut"]);
 
 const KEY = /\bbuilderforce\.signedIn\b/;
 

@@ -1,8 +1,10 @@
 /** World shell inputs for the web and editor, including destinations, activity, review status and replay. */
 import type { ReactNode } from 'react';
 import type { CanvasRoomDesign, RoomFurniture } from '@builderforce/creation-canvas-contract';
+import type { ReadModelFile } from '@builderforce/stage3d';
 import type { ObjectViewModel } from './objectViewModel';
 import type { AgentWorldCopy } from './agentWorldCopyTypes';
+import type { WorldEditing, WorldObjectPlacement } from './worldEditing';
 
 export const AGENT_WORLD_TABS = ['needsYou', 'chats', 'agents', 'selected', 'editor', 'reviews', 'changes'] as const;
 export type AgentWorldTab = (typeof AGENT_WORLD_TABS)[number];
@@ -69,9 +71,13 @@ export type AgentWorldLandmark = 'site' | 'model' | 'card' | 'hq' | 'board' | 'a
     | 'launch' | 'gate' | 'office' | 'sources' | 'depot' | 'testlab' | 'gateway' | 'workshop' | 'ops' | 'knowledge' | 'data'
     | 'scene' | 'world3d' | 'game'
     /** The connector docks, each its own landmark (the web Canvas's Files, Outline, Environments, Miro, Social, Paid media). */
-    | 'files' | 'outline' | 'environments' | 'miro' | 'social' | 'ads';
+    | 'files' | 'outline' | 'environments' | 'miro' | 'social' | 'ads'
+    /** On the field: a fenced area that holds objects, and ink drawn on the ground. */
+    | 'frame' | 'ink';
 
 export interface AgentWorldRow {
+    /** Where a person put it on the ground. Absent ⇒ its layer's own slot. */
+    object?: WorldObjectPlacement;
     /** A website's address: its lot sign says "Running · {url}" while it runs. */
     url?: string;
     landmark?: AgentWorldLandmark;
@@ -175,6 +181,8 @@ export interface AgentWorldSurfaceProps {
     places?: readonly AgentWorldRow[];
     /** Host-rendered menu tab bodies (the change tree, the roster). A host's place is never one: it opens in `objectView`. */
     tabPanels?: Partial<Record<AgentWorldTab, ReactNode>>;
+    /** How many requests the host lists in its own `tabPanels.needsYou`: added to the agents' asks in the count. */
+    hostNeedsCount?: number;
     /** Object panel bodies for places. The embedded stage supplies its own graph panels. */
     placePanels?: Partial<Record<PlaceTab, ReactNode>>;
     onPlace?: (id: string) => void;
@@ -213,6 +221,8 @@ export interface AgentWorldSurfaceProps {
     objectView?: ObjectViewModel;
     /** The HQ's room design and its ONE writer (the host's room designer). Absent ⇒ the stand-up room; no `onChange` ⇒ read-only. */
     room?: WorldRoom;
+    /** Lets a person arrange the placed objects on the ground (`AgentWorldRow.object`). Absent ⇒ the World only shows and opens places. */
+    editing?: WorldEditing;
     /**
      * Who draws the header row. 'shell' (the default): the shell's own WorldHeader (brand, project, stages, tools). A host whose
      * page already has a header passes `{ tools }`: the shell draws no header row and portals its tools (Views, Search with
@@ -251,6 +261,8 @@ export interface WorldRoom {
     picked?: string | null;
     /** The stage picked a piece, or let go of it (null). */
     onPick?: (id: string | null) => void;
+    /** Reads an uploaded model's file with the host's credentials. Keep it between renders. Absent ⇒ a model is its box. */
+    readModel?: ReadModelFile;
 }
 
 export interface WorldStage {

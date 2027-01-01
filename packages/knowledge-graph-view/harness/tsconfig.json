@@ -25,6 +25,8 @@
       "react-dom": ["../../../frontend/node_modules/@types/react-dom"],
       "react-dom/*": ["../../../frontend/node_modules/@types/react-dom/*"],
       "three": ["../../../frontend/node_modules/@types/three"],
+      "three/*": ["../../../frontend/node_modules/@types/three/*"],
+      "@builderforce/base64-bytes": ["../../base64-bytes/src/index.ts"],
       "@react-three/fiber": ["../../../frontend/node_modules/@react-three/fiber"],
       "@react-three/drei": ["../../../frontend/node_modules/@react-three/drei"],
       "@testing-library/react": ["../../../frontend/node_modules/@testing-library/react"],

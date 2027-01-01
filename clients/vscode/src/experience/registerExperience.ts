@@ -15,15 +15,19 @@ import type { RunnerMessages } from "./skillRunnerPorts";
 import { createSkillSecrets } from "./skillSecrets";
 import { SkillsController, type SkillsHostUi } from "./skillsController";
 import { explainError } from "./skillsErrors";
-import { SkillsViewProvider } from "./skillsView";
+import { SkillsPlace } from "./skillsPlace";
 import { skillsLabels } from "./skillsViewLabels";
 import { createTeachHelper, resolveHelperBinary } from "./teachHelper";
 import { loadTeachRows } from "./teachRowsSource";
 import type { DatasetRow } from "@builderforce/model-artifact";
+import type { WorldPanelParts } from "../panels/worldPanelPart";
 
-/** What the rest of the extension reads from Teach: the recordings as Model Studio dataset rows. */
+/** What the rest of the extension reads from Teach. */
 export interface ExperienceHandle {
+  /** The recordings as Model Studio dataset rows. */
   teachRows(): Promise<DatasetRow[]>;
+  /** The Procedures page's side of the World panel. */
+  readonly worldParts: WorldPanelParts;
 }
 
 /**
@@ -33,7 +37,7 @@ export interface ExperienceHandle {
  *
  * Nothing acts until `builderforce.agents.enabled` is on with consent; the helper process
  * is only spawned on first use; and where the vendored helper is absent (Linux, or a build
- * without it) the view says "Not available on this system" and the commands stay hidden.
+ * without it) the page says "Not available on this system" and the commands stay hidden.
  */
 
 const SUPPORTED_KEY = "builderforce.agents.supported";
@@ -128,7 +132,7 @@ export function registerExperience(context: vscode.ExtensionContext): Experience
     report,
   });
 
-  const view = new SkillsViewProvider(context);
+  const place = new SkillsPlace();
   const controller = new SkillsController({
     ops,
     helper,
@@ -138,10 +142,10 @@ export function registerExperience(context: vscode.ExtensionContext): Experience
     helperAvailable: !!binary,
     labels: skillsLabels,
     explain: explainError,
-    post: (m) => view.post(m),
+    post: (m) => place.post(m),
     report,
   });
-  view.attach(controller);
+  place.attach(controller);
   const scheduler = createRoutineScheduler({ enabled: gate.enabled, runner, supported: async () => (await helper.probe()).supported, due: () => ops.due(), report });
 
   // The commands hide until the helper is known to work here (statically, then by `hello`).
@@ -149,7 +153,7 @@ export function registerExperience(context: vscode.ExtensionContext): Experience
   setSupported(!!binary);
   const refresh = (): void => {
     if (gate.enabled() && binary) void helper.probe().then((p) => setSupported(p.supported));
-    view.refresh();
+    place.refresh();
   };
   if (gate.enabled()) {
     refresh();
@@ -157,7 +161,6 @@ export function registerExperience(context: vscode.ExtensionContext): Experience
   }
 
   context.subscriptions.push(
-    vscode.window.registerWebviewViewProvider(SkillsViewProvider.viewType, view, { webviewOptions: { retainContextWhenHidden: true } }),
     vscode.commands.registerCommand("builderforce.skills.open", () => vscode.commands.executeCommand("builderforce.skills.focus")),
     vscode.commands.registerCommand("builderforce.skills.enable", async () => {
       await gate.enable();
@@ -170,5 +173,5 @@ export function registerExperience(context: vscode.ExtensionContext): Experience
     { dispose: () => runner.dispose() },
     { dispose: () => helper.dispose() },
   );
-  return { teachRows: () => loadTeachRows(provider) };
+  return { teachRows: () => loadTeachRows(provider), worldParts: (link) => [place.part(link)] };
 }

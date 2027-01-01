@@ -23,4 +23,16 @@ describe('navigation features', () => {
     expect(JSON.parse(raw)).toEqual({ embed: { enabled: true }, navigationFeatures: ['projects'] });
     expect(readNavigationFeatures(raw)).toEqual(['projects']);
   });
+
+  it('regression: a save that keeps the business modules on is accepted and read back', () => {
+    // The API once knew none of these, so it refused every save from the settings page.
+    const sent = ['projects', 'finance', 'revenue', 'people', 'hiring', 'investor', 'governance', 'support'];
+    const accepted = validateNavigationFeatures(sent);
+    expect(accepted).toEqual(sent);
+    expect(readNavigationFeatures(writeNavigationFeatures(null, accepted!))).toEqual(sent);
+  });
+
+  it('drops a retired id from stored settings instead of failing on it', () => {
+    expect(readNavigationFeatures('{"navigationFeatures":["seat","challenges","projects"]}')).toEqual(['projects']);
+  });
 });

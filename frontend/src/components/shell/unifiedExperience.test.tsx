@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import { DestinationIndex, INDEX_ROW_LIMIT, indexScrolls, resolveOrientation, type IndexItem } from './DestinationIndex';
+import { DestinationIndex, type IndexItem } from './DestinationIndex';
 import en from '@/i18n/messages/en.json';
 
 /**
@@ -48,36 +48,23 @@ describe('PRD 21 §6 — acceptance', () => {
    * rather than flipping to a column. The constraint that survives is the one
    * that mattered — an over-long index must never wrap into a stacked block.
    */
-  it('#3 an auto index is always a row, and past the limit it scrolls', () => {
-    expect(resolveOrientation('auto', INDEX_ROW_LIMIT)).toBe('horizontal');
-    expect(resolveOrientation('auto', INDEX_ROW_LIMIT + 1)).toBe('horizontal');
-    expect(indexScrolls('horizontal', INDEX_ROW_LIMIT)).toBe(false);
-    expect(indexScrolls('horizontal', INDEX_ROW_LIMIT + 1)).toBe(true);
-
+  it('#3 an index of any length is one row that scrolls sideways instead of wrapping', () => {
     const many = Array.from({ length: 14 }, (_, i) => item(`t${i}`));
-    const { container } = renderIndex(<DestinationIndex items={many} activeId="t0" ariaLabel="Sub-views" />);
-    const nav = container.querySelector('.ui-index');
-    expect(nav?.getAttribute('data-orientation')).toBe('horizontal');
-    expect(nav?.getAttribute('data-scroll')).toBe('true');
+    renderIndex(<DestinationIndex items={many} activeId="t0" ariaLabel="Sub-views" />);
+    const row = screen.getByRole('navigation', { name: 'Sub-views' });
+    expect(row).toHaveClass('bf-iconbar');
+    expect(row.querySelectorAll('[data-iconbar-item]')).toHaveLength(14);
+
+    const css = read('../../packages/design-system/src/iconBar.css');
+    const rule = /\.bf-iconbar\s*\{[^}]*\}/.exec(css)?.[0] ?? '';
+    expect(rule).toMatch(/overflow-x:\s*auto/);
+    expect(rule).not.toMatch(/flex-wrap:\s*wrap/);
   });
 
-  it('#3 a short set stays a compact row that does not need to scroll', () => {
-    const few = Array.from({ length: 4 }, (_, i) => item(`t${i}`));
-    const { container } = renderIndex(<DestinationIndex items={few} activeId="t0" ariaLabel="Sub-views" />);
-    const nav = container.querySelector('.ui-index');
-    expect(nav?.getAttribute('data-orientation')).toBe('horizontal');
-    expect(nav?.getAttribute('data-scroll')).toBeNull();
-  });
-
-  it('the column survives only where a caller owns one, and it is asked for', () => {
-    const many = Array.from({ length: 8 }, (_, i) => item(`t${i}`));
-    const { container } = renderIndex(
-      <DestinationIndex items={many} activeId="t0" ariaLabel="Sub-views" orientation="vertical" />,
-    );
-    expect(container.querySelector('.ui-index')?.getAttribute('data-orientation')).toBe('vertical');
-    // The shell panel is that caller — it must keep asking, or the rail becomes a
-    // tab strip crushed into a 168px column.
-    expect(read('components/shell/ShellPanel.tsx')).toContain('orientation="vertical"');
+  it('regression: a panel draws its section and view rows above the page, not in a side column', () => {
+    const panel = read('components/shell/ShellPanel.tsx');
+    expect(panel).toMatch(/<ShellIndex \/>\s*\{children\}/);
+    expect(panel).not.toContain('orientation=');
   });
 
   it('#6 a locked destination is visible and disabled, never hidden', () => {
@@ -88,7 +75,7 @@ describe('PRD 21 §6 — acceptance', () => {
         items={[item('a'), { ...item('b'), locked: true, lockedReason: 'Requires Pro' }]}
       />,
     );
-    const locked = screen.getByText('b').closest('.ui-index__item');
+    const locked = screen.getByText('b').closest('[data-iconbar-item]');
     expect(locked).not.toBeNull();
     expect(locked).toHaveAttribute('aria-disabled', 'true');
     expect(locked).toHaveAttribute('title', 'Requires Pro');
@@ -98,7 +85,7 @@ describe('PRD 21 §6 — acceptance', () => {
 
   it('self-hides for a single destination, so no caller has to gate it', () => {
     const { container } = renderIndex(<DestinationIndex items={[item('only')]} activeId="only" ariaLabel="Sub-views" />);
-    expect(container.querySelector('.ui-index')).toBeNull();
+    expect(container).toBeEmptyDOMElement();
   });
 
   /**

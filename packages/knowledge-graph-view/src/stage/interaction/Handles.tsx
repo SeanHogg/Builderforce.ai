@@ -16,7 +16,8 @@ import { fitHandles, plateClearance, type HandleSpot } from './handleLayout';
 import { screenOf, useStageFrame } from './project';
 import { badgeAnchorOf } from './targets';
 
-export type PickHow = 'pointer' | 'key';
+/** `toggle`: Shift held, or several are being selected: the object joins or leaves the selection instead of opening. */
+export type PickHow = 'pointer' | 'key' | 'toggle';
 
 export interface HandlesProps {
     bus: StageBus;
@@ -72,7 +73,7 @@ export function Handles({ bus, copy, ports, targets, live, picked, asked, hidden
     });
 
     const onKey = (e: KeyboardEvent<HTMLButtonElement>, t: Target) => {
-        if (e.key === 'Enter') { e.preventDefault(); onPick(t, 'key'); }
+        if (e.key === 'Enter') { e.preventDefault(); onPick(t, e.shiftKey ? 'toggle' : 'key'); }
         else if (e.key === 'Escape') { e.preventDefault(); onClear(); }
     };
 
@@ -81,7 +82,7 @@ export function Handles({ bus, copy, ports, targets, live, picked, asked, hidden
         return <button key={t.key} type="button" className="aw-handle" data-handle={t.key} data-kind={t.kind} data-m="icon" hidden
             aria-label={label} title={label} aria-pressed={picked === t.key}
             ref={(el) => { if (el) els.current.set(t.key, el); else els.current.delete(t.key); }}
-            onClick={() => onPick(t, 'pointer')} onKeyDown={(e) => onKey(e, t)}
+            onClick={(e) => onPick(t, e.shiftKey ? 'toggle' : 'pointer')} onKeyDown={(e) => onKey(e, t)}
             onPointerEnter={() => onOver(t.key)} onPointerLeave={() => onOver(null)}
             onFocus={() => onFocusKey(t.key)} onBlur={() => onFocusKey(null)}>
             <i><Icon name={AFFORD[t.kind].icon} size={13} /><span className="v">{verbLabel(t, ports, copy)}</span></i>

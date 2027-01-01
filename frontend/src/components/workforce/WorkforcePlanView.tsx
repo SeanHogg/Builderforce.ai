@@ -7,7 +7,7 @@
  * (members, in-flight WIP, allocatable gap, weekly cost, agent WIP share), the
  * hire-vs-agent weekly-cost split (donut), and per-member capacity-vs-WIP bars
  * split human / agent (BarChart with the WIP ceiling as the faint comparison
- * track). Manager surface (the API gates it); mount behind a <RoleGate>.
+ * track). Manager surface: the API gates it, and so does this component.
  *
  * Uses the shared chart primitives + InsightStat, theme tokens, responsive,
  * localized (`workforcePlan`).
@@ -15,6 +15,7 @@
 
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { RoleGate } from '@/components/RoleGate';
 import { InsightStat } from '@/components/dashboard/InsightStat';
 import { BarChart, type BarDatum } from '@/components/charts/BarChart';
 import { DonutChart } from '@/components/charts/DonutChart';
@@ -47,7 +48,16 @@ function memberBars(members: WorkforcePlanMember[], color: string): BarDatum[] {
     }));
 }
 
+/** The gated surface. The gate is here, not at the mounts, so the page and the Team tab cannot differ. */
 export function WorkforcePlanView() {
+  return (
+    <RoleGate capability="insights.engineering" variant="block">
+      <WorkforcePlanBody />
+    </RoleGate>
+  );
+}
+
+function WorkforcePlanBody() {
   const errorMessage = useErrorMessage();
   const fmt = useFormat();
   const t = useTranslations('workforcePlan');

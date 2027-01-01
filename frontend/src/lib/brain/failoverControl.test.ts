@@ -1,4 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
+import en from '../../i18n/messages/en.json';
+import fr from '../../i18n/messages/fr.json';
+import es from '../../i18n/messages/es.json';
+import de from '../../i18n/messages/de.json';
+import zh from '../../i18n/messages/zh.json';
 import { DEFAULT_FAILOVER_SETTINGS } from '@seanhogg/builderforce-brain-embedded';
 import { FAILOVER_LABEL_KEYS, buildWebFailover } from './failoverControl';
 
@@ -18,4 +23,10 @@ describe('buildWebFailover', () => {
     const failover = buildWebFailover(DEFAULT_FAILOVER_SETTINGS, () => undefined, (key) => key);
     expect(failover.settings).toEqual({ autoSelectOnFailover: false, failoverModels: [] });
   });
+});
+
+it('resolves every failover control key in all supported catalogs', () => {
+  for (const { brain } of [en, fr, es, de, zh]) {
+    for (const key of Object.values(FAILOVER_LABEL_KEYS)) expect(brain).toHaveProperty(key);
+  }
 });

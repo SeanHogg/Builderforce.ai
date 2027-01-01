@@ -14,6 +14,7 @@ export interface AccountBrainPreferences {
   /** PRD 51 D3 — absent = off. Read by the web chat and the VS Code extension alike. */
   autoSelectOnFailover?: boolean;
   /** PRD 51 D3 — the ordered failover list for a specifically picked model; absent = empty. */
+  byoVendors?: string[];
   failoverModels?: string[];
   /** PRD 51 D1 — absent = ON. The one "Show execution steps" choice (web chat, Canvas, VS Code). */
   showExecutionSteps?: boolean;

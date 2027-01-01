@@ -17,10 +17,10 @@
  * returning is `scripts/check-destinations.mjs`: exactly one array in the repo
  * may declare a navigable destination's label, icon and href, and it is this one.
  *
- * The menu is a small set of PRIMARY DESTINATIONS (the sidebar links). Sub-views
- * are NOT separate menu items — they are TABS inside their destination, rendered
- * by one shared <ShellIndex>. Two tab flavors, unified here so the shell's index
- * and the panel never drift:
+ * The menu a person sees is a PROJECTION of this list: `navPlaces.ts` puts every
+ * row and tab below into one place of one area, the rail lists the places, and
+ * the shared <ShellIndex> draws the open place's sections and views.
+ * Two tab flavors:
  *   - kind:'route'  — each tab is its own route (e.g. /insights/dora). The tab
  *                     bar links between routes; each page renders its own body.
  *   - kind:'query'  — one page with a `?tab=` param (e.g. /projects?tab=pm). The
@@ -88,7 +88,7 @@ export interface NavTab {
   /** i18n key under the `nav` namespace. */
   labelKey: string;
   icon: string;
-  /** Extra path prefixes that also activate this tab (route tabs only). */
+  /** Extra path prefixes that also activate this tab (a query tab: paths of its group with no `?tab=`). */
   activePaths?: string[];
   /** Hidden from non-owners (e.g. API keys). */
   ownerOnly?: boolean;
@@ -111,7 +111,7 @@ export interface NavGroup {
    * panel only, per PRD 21 §4, and no footer chip.
    */
   seat: SeatOrPlatform;
-  /** Where in Idea → Make → Run this sits. Decides the LEFT PANEL grouping. */
+  /** Where in Idea → Make → Run this sits: the stage of the place that holds it (`navPlaces.ts`), held equal by test. */
   stage: Stage;
   /** 'route' tabs link to distinct paths; 'query' tabs are ?tab= on `basePath`. */
   tabKind?: 'route' | 'query';
@@ -158,11 +158,11 @@ export const NAV_GROUPS: NavGroup[] = [
     tabs: [
       { id: '', labelKey: 'tab.projects', icon: '▦', countKey: PROJECTS_COUNT_KEY },
       { id: 'tasks', labelKey: 'tab.tasks', icon: '✓' },
-      { id: 'manager', labelKey: 'tab.manager', icon: '🧭' },
+      { id: 'manager', labelKey: 'tab.manager', icon: 'compass' },
       { id: 'pm', labelKey: 'tab.planning', icon: '🗺' },
       { id: 'portfolio', labelKey: 'tab.portfolio', icon: '📊' },
-      { id: 'ceremonies', labelKey: 'tab.ceremonies', icon: '🎯' },
-      { id: 'templates', labelKey: 'tab.templates', icon: '🗂' },
+      { id: 'ceremonies', labelKey: 'tab.ceremonies', icon: 'calendar' },
+      { id: 'templates', labelKey: 'tab.templates', icon: 'template' },
       // Pre-sales: respond to an RFQ/RFP with a co-branded proposal grounded on the
       // portfolio + a fresh diagnostics scan (capability roster + P&L + plan).
       { id: 'rfp', labelKey: 'tab.rfp', icon: '📄' },
@@ -182,7 +182,7 @@ export const NAV_GROUPS: NavGroup[] = [
     tabs: [
       { id: '', labelKey: 'tab.workforce', icon: '👥' },
       { id: 'roles', labelKey: 'tab.roles', icon: '🎭' },
-      { id: 'teams', labelKey: 'tab.teams', icon: '🧑‍🤝‍🧑' },
+      { id: 'teams', labelKey: 'tab.teams', icon: 'flag' },
       { id: 'meetings', labelKey: 'tab.meetings', icon: '📹' },
       { id: 'calendar', labelKey: 'tab.calendar', icon: '📅' },
       { id: 'talent', labelKey: 'tab.talent', icon: '🤝' },
@@ -190,19 +190,19 @@ export const NAV_GROUPS: NavGroup[] = [
       // buy, and how to earn more. A TAB rather than a destination — it answers the
       // question this destination already asks (who is on this team, and what have
       // they done) rather than being a place of its own.
-      { id: 'rewards', labelKey: 'tab.rewards', icon: '🏅' },
+      { id: 'rewards', labelKey: 'tab.rewards', icon: 'sparkles' },
       // Finding a CO-FOUNDER, not a hire. It is a tab of Workforce rather than a
       // row of its own because it is the same question this destination already
       // answers — who is on this team — asked about the one seat that has to be
       // filled before there is a team. It is deliberately NOT a Talent sub-view:
       // a co-founder has no requisition, no offer and no salary, and filing one
       // under hiring would put a peer into a funnel that ends in employment.
-      { id: 'cofounder', labelKey: 'tab.cofounder', icon: '🧬' },
+      { id: 'cofounder', labelKey: 'tab.cofounder', icon: '🧬', activePaths: ['/cofounder'] },
       { id: 'performance', labelKey: 'tab.performance', icon: '📊' },
-      { id: 'plan', labelKey: 'tab.plan', icon: '🧮' },
+      { id: 'plan', labelKey: 'tab.plan', icon: '🧮', activePaths: ['/workforce/plan'] },
       { id: 'chats', labelKey: 'tab.chats', icon: '💬' },
       { id: 'approvals', labelKey: 'tab.approvals', icon: '✅' },
-      { id: 'qa', labelKey: 'tab.qa', icon: '🧪' },
+      { id: 'qa', labelKey: 'tab.qa', icon: 'check-square' },
       { id: 'coordination', labelKey: 'tab.coordination', icon: '🔗' },
       { id: 'memory', labelKey: 'tab.memory', icon: '🧠' },
       { id: 'rehearsal', labelKey: 'tab.rehearsal', icon: '🎬' },
@@ -217,10 +217,10 @@ export const NAV_GROUPS: NavGroup[] = [
     match: ['/insights', '/alerts', '/surveys', '/dashboards', '/finops', '/import'],
     tabKind: 'route',
     tabs: [
-      // The composed, out-of-box HOME dashboard: the widgets the user PINNED from
-      // anywhere in the app. Every other tab is itself a dashboard whose cards can
-      // be pinned here.
-      { id: '/insights', labelKey: 'tab.home', icon: '🏠' },
+      // The widgets the user PINNED from anywhere in the app, and named for that:
+      // "Home" named three different pages. Every other tab is itself a dashboard
+      // whose cards can be pinned here.
+      { id: '/insights', labelKey: 'tab.pinned', icon: 'pin' },
       // One combined entry point for the AI reports (AI Impact, AI Effectiveness
       // and Recommendations) — each is now a drillable section of /insights/ai,
       // not its own tab, trimming the over-long tab bar. activePaths keeps the AI
@@ -230,23 +230,24 @@ export const NAV_GROUPS: NavGroup[] = [
       // funnel are drill-down slide-outs of this one tab (their old routes
       // redirect here with ?panel=). activePaths keeps the tab highlighted on the
       // retired routes while they redirect in. [insights consolidation]
-      { id: '/insights/delivery', labelKey: 'tab.delivery', icon: '📦', activePaths: ['/insights/bottlenecks', '/insights/dora', '/insights/space', '/insights/benchmarking', '/insights/funnel'] },
+      { id: '/insights/delivery', labelKey: 'tab.delivery', icon: 'workflow', activePaths: ['/insights/bottlenecks', '/insights/dora', '/insights/space', '/insights/benchmarking', '/insights/funnel'] },
       // Autonomy Health — "are manager/agent-created tickets actually completing
       // their lifecycle autonomously?". Its own tab because it answers a question
       // no delivery metric does (per-ORIGIN funnel + the autonomous-vs-human hop
       // split); it is ALSO a Delivery-hub drill-down panel so the dashboard cards
       // and the Brain can open the same lens in a slide-out.
-      { id: '/insights/autonomy', labelKey: 'tab.autonomy', icon: '🕹' },
+      { id: '/insights/autonomy', labelKey: 'tab.autonomy', icon: 'bot' },
       // Finance is a HUB: FinOps spend + Investment Allocation + DevFinOps (R&D /
       // SOC / audit) are drill-down slide-outs of this one tab (their old routes
       // redirect here with ?drill=). activePaths keeps the tab highlighted on the
       // retired routes while they redirect in. [insights consolidation]
-      { id: '/insights/finance', labelKey: 'tab.finance', icon: '💰', activePaths: ['/finops', '/insights/allocation'] },
+      // Named Costs: Money (`/finance`) is the business's own finance page.
+      { id: '/insights/finance', labelKey: 'tab.costs', icon: 'billing', activePaths: ['/finops', '/insights/allocation'] },
       // DevEx is a HUB: survey results + survey management (the retired /surveys
       // page) are drill-down slide-outs of this one tab. activePaths keeps the tab
       // highlighted on /surveys while it redirects in (?panel=surveys). [insights consolidation]
       { id: '/insights/devex', labelKey: 'tab.devex', icon: '🩺', activePaths: ['/surveys'] },
-      { id: '/insights/compliance', labelKey: 'tab.compliance', icon: '🛡' },
+      { id: '/insights/compliance', labelKey: 'tab.compliance', icon: 'check' },
       { id: '/alerts', labelKey: 'tab.alerts', icon: '🔔' },
       // Periodic lens review snapshots (monthly/quarterly/annual cadence).
       { id: '/insights/snapshots', labelKey: 'tab.snapshots', icon: '🗓' },
@@ -254,7 +255,7 @@ export const NAV_GROUPS: NavGroup[] = [
       // financials, support/incidents/uptime, AI adoption) that the People, R&D,
       // Quality and AI lenses above read. It is a tab HERE because that is where
       // the imported rows show up; the page had no door at all before this.
-      { id: '/import', labelKey: 'tab.import', icon: '📥' },
+      { id: '/import', labelKey: 'tab.import', icon: 'download' },
     ],
   },
   {
@@ -267,15 +268,15 @@ export const NAV_GROUPS: NavGroup[] = [
     // the kernel's generic domain view, and one destination may not have two
     // hrefs.
     id: 'growth', labelKey: 'group.growth', icon: '📣', href: '/growth',
-    seat: 'CMO', stage: 'run',
+    seat: 'CMO', stage: 'reach',
     match: ['/growth'],
     tabKind: 'query', basePath: '/growth',
     tabs: [
-      { id: '', labelKey: 'tab.mailboxes', icon: '📥' },
+      { id: '', labelKey: 'tab.mailboxes', icon: 'mail' },
       { id: 'audiences', labelKey: 'tab.audiences', icon: '👥' },
-      { id: 'senders', labelKey: 'tab.senders', icon: '📤' },
+      { id: 'senders', labelKey: 'tab.senders', icon: 'arrow-up' },
       { id: 'brand', labelKey: 'tab.brand', icon: '🎨' },
-      { id: 'templates', labelKey: 'tab.growthTemplates', icon: '🗂' },
+      { id: 'templates', labelKey: 'tab.growthTemplates', icon: 'template' },
       { id: 'campaigns', labelKey: 'tab.campaigns', icon: '📣' },
     ],
   },
@@ -294,7 +295,7 @@ export const NAV_GROUPS: NavGroup[] = [
     tabKind: 'query', basePath: '/inbox',
     tabs: [
       { id: '', labelKey: 'tab.mail', icon: '✉' },
-      { id: 'phone', labelKey: 'tab.phone', icon: '☎' },
+      { id: 'phone', labelKey: 'tab.phone', icon: 'mobile' },
     ],
   },
   // ── RUN — the business seats ─────────────────────────────────────────────
@@ -309,7 +310,7 @@ export const NAV_GROUPS: NavGroup[] = [
     // and the numbers the founder declared, each labelled with its provenance.
     // `/seat/finance` stays in `match` so the row still lights on the generic entity
     // view of the same domain, exactly as `investor` keeps `/seat/investor`.
-    id: 'finance', labelKey: 'group.finance', icon: '💰', href: '/finance',
+    id: 'finance', labelKey: 'group.finance', icon: 'billing', href: '/finance',
     seat: 'CFO', stage: 'run',
     match: ['/finance', '/seat/finance'],
     tabKind: 'query', basePath: '/finance',
@@ -330,7 +331,7 @@ export const NAV_GROUPS: NavGroup[] = [
   // wins, and one destination may not have two hrefs. The surface is curricula
   // (paths over courses), the prerequisite-gated catalogue, and the workspace's own
   // xAPI Learning Record Store.
-  { id: 'learning', labelKey: 'group.learning', icon: '🎓', href: '/learning', match: ['/learning'], seat: 'HR', stage: 'run' },
+  { id: 'learning', labelKey: 'group.learning', icon: 'brain', href: '/learning', match: ['/learning'], seat: 'HR', stage: 'make' },
   {
     // Hiring keeps `/hiring` rather than resolving to `/seat/hiring`, for the reason
     // stated on Growth two rows up: where a real product surface exists it wins over the
@@ -343,12 +344,12 @@ export const NAV_GROUPS: NavGroup[] = [
     match: ['/hiring', '/seat/hiring'],
     tabKind: 'query', basePath: '/hiring',
     tabs: [
-      { id: '', labelKey: 'tab.pipeline', icon: '🪜' },
+      { id: '', labelKey: 'tab.pipeline', icon: 'workflow' },
       // Where candidates come FROM, before there is a pipeline to put them in:
       // the job feeds this workspace pulls, and the listings they returned.
-      { id: 'sourcing', labelKey: 'tab.sourcing', icon: '🧲' },
+      { id: 'sourcing', labelKey: 'tab.sourcing', icon: 'search' },
       { id: 'kits', labelKey: 'tab.interviewKits', icon: '📋' },
-      { id: 'offers', labelKey: 'tab.offers', icon: '✍' },
+      { id: 'offers', labelKey: 'tab.offers', icon: 'edit' },
     ],
   },
   // The résumé workbench — the same Recruiter seat, turned around. `/seat/hiring` is the
@@ -357,7 +358,7 @@ export const NAV_GROUPS: NavGroup[] = [
   // write: rewrite a bullet to XYZ, merge four versions into one, grade it with the gaps
   // named, and put it in front of a colleague for review. A tab of `/seat/hiring` would
   // file "help me with my résumé" inside somebody else's funnel.
-  { id: 'career', labelKey: 'group.career', icon: '📄', href: '/career', match: ['/career'], seat: 'Recruiter', stage: 'run' },
+  { id: 'career', labelKey: 'group.career', icon: '📄', href: '/career', match: ['/career'], seat: 'Recruiter', stage: 'admin' },
   {
     // The flagship destination of the founder framing, and until IN-3 a one-line row
     // with nothing under it: the surfaces the framing promises had nowhere to mount,
@@ -400,8 +401,8 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     // The bridge from a Canvas idea to a live customer-facing experience:
     // one install rail, independently consented capabilities, and host surfaces.
-    id: 'embedded', labelKey: 'group.embedded', icon: '⌗', href: '/embedded',
-    seat: 'CTO', stage: 'make',
+    id: 'embedded', labelKey: 'group.embedded', icon: 'code', href: '/embedded',
+    seat: 'CTO', stage: 'reach',
     match: ['/embedded', '/embed'],
   },
   {
@@ -428,15 +429,16 @@ export const NAV_GROUPS: NavGroup[] = [
     tabs: [
       { id: '', labelKey: 'tab.incidents', icon: '🚨' },
       { id: 'monitors', labelKey: 'tab.monitors', icon: '📡' },
-      { id: 'oncall', labelKey: 'tab.oncall', icon: '📟' },
-      { id: 'escalation', labelKey: 'tab.escalation', icon: '⏫' },
-      { id: 'contacts', labelKey: 'tab.contacts', icon: '📇' },
+      { id: 'oncall', labelKey: 'tab.oncall', icon: 'clock' },
+      { id: 'escalation', labelKey: 'tab.escalation', icon: 'arrow-up' },
+      { id: 'contacts', labelKey: 'tab.contacts', icon: 'person' },
       { id: 'reporting', labelKey: 'tab.reporting', icon: '📊' },
     ],
   },
   // Live orchestration: in-flight runs + the live DAG as the workspace. Authoring
-  // stays on Creation Canvas (`/create`); this destination is Run, not Idea.
-  { id: 'orchestration', labelKey: 'group.orchestration', icon: '◎', href: '/orchestration', match: ['/orchestration'], seat: 'Brain', stage: 'run' },
+  // stays on Creation Canvas (`/create`); this is the agents' own live work, so it
+  // sits with the team that does it (Make), not with Idea.
+  { id: 'orchestration', labelKey: 'group.orchestration', icon: '◎', href: '/orchestration', match: ['/orchestration'], seat: 'Brain', stage: 'make' },
   // Knowledge is now ONE destination. SOPs / Processes / Documents / Training are
   // no longer separate tabs — they are a single template-driven library with the
   // training + compliance lens surfaced on the home. The former "Library" group is
@@ -453,7 +455,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: '/personas', labelKey: 'tab.personas', icon: '👤' },
       { id: '/prompts', labelKey: 'tab.prompts', icon: '📚' },
       // Structured, queryable fact store (subject·predicate·object triples).
-      { id: '/facts', labelKey: 'tab.facts', icon: '🧩' },
+      { id: '/facts', labelKey: 'tab.facts', icon: 'database' },
     ],
   },
   // ── REACH ────────────────────────────────────────────────────────────────
@@ -472,7 +474,7 @@ export const NAV_GROUPS: NavGroup[] = [
   // installed. A separate destination rather than a marketplace tab because its
   // audience is a company that may not be a customer at all — which is the whole
   // premise of a publisher being distinct from a tenant.
-  { id: 'developers', labelKey: 'group.developers', icon: '🧩', href: '/developers', match: ['/developers'], seat: 'platform', stage: 'reach' },
+  { id: 'developers', labelKey: 'group.developers', icon: 'tools', href: '/developers', match: ['/developers'], seat: 'platform', stage: 'reach' },
   // EVERY account's own sales programme — pipeline, campaigns, weekly goals,
   // reports, payouts and the referral link, all scoped to the person who owns
   // them. It used to be a row only a `sales` account type could see, which read
@@ -490,13 +492,13 @@ export const NAV_GROUPS: NavGroup[] = [
   // aggregated across every associate, filterable to one. REACH, with the hub it
   // reports on — see the `sales` row above.
   {
-    id: 'sales-admin', labelKey: 'group.salesProgramme', icon: '📈', href: '/admin/sales',
+    id: 'sales-admin', labelKey: 'group.salesProgramme', icon: 'admin', href: '/admin/sales',
     match: ['/admin/sales'], superadminOnly: true, seat: 'CRO', stage: 'reach',
   },
   // Escrow mediation, from the workspace's side. Owned by the CFO because what a
   // ruling decides is where held money goes, and filed under RUN rather than ADMIN
   // because a dispute is live work with a counterparty waiting on it, not a setting.
-  { id: 'disputes', labelKey: 'group.disputes', icon: '⚖', href: '/disputes', match: ['/disputes'], seat: 'CFO', stage: 'run' },
+  { id: 'disputes', labelKey: 'group.disputes', icon: 'flag', href: '/disputes', match: ['/disputes'], seat: 'CFO', stage: 'run' },
   // ── ADMIN ────────────────────────────────────────────────────────────────
   {
     id: 'settings', labelKey: 'group.settings', icon: '⚙', href: '/settings',
@@ -614,9 +616,9 @@ export function bottomNavFor(
   // first slot used to be `/dashboard`, which is the destination §6.8 exists to
   // stop landing people on.
   return [
-    { href: CANVAS_ROUTE, labelKey: 'group.create', icon: '✦' },
+    { href: CANVAS_ROUTE, labelKey: 'rail.world', icon: 'globe' },
     { href: '/projects', labelKey: 'group.projects', icon: '📁' },
-    { href: '/workforce', labelKey: 'tab.workforce', icon: MASCOT_ICON },
+    { href: '/workforce', labelKey: 'place.team', icon: MASCOT_ICON },
     { href: '/insights', labelKey: 'group.insights', icon: '📈' },
     accountSlot,
   ];
@@ -640,20 +642,20 @@ export function groupsForStage(groups: readonly NavGroup[], stage: Stage): NavGr
  * same set — never re-inlined in two places.
  */
 export const FOR_HIRE_NAV_GROUPS: NavGroup[] = [
-  { id: 'freelancer-dashboard', labelKey: 'group.myDashboard', icon: '🏠', href: '/freelancer/dashboard', match: ['/freelancer/dashboard'], seat: 'platform', stage: 'make' },
-  { id: 'freelancer-profile', labelKey: 'group.myProfile', icon: '👤', href: '/freelancer/profile', match: ['/freelancer/profile'], seat: 'platform', stage: 'make' },
-  { id: 'freelancer-gigs', labelKey: 'group.findWork', icon: '🔎', href: '/marketplace?family=talent&kind=gig', match: ['/marketplace', '/freelancer/gigs'], seat: 'platform', stage: 'reach' },
-  { id: 'freelancer-workspace', labelKey: 'group.myWorkspace', icon: '🛠', href: '/freelancer/workspace', match: ['/freelancer/workspace'], seat: 'platform', stage: 'make' },
-  { id: 'freelancer-timecard', labelKey: 'group.timecard', icon: '⏱', href: '/freelancer/timecard', match: ['/freelancer/timecard'], seat: 'platform', stage: 'make' },
+  { id: 'freelancer-dashboard', labelKey: 'group.myDashboard', icon: '🏠', href: '/freelancer/dashboard', match: ['/freelancer/dashboard'], seat: 'platform', stage: 'admin' },
+  { id: 'freelancer-profile', labelKey: 'group.myProfile', icon: '👤', href: '/freelancer/profile', match: ['/freelancer/profile'], seat: 'platform', stage: 'admin' },
+  { id: 'freelancer-gigs', labelKey: 'group.findWork', icon: '🔎', href: '/marketplace?family=talent&kind=gig', match: ['/marketplace', '/freelancer/gigs'], seat: 'platform', stage: 'admin' },
+  { id: 'freelancer-workspace', labelKey: 'group.myWorkspace', icon: '🛠', href: '/freelancer/workspace', match: ['/freelancer/workspace'], seat: 'platform', stage: 'admin' },
+  { id: 'freelancer-timecard', labelKey: 'group.timecard', icon: '⏱', href: '/freelancer/timecard', match: ['/freelancer/timecard'], seat: 'platform', stage: 'admin' },
   // What I have earned, what the platform took, and where the money goes. A
   // destination rather than a Timecard tab: a timecard is hours on ONE engagement,
   // while earnings span every workspace that has ever paid this person — which is the
   // second axis (`subject_own_rows`) the whole for-hire shell is built on.
-  { id: 'freelancer-earnings', labelKey: 'group.earnings', icon: '💰', href: '/freelancer/earnings', match: ['/freelancer/earnings'], seat: 'platform', stage: 'measure' },
+  { id: 'freelancer-earnings', labelKey: 'group.earnings', icon: 'billing', href: '/freelancer/earnings', match: ['/freelancer/earnings'], seat: 'platform', stage: 'admin' },
   // Mediation. Listed even when there are none, because a dim row is an invitation
   // and a missing one is a secret — and "what happens if this goes wrong" is a
   // question somebody asks BEFORE it does.
-  { id: 'freelancer-disputes', labelKey: 'group.disputes', icon: '⚖', href: '/freelancer/disputes', match: ['/freelancer/disputes'], seat: 'platform', stage: 'run' },
+  { id: 'freelancer-disputes', labelKey: 'group.disputes', icon: 'flag', href: '/freelancer/disputes', match: ['/freelancer/disputes'], seat: 'platform', stage: 'admin' },
 ];
 
 export const FREELANCER_NAV_GROUPS: NavGroup[] = [

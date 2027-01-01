@@ -1,14 +1,15 @@
 /**
  * Where an agent at work on a world place stands (mockup `targetFor`, M:1874-1882): at the place's door, on the plaza side,
  * facing the place's centre; agents sharing a door spread along it (`crowdPositions` with the slot's `look`). The places are
- * the ONE place layout (`placeAnchors`: landmarks, HQ, board, kiosks), the board's cards (`cardSlots`) and the website lots (`lotOrigin`), so there is no
+ * the ONE place layout (`placeAnchors`: landmarks, HQ, board, kiosks), the board's cards (`cardSlots`) and the website lots (`lotOrigins`), each where a person put it first (`placeRows`), so there is no
  * second position table. Pure.
  */
 
 import type { SlotPosition } from '@builderforce/agent-world/stage';
 import type { AgentWorldRow } from '../../viewSpec/agentWorldTypes';
 import type { PlaceAnchor } from '../world/placeAnchors';
-import { lotOrigin } from '../world/lots/lotLayout';
+import { lotOrigins } from '../world/lots/lotLayout';
+import { placeRows } from '../world/field/placedSlots';
 import { cardSlots } from '../world/board/boardLayout';
 import { rowsIn, type PlaceGroup } from '../world/placeRegistry';
 
@@ -17,7 +18,7 @@ import { rowsIn, type PlaceGroup } from '../world/placeRegistry';
  * board's pad, a card's front edge (half `BOARD.cardDepth` and half the gap to the next row, so it never lands on that
  * card), a lot's pad edge (`LOT.padDepth` / 2 and a step). The HQ's door is its front wall.
  */
-export const PLACE_DOOR_REACH: Readonly<Record<PlaceGroup, number>> = { kiosk: 2.2, landmark: 3.2, board: 3, card: 1.7, hq: 5, lot: 5 };
+export const PLACE_DOOR_REACH: Readonly<Record<PlaceGroup, number>> = { kiosk: 2.2, landmark: 3.2, board: 3, card: 1.7, hq: 5, lot: 5, frame: 1.5, ink: 1.5 };
 
 /** A place's ground centre and the rows (focus ids) it stands for, world units. */
 export interface PlaceSpot {
@@ -33,13 +34,12 @@ export interface PlaceSpot {
  */
 export function placeSpots(anchors: readonly Pick<PlaceAnchor, 'group' | 'rows' | 'position'>[], places: readonly AgentWorldRow[], unit: number): PlaceSpot[] {
     const spots: PlaceSpot[] = anchors.map((anchor) => ({ group: anchor.group, rows: anchor.rows.map((row) => row.id), x: anchor.position[0], z: anchor.position[2] }));
-    const cards = rowsIn(places, 'card');
-    const slots = cardSlots(cards.length);
-    cards.forEach((row, i) => spots.push({ group: 'card', rows: [row.id], x: slots[i]!.x * unit, z: slots[i]!.z * unit }));
-    rowsIn(places, 'lot').forEach((row, index) => {
-        const { x, z } = lotOrigin(index);
-        spots.push({ group: 'lot', rows: [row.id], x: x * unit, z: z * unit });
-    });
+    const stand = (group: PlaceGroup, slotsFor: (count: number) => { x: number; z: number }[]): void => {
+        const rows = rowsIn(places, group);
+        placeRows(rows, slotsFor, ({ x, z }) => ({ x, z })).forEach(({ x, z }, i) => spots.push({ group, rows: [rows[i]!.id], x: x * unit, z: z * unit }));
+    };
+    stand('card', cardSlots);
+    stand('lot', lotOrigins);
     return spots;
 }
 

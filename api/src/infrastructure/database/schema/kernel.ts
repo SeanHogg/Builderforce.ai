@@ -968,7 +968,7 @@ export const runs = pgTable('runs', {
   id:          bigserial('id', { mode: 'number' }).primaryKey(),
   tenantId:    integer('tenant_id').notNull(),
   objectId:    uuid('object_id').references(() => objects.id, { onDelete: 'set null' }),
-  /** 'execution' | 'job' | 'step' | 'attempt' | 'sync' | 'rollup' | 'render'. */
+  /** 'execution' | 'job' | 'step' | 'attempt' | 'sync' | 'rollup' | 'render'; 'session_agent*': an agent's run in a creation session (`application/canvas/agents/runs`). */
   kind:        varchar('kind', { length: 48 }).notNull(),
   parentRunId: bigint('parent_run_id', { mode: 'number' }),
   /** 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'blocked'. */
@@ -987,6 +987,11 @@ export const runs = pgTable('runs', {
   index('idx_runs_tenant_status').on(t.tenantId, t.kind, t.status, t.queuedAt),
   index('idx_runs_parent').on(t.parentRunId),
   index('idx_runs_object').on(t.objectId),
+  // Migration 1435: one active run per agent and session; one row per reported event.
+  uniqueIndex('uq_runs_session_agent_active').on(t.tenantId, t.objectId, sql`(${t.input}->>'agentRef')`)
+    .where(sql`${t.kind} = 'session_agent' AND ${t.status} = 'running'`),
+  uniqueIndex('uq_runs_session_agent_event').on(t.parentRunId, sql`(${t.input}->>'eventId')`)
+    .where(sql`${t.kind} = 'session_agent_step'`),
 ]);
 
 /**

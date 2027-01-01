@@ -35,18 +35,18 @@ describe('the rail top cluster', () => {
     window.removeEventListener(OPEN_COMMAND_PALETTE_EVENT, opened);
   });
 
-  it('links Home to the composer home and marks it current there', () => {
+  it('regression: the row that opens the canvas is called World, at the same address, and is current there', () => {
     state.pathname = '/create';
     render(<RailTop />);
-    const home = screen.getByRole('link', { name: 'nav.rail.home' });
-    expect(home).toHaveAttribute('href', '/create');
-    expect(home).toHaveAttribute('aria-current', 'page');
+    const world = screen.getByRole('link', { name: 'nav.rail.world' });
+    expect(world).toHaveAttribute('href', '/create');
+    expect(world).toHaveAttribute('aria-current', 'page');
   });
 
-  it('routes the Home click through the leave-board guard, and still folds the drawer', () => {
+  it('routes the World click through the leave-board guard, and still folds the drawer', () => {
     const onNavigate = vi.fn();
     render(<RailTop onNavigate={onNavigate} />);
-    fireEvent.click(screen.getByRole('link', { name: 'nav.rail.home' }));
+    fireEvent.click(screen.getByRole('link', { name: 'nav.rail.world' }));
     expect(state.leave).toHaveBeenCalledTimes(1);
     expect(onNavigate).toHaveBeenCalledTimes(1);
   });

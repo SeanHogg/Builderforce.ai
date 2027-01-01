@@ -77,7 +77,7 @@ export async function handleOpenMessage(msg: BrainInbound, env: SurfaceHandlerEn
     // uses, so "open" and "review" mean exactly one thing across the extension.
     case "changes.diff": {
       const { detectPendingChanges } = await import("../git/gitChanges");
-      const { openPendingChange } = await import("../git/pendingChangesTree");
+      const { openPendingChange } = await import("../git/pendingChangesController");
       const set = await detectPendingChanges();
       const file = set.repos.flatMap(repo => repo.changes).find(change => change.path === msg.changePath);
       if (file) await openPendingChange(file);

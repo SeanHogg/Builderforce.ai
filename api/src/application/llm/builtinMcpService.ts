@@ -33,7 +33,7 @@ import { AGENT_PERSONA_TOOLS } from './agentPersonaToolCatalog';
 import { APP_BLUEPRINT_TOOLS } from './appBlueprintToolCatalog';
 import { APP_MANIFEST_TOOLS } from './appManifestToolCatalog';
 import { SITE_DEPLOY_TOOLS } from './siteDeployToolCatalog';
-import { createRuntimeAgentsTools } from './runtimeAgentsToolCatalog';
+import { RUNTIME_AGENTS_TOOLS } from './runtimeAgentsToolCatalog';
 import { RUNTIME_PREVIEW_TOOLS } from './runtimeToolCatalog';
 import { SKILL_LIBRARY_TOOLS } from './skillLibraryToolCatalog';
 import { AGENT_ASSIGNMENT_TOOLS } from './agentAssignmentToolCatalog';
@@ -149,13 +149,13 @@ const registry = createBuiltinRegistry<BuiltinCtx>({
   APP_BLUEPRINT_TOOLS,
   APP_MANIFEST_TOOLS,
   SITE_DEPLOY_TOOLS,
+  RUNTIME_AGENTS_TOOLS,
   RUNTIME_PREVIEW_TOOLS,
   SKILL_LIBRARY_TOOLS,
   AGENT_ASSIGNMENT_TOOLS,
   TASK_CENSUS_TOOLS,
   DEPLOY_STATUS_TOOLS,
   ROADMAP_ALIGNMENT_TOOLS,
-  createRuntimeAgentsTools,
 });
 
 /** Flat, gateway-safe advertised name: `builtin_projects_list` (no dots). */

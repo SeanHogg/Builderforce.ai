@@ -5,7 +5,7 @@
 import { lt } from 'drizzle-orm';
 import { acrossTenants } from '../../infrastructure/database/tenantScope';
 import { blankColumns, boundedDelete } from './boundedPurge';
-import { rollUpToolAudit, TOOL_AUDIT_ROLLUP_AFTER_DAYS } from './toolAuditRollup';
+import { rollUpToolAudit, TOOL_AUDIT_REDACT_AFTER_DAYS, TOOL_AUDIT_ROLLUP_AFTER_DAYS } from './toolAuditRollup';
 import { VISITOR_RETENTION_DAYS, purgeVisitorActivity } from '../marketing/visitorActivity';
 import { OPERATIONAL } from './sweptTablesBounded';
 import { ROLLUP_DAYS, type SweptTable } from './sweptTableTypes';
@@ -24,7 +24,7 @@ export const AUDIT_SWEPT_TABLES: readonly SweptTable[] = [
       + 'this window is the backstop that still holds if a fold ever fails.',
     purge: (db, cutoff) => boundedDelete(db, toolAuditEvents, acrossTenants(toolAuditEvents, 'scheduled_sweep', lt(toolAuditEvents.createdAt, cutoff))),
     redact: {
-      afterDays: 14,
+      afterDays: TOOL_AUDIT_REDACT_AFTER_DAYS,
       // The compliance summary and evidence pack never read `args`/`result`, so the SOC 2
       // window is untouched by blanking them sooner; three days keeps a live run readable.
       pressureFloorDays: 3,

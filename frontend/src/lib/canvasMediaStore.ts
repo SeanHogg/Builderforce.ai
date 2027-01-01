@@ -95,3 +95,8 @@ export async function fetchCanvasMediaBlob(url: string): Promise<Blob> {
   if (!response.ok) throw new Error(`media fetch failed: ${response.status}`);
   return response.blob().catch((error: unknown) => { throw new MediaDownloadDropped(error); });
 }
+
+/** The same read as raw bytes, for a file that is parsed rather than shown: a 3D model in the World or on a card. */
+export async function readCanvasMediaBytes(url: string): Promise<ArrayBuffer> {
+  return (await fetchCanvasMediaBlob(url)).arrayBuffer();
+}

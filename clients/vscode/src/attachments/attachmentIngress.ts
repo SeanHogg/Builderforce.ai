@@ -43,9 +43,9 @@ export const MAX_STORED_TOTAL_CHARS = 8 * MAX_STORED_TEXT_CHARS;
 export type UploadRefusal = { reason: "local-only" } | { reason: "too-large"; maxBytes: number };
 
 /** The ONE admission rule for a cloud upload (see the header). */
-export function uploadRefusal(file: { mime: string; size: number }, mode: InferenceMode): UploadRefusal | null {
+export function uploadRefusal(file: { mime: string; size: number; name?: string }, mode: InferenceMode): UploadRefusal | null {
   if (mode === "local-only") return { reason: "local-only" };
-  const maxBytes = assetMaxBytes(file.mime);
+  const maxBytes = assetMaxBytes(file.mime, file.name);
   return file.size > maxBytes ? { reason: "too-large", maxBytes } : null;
 }
 

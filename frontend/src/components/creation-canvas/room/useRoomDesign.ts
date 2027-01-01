@@ -1,7 +1,7 @@
 import { createContext, createElement, useCallback, useContext, useMemo, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import {
-  defaultCanvasRoomDesign, isRoomLayoutId, roomLayoutDesign,
+  defaultCanvasRoomDesign, isRoomDesignReadOnly, isRoomLayoutId, roomLayoutDesign,
   type CanvasRoomDesign, type RoomLayoutId,
 } from '@builderforce/creation-canvas-contract';
 import { activeRoomDesign, roomDesignObjectsOf, type RoomDesignObject } from '@/lib/canvas/roomDesigns';
@@ -18,7 +18,7 @@ export interface RoomDesignState {
   active: RoomDesignObject | null;
   /** Whether this viewer may change the room. Null edits on the board ⇒ false. */
   editable: boolean;
-  /** Write a design to the active room, creating the room object if there is none. */
+  /** Write a design to the active room, creating the room object if there is none. A room a newer version saved is never written. */
   change: (next: CanvasRoomDesign) => void;
   /** Start the active room over from a preset (or create one from it). */
   applyPreset: (layout: RoomLayoutId) => void;
@@ -65,7 +65,7 @@ function useRoomDesignRead(reads: boolean): RoomDesignState {
   const active = useMemo(() => activeRoomDesign(rooms), [rooms]);
 
   const write = useCallback((next: CanvasRoomDesign, layout: string) => {
-    if (!edits) return;
+    if (!edits || (active && isRoomDesignReadOnly(active.design))) return;
     if (active) {
       edits.patch(active.id, { roomDesign: next, roomLayout: layout });
       return;

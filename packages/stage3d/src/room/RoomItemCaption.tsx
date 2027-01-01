@@ -18,7 +18,8 @@ export interface RoomItemCaptionProps {
   /** World-space point the caption centres on — above the thing, not inside it. */
   position: [number, number, number];
   title: string;
-  hint: string;
+  /** A second, quieter line. */
+  hint?: string;
   testId: string;
   open?: RoomItemOpen | undefined;
   /** A colour the caption is outlined in — the lit station of the canvas's phase. */
@@ -59,7 +60,7 @@ export function RoomItemCaption({ position, title, hint, testId, open, accent }:
       >
         <span style={{ display: 'block', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
           <strong style={{ fontWeight: 600 }}>{title}</strong>
-          <span style={{ display: 'block', color: 'var(--bf-text-secondary)', fontSize: 'var(--bf-font-ui-xs)' }}>{hint}</span>
+          {hint !== undefined && <span style={{ display: 'block', color: 'var(--bf-text-secondary)', fontSize: 'var(--bf-font-ui-xs)' }}>{hint}</span>}
         </span>
         {open && (
           <button

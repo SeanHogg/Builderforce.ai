@@ -24,9 +24,12 @@ export async function requestByoRotation(
   c: RequestDbContext,
   access: Pick<TenantAccess, 'tenantId' | 'userId'>,
   { requested, source }: { requested?: RequestedRoutingMode; source: string },
-): Promise<{ byoNoRotation?: true }> {
+): Promise<{ byoVendors?: string[]; byoNoRotation?: true }> {
   const userId = access.userId;
   if (requested !== 'byo_pool' || !userId) return {};
   const preferences = await readPersonBrainPreferences(c, access, source, 'readAutoSelectOnFailoverPreference');
-  return preferences?.autoSelectOnFailover === true ? {} : { byoNoRotation: true };
+  return {
+    ...(preferences?.byoVendors?.length ? { byoVendors: preferences.byoVendors } : {}),
+    ...(preferences?.autoSelectOnFailover === true ? {} : { byoNoRotation: true }),
+  };
 }

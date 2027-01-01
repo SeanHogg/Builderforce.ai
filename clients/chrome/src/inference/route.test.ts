@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { LocalRuntimeProbe, LocalRuntimeProber } from '@seanhogg/builderforce-local-inference';
 import { loopbackEndpoints, resolveLoopbackProbes, SYNAPSE_DEFAULT_URL } from './localRuntimes';
+import { POOL_PICK } from './poolPreference';
 import { createRovrStream } from './route';
 
 const BASE = 'https://builderforce.ai/gateway';
@@ -325,4 +326,20 @@ describe('loopback runtimes', () => {
     const synapse: LocalRuntimeProbe = { ...ollama, provider: 'bfi-serve', endpoint: { baseUrl: 'http://127.0.0.1:11435' } };
     expect(resolveLoopbackProbes([synapse, ollama])).toEqual([synapse, ollama]);
   });
+});
+
+it('sends the selected pool in order and never leaks the stored marker as a model', async () => {
+  const fetch = vi.fn(async (_url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    expect(body).toMatchObject({ routingMode: 'byo_pool', byoVendors: ['xai', 'openai'] });
+    expect(body.model).toBeUndefined();
+    return sse('cloud');
+  });
+  const stream = createRovrStream({
+    baseUrl: BASE, fetch, prober: prober([device]), endpoints: async () => loopbackEndpoints(null),
+    key: async () => 'test', pinned: async () => POOL_PICK,
+    poolSettings: () => ({ autoSelectOnFailover: true, failoverModels: [], byoVendors: ['xai', 'openai'] }),
+  });
+  expect((await stream(hello)).text).toBe('cloud');
+  expect(fetch).toHaveBeenCalledTimes(1);
 });

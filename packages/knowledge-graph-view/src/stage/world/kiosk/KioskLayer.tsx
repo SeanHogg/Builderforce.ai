@@ -15,7 +15,7 @@ import { usePlaceLayer } from '../usePlaceLayer';
 import { placeHandle } from '../placeHandle';
 import { kindOfPlace } from '../placeRegistry';
 import { placeActions, type WorkspaceSiteValue } from '../hq/siteContext';
-import { kioskSlots } from './kioskLayout';
+import { kioskStands } from './kioskLayout';
 import { screenInput, screenTones } from './screens';
 import { Kiosk, useKioskParts } from './Kiosk';
 import { kioskTones } from '../landmarks/landmarkTones';
@@ -35,7 +35,7 @@ export function KioskLayer({ colors, world, reducedMotion }: WorldLayerProps) {
     const parts = useKioskParts(body);
     const tones = useMemo(() => screenTones(colors, world), [colors, world]);
     const rows = layer?.places.kiosks ?? NO_ROWS;
-    const slots = useMemo(() => kioskSlots(rows.length), [rows.length]);
+    const slots = useMemo(() => kioskStands(rows), [rows]);
     if (!layer) return null;
     const { site, agents, copy } = layer;
     const words = { running: copy.signRunning, starting: copy.startingVeil, stopped: copy.notRunning };

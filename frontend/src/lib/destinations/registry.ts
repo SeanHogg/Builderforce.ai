@@ -1,5 +1,6 @@
 import { CANVAS_NEW_ROUTE, CANVAS_ROUTE } from '@/lib/canvas/canvasHost';
 import { NAV_GROUPS, tabHref, type NavGroup } from '@/lib/navGroups';
+import { placeLabelKeyOf } from '@/lib/navPlaces';
 import type { PlanFeatureKey } from '@/lib/builderforceApi';
 
 /**
@@ -32,7 +33,7 @@ export interface Destination {
   id: string;
   /** i18n key under the `nav` namespace. */
   labelKey: string;
-  /** The owning group's i18n key, shown as the palette's section header. */
+  /** The i18n key of the place that holds it, shown as the palette's section header. */
   groupLabelKey: string;
   href: string;
   icon: string;
@@ -78,7 +79,7 @@ export function listDestinations(groups: readonly NavGroup[] = NAV_GROUPS): Dest
     destinations.push({
       id: group.id,
       labelKey: group.labelKey,
-      groupLabelKey: group.labelKey,
+      groupLabelKey: placeLabelKeyOf(group),
       href: group.href,
       icon: group.icon,
       superadminOnly: group.superadminOnly,
@@ -92,7 +93,7 @@ export function listDestinations(groups: readonly NavGroup[] = NAV_GROUPS): Dest
         feature: FEATURE_BY_HREF[tab.id],
         id: `${group.id}.${tab.id.replace(/^\//, '').replace(/\//g, '.')}`,
         labelKey: tab.labelKey,
-        groupLabelKey: group.labelKey,
+        groupLabelKey: placeLabelKeyOf(group, tab),
         href: tabHref(group, tab),
         icon: tab.icon,
         ownerOnly: tab.ownerOnly,

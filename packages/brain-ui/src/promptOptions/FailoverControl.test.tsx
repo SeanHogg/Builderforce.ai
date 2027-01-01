@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MAX_FAILOVER_MODELS } from '@seanhogg/builderforce-brain-embedded';
+import { ByoAccountOrder } from './ByoAccountOrder';
 import { FailoverControl } from './FailoverControl';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -80,4 +81,20 @@ describe('FailoverControl', () => {
     mount(<FailoverControl failover={{ settings: { autoSelectOnFailover: false, failoverModels: [] }, onChange: vi.fn() }} candidates={candidates} />);
     expect(document.activeElement).toBe(document.body);
   });
+});
+
+it('keeps new providers out of a custom order until checked and can restore cloud defaults', () => {
+  const onChange = vi.fn();
+  const settings = { autoSelectOnFailover: true, failoverModels: [], byoVendors: ['xai', 'openai'] };
+  const el = mount(<ByoAccountOrder vendors={['openai', 'xai', 'kimi-code']} failover={{ settings, onChange }} />);
+  const boxes = el.querySelectorAll('input[type=checkbox]') as NodeListOf<HTMLInputElement>;
+  expect(Array.from(boxes, (box) => box.checked)).toEqual([true, true, false]);
+  act(() => boxes[2]!.click());
+  expect(onChange).toHaveBeenLastCalledWith({ ...settings, byoVendors: ['xai', 'openai', 'kimi-code'] });
+  act(() => el.querySelector<HTMLButtonElement>('[aria-label="Move down"]')!.click());
+  expect(onChange).toHaveBeenLastCalledWith({ ...settings, byoVendors: ['openai', 'xai'] });
+  act(() => boxes[0]!.click());
+  expect(onChange).toHaveBeenLastCalledWith({ ...settings, byoVendors: ['openai'] });
+  act(() => el.querySelector<HTMLButtonElement>('fieldset > button')!.click());
+  expect(onChange).toHaveBeenLastCalledWith({ ...settings, byoVendors: [] });
 });

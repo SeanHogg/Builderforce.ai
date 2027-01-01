@@ -9,7 +9,8 @@
     "./stage": "./src/stage.ts",
     "./placement": "./src/worldPlacement/index.ts",
     "./run-state": "./src/runState.ts",
-    "./stream": "./src/stream.ts"
+    "./stream": "./src/stream.ts",
+    "./replay-page": "./src/replayPage.ts"
   },
   "types": "./src/index.ts",
   "scripts": {

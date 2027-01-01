@@ -16,8 +16,8 @@
  */
 
 import {
-  CANVAS_ROOM_DESIGN_SCHEMA_VERSION, ROOM_FURNITURE_SPECS, moveRoomFurniture, updateRoomFloor, updateRoomFurniture,
-  type CanvasRoomDesign, type RoomFurnitureKind,
+  CANVAS_ROOM_DESIGN_SCHEMA_VERSION, ROOM_DESIGN_STRUCTURE_SCHEMA_VERSION, isRoomDesignReadOnly, moveRoomFurniture, roomPieceFootprint, updateRoomFloor,
+  updateRoomFurniture, usesRoomStructure, type CanvasRoomDesign, type RoomFurnitureKind, type RoomFurnitureModel,
 } from './roomDesign.js';
 
 /** The version a design is written at once a piece stands outside its floor. v1 documents keep the floor clamp. */
@@ -52,6 +52,7 @@ export function isOnRoomFloor(floor: Pick<CanvasRoomDesign['floor'], 'width' | '
 export interface RoomPieceShape {
   position: readonly [number, number, number];
   kind?: RoomFurnitureKind;
+  model?: RoomFurnitureModel;
   yaw?: number;
   scale?: readonly [number, number, number];
 }
@@ -59,10 +60,10 @@ export interface RoomPieceShape {
 /** The ONE footprint maths: half the piece's ground footprint along x and z once its yaw has turned it (metres). */
 export function roomPieceExtent(item: RoomPieceShape): { x: number; z: number } {
   if (!item.kind) return { x: 0, z: 0 };
-  const spec = ROOM_FURNITURE_SPECS[item.kind];
+  const footprint = roomPieceFootprint({ kind: item.kind, model: item.model });
   const scale = item.scale ?? [1, 1, 1];
-  const halfX = (spec.footprint[0] * scale[0]) / 2;
-  const halfZ = (spec.footprint[2] * scale[2]) / 2;
+  const halfX = (footprint[0] * scale[0]) / 2;
+  const halfZ = (footprint[2] * scale[2]) / 2;
   const cos = Math.abs(Math.cos(item.yaw ?? 0));
   const sin = Math.abs(Math.sin(item.yaw ?? 0));
   return { x: cos * halfX + sin * halfZ, z: sin * halfX + cos * halfZ };
@@ -94,12 +95,17 @@ export function isWorldPiece(design: Pick<CanvasRoomDesign, 'schemaVersion' | 'f
 }
 
 /**
- * The version a design is written at: 2 while any piece stands in the world, back to 1 once none does — v2 is only ever a design
- * that needs it, so a room whose pieces all came back inside is the plain `.room.json` every client reads.
+ * The version a design is written at: 3 while it uses a building's structure (`usesRoomStructure`), else 2 while any piece stands
+ * in the world, else 1 — a later version is only ever a design that needs it, so a room whose pieces all came back inside is the
+ * plain `.room.json` every client reads. A design a newer client wrote keeps its version: that is what tells a host not to save it.
  */
 export function settleRoomDesignVersion(design: CanvasRoomDesign): CanvasRoomDesign {
-  if (!placesPiecesInWorld(design.schemaVersion)) return design;
-  return design.furniture.some((item) => isWorldPiece(design, item)) ? design : { ...design, schemaVersion: CANVAS_ROOM_DESIGN_SCHEMA_VERSION };
+  if (isRoomDesignReadOnly(design)) return design;
+  const plain = placesPiecesInWorld(design.schemaVersion) && design.furniture.some((item) => isWorldPiece(design, item))
+    ? ROOM_DESIGN_WORLD_SCHEMA_VERSION
+    : CANVAS_ROOM_DESIGN_SCHEMA_VERSION;
+  const schemaVersion = usesRoomStructure(design) ? ROOM_DESIGN_STRUCTURE_SCHEMA_VERSION : plain;
+  return schemaVersion === design.schemaVersion ? design : { ...design, schemaVersion };
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -146,6 +152,8 @@ function standingInWorld(design: CanvasRoomDesign, item: CanvasRoomDesign['furni
 export function placeRoomFurnitureInWorld(design: CanvasRoomDesign, id: string, x: number, z: number): CanvasRoomDesign {
   const item = design.furniture.find((candidate) => candidate.id === id);
   if (!item || !Number.isFinite(x) || !Number.isFinite(z)) return design;
+  // A nested piece belongs to its parent: the walls are its root's concern, not its own.
+  if (item.parentId !== undefined) return moveRoomFurniture(design, id, x, z);
   if (isOnRoomFloor(design.floor, x, z)) return settleRoomDesignVersion(moveRoomFurniture(design, id, x, z));
   const [clearX, clearZ] = clearOfWalls(design.floor, roomPieceExtent(item), x, z);
   // Its own height: a wall piece dropped outside stands free at the height it hung, a floor piece stays on the ground.
@@ -165,7 +173,7 @@ export function resizeRoomFloorInWorld(design: CanvasRoomDesign, patch: Partial<
   if (!placesPiecesInWorld(design.schemaVersion)) return next;
   const furniture: Array<CanvasRoomDesign['furniture'][number]> = [];
   for (const item of next.furniture) {
-    if (!isWorldPiece(design, item) || isWorldPiece(next, item)) { furniture.push(item); continue; }
+    if (item.parentId !== undefined || !isWorldPiece(design, item) || isWorldPiece(next, item)) { furniture.push(item); continue; }
     const [x, z] = clearOfWalls(next.floor, roomPieceExtent(item), item.position[0], item.position[2]);
     const position = standingInWorld(next, item, x, z);
     if (!position) return design;

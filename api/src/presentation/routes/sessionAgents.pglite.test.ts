@@ -1,0 +1,260 @@
+/**
+ * A session's agents end to end on real Postgres (PGlite, the whole schema): the real routes, use cases, board rewrite and
+ * storage. What a mock could hide is proved here: that a refused call leaves the board's rows alone, whichever tool makes it, and
+ * that the two rules the database enforces (one active run per agent, one row per event) hold.
+ */
+import { Hono } from 'hono';
+import { eq } from 'drizzle-orm';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../middleware/authMiddleware', () => ({
+  authMiddleware: async (c: { req: { header(name: string): string | undefined }; set(key: string, value: unknown): void }, next: () => Promise<void>) => {
+    c.set('tenantId', Number(c.req.header('x-tenant')));
+    c.set('userId', c.req.header('x-user'));
+    await next();
+  },
+  requireRole: () => async (_c: unknown, next: () => Promise<void>) => next(),
+}));
+vi.mock('../../application/storage/tenantStorageCap', async (original) => ({
+  ...(await original<Record<string, unknown>>()), assertTenantStorageAvailable: async () => undefined,
+}));
+vi.mock('../../application/schedule/armObjectSchedules', () => ({ armObjectSchedulesFor: async () => undefined }));
+vi.mock('../../application/approval/approvalNotifier', () => ({
+  notifyApprovalRequested: async () => undefined, notifyRequesterOfOwnApproval: async () => undefined,
+}));
+vi.setConfig({ hookTimeout: 300_000, testTimeout: 60_000 });
+
+import type { Db } from '../../infrastructure/database/connection';
+import {
+  agentAssignments, approvals, creationSessionConnections, creationSessionObjects, creationSessions, memberships, objects, runs, tenants, users,
+} from '../../infrastructure/database/schema';
+import { AgentAssignmentService } from '../../application/agent/AgentAssignmentService';
+import { applyApprovedCanvasEdit } from '../../application/canvas/agents/applyApprovedCanvasEdit';
+import { removeAllSessionAgents } from '../../application/canvas/agents/sessionAgentAssignments';
+import { listSessionApprovals } from '../../application/approval/sessionApprovals';
+import { SESSION_MEMBER_KIND, SESSION_OBJECT_KIND } from '../../application/creation/sessionMembers';
+import { readCanvasEditRequest } from '../../domain/approval/canvasEditApproval';
+import { fullSchemaDatabase } from '../../test/pgliteSchema';
+import { errorHandler } from '../middleware/errorHandler';
+import { createSessionAgentRoutes } from './sessionAgentRoutes';
+import { createSessionAgentRunRoutes } from './sessionAgentRunRoutes';
+import { createWorkforceCanvasToolRoutes } from './workforceCanvasToolRoutes';
+
+const env = {} as never;
+const SEAT = 'seat:finance';
+const allowAll = { objects: {}, default: 'edit', askFirst: [] };
+
+let db: Db;
+let app: Hono;
+let tenantId: number;
+let SESSION: string;
+let CARD: string;
+let OTHER: string;
+let EDGE: string;
+let n = 0;
+
+beforeAll(async () => {
+  db = (await fullSchemaDatabase()).db;
+  // neon-http's atomic `batch` has no PGlite twin; the statements are the same, run in order.
+  Object.assign(db, { batch: async (statements: Array<PromiseLike<unknown>>) => { for (const statement of statements) await statement; } });
+  app = (new Hono()
+    .route('/sessions', createSessionAgentRoutes(db) as never)
+    .route('/sessions', createSessionAgentRunRoutes(db) as never)
+    .route('/canvas-tool', createWorkforceCanvasToolRoutes(db) as never)) as unknown as Hono;
+  app.onError(errorHandler as never);
+});
+
+/** A workspace with one board: olive owns it, eddie edits it, victor views it. */
+beforeEach(async () => {
+  n += 1;
+  [SESSION, CARD, OTHER, EDGE] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+  const [tenant] = await db.insert(tenants).values({ name: 'Agents', slug: `session-agents-${n}` }).returning({ id: tenants.id });
+  tenantId = tenant!.id;
+  await db.insert(users).values(['olive', 'eddie', 'victor'].map((name) => ({ id: who(name), email: `${who(name)}@example.test` })));
+  await db.insert(creationSessions).values({ id: SESSION, tenantId, title: 'Budget' });
+  await db.insert(creationSessionObjects).values([CARD, OTHER].map((id, index) => ({
+    id, sessionId: SESSION, kind: 'sticky', canvasData: { x: index * 400, y: 0, width: 320, height: 220 }, content: { title: `Card ${index}` },
+  })));
+  await db.insert(creationSessionConnections).values({ id: EDGE, sessionId: SESSION, sourceObjectId: CARD, targetObjectId: OTHER, kind: 'reference' });
+  const [object] = await db.insert(objects).values({ tenantId, kind: SESSION_OBJECT_KIND, refId: SESSION, domain: 'canvas' }).returning({ id: objects.id });
+  await db.insert(memberships).values(([['olive', 'owner'], ['eddie', 'editor'], ['victor', 'viewer']] as const).map(([name, role]) => ({
+    tenantId, objectId: object!.id, memberKind: SESSION_MEMBER_KIND, memberRef: who(name), role, state: 'active',
+  })));
+});
+
+const who = (name: string) => `${name}-${n}`;
+async function send(as: string, method: string, path: string, body?: unknown): Promise<{ status: number; body: any }> {
+  const res = await app.request(path, {
+    method, headers: { 'content-type': 'application/json', 'x-tenant': String(tenantId), 'x-user': who(as) },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  }, env);
+  return { status: res.status, body: await res.json() };
+}
+const save = (over: Record<string, unknown> = {}, as = 'eddie') =>
+  send(as, 'PUT', `/sessions/${SESSION}/agents`, { agentKind: 'builtin', agentRef: SEAT, name: 'Finance', instructions: 'Fix the budget', access: allowAll, ...over });
+const tool = (name: string, args: unknown, agent: Record<string, unknown> = { id: SEAT }) =>
+  send('eddie', 'POST', '/canvas-tool', { sessionId: SESSION, tool: name, arguments: args, agent });
+/** The board's rows as they are in the database. */
+const stored = async () => ({
+  objects: (await db.select().from(creationSessionObjects).where(eq(creationSessionObjects.sessionId, SESSION))).sort((a, b) => a.id.localeCompare(b.id)),
+  connections: await db.select().from(creationSessionConnections).where(eq(creationSessionConnections.sessionId, SESSION)),
+});
+/** The `status` field an edit sets: undefined until one lands. */
+const statusOf = async (id: string) => ((await stored()).objects.find((object) => object.id === id)?.content as { status?: string } | undefined)?.status;
+
+describe('the session\'s agents', () => {
+  it('saves one assignment per agent, and a later save replaces only what it names', async () => {
+    expect(await save({ acceptance: [{ id: 'a', text: 'Adds up' }] })).toMatchObject({ status: 200, body: { agent: { agentRef: SEAT, savedBy: who('eddie') } } });
+    expect(await send('olive', 'PUT', `/sessions/${SESSION}/agents`, { agentKind: 'builtin', agentRef: SEAT, model: 'm-1' })).toMatchObject({ status: 200 });
+    const { body } = await send('victor', 'GET', `/sessions/${SESSION}/agents`);
+    expect(body.agents).toMatchObject([{
+      agentRef: SEAT, name: 'Finance', instructions: 'Fix the budget', model: 'm-1', access: allowAll, acceptance: [{ id: 'a', text: 'Adds up' }], savedBy: who('olive'),
+    }]);
+  });
+
+  it('a new assignment with no access said may look and change nothing', async () => {
+    await save({ access: undefined });
+    expect((await tool('canvas.board.read', {})).body).toMatchObject({ ok: true });
+    expect((await tool('canvas.objects.update', { objectId: CARD, fields: { status: 'Done' } })).body).toMatchObject({ ok: false, code: 'access_denied' });
+  });
+
+  it('only an editor may change what an agent can do; a stranger learns nothing', async () => {
+    expect((await save({}, 'victor')).status).toBe(404);
+    expect((await send('victor', 'DELETE', `/sessions/${SESSION}/agents?agentRef=${SEAT}`)).status).toBe(404);
+    expect((await send('nobody', 'GET', `/sessions/${SESSION}/agents`)).status).toBe(404);
+    expect(await db.select().from(agentAssignments).where(eq(agentAssignments.tenantId, tenantId))).toEqual([]);
+  });
+
+  it('refuses an access it could not later read, and an agent that is not one', async () => {
+    expect((await save({ access: { ...allowAll, default: 'everything' } })).status).toBe(400);
+    expect((await save({ access: { ...allowAll, admin: true } })).status).toBe(400);
+    expect((await save({ agentRef: 'seat:nobody' })).status).toBe(400);
+  });
+
+  it('a removed agent is out at once', async () => {
+    await save();
+    expect((await tool('canvas.board.read', {})).body).toMatchObject({ ok: true });
+    expect(await send('eddie', 'DELETE', `/sessions/${SESSION}/agents?agentRef=${SEAT}`)).toMatchObject({ status: 200, body: { removed: SEAT } });
+    expect((await tool('canvas.board.read', {})).body).toMatchObject({ ok: false, code: 'not_assigned' });
+    expect((await send('victor', 'GET', `/sessions/${SESSION}/agents`)).body.agents).toEqual([]);
+  });
+
+  it('a deleted session takes its agents with it and no other session\'s', async () => {
+    await save();
+    await new AgentAssignmentService(db).assign(tenantId, { agentKind: 'workforce', agentRef: 'agent-1', scope: 'canvas', scopeId: crypto.randomUUID() });
+    expect(await removeAllSessionAgents(db, tenantId, SESSION)).toBe(1);
+    expect(await db.select().from(agentAssignments).where(eq(agentAssignments.tenantId, tenantId))).toHaveLength(1);
+  });
+});
+
+describe('an agent denied edit on an object', () => {
+  const attempts = (): Array<[string, unknown]> => [
+    ['canvas.objects.update', { objectId: CARD, fields: { status: 'Done' } }],
+    ['canvas.objects.delete', { objectId: CARD }],
+    ['canvas.objects.delete', { objectId: OTHER }],
+    ['canvas.objects.arrange', {}],
+    ['canvas.objects.connect', { sourceId: OTHER, targetId: CARD }],
+    ['canvas.objects.disconnect', { connectionId: EDGE }],
+  ];
+
+  it('regression: cannot change its stored row, or its connections, through any tool', async () => {
+    await save({ access: { ...allowAll, objects: { [CARD]: 'read' } } });
+    const before = await stored();
+    for (const [name, args] of attempts()) {
+      expect({ name, args, ...(await tool(name, args)).body }).toMatchObject({ ok: false, code: 'access_denied' });
+    }
+    expect(await stored()).toEqual(before);
+  });
+
+  it('a board it may not add to gains nothing', async () => {
+    await save({ access: { ...allowAll, default: 'read' } });
+    const before = await stored();
+    expect((await tool('canvas.objects.add', { kind: 'sticky', title: 'New' })).body).toMatchObject({ ok: false, code: 'access_denied' });
+    expect((await tool('canvas.room.create', { seats: 10 })).body).toMatchObject({ ok: false, code: 'access_denied' });
+    expect(await stored()).toEqual(before);
+  });
+
+  it('can still change what it was given', async () => {
+    await save({ access: { ...allowAll, default: 'read', objects: { [OTHER]: 'edit' } } });
+    expect((await tool('canvas.objects.update', { objectId: OTHER, fields: { status: 'Done' } })).body).toMatchObject({ ok: true, written: true });
+    expect(await statusOf(OTHER)).toBe('Done');
+  });
+
+  it('fails closed when the stored access is damaged', async () => {
+    await save();
+    await db.update(agentAssignments).set({ access: { default: 'edit' } }).where(eq(agentAssignments.tenantId, tenantId));
+    expect((await tool('canvas.objects.update', { objectId: CARD, fields: { status: 'Done' } })).body).toMatchObject({ ok: false, code: 'access_denied' });
+    expect((await tool('canvas.board.read', {})).body).toMatchObject({ ok: false, code: 'access_denied' });
+    expect((await send('victor', 'GET', `/sessions/${SESSION}/agents`)).body.agents).toMatchObject([{ access: null }]);
+  });
+});
+
+describe('a change that asks first', () => {
+  const change = ['canvas.objects.update', { objectId: CARD, fields: { status: 'Done' } }] as const;
+  beforeEach(async () => { await save({ access: { ...allowAll, objects: { [CARD]: 'ask' } } }); });
+  const waiting = (as: string) => listSessionApprovals(db, env, tenantId, who(as), SESSION);
+
+  it('raises one approval however often the agent retries, and the session\'s inbox lists it', async () => {
+    const first = (await tool(...change)).body;
+    expect(first).toMatchObject({ ok: false, code: 'awaiting_approval', approvalId: expect.any(String) });
+    expect((await tool(...change)).body.approvalId).toBe(first.approvalId);
+    expect(await statusOf(CARD)).toBeUndefined();
+    expect(await waiting('victor')).toMatchObject([{ id: first.approvalId, source: 'canvas', agentRef: SEAT, canvasEdit: { tool: change[0], objectIds: [CARD] } }]);
+    expect(await waiting('nobody')).toBeNull();
+  });
+
+  it('is applied for an approver who edits the board, and for nobody else', async () => {
+    await tool(...change);
+    const [row] = await db.select().from(approvals).where(eq(approvals.tenantId, tenantId));
+    const request = readCanvasEditRequest(row!)!;
+    expect(await applyApprovedCanvasEdit(db, env, { tenantId, approverId: who('victor'), request })).toMatchObject({ ok: false });
+    expect(await statusOf(CARD)).toBeUndefined();
+    expect(await applyApprovedCanvasEdit(db, env, { tenantId, approverId: who('olive'), request })).toEqual({ ok: true });
+    expect(await statusOf(CARD)).toBe('Done');
+  });
+});
+
+describe('a run', () => {
+  const path = (rest = '') => `/sessions/${SESSION}/agent-runs${rest}`;
+  const start = (runtime: unknown = { id: 'rt-1' }) => send('eddie', 'POST', path(), { agentRef: SEAT, runtime });
+  beforeEach(async () => { await save({ acceptance: [{ id: 'a', text: 'Adds up' }] }); });
+
+  it('is one at a time per agent, by the database', async () => {
+    expect((await send('eddie', 'POST', path(), { agentRef: SEAT })).body).toMatchObject({ code: 'runtime_unavailable' });
+    const first = await start();
+    expect(first).toMatchObject({ status: 201, body: { run: { status: 'running' }, brief: { canvasTool: { agent: { id: SEAT } } } } });
+    expect(await start()).toMatchObject({ status: 409, body: { code: 'already_running' } });
+    expect((await send('victor', 'GET', path())).body.runs).toHaveLength(1);
+    expect((await send('victor', 'POST', path(), { agentRef: SEAT, runtime: { id: 'x' } })).status).toBe(404);
+  });
+
+  it('stores an event once, records the canvas calls it makes, and stops serving them once cancelled', async () => {
+    const { brief } = (await start()).body;
+    const events = [{ eventId: 'e1', type: 'evidence', title: 'Total read' }];
+    await send('eddie', 'POST', path(`/${brief.runId}/events`), { events });
+    expect(await send('eddie', 'POST', path(`/${brief.runId}/events`), { events })).toMatchObject({ status: 200, body: { status: 'running', accepted: true, controls: [] } });
+    expect(await send('olive', 'POST', path(`/${brief.runId}/events`), { events })).toMatchObject({ status: 403, body: { code: 'not_yours' } });
+
+    expect((await tool('canvas.objects.update', { objectId: CARD, fields: { status: 'Done' } }, brief.canvasTool.agent)).body).toMatchObject({ ok: true });
+    const { run } = (await send('victor', 'GET', path(`/${brief.runId}`))).body;
+    expect(run.steps).toMatchObject([{ type: 'evidence', source: 'host' }, { type: 'canvas', source: 'server', objectIds: [CARD], evidence: true }]);
+
+    expect((await send('olive', 'POST', path(`/${brief.runId}/control`), { action: 'cancel' })).body).toMatchObject({ run: { status: 'cancelled' } });
+    expect((await tool('canvas.objects.update', { objectId: CARD, fields: { status: 'Late' } }, brief.canvasTool.agent)).body).toMatchObject({ ok: false, code: 'run_not_active' });
+    expect(await statusOf(CARD)).toBe('Done');
+    expect((await start()).status).toBe(201);
+  });
+
+  it('a stored pass with no evidence behind it is read as not checked', async () => {
+    const { brief } = (await start()).body;
+    await db.update(runs).set({ status: 'succeeded' }).where(eq(runs.kind, 'session_agent_check'));
+    expect((await send('victor', 'GET', path(`/${brief.runId}`))).body.run.checks).toMatchObject([{ criterionId: 'a', verdict: 'not_checked' }]);
+  });
+
+  it('a host cannot report a step only the server may write', async () => {
+    const { brief } = (await start()).body;
+    for (const type of ['canvas', 'object']) {
+      expect((await send('eddie', 'POST', path(`/${brief.runId}/events`), { events: [{ eventId: 'x', type, title: 'I changed it' }] })).status).toBe(400);
+    }
+  });
+});

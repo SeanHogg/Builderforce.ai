@@ -118,9 +118,10 @@ export function ObjectPanel({ copy, view }: { copy: AgentWorldCopy; view: Object
     const showBar = !view.chromeless || view.toolbar != null || status != null;
     const body = <Body copy={copy} view={view} state={state} device={device} editing={editing} />;
     // Full screen is portalled to <body>: drawn inside the World panel, an ancestor's stacking context kept it under the site
-    // header (and its exit X out of reach). React events still bubble through the portal to this component.
+    // header (and its exit X out of reach). React events still bubble through the portal to this component; the host's CSS
+    // variables do not reach it, so `themeClass` carries them.
     if (full && typeof document !== 'undefined') return createPortal(
-        <div className="aw-objfull" role="dialog" aria-modal="true" aria-label={view.title} tabIndex={-1} ref={dialog} data-testid="agent-world-object-full">
+        <div className={view.themeClass ? `aw-objfull ${view.themeClass}` : 'aw-objfull'} role="dialog" aria-modal="true" aria-label={view.title} tabIndex={-1} ref={dialog} data-testid="agent-world-object-full">
             <div className="aw-obar"><span className="aw-otitle"><ObjectTitle copy={copy} title={view.title} onRename={view.onRename} /></span>{bar}{run}{publish}
                 <button type="button" className="ds-btn sm icon" aria-label={copy.exitFullScreen} title={copy.exitFullScreen} onClick={closeFull}><Icon name="close" size={14} /></button></div>
             {body}

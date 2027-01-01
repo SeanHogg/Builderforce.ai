@@ -39,6 +39,7 @@ import { hoverTargetOn } from './hoverPick';
 import { bindStagePointer, type StagePointerPorts } from './stagePointer';
 import { usePlaceAnchors } from '../world/placeAnchors';
 import { frameBeside } from './frameBeside';
+import { publishStagePick } from './stagePick';
 import { setWorldSelected, watchWorldSelected } from './worldSelection';
 import { followTargetOf } from './followTarget';
 import { figureWalkers } from '../agents/figureMotion';
@@ -65,6 +66,7 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
     const { scene, camera, gl } = useThree();
     const host = gl.domElement.parentElement;
     const places = site?.places ?? NO_PLACES;
+    const editing = site?.editing;
 
     const live = useRef<Target[]>([]);
     const [roster, setRoster] = useState<Target[]>([]);
@@ -151,8 +153,9 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
         ...(activity ? { selectAgent: (id: string) => activity.selectAgent(id), focusAsk: (id: string) => activity.focusAsk(id) } : {}),
         // The host's Pause / Resume (an agent's run held at its next step boundary): the agent bar's chip, only where it is passed.
         ...(activity?.pause ? { pause: activity.pause } : {}),
+        ...(editing ? { object: { actions: editing.actions, locked: (id: string) => !!places.find((row) => row.id === id)?.object?.locked } } : {}),
         follow: { following, toggle: (id) => setFollowing((cur) => (cur === id ? null : id)) },
-    }), [site, bus, graph, activity, following]);
+    }), [site, editing, places, bus, graph, activity, following]);
 
     const select = useCallback((t: Target) => {
         if (t.source === 'mark') ports.selectMark?.(t.ref);
@@ -162,10 +165,11 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
 
     // A badge (or Enter on it) picks its object; on the picked object it runs the primary verb.
     const pick = useCallback((t: Target, how: PickHow) => {
+        if (editing && t.source === 'place' && (how === 'toggle' || editing.gesture === 'select')) { editing.select([t.ref], 'toggle'); return; }
         if (picked?.key === t.key) { routeOf(AFFORD[t.kind].verb, t, ports)?.(); return; }
         select(t);
         setPicked({ key: t.key, how });
-    }, [picked, ports, select]);
+    }, [picked, ports, select, editing]);
 
     // The ONE ray under a screen point (the hover and a click on an object, and the ground point a Design drag reads).
     const rayAt = useMemo(() => {
@@ -192,7 +196,7 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
         onPoint: (at) => { pointer.current = at; },
         onHover: setObjectHover,
         onPick: (t) => { select(t); setPicked({ key: t.key, how: 'pointer' }); },
-        onLetGo: () => setPicked(null),
+        onLetGo: () => { setPicked(null); editing?.select([], 'only'); },
     };
     const onStageRef = useRef(onStage);
     onStageRef.current = onStage;
@@ -211,6 +215,7 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
             return ray.intersectPlane(ground, hit) ? [hit.x, hit.z] : null;
         };
     }, [rayAt]);
+    useEffect(() => publishStagePick(bus, { objectAt: (x, y) => onStageRef.current.objectAt(x, y), groundAt }), [bus, groundAt]);
 
     // The stage's hovered mark first (its own picker), else the place object or agent under the pointer.
     const hovered = markHover ?? objectHover;

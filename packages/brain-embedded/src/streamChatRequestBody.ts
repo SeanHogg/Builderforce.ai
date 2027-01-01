@@ -39,6 +39,7 @@ export function streamChatRequestBody(opts: StreamChatOptions): { body: Record<s
   if (gateway) {
     if (model && opts.modelStrict) body.strict = true;
     if (opts.routingMode) body.routingMode = opts.routingMode;
+    if (opts.routingMode === 'byo_pool' && opts.byoVendors?.length) body.byoVendors = opts.byoVendors;
     if (opts.excludeModels && opts.excludeModels.length > 0) body.excludeModels = opts.excludeModels;
     if (opts.role) body.role = opts.role;
     if (opts.arcStage) body.arcStage = opts.arcStage;

@@ -8,6 +8,7 @@ import type { AgentWorldRow } from '../../../viewSpec/agentWorldTypes';
 import type { Slot } from '../board/boardLayout';
 import { LANDMARK_SITES } from '../landmarks/landmarkSites';
 import { placeEntryOf, type ScreenKind } from '../placeRegistry';
+import { placeRows } from '../field/placedSlots';
 
 /** A kiosk: a 3.6 × 2.6 × 0.5 body on a post, a 3.2 × 2.2 screen on both faces (M:1583-1586). */
 export const KIOSK = {
@@ -124,6 +125,11 @@ export function kioskSlots(count: number): KioskSlot[] {
         slots.push(...arcKiosks(ring, Math.min(KIOSK.perRing, left), left));
     }
     return slots;
+}
+
+/** Each kiosk's stand, in the host's order: where a person put it, squared to the field, else its spot on the arcs. */
+export function kioskStands(rows: readonly Pick<AgentWorldRow, 'object'>[]): KioskSlot[] {
+    return placeRows(rows, kioskSlots, ({ x, z }) => ({ x, z, yaw: 0 }));
 }
 
 /** A kiosk screen's kind: the place registry's (`ScreenKind`), re-exported for the screens that key on it. */

@@ -1,41 +1,12 @@
+import { COURSE_SCHEMA, type CanvasCourse, type CourseLesson, type CourseModule } from '@builderforce/creation-canvas-contract';
 import { practiceProgress, type CanvasPracticeAttempt, type CanvasPracticeQuestion } from './canvasPractice';
 import { zipFiles } from './zipFiles';
 
-export const COURSE_SCHEMA = 'https://builderforce.ai/schemas/course/v1' as const;
+// The course DOCUMENT and its one reader are the contract's (`courseDocument.ts`); this module owns the worked example,
+// scoring and the LMS package, and hands the document on to its callers.
+export { COURSE_SCHEMA, courseFromNode, emptyCourse } from '@builderforce/creation-canvas-contract';
+export type { CanvasCourse, CourseLesson, CourseModule } from '@builderforce/creation-canvas-contract';
 export const COURSE_EXPORT_STANDARDS = ['SCORM 2004 4th Edition', 'xAPI 1.0.3'] as const;
-
-export type CourseLesson = {
-  id: string;
-  title: string;
-  objective: string;
-  content: string;
-  activity: string;
-  durationMinutes: number;
-};
-
-export type CourseModule = {
-  id: string;
-  title: string;
-  description: string;
-  lessons: CourseLesson[];
-  assessment: { question: string; choices: string[]; answer: number; explanation: string };
-};
-
-export type CanvasCourse = {
-  schema: typeof COURSE_SCHEMA;
-  version: string;
-  language: string;
-  /** What this course is ABOUT, in the learner's words. A course object is
-   * created empty and carrying only this, which is what makes "Course" a thing
-   * you can point at photosynthesis rather than a fixed curriculum. */
-  subject: string;
-  audience: string;
-  description: string;
-  estimatedMinutes: number;
-  passingScore: number;
-  modules: CourseModule[];
-  completedLessonIds: string[];
-};
 
 const lesson = (id: string, title: string, objective: string, content: string, activity: string, durationMinutes = 20): CourseLesson => ({
   id, title, objective, content, activity, durationMinutes,
@@ -130,38 +101,6 @@ export function llmCourseCatalogKeys(): string[] {
       ...LLM_COURSE_CHOICES.map((choice) => `assessment.${shape.id}.choice.${choice}`),
     ]),
   ].map((key) => `llmCourse.${key}`);
-}
-
-/**
- * A course that knows only its subject.
- *
- * This is what dragging "Course" onto the board makes. It used to make
- * {@link buildLlmCourse} — every course object on the platform, on any subject,
- * arrived as the same five modules about tokenizers and red-teaming, and a
- * learner studying photosynthesis had to delete someone else's curriculum before
- * they could start. The worked LLM course is still exactly that: a worked
- * example, reachable from the LLM Builder Academy template that advertises it.
- */
-export function emptyCourse(subject = ''): CanvasCourse {
-  return {
-    schema: COURSE_SCHEMA, version: '1.0.0', language: 'en-US', subject,
-    audience: '', description: '', estimatedMinutes: 0, passingScore: 80,
-    modules: [], completedLessonIds: [],
-  };
-}
-
-export function courseFromNode(data: Readonly<Record<string, unknown>>): CanvasCourse {
-  const base = emptyCourse();
-  const candidate = data.course && typeof data.course === 'object' && !Array.isArray(data.course) ? data.course as Partial<CanvasCourse> : {};
-  return {
-    ...base, ...candidate, schema: COURSE_SCHEMA,
-    // An empty module list is a REAL state — a course waiting for its subject to
-    // be written. Substituting the LLM course here (which is what used to happen)
-    // is how a blank course object came to teach machine learning.
-    modules: Array.isArray(candidate.modules) ? candidate.modules.slice(0, 30) as CourseModule[] : [],
-    completedLessonIds: Array.isArray(candidate.completedLessonIds) ? candidate.completedLessonIds.filter((id): id is string => typeof id === 'string').slice(0, 500) : [],
-    subject: typeof candidate.subject === 'string' ? candidate.subject.slice(0, 300) : base.subject,
-  };
 }
 
 export function courseProgress(course: CanvasCourse): { completed: number; total: number; percent: number } {

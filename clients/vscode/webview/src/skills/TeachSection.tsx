@@ -3,7 +3,7 @@
  * values, toggle approval gates, name parameters) and compile.
  */
 import { useState } from 'react';
-import { post } from '../bridge/vscodeBridge';
+import { callSkills } from './skillsBridge';
 import type { ReviewView, SkillsState } from '../../../src/experience/skillsViewProtocol';
 import { Btn, Check, TextField } from './skillsControls';
 import { fmt, reviewDraft, reviewEdits, stepText, type ReviewDraft, type SkillsLabels } from './skillsModel';
@@ -36,8 +36,8 @@ function Review({ review, L }: { review: ReviewView; L: SkillsLabels }) {
         );
       })}
       <div className="row">
-        <Btn label={L.compile!} onClick={() => post('review.compile', { episodeId: review.episodeId, edits: reviewEdits(current, review) })} />
-        <Btn label={L.discard!} tone="secondary" onClick={() => post('review.discard', { episodeId: review.episodeId })} />
+        <Btn label={L.compile!} onClick={() => callSkills({ type: 'review.compile', episodeId: review.episodeId, edits: reviewEdits(current, review) })} />
+        <Btn label={L.discard!} tone="secondary" onClick={() => callSkills({ type: 'review.discard', episodeId: review.episodeId })} />
       </div>
     </div>
   );
@@ -52,15 +52,15 @@ export function TeachSection({ state, program, L }: { state: SkillsState; progra
         : recording ? (
           <div className="card">
             <p>{fmt(L, 'recordingSteps', recording.count)}</p>
-            <div className="row"><Btn label={L.stopRecording!} onClick={() => post('record.stop')} /></div>
+            <div className="row"><Btn label={L.stopRecording!} onClick={() => callSkills({ type: 'record.stop' })} /></div>
           </div>
         ) : (
           <div className="card">
             <div className="row">
               <span className="grow mono">{program ?? L.noProgram}</span>
-              <Btn label={L.chooseProgram!} tone="secondary" onClick={() => post('program.pick')} />
+              <Btn label={L.chooseProgram!} tone="secondary" onClick={() => callSkills({ type: 'program.pick' })} />
             </div>
-            <div className="row"><Btn label={L.record!} onClick={() => post('record.start')} disabled={!program || !!state.live} /></div>
+            <div className="row"><Btn label={L.record!} onClick={() => callSkills({ type: 'record.start' })} disabled={!program || !!state.live} /></div>
           </div>
         )}
     </>

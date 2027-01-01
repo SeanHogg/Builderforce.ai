@@ -29,6 +29,8 @@ import {
   rejectMailboxAutomationApproval,
   sendMailboxAutomationExecution,
 } from '../mailbox/mailboxAutomationService';
+import { CANVAS_EDIT_ACTION, readCanvasEditRequest } from '../../domain/approval/canvasEditApproval';
+import { applyApprovedCanvasEdit } from '../canvas/agents/applyApprovedCanvasEdit';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 
 export type ApprovalRow = typeof approvals.$inferSelect;
@@ -105,6 +107,14 @@ const startApprovedWorkflow: ApprovalDecisionHandler = async (ctx) => {
   }
 };
 
+/** The approved effect did not happen: the approval is pending again with the reason, and the approver is told why. */
+async function returnToPending(ctx: ApprovalDecisionContext, operation: string, error: string): Promise<ApprovalDecisionEffect> {
+  await ctx.db.update(approvals).set({ status: 'pending', reviewNote: error, updatedAt: new Date() })
+    .where(and(eq(approvals.id, ctx.approval.id), eq(approvals.tenantId, ctx.tenantId)));
+  reportCaughtError(new Error(error), { source: 'application/approval/approvalDecisionHandlers.ts', operation });
+  return { abort: { httpStatus: 409, error } };
+}
+
 /**
  * A mailbox reply approval owns a persisted draft. Approval is the only transition
  * that may send it; a failed send puts the approval back to pending with the reason.
@@ -119,12 +129,16 @@ const decideMailboxReply: ApprovalDecisionHandler = async (ctx) => {
   if (ctx.status !== 'approved' || mailboxExecutionId == null) return;
   const sent = await sendMailboxAutomationExecution(ctx.env, db, tenantId, mailboxExecutionId);
   if (sent.ok) return;
-  await db.update(approvals).set({ status: 'pending', reviewNote: sent.error, updatedAt: new Date() })
-    .where(and(eq(approvals.id, approval.id), eq(approvals.tenantId, tenantId)));
-  reportCaughtError(new Error(sent.error), {
-    source: 'application/approval/approvalDecisionHandlers.ts', operation: 'sendApprovedMailboxReply',
-  });
-  return { abort: { httpStatus: 409, error: sent.error } };
+  return returnToPending(ctx, 'sendApprovedMailboxReply', sent.error);
+};
+
+/** Approving an assigned agent's canvas change applies exactly the stored call, on the board as it is now, as the approver allows. */
+const applyCanvasEdit: ApprovalDecisionHandler = async (ctx) => {
+  if (ctx.status !== 'approved') return;
+  const request = readCanvasEditRequest(ctx.approval);
+  if (!request) return returnToPending(ctx, 'applyApprovedCanvasEdit', 'This request does not hold a change that can be applied. Reject it.');
+  const applied = await applyApprovedCanvasEdit(ctx.db, ctx.env, { tenantId: ctx.tenantId, approverId: ctx.userId, request });
+  if (!applied.ok) return returnToPending(ctx, 'applyApprovedCanvasEdit', applied.error);
 };
 
 /** The registry: action type → the domain effect of deciding it. Data, not branches. */
@@ -132,6 +146,7 @@ const DECISION_HANDLERS = new Map<string, ApprovalDecisionHandler>([
   ['task.execution', startApprovedTaskRun],
   [WORKFLOW_RUN_ACTION_TYPE, startApprovedWorkflow],
   ['mailbox.reply', decideMailboxReply],
+  [CANVAS_EDIT_ACTION, applyCanvasEdit],
 ]);
 
 /** Add a domain's decision effect. One handler per action type; a second is a bug. */

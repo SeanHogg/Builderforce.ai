@@ -9,7 +9,7 @@
  * The selectors are pure so they are tested without a DOM.
  */
 import { useEffect, useReducer, useState } from 'react';
-import { initialWorld, isProtocolEvent, reduceWorld, type ProtocolEvent, type WorldState } from '@builderforce/agent-world';
+import { appendReplay, emptyReplayLog, initialWorld, isProtocolEvent, reduceWorld, type ProtocolEvent, type ReplayLog, type WorldState } from '@builderforce/agent-world';
 
 import { AGENT_WORLD_EVENT_FRAME, AGENT_WORLD_LOG_LIMIT, AGENT_WORLD_REPLAY_REQUEST } from '../../../src/panels/agentWorldFrames';
 import { onHostMessage, post } from '../bridge/bridgeTransport';
@@ -94,21 +94,14 @@ export function useAgentWorld(): AgentWorldView {
 const HUB_LOG_LINES = 200;
 
 /** Retain the hub's replay window separately from the shorter, formatted Events list. */
-export function useHubLog() {
-  const [log, setLog] = useState<{ history: ProtocolEvent[]; lines: string[]; base: WorldState; baseAt: number }>({ history: [], lines: [], base: initialWorld(), baseAt: -Infinity });
+export function useHubLog(): { log: ReplayLog; lines: string[] } {
+  const [hub, setHub] = useState<{ log: ReplayLog; lines: string[] }>(() => ({ log: emptyReplayLog(), lines: [] }));
   useEffect(() => onHostMessage<{ event?: ProtocolEvent }>(AGENT_WORLD_EVENT_FRAME, ({ event }) => {
     if (!event || !isProtocolEvent(event)) return;
-    setLog(current => {
-      if (event.seq <= (current.history.at(-1)?.seq ?? 0)) return current;
-      // Fold evictions so a long run keeps its earlier joins and outstanding asks.
-      const oldest = current.history.length >= AGENT_WORLD_LOG_LIMIT ? current.history[0] : undefined;
-      return {
-        base: oldest ? reduceWorld(current.base, oldest) : current.base,
-        baseAt: oldest?.ts ?? current.baseAt,
-        history: [...current.history.slice(1 - AGENT_WORLD_LOG_LIMIT), event],
-        lines: [...current.lines.slice(1 - HUB_LOG_LINES), JSON.stringify(event)],
-      };
+    setHub(current => {
+      const log = appendReplay(current.log, event, AGENT_WORLD_LOG_LIMIT);
+      return log === current.log ? current : { log, lines: [...current.lines.slice(1 - HUB_LOG_LINES), JSON.stringify(event)] };
     });
   }), []);
-  return log;
+  return hub;
 }

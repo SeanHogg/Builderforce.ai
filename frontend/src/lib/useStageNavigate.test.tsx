@@ -17,6 +17,12 @@ describe('useStageNavigate', () => {
     expect(push).toHaveBeenCalledWith(groupsForStage(NAV_GROUPS, 'make')[0]!.href);
   });
 
+  it('regression: Run lands on the Inbox, the first place the rail lists under it', () => {
+    const { result } = renderHook(() => useStageNavigate());
+    result.current('run');
+    expect(push).toHaveBeenCalledWith('/inbox');
+  });
+
   it('does nothing for a stage that has no destinations', () => {
     const { result } = renderHook(() => useStageNavigate());
     result.current('nonexistent' as never);

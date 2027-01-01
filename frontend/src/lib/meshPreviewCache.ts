@@ -10,10 +10,11 @@
  * the file and never change, while a projection belongs to an angle and is only
  * worth keeping for as long as the user keeps returning to it.
  */
+import { readCanvasMediaBytes } from './canvasMediaStore';
 import {
   meshFormatFromHint,
   meshPreviewSvg,
-  parseMeshTriangles,
+  parsePreviewTriangles,
   svgDataUrl,
   type GeometryTriangle,
 } from './creativeGeometry';
@@ -52,12 +53,11 @@ export function loadMeshTriangles(url: string, formatHint?: string): Promise<rea
   if (cached) return cached;
   const pending = (async () => {
     try {
-      const response = await fetch(url);
-      if (!response.ok) return [];
-      const buffer = await response.arrayBuffer();
+      const buffer = await readCanvasMediaBytes(url);
       const format = meshFormatFromHint(formatHint ?? '') ?? meshFormatFromHint(url);
-      return sample(parseMeshTriangles(buffer, format));
-    } catch {
+      return sample(parsePreviewTriangles(buffer, format));
+    } catch (error) {
+      console.warn('A 3D model could not be read for its card preview', error);
       return [];
     }
   })();

@@ -243,6 +243,9 @@ export interface AgentWorldCopy {
     openNewTabUnavailable: string;
     readings: string;
     furniture: string;
+    /** Over an uploaded model's box while its file loads, and when it cannot be drawn. */
+    modelLoading: string;
+    modelFailed: string;
     fullScreen: string;
     exitFullScreen: string;
     device: string;
@@ -318,6 +321,14 @@ export interface AgentWorldCopy {
     actTurnLeft: string;
     actTurnRight: string;
     actRemove: string;
+    /** What a person can do to an object on the field: the action bar's chips, and its Danger zone. */
+    actLock: string;
+    actUnlock: string;
+    actHide: string;
+    actDuplicate: string;
+    actCopy: string;
+    actDelete: string;
+    dangerZone: string;
     /** A handle badge's accessible name; {name} is the object, {verb} its primary action. */
     handleLabel: string;
     /** The tooltip's line after the verb. */
@@ -326,6 +337,16 @@ export interface AgentWorldCopy {
     actionBar: string;
     /** A Design-mode drag grip's accessible name; {name} is the piece. */
     gripLabel: string;
+    /** An object's resize grip; {name} is the object. */
+    resizeLabel: string;
+    /** An object's connect handle; {name} is the object. */
+    connectLabel: string;
+    /** The connect handle of one named way out of a step; {name} is the step, {outlet} the way out. */
+    connectOutletLabel: string;
+    /** Said while a connection waits for its other end; {name} is where it starts. */
+    connectPick: string;
+    /** Said while an object waits for its spot; {name} is the object. */
+    placeHint: string;
     /** The hover tip's verb line on a piece Design mode can move (M:4549). */
     dragToMove: string;
 }

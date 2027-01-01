@@ -5,6 +5,7 @@
  * the action ledger, playbooks and the person's allow list. The React panel receives the
  * assembled services and renders them; it builds none of them.
  */
+import { createPoolPreference } from '../inference/poolPreference';
 import { createLocalRuntimeProber, type LocalFirstAttemptRecord, type LocalRuntimeProbe } from '@seanhogg/builderforce-local-inference';
 import { createOnlineSignal } from '@builderforce/write-outbox';
 import { createLocalSuccessFederation, createModelFallbackChannel, createPageEngineSet, getGlobalRunState, installIndexedDbStepDurability, pageEngineCompletion, pageEnginesReady, pageOnDeviceTasks, stopRun, type BrainConfig, type ModelFallbackChannel, type OnDeviceTasks, type PageEngineSet } from '@seanhogg/builderforce-brain-embedded';
@@ -68,6 +69,7 @@ export interface PanelServices {
   ledger: ActionLedger;
   playbooks: PlaybookStore;
   settings: RovrSettings;
+  poolPreference: ReturnType<typeof createPoolPreference>;
   sites: SitePermissions;
   working: WorkingTab;
   tabs: TabPort;
@@ -262,6 +264,7 @@ export async function createPanelServices(): Promise<PanelServices> {
   // The knowledge view's in-memory last-seen graphs likewise belong to the signed-in workspace.
   const unbindLastSeen = bindLastSeenOwner(session);
   const modelFallback = createModelFallbackChannel();
+  const poolPreference = createPoolPreference(session, api);
   const createScopedStream = (gatewayFetchForStream: typeof gatewayFetch) => createRovrStream({
     baseUrl,
     fetch: fetchImpl,
@@ -272,6 +275,7 @@ export async function createPanelServices(): Promise<PanelServices> {
     page: { probe: () => pageEngines.probe(), fetch: pageEngines.fetch(fetchImpl) },
     // The side panel's model picker persists its pin here (Settings → Model).
     pinned: () => settings.pinnedModel(),
+    poolSettings: poolPreference.read,
     accountPin: (ref) => kimi.pinFor(ref),
     accounts: (query) => kimi.hybridAccounts(query),
     mode: () => rovrPolicy.inferenceMode().mode,
@@ -387,6 +391,7 @@ export async function createPanelServices(): Promise<PanelServices> {
     records,
     ledger,
     playbooks,
+    poolPreference,
     settings,
     sites,
     working,

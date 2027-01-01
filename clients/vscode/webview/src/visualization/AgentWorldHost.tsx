@@ -19,7 +19,7 @@ import { getToken, refreshToken } from '../bridge/vscodeBridge';
 import { useChatChangedFiles } from '../changes/useChatChangedFiles';
 import type { ChatRef, RailSnapshot } from '../../../src/chatRail/railProtocol';
 
-import { replayWorldHistory, worldAt, worldBudgetMeter, type AskDecision } from '@builderforce/agent-world';
+import { replayWorldHistory, rewindReplay, worldBudgetMeter, type AskDecision } from '@builderforce/agent-world';
 import { AgentWorldSurface, focusFromViewSpec, type AgentWorldTab, type AgentWorldCopy, type ReplaySelection, type WorldBudget } from '@builderforce/knowledge-graph-view';
 import { hostWorldCopy } from './hostWorldCopy';
 import './visualization.css';
@@ -29,6 +29,7 @@ import { runKeyOfAgent } from '../../../src/agentWorld/agentRunKey';
 import { canHoldRun } from '@seanhogg/builderforce-brain-embedded';
 import { roomDesignerLabelsFrom } from '@builderforce/knowledge-graph-view/room-designer';
 import type { RoomFurnitureKind } from '@builderforce/creation-canvas-contract';
+import { roomModelReader } from './roomModelReader';
 import { useWorldRoom } from './useWorldRoom';
 import { WorldRoomTab } from './WorldRoomTab';
 
@@ -105,7 +106,8 @@ export function AgentWorldHost({init, ports, copy: sharedCopy, stageLabels, stag
   // The HQ room: the same Room designer as the web canvas, kept in `.builderforce/hq.room.json` (`useWorldRoom`).
   const roomLabels = useMemo(() => roomDesignerLabelsFrom(makeT(labels), 'worldRoom'), [labels]);
   const pieceName = useCallback((kind: string) => roomLabels.kind[kind as RoomFurnitureKind] ?? kind, [roomLabels]);
-  const worldRoom = useWorldRoom(pieceName);
+  const readModel = useMemo(() => roomModelReader(init.baseUrl), [init.baseUrl]);
+  const worldRoom = useWorldRoom(pieceName, readModel);
   const pendingChanges = init.pendingChanges;
   const [focusTab, setFocusTab] = useState<{ tab: AgentWorldTab; nonce: number }>();
   const nonce = useRef(0);
@@ -115,7 +117,7 @@ export function AgentWorldHost({init, ports, copy: sharedCopy, stageLabels, stag
   useEffect(() => { if (spec?.chat || spec?.agents || spec?.replay) focus(requested.initialTab); }, [requested, spec, focus]);
   const view = useAgentWorld();
   const world = view.world;
-  const { lines: events, history, base, baseAt } = useHubLog();
+  const { lines: events, log } = useHubLog();
   const projects = useWorldProjects(init.project?.id, init.tenantId);
   // The workforce meter: the day's running total against its cap (`budget.updated`); no cap ⇒ no meter.
   const budget: WorldBudget | undefined = useMemo(() => worldBudgetMeter({ spentMc: world.spentMc, capMc: world.capMc, budgetCap: world.budgetCap }), [world.spentMc, world.capMc, world.budgetCap]);
@@ -132,7 +134,7 @@ export function AgentWorldHost({init, ports, copy: sharedCopy, stageLabels, stag
   const chatFiles = useChatChangedFiles(api, chatFileReader, chatRecord?.id ?? chatId ?? key ?? null, chatRecord ? false : chatId === null || chatId < 0,
     world.files.at(-1)?.seq ?? 0);
   const activity = useMemo(() => scopedActivity(world, chatId), [world, chatId]);
-  const rewind = useCallback((at: number) => scopedActivity(worldAt(history, at, at >= baseAt ? base : undefined), chatId), [history, chatId, base, baseAt]);
+  const rewind = useCallback((at: number) => scopedActivity(rewindReplay(log, at), chatId), [log, chatId]);
   const onAnswer = async (decision: AskDecision) => {
     const pending = activity.asks.find(ask => ask.id === decision.askId);
     if (!pending) return;

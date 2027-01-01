@@ -741,6 +741,50 @@
     "message": "高级——按成本计费，每次请求另加 1 美分",
     "description": "Funding line: premium model"
   },
+  "failoverAutoSelect": {
+    "message": "故障转移时自动选择其他模型",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverAutoSelectHint": {
+    "message": "如果你选择的模型失败，则改用你的其他模型，而不是直接停止。",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverListHeading": {
+    "message": "故障转移模型（按顺序）",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverListEmpty": {
+    "message": "尚无故障转移模型——所选模型失败时本轮将停止。",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverAddModel": {
+    "message": "添加故障转移模型",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverListFull": {
+    "message": "故障转移列表已满——请先移除一个模型再添加。",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverAccountOrder": {
+    "message": "自有账户顺序",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverCloudOrder": {
+    "message": "使用云端顺序",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverMoveUp": {
+    "message": "上移",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverMoveDown": {
+    "message": "下移",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverRemove": {
+    "message": "移除",
+    "description": "Connected account and model failover controls"
+  },
   "optPaidCostDetail": {
     "message": "每 100 万 token：输入 {input} / 输出 {output}，每次请求另加 $$0.01",
     "description": "Premium price line; keep {input} and {output}"

@@ -1,7 +1,7 @@
 /**
  * builderforce-memory snapshot parsing + compaction helpers — the file-format half of
  * the Evermind console's "Import from builderforce-memory" action. Kept separate from
- * the webview host (evermindView.ts) so the pure parse/stub logic is unit-testable
+ * the webview host (evermindPlace.ts) so the pure parse/stub logic is unit-testable
  * without a VS Code window.
  *
  * The snapshot is the on-disk mirror the memory MCP server keeps (its

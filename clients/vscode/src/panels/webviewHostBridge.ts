@@ -25,7 +25,7 @@ import { messageOf } from "../shared/messageOf";
  * ── WHY ─────────────────────────────────────────────────────────────────────
  * `token.refresh`, `signin` and the `response` reply were implemented twice:
  * once in `WebviewPanelBase` (the editor PANELS — Brain, Project 360, project
- * pages, the canvas) and once in `EvermindViewProvider` (the sidebar VIEW). Same
+ * pages, the canvas) and once in a VIEW (today the chat, `ChatViewProvider`). Same
  * three cases, byte-for-byte, except where they had already drifted: the panel
  * base always wrote an `error` key — `error: undefined` on every success — while
  * the view omitted it unless set. Two surfaces, two answers to "does a successful
@@ -302,6 +302,9 @@ export async function handleSharedHostMessage(
     case "signin":
     case "signout":
       void vscode.commands.executeCommand(msg.type === "signin" ? "builderforce.signIn" : "builderforce.signOut");
+      return true;
+    case "workspace.openFolder":
+      void vscode.commands.executeCommand("vscode.openFolder");
       return true;
     // The parked-workspace notice's "Use workspace #N": the extension's own switch, for a workspace id.
     case "workspace.use": {

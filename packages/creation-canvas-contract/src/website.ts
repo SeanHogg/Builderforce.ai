@@ -278,18 +278,33 @@ export function websiteHeroFrom(data: Record<string, unknown>): { heading: strin
   };
 }
 
-/** AI-created sites must carry a real WYSIWYG experience, not a titled shell. */
-export function authoredWebsiteProblem(value: unknown): string | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return 'Website fields are required.';
-  const fields = value as Record<string, unknown>;
-  const pages = websitePagesFrom(fields);
-  if (!pages.length) return 'Author fields.pages as WYSIWYG pages with name, path, and renderable sections.';
+/** What stops a site from being a real one, and the sentence the authoring tools answer a model with. */
+const WEBSITE_PROBLEMS = {
+  no_fields: 'Website fields are required.',
+  no_pages: 'Author fields.pages as WYSIWYG pages with name, path, and renderable sections.',
+  no_hero: 'The WYSIWYG site needs an authored hero section with heading, body, and cta.',
+  hero_only: 'The WYSIWYG site needs at least one authored section beyond its hero.',
+} as const;
+
+export type WebsiteProblem = keyof typeof WEBSITE_PROBLEMS;
+
+/** AI-created sites must carry a real WYSIWYG experience, not a titled shell. Every problem, most basic first. */
+export function websiteProblems(value: unknown): WebsiteProblem[] {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return ['no_fields'];
+  const pages = websitePagesFrom(value as Record<string, unknown>);
+  if (!pages.length) return ['no_pages'];
   const sections = pages.flatMap((page) => page.sections);
-  if (!sections.some((section) => section.kind === 'hero' && section.heading && section.body && section.cta)) {
-    return 'The WYSIWYG site needs an authored hero section with heading, body, and cta.';
-  }
-  if (sections.length < 2) return 'The WYSIWYG site needs at least one authored section beyond its hero.';
-  return null;
+  const hasHero = sections.some((section) => section.kind === 'hero' && section.heading && section.body && section.cta);
+  return [
+    ...(hasHero ? [] : ['no_hero' as const]),
+    ...(sections.length < 2 ? ['hero_only' as const] : []),
+  ];
+}
+
+/** The first of {@link websiteProblems}, as the sentence a tool refuses with. */
+export function authoredWebsiteProblem(value: unknown): string | null {
+  const [problem] = websiteProblems(value);
+  return problem ? WEBSITE_PROBLEMS[problem] : null;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════════════

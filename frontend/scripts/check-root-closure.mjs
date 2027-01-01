@@ -45,6 +45,10 @@
  * got easier; only the noise around it went away.
  *
  * Deliberate raises, so a name in the baseline always has an argument:
+ *   +5 files (2026-12-31, the menu is places and sections) — mostly what `Sidebar`, `ShellIndex` and `TopBarArc` held inline,
+ *     split out: `components/navigation/NavAreas.tsx` with `NavRow.tsx` (the rail's rows), `components/shell/ActivePlace.tsx`
+ *     (the one `?tab=` reader and its Suspense boundary), `lib/navPlaces.ts` (the place table, data over `navGroups`) and
+ *     `lib/destinations/useNavPlaces.ts`. `components/shell/DestinationIndex.tsx` left. The rail, the top bar and the page header draw them on first paint of every app route.
  *   +3 files (2026-12-31, a shell extra whose chunk fails no longer takes the page down) — `components/recoverableSurface.tsx`
  *     (~50 lines, imports only `react` and `ChunkErrorBoundary`, already here) wraps every `dynamic()` of the shell,
  *     `components/RootOptionalSurfaces.tsx` holds three such `dynamic()` declarations moved out of `app/layout.tsx` (a

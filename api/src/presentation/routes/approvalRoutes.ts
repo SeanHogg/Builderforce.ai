@@ -4,7 +4,7 @@
  * Human-in-the-loop approval gate for destructive / high-risk agent actions.
  *
  * POST   /api/approvals          Create a pending approval (agentHost API key auth, or tenant JWT DEVELOPER+)
- * GET    /api/approvals          List approvals for tenant (tenant JWT)
+ * GET    /api/approvals          List approvals for tenant (tenant JWT); ?sessionId= lists what waits in one creation session
  * GET    /api/approvals/:id      Get approval detail (tenant JWT)
  * PATCH  /api/approvals/:id      Accept or reject an approval (tenant JWT, MANAGER+)
  *
@@ -42,6 +42,8 @@ import { verifyAgentHostApiKey } from '../../infrastructure/auth/agentHostAuth';
 import { requestApproval } from '../../application/approval/requestApproval';
 import { decideApproval } from '../../application/approval/decideApproval';
 import { getApproval, listApprovals } from '../../application/approval/approvalQueue';
+import { listSessionApprovals } from '../../application/approval/sessionApprovals';
+import { withoutBoardContent } from '../../domain/approval/canvasEditApproval';
 import { getPendingApprovalCount } from '../../application/approval/pendingApprovalCount';
 import type { RuntimeService } from '../../application/runtime/RuntimeService';
 import type { Env, HonoEnv } from '../../env';
@@ -162,7 +164,14 @@ export function createApprovalRoutes(db: Db, runtimeService: RuntimeService): Ho
   // queue by project without a second round-trip; null when the
   // approval isn't tied to a task (e.g. a self-hosted host gate). An explicit
   // `?projectId=` narrows server-side.
+  // `?sessionId=` is another question: what waits for a person in ONE creation session
+  // (pending only, gated on the board role — see `sessionApprovals.ts`).
   router.get('/', async (c) => {
+    const sessionId = c.req.query('sessionId');
+    if (sessionId !== undefined) {
+      const waiting = await listSessionApprovals(db, c.env as Env, c.get('tenantId') as number, c.get('userId') as string, sessionId);
+      return waiting ? c.json({ approvals: waiting }) : c.json({ error: 'Session not found' }, 404);
+    }
     const agentHostId = c.req.query('agentHostId') ? Number(c.req.query('agentHostId')) : null;
     const projectRaw  = c.req.query('projectId');
     const projectId   = projectRaw && Number.isInteger(Number(projectRaw)) ? Number(projectRaw) : null;
@@ -220,7 +229,7 @@ export function createApprovalRoutes(db: Db, runtimeService: RuntimeService): Ho
     // approval was granted but the run was refused, `startRefusal` says which guard
     // declined, so the approver is never left thinking their decision started work.
     const { row, startedExecutionId, startRefusal } = result;
-    return c.json({ ...row, startedExecutionId, ...(startRefusal ? { startRefusal } : {}) });
+    return c.json({ ...(row ? withoutBoardContent(row) : row), startedExecutionId, ...(startRefusal ? { startRefusal } : {}) });
   });
 
   return router;

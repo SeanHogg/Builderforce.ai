@@ -40,16 +40,14 @@ import { registerPipelineRouteReport } from "./models/pipelineRouteReport";
 import { watchToolManifests } from "./prefetch/detectTools";
 import { PERMISSION_MODE_SETTING } from "./platform/permissionMode";
 import { InsightsController } from "./diagnostics/insights";
-import { EvermindViewProvider } from "./panels/evermindView";
 import { registerExperience } from "./experience/registerExperience";
 import { registerModelStudio } from "./panels/modelStudioPanel";
-import { VoiceMarketplaceViewProvider } from "./panels/voiceMarketplaceView";
 import { DiagnosticsController } from "./diagnostics/diagnostics";
 import { clearPlatformToolsCache } from "./platform/platformTools";
 import { setGroundingSummary } from "./memory/grounding";
 import { onDesktopStart, watchDesktopStarts } from "./context/desktopConnect";
 import { registerWorkspace } from "./context/desktopContext";
-import { bindModelPickStore, clearGatewayPick, onModelChange, setSelectedModel } from "./models/modelState";
+import { adoptCloudPool, bindModelPickStore, clearGatewayPick, onModelChange, setSelectedModel } from "./models/modelState";
 import { applyModelPick } from "./models/modelPick";
 import { modelChoiceLabels } from "./models/modelChoiceLabels";
 import { localRowCopy } from "./models/localModelLabels";
@@ -66,7 +64,7 @@ import { handlePlanLimit } from "./projects/planLimit";
 import { collectPublishAssets, publishSite, PublishTooLargeError, resolveBuildFolder } from "./projects/publishSite";
 import { ProjectsTreeProvider } from "./project/projectsTree";
 import { SessionsTreeProvider, chatOfSessionNode, type SessionTreeNode } from "./sessions/sessionsTree";
-import { InboxQuickActionsProvider, InboxTreeProvider } from "./tickets/inboxTree";
+import { InboxTreeProvider } from "./tickets/inboxTree";
 import { AttentionPoller, onLocalRunsChange, managerAttention } from "./diagnostics/attention";
 import { confirmChatDelete } from "./chat/chatDeletion";
 import { removeLocalChat } from "./chat/chatRemoval";
@@ -83,9 +81,8 @@ import { installRunRecovery } from "./run/installRunRecovery";
 import { AuditExecution } from "./audit/auditExecution";
 import { appUrl } from "./auth/auth";
 import { MeetingsTreeProvider, joinMeetingInBrowser, joinMeetingNative, openMeetingsWeb, type MeetingItem } from "./meetings/meetings";
-import { ProjectContextTreeProvider } from "./project/projectContextTree";
-import { registerSidebarViews } from "./panels/sidebarViews";
-import { PendingChangesController } from "./git/pendingChangesTree";
+import { registerWorldPlaces } from "./panels/registerWorldPlaces";
+import { PendingChangesController } from "./git/pendingChangesController";
 import { posixShellReport } from "@builderforce/agent-tools/node-posix-shell";
 import { editWorkspaceHooks } from "./hooks/editorDirectives";
 import { buildIdentityReport } from "./diagnostics/buildIdentityReport";
@@ -93,7 +90,8 @@ import { initErrorReporter, logLine, reportExtensionError, surfaceError } from "
 import { bindHostLogSink } from "./host/hostLog";
 import { onLocalCredentialsChange } from "./auth/localProviderCredentials";
 import { editorAccounts } from "./auth/providerConnect";
-import { bindOutboxStorage, durableStepHost } from "./sync/outboxStorage";
+import { bindByoOrders } from "./bfApi/failoverPreferences";
+import { outboxSendPermission as byoPermission, bindOutboxStorage, durableStepHost } from "./sync/outboxStorage";
 import { bindLocalSuccessStorage } from "./localFirst/localSuccessStorage";
 import { registerDeadLetterExport } from "./sync/deadLetterExport";
 import { registerSyncSummary } from "./sync/registerSyncSummary";
@@ -103,9 +101,7 @@ import { registerLocalWork } from "./localWork/registerLocalWork";
 import { bindOutboxSendPermissionAtActivation } from "./chat/sendPermissionActivation";
 import { installAuditClose } from "./audit/installAuditClose";
 import { registerStallDiagnostics } from "./diagnostics/stallDiagnosticsHost";
-// The SAME bundled-React HTML shell every other React surface here boots (the board,
-// Project 360, the project pages, the Evermind sidebar view) — only its `<title>`
-// differs. Used by the Visualization panel.
+// The SAME bundled-React HTML shell every other React surface here boots — only its `<title>` differs. Used by the Visualization panel.
 import { renderWebviewHtml } from "./panels/webviewShared";
 import { VisualizationPanel } from "./panels/visualizationPanel";
 import { installAgentWorld } from "./agentWorld/agentWorldSources";
@@ -166,22 +162,13 @@ function chatTitleOf(item: bfApi.BfBrainChat | number | string | SessionTreeNode
 
 type TaskNode = { kind: "task"; task: bfApi.BfTask };
 
-
-/** The Work view's workspace + project rows; re-resolved after a workspace switch or
- *  platform write so the rows and the view header show the active workspace. */
-let projectContext: ProjectContextTreeProvider | undefined;
-
-/** Live builder-insights surface (status bar + tree); restarted on auth change. */
+/** Live builder-insights surface (status bar + list); restarted on auth change. */
 let insights: InsightsController | undefined;
 
-/** The Evermind sidebar console; re-pushed init on project switch + auth change. */
-let evermindView: EvermindViewProvider | undefined;
-let voiceMarketplaceView: VoiceMarketplaceViewProvider | undefined;
-
-/** Security & compliance Diagnostics sidebar; re-fetched on auth/project change. */
+/** Security & compliance Diagnostics; re-fetched on auth/project change. */
 let diagnostics: DiagnosticsController | undefined;
 
-/** The Inbox view's Meetings group (upcoming/live video calls); refreshed on auth change. */
+/** The Meetings list (upcoming/live video calls); refreshed on auth change. */
 let meetings: MeetingsTreeProvider | undefined;
 
 export function activate(context: vscode.ExtensionContext): Promise<BuilderforceApi> {
@@ -275,20 +262,12 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
   let reportToWorld: (raw: unknown) => void = () => { throw new Error("The Agent World is not ready yet."); };
   registerWorkspaceMcp(context, chatSync.synchronizeMemory, (raw) => reportToWorld(raw));
   wireCapabilities(context);
-  // Gate the sidebar on auth before anything else registers: until this resolves the
-  // key is falsy, so the login (Welcome) panel shows and the feature views stay hidden.
+  // The menus that offer Sign in or Sign out read this key; until it resolves it is falsy.
   void syncSignedInContext(context);
-  // Empty provider so the Welcome view can render its viewsWelcome sign-in panel.
   context.subscriptions.push(
-    vscode.window.registerTreeDataProvider("builderforce.welcome", {
-      getChildren: () => [],
-      getTreeItem: () => new vscode.TreeItem(""),
-    } satisfies vscode.TreeDataProvider<never>),
     // Keep the key fresh when auth changes out-of-band (e.g. the device-code flow
-    // completing, or a sign-out in another window). Also re-push webview init: the
-    // sidebar `when` clause reveals Evermind only AFTER this context flips, so a
-    // refresh that ran before the view existed was a silent no-op and left the
-    // panel on "Sign in" while the host already toasted "signed in".
+    // completing, or a sign-out in another window). Also re-push webview init: an open
+    // World or chat would otherwise stay on "Sign in" while the host already toasted "signed in".
     vscode.authentication.onDidChangeSessions((e) => {
       if (e.provider.id !== BuilderForceAuthProvider.id) return;
       void (async () => {
@@ -305,7 +284,6 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
   const closedTasks = new ClosedTasksTreeProvider(context, projects);
   context.subscriptions.push(closedTasks);
   const inbox = new InboxTreeProvider(context.secrets);
-  projectContext = new ProjectContextTreeProvider(context.secrets);
 
   // Cross-surface live-status poller: one fetch of `GET /api/runtime/attention`
   // feeds BOTH the Sessions and Project trees so a running / question-blocked
@@ -419,7 +397,6 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
     bfApi.invalidateTasks();
     projects.refresh();
     attention.refresh();
-    projectContext?.refresh();
   };
   await pause();
   void installRunRecovery(context);
@@ -483,6 +460,10 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
   // Storage + credential for the durable write outboxes (activity, error reports,
   // unsaved chat turns, run outcomes) — a backlog from the last session replays now.
   bindOutboxStorage(context);
+  const retryByoOrder = bindByoOrders(context, () => byoPermission.isAllowed(), adoptCloudPool);
+  context.subscriptions.push({ dispose: platformHealth.subscribe((state) => {
+    if (state === "online") void retryByoOrder().catch((error: unknown) => reportExtensionError(error, { operation: "byoOrder.retry" }));
+  }) });
   trackOfflineSession(context);
   // Where Hybrid's local-success predictor is kept (machine-wide: the models are this machine's),
   // and the authed transport its head federates over with the turn's project.
@@ -514,27 +495,8 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
   insights = new InsightsController(context);
   context.subscriptions.push(insights);
 
-  // Evermind sidebar console — inspect what the active project's self-learning model
-  // has learned and steer its training (seed / inference / learning / teacher / teach
-  // from a transcript / learn-now), from the activity-bar sidebar.
-  evermindView = new EvermindViewProvider(context);
-  context.subscriptions.push(
-    vscode.window.registerWebviewViewProvider(EvermindViewProvider.viewType, evermindView, {
-      webviewOptions: { retainContextWhenHidden: true },
-    }),
-    vscode.commands.registerCommand("builderforce.refreshEvermind", () => evermindView?.triggerRefresh()),
-  );
-
   const experience = registerExperience(context); // Teach-once skills, routines, phone approvals (src/experience)
   registerModelStudio(context, () => experience.teachRows()); // Model Studio panel; Teach recordings feed its datasets
-
-  // Voice marketplace sidebar — browse published voices and add one to your workspace
-  // (the SAME <VoiceMarketplace> component the web mounts at /marketplace/voices).
-  voiceMarketplaceView = new VoiceMarketplaceViewProvider(context);
-  context.subscriptions.push(
-    vscode.window.registerWebviewViewProvider(VoiceMarketplaceViewProvider.viewType, voiceMarketplaceView),
-    vscode.commands.registerCommand("builderforce.refreshVoiceMarketplace", () => voiceMarketplaceView?.triggerRefresh()),
-  );
 
   // The Visualization panel — the board and the run's changes, in the editor area,
   // while the chat holds the sidebar: the two are read at once instead of traded
@@ -582,7 +544,7 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
     vscode.commands.registerCommand("builderforce.openDiagnosticReport", (row) => diagnostics?.openReport(row)),
   );
 
-  // Meetings — upcoming/live video calls for the workspace, a group in the Inbox view.
+  // Meetings — upcoming/live video calls for the workspace, listed in the World's Needs you tab.
   // Join in the browser (reliable camera) or natively in a VS Code webview.
   meetings = new MeetingsTreeProvider(context.secrets);
   context.subscriptions.push(
@@ -591,23 +553,14 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
     vscode.commands.registerCommand("builderforce.scheduleMeeting", () => openMeetingsWeb()),
   );
 
-  // The merged sidebar views (Work, Inbox, Health), each composed from the providers above.
-  context.subscriptions.push(registerSidebarViews({
-    projectContext,
-    sessions: tree,
-    tasks: projects,
-    closedTasks,
-    approvals: inbox,
-    meetings,
-    quickActions: new InboxQuickActionsProvider(),
-    insights,
-    diagnostics,
+  // What the agent (or you) changed and hasn't committed: counted for the icon's badge, listed in the World's Changes tab.
+  const changes = new PendingChangesController(change => VisualizationPanel.openPlace(context, { kind: "changes", path: change?.path }));
+  // The BuilderForce icon, and the World's lists and places, each drawn from the providers above.
+  context.subscriptions.push(changes, registerWorldPlaces(context, {
+    sessions: tree, tasks: projects, closedTasks, approvals: inbox, meetings, insights, diagnostics, changes,
+    localWork: registerLocalWork(context, (localChatId) => activeRunHost?.chatClosed(localChatId)),
+    skills: experience.worldParts,
   }));
-
-  // Changes sidebar — what the agent (or you) changed and hasn't committed, with a
-  // count badge and one click per file to the editor's own diff. Self-contained: it
-  // registers its own view, commands and git subscription.
-  context.subscriptions.push(new PendingChangesController(change => VisualizationPanel.openPlace(context, { kind: "changes", path: change?.path })));
 
   // Editor activity capture — heartbeats + file-open navigation feed the billable
   // timecard pipeline (source 'vscode'). Best-effort; no-op when signed out.
@@ -616,7 +569,6 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
   registerDeadLetterExport(context, localFirst.store);
   registerSyncSummary(context, localFirst.durableStore);
   registerPlatformHealthStatus(context);
-  registerLocalWork(context, (localChatId) => activeRunHost?.chatClosed(localChatId));
 
   context.subscriptions.push(
     vscode.commands.registerCommand("builderforce.refreshInbox", () => { inbox.refresh(); meetings?.refresh(); }),
@@ -672,7 +624,6 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
     vscode.commands.registerCommand("builderforce.refreshProjects", () => {
       bfApi.invalidateTasks();
       projects.refresh();
-      projectContext?.refresh();
     }),
     // Project & Tasks view arrangement: Flat ⇄ Hierarchy (epic → child tasks),
     // plus group-by / sort / status-filter quick-picks.
@@ -872,11 +823,9 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
     watchDesktopStarts(() => onDesktopStart(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath)),
     // Switching the active project re-pushes Brain init so an open chat's system
     // prompt (and new-chat scoping) tracks the current project without a reopen.
-    // (The Work view relabels its own header from the same selection.)
     onProjectChange((project) => {
       VisualizationPanel.projectChanged(project);
       refreshWorkspaceSurfaces();
-      evermindView?.refresh();
       // The workspace digest belongs in the project the user is now working in.
       void syncWorkspaceFacts(context.secrets);
     }),
@@ -1246,7 +1195,6 @@ function resetWorkspaceViews(projects: ProjectsTreeProvider): void {
   invalidateProjectNames();
   setSelectedProject(undefined); // projects belong to a workspace — pick one in the new one
   projects.refresh();
-  projectContext?.refresh();
 }
 
 /** Workspace onboarding on the web (fallback when the in-editor endpoints are absent). */
@@ -1475,13 +1423,11 @@ export async function deactivate(): Promise<void> {
   await shutdownKnowledge();
 }
 
-/** Re-push every auth-gated surface after sign-in/out. Evermind and the Brain
- *  panel both gate on the tenant JWT in `init`; a missed refresh leaves them on
+/** Re-push every auth-gated surface after sign-in/out. The World and the chat both
+ *  gate on the tenant JWT in `init`; a missed refresh leaves them on
  *  the sign-in wall while the host already knows a key is stored. */
 function refreshAuthBoundSurfaces(): void {
   refreshWorkspaceSurfaces();
-  evermindView?.refresh();
-  voiceMarketplaceView?.refresh();
   void vscode.commands.executeCommand("builderforce.refreshSessions");
   void vscode.commands.executeCommand("builderforce.refreshInbox");
   void vscode.commands.executeCommand("builderforce.refreshProjects");
@@ -1505,9 +1451,8 @@ async function signIn(context: vscode.ExtensionContext, auth: BuilderForceAuthPr
     if (!/cancel/i.test(msg)) surfaceError(e, "auth:signIn", `BuilderForce: ${msg}`);
     return;
   }
-  // AWAIT the context flip so `when: builderforce.signedIn` reveals Evermind
-  // before we refresh it. A fire-and-forget sync made `evermindView?.refresh()`
-  // a no-op (view not resolved yet); the webview then never got a post-auth init.
+  // AWAIT the context flip, so the surfaces re-pushed below and the menus that read
+  // `builderforce.signedIn` agree.
   await syncSignedInContext(context);
   bfApi.clearJwt();
   clearPlatformToolsCache();
@@ -1536,7 +1481,7 @@ async function signOut(
 ): Promise<void> {
   await auth.removeSession();
   await clearGatewayPick();
-  await syncSignedInContext(context); // collapse back to the login-only Welcome panel
+  await syncSignedInContext(context); // the menus offer Sign in again
   bfApi.clearJwt();
   clearPlatformToolsCache();
   clearPersonalityBlockCache();

@@ -5,14 +5,14 @@ import { getSelectedProject, onProjectChange } from "../project/projectState";
 import { getProjectNames, projectLabel } from "../project/projectNames";
 
 /**
- * The Work Inbox (Activity Bar → BuilderForce → Inbox) — the proactive "what needs
+ * The lists of the World's Needs you tab — the proactive "what needs
  * you" surface that keeps the team's work in the editor instead of a dashboard.
  * `InboxTreeProvider` is its "Needs you" group: pending human-in-the-loop approvals
  * (live, server-side). `InboxQuickActionsProvider` is its "Quick actions" group: the
  * entry points that hand the unified Brain a job with its shared platform + git tools
  * (review pull requests + CI, fix production errors, open a pull request). The
- * approvals are the only items NOT already shown elsewhere (the Work view's Tasks
- * covers tasks), so this never duplicates another view.
+ * approvals are the only items NOT already shown elsewhere (the Tasks list
+ * covers tasks), so this never duplicates another list.
  *
  * Like the Sessions list, the approvals key off the active project: with a project
  * selected only that project's approvals show; with none selected every approval shows,

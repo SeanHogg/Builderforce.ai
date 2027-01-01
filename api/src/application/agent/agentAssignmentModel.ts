@@ -15,6 +15,7 @@ export type AssignmentScope =
   | 'swimlane'
   | 'brain'
   | 'chat'      // an agent invited into a specific Brain chat (scopeId = chat id)
+  | 'canvas'    // an agent's work in one creation session (scopeId = session id)
   | 'global'
   /**
    * The agent's tenant-wide IDENTITY in a workspace (scopeId NULL) — what a bridged or
@@ -24,7 +25,10 @@ export type AssignmentScope =
    */
   | 'workspace';
 
-/** The scopes the REST surface accepts. `chat` is written by the Brain chat routes only. */
+/**
+ * The scopes the REST surface accepts. `chat` is written by the Brain chat routes only, and `canvas` by the session's own
+ * agent routes only: those check the board role, which the generic surface cannot.
+ */
 export const ROUTABLE_SCOPES: readonly AssignmentScope[] = [
   'project',
   'workflow',
@@ -45,6 +49,14 @@ export const AGENT_KINDS: readonly AgentKind[] = ['workforce', 'registered'];
  *  schedules) — the targets `artifact_assignments.scope = 'agent'` may name by handle. */
 export const CONFIGURABLE_SCOPES: readonly AssignmentScope[] = ['project', 'workspace'];
 
+/** What a `canvas` row stores beyond every assignment: what the agent does in the session, on which model, and its access. */
+export interface SessionAssignmentFields {
+  taskTemplate: string | null;
+  model: string | null;
+  /** As stored. Only `parseSessionAgentAccess` may read it: a shape it refuses grants nothing. */
+  access: unknown;
+}
+
 export interface AgentAssignment {
   id: string;
   /** The integer handle per-agent capability assignments and schedules key on. */
@@ -61,6 +73,8 @@ export interface AgentAssignment {
   name: string | null;
   /** Per-agent rules bound into this agent's runs. */
   governance: string | null;
+  /** Present on `scope = 'canvas'` rows only. */
+  session?: SessionAssignmentFields;
   addedBy: string | null;
   createdAt: string;
   updatedAt: string;
@@ -75,6 +89,11 @@ export interface AssignInput {
   role?: string;
   name?: string | null;
   addedBy?: string | null;
+  /**
+   * `canvas` rows: saved whole on create AND update, and the saver (`addedBy`) becomes the row's — the agent acts in the
+   * session under the authority of whoever last said what it may do.
+   */
+  session?: SessionAssignmentFields;
   /**
    * What an existing equivalent assignment gets: `'update'` (default) applies the
    * provided executionScope/role/name; `'keep'` returns it untouched — the staffing
@@ -120,6 +139,7 @@ export function toAssignment(row: typeof agentAssignments.$inferSelect): AgentAs
     role: row.role,
     name: row.name ?? null,
     governance: row.governance ?? null,
+    ...(row.scope === 'canvas' ? { session: { taskTemplate: row.taskTemplate ?? null, model: row.model ?? null, access: row.access ?? null } } : {}),
     addedBy: row.addedBy ?? null,
     createdAt: iso(row.createdAt),
     updatedAt: iso(row.updatedAt),

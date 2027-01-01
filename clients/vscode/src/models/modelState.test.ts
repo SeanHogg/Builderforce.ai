@@ -39,6 +39,20 @@ describe("the model pick survives a reload", () => {
     mocks.getModels.mockClear();
   });
 
+  it("inherits the web pool only for the current identity until an explicit editor pick", async () => {
+    const state = await import("./modelState");
+    const session = await import("../bfApi/sessionIdentity");
+    let identity = "1:alice";
+    session.setSessionIdentityProvider(() => identity);
+    state.adoptCloudPool(identity, true);
+    expect(state.pickedChoice()).toEqual({ routingMode: "byo_pool" });
+    identity = "2:alice";
+    expect(state.pickedChoice()).toEqual({});
+    identity = "1:alice";
+    state.setSelectedModel(undefined);
+    expect(state.pickedChoice()).toEqual({});
+  });
+
   it("restores the saved pick at activation", async () => {
     const store = memento();
     const before = await import("./modelState");

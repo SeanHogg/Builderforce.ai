@@ -141,10 +141,12 @@
 /* The Agent World keeps the WORLD's palette on the board: the five `--stage-*` roles the
    board repaints above are handed back from tokens.css's never-overridden `--stage-world-*`
    source, so a building body is the envelope and a roof is the site colour, not board ink
-   and the board's blue. (`.aw-shell` is the shared world shell's root, both hosts.) Each
-   fallback is the SHELL's `--bf-*` role, never a board colour. */
+   and the board's blue. (`.aw-shell` is the shared world shell's root, both hosts;
+   `.aw-objfull` is its object panel's full screen, drawn on <body> and itself the portal.)
+   Each fallback is the SHELL's `--bf-*` role, never a board colour. */
 .canvasShell :global(.aw-shell),
-.canvasPortal :global(.aw-shell) {
+.canvasPortal :global(.aw-shell),
+.canvasPortal:global(.aw-objfull) {
   --stage-bg: var(--stage-world-bg, var(--bf-surface));
   --stage-grid: var(--stage-world-grid, var(--bf-border));
   --stage-grid-section: var(--stage-world-grid-section, var(--bf-border));

@@ -12,13 +12,14 @@ import { U } from '../../compute/tasks/placement/levelGeometry';
 import { BOARD_CAPTION_Y, BOARD_CAPTION_Z, boardPadFor } from './board/boardLayout';
 import { hqCaptionAt, hqDesignOf, type HqRoomSize } from './hq/hqLayout';
 import { WorkspaceSiteContext } from './hq/siteContext';
-import { KIOSK, kioskSlots } from './kiosk/kioskLayout';
+import { KIOSK, kioskStands } from './kiosk/kioskLayout';
 import { landmarkAnchors, type LandmarkAnchor, type Triple } from './landmarks/landmarkSites';
 import { rowsIn, type PlaceGroup } from './placeRegistry';
+import { slottedCount } from './field/placedSlots';
 
 /** One place object's anchor. A landmark's is a `LandmarkAnchor` (its `group` is `'landmark'`). */
 export interface PlaceAnchor {
-    /** Unique: `landmark:<kind>[:<row id>]`, `hq`, `board`, `kiosk:<row id>`. */
+    /** Unique: `landmark:<kind>[:<row id>]`, `hq`, `board`, `kiosk:<row id>`, `frame:<row id>`. */
     readonly id: string;
     readonly group: PlaceGroup;
     /** The rows' landmark kind; null for a kiosk whose row names none. */
@@ -30,6 +31,9 @@ export interface PlaceAnchor {
     /** Where a plate or sign pins, world units. */
     readonly label: Triple;
 }
+
+/** A fenced area's name stands this high over the middle of its far fence, design units. */
+const FRAME_CAPTION_Y = 0.9;
 
 const scaled = ([x, y, z]: readonly [number, number, number], unit: number): Triple => [x * unit, y * unit, z * unit];
 
@@ -48,17 +52,23 @@ export function placeAnchors(places: readonly AgentWorldRow[], unit: number = U,
     const kiosks = rowsIn(places, 'kiosk');
     const board = rowsIn(places, 'board');
     // The pad's plate stands only for board rows: cards alone lay a pad, but no plate.
-    const pad = boardPadFor(board.length, rowsIn(places, 'card').length);
+    const pad = boardPadFor(board.length, slottedCount(rowsIn(places, 'card')));
     if (board.length && pad) {
         anchors.push({ id: 'board', group: 'board', kind: 'board', rows: board,
             position: scaled([pad.x, 0, pad.z], unit), label: scaled([0, BOARD_CAPTION_Y, BOARD_CAPTION_Z], unit) });
     }
-    const slots = kioskSlots(kiosks.length);
+    const slots = kioskStands(kiosks);
     kiosks.forEach((row, i) => {
         const { x, z } = slots[i]!;
         anchors.push({ id: `kiosk:${row.id}`, group: 'kiosk', kind: row.landmark ?? null, rows: [row],
             position: scaled([x, 0, z], unit), label: scaled([x, KIOSK.captionY, z], unit) });
     });
+    for (const row of rowsIn(places, 'frame')) {
+        if (!row.object) continue;
+        const { x, z, depth } = row.object;
+        anchors.push({ id: `frame:${row.id}`, group: 'frame', kind: 'frame', rows: [row],
+            position: scaled([x, 0, z], unit), label: scaled([x, FRAME_CAPTION_Y, z - depth / 2], unit) });
+    }
     return anchors;
 }
 

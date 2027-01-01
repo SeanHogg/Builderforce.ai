@@ -16,9 +16,12 @@ import { createLegacyCanvasToolRoutes } from '../presentation/routes/workforceCa
 import { createCanvasInviteLinkRoutes } from '../presentation/routes/canvasInviteLinkRoutes';
 import { createCanvasWidgetHostRoutes } from '../presentation/routes/canvasWidgetHostRoutes';
 import { createSessionScheduleRoutes } from '../presentation/routes/sessionScheduleRoutes';
+import { createSessionAgentRoutes } from '../presentation/routes/sessionAgentRoutes';
+import { createSessionAgentRunRoutes } from '../presentation/routes/sessionAgentRunRoutes';
 import { createCreationSessionRoutes } from '../presentation/routes/creationSessionRoutes';
 import { createCreationSessionTimelineBatchRoutes } from '../presentation/routes/creationSessionTimelineBatchRoutes';
 import { createCreationSessionFrontierRoutes } from '../presentation/routes/creationSessionFrontierRoutes';
+import { createSessionWorldReplayRoutes } from '../presentation/routes/worldReplayRoutes';
 import { createCanvasJoinRoutes } from '../presentation/routes/canvasJoinRoutes';
 import { createPublicResumeRoutes } from '../presentation/routes/publicResumeRoutes';
 import { resolvePublicResume } from '../application/creation/publicResumeProjection';
@@ -47,12 +50,17 @@ export function mountAdminSpecsAndCanvasRoutes({ app, db }: RouteMountContext): 
   app.route('/api/creation-sessions', createCanvasWidgetHostRoutes(db));
   // A session's schedule (paid, runs in the cloud) — same reason: ahead of the '/:id' catch-alls.
   app.route('/api/creation-sessions', createSessionScheduleRoutes(db));
+  // A session's agents and their runs — same reason: ahead of the '/:id' catch-alls.
+  app.route('/api/creation-sessions', createSessionAgentRoutes(db));
+  app.route('/api/creation-sessions', createSessionAgentRunRoutes(db));
   // COMPAT ALIAS of `/api/workforce/canvas-tool` for installed clients (removed once they have moved) — ahead of the '/:id' catch-alls.
   app.route('/api/creation-sessions', createLegacyCanvasToolRoutes(db));
   // The batch form of the timeline append (a workforce's chat flush) — same reason: ahead of the '/:id' catch-alls.
   app.route('/api/creation-sessions', createCreationSessionTimelineBatchRoutes(db));
   // The board's reported arc stage (display-only, never versioned) — same reason: ahead of the '/:id' catch-alls.
   app.route('/api/creation-sessions', createCreationSessionFrontierRoutes(db));
+  // What really happened on a board, as Agent World events — same reason: ahead of the '/:id' catch-alls.
+  app.route('/api/creation-sessions', createSessionWorldReplayRoutes(db));
   app.route('/api/creation-sessions', createCreationSessionRoutes(db));
   // The invitee's half of a canvas invite link, INCLUDING the person who declines to
   // sign up. Unauthenticated by design and therefore never behind `authMiddleware` —

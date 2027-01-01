@@ -1,6 +1,6 @@
 /**
- * Registers the local work tree (`builderforce.localWork`) and its commands (G05 UI) on the
- * activation path. Every action writes the LOCAL store through `LocalWorkRepository`, so
+ * Registers the local work commands (G05 UI) on the activation path and returns the list the World's
+ * Changes tab draws. Every action writes the LOCAL store through `LocalWorkRepository`, so
  * create, set status, archive and open-chat all work with the platform denied; a granted sync
  * pass carries them to the platform.
  */
@@ -18,7 +18,6 @@ import { messageOf } from "../shared/messageOf";
 import { promptForProjectName } from "../projects/createProjectInteractive";
 import { presentRecordSyncStatus } from "../sync/syncStatusPresenter";
 
-export const LOCAL_WORK_VIEW = "builderforce.localWork";
 const CREATE_TICKET = "builderforce.localWork.createTicket";
 const CREATE_LINKED_TICKET = "builderforce.localWork.createLinkedTicket";
 const READ_TICKET = "builderforce.localWork.readTicket";
@@ -31,7 +30,7 @@ const REFRESH = "builderforce.localWork.refresh";
  * @param chatClosed told when a local chat this module deleted is gone (the run host releases what it kept for the chat's owners:
  *   `BrainRunHost.chatClosed`), as the Sessions tree's delete and archive tell it.
  */
-export function registerLocalWork(context: vscode.ExtensionContext, chatClosed?: (localChatId: number) => void): void {
+export function registerLocalWork(context: vscode.ExtensionContext, chatClosed?: (localChatId: number) => void): LocalWorkTreeProvider {
   const app = localBrainApplication(context);
   const repo = createLocalWorkRepository({ store: app.store, deviceId: app.deviceId });
   const provider = new LocalWorkTreeProvider(app.store, repo, () => app.durableStore.view());
@@ -63,7 +62,6 @@ export function registerLocalWork(context: vscode.ExtensionContext, chatClosed?:
 
   context.subscriptions.push(
     provider,
-    vscode.window.createTreeView(LOCAL_WORK_VIEW, { treeDataProvider: provider, showCollapseAll: true }),
     vscode.commands.registerCommand(REFRESH, () => provider.refresh()),
     // Programmatic local work commands use the same persistence and presenter as the tree.
     vscode.commands.registerCommand(CREATE_LINKED_TICKET, async (input: unknown) => {
@@ -143,4 +141,5 @@ export function registerLocalWork(context: vscode.ExtensionContext, chatClosed?:
       await openWorkspace(context, { kind: "focus", chatId: chat.localChatId });
     })),
   );
+  return provider;
 }

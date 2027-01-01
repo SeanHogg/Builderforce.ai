@@ -94,6 +94,8 @@ export interface CompleteJsonRequest {
   useCase: string;
   /** A soft model hint (seeded at the head of the cascade). */
   model?: string;
+  /** Models to route around while another remains (`ChatCompletionRequest.excludeModels`). A preference: check `model` on the result. */
+  excludeModels?: readonly string[];
   /** Gateway trace id, for callers that write their own diagnostic trace of the call. */
   traceId?: string;
   signal?: AbortSignal;
@@ -137,6 +139,7 @@ export function bodyFor(request: CompleteJsonRequest): ChatCompletionRequest {
     max_tokens: request.maxTokens,
     ...(request.schema ? { response_format: request.schema } : {}),
     useCase: request.useCase,
+    ...(request.excludeModels?.length ? { excludeModels: [...request.excludeModels] } : {}),
   };
 }
 

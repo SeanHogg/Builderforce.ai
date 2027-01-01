@@ -249,13 +249,14 @@ describe("the inference mode is decided by the seam", () => {
   it("never owes an account, nor builds a cloud stream, on Local only", () => {
     expect(routing).toContain('route.inferenceMode !== "local-only" && route.local === undefined');
     expect(routing).toContain('!localOnly(route) && apiKey && platformPolicy().allows("gateway-inference")');
-    expect(routing).toContain("if (localOnly(route)) throw new Error(NO_LOCAL_MODEL);");
+    expect(routing).toContain("if (routeNeedsLocalModel(route)) throw new Error(NO_LOCAL_MODEL);");
+    expect(routing).toContain("localOnly(route) ? undefined : await getApiKey(secrets)");
   });
 
   it("tells the shared step the mode and whether the person is signed in", () => {
     expect(routing).toContain('mode: () => route.inferenceMode ?? "hybrid"');
     expect(routing).toContain("signedIn: () => !!apiKey");
-    expect(routing).toContain("noModel: localOnly(route) || signedIn ? NO_LOCAL_MODEL : NOT_SIGNED_IN");
+    expect(routing).toContain("const stream = routeStream(route, key, undefined, policy, vision)");
   });
 
   it("Specific model with nothing picked is refused no_specific_model — never quietly run local-first", () => {

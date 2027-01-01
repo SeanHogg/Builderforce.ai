@@ -218,6 +218,7 @@ export interface StreamChatOptions {
   /** `auto` lets the gateway choose across every entitled route; `byo_pool`
    * constrains the turn to the tenant's ordered connected-account cascade. */
   routingMode?: 'auto' | 'byo_pool';
+  byoVendors?: string[];
   /**
    * Models the caller has already proved unusable for this piece of work — emitted
    * as the body's `excludeModels` so the gateway routes AROUND them.

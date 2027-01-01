@@ -5,6 +5,7 @@ import { approvalsTools as definitions } from '@builderforce/agent-tools/builtin
  */
 
 import { isApprovalVisibleTo, isSelfOwnedApproval } from '../../../domain/approval/selfOwned';
+import { SERVER_RAISED_ACTIONS, withoutBoardContent } from '../../../domain/approval/canvasEditApproval';
 import { and, eq, desc, getTableColumns } from 'drizzle-orm';
 import { clampLimit } from '../listProjection';
 import { promptLibraryEntries, promptLibraryVersions, approvals } from '../../../infrastructure/database/schema';
@@ -19,7 +20,7 @@ import { segmentTool } from './toolFactories';
 export const APPROVALS_TOOLS: BuiltinTool[] = [
   // ---- Approval requests (human-in-the-loop) — the `approvals` REQUEST table, distinct from the
   //       `approvalRules` table the approvals.list/create/delete tools above read. Segment-scoped. ----
-  segmentTool({ ...definitions['approvals.get'], run: async (ctx, a, seg) => { const row = (await ctx.db.select().from(approvals).where(and(eq(approvals.id, str(a.id)), eq(approvals.tenantId, ctx.tenantId), eq(approvals.segmentId, seg))).limit(1))[0]; return row && isApprovalVisibleTo(row, ctx.userId) ? row : null; } }),
+  segmentTool({ ...definitions['approvals.get'], run: async (ctx, a, seg) => { const row = (await ctx.db.select().from(approvals).where(and(eq(approvals.id, str(a.id)), eq(approvals.tenantId, ctx.tenantId), eq(approvals.segmentId, seg))).limit(1))[0]; return row && isApprovalVisibleTo(row, ctx.userId) ? withoutBoardContent(row) : null; } }),
   segmentTool({
     ...definitions['approvals.decide'],
     run: async (ctx, a, seg) => {
@@ -28,6 +29,8 @@ export const APPROVALS_TOOLS: BuiltinTool[] = [
       const [target] = await ctx.db.select({ actionType: approvals.actionType }).from(approvals).where(and(eq(approvals.id, str(a.id)), eq(approvals.tenantId, ctx.tenantId), eq(approvals.segmentId, seg))).limit(1);
       if (!target) throw new Error('approval not found');
       if (isSelfOwnedApproval(target.actionType)) throw new Error('this approval is answered by its owner in the approvals queue, not by a tool');
+      // Deciding one of these applies a change; this tool only writes a status, so it would claim an effect that never ran.
+      if (SERVER_RAISED_ACTIONS.includes(target.actionType)) throw new Error('this approval is decided by a person in the approvals queue, not by a tool');
       const patch = touchedPatch(a, { reviewNote: patchStr, responseText: patchStr });
       patch.status = str(a.status);
       const row = await updateSegmentRow(ctx, approvals, seg, str(a.id), patch, 'approval');

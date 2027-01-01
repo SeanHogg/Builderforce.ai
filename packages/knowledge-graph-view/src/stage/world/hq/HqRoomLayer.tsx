@@ -54,7 +54,7 @@ export function HqRoomLayer({ colors, world }: WorldLayerProps) {
     if (!layer) return null;
     const { handle, bands } = hqRoomWiring(layer, colors, world);
     return <group scale={U}>
-        <HqRoom colors={colors} palette={palette} room={layer.site.room} designing={mode === 'design'} picked={picked} furnitureCopy={layer.copy.furniture}
+        <HqRoom colors={colors} palette={palette} room={layer.site.room} designing={mode === 'design'} picked={picked} furnitureCopy={layer.copy.furniture} modelCopy={layer.copy}
             tableTop={bands.length ? <Diorama bands={bands} face={colors.bg} /> : undefined}
             {...(handle ? { wrapShell: (shell: ReactNode) => <group userData={handle}>{shell}</group> } : {})} />
     </group>;

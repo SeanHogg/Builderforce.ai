@@ -149,6 +149,14 @@ export async function probeLocalFirstRuntimes(
   pageProbe: () => Promise<LocalRuntimeProbe[]> = () => hostPageEngines.probe(),
 ): Promise<LocalRuntimeProbe[]> {
   if (!config.localFirst) return [];
+  return probeAutomaticRuntimes(config, pageProbe);
+}
+
+/** Background device tasks also honor the chosen engine, even with local-first off. */
+export async function probeAutomaticRuntimes(
+  config: LocalModelsConfig,
+  pageProbe?: () => Promise<LocalRuntimeProbe[]>,
+): Promise<LocalRuntimeProbe[]> {
   const probes = await probeOnDeviceRuntimes(config, pageProbe);
   return probes.filter(p => allowsAutomaticEngine(config, p.provider));
 }

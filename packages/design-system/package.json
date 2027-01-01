@@ -9,6 +9,7 @@
     "./avatar": "./src/avatar.ts",
     "./tokens": "./src/tokens.ts",
     "./tokens.css": "./src/tokens.css",
+    "./iconBar.css": "./src/iconBar.css",
     "./icons": "./src/icons/index.ts",
     "./react": "./src/react/index.ts"
   },

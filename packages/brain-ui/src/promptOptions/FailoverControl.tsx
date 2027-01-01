@@ -24,6 +24,8 @@ export interface FailoverLabels {
   addModel: string;
   /** Shown in place of the add control once the list holds {@link MAX_FAILOVER_MODELS} models. */
   listFull: string;
+  accountOrder: string;
+  cloudOrder: string;
   moveUp: string;
   moveDown: string;
   remove: string;
@@ -36,6 +38,8 @@ export const DEFAULT_FAILOVER_LABELS: FailoverLabels = {
   listEmpty: 'No failover models yet - the turn stops if your pick fails.',
   addModel: 'Add a failover model',
   listFull: 'The failover list is full - remove a model to add another.',
+  accountOrder: 'BYO accounts in order',
+  cloudOrder: 'Use cloud order',
   moveUp: 'Move up',
   moveDown: 'Move down',
   remove: 'Remove',
@@ -81,13 +85,6 @@ export function FailoverControl({ failover, pickedModel, candidates, focus, onFo
   const { settings, onChange } = failover;
   const list = settings.failoverModels;
   const set = (patch: Partial<FailoverSettings>) => onChange({ ...settings, ...patch });
-  const move = (index: number, by: -1 | 1) => {
-    const next = [...list];
-    const to = index + by;
-    if (to < 0 || to >= next.length) return;
-    [next[index], next[to]] = [next[to]!, next[index]!];
-    set({ failoverModels: next });
-  };
   const labelOf = (id: string) => candidates.find((c) => c.id === id)?.label ?? id;
   const addable = candidates.filter((c) => c.id !== pickedModel && !list.includes(c.id));
   // The list is bounded (the stored preference keeps no more): stop offering adds at the limit and say why.
@@ -115,8 +112,7 @@ export function FailoverControl({ failover, pickedModel, candidates, focus, onFo
               {list.map((id, index) => (
                 <li key={id} className="bf-pmenu__failoverItem">
                   <span className="bf-pmenu__optName">{labelOf(id)}</span>
-                  <button type="button" className="bf-pmenu__filter" disabled={index === 0} aria-label={labels.moveUp} title={labels.moveUp} onClick={() => move(index, -1)}>{'↑'}</button>
-                  <button type="button" className="bf-pmenu__filter" disabled={index === list.length - 1} aria-label={labels.moveDown} title={labels.moveDown} onClick={() => move(index, 1)}>{'↓'}</button>
+                  <OrderButtons list={list} index={index} labels={labels} onChange={(failoverModels) => set({ failoverModels })} />
                   <button type="button" className="bf-pmenu__filter" aria-label={labels.remove} title={labels.remove} onClick={() => set({ failoverModels: list.filter((m) => m !== id) })}>{'×'}</button>
                 </li>
               ))}
@@ -139,5 +135,23 @@ export function FailoverControl({ failover, pickedModel, candidates, focus, onFo
       )}
       {failover.error && <span className="bf-pmenu__desc" role="alert">{failover.error}</span>}
     </div>
+  );
+}
+
+export function OrderButtons({ list, index, labels, onChange }: {
+  list: string[]; index: number; labels: FailoverLabels; onChange: (next: string[]) => void;
+}) {
+  const move = (index: number, by: -1 | 1) => {
+    const next = [...list];
+    const to = index + by;
+    if (to < 0 || to >= next.length) return;
+    [next[index], next[to]] = [next[to]!, next[index]!];
+    onChange(next);
+  };
+  return (
+    <>
+      <button type="button" className="bf-pmenu__filter" disabled={index === 0} aria-label={labels.moveUp} title={labels.moveUp} onClick={() => move(index, -1)}>{'↑'}</button>
+      <button type="button" className="bf-pmenu__filter" disabled={index === list.length - 1} aria-label={labels.moveDown} title={labels.moveDown} onClick={() => move(index, 1)}>{'↓'}</button>
+    </>
   );
 }

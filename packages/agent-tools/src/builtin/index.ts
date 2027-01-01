@@ -52,7 +52,7 @@ const order = [
   'APP_BLUEPRINT_TOOLS',
   'APP_MANIFEST_TOOLS',
   'SITE_DEPLOY_TOOLS',
-  'createRuntimeAgentsTools',
+  'RUNTIME_AGENTS_TOOLS',
   'RUNTIME_PREVIEW_TOOLS',
   'SKILL_LIBRARY_TOOLS',
   'AGENT_ASSIGNMENT_TOOLS',
@@ -61,20 +61,14 @@ const order = [
   'ROADMAP_ALIGNMENT_TOOLS',
 ] as const;
 
-type Group = Exclude<typeof order[number], 'createRuntimeAgentsTools'>;
-type Sources<T> = Record<Group, readonly T[]> & {
-  createRuntimeAgentsTools(options: { catalogKeys(): Set<string> }): readonly T[];
-};
+type Sources<T> = Record<typeof order[number], readonly T[]>;
 
 export function createBuiltinRegistry<C>(sources: Sources<BuiltinTool<C>>) {
   const entries: BuiltinTool<C>[] = [];
   const exact = new Map<string, BuiltinTool<C>>();
   const advertised = new Map<string, BuiltinTool<C>>();
   for (const group of order) {
-    const rows = group === 'createRuntimeAgentsTools'
-      ? sources.createRuntimeAgentsTools({ catalogKeys: () => new Set(exact.keys()) })
-      : sources[group];
-    for (const row of rows) {
+    for (const row of sources[group]) {
       entries.push(row);
       if (!exact.has(row.tool)) exact.set(row.tool, row);
       advertised.set(advertisedName(row.tool), row);

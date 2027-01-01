@@ -9,6 +9,7 @@
  * Technical protocol ids (stages, operations, executors) stay verbatim, like `workflow.metrics`.
  */
 
+import { nearestRank } from '@builderforce/code/measure';
 import { workflowAttempts, type WorkflowMetric, type WorkflowOperation, type WorkflowStage, type WorkflowStatus } from '@builderforce/agent-run';
 import type { BrainTraceEvent } from './brainTraceEvent';
 import { workflowMetricsIn } from './workflowDiagnostics';
@@ -56,6 +57,7 @@ export interface ExecutionPathReport {
   earlier: ExecutionPathRun[];
   /** Earlier runs not listed. */
   omittedRuns: number;
+  timing?: TimingRow[];
 }
 
 const STATUS_RANK: Record<Exclude<WorkflowStatus, 'completed'>, number> = { failed: 4, cancelled: 3, blocked: 2, running: 1 };
@@ -102,6 +104,43 @@ export function executionPathOf(events: readonly BrainTraceEvent[]): ExecutionPa
   return executionPathFromAttempts(workflowAttempts(workflowMetricsIn(events)));
 }
 
+interface TimingRow {
+  name: string;
+  n: number;
+  total: number;
+  p50: number;
+  p95: number;
+  failed: number;
+}
+
+/** Compare the latest parent with a bench trace without adding child work to its waits.
+ * Each distribution samples spans within this run, not repeated benchmark runs. */
+function timingRows(spans: readonly WorkflowMetric[]): TimingRow[] {
+  const groups = new Map<string, number[]>();
+  const failed = new Map<string, number>();
+  for (const { stage, operation, tool, status, durationMs } of spans) {
+    if (durationMs === undefined) continue;
+    const name = operation ? stage + '.' + operation : stage;
+    const names = [name];
+    if (stage === 'dispatch' && !operation && tool) names.push('tool.' + tool);
+    for (const key of names) {
+      const values = groups.get(key) ?? [];
+      values.push(durationMs);
+      groups.set(key, values);
+      if (status === 'failed') failed.set(key, (failed.get(key) ?? 0) + 1);
+    }
+  }
+  const rows = Array.from(groups, ([name, values]) => {
+    values.sort((a, b) => a - b);
+    return {
+      name, n: values.length, total: values.reduce((sum, ms) => sum + ms, 0),
+      p50: nearestRank(values, 50), p95: nearestRank(values, 95), failed: failed.get(name) ?? 0,
+    };
+  });
+  const top = rows.filter(r => r.name.startsWith('tool.')).sort((a, b) => b.total - a.total).slice(0, 5);
+  return [...rows.filter(r => !r.name.startsWith('tool.')), ...top];
+}
+
 export function executionPathFromAttempts(attempts: readonly WorkflowMetric[]): ExecutionPathReport | null {
   const byRun = new Map<string, WorkflowMetric[]>();
   for (const span of attempts) {
@@ -122,7 +161,7 @@ export function executionPathFromAttempts(attempts: readonly WorkflowMetric[]): 
   const latest = top.at(-1);
   if (!latest) return null;
   const earlierAll = top.slice(0, -1);
-  return { latest, earlier: earlierAll.slice(-MAX_EARLIER_RUNS), omittedRuns: Math.max(0, earlierAll.length - MAX_EARLIER_RUNS) };
+  return { latest, timing: timingRows(byRun.get(latest.runId)!), earlier: earlierAll.slice(-MAX_EARLIER_RUNS), omittedRuns: Math.max(0, earlierAll.length - MAX_EARLIER_RUNS) };
 }
 
 const grouped = (n: number): string => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -166,6 +205,13 @@ export function formatExecutionPath(report: ExecutionPathReport): string[] {
     `Latest run \`${latest.runId || '?'}\` (entry \`${latest.entryPoint}\`):`,
     formatExecutionPathLine(latest),
     ...runLines(latest, ''),
+    ...(report.timing?.length ? [
+      '', '### Latest parent timings', '',
+      'Percentiles cover timed calls within this run. The five longest tool totals are included in dispatch. Nested stages and child work overlap.',
+      '', '| stage or tool | n | total ms | p50 ms | p95 ms | failed |',
+      '| --- | ---: | ---: | ---: | ---: | ---: |',
+      ...report.timing.map(r => `| ${r.name} | ${r.n} | ${r.total} | ${r.p50} | ${r.p95} | ${r.failed} |`),
+    ] : []),
     ...(report.earlier.length
       ? ['', `Earlier runs (${report.earlier.length + report.omittedRuns}${report.omittedRuns ? `, oldest ${report.omittedRuns} not listed` : ''}):`,
         ...report.earlier.flatMap((run) => [`- \`${run.runId || '?'}\` · ${formatExecutionPathLine(run)}`, ...runLines(run, '  ')])]

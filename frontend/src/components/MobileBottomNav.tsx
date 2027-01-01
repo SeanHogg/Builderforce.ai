@@ -45,8 +45,7 @@ export default function MobileBottomNav() {
             href={item.href}
             className={`mbn-item${active ? ' active' : ''}${item.accent ? ' mbn-accent' : ''}`}
             aria-current={active ? 'page' : undefined}
-            // Stable anchor for the demo product tour — first path segment matches
-            // the sidebar nav ids / TourAnchor (e.g. /workforce → "workforce").
+            // Stable anchor for a product tour: the first path segment (/workforce → "workforce").
             data-tour={item.href.replace(/^\//, '').split('/')[0]}
           >
             <span className="mbn-icon" aria-hidden="true">

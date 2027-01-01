@@ -104,18 +104,22 @@ export class AgentAssignmentService {
   /** Assignments for a scope (and optional target). Cached under the tenant token
    *  (lane staffing excepted — see the module note). */
   async list(tenantId: number, scope: AssignmentScope, scopeId?: string | null): Promise<AgentAssignment[]> {
-    const target = scopeId == null ? null : normaliseScopeId(scope, scopeId);
-    const load = async () => {
-      const rows = await this.db
-        .select()
-        .from(agentAssignments)
-        .where(scopedToTenant(agentAssignments, tenantId,
-          eq(agentAssignments.scope, scope),
-          target != null ? eq(agentAssignments.scopeId, target) : undefined));
-      return rows.map(toAssignment);
-    };
+    const load = () => this.listFresh(tenantId, scope, scopeId);
     if (scope === 'swimlane') return load();
+    const target = scopeId == null ? null : normaliseScopeId(scope, scopeId);
     return this.cached(tenantId, `${scope}:${target ?? '_'}`, load);
+  }
+
+  /** {@link list} straight from the database: what an ACCESS decision reads, so a revoked grant never outlives its row in a cache. */
+  async listFresh(tenantId: number, scope: AssignmentScope, scopeId?: string | null): Promise<AgentAssignment[]> {
+    const target = scopeId == null ? null : normaliseScopeId(scope, scopeId);
+    const rows = await this.db
+      .select()
+      .from(agentAssignments)
+      .where(scopedToTenant(agentAssignments, tenantId,
+        eq(agentAssignments.scope, scope),
+        target != null ? eq(agentAssignments.scopeId, target) : undefined));
+    return rows.map(toAssignment);
   }
 
   /** The agents staffed on a project. */
@@ -188,6 +192,7 @@ export class AgentAssignmentService {
           executionScope: input.executionScope ?? existing.executionScope,
           role: input.role ?? existing.role,
           ...(input.name?.trim() ? { name: input.name.trim() } : {}),
+          ...(input.session ? { ...input.session, addedBy: input.addedBy ?? null } : {}),
           updatedAt: now,
         })
         .where(scopedToTenant(agentAssignments, tenantId, eq(agentAssignments.id, existing.id)))
@@ -206,10 +211,13 @@ export class AgentAssignmentService {
           role: input.role ?? 'default',
           name: input.name?.trim() || null,
           addedBy: input.addedBy ?? null,
+          ...(input.session ?? {}),
           updatedAt: now,
         })
         .onConflictDoNothing()
         .returning();
+      // A session save that lost the insert race still has to land: what the agent may do is never silently the other save's.
+      if (!row && input.session) return this.assign(tenantId, input);
       // Lost an insert race — the other request's row is the assignment.
       if (!row) [row] = await this.db.select().from(agentAssignments).where(match).limit(1);
     }
@@ -249,6 +257,13 @@ export class AgentAssignmentService {
     if (!current || !matchesTarget(current, expected)) return false;
     await this.removeRows(tenantId, [current]);
     return true;
+  }
+
+  /** Remove EVERY assignment of one target (a deleted session's agents). Returns rows removed. */
+  async unassignTarget(tenantId: number, scope: AssignmentScope, scopeId: string): Promise<number> {
+    const rows = await this.listFresh(tenantId, scope, scopeId);
+    if (rows.length > 0) await this.removeRows(tenantId, rows);
+    return rows.length;
   }
 
   /**

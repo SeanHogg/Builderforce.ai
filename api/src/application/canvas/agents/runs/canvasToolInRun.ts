@@ -1,0 +1,59 @@
+/**
+ * A CANVAS CALL MADE INSIDE A RUN — checked against the run, then recorded in it.
+ *
+ * A call that names a run is served only while that run is running, for the agent it was started for, by the person who started
+ * it: a cancelled run stops changing the board at once, whatever its runtime is still doing. What the call did is written down
+ * by the server, which is what makes it evidence rather than a claim.
+ */
+import type { Db } from '../../../../infrastructure/database/connection';
+import type { Env } from '../../../../env';
+import { createSessionAgentRunStore } from '../../../../infrastructure/repositories/SessionAgentRunRepository';
+import { runAgentCanvasTool, type AgentCanvasToolRunResult, type RunAgentCanvasToolInput } from '../../runAgentCanvasTool';
+import { agentRefsOf } from '../sessionAgentIdentity';
+import { RUN_STEPS_MAX, boundedStep } from './sessionAgentRunModel';
+import type { SessionAgentRunStore } from './sessionAgentRunPorts';
+
+const OVER: AgentCanvasToolRunResult = {
+  status: 'refused', code: 'run_not_active',
+  reason: 'This run is over or is not yours, so its canvas calls are no longer served. Nothing changed. Stop working.',
+};
+
+/** Write one canvas call into its run. */
+export async function recordCanvasStep(
+  db: Db, tenantId: number, runId: number, call: Pick<RunAgentCanvasToolInput, 'tool' | 'args'>, outcome: AgentCanvasToolRunResult,
+  store: SessionAgentRunStore = createSessionAgentRunStore(db), now: Date = new Date(),
+): Promise<void> {
+  if (await store.countSteps(tenantId, runId) >= RUN_STEPS_MAX) return;
+  // The tool can turn a call down after it was allowed (a missing field, no such object): that is a call that did not work.
+  const ok = outcome.status === 'ok' && outcome.result.ok !== false;
+  await store.addSteps(tenantId, runId, [{
+    ok,
+    input: boundedStep({
+      eventId: `canvas:${crypto.randomUUID()}`, type: 'canvas', tool: call.tool, title: call.tool,
+      detail: outcome.status === 'refused' ? outcome.reason : ok ? JSON.stringify(call.args) : String(outcome.result.error ?? ''),
+      objectIds: outcome.status === 'ok' ? outcome.changedIds ?? [] : [],
+      wrote: ok && outcome.status === 'ok' && outcome.written && outcome.result.pending !== true,
+    }),
+  }], now);
+}
+
+export async function runCanvasToolInRun(
+  db: Db, env: Env, input: RunAgentCanvasToolInput,
+  store: SessionAgentRunStore = createSessionAgentRunStore(db),
+): Promise<AgentCanvasToolRunResult> {
+  const runId = input.agent?.runId;
+  if (!input.agent || runId === undefined) return runAgentCanvasTool(db, env, input);
+
+  const run = await store.find(input.tenantId, runId);
+  const mine = run?.status === 'running'
+    && run.input.startedBy === input.userId
+    && run.input.sessionId === input.sessionId.toLowerCase()
+    && agentRefsOf(input.agent.id).includes(run.input.agentRef);
+  if (!mine) return OVER;
+
+  const outcome = await runAgentCanvasTool(db, env, input);
+  const at = new Date();
+  await recordCanvasStep(db, input.tenantId, runId, input, outcome, store, at);
+  await store.touch(input.tenantId, runId, at);
+  return outcome;
+}

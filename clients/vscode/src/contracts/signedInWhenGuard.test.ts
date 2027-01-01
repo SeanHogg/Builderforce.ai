@@ -10,10 +10,10 @@ describe("check-signed-in-when guard (PRD 41 A1)", () => {
     expect(signedInViolations(manifest)).toEqual([]);
   });
 
-  it("regression: each chat view has the account action for its current sign-in state", () => {
+  it("regression: the chat view has the account action for its current sign-in state", () => {
     const menus = (manifest as { contributes: { menus: Record<string, Array<{ command: string; when?: string }>> } }).contributes.menus;
     for (const [command, condition] of [["signIn", "!builderforce.signedIn"], ["signOut", "&& builderforce.signedIn"]]) {
-      expect(menus["view/title"]?.some(row => row.command === `builderforce.${command}` && row.when?.includes("builderforce.chatViewSidebar") && row.when.includes(condition!))).toBe(true);
+      expect(menus["view/title"]?.some(row => row.command === `builderforce.${command}` && row.when?.includes("view == builderforce.chatView ") && row.when.includes(condition!))).toBe(true);
     }
   });
 
@@ -43,8 +43,8 @@ describe("check-signed-in-when guard (PRD 41 A1)", () => {
   });
 
   it("treats a viewsWelcome `view` as the owner", () => {
-    const welcome = { contributes: { viewsWelcome: [{ view: "builderforce.welcome", contents: "x", when: "!builderforce.signedIn" }] } };
-    expect(signedInViolations(welcome)).toEqual([]);
+    const welcome = { contributes: { viewsWelcome: [{ view: "builderforce.account", contents: "x", when: "!builderforce.signedIn" }] } };
+    expect(signedInViolations(welcome, ["builderforce.account"])).toEqual([]);
     const other = { contributes: { viewsWelcome: [{ view: "builderforce.health", contents: "x", when: "!builderforce.signedIn" }] } };
     expect(signedInViolations(other)).toMatchObject([{ owner: "builderforce.health" }]);
   });

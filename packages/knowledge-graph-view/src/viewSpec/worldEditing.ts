@@ -1,0 +1,104 @@
+/**
+ * The World's editing port: how a host lets a person arrange its objects on the ground (select, move, resize, connect, draw,
+ * add, lock, hide, duplicate, delete). The World draws and points; the HOST owns every rule and every write, so its undo,
+ * offline store and collaboration keep working. Absent (the VS Code host) ⇒ the World only shows and opens its places.
+ *
+ * Ground points and sizes are DESIGN units (`GroundRect` is centre and size); `boardGround.ts` is the one mapping a board host
+ * turns its stored pixels through. Objects are named by their place id (`AgentWorldRow.id`).
+ */
+
+/** A rectangle on the ground: its centre and its size, design units. */
+export interface GroundRect { x: number; z: number; width: number; depth: number }
+
+/** One pen mark of an ink drawing: its points relative to the drawing's centre, design units. */
+export interface GroundStroke {
+    points: readonly { x: number; z: number }[];
+    /** A resolved CSS colour. */
+    colour: string;
+    /** Design units. */
+    width: number;
+    opacity: number;
+}
+
+/** Where a place row stands because a person put it there, and how it may be changed. Absent ⇒ the layer's own slot. */
+export interface WorldObjectPlacement extends GroundRect {
+    /** It can be selected, copied and unlocked, but not moved, resized or deleted. */
+    locked?: boolean;
+    resizable?: boolean;
+    /** The named ways out of a step that decides: one connect handle each. Absent ⇒ one unnamed handle. */
+    outlets?: readonly { id: string; name: string }[];
+    /** Landmark `ink`: its marks. */
+    ink?: readonly GroundStroke[];
+}
+
+/** A connection, drawn as a labelled path on the ground. */
+export interface WorldObjectEdge {
+    id: string;
+    from: string;
+    to: string;
+    label: string;
+    /** On the critical path: drawn heavier. */
+    strong?: boolean;
+}
+
+/** What the object bar offers on a selected object, beside its kind's own chips. */
+export const OBJECT_ACTIONS = ['lock', 'hide', 'duplicate', 'copy', 'delete'] as const;
+export type ObjectAction = (typeof OBJECT_ACTIONS)[number];
+
+/** An object waiting for the spot it is put on: an outline of its size follows the pointer until the ground is clicked. */
+export interface WorldPlacing {
+    name: string;
+    width: number;
+    depth: number;
+    at(x: number, z: number): void;
+    cancel(): void;
+}
+
+/** The pen in hand: a press and drag over the ground draws. */
+export interface WorldPen {
+    colour: string;
+    /** Design units. */
+    width: number;
+    opacity: number;
+    /** A finished mark's ground points, in the order they were drawn. */
+    stroke(points: readonly { x: number; z: number }[]): void;
+}
+
+/** The World's camera over the ground, for a host that frames, zooms or reads points. Flights honour reduced motion. */
+export interface WorldCamera {
+    /** The ground point under a screen point (client px); null off the stage or over the sky. */
+    groundAt(clientX: number, clientY: number): { x: number; z: number } | null;
+    /** Flies so the rectangle fits. `width` and `depth` also bound how near it comes. */
+    focus(rect: GroundRect): void;
+    /** What is in view: the centre and the ground width across the middle of the stage. */
+    view(): { x: number; z: number; width: number };
+    /** Flies to a centre and a ground width. */
+    look(view: { x: number; z: number; width: number }): void;
+    zoom(factor: number): void;
+    /** From straight above, where a drawing and a layout read true. */
+    fromAbove(): void;
+}
+
+export interface WorldEditing {
+    /** False ⇒ selecting and copying only. */
+    editable: boolean;
+    selected: readonly string[];
+    /** `only` replaces the selection, `toggle` adds or removes, `add` adds. */
+    select(ids: readonly string[], how: 'only' | 'toggle' | 'add'): void;
+    edges: readonly WorldObjectEdge[];
+    /** Puts objects down at new centres: one step of the host's undo. What they carry comes along by the host's own rule. */
+    move(moves: readonly { id: string; x: number; z: number }[]): void;
+    /** What moves along with these objects (a frame's members, a card's annotations), for the drag's preview. */
+    carried(ids: readonly string[]): readonly string[];
+    resize(id: string, size: { width: number; depth: number }): void;
+    canConnect(from: string, to: string): boolean;
+    connect(from: string, to: string, outlet?: string): void;
+    /** What the object bar offers on this object; an absent action has no chip. */
+    actions(id: string): Partial<Record<ObjectAction, () => void>>;
+    /** What a plain drag over the ground does: turn the camera, or draw the selecting box. */
+    gesture: 'pan' | 'select';
+    placing: WorldPlacing | null;
+    pen: WorldPen | null;
+    /** Told the camera while the ground is on show, and null when it is not (inside a building, no WebGL, unmounted). */
+    onCamera(camera: WorldCamera | null): void;
+}

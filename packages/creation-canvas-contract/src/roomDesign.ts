@@ -1,7 +1,10 @@
 /**
  * `room` — the shape a `room` canvas object carries: the DESIGN of the session's
- * room (its floor, its walls, and the furniture standing in it), plus the pure
- * operations that edit it and the readings the room derives from it.
+ * room (its floor, its walls, and the furniture standing in it), and the pure
+ * operations that edit it. The entry point of the room modules: the document
+ * (`roomDocument.ts`), the presets (`roomLayouts.ts`), the readings the room derives
+ * from a design (`roomReadings.ts`) and a building's structure (`roomStructure.ts`)
+ * are re-exported here.
  *
  * ── WHY THIS IS IN THE CONTRACT ────────────────────────────────────────────
  * Same reason `world.ts` is: the canvas draws this shape as a real WebGL room
@@ -43,316 +46,17 @@
  */
 
 import { nextKindId } from './nextKindId.js';
-import { accountUploadPath } from './accountUploadPath.js';
+import {
+  ROOM_FURNITURE_SPECS, ROOM_LAYOUT_CUSTOM, roomFurnitureModel, roomPieceFootprint, roomSafeUrl,
+  type CanvasRoomDesign, type RoomFurniture, type RoomFurnitureKind, type RoomFurnitureModel,
+} from './roomDocument.js';
+import { roomPieceFamily, roomPieceWorldTransform, roomPointInto } from './roomStructure.js';
 
-export const CANVAS_ROOM_DESIGN_SCHEMA_VERSION = 1;
-
-/**
- * The furniture a room can hold. Each kind picks a mesh and a collider in
- * `RoomFurnitureMesh.tsx` in `@builderforce/stage3d`; what it MEANS to the room is declared here in
- * `ROOM_FURNITURE_SPECS` — whether people sit on it, whether things rest on it,
- * whether a walker bumps into it.
- */
-export const ROOM_FURNITURE_KINDS = [
-  'tableRound', 'tableLong', 'desk', 'counter',
-  'chair', 'stool', 'sofa',
-  'partition', 'whiteboard', 'screen', 'poster', 'shelf', 'fridge',
-  'plant', 'lamp', 'rug',
-  // A piece the designer UPLOADED: its own mesh file, fitted to its footprint.
-  'model',
-] as const;
-export type RoomFurnitureKind = (typeof ROOM_FURNITURE_KINDS)[number];
-
-export const ROOM_LAYOUT_IDS = ['standup', 'boardroom', 'kitchen', 'openPlan'] as const;
-export type RoomLayoutId = (typeof ROOM_LAYOUT_IDS)[number];
-/** What a design's `layout` reads once it is no longer any preset. */
-export const ROOM_LAYOUT_CUSTOM = 'custom';
-
-export interface RoomFurnitureSpec {
-  /** Width × height × depth at scale 1, in metres. */
-  footprint: [number, number, number];
-  /** Where people sit on it, in its own frame (x right, z toward the sitter's
-   *  back). Empty for a thing nobody sits on. A seated person faces the kind's
-   *  −Z, so a chair turned to face a table is a chair whose −Z points at it. */
-  seats: readonly (readonly [number, number])[];
-  /** Things — the session diorama, a creation — can rest on top of it. */
-  rests: boolean;
-  /** Round in plan, so "on it" is a radius test rather than a box test. */
-  round?: boolean;
-  /** A walker cannot pass through it. A rug is the one thing that is not. */
-  solid: boolean;
-  /** A wall-mounted piece stands with its back to a wall; drawn thin. */
-  wallMounted?: boolean;
-  /** Its own colour, when it has a natural one. Absent means the room's
-   *  theme palette paints it, so the piece reads in dark and light alike. */
-  color?: string;
-  /** Its front face can carry a picture (`RoomFurniture.imageUrl`) — a poster, a
-   *  screen showing a slide, a whiteboard with a diagram on it. */
-  takesImage?: boolean;
-  /** It IS an uploaded mesh (`RoomFurniture.model`), drawn fitted to its footprint. */
-  takesModel?: boolean;
-}
-
-export const ROOM_FURNITURE_SPECS: Readonly<Record<RoomFurnitureKind, RoomFurnitureSpec>> = {
-  tableRound: { footprint: [2.7, 0.74, 2.7], seats: [], rests: true, round: true, solid: true },
-  tableLong: { footprint: [5.2, 0.74, 1.5], seats: [], rests: true, solid: true },
-  desk: { footprint: [1.6, 0.74, 0.8], seats: [], rests: true, solid: true },
-  counter: { footprint: [2.6, 0.9, 0.7], seats: [], rests: true, solid: true },
-  // A seat's spot is just BEHIND the piece (+Z, the sitter's back): the room's
-  // bodies are standing figures, and one drawn inside a chair reads as a collision.
-  chair: { footprint: [0.55, 0.9, 0.55], seats: [[0, 0.45]], rests: false, solid: false },
-  stool: { footprint: [0.4, 0.7, 0.4], seats: [[0, 0.35]], rests: false, solid: false },
-  sofa: { footprint: [1.9, 0.8, 0.9], seats: [[-0.5, 0.75], [0.5, 0.75]], rests: false, solid: true },
-  partition: { footprint: [1.7, 1.4, 0.06], seats: [], rests: false, solid: true },
-  whiteboard: { footprint: [1.8, 1.2, 0.06], seats: [], rests: false, solid: true, wallMounted: true, color: '#f7f9fb', takesImage: true },
-  screen: { footprint: [2.4, 1.4, 0.08], seats: [], rests: false, solid: true, wallMounted: true, color: '#1f5fd6', takesImage: true },
-  poster: { footprint: [1.0, 1.4, 0.04], seats: [], rests: false, solid: false, wallMounted: true, takesImage: true },
-  shelf: { footprint: [1.2, 1.8, 0.35], seats: [], rests: false, solid: true },
-  fridge: { footprint: [0.8, 1.8, 0.75], seats: [], rests: false, solid: true, color: '#eef1f4' },
-  plant: { footprint: [0.5, 1.3, 0.5], seats: [], rests: false, round: true, solid: true, color: '#3c8d4f' },
-  lamp: { footprint: [0.35, 1.6, 0.35], seats: [], rests: false, round: true, solid: false, color: '#f3e7c9' },
-  rug: { footprint: [3, 0.02, 2], seats: [], rests: false, solid: false, color: '#6b4c8f' },
-  model: { footprint: [1, 1, 1], seats: [], rests: false, solid: true, takesModel: true },
-};
-
-/** The mesh formats an uploaded piece may be. The same readers the canvas's model
- *  preview already has (`creativeGeometry.ts`), so nothing new has to parse a file. */
-export const ROOM_MODEL_FORMATS = ['stl', 'obj', 'gltf', 'glb', 'step'] as const;
-export type RoomModelFormat = (typeof ROOM_MODEL_FORMATS)[number];
-
-/** An uploaded mesh, referenced by the URL the upload returned. */
-export interface RoomFurnitureModel {
-  url: string;
-  format: RoomModelFormat;
-}
-
-/** One piece of furniture, standing on the floor. */
-export interface RoomFurniture {
-  id: string;
-  kind: RoomFurnitureKind;
-  /** Where its centre stands. `y` is almost always 0 — a piece on the floor. */
-  position: [number, number, number];
-  /** Radians about Y. Furniture turns; it never tilts. */
-  yaw: number;
-  /** Multiplier of the kind's footprint, per axis. */
-  scale: [number, number, number];
-  /** Overrides the kind's colour, and the palette's. */
-  color?: string;
-  /** A picture on its face — only kept for a kind whose spec `takesImage`. */
-  imageUrl?: string;
-  /** The uploaded mesh — only kept for a kind whose spec `takesModel`. */
-  model?: RoomFurnitureModel;
-}
-
-export interface CanvasRoomDesign {
-  schemaVersion: number;
-  /** The preset it began from, or `custom`. */
-  layout: string;
-  floor: {
-    /** Along X. */
-    width: number;
-    /** Along Z. The back wall — the one things hang on — is at −depth/2. */
-    depth: number;
-    /** Absent means the room's theme palette paints it. */
-    color?: string;
-  };
-  wall: { height: number; color?: string };
-  /** The colour outside the windows, above the walls. Absent: theme palette. */
-  sky?: string;
-  furniture: readonly RoomFurniture[];
-}
-
-/**
- * THE STANDUP ROOM — the room every session meets in before anybody designs one: the Agent World
- * design's `presetDesign('standup')` (`.builderforce/design/agent-world.src.html` M:1465, M:1470-1474),
- * an open plaza room with walls you see over, furnished round a table.
- *
- * `roomSeating.ts` in `@builderforce/stage3d` reads its table, floor and back wall from these
- * numbers. Declared HERE so the frontend's constants and the default preset are one set of
- * numbers rather than two that a test keeps honest.
- */
-export const STANDUP_ROOM = {
-  floorWidth: 12,
-  floorDepth: 9,
-  /** The reader's lowest wall: every side reads from outside. */
-  wallHeight: 2.4,
-  /** The design's round table (M:1653). */
-  tableRadius: 1.15,
-  tableHeight: 0.74,
-  /** Six chairs on this ring round the table, the first turned by `chairTurn` (M:1465). */
-  chairs: 6,
-  chairRing: 1.9,
-  chairTurn: 0.3,
-  /** A wall piece hangs this far in front of the back wall, as the other presets hang theirs. */
-  onBackWall: 0.1,
-} as const;
-
-// ─── Presets ─────────────────────────────────────────────────────────────────
-
-function piece(
-  id: string,
-  kind: RoomFurnitureKind,
-  x: number,
-  z: number,
-  yaw = 0,
-  extra: Partial<Pick<RoomFurniture, 'scale' | 'color' | 'position'>> = {},
-): RoomFurniture {
-  return { id, kind, position: extra.position ?? [x, 0, z], yaw, scale: extra.scale ?? [1, 1, 1], ...(extra.color ? { color: extra.color } : {}) };
-}
-
-/** A piece's scale for the design's size (w, h, d metres) over its kind's footprint. */
-function sizedTo(kind: RoomFurnitureKind, w: number, h: number, d: number): [number, number, number] {
-  const [fw, fh, fd] = ROOM_FURNITURE_SPECS[kind].footprint;
-  return [w / fw, h / fh, d / fd];
-}
-
-/** The design's stand-up room (M:1465), in its order and with its ids. */
-function standupRoom(): CanvasRoomDesign {
-  const { floorWidth, floorDepth, wallHeight, tableRadius, tableHeight, chairs, chairRing, chairTurn, onBackWall } = STANDUP_ROOM;
-  const diameter = tableRadius * 2;
-  const back = -floorDepth / 2 + onBackWall;
-  const ring = Array.from({ length: chairs }, (_, i): RoomFurniture => {
-    // Each chair turned to face the table (a chair faces its −Z).
-    const a = (i / chairs) * Math.PI * 2 + chairTurn;
-    return piece(`chair-${i + 1}`, 'chair', Math.sin(a) * chairRing, Math.cos(a) * chairRing, a);
-  });
-  return {
-    schemaVersion: CANVAS_ROOM_DESIGN_SCHEMA_VERSION,
-    layout: 'standup',
-    floor: { width: floorWidth, depth: floorDepth },
-    wall: { height: wallHeight },
-    furniture: [
-      piece('rug-1', 'rug', 0, 0, 0, { scale: sizedTo('rug', 3.4, ROOM_FURNITURE_SPECS.rug.footprint[1], 2.4) }),
-      piece('tableRound-1', 'tableRound', 0, 0, 0, { scale: sizedTo('tableRound', diameter, tableHeight, diameter) }),
-      ...ring,
-      // The board wall: a whiteboard and a screen on the back wall, at the design's heights (M:1659-1660).
-      piece('whiteboard-1', 'whiteboard', 2.6, back, 0, { position: [2.6, 1.45, back] }),
-      piece('screen-1', 'screen', -2.6, back, 0, { position: [-2.6, 1.6, back] }),
-      piece('fridge-1', 'fridge', 5.3, -3.7),
-      piece('counter-1', 'counter', 3.6, -3.85),
-      piece('plant-1', 'plant', -5.4, -3.9),
-      piece('sofa-1', 'sofa', -4.4, 2.4, -Math.PI / 2),
-      piece('lamp-1', 'lamp', -5.4, 3.8),
-    ],
-  };
-}
-
-function boardroom(): CanvasRoomDesign {
-  const width = 14;
-  const depth = 10.4;
-  const chairs: RoomFurniture[] = [];
-  for (let i = 0; i < 5; i += 1) {
-    const x = (i - 2) * 1.1;
-    // The near side faces −Z (toward the table); the far side turns round.
-    chairs.push(piece(`chair-${i + 1}`, 'chair', x, 1.25, 0));
-    chairs.push(piece(`chair-${i + 6}`, 'chair', x, -1.25, Math.PI));
-  }
-  return {
-    schemaVersion: CANVAS_ROOM_DESIGN_SCHEMA_VERSION,
-    layout: 'boardroom',
-    floor: { width, depth },
-    wall: { height: 4.2 },
-    furniture: [
-      piece('tableLong-1', 'tableLong', 0, 0),
-      ...chairs,
-      piece('screen-1', 'screen', 0, -depth / 2 + 0.1, 0, { position: [0, 1.5, -depth / 2 + 0.1] }),
-      piece('whiteboard-1', 'whiteboard', -width / 2 + 0.1, 0, Math.PI / 2, { position: [-width / 2 + 0.1, 1.4, 0] }),
-      piece('plant-1', 'plant', width / 2 - 0.7, -depth / 2 + 0.7),
-      piece('plant-2', 'plant', -width / 2 + 0.7, -depth / 2 + 0.7),
-    ],
-  };
-}
-
-function kitchen(): CanvasRoomDesign {
-  const width = 12;
-  const depth = 10;
-  const back = -depth / 2;
-  return {
-    schemaVersion: CANVAS_ROOM_DESIGN_SCHEMA_VERSION,
-    layout: 'kitchen',
-    floor: { width, depth },
-    wall: { height: 3.6 },
-    furniture: [
-      piece('counter-1', 'counter', -1.6, back + 0.4, 0, { scale: [1.6, 1, 1] }),
-      piece('fridge-1', 'fridge', 1.4, back + 0.42),
-      piece('shelf-1', 'shelf', -1.6, back + 0.2, 0, { position: [-1.6, 1.3, back + 0.2], scale: [2.2, 0.5, 0.6] }),
-      // The island, with a stool on each long side and one at each end.
-      piece('counter-2', 'counter', 0, 0.6, 0, { scale: [1, 1, 1.4] }),
-      piece('stool-1', 'stool', -0.7, 1.45, 0),
-      piece('stool-2', 'stool', 0.7, 1.45, 0),
-      piece('stool-3', 'stool', -0.7, -0.25, Math.PI),
-      piece('stool-4', 'stool', 0.7, -0.25, Math.PI),
-      piece('stool-5', 'stool', 1.85, 0.6, -Math.PI / 2),
-      piece('stool-6', 'stool', -1.85, 0.6, Math.PI / 2),
-      // The corner people actually talk in.
-      piece('sofa-1', 'sofa', width / 2 - 1.2, 2.4, -Math.PI / 2),
-      piece('rug-1', 'rug', width / 2 - 2.6, 2.4, Math.PI / 2),
-      piece('plant-1', 'plant', -width / 2 + 0.7, depth / 2 - 0.9),
-      piece('lamp-1', 'lamp', width / 2 - 0.6, depth / 2 - 0.7),
-    ],
-  };
-}
-
-function openPlan(): CanvasRoomDesign {
-  const width = 20;
-  const depth = 16;
-  const furniture: RoomFurniture[] = [];
-  let n = 0;
-  // Three rows of three pods: a desk, a chair behind it, a partition in front.
-  for (let row = 0; row < 3; row += 1) {
-    for (let col = 0; col < 3; col += 1) {
-      n += 1;
-      const x = (col - 1) * 5.2;
-      const z = (row - 1) * 4.2 + 0.6;
-      furniture.push(piece(`desk-${n}`, 'desk', x, z));
-      furniture.push(piece(`chair-${n}`, 'chair', x, z + 0.75, 0));
-      furniture.push(piece(`partition-${n}`, 'partition', x, z - 0.55));
-      furniture.push(piece(`partition-${n + 9}`, 'partition', x - 0.95, z + 0.1, Math.PI / 2, { scale: [0.8, 1, 1] }));
-    }
-  }
-  furniture.push(piece('whiteboard-1', 'whiteboard', 0, -depth / 2 + 0.1, 0, { position: [0, 1.4, -depth / 2 + 0.1], scale: [1.6, 1, 1] }));
-  furniture.push(piece('plant-1', 'plant', width / 2 - 0.8, -depth / 2 + 0.8));
-  furniture.push(piece('plant-2', 'plant', -width / 2 + 0.8, -depth / 2 + 0.8));
-  furniture.push(piece('plant-3', 'plant', width / 2 - 0.8, depth / 2 - 0.8));
-  return {
-    schemaVersion: CANVAS_ROOM_DESIGN_SCHEMA_VERSION,
-    layout: 'openPlan',
-    floor: { width, depth },
-    wall: { height: 3.8 },
-    furniture,
-  };
-}
-
-export interface RoomLayoutPreset {
-  id: RoomLayoutId;
-  /** A FRESH design every call — never a shared array. */
-  build: () => CanvasRoomDesign;
-}
-
-/** The rooms a person starts from. Order is the order the designer offers them. */
-export const ROOM_LAYOUT_PRESETS: readonly RoomLayoutPreset[] = [
-  { id: 'standup', build: standupRoom },
-  { id: 'boardroom', build: boardroom },
-  { id: 'kitchen', build: kitchen },
-  { id: 'openPlan', build: openPlan },
-];
-
-export function isRoomLayoutId(value: unknown): value is RoomLayoutId {
-  return typeof value === 'string' && (ROOM_LAYOUT_IDS as readonly string[]).includes(value);
-}
-
-/** The preset's design, or the standup room for an id nobody declared. */
-export function roomLayoutDesign(id: unknown): CanvasRoomDesign {
-  const preset = ROOM_LAYOUT_PRESETS.find((candidate) => candidate.id === id) ?? ROOM_LAYOUT_PRESETS[0]!;
-  return preset.build();
-}
-
-/** The room the session has when nobody has designed one. */
-export function defaultCanvasRoomDesign(): CanvasRoomDesign {
-  return standupRoom();
-}
-
-// ─── Mutations ───────────────────────────────────────────────────────────────
+export * from './roomDocument.js';
+export * from './roomLayouts.js';
+export * from './roomReadings.js';
+export * from './roomStructure.js';
+export * from './roomStructureTypes.js';
 
 /** Any edit to the furniture makes the design its own — the preset it began from
  *  is remembered as history, not claimed as identity. */
@@ -396,20 +100,25 @@ export function addRoomFurniture(
   return { design: customised(design, [...design.furniture, furniture]), furniture };
 }
 
+/** The optional references an edit clears by setting them to nothing: the key goes, it does not stay holding undefined. */
+const CLEARABLE = ['color', 'levelId', 'layerId', 'modelId', 'binding'] as const;
+
+/** Edit one piece. What it is nested in is not a field to set: `nestRoomFurniture` checks the parent and keeps the piece in place. */
 export function updateRoomFurniture(
   design: CanvasRoomDesign,
   id: string,
-  patch: Partial<Omit<RoomFurniture, 'id' | 'kind'>>,
+  patch: Partial<Omit<RoomFurniture, 'id' | 'kind' | 'parentId'>>,
 ): CanvasRoomDesign {
   if (!design.furniture.some((item) => item.id === id)) return design;
   return customised(design, design.furniture.map((item) => {
     if (item.id !== id) return item;
     const spec = ROOM_FURNITURE_SPECS[item.kind];
     const next: RoomFurniture = { ...item, ...patch };
+    if (item.parentId === undefined) delete next.parentId; else next.parentId = item.parentId;
     // An emptied optional field means "back to the default", and the key must go,
     // not stay holding undefined (see `setPropSurface` in `world.ts`). A picture or a
-    // mesh on a kind that cannot carry one is dropped the same way.
-    if (!next.color) delete next.color;
+    // model on a kind that cannot carry one is dropped the same way.
+    for (const key of CLEARABLE) if (!next[key]) delete next[key];
     const imageUrl = spec.takesImage ? roomSafeUrl(next.imageUrl) : undefined;
     if (imageUrl) next.imageUrl = imageUrl; else delete next.imageUrl;
     const model = spec.takesModel ? roomFurnitureModel(next.model) : undefined;
@@ -423,20 +132,27 @@ const WALL_OFFSET = 0.08;
 
 /**
  * Put a piece down where a drag left it — the ONE placement rule the designer, Brain
- * and a test all use.
+ * and a test all use. (x, z) is a point of the room.
  *
  * A floor piece stays inside the walls (its centre clamped so its footprint does
  * not cross one). A wall-mounted piece is never on the floor: it goes onto the
  * NEAREST wall to the point, at the height it already hangs, turned to face into
  * the room — so dragging a screen across the floor slides it from wall to wall.
+ * A nested piece stands where it was put: it belongs to its parent, not to the walls.
  */
 export function moveRoomFurniture(design: CanvasRoomDesign, id: string, x: number, z: number): CanvasRoomDesign {
   const item = design.furniture.find((candidate) => candidate.id === id);
   if (!item || !Number.isFinite(x) || !Number.isFinite(z)) return design;
+  const parent = item.parentId === undefined ? null : roomPieceWorldTransform(design, item.parentId);
+  if (parent) {
+    const [localX, , localZ] = roomPointInto(parent, [x, 0, z]);
+    return updateRoomFurniture(design, id, { position: [localX, item.position[1], localZ] });
+  }
   const spec = ROOM_FURNITURE_SPECS[item.kind];
+  const footprint = roomPieceFootprint(item);
   const hw = design.floor.width / 2;
   const hd = design.floor.depth / 2;
-  const halfW = (spec.footprint[0] * item.scale[0]) / 2;
+  const halfW = (footprint[0] * item.scale[0]) / 2;
 
   if (spec.wallMounted) {
     const walls: Array<{ gap: number; position: [number, number]; yaw: number; along: number }> = [
@@ -460,7 +176,7 @@ export function moveRoomFurniture(design: CanvasRoomDesign, id: string, x: numbe
   }
 
   // A turned piece's footprint is its larger half-extent in any direction.
-  const reach = Math.max(halfW, (spec.footprint[2] * item.scale[2]) / 2);
+  const reach = Math.max(halfW, (footprint[2] * item.scale[2]) / 2);
   const limitX = Math.max(0, hw - reach);
   const limitZ = Math.max(0, hd - reach);
   return updateRoomFurniture(design, id, {
@@ -481,9 +197,11 @@ export function turnRoomFurniture(design: CanvasRoomDesign, id: string, delta: n
   return updateRoomFurniture(design, id, { yaw: item.yaw + delta });
 }
 
+/** Take a piece out of the room, with everything nested in it. */
 export function removeRoomFurniture(design: CanvasRoomDesign, id: string): CanvasRoomDesign {
   if (!design.furniture.some((item) => item.id === id)) return design;
-  return customised(design, design.furniture.filter((item) => item.id !== id));
+  const family = roomPieceFamily(design, id);
+  return customised(design, design.furniture.filter((item) => !family.has(item.id)));
 }
 
 export function updateRoomFloor(design: CanvasRoomDesign, patch: Partial<CanvasRoomDesign['floor']>): CanvasRoomDesign {
@@ -501,168 +219,4 @@ export function updateRoomWall(design: CanvasRoomDesign, patch: Partial<CanvasRo
 export function setRoomSky(design: CanvasRoomDesign, sky: string | null): CanvasRoomDesign {
   if (!sky) { const { sky: _dropped, ...bare } = design; return bare; }
   return { ...design, sky };
-}
-
-// ─── Derived readings ────────────────────────────────────────────────────────
-
-/** One place a person sits: where, and which way they face. */
-export interface RoomSeatSpot {
-  position: [number, number, number];
-  yaw: number;
-}
-
-/**
- * Every seat in the room, in furniture order — so the first person on the roster
- * takes the first chair the designer placed. Empty when nothing seats anyone,
- * which the room reads as "stand in a ring".
- */
-export function roomDesignSeats(design: CanvasRoomDesign): RoomSeatSpot[] {
-  const seats: RoomSeatSpot[] = [];
-  for (const item of design.furniture) {
-    const spec = ROOM_FURNITURE_SPECS[item.kind];
-    const sin = Math.sin(item.yaw);
-    const cos = Math.cos(item.yaw);
-    for (const [lx, lz] of spec.seats) {
-      const x = lx * item.scale[0];
-      const z = lz * item.scale[2];
-      // Rotate the local offset by the piece's yaw (about +Y), then translate.
-      seats.push({
-        position: [item.position[0] + x * cos + z * sin, 0, item.position[2] - x * sin + z * cos],
-        yaw: item.yaw,
-      });
-    }
-  }
-  return seats;
-}
-
-/** A rectangle (or disc) at a height, in plan: something the diorama can rest on. */
-export interface RoomRestSurface {
-  x: number;
-  z: number;
-  halfX: number;
-  halfZ: number;
-  yaw: number;
-  height: number;
-  round: boolean;
-}
-
-/**
- * The room's geometry, as the placement rules need it: how far the floor goes,
- * where the hanging wall is, and which surfaces things can rest on.
- */
-export interface RoomGeometry {
-  halfWidth: number;
-  halfDepth: number;
-  /** The back wall, on −Z — the one place a thing hangs rather than rests. */
-  wallZ: number;
-  wallHeight: number;
-  rests: readonly RoomRestSurface[];
-}
-
-export function roomDesignGeometry(design: CanvasRoomDesign): RoomGeometry {
-  const rests = design.furniture.flatMap((item): RoomRestSurface[] => {
-    const spec = ROOM_FURNITURE_SPECS[item.kind];
-    if (!spec.rests) return [];
-    return [{
-      x: item.position[0],
-      z: item.position[2],
-      halfX: (spec.footprint[0] * item.scale[0]) / 2,
-      halfZ: (spec.footprint[2] * item.scale[2]) / 2,
-      yaw: item.yaw,
-      height: item.position[1] + spec.footprint[1] * item.scale[1],
-      round: !!spec.round,
-    }];
-  });
-  return {
-    halfWidth: design.floor.width / 2,
-    halfDepth: design.floor.depth / 2,
-    wallZ: -design.floor.depth / 2,
-    wallHeight: design.wall.height,
-    rests,
-  };
-}
-
-/** The rest surface under a point on the floor plane, or null on bare floor. */
-export function restSurfaceAt(geometry: RoomGeometry, x: number, z: number): RoomRestSurface | null {
-  for (const rest of geometry.rests) {
-    const dx = x - rest.x;
-    const dz = z - rest.z;
-    if (rest.round) {
-      if (Math.hypot(dx, dz) <= Math.max(rest.halfX, rest.halfZ)) return rest;
-      continue;
-    }
-    // Into the surface's own frame, then a box test.
-    const cos = Math.cos(rest.yaw);
-    const sin = Math.sin(rest.yaw);
-    const lx = dx * cos - dz * sin;
-    const lz = dx * sin + dz * cos;
-    if (Math.abs(lx) <= rest.halfX && Math.abs(lz) <= rest.halfZ) return rest;
-  }
-  return null;
-}
-
-/**
- * Where a walker enters the room: the front, in the middle, facing the room —
- * clear of the ring of chairs and of anything a preset stands there.
- *
- * Read from the FLOOR alone, deliberately: a walker is teleported whenever its spawn
- * changes, and a collaborator moving a chair must not send everybody back to the door.
- */
-export function roomDesignSpawn(floor: CanvasRoomDesign['floor']): RoomSeatSpot {
-  return { position: [0, 0, Math.max(1.5, floor.depth / 2 - 1.4)], yaw: 0 };
-}
-
-export interface RoomDesignSummary {
-  pieces: number;
-  seats: number;
-  /** Floor area in square metres. */
-  area: number;
-}
-
-export function roomDesignSummary(design: CanvasRoomDesign): RoomDesignSummary {
-  return {
-    pieces: design.furniture.length,
-    seats: roomDesignSeats(design).length,
-    area: design.floor.width * design.floor.depth,
-  };
-}
-
-// ─── Safe references ─────────────────────────────────────────────────────────
-// The defensive reader (`canvasRoomDesignFrom`, `roomDesignOf`) is `roomDesignRead.ts`; these two checks are shared by it and by
-// the mutations above.
-
-/**
- * Largest URL a piece may reference — the same ceiling `world.ts` puts on a prop's
- * picture, for the same reason: a `data:` blob would make one chair the size of the
- * whole design. Uploads live behind a URL (`uploadCanvasFile`).
- */
-const MAX_URL = 2_048;
-
-/** Whitespace or a control character anywhere in a URL (a URL parser silently deletes tabs and newlines). */
-// eslint-disable-next-line no-control-regex
-const URL_UNSAFE_CHARS = /[\s\u0000-\u001f\u007f]/;
-
-/**
- * An https URL, or a same-origin path to one of the account's uploads, NORMALISED (`accountUploadPath`: the path as a browser
- * resolves it, so `.\t./`, `%2E%2E` or `\` cannot climb out to `/api/...`), or nothing. A `javascript:` or `data:` URL is not a
- * picture on a wall; it is a payload a stranger's room would hand to a buyer — and so is a same-origin `/api/...` call.
- */
-export function roomSafeUrl(value: unknown): string | undefined {
-  if (typeof value !== 'string') return undefined;
-  const url = value.trim();
-  if (!url || url.length > MAX_URL || URL_UNSAFE_CHARS.test(url)) return undefined;
-  if (/^https:\/\//i.test(url)) return url;
-  if (!url.startsWith('/')) return undefined;
-  return accountUploadPath(url) ?? undefined;
-}
-
-/** An uploaded mesh reference with a safe URL and a known format, or nothing. */
-export function roomFurnitureModel(value: unknown): RoomFurnitureModel | undefined {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
-  const raw = value as Record<string, unknown>;
-  const url = roomSafeUrl(raw.url);
-  const format = typeof raw.format === 'string' && (ROOM_MODEL_FORMATS as readonly string[]).includes(raw.format)
-    ? raw.format as RoomModelFormat
-    : undefined;
-  return url && format ? { url, format } : undefined;
 }

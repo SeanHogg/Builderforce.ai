@@ -88,3 +88,12 @@ describe('trace + diagnostics', () => {
     expect(describeFailoverPolicy({ mode: 'auto-select', candidates: ['a'], notify: true }, 1)).toContain('auto-select over 1');
   });
 });
+
+it('applies account order to pool retries only and holds the first vendor when rotation is disabled', () => {
+  const settings = parseFailoverSettings({ ...on(), byoVendors: ['xai', 'bad/id', 'xai', 'openai'] });
+  const surface = { byo: { models: ['openai', 'kimi-code', 'xai'].map((vendor) => ({ id: vendor + '/one', vendor })) } };
+  const pool = { routingMode: 'byo_pool', model: null, surface, settings };
+  expect(failoverPolicyFor(pool).candidates).toEqual(['xai/one', 'openai/one']);
+  expect(failoverPolicyFor({ ...pool, settings: { ...settings, autoSelectOnFailover: false } }).byoVendors).toEqual(['xai']);
+  expect(failoverPolicyFor({ ...pool, routingMode: 'auto' }).byoVendors).toBeUndefined();
+});

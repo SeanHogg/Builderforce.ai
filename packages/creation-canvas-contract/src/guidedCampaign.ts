@@ -64,10 +64,26 @@ export interface GuidedCampaignIntake {
   channels: readonly GuidedCampaignChannel[];
 }
 
+/** Why an item is or is not ready. A code, never a sentence: the checklist is read in five languages. */
+export type JourneyItemReason =
+  | 'ok'
+  | 'no_brand'
+  | 'voice_missing'
+  | 'do_not_say_missing'
+  | 'no_audience'
+  | 'no_consent_basis'
+  | 'consent_not_affirmative'
+  | 'no_sender'
+  | 'no_offer'
+  | 'copy_empty'
+  | 'copy_forbidden_claim';
+
 export interface JourneyItemState {
   item: JourneyChecklistItem;
   ready: boolean;
-  reason: string;
+  reason: JourneyItemReason;
+  /** The chosen channels with no connected sender. Only on `no_sender`. */
+  channels?: readonly GuidedCampaignChannel[];
 }
 
 export interface JourneyChecklist {
@@ -180,23 +196,21 @@ function channelsOf(intake: GuidedCampaignIntake): GuidedCampaignChannel[] {
   return seen.size > 0 ? [...seen] : ['email'];
 }
 
-function senderReady(accounts: ChannelAccounts, channels: readonly GuidedCampaignChannel[]): boolean {
-  return channels.every((channel) => accounts[channel] === true);
+function brandReason(brand: BrandBinding | null): JourneyItemReason {
+  if (!brand) return 'no_brand';
+  if (!nonempty(brand.voice)) return 'voice_missing';
+  return Array.isArray(brand.doNotSay) && brand.doNotSay.length > 0 ? 'ok' : 'do_not_say_missing';
 }
 
-function senderReason(accounts: ChannelAccounts, channels: readonly GuidedCampaignChannel[]): string {
-  const missing = channels.filter((channel) => accounts[channel] !== true);
-  if (missing.length === 0) {
-    return 'Sender / account connected for every chosen channel.';
-  }
-  return `Connect ${missing.join(', ')} before send — drafting is allowed.`;
+function audienceReason(name: string | null | undefined, consent: string | null | undefined): JourneyItemReason {
+  if (!nonempty(name)) return 'no_audience';
+  if (isAffirmativeConsent(consent)) return 'ok';
+  return !nonempty(consent) || consent === 'unknown' ? 'no_consent_basis' : 'consent_not_affirmative';
 }
 
-function brandReady(brand: BrandBinding | null): boolean {
-  return Boolean(brand)
-    && nonempty(brand?.voice)
-    && Array.isArray(brand?.doNotSay)
-    && brand!.doNotSay.length > 0;
+function copyReason(body: string | null | undefined, brand: BrandBinding | null): JourneyItemReason {
+  if (!nonempty(body)) return 'copy_empty';
+  return copyPassesBrand(body, brand) ? 'ok' : 'copy_forbidden_claim';
 }
 
 function copyHaystack(subject: string | null | undefined, body: string | null | undefined): string {
@@ -240,50 +254,15 @@ export function copyPassesBrand(body: string | null | undefined, brand: BrandBin
  * audience item and still send-blocked.
  */
 export function journeyChecklist(input: JourneyChecklistInput): JourneyChecklist {
-  const channels = channelsOf(input.intake);
-  const kitReady = brandReady(input.brand);
-  const audienceReady =
-    nonempty(input.audienceName) && isAffirmativeConsent(input.audienceConsent);
-  const senderIsReady = senderReady(input.accounts, channels);
-  const offerReady = nonempty(input.intake.offer);
-  const copyReady = copyPassesBrand(input.copyBody, input.brand);
+  const missingSenders = channelsOf(input.intake).filter((channel) => input.accounts[channel] !== true);
+  const state = (item: JourneyChecklistItem, reason: JourneyItemReason): JourneyItemState => ({ item, ready: reason === 'ok', reason });
 
   const items: JourneyItemState[] = [
-    {
-      item: 'brand',
-      ready: kitReady,
-      reason: kitReady
-        ? 'Brand kit has voice and doNotSay.'
-        : 'Brand kit needs a voice and a doNotSay list before copy is checklist-ready.',
-    },
-    {
-      item: 'audience',
-      ready: audienceReady,
-      reason: audienceReady
-        ? 'Live audience with affirmative consent.'
-        : 'Name a live audience whose consent is optIn or doubleOptIn.',
-    },
-    {
-      item: 'sender',
-      ready: senderIsReady,
-      reason: senderReason(input.accounts, channels),
-    },
-    {
-      item: 'offer',
-      ready: offerReady,
-      reason: offerReady
-        ? 'Offer / CTA captured in intake.'
-        : 'Capture the offer / CTA in intake. ICP is optional and is not a gate.',
-    },
-    {
-      item: 'copy',
-      ready: copyReady,
-      reason: copyReady
-        ? 'Draft copy passed the brand doNotSay check.'
-        : nonempty(input.copyBody)
-          ? 'Draft copy still contains a doNotSay phrase.'
-          : 'Author a draft against brand voice. Regeneration stays in draft.',
-    },
+    state('brand', brandReason(input.brand)),
+    state('audience', audienceReason(input.audienceName, input.audienceConsent)),
+    missingSenders.length ? { ...state('sender', 'no_sender'), channels: missingSenders } : state('sender', 'ok'),
+    state('offer', nonempty(input.intake.offer) ? 'ok' : 'no_offer'),
+    state('copy', copyReason(input.copyBody, input.brand)),
   ];
 
   return { items, ready: items.every((item) => item.ready) };

@@ -135,6 +135,16 @@ describe('formatModelScorecard', () => {
 });
 
 describe('modelTurnLog / formatModelTurnLog', () => {
+  it('names the serving engine alongside the original pick and never infers it from a bare model', () => {
+    const turns = modelTurnLog([
+      turn('local/bfi/qwen', 0, { requestedModel: 'local/ollama/qwen' }),
+      turn('qwen', 0, { requestedModel: 'local/bfi/qwen' }),
+    ]);
+    expect(turns[0]).toMatchObject({ engine: 'BuilderForce Inference (BFI)', model: 'local/bfi/qwen', requestedModel: 'local/ollama/qwen' });
+    expect(formatModelTurnLog(turns)[1]).toContain('BuilderForce Inference (BFI)');
+    expect(turns[1]?.engine).toBeUndefined();
+  });
+
   it('lists each llm.complete in order with model, toolCalls, text-only, upstream, duration', () => {
     const turns = modelTurnLog([
       turn('xai-oauth/grok-4.6', 0, { upstream: { calls: 0 }, durationMs: 1200 }),

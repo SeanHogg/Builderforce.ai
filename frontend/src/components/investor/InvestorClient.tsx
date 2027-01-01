@@ -11,8 +11,8 @@
  * a ratchet without adding meaning.
  *
  * ── THE SHELL OWNS THE INDEX, THIS OWNS THE BODY ────────────────────────────
- * `investor` declares its sub-views in `navGroups.ts`, so the vertical index
- * column down the panel's left edge is rendered globally by `ShellIndex` and this
+ * `investor` declares its sub-views in `navGroups.ts`, so the section and
+ * view rows above this page are rendered globally by `ShellIndex` and this
  * file never draws a tab bar of its own. Signed in, the route opens as a
  * `SlideOutPanel` OVER the canvas (§11.4.5) — the session keeps running, and
  * closing the panel returns to the board rather than to a page.

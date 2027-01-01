@@ -12,6 +12,7 @@ const services = vi.hoisted(() => ({
   reportError: () => undefined,
 }));
 
+vi.mock('./usePoolPreference', () => ({ usePoolPreference: () => undefined }));
 vi.mock('../i18n/t', () => ({ t: (key: string) => key }));
 vi.mock('./hooks', () => ({
   useServices: () => services,

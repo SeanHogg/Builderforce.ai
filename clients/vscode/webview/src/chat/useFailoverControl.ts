@@ -67,6 +67,8 @@ export function useFailoverControl(labels: Parameters<typeof makeT>[0]): PromptO
       listEmpty: t('app.failoverListEmpty', 'No failover models yet - the turn stops if your pick fails.'),
       addModel: t('app.failoverAddModel', 'Add a failover model'),
       listFull: t('app.failoverListFull', 'The failover list is full - remove a model to add another.'),
+      accountOrder: t('app.failoverAccountOrder', 'BYO accounts in order'),
+      cloudOrder: t('app.failoverCloudOrder', 'Use cloud order'),
       moveUp: t('app.failoverMoveUp', 'Move up'),
       moveDown: t('app.failoverMoveDown', 'Move down'),
       remove: t('app.failoverRemove', 'Remove'),

@@ -80,7 +80,7 @@ function row(over: Partial<typeof agentAssignments.$inferSelect> = {}): typeof a
     id: 'a-1', tenantId: 3, segmentId: null, agentKind: 'workforce', agentRef: 'agent-1',
     scope: 'project', scopeId: '12', executionScope: 'project', role: 'default', name: 'Ada',
     runtime: null, target: null, taskTemplate: null, requiredCapabilities: null, model: null,
-    position: 0, agentHandle: 41, projectId: 12, governance: null, addedBy: null,
+    position: 0, agentHandle: 41, projectId: 12, governance: null, access: null, addedBy: null,
     createdAt: at, updatedAt: at,
     ...over,
   };

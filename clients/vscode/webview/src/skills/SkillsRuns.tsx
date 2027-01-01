@@ -1,5 +1,5 @@
 /** The Skills screen's runs: the live-run card (progress, approval gate, stop) and the history. */
-import { post } from '../bridge/vscodeBridge';
+import { callSkills } from './skillsBridge';
 import type { RunRowView, SkillsState } from '../../../src/experience/skillsViewProtocol';
 import { Btn, Check } from './skillsControls';
 import { cap, fmt, type SkillsLabels } from './skillsModel';
@@ -16,12 +16,12 @@ export function LiveRun({ live, L }: { live: NonNullable<SkillsState['live']>; L
           <strong>{L.approvalTitle}</strong>
           <p>{approval.description}</p>
           <div className="row">
-            <Btn label={L.approve!} onClick={() => post('approval.answer', { runId: live.runId, idx: approval.idx, approved: true })} />
-            <Btn label={L.deny!} tone="secondary" onClick={() => post('approval.answer', { runId: live.runId, idx: approval.idx, approved: false })} />
+            <Btn label={L.approve!} onClick={() => callSkills({ type: 'approval.answer', runId: live.runId, idx: approval.idx, approved: true })} />
+            <Btn label={L.deny!} tone="secondary" onClick={() => callSkills({ type: 'approval.answer', runId: live.runId, idx: approval.idx, approved: false })} />
           </div>
         </div>
       ) : null}
-      <div className="row"><Btn label={L.stop!} tone="danger" onClick={() => post('run.stop')} /></div>
+      <div className="row"><Btn label={L.stop!} tone="danger" onClick={() => callSkills({ type: 'run.stop' })} /></div>
     </div>
   );
 }
@@ -29,7 +29,7 @@ export function LiveRun({ live, L }: { live: NonNullable<SkillsState['live']>; L
 export function PhoneToggle({ state, L }: { state: SkillsState; L: SkillsLabels }) {
   return (
     <div>
-      <div className="row"><Check label={L.phoneApprovals} checked={state.phoneApprovals} disabled={!state.signedIn} onChange={(on) => post('phone.set', { on })} /></div>
+      <div className="row"><Check label={L.phoneApprovals} checked={state.phoneApprovals} disabled={!state.signedIn} onChange={(on) => callSkills({ type: 'phone.set', on })} /></div>
       {state.signedIn ? null : <p className="muted">{L.phoneApprovalsNeedSignIn}</p>}
     </div>
   );

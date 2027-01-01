@@ -107,6 +107,8 @@ export function inferenceModeLabels(): Record<string, string> {
     "app.failoverListFull": t("The failover list is full - remove a model to add another."),
     "app.failoverSaveFailed": t("Could not save your failover setting."),
     "app.failoverLoadFailed": t("Could not read your failover setting."),
+    "app.failoverAccountOrder": t("BYO accounts in order"),
+    "app.failoverCloudOrder": t("Use cloud order"),
     "app.failoverMoveUp": t("Move up"),
     "app.failoverMoveDown": t("Move down"),
     "app.failoverRemove": t("Remove"),

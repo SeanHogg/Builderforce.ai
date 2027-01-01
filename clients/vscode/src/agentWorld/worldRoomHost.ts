@@ -3,7 +3,9 @@ import {
   AGENT_WORLD_ROOM_DOWNLOAD, AGENT_WORLD_ROOM_OPEN, AGENT_WORLD_ROOM_READ, AGENT_WORLD_ROOM_SELL, AGENT_WORLD_ROOM_UPLOAD,
   AGENT_WORLD_ROOM_WRITE, WORLD_ROOM_FILE, type AgentWorldRoomReply, type AgentWorldRoomUploadReply,
 } from "../panels/agentWorldFrames";
-import { ROOM_DESIGN_FILE_MAX_BYTES, canvasRoomDesignFrom, isRoomDesignDocument, type CanvasRoomDesign } from "@builderforce/creation-canvas-contract";
+import {
+  ROOM_DESIGN_FILE_MAX_BYTES, canvasRoomDesignFrom, isNewerRoomDesign, isRoomDesignDocument, isRoomDesignReadOnly, type CanvasRoomDesign,
+} from "@builderforce/creation-canvas-contract";
 import { getApiKey, getWebBaseUrl } from "../gateway/gateway";
 import { logLine } from "../diagnostics/errorReporter";
 import { messageOf } from "../shared/messageOf";
@@ -71,10 +73,24 @@ async function readRoom(): Promise<AgentWorldRoomReply> {
   }
 }
 
+/** Whether a newer client (another window, a pull) wrote the file since the World read it. One that cannot be read holds nothing to keep. */
+async function storedRoomIsNewer(uri: vscode.Uri): Promise<boolean> {
+  try {
+    return isRoomDesignReadOnly(await readRoomDesignFile(uri));
+  } catch (error) {
+    if (!isMissing(error)) logLine(`[agent world] ${WORLD_ROOM_FILE} could not be read before saving over it: ${messageOf(error)}`);
+    return false;
+  }
+}
+
 async function writeRoom(design: unknown): Promise<void> {
   const folder = workspaceFolder();
   const uri = worldRoomUri();
   if (!folder || !uri || !isRoomDesignDocument(design)) return;
+  // A newer client's room holds fields this one never read: writing it back would lose them.
+  if (isNewerRoomDesign(design.schemaVersion) || await storedRoomIsNewer(uri)) {
+    throw new Error(vscode.l10n.t("This room was saved by a newer version, so it can only be viewed here. Update to change it."));
+  }
   const segments = WORLD_ROOM_FILE.split("/");
   await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(folder, ...segments.slice(0, -1)));
   // What lands on disk is the design as the contract reads it: no stray keys, no out-of-range floor, whatever the webview sent.

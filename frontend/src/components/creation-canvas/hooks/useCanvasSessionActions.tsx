@@ -75,7 +75,7 @@ export function useCanvasSessionActions({ worldOnStage }: { worldOnStage: boolea
   const { setSelectedId, setSelectedIds } = useCanvasSelection();
   const { setNotice } = useCanvasNoticeWriters();
   const { flowRef, flowWrapRef } = useCanvasFlowRefs();
-  const { sessionId } = useCanvasSessionFacts();
+  const { sessionId, persistence } = useCanvasSessionFacts();
   const { canRun } = useCanvasSessionControls();
   const { t, router } = useCanvasI18nSlice();
   const { openNodeInspector, openNodePanel, openInsertPicker } = useCanvasPanelsSlice();
@@ -131,7 +131,7 @@ export function useCanvasSessionActions({ worldOnStage }: { worldOnStage: boolea
 
   const { canvasActions } = useCanvasBrainVocabulary({ buildSocialFeedNode: connectedSources.buildSocialFeedNode, convertObjectToDiagram, socialAccountGate: connectedSources.socialAccountGate });
   // Agent World phase E: a granted workforce agent's canvas tools run these same actions on this board, staged for review.
-  useAgentCanvasToolHost({ canvasActions, stage, proposedChanges, setProposedChanges, setAcceptedProposalIds, setAutoApplyPending });
+  useAgentCanvasToolHost({ sessionId: persistence === 'server' ? sessionId : null, canvasActions, stage, proposedChanges, setProposedChanges, setAcceptedProposalIds, setAutoApplyPending });
   const agentTesting = useCanvasAgentTesting();
   const { evaluateCanvas } = useCanvasBrainTurn({ canvasActions });
   const proposalReview = useCanvasProposalReview({ evaluateCanvas });

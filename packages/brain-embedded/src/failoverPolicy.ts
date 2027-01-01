@@ -18,7 +18,7 @@
  * (`/api/account/brain-preferences`).
  */
 
-import { MAX_FAILOVER_MODELS, cleanFailoverModelIds } from '@builderforce/model-catalog';
+import { cleanByoVendors, orderedByo, MAX_FAILOVER_MODELS, cleanFailoverModelIds } from '@builderforce/model-catalog';
 import { classifyModelFunding } from './chatDiagnostics';
 import type { RunNoteStep } from './runStore/runNote';
 import type { ModelFallbackEvent } from './hostPickFallback';
@@ -29,6 +29,7 @@ export interface FailoverSettings {
   autoSelectOnFailover: boolean;
   /** The person's ordered failover list for a specifically picked model. Empty by default. */
   failoverModels: string[];
+  byoVendors?: string[];
 }
 
 export const DEFAULT_FAILOVER_SETTINGS: FailoverSettings = { autoSelectOnFailover: false, failoverModels: [] };
@@ -38,6 +39,7 @@ export { MAX_FAILOVER_MODELS };
 export type FailoverMode = 'internal' | 'auto-select' | 'none';
 
 export interface FailoverPolicy {
+  byoVendors?: string[];
   mode: FailoverMode;
   /** The models tried, in order, when `mode` is `auto-select`; empty otherwise. */
   candidates: string[];
@@ -69,7 +71,9 @@ const cleanIds = cleanFailoverModelIds;
 /** Read the preference off whatever a host stored — anything unknown is the default (off, empty). */
 export function parseFailoverSettings(input: unknown): FailoverSettings {
   const body = input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
+  const byoVendors = cleanByoVendors(body.byoVendors);
   return {
+    ...(byoVendors.length ? { byoVendors } : {}),
     autoSelectOnFailover: body.autoSelectOnFailover === true,
     failoverModels: cleanIds(body.failoverModels).slice(0, MAX_FAILOVER_MODELS),
   };
@@ -96,13 +100,17 @@ export function failoverPolicyFor(input: {
   surface: Parameters<typeof classifyModelFunding>[1];
   settings: FailoverSettings;
 }): FailoverPolicy {
-  return resolveFailoverPolicy({
+  const models = input.surface?.byo?.models ?? [];
+  const vendors = input.routingMode === 'byo_pool' ? input.settings.byoVendors : undefined;
+  const selected = vendors?.length ? orderedByo(models, vendors, (m) => m.vendor) : models;
+  const policy = resolveFailoverPolicy({
     funding: classifyModelFunding(input.model, input.surface),
     routingMode: input.routingMode ?? null,
     pickedModel: input.model ?? null,
-    byoAccounts: (input.surface?.byo?.models ?? []).map((m) => m.id).filter((id): id is string => typeof id === 'string'),
+    byoAccounts: selected.map((m) => m.id).filter((id): id is string => typeof id === 'string'),
     settings: input.settings,
   });
+  return vendors?.length ? { ...policy, byoVendors: input.settings.autoSelectOnFailover ? vendors : vendors.slice(0, 1) } : policy;
 }
 
 /**

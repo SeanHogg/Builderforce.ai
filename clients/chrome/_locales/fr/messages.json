@@ -741,6 +741,50 @@
     "message": "Premium — facturé au coût + 1 ¢ par requête",
     "description": "Funding line: premium model"
   },
+  "failoverAutoSelect": {
+    "message": "Choisir automatiquement un autre modèle en cas d'échec",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverAutoSelectHint": {
+    "message": "Si le modèle choisi échoue, essayer un autre de vos modèles au lieu de s'arrêter.",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverListHeading": {
+    "message": "Modèles de secours, dans l'ordre",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverListEmpty": {
+    "message": "Aucun modèle de secours pour l'instant : le tour s'arrête si votre choix échoue.",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverAddModel": {
+    "message": "Ajouter un modèle de secours",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverListFull": {
+    "message": "La liste de secours est pleine : retirez un modèle pour en ajouter un autre.",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverAccountOrder": {
+    "message": "Ordre des comptes personnels",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverCloudOrder": {
+    "message": "Utiliser l’ordre du cloud",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverMoveUp": {
+    "message": "Monter",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverMoveDown": {
+    "message": "Descendre",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverRemove": {
+    "message": "Retirer",
+    "description": "Connected account and model failover controls"
+  },
   "optPaidCostDetail": {
     "message": "{input} en entrée / {output} en sortie par million de jetons + $$0.01 par requête",
     "description": "Premium price line; keep {input} and {output}"

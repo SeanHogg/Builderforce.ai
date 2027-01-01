@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import { PROJECT_EVERMIND_PREFIX } from "@builderforce/model-artifact";
 import { clientPinOf } from "@seanhogg/builderforce-local-inference";
 import { NOT_SIGNED_IN, routingModeForSelection, type ChatModelSelection } from "@seanhogg/builderforce-brain-embedded";
+import { sessionIdentityKey } from "../bfApi/sessionIdentity";
 import { hostLog } from "../host/hostLog";
 import { readFailureKind } from "../platform/policyReadFailure";
 import { messageOf } from "../shared/messageOf";
@@ -59,6 +60,21 @@ export function bindModelPickStore(store: vscode.Memento): void {
   if (selected === undefined && isModelPick(saved)) choose(saved);
 }
 
+// A cloud default is scoped to its signed-in identity. Never persist it as an explicit editor pick.
+let cloudPoolFor: string | undefined;
+
+export function adoptCloudPool(identity: string, enabled: boolean): void {
+  if (!identity || identity !== sessionIdentityKey()) return;
+  const next = enabled ? identity : undefined;
+  if (next === cloudPoolFor) return;
+  cloudPoolFor = next;
+  if (!selected) emitter.fire(undefined);
+}
+
+function activePick(): ModelPick | undefined {
+  return selected ?? (cloudPoolFor && cloudPoolFor === sessionIdentityKey() ? { mode: "byo_pool" } : undefined);
+}
+
 function choose(pick: ModelPick): void {
   selected = pick;
   void pickStore?.update(PICK_KEY, { ...pick, schemaVersion: PICK_SCHEMA_VERSION });
@@ -70,6 +86,7 @@ export function setSelectedModel(model: string | undefined): void {
 }
 
 export async function clearGatewayPick(): Promise<void> {
+  cloudPoolFor = undefined;
   if (!selected || clientPinOf(selected.model)) return;
   selected = undefined;
   await pickStore?.update(PICK_KEY, undefined);
@@ -102,7 +119,7 @@ function choiceOfPick(pick: ModelPick | undefined, model: string | undefined = p
  * the plan cannot use). Nothing picked ⇒ `{}` (inherit; the resolved choice follows).
  */
 export function pickedChoice(): EffectiveModelChoice {
-  return choiceOfPick(selected) ?? {};
+  return choiceOfPick(activePick()) ?? {};
 }
 
 /**
@@ -115,7 +132,7 @@ export async function resolveEffectiveModelChoice(secrets: vscode.SecretStorage,
     const model = await entitled(secrets, selected.model);
     return (model ? choiceOfPick(selected, model) : undefined) ?? routingFor({ mode: "auto" });
   }
-  const explicit = choiceOfPick(selected);
+  const explicit = choiceOfPick(activePick());
   const persona = await entitled(secrets, personaModel);
   if (persona) return { ...explicit, model: persona };
   if (explicit) return explicit;

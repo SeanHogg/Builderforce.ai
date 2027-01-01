@@ -39,6 +39,8 @@ export interface SlideOutPanelProps {
   onClose: () => void;
   /** Panel title (optional). */
   title?: React.ReactNode;
+  /** The dialog's accessible name, for a `title` that is not a plain string. */
+  ariaLabel?: string;
   /**
    * Where this panel sits â€” rendered above the title in mono, small, muted.
    * A panel over a board has no page breadcrumb of its own, so it carries one.
@@ -113,6 +115,7 @@ export function SlideOutPanel({
   inPlace = false,
   onClose,
   title,
+  ariaLabel,
   crumb,
   index,
   tabs,
@@ -243,7 +246,7 @@ export function SlideOutPanel({
         // is not modal, so a screen reader can still reach the composer it sits beside.
         aria-modal={anchor.anchored ? undefined : 'true'}
         data-anchored={anchor.anchored ? 'true' : undefined}
-        aria-label={typeof title === 'string' ? title : tCommon('panel')}
+        aria-label={ariaLabel ?? (typeof title === 'string' ? title : tCommon('panel'))}
         style={{
           position: 'fixed',
           top: 0,

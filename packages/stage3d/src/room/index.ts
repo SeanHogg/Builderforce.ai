@@ -4,8 +4,11 @@ export { ROOM_SPEECH_MAX_CHARS, speechExcerpt, type RoomSpeech } from './speechE
 export { PeerAvatar, type PeerAvatarProps, type PeerFaceArgs, type RenderPeerFace } from './PeerAvatar';
 export { AvatarFigure } from './PlayerAvatar';
 export { PeerSpeechBubble, type PeerSpeechBubbleProps } from './PeerSpeechBubble';
+export { furnitureDims } from './furnitureShapes';
+export { uploadedModelRenderer, type UploadedModelWords } from './UploadedModel';
+export type { ReadModelFile } from './modelCache';
 export {
-  RoomFurnitureMesh, furnitureDims,
+  RoomFurnitureMesh,
   type RenderFurnitureModel, type RoomFurnitureModelArgs, type RoomFurnitureMeshProps,
 } from './RoomFurnitureMesh';
 export {

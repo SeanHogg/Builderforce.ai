@@ -15,6 +15,7 @@ import type { StageBus } from '../anchor/stageBus';
 import { paintCss } from '../overlay/OverlayLayer';
 import { routeOf, type ActionPorts, type Target } from './affordances';
 import type { PickHow } from './Handles';
+import { dragPointer } from './pointerDrag';
 import { screenOf, useStageFrame } from './project';
 import { centreOf } from './targets';
 
@@ -71,21 +72,14 @@ export function DesignGrips({ bus, copy, ports, targets, live, designing, picked
     }, [designing, picked, ports]);
 
     const drag = (e: ReactPointerEvent<HTMLButtonElement>, t: Target) => {
-        const el = e.currentTarget;
-        el.setPointerCapture?.(e.pointerId);
         t.tag?.moveStart?.();
         // The drag picks its ground point on the floor the piece stands on (the HQ floor is raised), not on y = 0.
         const height = t.tag?.moveHeight?.() ?? 0;
-        const move = (m: PointerEvent) => { const p = groundAt(m.clientX, m.clientY, height); if (p) t.tag?.move?.(p[0], p[1]); };
-        const off = () => {
-            el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', cancel);
-        };
-        // Put down: the drag is written. Called off (the browser took the pointer): the preview is dropped, nothing is written.
-        const up = () => { off(); t.tag?.moveEnd?.(); };
-        const cancel = () => { off(); t.tag?.moveCancel?.(); };
-        el.addEventListener('pointermove', move);
-        el.addEventListener('pointerup', up);
-        el.addEventListener('pointercancel', cancel);
+        dragPointer(e.currentTarget, e.pointerId, {
+            move: (m) => { const p = groundAt(m.clientX, m.clientY, height); if (p) t.tag?.move?.(p[0], p[1]); },
+            up: () => t.tag?.moveEnd?.(),
+            cancel: () => t.tag?.moveCancel?.(),
+        });
     };
 
     return <div className="aw-grips" data-testid="aw-grips">{grips.map((t) => {

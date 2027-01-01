@@ -16,6 +16,8 @@ export const FAILOVER_LABEL_KEYS: Readonly<Record<keyof FailoverLabels, string>>
   listEmpty: 'failoverListEmpty',
   addModel: 'failoverAddModel',
   listFull: 'failoverListFull',
+  accountOrder: 'failoverAccountOrder',
+  cloudOrder: 'failoverCloudOrder',
   moveUp: 'failoverMoveUp',
   moveDown: 'failoverMoveDown',
   remove: 'failoverRemove',

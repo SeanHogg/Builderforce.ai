@@ -82,7 +82,7 @@ export interface BlobPutOptions {
   partition?: string;
   /** Room that must be left on the device AFTER this blob: bytes that matter less than what is stored next. */
   reserveBytes?: number;
-  /** The per-file cap of bytes that are never uploaded, in place of the workspace asset store's. Video keeps its own. */
+  /** The per-file cap in place of the workspace asset store's ordinary one (bytes never uploaded, a 3D model). Video keeps its own. */
   fileBytes?: number;
 }
 

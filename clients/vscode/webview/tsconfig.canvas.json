@@ -151,6 +151,8 @@
       "@builderforce/agent-world/stage": ["../../../packages/agent-world/src/stage.ts"],
       "@builderforce/agent-world/placement": ["../../../packages/agent-world/src/worldPlacement/index.ts"],
       "@builderforce/stage3d/kit": ["../../../packages/stage3d/src/kit/index.ts"],
+      "@builderforce/stage3d/models": ["../../../packages/stage3d/src/models/index.ts"],
+      "@builderforce/stage3d/models/mesh": ["../../../packages/stage3d/src/models/mesh/index.ts"],
       "@builderforce/stage3d/pure": ["../../../packages/stage3d/src/room/pure.ts"],
       "@builderforce/stage3d/palette": ["../../../packages/stage3d/src/room/useRoomPalette.ts"],
       "@builderforce/stage3d/walk": ["../../../packages/stage3d/src/walk/index.ts"],
@@ -192,6 +194,7 @@
       // frontend's copies (the bundle resolves them there too — vite.config.ts), memory is
       // this package's. React is the one copy mapped above.
       "three": ["../../../frontend/node_modules/@types/three"],
+      "three/*": ["../../../frontend/node_modules/@types/three/*"],
       "@react-three/fiber": ["../../../frontend/node_modules/@react-three/fiber"],
       "@react-three/drei": ["../../../frontend/node_modules/@react-three/drei"],
       "@react-three/rapier": ["../../../frontend/node_modules/@react-three/rapier"],

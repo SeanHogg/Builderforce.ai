@@ -1,25 +1,7 @@
-/**
- * Workspace-controlled primary navigation modules.
- *
- * Core destinations (Dashboard, Canvas/Create and Settings) intentionally do not
- * appear here: a workspace can simplify its menu without hiding the controls
- * needed to turn modules back on.
- */
-export const NAVIGATION_FEATURE_IDS = [
-  'seat',
-  'challenges',
-  'projects',
-  'workforce',
-  'insights',
-  'growth',
-  'quality',
-  'reliability',
-  'knowledge',
-] as const;
+/** Workspace-controlled menu modules: reading and writing the one list the web client also uses. */
+import { NAVIGATION_FEATURE_IDS, isNavigationFeatureId, type NavigationFeatureId } from '@builderforce/tenant-role';
 
-export type NavigationFeatureId = (typeof NAVIGATION_FEATURE_IDS)[number];
-
-const NAVIGATION_FEATURE_SET = new Set<string>(NAVIGATION_FEATURE_IDS);
+export { NAVIGATION_FEATURE_IDS, type NavigationFeatureId };
 
 function parseSettings(raw: string | null | undefined): Record<string, unknown> {
   if (!raw) return {};
@@ -40,9 +22,7 @@ export function readNavigationFeatures(raw: string | null | undefined): Navigati
 
 /** Validate a client write without silently accepting misspelled module IDs. */
 export function validateNavigationFeatures(value: unknown): NavigationFeatureId[] | null {
-  if (!Array.isArray(value) || value.some((id) => typeof id !== 'string' || !NAVIGATION_FEATURE_SET.has(id))) {
-    return null;
-  }
+  if (!Array.isArray(value) || !value.every(isNavigationFeatureId)) return null;
   const selected = new Set(value);
   return NAVIGATION_FEATURE_IDS.filter((id) => selected.has(id));
 }

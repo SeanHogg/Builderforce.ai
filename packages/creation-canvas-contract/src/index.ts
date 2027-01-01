@@ -6,6 +6,8 @@ export * from './world.js';
 export * from './roomDesign.js';
 export * from './roomDesignRead.js';
 export * from './roomWorldPlacement.js';
+export * from './roomStructureRead.js';
+export * from './roomStructureEdit.js';
 export * from './meshFormat.js';
 export * from './accountUploadPath.js';
 export * from './roomGeometryDefault.js';
@@ -181,4 +183,10 @@ export * from './adTargetingDimensions.js';
 export * from './startupListing.js';
 export * from './deviceClients.js';
 export * from './workflowNodeKinds.js';
+// What makes a workflow graph impossible to run — read by the server's compiler and the object anatomy.
+export * from './workflowGraphProblems.js';
+// The course document and its one reader.
+export * from './courseDocument.js';
+// How any board object is read once a person goes inside it: parts, flow and checks. See objectAnatomy/types.ts.
+export * from './objectAnatomy/index.js';
 export * from './brandColour.js';

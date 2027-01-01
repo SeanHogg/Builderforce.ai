@@ -15,12 +15,6 @@ import {
 } from "../tickets/taskTreeShared";
 
 const CONFIG_KEY = "builderforce.projectTreeConfig";
-// When-clause context key so the view/title shows the right Flat⇄Hierarchy icon.
-const HIERARCHY_CTX = "builderforce.projectHierarchy";
-// When-clause context key for the "Needs attention" filter toggle icon.
-const ATTENTION_CTX = "builderforce.projectNeedsAttention";
-// When-clause context key for the "Assigned to me" filter toggle icon.
-const MINE_CTX = "builderforce.projectAssignedToMe";
 export type ProjectGroupBy = "none" | "status" | "priority";
 export type ProjectSortBy = "status" | "priority" | "title" | "key";
 
@@ -48,8 +42,8 @@ type Node =
   | { kind: "info"; label: string; command?: string };
 
 /**
- * The Tasks section of the Work view: the selected project's tasks (the workspace and
- * project rows above it are `ProjectContextTreeProvider`). The list is arrangeable (the toolbar drives this
+ * The Tasks list of the World's Needs you tab: the selected project's tasks (the workspace and
+ * project are switched in the World's header). The list is arrangeable (the toolbar drives this
  * provider): a **Flat** or **Hierarchy** (epic → child tasks) view, optional **group by**
  * status/priority (flat mode), a **sort**, and a **status filter** ("show In progress").
  * It lists OPEN work only — done, cancelled and archived tickets live in the Closed
@@ -74,11 +68,12 @@ export class ProjectsTreeProvider implements vscode.TreeDataProvider<Node> {
 
   constructor(private readonly ctx: vscode.ExtensionContext) {
     this.config = { ...DEFAULT_CONFIG, ...(ctx.globalState.get<Partial<TreeConfig>>(CONFIG_KEY) ?? {}) };
-    // Seed the menu when-clause contexts so the right toggle icons show on load.
-    void vscode.commands.executeCommand("setContext", HIERARCHY_CTX, this.config.hierarchy);
-    void vscode.commands.executeCommand("setContext", ATTENTION_CTX, this.config.needsAttention);
-    void vscode.commands.executeCommand("setContext", MINE_CTX, this.config.assignedToMe);
     onProjectChange(() => this.refresh());
+  }
+
+  /** How the list is arranged now: which of each on/off pair of header commands to offer. */
+  get arrangement(): Readonly<Pick<TreeConfig, "hierarchy" | "needsAttention" | "assignedToMe">> {
+    return this.config;
   }
 
   refresh(): void {
@@ -88,9 +83,6 @@ export class ProjectsTreeProvider implements vscode.TreeDataProvider<Node> {
   private saveConfig(patch: Partial<TreeConfig>): void {
     this.config = { ...this.config, ...patch };
     void this.ctx.globalState.update(CONFIG_KEY, this.config);
-    void vscode.commands.executeCommand("setContext", HIERARCHY_CTX, this.config.hierarchy);
-    void vscode.commands.executeCommand("setContext", ATTENTION_CTX, this.config.needsAttention);
-    void vscode.commands.executeCommand("setContext", MINE_CTX, this.config.assignedToMe);
     this.refresh();
   }
 

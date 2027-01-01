@@ -13,8 +13,8 @@
 import type { AgentWorldLandmark, AgentWorldRow } from '../../viewSpec/agentWorldTypes';
 import type { InteractKind } from '../interaction/affordances';
 
-/** The layer that draws a place: a landmark (`WorldLandmarks`), the HQ room, the board's pad, a card on it, a kiosk, a website lot. */
-export type PlaceGroup = 'landmark' | 'hq' | 'board' | 'card' | 'kiosk' | 'lot';
+/** The layer that draws a place: a landmark (`WorldLandmarks`), the HQ room, the board's pad, a card on it, a kiosk, a website lot, a fenced area or ink on the field. */
+export type PlaceGroup = 'landmark' | 'hq' | 'board' | 'card' | 'kiosk' | 'lot' | 'frame' | 'ink';
 
 /** What a kiosk's screen shows (M:1626-1654): the app, the insights chart, the terminal, or the place's own sign. */
 export type ScreenKind = 'app' | 'insights' | 'terminal' | 'door';
@@ -60,6 +60,9 @@ export const PLACE_REGISTRY = {
     app: { group: 'kiosk', interact: 'app', screen: 'app' },
     insights: { group: 'kiosk', interact: 'door', screen: 'insights' },
     terminal: { group: 'kiosk', interact: 'door', screen: 'terminal' },
+    // The field: a fenced area that holds objects, and ink drawn on the ground.
+    frame: { group: 'frame', interact: 'frame' },
+    ink: { group: 'ink', interact: 'card' },
     // The place landmarks.
     gate: landmark('door', { home: [4, 21], labelY: 5.2, perRow: false, facesPlaza: true }),
     office: place(-4, 24.5, 4.2),

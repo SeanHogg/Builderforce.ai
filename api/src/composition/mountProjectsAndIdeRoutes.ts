@@ -25,6 +25,7 @@ import { createProjectEvermindRoutes } from '../presentation/routes/projectEverm
 import { agentHostDoor } from '../presentation/middleware/frontDoor';
 import { createProjectFactsRoutes } from '../presentation/routes/projectFactsRoutes';
 import { createProjectBlueprintRoutes } from '../presentation/routes/projectBlueprintRoutes';
+import { createProjectWorldReplayRoutes } from '../presentation/routes/worldReplayRoutes';
 import { createRunDeltaRoutes } from '../presentation/routes/runDeltaRoutes';
 import { createProjectMediaRoutes } from '../presentation/routes/projectMediaRoutes';
 import { createProjectKnowledgeRoutes } from '../presentation/routes/projectKnowledgeRoutes';
@@ -85,6 +86,8 @@ export function mountProjectsAndIdeRoutes(
   app.route('/api/projects',  createProjectFactsRoutes(db));
   // PRD 31 §W9 phase 5: the detected AppBlueprint, read by the run loop's target choice.
   app.route('/api/projects',  createProjectBlueprintRoutes(db));
+  // What really happened in a project, as Agent World events.
+  app.route('/api/projects',  createProjectWorldReplayRoutes(db));
   // PRD 41 §C14: what each agent run changed, per repository — `/projects/:projectId/run-deltas`
   // and `/run-deltas/:runId`. Auth is per route (the router is mounted at `/api`).
   app.route('/api',           createRunDeltaRoutes(db));

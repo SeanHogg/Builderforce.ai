@@ -17,10 +17,12 @@ import { RoomPieceSelectionProvider } from '../room/roomPieceSelection';
 import { creationObjectName } from '../creationObjectRegistry';
 import { openAppPanel } from '../chrome/openAppPanel';
 import { useBoardCardPanelView } from './useBoardCardPanelView';
+import { useCanvasThemedView } from './useCanvasThemedView';
 import { useDockPanelView } from './useDockPanelView';
 import { useObjectRename } from './useObjectRename';
 import { useWorldPresentationPanel } from './useWorldPresentationPanel';
 import { TERMINAL_PLACE_ID, objectPlaceId } from '@/lib/canvas/worldPlaceIds';
+import { readCanvasMediaBytes } from '@/lib/canvasMediaStore';
 import { idsKey, idsOfKey, type WorldToolPlaces } from '@/lib/brain/worldToolPlace';
 
 const CARD_LANDMARK: AgentWorldLandmark = 'card';
@@ -73,6 +75,8 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
   const dockTitle = useCanvasDockTitle();
   const closeDock = useCallback(() => setDockPanel(null), [setDockPanel]);
   const dockView = useDockPanelView(dockPanel ? dockTitle(dockPanel) : null, closeDock);
+  // Every panel view is handed to the World here, so each one keeps the canvas palette in full screen.
+  const objectView = useCanvasThemedView(cardView ?? dockView ?? props.objectView);
   // The HQ room in the world is the board's room: the Room designer's design, written through the same one writer. Read
   // ONCE here and provided below, so the Room designer the World hosts (`roomDesigner`) shares this reading.
   const roomDesign = useRoomDesign();
@@ -86,6 +90,7 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
     pieceName: (piece) => tRoom(`kind.${piece.kind}` as 'kind.chair'),
     picked: pickedPiece,
     onPick: setPickedPiece,
+    readModel: readCanvasMediaBytes,
   }), [roomDesign.design, roomDesign.editable, roomDesign.change, tRoom, pickedPiece]);
   const destinations = useMemo(() => {
     const destinations: Destination[] = boardCanvasSurfaces()
@@ -165,7 +170,7 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
           siteName={title}
           places={destinations}
           toolPlaces={toolPlaces}
-          objectView={cardView ?? dockView ?? props.objectView}
+          objectView={objectView}
           onPlace={openPlace}
         />
       </div>

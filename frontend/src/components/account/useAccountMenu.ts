@@ -18,6 +18,7 @@
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/AuthContext';
 import { useCart } from '@/lib/CartContext';
+import { accountSection } from '@/lib/navPlaces';
 import { useIsWorkspaceAdmin } from '@/lib/rbac';
 import { useTheme } from '@/lib/useTheme';
 import type { ThemePreference } from '@/lib/theme';
@@ -106,7 +107,7 @@ export function useAccountMenu(): AccountMenu | null {
   });
 
   const settings: AccountMenuRow[] = [
-    { id: 'settings', label: t('personalSettings'), icon: 'person', href: '/settings' },
+    { id: 'settings', label: t('personalSettings'), icon: 'person', href: accountSection('settings')?.views[0]?.href ?? '/settings' },
   ];
   // "The admin of the account" — the owner of this workspace, or a manager they
   // delegated to. Needs a workspace to administer, so a person still choosing one
@@ -114,8 +115,9 @@ export function useAccountMenu(): AccountMenu | null {
   if (hasTenant && isWorkspaceAdmin) {
     settings.push({ id: 'workspace', label: t('workspaceSettings'), icon: 'workspace', href: '/settings?sub=workspace' });
   }
-  if (user.isSuperadmin) {
-    settings.push({ id: 'platform', label: tn('group.admin'), icon: 'admin', href: '/admin' });
+  const admin = user.isSuperadmin ? accountSection('admin') : undefined;
+  if (admin) {
+    settings.push({ id: 'platform', label: tn(admin.labelKey), icon: 'admin', href: admin.views[0]?.href ?? '/admin' });
   }
 
   return {

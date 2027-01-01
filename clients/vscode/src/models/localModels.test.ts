@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { ON_DEVICE_RUNTIME_IDS, LOCAL_MODEL_PREFIX, parseLocalModelRef } from "@seanhogg/builderforce-local-inference";
-import { probeLocalFirstRuntimes, resolveLocalChatEndpoint, listLocalModels, localModelOptions, declaredLocalModels, lastProbedLocalModels, probeOnDeviceRuntimes } from "./localModels";
+import { probeAutomaticRuntimes, probeLocalFirstRuntimes, resolveLocalChatEndpoint, listLocalModels, localModelOptions, declaredLocalModels, lastProbedLocalModels, probeOnDeviceRuntimes } from "./localModels";
 import { kimiModelOf, parseKimiCodeConfig } from "../auth/kimiCodeInstall";
 
 /**
@@ -319,6 +319,7 @@ it("restricts automatic routing without hiding other engines from pinned models"
   expect((await probeLocalFirstRuntimes(config, page)).map(p => p.provider)).toEqual(["bfi"]);
   expect(await probeLocalFirstRuntimes({ ...config, engine: "auto" }, page)).toHaveLength(2);
   expect(await probeLocalFirstRuntimes({ ...config, engine: "ollama" }, page)).toEqual([]);
+  expect((await probeAutomaticRuntimes({ ...config, localFirst: false }, page)).map(p => p.provider)).toEqual(["bfi"]);
   expect(await probeOnDeviceRuntimes(config, page)).toHaveLength(2);
 });
 

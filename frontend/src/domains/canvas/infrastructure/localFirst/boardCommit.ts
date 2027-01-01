@@ -92,7 +92,11 @@ async function liveHeader(tx: LocalFirstTransaction, boardId: string): Promise<L
   return header;
 }
 
-/** The header write: journaled only when what SYNCS changed (title, folder, mode, …). */
+/**
+ * The header write: journaled only when what SYNCS changed (title, folder, mode, …). A write of this device's own fields
+ * (the camera, the role) leaves a workspace board's `updatedAt` alone: it is compared with the server's to pick the newer
+ * name (`newerTitle`). A guest's board has no server time, and the camera write is what moves it up its list of recent boards.
+ */
 async function writeHeader(
   tx: LocalFirstTransaction,
   ctx: JournalContext,
@@ -109,6 +113,7 @@ async function writeHeader(
     destination,
     syncPayload: syncedBoardPayload(payload),
     journal: syncedChanged,
+    keepUpdatedAt: !syncedChanged && existing?.destination.kind === 'bound',
   });
 }
 

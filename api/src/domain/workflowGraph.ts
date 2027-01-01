@@ -12,7 +12,7 @@
  * `@builderforce/creation-canvas-contract` (`WorkflowNodeKind`).
  */
 
-import type { WorkflowNodeKind } from '@builderforce/creation-canvas-contract';
+import { topologicalOrder, workflowGraphProblems, type WorkflowGraphProblem, type WorkflowNodeKind } from '@builderforce/creation-canvas-contract';
 import { parse as yamlParse, stringify as yamlStringify } from 'yaml';
 
 /** Every node kind the builder palette can place on the canvas — the shared vocabulary
@@ -259,39 +259,22 @@ export function taskTextForNode(node: WorkflowDefNode): string {
 /**
  * Validate a definition. Returns an error string, or null when valid.
  * Catches the failure modes the orchestrator can't recover from: dangling edges
- * and dependency cycles (the executor would deadlock on a cycle).
+ * and dependency cycles (the executor would deadlock on a cycle). The rules are the
+ * contract's `workflowGraphProblems`; this words the first one for an API caller.
  */
 export function validateDefinition(def: WorkflowDefinition): string | null {
-  const ids = new Set(def.nodes.map((n) => n.id));
-  if (def.nodes.length === 0) return 'Workflow has no nodes.';
-
-  for (const e of def.edges) {
-    if (!ids.has(e.source)) return `Edge ${e.id} references unknown source node ${e.source}.`;
-    if (!ids.has(e.target)) return `Edge ${e.id} references unknown target node ${e.target}.`;
-  }
-
-  // Kahn's algorithm — if any node never reaches in-degree 0, there's a cycle.
-  const inDeg = new Map<string, number>(def.nodes.map((n) => [n.id, 0]));
-  const out = new Map<string, string[]>(def.nodes.map((n) => [n.id, []]));
-  for (const e of def.edges) {
-    inDeg.set(e.target, (inDeg.get(e.target) ?? 0) + 1);
-    out.get(e.source)?.push(e.target);
-  }
-  return topologicalOrder(inDeg, out).length === def.nodes.length ? null : 'Workflow graph contains a cycle.';
+  const [problem] = workflowGraphProblems(def);
+  return problem ? problemText(problem) : null;
 }
 
-// The append-only queue is also the result, in stable declaration order for ties.
-function topologicalOrder(inDeg: Map<string, number>, out: Map<string, string[]>): string[] {
-  const queue = [...inDeg.entries()].filter(([, d]) => d === 0).map(([id]) => id);
-  for (let cursor = 0; cursor < queue.length; cursor++) {
-    const id = queue[cursor]!;
-    for (const nxt of out.get(id) ?? []) {
-      const d = (inDeg.get(nxt) ?? 1) - 1;
-      inDeg.set(nxt, d);
-      if (d === 0) queue.push(nxt);
-    }
+function problemText(problem: WorkflowGraphProblem): string {
+  switch (problem.code) {
+    case 'no_nodes': return 'Workflow has no nodes.';
+    case 'unknown_source': return `Edge ${problem.edgeId} references unknown source node ${problem.nodeId}.`;
+    case 'unknown_target': return `Edge ${problem.edgeId} references unknown target node ${problem.nodeId}.`;
+    // A repeated id has always been refused with the cycle message, which callers match on.
+    case 'duplicate_node': case 'cycle': return 'Workflow graph contains a cycle.';
   }
-  return queue;
 }
 
 /**

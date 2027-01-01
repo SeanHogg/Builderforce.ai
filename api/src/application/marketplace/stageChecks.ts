@@ -54,6 +54,7 @@ import {
   type StageCheck,
   type StageCheckGroup,
   type StageCheckSeverity,
+  placedRoomFurniture,
   roomPieceStanding,
   roomDesignGeometry,
   roomDesignOf,
@@ -778,7 +779,8 @@ function spaceChecks(input: StageInput): StageCheck[] {
 
   // Does a piece's footprint, turned by its yaw, cross a wall? The contract's ONE answer (`roomPieceStanding`): a piece wholly
   // on the floor or (a v2 design) wholly out in the world is fine; one whose footprint straddles a wall is not.
-  const outside = design.furniture.filter((item) => roomPieceStanding(design, item) === 'through-wall');
+  // A piece nested in another is measured where it really stands.
+  const outside = placedRoomFurniture(design).filter((item) => roomPieceStanding(design, item) === 'through-wall');
   found.push(outside.length
     ? check(
         'space.bounds', 'runs', 'block', `${outside.length} piece${outside.length === 1 ? '' : 's'} through a wall`,

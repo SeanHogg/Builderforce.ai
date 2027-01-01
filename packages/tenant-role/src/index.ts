@@ -1,7 +1,10 @@
 /**
  * THE tenant role ladder and its gate. The API (`domain/shared/types.ts`) and the
- * web client (`lib/rbac.ts`) both consume this one definition.
+ * web client (`lib/rbac.ts`) both consume this one definition. So do the workspace's
+ * menu switches (`navigationFeatures.ts`), the other tenant setting both sides read.
  */
+
+export { NAVIGATION_FEATURE_IDS, isNavigationFeatureId, type NavigationFeatureId } from './navigationFeatures';
 
 export enum TenantRole {
   OWNER       = 'owner',

@@ -57,7 +57,8 @@ describe('the creative capability contract', () => {
   it('no longer advertises the formats the generators never emitted', () => {
     // The three the roadmap named. Each was a format a person could ask Brain for and
     // never receive.
-    expect(creativeOutputFormats('model3d')).toEqual(['STL']);
+    // STEP is real since the model editor writes it (`model3dExport.ts`); OBJ and GLB still are not.
+    expect(creativeOutputFormats('model3d')).toEqual(['STL', 'STEP']);
     expect(creativeOutputFormats('podcast')).toEqual(['Markdown script']);
     expect(creativeOutputFormats('cad')).toEqual(['DXF']);
   });

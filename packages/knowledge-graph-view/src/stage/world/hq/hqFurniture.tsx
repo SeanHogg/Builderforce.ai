@@ -12,7 +12,7 @@
 import { createContext, useContext, useMemo, useRef } from 'react';
 import { Vector3, type Group } from 'three';
 import {
-    ROOM_FURNITURE_SPECS, ROOM_ROTATE_STEP, placeRoomFurnitureInWorld, removeRoomFurniture, turnRoomFurniture,
+    ROOM_FURNITURE_SPECS, ROOM_ROTATE_STEP, isRoomDesignReadOnly, lockedRoomPieces, placeRoomFurnitureInWorld, removeRoomFurniture, turnRoomFurniture,
     type CanvasRoomDesign, type RoomFurniture,
 } from '@builderforce/creation-canvas-contract';
 import { useRoomDragPreview, type RoomFurnitureDesigning, type RoomPieceGripProps } from '@builderforce/stage3d';
@@ -74,7 +74,7 @@ export interface RoomFurnitureTags {
  * moves and puts down the right piece.
  */
 export function useRoomFurnitureTags(design: CanvasRoomDesign, room: WorldRoom | undefined, fallbackName: string, designing: boolean, picked: string | null = null): RoomFurnitureTags {
-    const writable = designing && Boolean(room?.onChange);
+    const writable = designing && Boolean(room?.onChange) && !isRoomDesignReadOnly(design);
     const drag = useRoomDragPreview(design, writable);
     const live = useRef({ room, fallbackName, drag });
     live.current = { room, fallbackName, drag };
@@ -86,7 +86,8 @@ export function useRoomFurnitureTags(design: CanvasRoomDesign, room: WorldRoom |
         return (id, frame) => {
             const { drag: d } = live.current;
             const piece = d.current().furniture.find((item) => item.id === id);
-            if (!piece) return null;
+            // A locked layer's pieces stay where they are: no grip, as in a room without a writer.
+            if (!piece || lockedRoomPieces(d.current()).has(id)) return null;
             const turns = !ROOM_FURNITURE_SPECS[piece.kind].wallMounted;
             return {
                 key: furnitureKey(id), kind: 'furniture', name: nameOf(piece),

@@ -32,7 +32,7 @@ import {
   type DocxMediaUploader, type OfficeSlide, type WorkbookSheet,
 } from '@/lib/officeFormats';
 import {
-  dxfPreviewSvg, meshFormatFromFileName, meshPreviewSvg, parseMeshTriangles, svgDataUrl,
+  dxfPreviewSvg, meshFormatFromFileName, meshPreviewSvg, parsePreviewTriangles, svgDataUrl,
 } from '@/lib/creativeGeometry';
 import {
   convertDiagramSource, convertGraph, diagramNotation, notationForFileName,
@@ -516,7 +516,7 @@ async function deriveObjects(
   // 3D view turns the real mesh rather than a picture of one.
   const meshFormat = !oversized ? meshFormatFromFileName(file.name) : null;
   if (meshFormat) {
-    const triangles = parseMeshTriangles(await file.arrayBuffer(), meshFormat);
+    const triangles = parsePreviewTriangles(await file.arrayBuffer(), meshFormat);
     const url = triangles.length ? await heldUrl(file, media) : null;
     const preview = triangles.length ? meshPreviewSvg(triangles) : null;
     if (url && triangles.length) {

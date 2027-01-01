@@ -32,7 +32,6 @@
 import { currentKimiCodeModel } from "@builderforce/model-catalog";
 import type * as vscode from "vscode";
 import {
-  completeLocal,
   completeLocalFirst,
   type OnDeviceObserver,
   createHostModelStream,
@@ -56,24 +55,23 @@ import {
   type LocalRuntimeProbe,
 } from "@seanhogg/builderforce-local-inference";
 import {
-  complete,
   getApiKey,
   getBaseUrl,
   getLocalModelsConfig,
   type ChatMessage,
-  type CompletionOptions,
 } from "../gateway/gateway";
 import { hasImageParts, IMAGE_NEEDS_GATEWAY, textOnly } from "../chat/chatContent";
 import { authorizeLocalEndpoint } from "../auth/localEndpointAuth";
 import { editorAccounts } from "../auth/providerConnect";
 import { logLine } from "../diagnostics/errorReporter";
-import { allowsAutomaticEngine, declaredLocalModels, lastProbedLocalModels, probeLocalFirstRuntimes, probeOnDeviceRuntimes, type LocalModelsConfig } from "./localModels";
+import { allowsAutomaticEngine, declaredLocalModels, lastProbedLocalModels, probeAutomaticRuntimes, probeLocalFirstRuntimes, probeOnDeviceRuntimes, type LocalModelsConfig } from "./localModels";
 import { resolveEffectiveModelChoice } from "./modelState";
 import { createNativeStream } from "../native/nativeGatewayStream";
 import { gatewayWorkspaceHeaders } from "../auth/gatewayAuth";
 import { hostModelProvisioner } from "../hostBfi/provision";
 import { hostPageEngines } from "../panels/pageEngineBridge";
 import { localSuccessFederation, localSuccessStore, localSuccessTuning } from "../localFirst/localSuccessStorage";
+import { hostFailoverPolicy } from "../brain/runFailover";
 import { assertPlatformCapability, platformFetch, platformPolicy } from "../platform/platformPolicy";
 import { currentInferenceMode } from "./inferenceModeSetting";
 import { refusedPickError, unauthorizedError, type ModelRoute, type RouteRequest } from "./modelRoute";
@@ -271,6 +269,7 @@ export function routeStream(
   apiKey: string | undefined,
   onFallback?: (event: ModelFallbackEvent) => void,
   failoverPolicy?: NonNullable<HostModelStreamInput["failoverPolicy"]>,
+  gatewayOnly = false,
 ): BrainStreamFn {
   if (route.unauthorized) throw unauthorizedError(route.unauthorized);
   if (route.refused) throw refusedPickError(route.refused);
@@ -288,8 +287,8 @@ export function routeStream(
     localPin: (ref) => (ref === pinnedRef ? local : null),
     // The turn's local-first probes; for a picked route (none resolved up front) the SAME
     // memoized probe, read only when Hybrid falls back from a failed pick to Auto.
-    probes: async () => route.localFirst?.probes ?? localFirstCandidates(),
-    ...(route.accounts ? { accounts: route.accounts } : {}),
+    probes: async () => gatewayOnly ? [] : route.localFirst?.probes ?? localFirstCandidates(),
+    ...(!gatewayOnly && route.accounts ? { accounts: route.accounts } : {}),
     cloud: () => cloud,
     // The bridge's fetch answers a page runtime's root (`http://bfi.local`, …) from the
     // webview's engines and passes every other runtime's request to the global fetch.
@@ -319,48 +318,36 @@ export function gatewayStreamForRoute(route: ModelRoute, apiKey: string | undefi
     : null;
 }
 
-/**
- * A non-streaming completion on a route — the twin of {@link routeStream} for the
- * surfaces that summarize rather than converse (the codebase scanner). Keeping both
- * branches here is what stops a non-chat surface quietly staying on the gateway when the
- * user has pinned a local model.
- */
+/** Collect a routed turn. Images must stay on the gateway even on Hybrid retries. */
 export async function routeComplete(
   route: ModelRoute,
   secrets: vscode.SecretStorage,
   messages: ChatMessage[],
   signal?: AbortSignal,
-  options?: CompletionOptions,
+  options?: Pick<Parameters<BrainStreamFn>[0], "temperature" | "maxTokens">,
 ): Promise<string> {
   if (route.unauthorized) throw unauthorizedError(route.unauthorized);
   if (route.refused) throw refusedPickError(route.refused);
-  const model = route.pickUnavailable ? undefined : route.model; // answered with Auto: the gateway is never sent a local ref
-  if (hasImageParts(messages)) {
-    // An image goes to a vision model through the gateway - never to an on-device text model.
-    if (route.local || localOnly(route)) throw new Error(IMAGE_NEEDS_GATEWAY);
-    if (routeNeedsSpecificModel(route)) throw new Error(NO_SPECIFIC_MODEL);
-    assertPlatformCapability("gateway-inference");
-    return complete(secrets, messages, model, signal, options);
-  }
-  const text = textOnly(messages);
-  if (route.local) return completeLocal(route.local.endpoint, route.local.model, text, signal, hostPageEngines.fetch());
+  const vision = hasImageParts(messages);
+  if (vision && (route.local || localOnly(route))) throw new Error(IMAGE_NEEDS_GATEWAY);
   if (routeNeedsSpecificModel(route)) throw new Error(NO_SPECIFIC_MODEL);
-  const signedIn = Boolean(await getApiKey(secrets));
-  if (route.localFirst) {
-    const cloudPermitted = !localOnly(route) && platformPolicy().allows("gateway-inference") && signedIn;
-    return completeLocalFirst({
-      probes: route.localFirst.probes,
-      messages: text,
-      cloud: cloudPermitted ? () => complete(secrets, messages, model, signal, options) : null,
-      noModel: localOnly(route) || signedIn ? NO_LOCAL_MODEL : NOT_SIGNED_IN,
-      fetch: hostPageEngines.fetch(),
-      ...(signal ? { signal } : {}),
-      onAttempt: logLocalFirstAttempt,
-    });
-  }
-  if (localOnly(route)) throw new Error(NO_LOCAL_MODEL);
-  assertPlatformCapability("gateway-inference");
-  return complete(secrets, messages, model, signal, options);
+  if (vision || routeRequiresSignIn(route)) assertPlatformCapability("gateway-inference");
+  const key = localOnly(route) ? undefined : await getApiKey(secrets);
+  if (vision && !key) throw new Error(NOT_SIGNED_IN);
+  const model = route.pickUnavailable ? undefined : route.model;
+  const policy: NonNullable<HostModelStreamInput["failoverPolicy"]> = async (call) => {
+    const { readFailoverSettings } = await import("../bfApi/failoverPreferences");
+    return hostFailoverPolicy(null, await readFailoverSettings(secrets))(call);
+  };
+  const stream = routeStream(route, key, undefined, policy, vision);
+  const result = await stream({
+    messages: (vision ? messages : textOnly(messages)).map(m => ({ ...m, content: m.content ?? "" })),
+    ...(model ? { model, modelStrict: route.modelStrict || route.inferenceMode === "specific" } : {}),
+    ...(route.routingMode ? { routingMode: route.routingMode } : {}),
+    ...options,
+    ...(signal ? { signal } : {}),
+  });
+  return result.text;
 }
 
 /**
@@ -378,7 +365,7 @@ async function completeOnDevice(
   onServed?: (modelRef: string) => void,
 ): Promise<string> {
   return completeLocalFirst({
-    probes: await probeOnDeviceRuntimes(getLocalModelsConfig()),
+    probes: await probeAutomaticRuntimes(getLocalModelsConfig()),
     messages: textOnly(messages),
     cloud: null,
     noModel: NO_LOCAL_MODEL,

@@ -58,6 +58,7 @@ export function worldRoomLabels(): Record<string, string> {
     uploadDesign: t("Upload design"),
     uploadDesignFailed: t("That file is not a room design."),
     uploadDesignTooBig: t("That file is too big to be a room design."),
+    newerVersion: t("This room was saved by a newer version, so it can only be viewed here. Update to change it."),
     sell: t("Sell in the marketplace"),
     sellHint: t("Other teams install a copy of this room and meet in it."),
     saveFirst: t("Change anything in the room and it becomes a design you can sell."),

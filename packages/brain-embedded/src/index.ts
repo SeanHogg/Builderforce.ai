@@ -84,6 +84,7 @@ export {
   MAX_FAILOVER_MODELS,
 } from './failoverPolicy';
 export { changedPreferences } from './changedPreferences';
+export { createByoPreference } from './byoPreference';
 export type { FailoverPolicy, FailoverMode, FailoverSettings, FailoverPolicyInput } from './failoverPolicy';
 export type { ModelFallbackChannel } from './modelFallback';
 export type { HostLocalPin, HostModelStreamInput, ModelFallbackEvent } from './hostModelStream';

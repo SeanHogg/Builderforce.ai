@@ -130,7 +130,7 @@ export function formatRunProgress(p: RunProgress, opts: FormatRunProgressOptions
     lines.push(
       `${scope}Time: ${progressDuration(active)} wall clock · ${progressDuration(p.modelMs)} in the model · ${progressDuration(p.toolMs)} in tools`
       + `${p.slowestStep ? ` · slowest ${p.slowestStep.label} (${progressDuration(p.slowestStep.ms)})` : ''}`
-      + `${p.idleMs > 0 ? ` · ${progressDuration(p.idleMs)} waiting on the user between turns, excluded (span ${progressDuration(p.wallClockMs)})` : ''}`,
+      + `${p.idleMs > 0 ? ` · ${progressDuration(p.idleMs)} unmeasured gaps excluded (span ${progressDuration(p.wallClockMs)})` : ''}`,
     );
   }
 

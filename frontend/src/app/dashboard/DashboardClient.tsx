@@ -12,7 +12,9 @@ import { mayRender, useRequireSession } from '@/lib/useRequireSession';
 import { useProjectScope } from '@/lib/ProjectScopeContext';
 import { useOnboardingPrompt } from '@/lib/onboarding';
 import { useFounderJourney } from '@/lib/useFounderJourney';
-import { groupsForStage, NAV_GROUPS, type Stage } from '@/lib/navGroups';
+import { hrefReachable, useNavPlaces } from '@/lib/destinations/useNavPlaces';
+import type { Stage } from '@/lib/navGroups';
+import { firstReachable, railRows } from '@/lib/navPlaces';
 import { ChatInput } from '@/components/ChatInput';
 import { ProjectsContent } from '@/components/ProjectsContent';
 import { TabCountBadge } from '@/components/TabCountBadge';
@@ -69,6 +71,7 @@ export default function DashboardPage() {
   const tenantId = tenant?.id != null ? Number(tenant.id) : undefined;
   const journey = useFounderJourney();
   const currentStage: Stage | null = journey.stage ?? null;
+  const { places } = useNavPlaces();
 
   const [projects, setProjects] = useState<Project[]>([]);
   const [agentHostList, setAgentHostList] = useState<AgentHost[]>([]);
@@ -217,14 +220,13 @@ export default function DashboardPage() {
     count: key === 'projects' && !loading ? scopedProjects.length : undefined,
   }));
 
-  // Idea has no destinations of its own in `navGroups.ts` (its one row, Create,
-  // IS the canvas) — its menu is these dashboard-native tabs instead. Make/Run/
-  // Measure reuse the same stage grouping the Sidebar renders (`groupsForStage`)
-  // rather than a second, dashboard-only list of the same destinations.
-  const stageGroups = activeStage === 'idea' ? null : groupsForStage(NAV_GROUPS, activeStage);
+  // Idea's one place, Sessions, IS the canvas — its menu is these dashboard-native
+  // tabs instead. The other areas list the same places the rail does (`railRows`)
+  // rather than a second, dashboard-only list of them.
+  const stagePlaces = activeStage === 'idea' ? [] : railRows(places, activeStage);
   const sections = activeStage === 'idea'
     ? tabRows.map(({ key, label, count }) => ({ id: key, label: count != null ? `${label} · ${count}` : label }))
-    : (stageGroups ?? []).map((group) => ({ id: group.id, label: tNav(group.labelKey) }));
+    : stagePlaces.map((row) => ({ id: row.id, label: tNav(row.labelKey) }));
 
   // Opened from anywhere in the operator shell this route renders inside
   // `ShellPanel`, which without this called it "Panel" — the generic fallback —
@@ -243,8 +245,9 @@ export default function DashboardPage() {
   });
   usePublishReferenceSelect((id) => {
     if (activeStage === 'idea') { selectTab(id as DashboardTab); return; }
-    const group = stageGroups?.find((g) => g.id === id);
-    if (group) router.push(group.href);
+    const row = stagePlaces.find((place) => place.id === id);
+    const target = row && firstReachable(row.views, (href) => hrefReachable(href, isAuthenticated));
+    if (target) router.push(target.href);
   });
   usePublishStageSelect(setActiveStage);
   // Opened as a panel, the rail IS the tab bar — so the inline one below would be

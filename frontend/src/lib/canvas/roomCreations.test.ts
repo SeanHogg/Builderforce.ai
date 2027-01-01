@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { ROOM_SEAT_RADIUS, ROOM_WALL_Z } from '@builderforce/stage3d/pure';
 import { ROOM_SESSION_WALL_REACH, placeSessionInRoom } from './roomSession';
 import {
-  ROOM_CREATION_ROW_CAPACITY, ROOM_CREATION_SPACING, ROOM_MODEL_SIZE,
-  defaultRoomCreationSpot, fitModelToRoom, isRoomCreationKind, placeCreationInRoom,
+  ROOM_CREATION_ROW_CAPACITY, ROOM_CREATION_SPACING,
+  defaultRoomCreationSpot, isRoomCreationKind, placeCreationInRoom,
 } from './roomCreations';
 import { readRoomSpot, roomSpotKey, writeRoomSpot } from './roomSpots';
 
@@ -62,40 +62,6 @@ describe('placeCreationInRoom', () => {
       expect(placed.position).toEqual(placeSessionInRoom(spot).position);
       expect(placed.rotation).toEqual([0, 0, 0]);
     }
-  });
-});
-
-describe('fitModelToRoom', () => {
-  // A Z-up column 2 units tall on a 1×1 base, off to one side of the origin.
-  const column = [
-    { vertices: [[10, 10, 0], [11, 10, 0], [11, 11, 2]] as [number, number, number][] },
-    { vertices: [[10, 11, 0], [11, 11, 2], [10, 10, 2]] as [number, number, number][] },
-  ];
-
-  it('stands a Z-up model upright, rests it on y = 0 and scales its largest side to the model size', () => {
-    const fitted = fitModelToRoom(column);
-    const ys = Array.from(fitted).filter((_, index) => index % 3 === 1);
-    expect(Math.min(...ys)).toBeCloseTo(0);
-    expect(Math.max(...ys)).toBeCloseTo(ROOM_MODEL_SIZE);
-  });
-
-  it('centres the model over its stand', () => {
-    const fitted = Array.from(fitModelToRoom(column));
-    const xs = fitted.filter((_, index) => index % 3 === 0);
-    const zs = fitted.filter((_, index) => index % 3 === 2);
-    expect(Math.min(...xs) + Math.max(...xs)).toBeCloseTo(0);
-    expect(Math.min(...zs) + Math.max(...zs)).toBeCloseTo(0);
-  });
-
-  it('fans a polygon into triangles and drops a corner that is not a number', () => {
-    const quad = [{ vertices: [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]] as [number, number, number][] }];
-    expect(fitModelToRoom(quad)).toHaveLength(2 * 3 * 3);
-    const broken = [{ vertices: [[0, 0, 0], [Number.NaN, 0, 0], [1, 1, 0]] as [number, number, number][] }];
-    expect(fitModelToRoom(broken)).toHaveLength(0);
-  });
-
-  it('returns nothing for an empty mesh, so the stand shows the picture instead', () => {
-    expect(fitModelToRoom([])).toHaveLength(0);
   });
 });
 

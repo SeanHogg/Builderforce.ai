@@ -8,7 +8,7 @@ import type { ThemeColors, WorldColors } from '../../../scene/themeTokens';
 import type { AgentWorldRow } from '../../../viewSpec/agentWorldTypes';
 import { placeActions, type WorkspaceSiteValue } from '../hq/siteContext';
 import { placeHandle } from '../placeHandle';
-import { lotLook, lotRoofColour, lotShape, type LotLook, type LotShape, type LotState } from './lotLayout';
+import { lotLook, lotRoofColour, lotShape, lotStands, type LotLook, type LotShape, type LotState } from './lotLayout';
 
 /** A lot's paint: its pad, its storeys' body, its roof (the site's own colour) and its beacon. */
 export interface LotColours {
@@ -46,11 +46,12 @@ export type LotSite = LotState & Pick<WorkspaceSiteValue, 'placeAction'>;
 
 /** Every lot's view, in the host's order of its sites (the order `lotAnchors` anchors their signs in). */
 export function lotViews(rows: readonly AgentWorldRow[], site: LotSite, colors: LotThemeColors, world: WorldColors | null): LotView[] {
+    const stands = lotStands(rows);
     return rows.map((row, index) => {
         const look = lotLook(site.run?.[row.id]);
         return {
             row,
-            shape: lotShape(index, site.folders?.[row.id]),
+            shape: lotShape(index, site.folders?.[row.id], stands[index]),
             look,
             colours: lotColours(index, colors, world),
             handle: placeHandle(row, look.running, { actions: placeActions(site, row.id) }),

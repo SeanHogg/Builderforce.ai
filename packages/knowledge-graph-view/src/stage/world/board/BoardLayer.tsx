@@ -1,6 +1,6 @@
 /**
  * The board's world layer (`worldLayers.ts`, id `board`): the adapter that reads the shell's places (`usePlaceLayer`) and
- * lays the board behind the HQ, its pad tagged for its rows (landmark `board`: Board, Ideas) and every card lying on it,
+ * lays the board behind the HQ (a card a person moved lies on its own spot instead, `placeRows`), its pad tagged for its rows (landmark `board`: Board, Ideas) and every card lying on it,
  * each tagged for its own row. The visuals (`BoardPad`, `BoardCard`) take only what `boardScene` derives here; the board's
  * plate comes from the one place-plate system (`placeAnchors`, anchor `board`). Everything it draws is in design units,
  * scaled by `U`.
@@ -16,6 +16,8 @@ import { rowsIn } from '../placeRegistry';
 import { usePlaceLayer } from '../usePlaceLayer';
 import { useShapeGeometry } from '../worldShapes';
 import { boardBands, boardPadFor, cardSlots, type BoardPadRect, type Slot } from './boardLayout';
+import { placeRows, slottedCount } from '../field/placedSlots';
+import { CARD_SIZE, cardSharpness, type CardSize } from './cardFace';
 import { cardLines, cardTones, type CardTones } from './cardTexture';
 import { BoardCard, CARD_PLANE } from './BoardCard';
 import { BoardPad } from './BoardPad';
@@ -27,6 +29,7 @@ export interface BoardCardScene {
     key: string;
     tag: PlaceTag;
     slot: Slot;
+    size: CardSize;
     title: string;
     lines: string[];
     tones: CardTones;
@@ -51,13 +54,14 @@ export function boardScene(
 ): BoardScene {
     const board = rowsIn(site.places, 'board');
     const padTag = board.length ? sharedPlaceHandle(board, site) : undefined;
-    const slots = cardSlots(cards.length);
+    const stands = placeRows<AgentWorldRow, Slot & { size: CardSize }>(cards, (count) => cardSlots(count).map((slot) => ({ ...slot, size: CARD_SIZE })),
+        ({ x, z, width, depth }) => ({ x, z, size: { width, depth } }));
     const bands = boardBands(cards.length, colors, world);
     return {
         padTag,
-        pad: boardPadFor(board.length, cards.length),
+        pad: boardPadFor(board.length, slottedCount(cards)),
         cards: cards.map((row, i) => ({
-            key: row.id, tag: placeHandle(row), slot: slots[i]!, title: row.title, lines: cardLines(row.detail),
+            key: row.id, tag: placeHandle(row), slot: { x: stands[i]!.x, z: stands[i]!.z }, size: stands[i]!.size, title: row.title, lines: cardLines(row.detail),
             tones: cardTones(colors, bands[i]!),
         })),
     };
@@ -68,11 +72,12 @@ export function BoardLayer({ colors, world }: WorldLayerProps) {
     const layer = usePlaceLayer();
     if (!layer) return null;
     const { pad, padTag, cards } = boardScene(layer.site, layer.places.cards, colors, world);
-    if (!pad) return null;
+    if (!pad && !cards.length) return null;
+    const sharpness = cardSharpness(cards.length);
     return <group scale={U}>
-        <group userData={padTag}><BoardPad pad={pad} color={colors.plaza} /></group>
+        {pad && <group userData={padTag}><BoardPad pad={pad} color={colors.plaza} /></group>}
         {cards.map((card) => <group key={card.key} userData={card.tag}>
-            <BoardCard slot={card.slot} title={card.title} lines={card.lines} tones={card.tones} plane={plane} />
+            <BoardCard slot={card.slot} size={card.size} sharpness={sharpness} title={card.title} lines={card.lines} tones={card.tones} plane={plane} />
         </group>)}
     </group>;
 }

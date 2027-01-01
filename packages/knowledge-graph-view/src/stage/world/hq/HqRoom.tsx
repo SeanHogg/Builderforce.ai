@@ -13,7 +13,8 @@
 
 import type { ReactNode } from 'react';
 import { useMemo } from 'react';
-import { RoomFurnitureLayer, furnitureDims, type RoomPalette } from '@builderforce/stage3d';
+import { visibleRoomFurniture } from '@builderforce/creation-canvas-contract';
+import { RoomFurnitureLayer, furnitureDims, uploadedModelRenderer, type RoomPalette } from '@builderforce/stage3d';
 import type { ThemeColors } from '../../../scene/themeTokens';
 import type { AgentWorldCopy, WorldRoom } from '../../../viewSpec/agentWorldTypes';
 import { Part } from '../landmarks/parts';
@@ -37,13 +38,18 @@ export interface HqRoomProps {
     /** The picked piece (`pickedPiece.ts`), drawn with its selection ring while designing. */
     picked?: string | null;
     furnitureCopy: AgentWorldCopy['furniture'];
+    /** What an uploaded model's box says while its file loads, and when it cannot be drawn. */
+    modelCopy: Pick<AgentWorldCopy, 'modelLoading' | 'modelFailed'>;
     /** Lies on the first table, at its top's centre; absent or no table ⇒ nothing. */
     tableTop?: ReactNode;
     /** Wraps the shell (floor, walls, table top) — the layer's tagged group. Absent ⇒ untagged. */
     wrapShell?: (shell: ReactNode) => ReactNode;
 }
 
-export function HqRoom({ colors, palette, room, designing, picked = null, furnitureCopy, tableTop, wrapShell }: HqRoomProps) {
+export function HqRoom({ colors, palette, room, designing, picked = null, furnitureCopy, modelCopy, tableTop, wrapShell }: HqRoomProps) {
+    const readModel = room?.readModel;
+    const { modelLoading: loading, modelFailed: failed } = modelCopy;
+    const renderModel = useMemo(() => readModel && uploadedModelRenderer(readModel, { loading, failed }), [readModel, loading, failed]);
     const given = room?.design;
     const stored = useMemo(() => hqDesignOf(given), [given]);
     const pieces = useRoomFurnitureTags(stored, room, furnitureCopy, designing, picked);
@@ -51,11 +57,11 @@ export function HqRoom({ colors, palette, room, designing, picked = null, furnit
     const shell = useMemo(() => hqShell(design.floor.width, design.floor.depth, design.wall.height), [design]);
     const floorColor = design.floor.color ?? colors.roomFloor;
     const wallColor = design.wall.color ?? colors.worldWall;
-    const table = design.furniture.find((piece) => piece.kind === 'tableRound' || piece.kind === 'tableLong');
+    const table = visibleRoomFurniture(design).find((piece) => piece.kind === 'tableRound' || piece.kind === 'tableLong');
     const body = <>
         <Part shape={boxShape(shell.floor.size)} color={floorColor} at={[...shell.floor.at]} shadow="receive" />
         {shell.walls.map((part) => <Part key={part.id} shape={boxShape(part.size)} color={wallColor} at={[...part.at]} surface={WALL_SURFACE} />)}
-        {table && tableTop != null && <group position={[table.position[0], shell.floorTop + furnitureDims(table).h + TABLE_TOP_LIFT, table.position[2]]}>
+        {table && tableTop != null && <group position={[table.position[0], shell.floorTop + table.position[1] + furnitureDims(table).h + TABLE_TOP_LIFT, table.position[2]]}>
             {tableTop}
         </group>}
     </>;
@@ -63,7 +69,7 @@ export function HqRoom({ colors, palette, room, designing, picked = null, furnit
         {wrapShell ? wrapShell(body) : <group>{body}</group>}
         <group position-y={shell.floorTop}>
             <pieces.Provider value={pieces.tagOf}>
-                <RoomFurnitureLayer design={design} palette={palette} designing={pieces.designing} />
+                <RoomFurnitureLayer design={design} palette={palette} designing={pieces.designing} renderModel={renderModel} />
             </pieces.Provider>
         </group>
     </group>;

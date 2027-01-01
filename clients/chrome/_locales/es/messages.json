@@ -741,6 +741,50 @@
     "message": "Premium: se cobra a coste + 1 ¢ por solicitud",
     "description": "Funding line: premium model"
   },
+  "failoverAutoSelect": {
+    "message": "Seleccionar otro modelo automáticamente si falla",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverAutoSelectHint": {
+    "message": "Si el modelo que elegiste falla, prueba otro de los tuyos en lugar de detenerse.",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverListHeading": {
+    "message": "Modelos de respaldo, en orden",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverListEmpty": {
+    "message": "Aún no hay modelos de respaldo: el turno se detiene si tu elección falla.",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverAddModel": {
+    "message": "Añadir un modelo de respaldo",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverListFull": {
+    "message": "La lista de respaldo está llena: quita un modelo para añadir otro.",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverAccountOrder": {
+    "message": "Cuentas propias en orden",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverCloudOrder": {
+    "message": "Usar el orden de la nube",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverMoveUp": {
+    "message": "Subir",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverMoveDown": {
+    "message": "Bajar",
+    "description": "Connected account and model failover controls"
+  },
+  "failoverRemove": {
+    "message": "Quitar",
+    "description": "Connected account and model failover controls"
+  },
   "optPaidCostDetail": {
     "message": "{input} de entrada / {output} de salida por 1 M de tokens + $$0.01 por solicitud",
     "description": "Premium price line; keep {input} and {output}"

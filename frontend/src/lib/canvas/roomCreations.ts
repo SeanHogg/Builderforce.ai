@@ -91,8 +91,6 @@ export function roomToolNote(kind: CreationObjectKind): string | null {
   return isRoomCreationKind(kind) ? ROOM_CREATION_TOOL_NOTE : null;
 }
 
-/** Metres a model stands tall on its plinth, whatever units its file was written in. */
-export const ROOM_MODEL_SIZE = 0.9;
 /**
  * The row creations stand in until somebody moves them: behind the ring of chairs and
  * short of the wall's reach, so none starts under a chair or hung on the wall. The standup room's back wall is at
@@ -121,48 +119,6 @@ export function defaultRoomCreationSpot(index: number): RoomSpot {
   const offset = column === 0 ? 0 : Math.ceil(column / 2) * (column % 2 === 1 ? 1 : -1);
   const z = row === 0 ? ROOM_CREATION_ROW_Z : ROOM_CREATION_FRONT_Z + (row - 1) * ROOM_CREATION_FRONT_STEP;
   return { x: offset * ROOM_CREATION_SPACING, z };
-}
-
-/**
- * A model's triangles as vertex positions for the room.
- *
- * Mesh files are Z-up and the room is Y-up — the same swap the card preview makes
- * (`creativeGeometry.ts`), so a model stands the way its picture shows it. It is then
- * scaled so its largest side is `size` whatever units the file was written in,
- * centred over its stand, and rested on it (lowest point at y = 0). Polygons with
- * more than three corners are fanned into triangles; non-finite corners are dropped.
- * Returns an empty array when there is nothing drawable, so the caller shows the
- * picture instead.
- */
-export function fitModelToRoom(
-  triangles: readonly { vertices: readonly (readonly [number, number, number])[] }[],
-  size = ROOM_MODEL_SIZE,
-): Float32Array {
-  const points: number[] = [];
-  const push = ([mx, my, mz]: readonly [number, number, number]) => { points.push(mx, mz, -my); };
-  for (const { vertices } of triangles) {
-    const corners = vertices.filter((corner) => corner.every(Number.isFinite));
-    for (let index = 1; index + 1 < corners.length; index += 1) {
-      push(corners[0]!); push(corners[index]!); push(corners[index + 1]!);
-    }
-  }
-  if (!points.length) return new Float32Array();
-
-  const min = [Infinity, Infinity, Infinity];
-  const max = [-Infinity, -Infinity, -Infinity];
-  for (let index = 0; index < points.length; index += 1) {
-    const axis = index % 3;
-    min[axis] = Math.min(min[axis]!, points[index]!);
-    max[axis] = Math.max(max[axis]!, points[index]!);
-  }
-  const extent = Math.max(max[0]! - min[0]!, max[1]! - min[1]!, max[2]! - min[2]!);
-  const scale = extent > 0 ? size / extent : 1;
-  const origin = [(min[0]! + max[0]!) / 2, min[1]!, (min[2]! + max[2]!) / 2];
-  const fitted = new Float32Array(points.length);
-  for (let index = 0; index < points.length; index += 1) {
-    fitted[index] = (points[index]! - origin[index % 3]!) * scale;
-  }
-  return fitted;
 }
 
 /**

@@ -33,6 +33,8 @@ import {
   AGENT_WORLD_ROOM_MESSAGES, AGENT_WORLD_SELECT_PROJECT,
 } from './agentWorldFrames';
 import { MODEL_FILE_HOST_MESSAGES, MODEL_STUDIO_HOST_MESSAGES } from './bridgeProtocol/modelMessages';
+import { SKILLS_CALL } from './worldPanelPart';
+import { WORLD_SECTIONS_MESSAGES } from './worldSections/protocol';
 // The model slices (model-file frames, the Model Studio panel and its role frame) live in their own file.
 export * from './bridgeProtocol/modelMessages';
 
@@ -59,6 +61,8 @@ export const SHARED_HOST_MESSAGES = [
    * (`ChatRailFrame`) to a webview that read a chat, whenever a commit touches that rail.
    */
   'local.chatRail',
+  /** Ask for a folder to open (the no-folder notice's button). */
+  'workspace.openFolder',
   /** Run the sign-in command (the webview cannot execute commands). */
   'signin',
   'signout',
@@ -234,31 +238,22 @@ export const PAGE_ENGINE_HOST_MESSAGES = [
 /** Project 360 and the project pages. */
 export const PROJECT_HOST_MESSAGES = ['p360.action', 'page.action', 'agentWorld.openRecord', 'agentWorld.board', 'agentWorld.place'] as const;
 
-/** The Evermind sidebar view — the host owns these because only it has a filesystem. */
+/** The World's Evermind page (`panels/evermindPlace.ts`) — the host owns these because only it has a filesystem. */
 export const EVERMIND_HOST_MESSAGES = [
   'evermind.pickMemory',
   'evermind.compactMemory',
   'evermind.copyText',
+  /** Request/response `{ canManage }`: whether this caller may rename, delete or train a model. */
+  'evermind.access',
+  /** Read the model again; the host answers with a `refresh` frame. */
+  'evermind.refresh',
 ] as const;
 
 /**
- * The Skills sidebar view (`experience/skillsView.ts`). Its page also sends `ready`, `run.start`
- * and `run.stop`, which the Brain slice already names; this slice holds the rest. `skills.mounted`
- * is the screen's own "I am listening": the host's `state` frame is only sent after it.
+ * The World's Procedures page (`experience/skillsPlace.ts`): one envelope (`{ call }`), because its calls are
+ * named `ready`, `run.start` and `run.stop`, which the chat sharing this vocabulary already uses.
  */
-export const SKILLS_HOST_MESSAGES = [
-  'skills.mounted',
-  'enable',
-  'phone.set',
-  'program.pick',
-  'record.start',
-  'record.stop',
-  'review.compile',
-  'review.discard',
-  'approval.answer',
-  'skill.schedule',
-  'skill.delete',
-] as const;
+export const SKILLS_HOST_MESSAGES = [SKILLS_CALL] as const;
 
 /** Open a World audit finding at its source location. */
 export const AUDIT_HOST_MESSAGES = ['audit.source'] as const;
@@ -321,6 +316,8 @@ export const HOST_MESSAGES = [
   ...AGENT_WORLD_HOST_MESSAGES,
   /** The World's HQ room (`agentWorld/worldRoomHost.ts`), answered by the same World panel. */
   ...AGENT_WORLD_ROOM_MESSAGES,
+  /** The lists in the World's tabs (`worldSections/feed.ts`). */
+  ...WORLD_SECTIONS_MESSAGES,
 ] as const;
 
 export type SharedHostMessage = (typeof SHARED_HOST_MESSAGES)[number];

@@ -9,7 +9,7 @@
  * attendee, or — for a project meeting — a member of that project's team. A tenant-wide
  * meeting (no project) is open to any authenticated tenant member holding the link.
  */
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { meetings, meetingAttendees } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
@@ -34,11 +34,22 @@ export async function canAccessMeeting(
     ?? await db.select().from(meetingAttendees)
       .where(scopedToTenant(meetingAttendees, caller.tenantId, eq(meetingAttendees.meetingId, meeting.id)));
   if (listed.some((a) => a.memberRef === userId)) return true;
-  if (meeting.projectId != null) {
-    const members = await loadProjectTeamMembers(db, meeting.projectId, caller.tenantId);
-    return members.some((m) => m.memberRef === userId);
-  }
+  if (meeting.projectId != null) return canAccessProjectMeetings(db, { ...caller, userId }, meeting.projectId);
   return true; // tenant-wide meeting: any tenant member with the link
+}
+
+/** Whether the caller may access EVERY meeting of a project: the two clauses of {@link canAccessMeeting} that do not depend on the meeting. */
+export async function canAccessProjectMeetings(db: Db, caller: MeetingCaller, projectId: number): Promise<boolean> {
+  if (hasMinRole(caller.role as TenantRole, TenantRole.MANAGER)) return true;
+  const members = await loadProjectTeamMembers(db, projectId, caller.tenantId);
+  return members.some((m) => m.memberRef === caller.userId);
+}
+
+/** The clauses of {@link canAccessMeeting} that name the caller (organizer, listed attendee), for a read of many meetings. */
+export function ownMeetingSql(caller: Pick<MeetingCaller, 'tenantId' | 'userId'>): SQL {
+  return sql`(${meetings.createdBy} = ${caller.userId} OR EXISTS (
+    SELECT 1 FROM ${meetingAttendees} listed
+    WHERE listed.meeting_id = ${meetings.id} AND listed.tenant_id = ${caller.tenantId} AND listed.member_ref = ${caller.userId}))`;
 }
 
 /** The meeting whose media room key this is, in the caller's tenant, or null. */

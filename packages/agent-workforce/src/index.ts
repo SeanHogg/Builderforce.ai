@@ -3,6 +3,7 @@ export * from "./events.js";
 export * from "./knowledge.js";
 export * from "./connectedMemory.js";
 export * from "./canvasToolHttp.js";
+export * from "./canvasToolExtension.js";
 export * from "./platformCheckpointStore.js";
 export * from "./platformInbox.js";
 export * from "./hostIdentity.js";

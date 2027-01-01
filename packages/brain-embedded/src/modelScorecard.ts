@@ -20,6 +20,7 @@
  * Responses adapter on the production API until that deploy lands.
  */
 import type { BrainTraceEvent } from './brainTriage';
+import { clientPinOf, localRuntime } from '@seanhogg/builderforce-local-inference';
 import { formatBytes } from '@builderforce/format-bytes';
 import { STOPPED_TURN_STEP } from './stoppedTurn';
 
@@ -168,6 +169,8 @@ export interface ModelTurn {
   index: number;
   /** Model that answered (resolved). */
   model: string;
+  /** Registry label for the client runtime that actually answered. */
+  engine?: string;
   /** What was requested when it differed from {@link model} (failover / downgrade). */
   requestedModel?: string;
   toolCalls: number;
@@ -232,7 +235,9 @@ export function modelTurnLog(events: BrainTraceEvent[]): ModelTurn[] {
     }
     if (ev.category !== 'llm') continue;
     const calls = typeof args?.toolCalls === 'number' ? args.toolCalls : 0;
+    const served = clientPinOf(model);
     const turn: ModelTurn = {
+      ...(served ? { engine: localRuntime(served.provider).label } : {}),
       index: turns.length + 1,
       model,
       ...(requested ? { requestedModel: requested } : {}),
@@ -261,6 +266,7 @@ function formatOneTurn(t: ModelTurn): string {
   const model = t.requestedModel ? `${t.model} (requested ${t.requestedModel})` : t.model;
   const role = t.role ? `[${t.role}] ` : '';
   const parts: string[] = [];
+  if (t.engine) parts.push(t.engine);
   if (t.failed) {
     parts.push('FAILED');
   } else {

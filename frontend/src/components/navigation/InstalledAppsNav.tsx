@@ -1,7 +1,6 @@
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { Icon } from '@/components/ui/Icon';
 import { useInstalledCapabilityApps } from '@/lib/marketplace/useInstalledCapabilityApps';
+import { NavRow } from './NavRow';
 
 /**
  * "Apps" in the workspace rail — the capability apps this workspace installed
@@ -21,23 +20,16 @@ export function InstalledAppsNav({ pathname, collapsed, onNavigate }: {
     <div className="nav-stage" data-stage="apps" data-testid="installed-apps-nav">
       {!collapsed && <span className="ui-eyebrow nav-stage__label">{t('navTitle')}</span>}
       <div className="nav-stage__rows">
-        {apps.map((app) => {
-          const label = t(`${app.nameKey}.name` as never);
-          const active = pathname === app.homePath || pathname.startsWith(`${app.homePath}/`);
-          return (
-            <Link
-              key={app.id}
-              href={app.homePath}
-              onClick={onNavigate}
-              className={`nav-item ${active ? 'active' : ''} flex items-center`}
-              aria-current={active ? 'page' : undefined}
-              data-label={label}
-            >
-              <span className="nav-item-icon"><Icon source={app.nameKey} /></span>
-              <span className="nav-item-label">{label}</span>
-            </Link>
-          );
-        })}
+        {apps.map((app) => (
+          <NavRow
+            key={app.id}
+            href={app.homePath}
+            icon={app.nameKey}
+            label={t(`${app.nameKey}.name` as never)}
+            active={pathname === app.homePath || pathname.startsWith(`${app.homePath}/`)}
+            onNavigate={onNavigate}
+          />
+        ))}
       </div>
     </div>
   );

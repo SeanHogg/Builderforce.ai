@@ -6,6 +6,7 @@ import { useRunSnapshot } from '@seanhogg/builderforce-brain-embedded';
 import type { CreationConnectionKind } from '@builderforce/creation-canvas-contract';
 import { useCanvasLayoutViewport } from '@/components/canvas/useCanvasLayoutViewport';
 import type { ChatModelSelection } from '@/components/ChatInput';
+import { DEFAULT_BOARD_CAMERA } from '@/domains/canvas/infrastructure/localFirst/boardCamera';
 import { useToast } from '@/components/ToastProvider';
 import { useFormat } from '@/i18n/useFormat';
 import { useErrorText } from '@/i18n/useErrorMessage';
@@ -94,7 +95,7 @@ function useBoardRefs(flowWrapRef: RefObject<HTMLDivElement | null>) {
       shellRef, hydratedRef, revisionRef, commitRevision, revealObjectRef, composerDockRef, topChromeSpaceRef,
       inFlightRequestRef, inFlightUseCaseIdRef, turnScopeRef, turnToolCallsRef,
       lastSavedGraphRef, sessionOpenCorrelationRef: useRef(crypto.randomUUID()), currentGraphRef, saveInFlightRef,
-      activePresenceInitializedRef: useRef(false), activeMemberIdsRef: useRef<Set<string>>(new Set()), viewportRef: useRef({ x: 0, y: 0, zoom: 1 }),
+      activePresenceInitializedRef: useRef(false), activeMemberIdsRef: useRef<Set<string>>(new Set()), viewportRef: useRef({ ...DEFAULT_BOARD_CAMERA }),
       cursorRef: useRef<{ x: number; y: number } | null>(null),
       /** The live socket, when it is open — the channel pointer frames go out on. */
       liveSocketRef: useRef<WebSocket | null>(null),
@@ -132,6 +133,8 @@ function useBoardState({ sessionId, persistence, initialShareOpen, initialPresen
   const [connectionStyle, setConnectionStyleState] = useState<ConnectionStyle>(DEFAULT_CONNECTION_STYLE);
   const [title, setTitle] = useState('Untitled session');
   const [minimapOpen, setMinimapOpen] = useState(true);
+  /** The board opened with a camera of its own (`pendingViewportRef` holds it), so the flow must not fit over it. STATE: the flow renders on it. */
+  const [cameraStored, setCameraStored] = useState(false);
   const surfaceState = useCanvasSurfaceState({ initialModelComparisonIds, initialSurface, sessionId, nodes });
   const menus = useCanvasChromeMenus(initialShareOpen);
   /**
@@ -183,7 +186,7 @@ function useBoardState({ sessionId, persistence, initialShareOpen, initialPresen
     focus: focusState,
     live: { ...liveControls, liveRoom },
     drawing: { drawing, setDrawing, drawingMode: drawing !== null, canvasGesture, setCanvasGesture, connectionKind, setConnectionKind, connectionStyle, setConnectionStyleState },
-    view: { minimapOpen, setMinimapOpen, showHidden, setShowHidden, phoneViewport, runnableApp, title, setTitle, scopeMode, setScopeMode, evermindLiveByNodeId, setEvermindLiveByNodeId },
+    view: { minimapOpen, setMinimapOpen, cameraStored, setCameraStored, showHidden, setShowHidden, phoneViewport, runnableApp, title, setTitle, scopeMode, setScopeMode, evermindLiveByNodeId, setEvermindLiveByNodeId },
     branching: { branchParentId, setBranchParentId, mergeReview, setMergeReview, creatingBuild, setCreatingBuild },
     i18n: { fmt, locale, ...translators, errorText, router, toast },
     turn: { ...turnGate, canvasComposerId, canvasRun, thinking, brainRunStartedAt, brainTrace: canvasRun.trace, activeAgentIds, setActiveAgentIds },

@@ -1,4 +1,4 @@
-import { assetMaxBytes, bareMimeType } from '@builderforce/asset-limits';
+import { assetMaxBytes, bareMimeType, modelMimeType } from '@builderforce/asset-limits';
 import { isKeyOwnedByTenant } from '../../domain/shared/r2Keys';
 import { signPublishUpload, signUpload } from '../../infrastructure/auth/uploadSign';
 
@@ -74,6 +74,8 @@ export function extensionOf(fileName: string): string {
 
 export function isAllowedAsset(type: string, fileName: string): boolean {
   return ALLOWED_ASSET_TYPES.includes(type)
+    // 3D models (the one list is `@builderforce/asset-limits`'): always stored as a download, see `storeTenantAsset`.
+    || modelMimeType(type, fileName) !== null
     || ((!type || type === 'application/octet-stream') && ALLOWED_EXTENSIONS.includes(extensionOf(fileName)));
 }
 
@@ -165,16 +167,21 @@ export async function storeTenantAsset(
   if (!file) return { error: 'no-file' };
 
   // A recorded clip names its codecs (`video/webm;codecs=vp9`): the policy is about the type alone.
-  const type = bareMimeType(file.type);
-  const allowInline = isAllowedAsset(type, file.name);
-  const opaqueAttachment = options.private && !allowInline;
+  // A 3D model is stored under its own type, never the one the browser guessed.
+  const declared = bareMimeType(file.type);
+  const modelType = modelMimeType(declared, file.name);
+  const type = modelType ?? declared;
+  const allowed = isAllowedAsset(type, file.name);
+  const opaqueAttachment = options.private && !allowed;
   const maxBytes = assetMaxBytes(opaqueAttachment ? 'application/octet-stream' : type);
   if (file.size > maxBytes) return { error: 'too-large', maxBytes };
-  if (!opaqueAttachment && !allowInline) return { error: 'type-not-allowed', type };
+  if (!opaqueAttachment && !allowed) return { error: 'type-not-allowed', type };
+  // A model is read by `fetch`, never rendered by the browser itself: it is always served as a download, unsniffed.
+  const download = opaqueAttachment || modelType !== null;
 
   const key = options.private ? privateMediaKey(actor.tenantId, file.name) : assetKey(actor.tenantId, actor.userId, file.name);
   await bucket.put(key, file.stream(), {
-    httpMetadata: { contentType: opaqueAttachment ? 'application/octet-stream' : type, ...(opaqueAttachment ? { contentDisposition: 'attachment' } : {}) },
+    httpMetadata: { contentType: opaqueAttachment ? 'application/octet-stream' : type, ...(download ? { contentDisposition: 'attachment' } : {}) },
     customMetadata: { originalName: file.name, tenantId: String(actor.tenantId), ...(options.private ? { private: '1' } : {}) },
   });
 

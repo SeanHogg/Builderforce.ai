@@ -41,7 +41,7 @@ import type { BuiltinCtx, BuiltinTool } from './builtinToolContext';
 
 /**
  * The caller's own project, or a tool error — THE access check a project-scoped manifest
- * (or `runtime.agents.*`) tool runs before it reads or writes anything. It is the same tenant
+ * (or `runtime.agents.list`) tool runs before it reads or writes anything. It is the same tenant
  * boundary the blueprint catalog uses (`./ownedProjectId`), re-exported here so there is exactly one.
  */
 export { ownedProjectId };
@@ -194,7 +194,7 @@ async function addAgent(deps: AppManifestToolDeps, ctx: BuiltinCtx, a: Json): Pr
     path: MANIFEST_PATH,
     agent: a.agent,
     warnings: issueReport(issues).warnings,
-    instruction: `The agent is declared. Start a run with runtime.agents.start { projectId: ${projectId}, agentId: "${id}" }.`,
+    instruction: `The agent is declared. It runs with the app's workforce, in the browser workspace that has the project open: runtime.workforce_launch starts the workforce, runtime.workforce_assign gives "${id}" a task.`,
   };
 }
 

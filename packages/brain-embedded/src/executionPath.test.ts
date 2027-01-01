@@ -42,6 +42,20 @@ describe('executionPathOf', () => {
     expect(report.latest.totalMs).toBe(330);
   });
 
+  it('groups timed parent calls once, excluding preflight, earlier runs and concurrent children from tool totals', () => {
+    const wait = { stage: 'dispatch' as const, tool: 'wait_agents', runId: 'root', startedAt: 10 };
+    const events = [
+      ...span({ ...wait, runId: 'old', startedAt: 1 }, 400),
+      ...span(wait, 100),
+      ...span({ ...wait, startedAt: 110, status: 'failed' }, 200),
+      ...span({ ...wait, startedAt: 111, operation: 'platform_preflight' }, 2),
+      ...span({ ...wait, runId: 'child', parentRunId: 'root' }, 300),
+    ];
+    const lines = formatExecutionPath(executionPathOf([...events, ...events])!);
+    expect(lines).toContain('| tool.wait_agents | 2 | 300 | 100 | 200 | 1 |');
+    expect(lines).toContain('| dispatch | 2 | 300 | 100 | 200 | 1 |');
+  });
+
   it('keeps the worst status of a hop', () => {
     const events = [
       ...span({ runId: 'r1', stage: 'work', operation: 'acp_turn', startedAt: 0 }),

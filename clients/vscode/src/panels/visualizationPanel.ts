@@ -13,14 +13,14 @@ import { messageOf } from "../shared/messageOf";
 import { createAgentWorldLink, type AgentWorldHub } from "../agentWorld/agentWorldHub";
 import { releaseLauncherApproval } from "../composerCommands/launcherAgents/launcherApprovalBridge";
 import { bindHubApprovals, runKeyOfAsk } from "../agentWorld/askPort";
-import { buildProject360Labels } from "./project360Labels";
-import { buildProjectPageLabels } from "./projectPageLabels";
+import { worldPlaceFrameLabels } from "./worldPlaceFrameLabels";
+import type { WorldPanelMessage, WorldPanelPart, WorldPanelParts } from "./worldPanelPart";
 import { projectPlaceAction, type ProjectPlaceAction } from "./worldPlaceActions";
 import { pickWorldWorkspace } from "./pickWorldWorkspace";
 import { projectBoard } from "./worldBoard";
 import { openAuditSource } from "../audit/openAuditSource";
 import { surfaceError } from "../diagnostics/errorReporter";
-import { WORLD_BOARD_REQUEST, WORLD_PLACE_FRAME, isProjectPlace, type ProjectPlace, type BoardAction, type WorldPlace } from "./worldPlaceProtocol";
+import { WORLD_BOARD_REQUEST, WORLD_PLACE_FRAME, hostPlace, isProjectPlace, type ProjectPlace, type BoardAction, type WorldPlace } from "./worldPlaceProtocol";
 import {
   AGENT_WORLD_CONNECT, AGENT_WORLD_CONNECT_IDS, AGENT_WORLD_GO, AGENT_WORLD_LIBRARY, AGENT_WORLD_OPEN_COMMIT, AGENT_WORLD_PROJECTS,
   AGENT_WORLD_REPLAY_REQUEST, AGENT_WORLD_SELECT_PROJECT, AGENT_WORLD_LIBRARY_ACTIONS, worldGoPlace, type AgentWorldLibraryAction, type AgentWorldProjectsReply,
@@ -77,6 +77,14 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
     VisualizationPanel.projects = port;
   }
 
+  /** The parts that answer messages of their own (`registerWorldPlaces.ts`), set once at activation and made with each panel. */
+  private static createParts: WorldPanelParts | undefined;
+  private readonly parts: WorldPanelPart[];
+
+  static useParts(create: WorldPanelParts): void {
+    VisualizationPanel.createParts = create;
+  }
+
   private constructor(ctx: vscode.ExtensionContext, session: WorkspaceCanvasSession) {
     // In the editor area, NOT beside the user's file: the chat now lives in the sidebar,
     // so `Beside` would split whatever code editor is focused. Opened without stealing
@@ -111,9 +119,16 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
       },
     });
     this.worldLink = createAgentWorldLink({ hub: () => VisualizationPanel.world, post: (frame) => this.post(frame), log: (message) => console.warn(message) });
+    this.parts = VisualizationPanel.createParts?.({
+      post: (msg) => this.post(msg),
+      respond: (id, ok, result, error) => this.respond(id, ok, result, error),
+    }) ?? [];
     // The code band follows the editor only while the panel shows: hidden, it listens to nothing.
     this.followEditor(this.panel.visible);
-    this.panel.onDidChangeViewState((e) => this.followEditor(e.webviewPanel.visible), undefined, this.disposables);
+    this.panel.onDidChangeViewState((e) => {
+      this.followEditor(e.webviewPanel.visible);
+      for (const part of this.parts) part.setVisible?.(e.webviewPanel.visible);
+    }, undefined, this.disposables);
   }
 
   /** The editor listeners while the panel is visible (empty when hidden). */
@@ -186,8 +201,12 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
 
   private showPlace(place: WorldPlace) {
     this.place = place;
-    const labels = place.kind === "health" ? buildProject360Labels() : buildProjectPageLabels();
-    this.post({ type: WORLD_PLACE_FRAME, place, labels });
+    this.post({ type: WORLD_PLACE_FRAME, place, labels: worldPlaceFrameLabels(place) });
+  }
+
+  /** Posts a frame to the open panel, which stays at the place it shows. */
+  static send(msg: unknown): void {
+    VisualizationPanel.current?.post(msg);
   }
 
   /** Posts a frame to the open panel (nothing when none is open): `knowledge.view`. */
@@ -224,7 +243,8 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
       return;
     }
     try {
-      if (await this.onShellMessage(msg as unknown as { type: string } & Record<string, unknown>)) return;
+      if (await this.onShellMessage(msg as unknown as WorldPanelMessage)) return;
+      for (const part of this.parts) if (await part.handle(msg as unknown as WorldPanelMessage)) return;
     } catch (error) {
       surfaceError(error, "webview:agentWorld", vscode.l10n.t("The Agent World could not complete that action."));
       return;
@@ -239,7 +259,9 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
       return;
     }
     if (msg.type === WORLD_PLACE_FRAME) {
-      if (isProjectPlace(msg.kind)) await this.openProjectPlace(msg.kind);
+      const own = hostPlace(msg.kind);
+      if (own) this.showPlace(own);
+      else if (isProjectPlace(msg.kind)) await this.openProjectPlace(msg.kind);
       return;
     }
     if (msg.type === WORLD_BOARD_REQUEST) {
@@ -366,6 +388,7 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
 
   protected onDispose(): void {
     this.stopEditorFeed();
+    for (const part of this.parts) part.dispose?.();
     this.approvals?.dispose();
     this.worldLink.dispose();
     this.surface.dispose();

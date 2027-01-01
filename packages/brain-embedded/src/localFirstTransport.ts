@@ -25,6 +25,7 @@
 import {
   isLocalModelRef,
   localFirstPlan,
+  localRuntime,
   runLocalFirst,
   type LocalFirstAccount,
   type LocalFirstAttempt,
@@ -102,6 +103,28 @@ export const UTILITY_ROLE = 'utility';
  */
 export function isAccountPoolCall(call: { model?: string; routingMode?: 'auto' | 'byo_pool' }): boolean {
   return !call.model && call.routingMode === 'byo_pool';
+}
+
+/** Split the gateway cascade only where this host can serve a selected account.
+ * Each leg still uses runLocalFirst's abort and first-output commitment rules. */
+function orderedAccountPlan(plan: LocalFirstAttempt[], vendors: readonly string[], legs: Map<LocalFirstAttempt, string[]>): LocalFirstAttempt[] {
+  const cloud = plan.find((step) => step.kind === 'cloud');
+  const steps: LocalFirstAttempt[] = [];
+  for (const id of vendors) {
+    const local = plan.find((step) => step.kind === 'local' && localRuntime(step.provider).gatewayVendor === id);
+    if (local) steps.push(local);
+    else if (cloud) {
+      const previous = steps.at(-1);
+      const group = previous && legs.get(previous);
+      if (group) group.push(id);
+      else {
+        const leg = { ...cloud };
+        legs.set(leg, [id]);
+        steps.push(leg);
+      }
+    }
+  }
+  return steps;
 }
 
 /** What {@link createLocalFirstStream} needs from its host. */
@@ -218,7 +241,9 @@ export function createLocalFirstStream(input: LocalFirstStreamInput): StreamFn {
       // The account pool IS the strict BYO leg already; only an Auto cloud leg is split.
       ...(!accountPool && input.freeFirst === false ? { accountFirst: true } : {}),
     });
-    const plan = input.gate ? await input.gate(planned, routed) : planned;
+    const legs = new Map<LocalFirstAttempt, string[]>();
+    const plan = accountPool && opts.byoVendors?.length ? orderedAccountPlan(planned, opts.byoVendors, legs)
+      : input.gate ? await input.gate(planned, routed) : planned;
     if (plan.length === 0) throw new Error(input.noModel ?? NOT_SIGNED_IN);
     // A `trail` account runs only after a cloud leg failed before any output. Unless it then
     // streamed (and so owns the turn), a CLOUD error is the one surfaced, not the fallback's —
@@ -243,7 +268,9 @@ export function createLocalFirstStream(input: LocalFirstStreamInput): StreamFn {
           state.servingCloud = attempt.kind === 'cloud';
           if (attempt.kind === 'cloud') {
             // A leg with its own routing (account-first's accounts-only leg) names no model.
-            const leg = attempt.routingMode ? { ...routed, routingMode: attempt.routingMode } : cloudOpts;
+            const vendors = legs.get(attempt);
+            const leg = vendors ? { ...cloudOpts, byoVendors: vendors }
+              : attempt.routingMode ? { ...routed, routingMode: attempt.routingMode } : cloudOpts;
             try {
               return await input.cloud!(leg, committingHandlers(handlers, commit));
             } catch (e) {

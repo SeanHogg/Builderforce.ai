@@ -91,8 +91,8 @@ export function AgentWorldSurface({
     initialTab = 'needsYou', initiallyOpen, widePanel, stageLabels, onTab, focusTab, interactive = true, covered = false,
     asks = [], chats = [], agents = [], selected = null, reviews = [], changes = [], places = [], tabPanels, placePanels, onPlace,
     siteName, onSearch, onMore, hud, prompt, notInView, stages, onStage, workspacePicker, projects, onProject, onLibrary, onPinpoint, onOpenOnGithub,
-    budget, branch, events, editorTree, objectView: hostObject, room, board, connectHosts = CONNECT_HOSTS, onConnect, consolidation = CONSOLIDATION_ROWS, onGo, rewind,
-    header = 'shell',
+    budget, branch, events, editorTree, objectView: hostObject, room, board, connectHosts = CONNECT_HOSTS, onConnect, consolidation = CONSOLIDATION_ROWS, onGo, rewind, editing,
+    header = 'shell', hostNeedsCount = 0,
 }: AgentWorldSurfaceProps) {
     // A host with its own page header: no header row here, and the tools go into the host's mount.
     const hostTools = header === 'shell' ? undefined : header.tools;
@@ -215,6 +215,7 @@ export function AgentWorldSurface({
 
     const hostRoster = live ? tabPanels?.agents : undefined;
     const hostChats = live ? tabPanels?.chats : undefined;
+    const hostNeeds = live ? tabPanels?.needsYou : undefined;
     const openShellPlace = (id: string) => {
         if (id === 'room') setMode('design');
         else if (shell.mode === 'design') setMode('look');
@@ -228,7 +229,7 @@ export function AgentWorldSurface({
     const focusPanel = useCallback(() => { surface.current?.querySelector<HTMLButtonElement>('[data-testid="agent-world-object-close"]')?.focus(); }, []);
     // The world's places, their run state and the host's ONE place-action source (the object panel's Play / Publish).
     const { site: worldSite, openPlace } = useWorldSite({ places, openPlace: openShellPlace, pickPlace: pickSitePlace, picked: pickedPlace,
-        objectView: localPlace ? undefined : hostObject, canOpen: !!onPlace, focusPanel, room });
+        objectView: localPlace ? undefined : hostObject, canOpen: !!onPlace, focusPanel, room, editing });
     const search = (value: string) => { setQuery(value); graph?.search(value); onSearch?.(value); };
     const changeReplay = useCallback((next: ReplaySelection) => {
         setReplay(next);
@@ -270,7 +271,7 @@ export function AgentWorldSurface({
         const targets = Object.hasOwn(DEFAULT_STAGE_TARGETS, id) ? DEFAULT_STAGE_TARGETS[id as keyof typeof DEFAULT_STAGE_TARGETS] : [];
         if (!targets.some(target => goTo(target, go))) notWired(stages?.find(s => s.id === id)?.title ?? id);
     };
-    const needsCount = worldState ? activityState?.asks.length ?? 0 : asks.length;
+    const needsCount = (worldState ? activityState?.asks.length ?? 0 : asks.length) + (live ? hostNeedsCount : 0);
     const hostLine = [graph && hud?.breadcrumb, hud?.question, hud?.colourBy, hud?.height].filter(Boolean).join(' · ');
     const fullCtx: FullViewContext = { copy, board, connectHosts, onConnect, consolidation, onGo: target => { if (goTo(target, go)) closeFull(); else notWired(target); } };
     const panelObject = graphReview && objectView ? {
@@ -325,6 +326,7 @@ export function AgentWorldSurface({
                         needsCount={needsCount}
                         override={override}
                         panels={{ ...tabPanels, selected: selectedPane, editor, ...workforce.panels,
+                            needsYou: hostNeeds && workforce.panels.needsYou ? <>{workforce.panels.needsYou}{hostNeeds}</> : hostNeeds ?? workforce.panels.needsYou,
                             chats: hostChats && workforce.panels.chats ? <>{hostChats}{workforce.panels.chats}</> : hostChats ?? workforce.panels.chats,
                             agents: hostRoster && workforce.panels.agents ? <>{hostRoster}{workforce.panels.agents}</> : hostRoster ?? workforce.panels.agents }}
                         graphMount={graph && (tab === 'reviews' || tab === 'changes' && graph.hasChanges) ? setPanel : undefined}

@@ -1,22 +1,22 @@
 import type { PlanTier } from '@builderforce/spend-contract';
 import { useMemo } from 'react';
-import { useAuth } from '@/lib/AuthContext';
+import { useOptionalAuth } from '@/lib/AuthContext';
 import { getStoredTenant } from '@/lib/auth';
 import { useConsumption } from '@/lib/useConsumption';
 import { useAvailableForHire, useIsFreelancer, useIsSalesAssociate } from '@/lib/rbac';
 import { navGroupsForAccountType, type NavGroup } from '@/lib/navGroups';
-import { useNavigationFeatures } from '@/lib/NavigationFeaturesContext';
+import { useEnabledNavigationFeatures } from '@/lib/NavigationFeaturesContext';
 import { filterNavigationGroups } from '@/lib/navigationFeatures';
 import { listDestinations, type Destination } from './registry';
 
 /**
  * THE nav groups for the visitor who is here — account type applied, disabled
- * navigation features filtered out.
+ * navigation features and operator-only rows filtered out.
  *
  * It is a hook of its own because three surfaces were each composing it
- * themselves: `Sidebar` (which rail rows to draw), `useDestinations` below
- * (which doors the palette and the Brain may open) and `ShellIndex` (which
- * destination the shell panel is showing). Two had already drifted — the Sidebar
+ * themselves: the rail and the page header (through `useNavPlaces`) and
+ * `useDestinations` below (which doors the palette and the Brain may open).
+ * Two had already drifted — the Sidebar
  * carried a hand-rolled second copy of `findActiveGroup`'s prefix match as a
  * fallback, because the shared one resolves against the BUILDER registry and so
  * never matched a sales or freelancer route.
@@ -27,11 +27,13 @@ export function useNavGroups(): NavGroup[] {
   const isFreelancer = useIsFreelancer();
   const availableForHire = useAvailableForHire();
   const isSales = useIsSalesAssociate();
-  const { enabled } = useNavigationFeatures();
+  const enabled = useEnabledNavigationFeatures();
+  const isSuperadmin = useOptionalAuth()?.user?.isSuperadmin === true;
 
   return useMemo(
-    () => filterNavigationGroups(navGroupsForAccountType(isFreelancer, availableForHire, isSales), enabled),
-    [availableForHire, enabled, isFreelancer, isSales],
+    () => filterNavigationGroups(navGroupsForAccountType(isFreelancer, availableForHire, isSales), enabled)
+      .filter((group) => !group.superadminOnly || isSuperadmin),
+    [availableForHire, enabled, isFreelancer, isSales, isSuperadmin],
   );
 }
 
@@ -77,8 +79,6 @@ export function destinationHref(destination: GatedDestination): string {
  * `plan.effective` — see the registry's note on why that matters.
  */
 export function useDestinations(): GatedDestination[] {
-  const { user } = useAuth();
-  const isSuperadmin = !!user?.isSuperadmin;
   const consumption = useConsumption();
   const features = consumption?.features;
   const groups = useNavGroups();
@@ -86,7 +86,7 @@ export function useDestinations(): GatedDestination[] {
   return useMemo(() => {
     const isOwner = getStoredTenant()?.role === 'owner';
     return listDestinations(groups)
-      .filter((destination) => (!destination.superadminOnly || isSuperadmin) && (!destination.ownerOnly || isOwner))
+      .filter((destination) => !destination.ownerOnly || isOwner)
       .map((destination) => {
         // No feature declared, or no snapshot yet → nothing is KNOWN to be
         // locked. Defaulting to locked would flash every gated row as
@@ -100,5 +100,5 @@ export function useDestinations(): GatedDestination[] {
             : {}),
         };
       });
-  }, [features, groups, isSuperadmin]);
+  }, [features, groups]);
 }

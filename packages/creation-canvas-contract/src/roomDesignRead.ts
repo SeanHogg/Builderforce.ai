@@ -3,22 +3,25 @@
  * `.room.json`): the defensive reader, split out of `roomDesign.ts` (which keeps the document, the presets and the mutations).
  *
  * Version 1 (or no version) reads exactly as it always has: every piece clamped onto the floor. Version 2 (a design with a piece
- * standing outside the HQ room, `roomWorldPlacement.ts`) clamps pieces to the world's reach instead, and stays version 2.
+ * standing outside the HQ room, `roomWorldPlacement.ts`) clamps pieces to the world's reach instead, and stays version 2. Version 3
+ * (`roomStructure.ts`) also reads levels, layers, nesting and bindings, with the wider limits of a building. A version this code does
+ * not know is read as the newest it does, for showing only, and KEEPS its number: `isRoomDesignReadOnly` then stops every host from
+ * writing back a design whose new fields were never read.
  */
 
 import {
-  CANVAS_ROOM_DESIGN_SCHEMA_VERSION, ROOM_FURNITURE_KINDS, ROOM_FURNITURE_SPECS, ROOM_LAYOUT_CUSTOM,
-  defaultCanvasRoomDesign, isRoomLayoutId, roomFurnitureModel, roomLayoutDesign, roomSafeUrl,
-  type CanvasRoomDesign, type RoomFurniture, type RoomFurnitureKind,
+  CANVAS_ROOM_DESIGN_SCHEMA_VERSION, ROOM_DESIGN_STRUCTURE_SCHEMA_VERSION, ROOM_FURNITURE_KINDS, ROOM_FURNITURE_SPECS, ROOM_LAYOUT_CUSTOM,
+  ROOM_NESTED_REACH, ROOM_PIECE_LIMITS, ROOM_STRUCTURE_LIMITS,
+  defaultCanvasRoomDesign, isNewerRoomDesign, isRoomLayoutId, roomFurnitureModel, roomLayoutDesign, roomSafeUrl, usesRoomStructure,
+  type CanvasRoomDesign, type RoomFurniture, type RoomFurnitureKind, type RoomLimits,
 } from './roomDesign.js';
-import { ROOM_DESIGN_WORLD_SCHEMA_VERSION, isWorldPiece, placesPiecesInWorld, roomPieceReach } from './roomWorldPlacement.js';
+import { roomLayersFrom, roomLevelsFrom, roomPieceBindingFrom, roomStructureId, withSoundRoomStructure } from './roomStructureRead.js';
+import { ROOM_DESIGN_WORLD_SCHEMA_VERSION, isWorldPiece, placesPiecesInWorld, roomPieceReach, type RoomPieceReach } from './roomWorldPlacement.js';
 
 export const MIN_FLOOR = 6;
 export const MAX_FLOOR = 60;
 const MIN_WALL = 2.4;
 const MAX_WALL = 10;
-const MIN_SCALE = 0.2;
-const MAX_SCALE = 8;
 /** More than this is not a room, it is a payload. */
 export const MAX_FURNITURE = 400;
 /** The biggest `.room.json` a host or the rail reads into memory (400 pieces are a few tens of KB; 1 MB is generous). */
@@ -35,6 +38,28 @@ function color(value: unknown): string | undefined {
 
 function isFurnitureKind(value: unknown): value is RoomFurnitureKind {
   return typeof value === 'string' && (ROOM_FURNITURE_KINDS as readonly string[]).includes(value);
+}
+
+/** A position clamped to where a piece may stand: its root's ground, or its parent's reach. */
+function placedWithin(position: readonly unknown[], nested: boolean, reach: RoomPieceReach, limits: RoomLimits): [number, number, number] {
+  const far = ROOM_NESTED_REACH;
+  return nested
+    ? [finite(position[0], 0, -far, far), finite(position[1], 0, -far, far), finite(position[2], 0, -far, far)]
+    : [
+        finite(position[0], 0, reach.minX, reach.maxX),
+        finite(position[1], 0, limits.minElevation, limits.maxElevation),
+        finite(position[2], 0, reach.minZ, reach.maxZ),
+      ];
+}
+
+/** What only a schema 3 piece says about itself, each field well formed or absent. */
+function structureOf(item: Record<string, unknown>): Pick<RoomFurniture, 'levelId' | 'layerId' | 'parentId' | 'modelId' | 'binding'> {
+  const levelId = roomStructureId(item.levelId);
+  const layerId = roomStructureId(item.layerId);
+  const parentId = roomStructureId(item.parentId);
+  const modelId = roomStructureId(item.modelId);
+  const binding = roomPieceBindingFrom(item.binding);
+  return { ...(levelId ? { levelId } : {}), ...(layerId ? { layerId } : {}), ...(parentId ? { parentId } : {}), ...(modelId ? { modelId } : {}), ...(binding ? { binding } : {}) };
 }
 
 /**
@@ -55,8 +80,12 @@ export function canvasRoomDesignFrom(value: unknown): CanvasRoomDesign {
   // v1: onto the floor, as it always was. v2: anywhere in the world's reach.
   const inWorld = placesPiecesInWorld(raw.schemaVersion);
   const reach = inWorld ? roomPieceReach({ width, depth }) : { minX: -width / 2, maxX: width / 2, minZ: -depth / 2, maxZ: depth / 2 };
+  // v3 and newer: a building, with its structure and its wider limits.
+  const structured = typeof raw.schemaVersion === 'number' && raw.schemaVersion >= ROOM_DESIGN_STRUCTURE_SCHEMA_VERSION;
+  const limits = structured ? ROOM_STRUCTURE_LIMITS : ROOM_PIECE_LIMITS;
+  const scaleOf = (side: unknown): number => finite(side, 1, limits.minScale, limits.maxScale);
 
-  const furniture = Array.isArray(raw.furniture) ? raw.furniture.slice(0, MAX_FURNITURE).flatMap((entry, index): RoomFurniture[] => {
+  const pieces = Array.isArray(raw.furniture) ? raw.furniture.slice(0, MAX_FURNITURE).flatMap((entry, index): RoomFurniture[] => {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return [];
     const item = entry as Record<string, unknown>;
     if (!isFurnitureKind(item.kind)) return [];
@@ -69,21 +98,24 @@ export function canvasRoomDesignFrom(value: unknown): CanvasRoomDesign {
     const model = spec.takesModel ? roomFurnitureModel(item.model) : undefined;
     // An uploaded piece whose file is gone is an invisible collider — drop it.
     if (spec.takesModel && !model) return [];
+    const structure: ReturnType<typeof structureOf> = structured ? structureOf(item) : {};
     return [{
       id: typeof item.id === 'string' && item.id ? item.id : `${kind}-${index}`,
       kind,
-      position: [
-        finite(p[0], 0, reach.minX, reach.maxX),
-        finite(p[1], 0, 0, MAX_WALL),
-        finite(p[2], 0, reach.minZ, reach.maxZ),
-      ],
+      position: placedWithin(p, structure.parentId !== undefined, reach, limits),
       yaw: finite(item.yaw, 0, -Math.PI * 4, Math.PI * 4),
-      scale: [finite(s[0], 1, MIN_SCALE, MAX_SCALE), finite(s[1], 1, MIN_SCALE, MAX_SCALE), finite(s[2], 1, MIN_SCALE, MAX_SCALE)],
+      scale: [scaleOf(s[0]), scaleOf(s[1]), scaleOf(s[2])],
       ...(tint ? { color: tint } : {}),
       ...(imageUrl ? { imageUrl } : {}),
       ...(model ? { model } : {}),
+      ...structure,
     }];
   }) : [];
+  const levels = structured ? roomLevelsFrom(raw.levels) : [];
+  const layers = structured ? roomLayersFrom(raw.layers) : [];
+  const furniture = structured
+    ? withSoundRoomStructure(pieces, levels, layers, (piece) => ({ ...piece, position: placedWithin(piece.position, false, reach, limits) }))
+    : pieces;
 
   const floorColor = color(floor.color);
   const wallColor = color(wall.color);
@@ -91,12 +123,17 @@ export function canvasRoomDesignFrom(value: unknown): CanvasRoomDesign {
   const layout = typeof raw.layout === 'string' && raw.layout ? raw.layout : ROOM_LAYOUT_CUSTOM;
   const read: CanvasRoomDesign = {
     schemaVersion: inWorld ? ROOM_DESIGN_WORLD_SCHEMA_VERSION : CANVAS_ROOM_DESIGN_SCHEMA_VERSION,
+    ...(levels.length ? { levels } : {}),
+    ...(layers.length ? { layers } : {}),
     layout: isRoomLayoutId(layout) || layout === ROOM_LAYOUT_CUSTOM ? layout : ROOM_LAYOUT_CUSTOM,
     floor: { width, depth, ...(floorColor ? { color: floorColor } : {}) },
     wall: { height: finite(wall.height, fallback.wall.height, MIN_WALL, MAX_WALL), ...(wallColor ? { color: wallColor } : {}) },
     ...(sky ? { sky } : {}),
     furniture,
   };
+  if (isNewerRoomDesign(raw.schemaVersion)) return { ...read, schemaVersion: raw.schemaVersion as number };
+  // v3 only while the design uses a building's structure.
+  if (structured && usesRoomStructure(read)) return { ...read, schemaVersion: ROOM_DESIGN_STRUCTURE_SCHEMA_VERSION };
   // v2 only while a piece stands outside HQ: a v2 design with none is read again as v1 (every piece onto the floor), so every
   // reader, writer and the API's seed hold the same rule. A v1 design never reaches this branch.
   if (inWorld && !furniture.some((item) => isWorldPiece(read, item))) {

@@ -58,11 +58,11 @@ export const ADMIN_GROUP_META: AdminGroupMeta[] = [
     { id: 'ratings', subKey: 'llmRatings', icon: '👍' },
     { id: 'traces', subKey: 'traces', icon: '🔎' },
   ] },
-  { id: 'content', labelKey: 'tab.adminContent', icon: '🎭', subs: [
+  { id: 'content', labelKey: 'tab.adminContent', icon: 'folder', subs: [
     { id: '', subKey: 'personas', icon: '🎭' },
     { id: 'governance', subKey: 'governance', icon: '⚖️' },
   ] },
-  { id: 'compliance', labelKey: 'tab.adminCompliance', icon: '📜', subs: [
+  { id: 'compliance', labelKey: 'tab.adminCompliance', icon: 'shield', subs: [
     { id: '', subKey: 'legal', icon: '📜' },
     { id: 'privacy', subKey: 'privacy', icon: '🛡' },
   ] },

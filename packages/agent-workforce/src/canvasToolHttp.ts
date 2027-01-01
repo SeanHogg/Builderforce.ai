@@ -18,13 +18,15 @@ export type CanvasToolOutcome = { ok: true; result: unknown } | { ok: false; cod
 export interface CanvasToolHttpOptions {
   /** The host's ONE authenticated transport (shared with the workforce's memory, checkpoints and inbox). */
   fetchJson: FetchJson;
+  /** Where the calls go, when the host was told (a session-agent run's brief). Default {@link CANVAS_TOOL_PATH}. */
+  path?: string;
 }
 
 export interface CanvasToolCall {
   /** The board (creation session) the tool runs on. */
   sessionId: string;
   /** Only WHO is calling: the API reads the agent's grants from the stored manifest. */
-  agent: { id: string; name?: string };
+  agent: { id: string; name?: string; /** The session-agent run the call is made in. */ runId?: number };
   /** The tool's catalog key (`canvas.objects.add`), not the model's function name. */
   tool: string;
   args: Record<string, unknown>;
@@ -55,12 +57,12 @@ function refusalCode(code: unknown): CanvasAgentToolRefusalCode {
 
 const unavailable = (reason: string): CanvasToolOutcome => ({ ok: false, code: "unavailable", reason });
 
-export function createCanvasToolHttpClient({ fetchJson }: CanvasToolHttpOptions): CanvasToolHttpClient {
+export function createCanvasToolHttpClient({ fetchJson, path = CANVAS_TOOL_PATH }: CanvasToolHttpOptions): CanvasToolHttpClient {
   return {
     async call(input) {
       try {
         const body = await callPlatform<{ ok?: unknown; result?: unknown; code?: unknown; reason?: unknown; error?: unknown } | null>(
-          fetchJson, "The canvas API call", "POST", CANVAS_TOOL_PATH, { sessionId: input.sessionId, tool: input.tool, arguments: input.args, agent: input.agent },
+          fetchJson, "The canvas API call", "POST", path, { sessionId: input.sessionId, tool: input.tool, arguments: input.args, agent: input.agent },
         );
         if (!body || typeof body !== "object") return unavailable("The canvas API answered without a result. Nothing changed.");
         if (body.ok === true) return { ok: true, result: body.result };

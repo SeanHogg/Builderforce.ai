@@ -3,7 +3,7 @@
  * with "Remember on this computer"); Schedule sets a routine, every N minutes or daily at a time.
  */
 import { useState } from 'react';
-import { post } from '../bridge/vscodeBridge';
+import { callSkills } from './skillsBridge';
 import type { SkillCardView, SkillsState } from '../../../src/experience/skillsViewProtocol';
 import { Btn, Check, TextField } from './skillsControls';
 import {
@@ -30,7 +30,7 @@ function RunForm({ skill, L, busy, draft, setDraft, close }: {
       })}
       <div className="row">
         <Btn label={L.startRun!} disabled={busy} onClick={() => {
-          post('run.start', runRequest(draft, skill));
+          callSkills({ type: 'run.start', ...runRequest(draft, skill) });
           setDraft(withoutSecrets(draft, skill));
           close();
         }} />
@@ -61,8 +61,8 @@ function ScheduleForm({ skill, L, close }: { skill: SkillCardView; L: SkillsLabe
       ))}
       <Check label={L.enabled} checked={draft.enabled} onChange={(enabled) => set({ enabled })} />
       <div className="row">
-        <Btn label={L.save!} onClick={() => { post('skill.schedule', { skillId: skill.id, routine: routineOf(draft, skill) }); close(); }} />
-        {skill.routine ? <Btn label={L.removeRoutine!} tone="secondary" onClick={() => { post('skill.schedule', { skillId: skill.id, routine: null }); close(); }} /> : null}
+        <Btn label={L.save!} onClick={() => { callSkills({ type: 'skill.schedule', skillId: skill.id, routine: routineOf(draft, skill) }); close(); }} />
+        {skill.routine ? <Btn label={L.removeRoutine!} tone="secondary" onClick={() => { callSkills({ type: 'skill.schedule', skillId: skill.id, routine: null }); close(); }} /> : null}
         <Btn label={L.cancel!} tone="secondary" onClick={close} />
       </div>
     </div>
@@ -84,7 +84,7 @@ function SkillCard({ skill, L, busy }: { skill: SkillCardView; L: SkillsLabels; 
       <div className="row">
         <Btn label={L.run!} disabled={busy} onClick={() => toggle('run')} />
         <Btn label={L.schedule!} tone="secondary" onClick={() => toggle('schedule')} />
-        <Btn label={L.delete!} tone="danger" onClick={() => post('skill.delete', { skillId: skill.id })} />
+        <Btn label={L.delete!} tone="danger" onClick={() => callSkills({ type: 'skill.delete', skillId: skill.id })} />
       </div>
       {form === 'run' ? <RunForm skill={skill} L={L} busy={busy} draft={runDraft} setDraft={setRunDraft} close={() => setForm(null)} /> : null}
       {form === 'schedule' ? <ScheduleForm skill={skill} L={L} close={() => setForm(null)} /> : null}

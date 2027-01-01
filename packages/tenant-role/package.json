@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "THE tenant role ladder (TenantRole, ROLE_ORDER) and its gate (hasMinRole, isTenantRole, parseTenantRole), shared by the API and the web client's RBAC layer. Source-only: every consumer aliases the bare specifier straight at src/index.ts.",
+  "description": "THE tenant role ladder (TenantRole, ROLE_ORDER) and its gate (hasMinRole, isTenantRole, parseTenantRole), and the menu modules a workspace may switch off (NAVIGATION_FEATURE_IDS), shared by the API and the web client. Source-only: every consumer aliases the bare specifier straight at src/index.ts.",
   "exports": {
     ".": "./src/index.ts"
   },

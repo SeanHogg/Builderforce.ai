@@ -30,6 +30,7 @@ import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext, BoundedIm
 import { newCreationSessionStatements } from '../creationGraphWriter';
 import { grantReadFor, resolveSessionAccess, type SessionRole } from '../sessionAccess';
 import { assertTenantStorageAvailable } from '../../storage/tenantStorageCap';
+import { removeAllSessionAgents } from '../../canvas/agents/sessionAgentAssignments';
 import { roleReaches, type RecordPlace } from './canvasSyncAccess';
 import { canvasWriteFailure } from './canvasSyncOutcome';
 import type { CanvasSyncPorts } from './canvasSyncPorts';
@@ -193,7 +194,8 @@ async function deleteBoard(
       eventType: 'session.deleted',
       eventPayload: { retention: true },
       sessionSet: { status: 'deleted', archivedAt: now },
-      content: () => [],
+      // Its agents go with it, in the same transaction, exactly as `DELETE /:id` removes them.
+      content: (db) => [removeAllSessionAgents(db, session.tenantId, id)],
       guard: DELETE_GUARD,
     },
     { serverId: id, stored: tombstone, mapping: current },

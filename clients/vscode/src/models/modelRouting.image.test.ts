@@ -6,16 +6,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
-  complete: vi.fn(async () => "gateway answer"),
-  completeLocal: vi.fn(async () => "local answer"),
+  complete: vi.fn(async () => ({ text: "gateway answer" })),
+  completeLocal: vi.fn(async () => ({ text: "local answer" })),
 }));
 
 vi.mock("vscode", () => ({}));
 vi.mock("@seanhogg/builderforce-brain-embedded", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  completeLocal: h.completeLocal,
+
   completeLocalFirst: vi.fn(),
-  createHostModelStream: vi.fn(),
+  createHostModelStream: (input: { pinned(): string | null }) => input.pinned() ? h.completeLocal : h.complete,
   localFirstApplies: () => false,
   pageRuntimePin: () => null,
   NO_LOCAL_MODEL: "no_local_model",
@@ -28,7 +28,7 @@ vi.mock("@seanhogg/builderforce-local-inference", () => ({
   formatLocalModelRef: (p: string, m: string) => `local/${p}/${m}`,
 }));
 vi.mock("../gateway/gateway", () => ({
-  complete: h.complete,
+
   getApiKey: vi.fn(async () => "key"),
   getBaseUrl: () => "https://api.example",
   getLocalModelsConfig: () => ({ enabled: false, localFirst: false, endpoints: {} }),
@@ -67,7 +67,7 @@ describe("routeComplete with an image", () => {
   it("goes to the gateway with the image part intact", async () => {
     expect(await routeComplete(cloud, secrets, withImage, undefined, { temperature: 0, maxTokens: 1024 })).toBe("gateway answer");
     // The sampling bounds reach the gateway call (and so its body).
-    expect(h.complete).toHaveBeenCalledWith(secrets, withImage, "auto", undefined, { temperature: 0, maxTokens: 1024 });
+    expect(h.complete).toHaveBeenCalledWith(expect.objectContaining({ messages: withImage, model: "auto", temperature: 0, maxTokens: 1024 }));
     expect(h.completeLocal).not.toHaveBeenCalled();
   });
 
@@ -80,7 +80,7 @@ describe("routeComplete with an image", () => {
 
   it("gives an on-device model text parts joined as text", async () => {
     await routeComplete(local, secrets, withTextParts);
-    expect(h.completeLocal).toHaveBeenCalledWith(expect.anything(), "m", [{ role: "user", content: "a\nb" }], undefined, expect.anything());
+    expect(h.completeLocal).toHaveBeenCalledWith(expect.objectContaining({ model: local.model, messages: [{ role: "user", content: "a\nb" }] }));
   });
 });
 

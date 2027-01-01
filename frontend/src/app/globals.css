@@ -1,4 +1,5 @@
 @import '../../../packages/design-system/src/tokens.css';
+@import '../../../packages/design-system/src/iconBar.css';
 
 @tailwind base;
 @tailwind components;
@@ -1181,6 +1182,21 @@ html[data-theme='light'] .nebula {
   flex: 0 1 auto;
   margin-left: 10px;
   overflow: hidden;
+}
+
+/* The open place, after the arc that says which area it is in. */
+.topbar-place {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A phone reads it in the panel's own title. */
+@media (max-width: 640px) {
+  .topbar-place { display: none; }
 }
 
 .topbar-right {
@@ -2548,12 +2564,27 @@ html[data-theme='light'] .nebula {
   background: transparent;
 }
 
-/* THE index (DestinationIndex.tsx) — PRD 21 §3.4.
-   One component replaced three (`SectionTabs`, `PillTabs`, `AdminGroupNav`) and
-   one style block replaces theirs. A nested sub-menu is a TAB ROW at the top of
-   its page; past `INDEX_ROW_LIMIT` it scrolls on one line (`data-scroll`) rather
-   than wrapping into a block, which is the failure §6.3 was written against. The
-   vertical column is now only what the shell panel's index rail asks for. */
+/* The open place's rows (ShellIndex.tsx) and a page's own sub-views
+   (DestinationIndex.tsx). Both draw `<IconBar>`; this is only where they sit. */
+.shell-index {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  margin-bottom: var(--space-4);
+}
+/* A reference page brings its own full-bleed layout, so the rows bring their own gutter. */
+.ref-panel-body > .shell-index {
+  margin-bottom: 0;
+  padding: var(--space-3);
+}
+.destination-index {
+  min-width: 0;
+  margin-bottom: var(--space-6);
+}
+
+/* A list or a row of text buttons beside content: the message hub's conversations
+   and the sales report's window picker. */
 .ui-index {
   display: flex;
   gap: var(--space-2);
@@ -2567,18 +2598,6 @@ html[data-theme='light'] .nebula {
   padding-bottom: var(--space-1);
   overflow-x: auto;
 }
-
-/* Past the row limit: one line that scrolls. `scrollbar-width: thin` keeps the
-   strip from claiming a full gutter on the platforms that reserve one. */
-.ui-index[data-orientation='horizontal'][data-scroll='true'] {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: thin;
-  -webkit-overflow-scrolling: touch;
-}
-
-.ui-index[data-orientation='horizontal'][data-scroll='true'] > span { flex-shrink: 0; }
 
 .ui-index[data-orientation='vertical'] {
   flex-direction: column;
@@ -2619,14 +2638,6 @@ html[data-theme='light'] .nebula {
 }
 .ui-index__item:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
-/* A locked destination stays visible and disabled with a reason (§2.6 rule 7).
-   Hiding it turns "you need Pro" into "this product cannot do that". */
-.ui-index__item[aria-disabled='true'] {
-  opacity: .5;
-  cursor: not-allowed;
-  pointer-events: none;
-}
-
 .ui-index__group {
   font-family: var(--font-mono);
   font-size: .62rem;
@@ -2636,17 +2647,6 @@ html[data-theme='light'] .nebula {
   color: var(--text-muted);
   padding: var(--space-3) var(--space-3) var(--space-1);
 }
-
-/* In a row the grouping is a caption BEFORE its first tab, not a heading above a
-   column — same information, read left to right. */
-.ui-index[data-orientation='horizontal'] .ui-index__group {
-  display: inline-flex;
-  align-items: center;
-  align-self: center;
-  padding: 0 var(--space-1) 0 var(--space-2);
-  white-space: nowrap;
-}
-.ui-index[data-orientation='horizontal'] > span:first-child .ui-index__group { padding-left: 0; }
 
 /* The body of a destination opened over the board (PRD 21 §3.4).
    ---------------------------------------------------------------------------
@@ -2687,11 +2687,9 @@ html[data-theme='light'] .nebula {
    media query (a phone gets `--panel-width-sheet: 96vw` already; a `sheet` panel
    opened on a wide desktop monitor never touches a `max-width` breakpoint at
    all). Below the line the column becomes a horizontally scrolling strip ABOVE
-   the body instead of a sidebar squeezing it — the same layout `.ui-index`
-   already offers past `INDEX_ROW_LIMIT`, applied here by the panel rather than
-   chosen by the index's own `orientation` prop, since a caller picks
-   `orientation="vertical"` for the column it expects to have room for, not for
-   the width the reader happens to have chosen. */
+   the body instead of a sidebar squeezing it — applied here by the panel, since a
+   caller offers a column for the room it expects to have, not for the width the
+   reader happens to have chosen. */
 /* The DRAWER is the `slide-panel` container, not the row. A container query
    only ever styles a container's DESCENDANTS, so while `.slide-panel-body-row`
    named itself the row's own `flex-direction: column` flip below could never
@@ -2742,9 +2740,7 @@ html[data-theme='light'] .nebula {
     border-bottom: 1px solid var(--border-subtle);
     padding: var(--space-2);
   }
-  /* `ShellIndex`'s `orientation="vertical"` column — Workforce's fourteen
-     sub-views etc. — laid out as the same scrolling strip `data-scroll="true"`
-     already renders past six items, so the two mobile answers stay one answer. */
+  /* A `.ui-index` column (the message hub's conversations) as one scrolling strip. */
   .slide-panel-index .ui-index[data-orientation='vertical'] {
     flex-direction: row;
     flex-wrap: nowrap;
@@ -5118,25 +5114,6 @@ select.input option {
    reads — it is an offer, and the lock glyph plus the title say why. */
 .nav-stage--dim .nav-stage__label,
 .nav-stage--dim .nav-item-label { color: var(--text-muted); }
-
-/* The seat badge — one hue, from the one declaration in `lib/seats.ts`. */
-.nav-item__seat {
-  margin-left: auto;
-  flex: none;
-  font-family: var(--font-mono);
-  font-size: var(--font-size-field-label);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  padding: 1px 5px;
-  border-radius: var(--radius-sm);
-  color: var(--seat, var(--text-muted));
-  border: 1px solid color-mix(in srgb, var(--seat, var(--border-subtle)) 40%, transparent);
-  background: color-mix(in srgb, var(--seat, transparent) 10%, transparent);
-}
-.nav-item__seat + .nav-item__lock { margin-left: var(--space-2); }
-.nav-stage--dim .nav-item__seat { opacity: 0.5; }
-.nav.collapsed .nav-item__seat { display: none; }
 
 /* The nine BurnRateOS domain explainers render through the house .mk-* kit
  * (components/reference/ReferencePage). Their private .br-domain-* stylesheet

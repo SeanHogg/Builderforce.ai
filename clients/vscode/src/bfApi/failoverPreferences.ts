@@ -1,8 +1,9 @@
 import type * as vscode from "vscode";
-import { DEFAULT_FAILOVER_SETTINGS, parseFailoverSettings, type FailoverSettings } from "@seanhogg/builderforce-brain-embedded";
+import { createByoPreference, DEFAULT_FAILOVER_SETTINGS, parseFailoverSettings, type FailoverSettings } from "@seanhogg/builderforce-brain-embedded";
 import { logLine } from "../diagnostics/errorReporter";
 import { messageOf } from "../shared/messageOf";
 import { sessionIdentityKey } from "./sessionIdentity";
+import { readFailureKind } from "../platform/policyReadFailure";
 import { authed } from "./transport";
 
 /**
@@ -12,6 +13,31 @@ import { authed } from "./transport";
  * extension alike. Unreadable (signed out, offline) = the default: off, empty list.
  */
 const PATH = "/api/account/brain-preferences";
+
+let onPool: ((identity: string, enabled: boolean) => void) | undefined;
+let orders: ReturnType<typeof createByoPreference> | undefined;
+
+export function bindByoOrders(ctx: vscode.ExtensionContext, allowed: () => boolean, onCloudPool: (identity: string, enabled: boolean) => void): () => Promise<void> {
+  onPool = onCloudPool;
+  orders = createByoPreference({
+    scope: () => {
+      const identity = sessionIdentityKey();
+      return /^[0-9]+:.+/.test(identity) ? identity : undefined;
+    },
+    read: (key) => ctx.workspaceState.get(key),
+    write: (key, value) => ctx.workspaceState.update(key, value),
+    unreachable: (error) => readFailureKind(error) === "unreachable" || (error instanceof Error && error.message === "platform_send_disabled"),
+    async send(byoVendors) {
+      if (!allowed()) throw new Error("platform_send_disabled");
+      const result = await authed(ctx.secrets, PATH, {
+        method: "PUT", asTenant: Number(sessionIdentityKey().split(":")[0]), body: JSON.stringify({ byoVendors }),
+      });
+      if (!result) throw new Error("not_signed_in");
+      invalidateFailoverCache();
+    },
+  });
+  return () => orders!.retry();
+}
 
 /** How long a read stays good: a run reads it every time, the person changes it rarely. */
 export const FAILOVER_CACHE_TTL_MS = 60_000;
@@ -23,7 +49,9 @@ let freshUntil = 0;
 
 /** The value held for the identity acting NOW; a value cached under another identity is not this person's. */
 function lastKnown(): FailoverSettings | undefined {
-  return cachedFor === sessionIdentityKey() ? cached : undefined;
+  if (cachedFor === sessionIdentityKey() && cached) return cached;
+  const byoVendors = orders?.cached();
+  return byoVendors?.length ? { ...DEFAULT_FAILOVER_SETTINGS, byoVendors } : undefined;
 }
 
 function remember(settings: FailoverSettings, identity = sessionIdentityKey()): FailoverSettings {
@@ -57,8 +85,24 @@ export function resetFailoverCache(): void {
 export async function fetchFailoverSettings(secrets: vscode.SecretStorage): Promise<FailoverSettings> {
   // The identity the read STARTED under: a switch during the fetch must not file this answer under the new one.
   const identity = sessionIdentityKey();
-  const r = await authed<{ preferences?: unknown }>(secrets, PATH);
-  return remember(parseFailoverSettings(r?.preferences), identity);
+  const request = orders?.beginRead();
+  const scope = request?.id;
+  try {
+    const r = await authed<{ preferences?: { modelSelection?: { mode?: string } } }>(secrets, PATH);
+    const known = lastKnown();
+    if (!r && identity === sessionIdentityKey() && known) return known;
+    const settings = parseFailoverSettings(r?.preferences);
+    if (r && scope) onPool?.(identity, r.preferences?.modelSelection?.mode === "byo_pool");
+    if (scope && orders && r) {
+      await orders.refresh(request, settings.byoVendors);
+      if (scope === orders.scope()) settings.byoVendors = orders.cached();
+    }
+    return remember(settings, identity);
+  } catch (error) {
+    const known = lastKnown();
+    if (known && identity === sessionIdentityKey() && readFailureKind(error) === "unreachable") return known;
+    throw error;
+  }
 }
 
 /** The settings with a patch the server accepted applied over the last known value (the re-read after a save failed). */
@@ -89,6 +133,7 @@ export function failoverPatchOf(msg: unknown): Partial<FailoverSettings> {
   const parsed = parseFailoverSettings(body);
   return {
     ...("autoSelectOnFailover" in body ? { autoSelectOnFailover: parsed.autoSelectOnFailover } : {}),
+    ...("byoVendors" in body ? { byoVendors: parsed.byoVendors ?? [] } : {}),
     ...("failoverModels" in body ? { failoverModels: parsed.failoverModels } : {}),
   };
 }
@@ -97,6 +142,15 @@ export function failoverPatchOf(msg: unknown): Partial<FailoverSettings> {
 export async function writeFailoverSettings(secrets: vscode.SecretStorage, patch: Partial<FailoverSettings>): Promise<void> {
   if (Object.keys(patch).length === 0) return;
   try {
+    if (orders?.scope() && patch.byoVendors) {
+      const identity = sessionIdentityKey();
+      const { byoVendors, ...rest } = patch;
+      await orders.save(byoVendors);
+      if (identity !== sessionIdentityKey()) return;
+      applyFailoverPatch({ byoVendors: orders.cached() });
+      if (!Object.keys(rest).length) return;
+      patch = rest;
+    }
     await authed(secrets, PATH, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) });
   } finally {
     // Saved or not, what the server holds is no longer what was cached.

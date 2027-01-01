@@ -22,7 +22,7 @@
 import { Hono, type Context } from 'hono';
 import { authMiddleware } from '../middleware/authMiddleware';
 import { parseBody, z } from './requestBody';
-import { runAgentCanvasTool } from '../../application/canvas/runAgentCanvasTool';
+import { runCanvasToolInRun } from '../../application/canvas/agents/runs/canvasToolInRun';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env, HonoEnv } from '../../env';
 import { isUuid } from '../../domain/shared/uuid';
@@ -30,10 +30,12 @@ import { isUuid } from '../../domain/shared/uuid';
 const AgentToolShape = z.object({
   tool: z.string().min(1).max(120),
   arguments: z.record(z.string(), z.unknown()).optional(),
-  // Only WHO is calling (required). The agent's grants and autonomy are read from the stored manifest, never from the request.
+  // Only WHO is calling (required). What the agent may do is read from its session assignment and the stored manifest, never from the request.
   agent: z.object({
     id: z.string().min(1).max(120),
     name: z.string().max(160).optional(),
+    /** The session-agent run this call is part of (the brief's `canvasTool.agent`): it must be running, and the call is recorded in it. */
+    runId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
   }),
 });
 const AgentToolBody = AgentToolShape.extend({ sessionId: z.string().refine((id): boolean => isUuid(id)) });
@@ -42,8 +44,8 @@ type AgentToolInput = z.infer<typeof AgentToolShape>;
 
 /** THE handler: both paths end here. */
 export async function handleAgentCanvasTool(c: Context<HonoEnv>, db: Db, sessionId: string, body: AgentToolInput) {
-  // The board-role check, the manifest grant and the autonomy rule are the use case's (shared with the MCP built-in).
-  const outcome = await runAgentCanvasTool(db, c.env as Env, {
+  // The board-role check, the agent's assignment, the manifest grant and the autonomy rule are the use case's (shared with the MCP built-in).
+  const outcome = await runCanvasToolInRun(db, c.env as Env, {
     tenantId: c.get('tenantId') as number,
     sessionId,
     userId: c.get('userId') as string,
@@ -52,7 +54,9 @@ export async function handleAgentCanvasTool(c: Context<HonoEnv>, db: Db, session
     agent: body.agent,
   });
   if (outcome.status === 'refused' && outcome.code === 'not_found') return c.json({ error: 'Board not found' }, 404);
-  if (outcome.status === 'refused') return c.json({ ok: false, code: outcome.code, reason: outcome.reason });
+  if (outcome.status === 'refused') {
+    return c.json({ ok: false, code: outcome.code, reason: outcome.reason, ...(outcome.approvalId ? { approvalId: outcome.approvalId } : {}) });
+  }
   return c.json({ ok: true, result: outcome.result, revision: outcome.revision, written: outcome.written });
 }
 

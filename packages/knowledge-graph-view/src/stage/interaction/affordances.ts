@@ -13,14 +13,15 @@
 import type { IconName } from '@builderforce/design-system/react';
 import type { AgentWorldCopy } from '../../viewSpec/agentWorldTypes';
 import type { AgentPausePort } from '../../viewSpec/worldActivity';
+import { OBJECT_ACTIONS, type ObjectAction } from '../../viewSpec/worldEditing';
 
 export const INTERACT_KINDS = [
-    'building', 'room', 'site', 'app', 'game', 'creation', 'card', 'kiosk', 'door', 'elevator', 'agent', 'ask', 'furniture',
+    'building', 'room', 'site', 'app', 'game', 'creation', 'card', 'kiosk', 'door', 'elevator', 'agent', 'ask', 'furniture', 'frame',
 ] as const;
 export type InteractKind = (typeof INTERACT_KINDS)[number];
 
 export const ACTION_IDS = [
-    'enter', 'open', 'code', 'who', 'review', 'run', 'publish', 'chat', 'answer', 'follow', 'pause', 'turnLeft', 'turnRight', 'remove',
+    'enter', 'open', 'code', 'who', 'review', 'run', 'publish', 'chat', 'answer', 'follow', 'pause', 'turnLeft', 'turnRight', 'remove', ...OBJECT_ACTIONS,
 ] as const;
 export type ActionId = (typeof ACTION_IDS)[number];
 
@@ -113,6 +114,8 @@ export interface ActionPorts {
      * Absent ⇒ no chip: a host passes it only where it can hold the run. `can`: this agent's run can be paused or resumed now.
      */
     pause?: AgentPausePort;
+    /** What the host lets a person do to an object they placed (lock, hide, duplicate, copy, delete). Absent ⇒ no such chip. */
+    object?: { actions(id: string): Partial<Record<ObjectAction, () => void>>; locked(id: string): boolean };
 }
 
 type CopyKey = keyof AgentWorldCopy;
@@ -131,6 +134,8 @@ export interface ActionRow {
 const none: Route = () => null;
 const tab = (id: 'editor' | 'changes' | 'reviews'): Route => (_t, p) => (p.choose ? () => p.choose!(id) : null);
 const isAgent = (t: Target) => t.source === 'agent';
+/** An object chip: the host's own handler for this placed object. */
+const onObject = (id: ObjectAction): Route => (t, p) => (t.source === 'place' && p.object?.actions(t.ref)[id]) || null;
 
 /** ONE table of actions: every chip of every action bar is a row here. */
 export const ACTIONS: Readonly<Record<ActionId, ActionRow>> = {
@@ -152,6 +157,11 @@ export const ACTIONS: Readonly<Record<ActionId, ActionRow>> = {
     turnLeft: { label: 'actTurnLeft', icon: 'rotate', route: none },
     turnRight: { label: 'actTurnRight', icon: 'rotate', route: none },
     remove: { label: 'actRemove', icon: 'trash', route: none },
+    lock: { label: 'actLock', onLabel: 'actUnlock', icon: 'lock', on: (t, p) => !!p.object?.locked(t.ref), route: onObject('lock') },
+    hide: { label: 'actHide', icon: 'eye', route: onObject('hide') },
+    duplicate: { label: 'actDuplicate', icon: 'density-expanded', route: onObject('duplicate') },
+    copy: { label: 'actCopy', icon: 'copy', route: onObject('copy') },
+    delete: { label: 'actDelete', icon: 'trash', route: onObject('delete') },
 };
 
 export interface Affordance {
@@ -175,6 +185,7 @@ export const AFFORD: Readonly<Record<InteractKind, Affordance>> = {
     agent: { icon: 'bot', verb: 'chat', bar: ['chat', 'follow', 'pause'] },
     ask: { icon: 'alert', verb: 'answer', bar: ['answer', 'chat', 'follow', 'pause'] },
     furniture: { icon: 'move', verb: 'turnRight', bar: ['turnLeft', 'turnRight', 'remove'] },
+    frame: { icon: 'maximize', verb: 'open', bar: ['open'] },
 };
 
 /** The action's runnable route for this target (its own handler first), or null when it has none here. */
@@ -182,9 +193,9 @@ export function routeOf(id: ActionId, t: Target, ports: ActionPorts): (() => voi
     return t.tag?.actions?.[id] ?? ACTIONS[id].route(t, ports);
 }
 
-/** The chips of a target's action bar: its kind's, each only where it routes. */
+/** The chips of a target's action bar: its kind's, then what its host lets a person do to it, each only where it routes. */
 export function barActions(t: Target, ports: ActionPorts): ActionId[] {
-    return AFFORD[t.kind].bar.filter((id) => routeOf(id, t, ports) !== null);
+    return [...AFFORD[t.kind].bar, ...OBJECT_ACTIONS].filter((id) => routeOf(id, t, ports) !== null);
 }
 
 export function actionOn(id: ActionId, t: Target, ports: ActionPorts): boolean {

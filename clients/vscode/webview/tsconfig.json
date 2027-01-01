@@ -99,6 +99,7 @@
       "@builderforce/agent-world/stage": ["../../../packages/agent-world/src/stage.ts"],
       "@builderforce/agent-world/placement": ["../../../packages/agent-world/src/worldPlacement/index.ts"],
       "@builderforce/stage3d/kit": ["../../../packages/stage3d/src/kit/index.ts"],
+      "@builderforce/stage3d/models": ["../../../packages/stage3d/src/models/index.ts"],
       "@builderforce/creation-canvas-contract": ["../../../packages/creation-canvas-contract/src/index.ts"],
       "@builderforce/knowledge-graph-view/testing": ["../../../packages/knowledge-graph-view/src/testing.ts"],
       "@builderforce/knowledge-graph-view/room-designer": ["../../../packages/knowledge-graph-view/src/roomDesigner/index.ts"],
@@ -118,6 +119,7 @@
       // The view's source has no install of its own: its React is this package's one copy (as in tsconfig.canvas.json).
       "react": ["../node_modules/@types/react/index.d.ts"],
       "three": ["../node_modules/@types/three/index.d.ts"],
+      "three/*": ["../node_modules/@types/three/*"],
       "@react-three/fiber": ["../../../frontend/node_modules/@react-three/fiber/dist/react-three-fiber.cjs.d.ts"],
       "@react-three/drei": ["../../../frontend/node_modules/@react-three/drei"],
       "react/*": ["../node_modules/@types/react/*"],

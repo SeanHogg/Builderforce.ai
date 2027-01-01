@@ -49,6 +49,7 @@ const TABLES = {
   memberships: schema.memberships,
   users: schema.users,
   annotations: schema.annotations,
+  agentAssignments: schema.agentAssignments,
   brainChats: schema.brainChats,
   syncEvents: schema.syncEvents,
   syncEntityMappings: schema.syncEntityMappings,
