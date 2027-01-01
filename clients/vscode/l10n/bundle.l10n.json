@@ -2302,6 +2302,8 @@
   "{0} is not a room design.": "{0} is not a room design.",
   "Nothing is saved over this file. Repair or remove it, then open the World again.": "Nothing is saved over this file. Repair or remove it, then open the World again.",
   "The stored room was changed somewhere else, so your last change was not saved over it. The World shows the stored room.": "The stored room was changed somewhere else, so your last change was not saved over it. The World shows the stored room.",
+  "The office was changed somewhere else, so your change was not saved. Apply it to the office you see now, or discard it.": "The office was changed somewhere else, so your change was not saved. Apply it to the office you see now, or discard it.",
+  "Apply my change": "Apply my change",
   "{0} was removed but the new file could not take its place. Its content is kept in {1}: {2}": "{0} was removed but the new file could not take its place. Its content is kept in {1}: {2}",
   "The local model server is running. Point other tools on this machine at {0} (OpenAI- and Anthropic-style tools) or {1} (Ollama-style tools).": "The local model server is running. Point other tools on this machine at {0} (OpenAI- and Anthropic-style tools) or {1} (Ollama-style tools).",
   "OpenAI- and Anthropic-style tools": "OpenAI- and Anthropic-style tools",

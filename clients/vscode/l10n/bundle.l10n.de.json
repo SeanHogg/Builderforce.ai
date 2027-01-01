@@ -2302,6 +2302,8 @@
   "{0} is not a room design.": "{0} ist keine Raumgestaltung.",
   "Nothing is saved over this file. Repair or remove it, then open the World again.": "Diese Datei wird nicht überschrieben. Reparieren oder entfernen Sie sie und öffnen Sie die Welt dann erneut.",
   "The stored room was changed somewhere else, so your last change was not saved over it. The World shows the stored room.": "Der gespeicherte Raum wurde an anderer Stelle geändert, daher wurde Ihre letzte Änderung nicht darüber gespeichert. Die Welt zeigt den gespeicherten Raum.",
+  "The office was changed somewhere else, so your change was not saved. Apply it to the office you see now, or discard it.": "Das Büro wurde an anderer Stelle geändert, daher wurde Ihre Änderung nicht gespeichert. Wenden Sie sie auf das Büro an, das Sie jetzt sehen, oder verwerfen Sie sie.",
+  "Apply my change": "Meine Änderung anwenden",
   "{0} was removed but the new file could not take its place. Its content is kept in {1}: {2}": "{0} wurde entfernt, aber die neue Datei konnte nicht an ihre Stelle treten. Der Inhalt ist in {1} erhalten: {2}",
   "The local model server is running. Point other tools on this machine at {0} (OpenAI- and Anthropic-style tools) or {1} (Ollama-style tools).": "Der lokale Modellserver läuft. Richte andere Tools auf diesem Rechner auf {0} (Tools im OpenAI- und Anthropic-Stil) oder {1} (Tools im Ollama-Stil) aus.",
   "OpenAI- and Anthropic-style tools": "Tools im OpenAI- und Anthropic-Stil",

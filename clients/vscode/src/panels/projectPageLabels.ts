@@ -40,6 +40,9 @@ export const worldPlaceLabels = webviewLabels({
   "world.openOnCanvas": "Open on its canvas",
   "world.placesFailed": "This session's objects could not be read again. What you see may be out of date.",
   "world.retry": "Try again",
+  "world.roomEditRefused": "The office was changed somewhere else, so your change was not saved. Apply it to the office you see now, or discard it.",
+  "world.roomEditApply": "Apply my change",
+  "world.roomEditDiscard": "Discard",
 });
 
 /**
