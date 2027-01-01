@@ -16,7 +16,7 @@
  * first paint of every route.
  */
 
-import { givenBoardName } from '@builderforce/creation-canvas-contract';
+import { givenBoardName, type SessionArea } from '@builderforce/creation-canvas-contract';
 import { destinationKey, type EntityDestination, type LocalFirstStore } from '@builderforce/local-first';
 import type { ChatMode } from '@/lib/brain';
 import {
@@ -48,6 +48,9 @@ export interface LocalCreationEntry {
   title: string;
   folder?: string;
   updatedAt: string;
+  createdAt?: string;
+  /** Where a person put the draft on the World's ground; absent while nobody did. */
+  worldArea?: SessionArea;
   /** The projects the board is tied to (its project cards); only the workspace list fills it. */
   projectIds?: number[];
 }
@@ -194,7 +197,7 @@ async function entries(keep: (destination: EntityDestination) => boolean, withTi
     .filter((entry) => keep(entry.destination))
     .map((entry) => {
       const projectIds = withTies ? ties.get(entry.boardId) : undefined;
-      return { sessionId: entry.boardId, title: entry.title, ...(entry.folder ? { folder: entry.folder } : {}), updatedAt: entry.updatedAt, ...(projectIds ? { projectIds } : {}) };
+      return { sessionId: entry.boardId, title: entry.title, ...(entry.folder ? { folder: entry.folder } : {}), updatedAt: entry.updatedAt, createdAt: entry.createdAt, ...(entry.worldArea ? { worldArea: entry.worldArea } : {}), ...(projectIds ? { projectIds } : {}) };
     });
 }
 
@@ -262,7 +265,7 @@ export interface AskServer { title?: string }
  */
 export async function updateLocalCreationSession(
   boardId: string,
-  patch: { title?: string; folder?: string | null; mode?: ChatMode; role?: BoardPayload['role'] },
+  patch: { title?: string; folder?: string | null; mode?: ChatMode; role?: BoardPayload['role']; worldArea?: SessionArea | null },
 ): Promise<AskServer | undefined> {
   const runtime = await bound().runtime();
   let header = runtime ? await readBoardHeader(runtime.store, boardId) : undefined;
@@ -274,6 +277,7 @@ export async function updateLocalCreationSession(
   // A move replaces the server's last word on the folder too, or that would go on being shown. null: in no folder.
   if (patch.folder !== undefined) Object.assign(changes, { folder: patch.folder?.trim().slice(0, 120) || null, serverFolder: undefined });
   if (patch.mode) changes.mode = patch.mode;
+  if (patch.worldArea !== undefined) changes.worldArea = patch.worldArea;
   if (runtime && !header && isHostDraft(boardId) && Object.keys(changes).length) {
     // The person's own doing, and no server has this board to ask. It is made with what they set.
     await ensureBoard(boardId, changes);

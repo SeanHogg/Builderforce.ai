@@ -36,10 +36,12 @@ it('regression: an embedded graph uses one drawer and real history, keeping host
     fireEvent.click(within(more).getByTestId('agent-world-more-whatsWhere'));
     fireEvent.click(screen.getByRole('button', { name: 'App kiosk tabs' }));
     expect(screen.getByText('Deployment')).toBeTruthy();
+    act(() => { more.open = true; more.dispatchEvent(new Event('toggle')); });
+    fireEvent.click(within(more).getByTestId('agent-world-more-search'));
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value: 'Canvas' } });
     fireEvent.click(screen.getByRole('button', { name: 'Canvas board' }));
     expect(onPlace).toHaveBeenLastCalledWith('canvas:board');
-    // The question bar renders into the HUD slot over the stage; the camera bar stays in the header's Views menu.
+    // The question bar renders into the HUD slot over the stage; the camera bar stays in the Views menu.
     const hud = screen.getByTestId('agent-world-hud');
     await waitFor(() => expect(hud.querySelector('[data-testid="kg-camera-row"]')).toBeTruthy());
     expect(document.querySelector('.aw-views__body [data-testid="kg-scene-overlay"]')).toBeTruthy();

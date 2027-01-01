@@ -27008,7 +27008,7 @@
     "worldHybrid": "Auto · Hybrid",
     "worldDevice": "Auto · Dieses Gerät",
     "worldFree": "Auto · Gerät + Free",
-    "worldFreeDisclosure": "Für dieses Projekt zuerst dieses Gerät verwenden. Wenn die Aufgabe zu groß ist oder die lokale Ausführung fehlschlägt, kann BuilderForce Free die Anfrage, relevanten Projektkontext und Werkzeugergebnisse erhalten. Keine kostenpflichtige Ausweichlösung. Die Auswahl wird in diesem Browser gespeichert.",
+    "worldFreeDisclosure": "Auto verwendet zuerst dieses Gerät. Bei zu großen Aufgaben oder lokalen Fehlern kann BuilderForce Free die gesamte Modellanfrage mit Gesprächsverlauf, Systemanweisungen, Dateiinhalten und Werkzeugergebnissen erhalten. Kein Wechsel zu kostenpflichtigen Modellen. Die Auswahl gilt für dieses Projekt in diesem Browser.",
     "worldFreeAllow": "Wechsel zu Free erlauben",
     "worldFreeSaveFailed": "Auswahl konnte nicht gespeichert werden. Browserspeicher prüfen.",
     "worldFreeWorkload": "Letzter Wechsel zu Free · Aufgabe zu groß",

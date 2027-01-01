@@ -174,6 +174,10 @@ export async function runPreDispatchGates(
   // with no credit for its fee, or Auto's window used up) is a 402; otherwise the policy
   // decides the route. The hold itself is placed LAST, once nothing can refuse the call.
   const deps = creditGateDeps(c);
+  // An idempotent retry of an already served free request must not spend quota twice.
+  const earlyReplay = opts.freeOnly && opts.idempotencyKey ? await replayGate(c, access, opts.idempotencyKey) : null;
+  if (earlyReplay && 'blocked' in earlyReplay) return earlyReplay;
+
   const credit = await gateCredits(access, {
     ...(opts.freeOnly ? { freeOnly: true } : {}),
     pinnedModel: premiumGate.pinnedModel, premiumSelected: premiumGate.premiumSelected, byoVendors: opts.byoVendors,
@@ -185,7 +189,7 @@ export async function runPreDispatchGates(
   const caps = await enforceTokenCaps(c, access);
   if ('blocked' in caps) return caps;
 
-  const replay = await replayGate(c, access, opts.idempotencyKey);
+  const replay = earlyReplay ?? await replayGate(c, access, opts.idempotencyKey);
   if ('blocked' in replay) return replay;
 
   clampMaxTokens(access, body);

@@ -15,6 +15,9 @@ import { canvasDraftPersona } from '@/lib/canvasAiSystemPrompt';
 import { canvasProjectId, canvasProjectNodes } from '@/lib/canvasProjectRef';
 import { runCanonicalCanvasGroupTurn } from '@/lib/creationAgentChat';
 import { runCreationCanvasAi } from '@/lib/creationCanvasAi';
+import { worldRunStream } from '@/lib/brain/worldRunStream';
+import { brainConfig } from '@/lib/brain/runtime';
+import { guestBrainConfig } from '@/lib/brain/guestRuntime';
 import { readChosenCanvasPhase } from '@/lib/canvasPhases';
 import { canvasTurnPersistence } from '@/lib/canvasTurnPersistence';
 import { canvasMemoryPorts } from '@/lib/knowledge/canvasMemoryPorts';
@@ -85,6 +88,14 @@ async function sequenceGroupTurn(ctx: CanvasGroupTurnContext, stopSignal: AbortS
   // The phase someone CHOSE for this canvas is the arc stage the gateway nudges its role/cost ordering by; undefined sends nothing.
   const arcStage = readChosenCanvasPhase(sessionId);
   const runKey = canvasRunKey(sessionId);
+  const ownerSelection = {
+    ...(modelSelection.mode === 'model' ? { model: modelSelection.model, modelStrict: true } : {}),
+    routingMode: routingModeForSelection(modelSelection),
+  };
+  // Every specialist, clone and synthesis shares one permission ceiling, even across login.
+  const stream = worldRunStream(persistence === 'server' ? brainConfig : guestBrainConfig, {
+    ...ownerSelection, persistence, projectId: evermindProjectId,
+  });
   const runIdOf = (part: string) => `canvas:${requestMessageId}:${part}`;
   const brain = { kind: 'brain', ref: 'brain', name: 'Brain' } as const;
   // The board Evermind's pack picker narrows the ONE shared knowledge recall; no selection ⇒ every project pack.
@@ -101,6 +112,7 @@ async function sequenceGroupTurn(ctx: CanvasGroupTurnContext, stopSignal: AbortS
     ensureNotStopped();
     return runCreationCanvasAi({
     prompt,
+    stream,
     runKey: extra.child?.runKey ?? runKey,
     runId: runIdOf(part),
     // The clone keeps the canvas's own standing (its system block, persona and author); from the seam it takes the lineage and,
@@ -110,10 +122,7 @@ async function sequenceGroupTurn(ctx: CanvasGroupTurnContext, stopSignal: AbortS
     persistence,
     canvasActions: extra.actions,
     notices: canvasNotices,
-    ...(extra.child ? childModelFields(extra.child.pick) : {
-      ...(modelSelection.mode === 'model' ? { model: modelSelection.model, modelStrict: true } : {}),
-      routingMode: routingModeForSelection(modelSelection),
-    }),
+    ...(extra.child ? childModelFields(extra.child.pick) : ownerSelection),
     ...(extra.agentFlow ? { agentFlow: extra.agentFlow } : {}),
     ...(arcStage ? { arcStage } : {}),
     effort: runShaping.effort,

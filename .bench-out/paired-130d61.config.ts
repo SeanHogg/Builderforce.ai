@@ -1,4 +1,4 @@
-import config from '../../frontend/vitest.config'
+import config from '../frontend/vitest.config'
 import {execFileSync} from 'node:child_process'
 import {readFileSync} from 'node:fs'
 export default {...config, plugins:[{name:'paired-world',enforce:'pre',resolveId(id:string, importer:string){

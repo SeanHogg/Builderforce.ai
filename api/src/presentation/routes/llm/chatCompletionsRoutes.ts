@@ -120,7 +120,8 @@ function completionHandler(freeOnly: boolean) {
     const gates = await runPreDispatchGates(c, access, body, { byoVendors, idempotencyKey, freeOnly });
     if ('blocked' in gates) return gates.blocked;
     const { premiumSelected, pinnedModel, caps: capResult, creditHoldId, creditPolicy, apiCall } = gates;
-    const { poolAccess, isPro, creditRoute, releaseHold } = callFunding(c, access, gates);
+    const { poolAccess: fundedPool, isPro, creditRoute, releaseHold } = callFunding(c, access, gates);
+    const poolAccess = freeOnly ? { ...fundedPool, effectivePlan: 'free' as const, premiumOverride: false } : fundedPool;
 
     // Validate required key for the active plan up-front so callers get a clear 503.
     if (!proxyCanServe(c.env, !freeOnly && isPro, tenantCreds)) {

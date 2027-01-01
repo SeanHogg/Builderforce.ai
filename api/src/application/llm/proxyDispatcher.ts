@@ -15,6 +15,8 @@
 
 import {
   CascadeExhaustedError,
+  vendorForModel,
+  vendorRequiresLocalEgress,
   dispatchVendor,
   dispatchVendorStream,
   WorkerSubrequestExhaustedError,
@@ -78,7 +80,8 @@ export class ProxyDispatcher {
     // widen the catalog allowlist or restore a paid or owner-supplied candidate.
     if (this.cfg.operatorFreeOnly) {
       candidates = candidates.filter((id) => FREE_MODEL_POOL.includes(id)
-        && this.cfg.modelPool.includes(id) && !this.funding.isOwnerServedModel(id));
+        && this.cfg.modelPool.includes(id) && !vendorRequiresLocalEgress(vendorForModel(id))
+        && !this.funding.isOwnerServedModel(id));
       if (!candidates.length) return exhaustedResponse(this.cfg.modelPool[0], candidates, 0);
     }
     const { sanitizedBody, callParams, vendorEnv, retryAfterByModel } =

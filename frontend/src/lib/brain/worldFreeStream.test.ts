@@ -72,6 +72,19 @@ it('regression: a failed local attempt before output can hand off once', async (
   expect(device.remote).toHaveBeenCalledTimes(1);
 });
 
+it('regression: images and recognizable secrets in tool results stay on the device', async () => {
+  device.probe.mockResolvedValue([]);
+  const stream = run();
+  await expect(stream({ messages: [{ role: 'user', content: [
+    { type: 'image_url', image_url: { url: 'data:image/png;base64,AA==' } },
+  ] }] })).rejects.toThrow();
+  await expect(stream({ messages: [...call.messages, {
+    role: 'tool', tool_call_id: 't', content: JSON.stringify({ password: 'example' }),
+  }] })).rejects.toThrow();
+  expect(device.remote).not.toHaveBeenCalled();
+  expect(device.handoff).not.toHaveBeenCalled();
+});
+
 it('regression: an unconfirmed or exhausted Free response fails without regular Hybrid fallback', async () => {
   device.probe.mockResolvedValue([]);
   device.remote.mockResolvedValueOnce(completion('unconfirmed')).mockResolvedValueOnce(new Response('', { status: 429 }));

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * The World's toolbar and camera rail to the mockup (M:596-625): ONE compact HUD row over the stage — the questions, "All {count}
- * questions ▾", "Colour: None ▾", "Height: Layers ▾", Look / Walk / Design and the needs-you pill — present before any knowledge
+ * questions ▾", "Colour: None ▾", "Height: Layers ▾", Look / Walk / Design (the needs-you pill stands in the header) — present before any knowledge
  * view publishes (disabled with why), and ONE top-right camera rail (compass, −, the zoom track, +, reset, Flat, ?) on every host.
  */
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -88,7 +88,7 @@ describe('regression: the HUD row is never absent', () => {
         expect(row.compareDocumentPosition(modes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
-    it('regression: a stage that never publishes, under the page header, still shows the row and the pill after the modes', () => {
+    it('regression: a stage that never publishes, under the page header, still shows the row, and the pill in the page header after where you are', () => {
         const tools = document.createElement('div');
         document.body.appendChild(tools);
         render(<AgentWorldSurface stage={<NoProjectNote />} site={{ status: 'ready' }} header={{ tools }}
@@ -99,7 +99,9 @@ describe('regression: the HUD row is never absent', () => {
         expectPendingRow();
         const needs = screen.getByTestId('agent-world-needs');
         expect(needs.textContent).toBe(fillTemplate(copy.needsYouCount, { n: 2 }));
-        expect(within(topbar).getByTestId('agent-world-modes').compareDocumentPosition(needs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(tools.contains(needs)).toBe(true);
+        expect(within(tools).getByTestId('agent-world-location').compareDocumentPosition(needs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(within(topbar).getByTestId('agent-world-modes')).toBeTruthy();
         tools.remove();
     });
 

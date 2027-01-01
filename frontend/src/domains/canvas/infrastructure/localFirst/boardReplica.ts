@@ -109,6 +109,8 @@ export interface BoardListEntry {
   title: string;
   folder?: string;
   updatedAt: string;
+  createdAt: string;
+  worldArea: BoardPayload['worldArea'];
   destination: EntityDestination;
 }
 
@@ -120,6 +122,8 @@ const boardEntriesOf = (headers: readonly LocalRecord<BoardPayload>[]): BoardLis
       title: givenBoardName(row.payload.title) ?? '',
       folder: row.payload.serverFolder ?? row.payload.folder ?? undefined,
       updatedAt: row.updatedAt,
+      createdAt: row.occurredAt,
+      worldArea: row.payload.worldArea,
       destination: row.destination,
     }))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));

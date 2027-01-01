@@ -10,7 +10,7 @@ import { AGENT_WORLD_COPY_EN as copy } from './agentWorldCopy';
 import { ObjectPanel, safeHttpUrl } from './ObjectPanel';
 import { WorldCrumbs } from './WorldCrumbs';
 import { WorldGraphContext, type GraphChrome, type RigChrome } from './worldGraph';
-import { MORE_ITEMS } from './worldMenus';
+import { DEFAULT_STAGES, MORE_ITEMS } from './worldMenus';
 import { WorldNavRail } from './WorldNavRail';
 import { WorldTimeline } from './WorldTimeline';
 import { laneColour } from './agentColours';
@@ -20,6 +20,8 @@ const openMenu = (testId: string) => {
     act(() => { details.open = true; details.dispatchEvent(new Event('toggle')); });
     return within(details);
 };
+/** The search is not drawn until More (or What's where) opens it over the stage. */
+const openSearch = () => { fireEvent.click(openMenu('agent-world-more').getByTestId('agent-world-more-search')); };
 
 // This test environment has no localStorage (Node's own global shadows jsdom's); the coach's once-per-person key needs one.
 const local = new Map<string, string>();
@@ -82,17 +84,19 @@ describe('header', () => {
         expect(onLibrary).toHaveBeenCalledWith('share');
     });
 
-    it('draws the five default stages, and Idea opens the board', () => {
-        render(<AgentWorldSurface board={<p>The board</p>} />);
-        const strip = within(screen.getByTestId('agent-world-stages'));
-        expect(strip.getAllByRole('button').map(b => b.textContent)).toEqual(['Idea', 'Make', 'Run', 'Measure', 'Reach']);
-        expect(strip.getByText('Idea').closest('button')!.getAttribute('title')).toBe(copy.stageIdeaDesc);
-        fireEvent.click(strip.getByText('Idea'));
+    it('regression: draws no stage strip; the five stages are reached from What\'s where, and Idea opens the board', () => {
+        expect(DEFAULT_STAGES.map(stage => copy[stage.labelKey])).toEqual(['Idea', 'Make', 'Run', 'Measure', 'Reach']);
+        render(<AgentWorldSurface board={<p>The board</p>} consolidation={DEFAULT_STAGES.map(stage => ({ section: 'A', was: 'The stage strip', name: stage.id, now: `Go to ${copy[stage.labelKey]}`, go: `stage:${stage.id}`, note: '' }))} />);
+        const header = within(screen.getByTestId('agent-world-header'));
+        for (const stage of DEFAULT_STAGES) expect(header.queryByText(copy[stage.labelKey] as string)).toBeNull();
+        fireEvent.click(openMenu('agent-world-more').getByTestId('agent-world-more-whatsWhere'));
+        fireEvent.click(screen.getByRole('button', { name: 'Go to Idea' }));
         expect(screen.getByText('The board')).toBeTruthy();
     });
 
     it('Pinpoint explains itself without a host', () => {
         render(<AgentWorldSurface />);
+        openSearch();
         fireEvent.click(screen.getByTestId('agent-world-pinpoint'));
         expect(screen.getByTestId('agent-world-toast').textContent).toBe(copy.pinpointToast);
     });

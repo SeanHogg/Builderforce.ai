@@ -5,6 +5,9 @@ import {
   type ProxyEnv,
 } from '../llm/LlmProxyService';
 import { creditRoutingFlags, guestCreditPolicy } from '../credits/creditPolicy';
+import type { Env } from '../../env';
+import { FREE_MODEL_POOL } from '../llm/modelPool';
+import { freeCompletionProxy } from '../llm/gatewayCompletionProxy';
 import { guestProxy } from './guestProxy';
 
 const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
@@ -35,6 +38,18 @@ const originalFetch = globalThis.fetch;
 afterEach(() => { (globalThis as { fetch: typeof fetch }).fetch = originalFetch; });
 
 const env: ProxyEnv = { OPENROUTER_API_KEY: 'or-free', OPENROUTER_API_KEY_PRO: 'or-pro' };
+
+describe('freeCompletionProxy', () => {
+  it.each([false, true])('exhausts only catalog FREE models, including streaming=%s', async (stream) => {
+    const seen = installSaturatedPoolFetch();
+    const body = { messages: [{ role: 'user' as const, content: 'Explain working with an API' }], stream };
+    const result = await freeCompletionProxy(env as Env, body).complete(body);
+    expect(result.response.ok).toBe(false);
+    expect(result.paidOverflow).not.toBe(true);
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((id) => FREE_MODEL_POOL.includes(id))).toBe(true);
+  });
+});
 
 describe('guestProxy', () => {
   it('regression: a guest is never paid-allowed — the policy closes Auto and the paid overflow', () => {

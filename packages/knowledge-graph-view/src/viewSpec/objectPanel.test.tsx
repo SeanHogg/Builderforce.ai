@@ -170,7 +170,7 @@ describe('regression: the project menu\'s Sites reach a host header\'s own picke
         document.body.appendChild(tools);
         const onGo = vi.fn((target: string) => target === 'pop:proj');
         render(<AgentWorldSurface header={{ tools }} onGo={onGo} consolidation={[{ section: 'A', was: 'Old', name: 'Sites', now: 'The project menu', go: 'pop:proj', note: '' }]} />);
-        const more = within(tools).getByTestId('agent-world-more') as HTMLDetailsElement;
+        const more = screen.getByTestId('agent-world-more') as HTMLDetailsElement;
         act(() => { more.open = true; more.dispatchEvent(new Event('toggle')); });
         fireEvent.click(within(more).getByTestId('agent-world-more-whatsWhere'));
         fireEvent.click(screen.getByRole('button', { name: 'The project menu' }));

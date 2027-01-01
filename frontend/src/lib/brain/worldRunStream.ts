@@ -41,7 +41,7 @@ export function worldRunStream(config: Pick<BrainConfig, 'transport' | 'stream'>
   return async (options, handlers) => {
     if (route === 'connected' && initialRoute(selection, projectId) !== 'connected') route = 'device';
     if (route === 'connected') return connected(options, handlers);
-    if (route === 'free' && projectId !== null && allowsFree()) {
+    if (route === 'free' && projectId !== null && allowsFree() && !isLocalModelRef(options.model)) {
       free ??= import('./worldFreeStream').then(({ worldFreeStream }) =>
         worldFreeStream(config.transport, projectId, allowsFree));
       return (await free)(options, handlers);

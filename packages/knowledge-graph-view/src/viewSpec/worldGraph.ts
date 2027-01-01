@@ -66,6 +66,8 @@ export interface SceneChrome {
     showDiagram(id: string): boolean;
     /** The stage has a code pane, which the Editor tab shows. */
     code: boolean;
+    /** How many marks the view on show leaves out (`marksNotInView`); the HUD's "+N not in this view". */
+    notInView?: number;
 }
 
 export interface RigChrome {

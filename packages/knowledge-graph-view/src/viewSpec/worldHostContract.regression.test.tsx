@@ -8,7 +8,7 @@ import type { RecordedReplay } from './recordedReplay';
 import { IN_PAGE_HEADER, WORLD_CAPABILITIES, notOffered, worldAbsences, worldHostProps, type WorldHostContract } from './worldHostContract';
 import { AgentWorldSurface } from './worldSurface';
 
-const ROOM_TAB = <p>room tab</p>, AGENTS = <p>agents tab</p>, CONTROLS = <button type="button">Undo</button>;
+const ROOM_TAB = <p>room tab</p>, AGENTS = <p>agents tab</p>, CONTROLS = <button type="button" data-header-part="share">Share</button>;
 /** Stand-ins: the contract hands these on, it never looks inside them. */
 const offered = {
     editing: { editable: true }, people: [], interior: {}, room: {}, roomTab: ROOM_TAB, recorded: {}, sessionAgents: AGENTS, controls: CONTROLS, notices: [],
@@ -75,9 +75,10 @@ describe('regression: in the World itself', () => {
 
     it('regression: the session\'s controls stand in the World\'s header', () => {
         render(<AgentWorldSurface {...worldHostProps({ ...nothing(), controls: CONTROLS })} />);
-        const controls = within(screen.getByTestId('agent-world-header')).getByTestId('agent-world-controls');
-        expect(within(controls).getByRole('button', { name: 'Undo' })).toBeTruthy();
-        expect(controls.getAttribute('aria-label')).toBe(copy.sessionControls);
+        const header = within(screen.getByTestId('agent-world-header'));
+        expect(header.getAllByRole('button', { name: 'Share' })).toHaveLength(1);
+        // On a phone the same parts stand behind one named button.
+        expect(header.getByRole('button', { name: copy.headerMore }).getAttribute('aria-expanded')).toBe('false');
     });
 
     it('regression: an edit that was not saved is told over the World, and its button tries again', () => {

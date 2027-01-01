@@ -83,7 +83,7 @@ export function townGround(target: string, places: readonly AgentWorldRow[], roo
         const site = TOWN_SITES[facts.town], [x, , z] = own.position, size = townSize(site), span = TOWN_LOT * site.scale * PLACE_LOTS;
         return own.group === 'building' ? { x, z, width: span, depth: span } : { x, z, width: Math.max(TOWN_SPAN, size.width), depth: Math.max(TOWN_SPAN, size.depth) };
     }
-    const kind = Object.hasOwn(TOWN_LANDMARK, target) ? TOWN_LANDMARK[target as keyof typeof TOWN_LANDMARK] : undefined;
+    const kind = Object.hasOwn(TOWN_LANDMARK, target) ? TOWN_LANDMARK[target] : undefined;
     return kind ? boundsOf(anchors.filter((anchor) => anchor.kind === kind)
         .map(({ position: [x, , z] }) => ({ x, z, width: TOWN_SPAN, depth: TOWN_SPAN }))) : null;
 }

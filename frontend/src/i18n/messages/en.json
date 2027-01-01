@@ -26983,7 +26983,7 @@
     "worldHybrid": "Auto · Hybrid",
     "worldDevice": "Auto · This device",
     "worldFree": "Auto · Device + Free",
-    "worldFreeDisclosure": "For this project, try this device first. If the task is too large or local execution fails, BuilderForce Free can receive the prompt, relevant project context and tool results. No paid fallback. This choice is saved in this browser.",
+    "worldFreeDisclosure": "Auto tries this device first. If the task exceeds its limits or a local attempt fails, BuilderForce Free may receive the full model request, including conversation history, system instructions, file contents and tool results. No paid fallback. Saved for this project in this browser.",
     "worldFreeAllow": "Allow Free fallback",
     "worldFreeSaveFailed": "Could not save the choice. Check browser storage.",
     "worldFreeWorkload": "Last handoff to Free · Task exceeds local capacity",

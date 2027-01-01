@@ -53,6 +53,26 @@ describe('pinsPaidModel', () => {
 });
 
 describe('gateCredits', () => {
+  it('forces a funded, exempt tenant through free quota without a credit hold', async () => {
+    const d = deps({}, 100);
+    const account = access({ limitsExempt: true });
+    const gate = await gateCredits(account, { ...request(), freeOnly: true }, d);
+    if ('blocked' in gate) throw new Error('unexpected refusal');
+    expect(gate.policy).toMatchObject({ autoOnly: true, disablePaidOverflow: true, paidModelsAllowed: false, unmetered: false });
+    expect(d.balance).not.toHaveBeenCalled();
+    expect(d.admitAuto).toHaveBeenCalledWith(7, 'pro');
+    const hold = await holdCreditsForCall(account, { messages: [] }, { ...gate, pinnedModel: '' }, d);
+    expect(hold).toEqual({ creditHoldId: null });
+    expect(d.placeHold).not.toHaveBeenCalled();
+  });
+
+  it('fails closed on free-only requests when quota is unavailable or unbound', async () => {
+    for (const admitAuto of [async () => { throw new Error('offline'); }, async () => ({ allowed: true, used: 0, limit: 0 })]) {
+      const gate = await gateCredits(access(), { ...request(), freeOnly: true }, deps({ admitAuto }));
+      expect(gate).toMatchObject({ blocked: { status: 503 } });
+    }
+  });
+
   it('regression: zero balance blocks a pinned paid model with 402 ai_credits_exhausted', async () => {
     const res = await gateCredits(access(), request({ pinnedModel: PAID_PIN }), deps({}, 0));
     expect('blocked' in res).toBe(true);

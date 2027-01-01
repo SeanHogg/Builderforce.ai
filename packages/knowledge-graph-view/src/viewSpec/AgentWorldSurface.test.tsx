@@ -80,7 +80,10 @@ describe('AgentWorldSurface', () => {
         render(<AgentWorldSurface selected={{ id: 'door', title: 'Door' }} places={[{ id: 'tests', title: 'Tests' }]} onPlace={onPlace} />);
         expect(screen.getByTestId('agent-world-tab-selected').getAttribute('aria-selected')).toBe('true');
         expect(screen.getByTestId('agent-world-drawer').getAttribute('data-wide')).toBe('true');
-        // No Places list: the place is reached from the world, here through the header's search.
+        // No Places list: the place is reached from the world, here through its search.
+        const more = screen.getByTestId('agent-world-more') as HTMLDetailsElement;
+        act(() => { more.open = true; more.dispatchEvent(new Event('toggle')); });
+        fireEvent.click(within(more).getByTestId('agent-world-more-search'));
         fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value: 'Tests' } });
         fireEvent.click(screen.getByRole('button', { name: 'Tests' }));
         expect(onPlace).toHaveBeenCalledWith('tests');
@@ -212,6 +215,9 @@ describe('AgentWorldSurface world mode', () => {
     it('Esc in Walk returns to Look; Esc in a field does not', () => {
         render(<AgentWorldSurface />);
         fireEvent.click(within(modes()).getByText('Walk'));
+        const more = screen.getByTestId('agent-world-more') as HTMLDetailsElement;
+        act(() => { more.open = true; more.dispatchEvent(new Event('toggle')); });
+        fireEvent.click(within(more).getByTestId('agent-world-more-search'));
         fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' });
         expect(within(modes()).getByText('Walk').closest('button')?.getAttribute('aria-pressed')).toBe('true');
         fireEvent.keyDown(window, { key: 'Escape' });

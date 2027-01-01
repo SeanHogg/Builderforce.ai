@@ -139,7 +139,9 @@ const FIRST = { x: 66, y: 0 };
 const toCells = (length: number): number => Math.ceil(length / CELL - 1e-9);
 const columns = Math.floor(WORLD_BOUNDS.w / CELL), rows = Math.floor(WORLD_BOUNDS.h / CELL);
 
-/** The size of a session nobody placed: enough for the objects it holds. */
+const wholeCells = (w: number, h: number): { w: number; h: number } => ({ w: toCells(w + AISLE) * CELL - AISLE, h: toCells(h + AISLE) * CELL - AISLE });
+
+/** The size of a session nobody placed: enough for the objects it holds, as far as a list of sessions knows them. */
 export function autoSize({ objectCount, extent }: Pick<SessionToLay, 'objectCount' | 'extent'>): { w: number; h: number } {
     const across = extent ? (extent.maxX - extent.minX + OBJECT_PX.width) * GROUND_PER_PX + SESSION_AREA_PAD * 2 : 0;
     const down = extent ? (extent.maxY - extent.minY + OBJECT_PX.height) * GROUND_PER_PX + SESSION_AREA_PAD * 2 : 0;
@@ -232,7 +234,7 @@ export function laySessions<Row extends SessionToLay>(sessions: readonly Row[], 
     if (waiting.length) {
         const ground = new FreeGround(sessionObstacles(placed, taken));
         for (const row of waiting) {
-            const size = autoSize(row), at = ground.find(size.w, size.h);
+            const size = row.size ?? autoSize(row), at = ground.find(size.w, size.h);
             if (!at) { stands.set(row.id, { on: 'full' }); continue; }
             const area = { ...at, ...size, hue: autoHue(row.id) };
             ground.take(area);

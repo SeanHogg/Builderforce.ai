@@ -258,6 +258,8 @@ export function StageBody({ renderer, onLost, onRenderError, onComputeError, cam
     const hasCode = !!code.show || code.visible;
     // The district the blueprint lies on: the drilled level, else the reviewed root (the city).
     const where = crumbs.length > 1 ? crumbs.at(-1)!.name : p.rootTitle;
+    // A blueprint on show covers the view: nothing is counted then.
+    const notInView = diagramName ? 0 : marksNotInView(ready ? placement : null, isMap);
     useEffect(() => {
         const model = notation?.model;
         publishScene?.({ crumbs, climb: (depth) => drill.climb(depth), diagram: diagramName ? { name: diagramName, where, mermaid: () => (model ? diagramToMermaid(model) : ''), close: diagram.close } : null,

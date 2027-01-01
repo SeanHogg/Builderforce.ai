@@ -1,5 +1,5 @@
 /**
- * The header search (mockup 589-591): ONE row, the magnifier inside the input's start and Pinpoint inside its end. It wears
+ * The World's search (mockup 589-591), opened over the stage: ONE row, the magnifier inside the input's start and Pinpoint inside its end. It wears
  * `.aw-field`, a stacked label column (label over input); on the web's top bar that stacked the magnifier above the input and
  * the camera below it, and the tall field wrapped the bar onto a second line.
  */
@@ -26,7 +26,8 @@ describe('the World header search', () => {
         const search = lastRule('.aw-header__search.aw-field');
         expect(search.get('flex-direction')).toBe('row');
         expect(search.get('align-items')).toBe('center');
-        expect(search.get('position')).toBe('relative');
+        // It is positioned (over the stage), so what stands inside its ends is measured from it.
+        expect(lastRule('.aw-viewtools .aw-header__search--pop.aw-field').get('position')).toBe('absolute');
         // Two classes (0,2,0) outrank `.aw-field` (0,1,0) and `.aw-field input` (0,1,1) in either stylesheet order.
         expect(css).not.toMatch(/(^|\})\s*\.aw-header__search\s*(>|\{|input)/);
     });

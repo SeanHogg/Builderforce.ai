@@ -101,6 +101,15 @@ interface CompletionProxyOptions {
   byoDiagnostics?: ByoDiagnostics;
 }
 
+/** Operator-only Auto, isolated from tenant providers, custom seeds and premium fallbacks. */
+export function freeCompletionProxy(env: Env, body: ChatCompletionRequest) {
+  return llmProxyForPlan(env, 'free', false, {
+    ...creditRoutingFlags(unfundedCreditPolicy()),
+    operatorFreeOnly: true,
+    codingOnly: isAgenticToolTurn(body as { tools?: unknown }),
+  });
+}
+
 /**
  * Build the gateway completion proxy, applying the agentic capability floor when
  * the turn carries tools. `codingOnly` keeps the failover cascade inside the
@@ -114,14 +123,6 @@ interface CompletionProxyOptions {
  * (cost over capability) unchanged. Shared by /v1/chat/completions and the
  * /v1/messages our-models branch so both honour the identical ladder.
  */
-export function freeCompletionProxy(env: Env, body: ChatCompletionRequest) {
-  return llmProxyForPlan(env, 'free', false, {
-    ...creditRoutingFlags(unfundedCreditPolicy()),
-    operatorFreeOnly: true,
-    codingOnly: isAgenticToolTurn(body as { tools?: unknown }),
-  });
-}
-
 export function proxyForCompletion(
   env: Env,
   access: Pick<TenantAccess, 'tenantId' | 'effectivePlan' | 'premiumOverride'>,

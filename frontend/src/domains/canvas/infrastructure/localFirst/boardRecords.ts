@@ -12,7 +12,7 @@
  * this device (the viewport and the last server revision are this device's own).
  */
 
-import { givenBoardName, UNNAMED_SESSION } from '@builderforce/creation-canvas-contract';
+import { givenBoardName, UNNAMED_SESSION, type SessionArea } from '@builderforce/creation-canvas-contract';
 import { canonicalJson, omitKeysDeep, stableEntityId, isLocalId, type LocalRecord } from '@builderforce/local-first';
 import { normalizeChatMode, type ChatMode } from '@/lib/brain';
 import { authorOf, type RecordAuthor } from './boardAuthors';
@@ -55,11 +55,13 @@ export interface BoardPayload {
   branchParentId?: string | null;
   viewport?: BoardViewport;
   serverRevision?: number;
+  /** Where a draft stands on the World's ground, as `creation_sessions.world_area` says it for a workspace's board. Never sent. */
+  worldArea?: SessionArea | null;
   /** The role the server last gave THIS person on the board: kept so a viewer who opens it offline cannot edit. This device's own; never sent. */
   role?: 'viewer' | 'commenter' | 'editor' | 'runner' | 'owner';
 }
 
-export type SyncedBoardPayload = Omit<BoardPayload, 'title' | 'viewport' | 'serverRevision' | 'role' | 'serverFolder' | 'branchParentId'> & { title: string };
+export type SyncedBoardPayload = Omit<BoardPayload, 'title' | 'viewport' | 'serverRevision' | 'role' | 'serverFolder' | 'branchParentId' | 'worldArea'> & { title: string };
 
 /** One persisted node (`persistedGraphFromBoard`) plus the board it is on. */
 export type ObjectPayload = PersistableCanvasObject & { boardId: string };
@@ -168,7 +170,7 @@ export function mediaIdsIn(payload: unknown): string[] {
 
 /** What leaves the device: the board without this device's own fields. A board nobody named gets its `UNNAMED_SESSION` here, and only here. */
 export function syncedBoardPayload(payload: BoardPayload): SyncedBoardPayload {
-  const { viewport: _viewport, serverRevision: _serverRevision, role: _role, serverFolder: _serverFolder, branchParentId: _branchParentId, ...synced } = payload;
+  const { viewport: _viewport, serverRevision: _serverRevision, role: _role, serverFolder: _serverFolder, branchParentId: _branchParentId, worldArea: _worldArea, ...synced } = payload;
   return { ...synced, title: givenBoardName(payload.title) ?? UNNAMED_SESSION };
 }
 

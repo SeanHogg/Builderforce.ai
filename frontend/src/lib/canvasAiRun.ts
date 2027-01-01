@@ -82,7 +82,7 @@ export type CanvasAiOptions = {
   onToolDone?: CanvasToolPortDeps['onToolDone'];
   /** The canvas's own tail, after the shared settle: what the turn did to the board (`settleCanvasTurn.ts`). */
   afterSettle?: (settled: BrainRunSettled, state: CanvasTurnState) => void | Promise<void>;
-  /** The model port, replaced ONLY by the pipeline bench's driver (`components/creation-canvas/bench/benchDriver.ts`). Absent ⇒ the config's stream. */
+  /** The owner group's constrained stream, or the replay driver in the pipeline bench. */
   stream?: BrainStreamFn;
   workspaceFiles?: ReadonlyMap<string, string>;
   /** The run's event-sink seam (`BrainRunRequest.decorateEvents`), set ONLY by the pipeline bench's driver. Absent ⇒ the run's sink as it is. */

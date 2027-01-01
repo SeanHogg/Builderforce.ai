@@ -74,6 +74,16 @@ beforeEach(() => {
 const input = (): WebFlowTurnInput => mocks.webFlowTurn.mock.calls[0]![0];
 
 describe('runCanvasGroupTurn Agent Flow wiring', () => {
+  it('regression: the World owner and delegated reviewer use the same bound inference policy', async () => {
+    await runCanvasGroupTurn(context());
+    const owner = mocks.runCreationCanvasAi.mock.calls.at(-1)![0];
+    await input().runClone(child('review'));
+    const reviewer = mocks.runCreationCanvasAi.mock.calls.at(-1)![0];
+    expect(owner.stream).toBeTypeOf('function');
+    expect(reviewer.stream).toBe(owner.stream);
+    expect(reviewer.runKey).not.toBe(owner.runKey);
+  });
+
   it('regression: the Brain turn gets the spawn action appended and the directive on its system block', async () => {
     await runCanvasGroupTurn(context());
     const brainTurn = mocks.runCreationCanvasAi.mock.calls.at(-1)![0];

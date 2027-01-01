@@ -1329,6 +1329,39 @@ describe('POST /v1/chat/completions agentic-turn capability floor', () => {
 
   const toolEnv = { ...(baseEnv as Record<string, unknown>), OPENROUTER_API_KEY: 'x' };
 
+  async function freeRequest(overrides: Record<string, unknown>) {
+    mocks.hashSecret.mockResolvedValue('hash_of_bfk_test');
+    mocks.resolveTenantLlmCredentials.mockClear();
+    mocks.buildDatabase.mockReturnValue(mockDb({
+      keyRow: { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null },
+      tenantRow: { id: 1, plan: 'pro', billingStatus: 'active', tenantUsageOverride: null },
+      usageRow: { used: 0, day: 0, month: 0 },
+    }));
+    mocks.llmProxyForPlan.mockReturnValue(fakeProxyService());
+    const req = chatRequest({ messages: [{ role: 'user', content: 'fix' }], stream: true, ...overrides });
+    return buildApp().request(new Request('http://test.local/v1/free/chat/completions', req), {}, toolEnv, fakeExecutionCtx);
+  }
+
+  it('free escalation for a funded tenant never resolves BYO keys and confirms its funding', async () => {
+    const res = await freeRequest({ model: '' });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('x-builderforce-funding')).toBe('free-only');
+    expect(mocks.resolveTenantLlmCredentials).not.toHaveBeenCalled();
+    expect(mocks.llmProxyForPlan).toHaveBeenCalledWith(expect.anything(), 'free', false, {
+      operatorFreeOnly: true, autoOnly: true, codingOnly: false, disablePaidOverflow: true,
+    });
+  });
+
+  it.each([{ model: 'premium' }, { routingMode: 'byo_pool' }, { strict: true }, { provider: 'x' }])(
+    'free escalation rejects conflicting selectors %j before dispatch', async (selector) => {
+      const res = await freeRequest(selector);
+      expect(res.status).toBe(400);
+      expect(res.headers.get('x-builderforce-funding')).toBeNull();
+      expect(mocks.resolveTenantLlmCredentials).not.toHaveBeenCalled();
+      expect(mocks.llmProxyForPlan).not.toHaveBeenCalled();
+    },
+  );
+
   async function routeArgsFor(body: Record<string, unknown>) {
     mocks.hashSecret.mockResolvedValue('hash_of_bfk_test');
     mocks.buildDatabase.mockReturnValue(mockDb({

@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 /**
- * With the Places menu gone, the header search is how a place opens without the 3D world (a phone with no WebGL). It must
- * render and stay shown at every width: no narrow-screen class hides it, and its own stylesheet shrinks it instead.
+ * With the Places menu gone, the World's search is how a place opens without the 3D world (a phone with no WebGL). It must
+ * render and stay shown at every width: no narrow-screen class hides it, and its own stylesheet keeps it inside the screen.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AgentWorldSurface } from './AgentWorldSurface';
 
@@ -43,10 +43,13 @@ function hiddenAtSomeWidth(css: string): string[] {
 
 afterEach(() => { sessionStorage.clear(); });
 
-describe('the header search on a narrow screen', () => {
-    it('regression: the header search renders and is not hidden at narrow widths (no hx-* class, no display:none rule)', () => {
+describe('the World\'s search on a narrow screen', () => {
+    it('regression: the search renders and is not hidden at narrow widths (no hx-* class, no display:none rule)', () => {
         render(<AgentWorldSurface />);
-        const field = within(screen.getByTestId('agent-world-header')).getByRole('searchbox').closest('label')!;
+        const more = screen.getByTestId('agent-world-more') as HTMLDetailsElement;
+        act(() => { more.open = true; more.dispatchEvent(new Event('toggle')); });
+        fireEvent.click(within(more).getByTestId('agent-world-more-search'));
+        const field = within(screen.getByTestId('agent-world-view-tools')).getByRole('searchbox').closest('label')!;
         expect(field.classList.contains('aw-header__search')).toBe(true);
         expect([...field.classList].filter((name) => /^hx-\d+$/.test(name))).toEqual([]);
         const hidden = [...hiddenAtSomeWidth(surfaceCss), ...hiddenAtSomeWidth(headerCss)];
@@ -55,9 +58,10 @@ describe('the header search on a narrow screen', () => {
         }
     });
 
-    it('regression: under 760px the search shrinks to fit a 360px header instead of disappearing', () => {
-        const narrow = mediaBodies(headerCss, 760).join('\n');
-        expect(narrow).toMatch(/\.aw-header__search\.aw-field[^{]*\{[^}]*min-width\s*:\s*calc\(var\(--bf-ctl-size\)/);
-        expect(narrow).toMatch(/\.aw-header__search\.aw-field[^{]*\{[^}]*flex\s*:\s*1 1/);
+    it('regression: at 360px the open search stays inside the screen, beside the controls that hold it', () => {
+        const open = /\.aw-viewtools \.aw-header__search--pop\.aw-field\s*\{([^}]*)\}/.exec(headerCss)![1]!;
+        // 96px is the control column and both margins: 264px of a 360px screen, wider than the two controls it must hold.
+        expect(open).toMatch(/width\s*:\s*min\(18rem,\s*calc\(100vw - 96px\)\)/);
+        expect(open).toMatch(/inset-inline-end\s*:\s*calc\(100% \+ 6px\)/);
     });
 });

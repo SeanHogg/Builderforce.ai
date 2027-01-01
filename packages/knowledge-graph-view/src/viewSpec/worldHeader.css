@@ -79,10 +79,8 @@ button.aw-header__crumb:hover { color:var(--bf-text); background:var(--bf-surfac
   color:var(--bf-text-muted); font-size:0.85em;
 }
 
-/* Narrow screens: it shrinks to the room left, down to two controls wide (the magnifier and Pinpoint); its hits never run
-   wider than the screen. */
+/* Narrow screens: the search's hits never run wider than the screen. */
 @media (max-width:760px) {
   .aw-header { gap:5px; padding:0 6px; }
-  .aw-header__search.aw-field { flex:1 1 7rem; min-width:calc(var(--bf-ctl-size) * 2); }
   .aw-header__search.aw-field .aw-search-results:not(:empty) { min-width:min(12rem, calc(100vw - 16px)); }
 }

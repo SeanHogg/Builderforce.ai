@@ -15,6 +15,7 @@ const version = JSON.parse(readFileSync(join(bfi, 'SOURCE.json'), 'utf8'));
 const models = { bonsai: 'Bonsai-1.7B-Q1_0.gguf', qwen: 'Qwen3-1.7B-Q4_K_M.gguf' };
 const prompt = 'Change the selected button color from red to blue. Reply only with a JSON object with one key "color".';
 const log = record => console.log(JSON.stringify(record));
+const openFile = filename => createReadStream(filename, { highWaterMark: 1024 * 1024 });
 
 function serverFor(model, filename) {
   const files = new Map([
@@ -38,7 +39,7 @@ function serverFor(model, filename) {
     if (!file) return res.writeHead(404).end();
     const type = file.endsWith('.wasm') ? 'application/wasm' : file.endsWith('.gguf') ? 'application/octet-stream' : 'text/javascript';
     res.writeHead(200, { 'Content-Type': type, 'Content-Length': statSync(file).size });
-    createReadStream(file).on('error', () => res.destroy()).pipe(res);
+    openFile(file).on('error', () => res.destroy()).pipe(res);
   });
 }
 
@@ -65,26 +66,13 @@ async function runProbe(page, config) {
       worker.terminate();
     }
     // The result stays data. No generated program is executed.
+    if (outputs.length !== options.rounds) throw new Error('Incomplete BFI results');
     bf.rts.world.writeTree({ 'answers.json': JSON.stringify(outputs) });
     return bf.run('world', 'node', ['verify.cjs']);
   }, config);
 }
 
-const verifier = `
-const answers = JSON.parse(require('node:fs').readFileSync('answers.json', 'utf8'));
-const valid = text => {
-  try {
-    const patch = JSON.parse(text);
-    return Object.keys(patch).length === 1 && patch.color === 'blue';
-  } catch { return false; }
-};
-const results = answers.map(({ output, finish }) => ({
-  strict: finish === 'stop' && valid(output),
-  emptyThinkRemoved: finish === 'stop' && valid(String(output).replace(/^\\s*<think>\\s*<\\/think>\\s*/, '')),
-}));
-console.log(JSON.stringify(results));
-if (!results.every(row => row.strict)) process.exit(1);
-`;
+const verifier = readFileSync(new URL('./bench-world-bfi-verify.cjs', import.meta.url), 'utf8');
 
 async function main() {
   const [model = 'bonsai', backend = 'cpu', count = '1', repeats = '2'] = process.argv.slice(2);
@@ -95,7 +83,7 @@ async function main() {
   }
   const filename = join(homedir(), '.builderforce/models', models[model]);
   const sha = createHash('sha256');
-  for await (const chunk of createReadStream(filename)) sha.update(chunk);
+  for await (const chunk of openFile(filename)) sha.update(chunk);
   const server = serverFor(model, filename);
   const channel = backend === 'webgpu' ? 'chromium' : undefined;
   const browser = await chromium.launch({ channel, headless: true, args: ['--disable-background-networking'] });

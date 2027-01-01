@@ -62,12 +62,12 @@ describe('the timeline on a narrow window', () => {
         expect(baseDeclarations(SURFACE, '.aw-srcpop .aw-budget')).toContain('display:none');
     });
 
-    it('regression: at 360 px the rows still fit: with the speed shown the lanes give way, and in the header the search', () => {
+    it('regression: at 360 px the rows still fit: with the speed shown the lanes give way, and the search opens inside the screen', () => {
         const phone = '@media (max-width:760px)';
         // Play and speed (2 x 44 px) and the source (34vw and 44 px) leave the lanes the rest of the timeline's row.
         expect(mediaDeclarations(SURFACE, phone, '.aw-timeline')).toContain('grid-template-columns:auto auto minmax(0,1fr)');
         expect(mediaDeclarations(read('worldTimeline.css'), phone, '.aw-srcbtn')).toContain('max-width:34vw');
-        expect(mediaDeclarations(read('worldHeader.css'), phone, '.aw-header__search.aw-field')).toContain('flex:1 1 7rem;min-width:calc(var(--bf-ctl-size) * 2)');
+        expect(baseDeclarations(read('worldHeader.css'), '.aw-viewtools .aw-header__search--pop.aw-field')).toContain('width:min(18rem, calc(100vw - 96px))');
         expect(baseDeclarations(SURFACE, '.aw-header')).toContain('min-width:0');
     });
 });

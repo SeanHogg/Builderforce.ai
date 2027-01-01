@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** One header per host: the shell's own row where the host has none (the VS Code webview), only its tools where the host has one (the web Canvas). And Selected keeps its sub-tabs (a host's opened object is the ONE ObjectPanel). */
+/** One header per host: the shell's own row where the host has none (the VS Code webview), only its location and needs where the host has one (the web Canvas). And Selected keeps its sub-tabs (a host's opened object is the ONE ObjectPanel). */
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AgentWorldSurface } from './AgentWorldSurface';
@@ -17,66 +17,126 @@ const hostHeader = () => {
     return tools;
 };
 
-describe('regression: one header on the web Canvas', () => {
-    it('regression: a host with no page header (the VS Code webview passes no header) keeps the shell header row with its tools', () => {
-        render(<AgentWorldSurface />);
+const openMore = () => {
+    const more = screen.getByTestId('agent-world-more') as HTMLDetailsElement;
+    act(() => { more.open = true; more.dispatchEvent(new Event('toggle')); });
+    return more;
+};
+const openSearch = () => { fireEvent.click(within(openMore()).getByTestId('agent-world-more-search')); };
+const partsOf = (root: HTMLElement) => [...root.querySelectorAll('[data-header-part]')].map(part => part.getAttribute('data-header-part')).sort();
+const ASKS = [{ id: 'a1', title: 'Approve' }, { id: 'a2', title: 'Answer' }];
+const SESSION = { name: 'Landing page', details: <p>Rename it here</p> };
+
+describe('regression: one header on every host', () => {
+    it('regression: the shell\'s own row (the VS Code webview passes no header) holds the design\'s parts and nothing else', () => {
+        const toggle = vi.fn();
+        render(<AgentWorldSurface asks={ASKS} session={SESSION} brain={{ shown: true, toggle }}
+            controls={<><span data-header-part="saved">Saved</span><button type="button" data-header-part="people">2</button><button type="button" data-header-part="share">Share</button></>} />);
         const row = screen.getByTestId('agent-world-header');
+        expect(partsOf(row)).toEqual(['brain', 'location', 'needs', 'people', 'project', 'saved', 'share']);
+        // Every control of the row is inside one of those parts; the phone's ••• only holds them.
+        const loose = [...row.querySelectorAll('button, summary, input, select')].filter(el => !el.closest('[data-header-part]'));
+        expect(loose.map(el => el.getAttribute('data-testid'))).toEqual(['agent-world-header-more']);
         expect(within(row).getByTestId('agent-world-project')).toBeTruthy();
-        expect(within(row).getByTestId('agent-world-stages')).toBeTruthy();
-        expect(within(row).getByRole('searchbox')).toBeTruthy();
-        expect(within(row).getByTestId('agent-world-pinpoint')).toBeTruthy();
-        expect(within(row).getByTestId('agent-world-more')).toBeTruthy();
-        expect(screen.queryByTestId('agent-world-header-tools')).toBeNull();
+        const brain = within(row).getByRole('button', { name: copy.brain });
+        expect(brain.getAttribute('aria-pressed')).toBe('true');
+        fireEvent.click(brain);
+        expect(toggle).toHaveBeenCalledTimes(1);
+        for (const gone of ['agent-world-stages', 'agent-world-header-tools', 'agent-world-more', 'agent-world-views', 'agent-world-pinpoint']) expect(within(row).queryByTestId(gone), gone).toBeNull();
+        expect(within(row).queryByRole('searchbox')).toBeNull();
     });
 
-    it('regression: a host with its own page header gets no shell header row, and Search, Pinpoint and More in its header instead', () => {
+    it('regression: a host with its own page header gets no shell header row: only where you are and what needs you go into its header', () => {
         const tools = hostHeader();
-        render(<AgentWorldSurface header={{ tools }} />);
+        render(<AgentWorldSurface header={{ tools }} asks={ASKS} session={SESSION} />);
         expect(screen.queryByTestId('agent-world-header')).toBeNull();
-        expect(screen.queryByTestId('agent-world-stages')).toBeNull();
         expect(screen.queryByTestId('agent-world-project')).toBeNull();
-        const group = within(tools).getByTestId('agent-world-header-tools');
-        expect(group.getAttribute('aria-label')).toBe(copy.headerTools);
+        expect(partsOf(tools)).toEqual(['location', 'needs']);
+        expect(within(tools).getByTestId('agent-world-location').textContent).toBe(`›${copy.worldCrumb}›Landing page`);
+        expect(within(tools).getByTestId('agent-world-needs').textContent).toBe('2 need you');
+    });
+
+    it('regression: Search and Pinpoint stand on the World: closed until More opens them, Esc closes, focus goes into the field', () => {
+        render(<AgentWorldSurface header={{ tools: hostHeader() }} />);
+        const group = screen.getByTestId('agent-world-view-tools');
+        expect(group.getAttribute('aria-label')).toBe(copy.viewControls);
         expect(within(group).queryByRole('searchbox')).toBeNull();
-        const trigger = within(group).getByRole('button', { name: copy.search });
-        fireEvent.click(trigger);
+        openSearch();
         const input = within(group).getByRole('searchbox');
         expect(document.activeElement).toBe(input);
+        expect(within(group).getByTestId('agent-world-pinpoint')).toBeTruthy();
         fireEvent.change(input, { target: { value: 'room' } });
         fireEvent.keyDown(input, { key: 'Escape' });
         expect(within(group).queryByRole('searchbox')).toBeNull();
-        expect(document.activeElement).toBe(trigger);
-        fireEvent.click(trigger);
-        expect(within(group).getByTestId('agent-world-pinpoint')).toBeTruthy();
-        expect(within(group).getByTestId('agent-world-more')).toBeTruthy();
-        // Nothing of the header is left inside the shell itself.
-        expect(within(screen.getByTestId('agent-world-surface')).queryByRole('searchbox')).toBeNull();
+        openSearch();
+        expect((within(group).getByRole('searchbox') as HTMLInputElement).value).toBe('');
     });
 
-    it('regression: the More menu still works from the host header, and a What\'s where `pop:more` target finds it there', () => {
-        const tools = hostHeader();
-        render(<AgentWorldSurface header={{ tools }} consolidation={[{ section: 'A', was: 'Old', name: 'Chrome', now: 'One shell', go: 'pop:more', note: '' }]} />);
-        const more = within(tools).getByTestId('agent-world-more') as HTMLDetailsElement;
-        act(() => { more.open = true; more.dispatchEvent(new Event('toggle')); });
+    it('regression: the More menu works under a host header, and a What\'s where `pop:more` target finds it', () => {
+        render(<AgentWorldSurface header={{ tools: hostHeader() }} consolidation={[{ section: 'A', was: 'Old', name: 'Chrome', now: 'One shell', go: 'pop:more', note: '' }]} />);
+        const more = openMore();
         fireEvent.click(within(more).getByTestId('agent-world-more-whatsWhere'));
         expect(more.hasAttribute('open')).toBe(false);
         fireEvent.click(screen.getByRole('button', { name: 'One shell' }));
         expect(more.open).toBe(true);
     });
 
-    it('regression: Pinpoint in the host header still runs the host picker', () => {
-        const tools = hostHeader();
+    it('regression: Pinpoint under a host header still runs the host picker', () => {
         const onPinpoint = vi.fn();
-        render(<AgentWorldSurface header={{ tools }} onPinpoint={onPinpoint} />);
-        fireEvent.click(within(tools).getByRole('button', { name: copy.search }));
-        fireEvent.click(within(tools).getByTestId('agent-world-pinpoint'));
+        render(<AgentWorldSurface header={{ tools: hostHeader() }} onPinpoint={onPinpoint} />);
+        openSearch();
+        fireEvent.click(screen.getByTestId('agent-world-pinpoint'));
         expect(onPinpoint).toHaveBeenCalledTimes(1);
     });
 
-    it('regression: a host header whose mount is not attached yet draws neither the row nor the tools', () => {
-        render(<AgentWorldSurface header={{ tools: null }} />);
+    it('regression: a host header whose mount is not attached yet draws neither the row nor its parts', () => {
+        render(<AgentWorldSurface header={{ tools: null }} asks={ASKS} session={SESSION} />);
         expect(screen.queryByTestId('agent-world-header')).toBeNull();
-        expect(screen.queryByTestId('agent-world-header-tools')).toBeNull();
+        expect(screen.queryByTestId('agent-world-location')).toBeNull();
+        expect(screen.queryByTestId('agent-world-needs')).toBeNull();
+    });
+});
+
+describe('regression: the location says World, the session, then what is open', () => {
+    it('the session opens its details in the left panel, and the same press closes them', () => {
+        render(<AgentWorldSurface session={SESSION} />);
+        const crumb = within(screen.getByTestId('agent-world-location')).getByRole('button', { name: 'Landing page' });
+        expect(crumb.getAttribute('aria-current')).toBe('location');
+        fireEvent.click(crumb);
+        expect(within(screen.getByTestId('agent-world-drawer')).getByText('Rename it here')).toBeTruthy();
+        fireEvent.click(crumb);
+        expect(screen.queryByText('Rename it here')).toBeNull();
+    });
+
+    it('with nothing that needs you there is no count', () => {
+        render(<AgentWorldSurface session={SESSION} />);
+        expect(screen.queryByTestId('agent-world-needs')).toBeNull();
+    });
+});
+
+describe('regression: on a phone the saved dot, the people and Share stand behind one button', () => {
+    it('opens them, and closes when Share opens its own sheet', () => {
+        const share = vi.fn();
+        render(<AgentWorldSurface controls={<button type="button" data-header-part="share" onClick={share}>Share</button>} />);
+        const more = screen.getByTestId('agent-world-header-more');
+        fireEvent.click(more);
+        expect(more.getAttribute('aria-expanded')).toBe('true');
+        fireEvent.click(screen.getByRole('button', { name: 'Share' }));
+        expect(share).toHaveBeenCalledTimes(1);
+        expect(more.getAttribute('aria-expanded')).toBe('false');
+    });
+});
+
+describe('regression: full screen is one of the view controls', () => {
+    it('is offered only by a page that has it', () => {
+        const toggle = vi.fn();
+        const view = render(<AgentWorldSurface stage={<p>stage</p>} fullScreen={{ on: false, toggle }} />);
+        fireEvent.click(screen.getByRole('button', { name: copy.fullScreen }));
+        expect(toggle).toHaveBeenCalledTimes(1);
+        view.rerender(<AgentWorldSurface stage={<p>stage</p>} fullScreen={{ on: true, toggle }} />);
+        expect(screen.getByRole('button', { name: copy.exitFullScreen })).toBeTruthy();
+        view.rerender(<AgentWorldSurface stage={<p>stage</p>} />);
+        expect(screen.queryByRole('button', { name: copy.exitFullScreen })).toBeNull();
     });
 });
 

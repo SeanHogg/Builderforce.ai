@@ -3,8 +3,18 @@ import {
   type BrainStreamFn, type BrainTransport,
 } from '@seanhogg/builderforce-brain-embedded';
 import { isServableLocalModel } from '@seanhogg/builderforce-local-inference';
+import { redactDeep } from '@builderforce/secret-redaction';
 import { reportWorldFreeHandoff, type WorldHandoffReason } from '../localFirst/worldFreeConsent';
 import { browserPageEngines, refuseNetwork, webLocalSuccess } from './localFirst';
+
+/** Screen the final serialized request only on handoff. Never silently alter a tool transcript. */
+function shareable(body: RequestInit['body']): boolean {
+  if (typeof body !== 'string') return false;
+  const payload = JSON.parse(body) as Pick<Parameters<BrainStreamFn>[0], 'messages'>;
+  if (payload.messages.some(({ content }) =>
+    typeof content !== 'string' && content.some(part => part.type !== 'text'))) return false;
+  return JSON.stringify(redactDeep(payload, { maxDepth: 32 })) === body;
+}
 
 /** A dedicated URL fails closed on old servers. A retry cannot repeat a funded attempt. */
 function freeTransport(
@@ -16,7 +26,7 @@ function freeTransport(
     defaultModel: undefined,
     async fetch(_input, init) {
       init.signal?.throwIfAborted();
-      if (sent || !allowed() || globalThis.navigator?.onLine === false) return refuseNetwork();
+      if (sent || !allowed() || globalThis.navigator?.onLine === false || !shareable(init.body)) return refuseNetwork();
       sent = true;
       reportWorldFreeHandoff(projectId, reason);
       const response = await (transport.fetch ?? fetch)(`${transport.baseUrl}/llm/v1/free/chat/completions`, {

@@ -27008,7 +27008,7 @@
     "worldHybrid": "Auto · Hybride",
     "worldDevice": "Auto · Cet appareil",
     "worldFree": "Auto · Appareil + Free",
-    "worldFreeDisclosure": "Pour ce projet, utiliser cet appareil en priorité. Si la tâche est trop complexe ou si l’exécution locale échoue, BuilderForce Free pourra recevoir la demande, le contexte pertinent du projet et les résultats des outils. Aucun recours à un modèle payant. Le choix sera enregistré dans ce navigateur.",
+    "worldFreeDisclosure": "Auto essaie d’abord cet appareil. Si ses capacités sont dépassées ou en cas d’échec local, BuilderForce Free peut recevoir la requête complète, y compris l’historique, les instructions système, le contenu des fichiers et les résultats des outils. Aucun recours à un modèle payant. Ce choix est enregistré pour ce projet dans ce navigateur.",
     "worldFreeAllow": "Autoriser le recours à Free",
     "worldFreeSaveFailed": "Impossible d’enregistrer le choix. Vérifiez le stockage du navigateur.",
     "worldFreeWorkload": "Dernier transfert vers Free · Tâche trop complexe",

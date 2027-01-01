@@ -27008,7 +27008,7 @@
     "worldHybrid": "Auto · Híbrido",
     "worldDevice": "Auto · Este dispositivo",
     "worldFree": "Auto · Dispositivo + Free",
-    "worldFreeDisclosure": "En este proyecto, se usará primero este dispositivo. Si la tarea es demasiado grande o falla la ejecución local, BuilderForce Free podrá recibir la solicitud, el contexto relevante del proyecto y los resultados de las herramientas. No se usarán modelos de pago. La elección se guarda en este navegador.",
+    "worldFreeDisclosure": "Auto intenta usar primero este dispositivo. Si la tarea supera sus límites o falla el intento local, BuilderForce Free puede recibir la solicitud completa, incluidos el historial, las instrucciones del sistema, el contenido de archivos y los resultados de herramientas. No se usarán modelos de pago. La elección se guarda para este proyecto en este navegador.",
     "worldFreeAllow": "Permitir el uso de Free",
     "worldFreeSaveFailed": "No se pudo guardar la elección. Revisa el almacenamiento del navegador.",
     "worldFreeWorkload": "Último envío a Free · Tarea demasiado grande",

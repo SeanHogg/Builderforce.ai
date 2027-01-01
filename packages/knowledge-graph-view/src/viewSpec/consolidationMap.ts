@@ -88,7 +88,7 @@ export const CONSOLIDATION_MAP: readonly ConsolidationSection[] = [
     ['A second website in the same project', 'A separate lot with its own sign; agents stand at the site they edit', 'place:web:docs'],
     ['Object surfaces: page, site, form, calendar, facilitate (flat)', 'Flat objects on the ground; opening one shows its editor in the wide overlay', 'place:flat:page'],
     ['Object surfaces: play, world, scene3d, model3d (3D)', '3D creations standing on plinths', 'place:SCENE'],
-    ['Phases Idea / Make / Run / Measure / Reach, view bar', 'The stage strip in the header; each stage flies to its place', 'stage:run'],
+    ['Phases Idea / Make / Run / Measure / Reach, view bar', 'The towns in the menu; the phase is in Session details', 'stage:run'],
     ['Dock panels (files, outline, environments, miro, social, ads), history, present mode', 'Docks in the world, each its own landmark opening its panel; history is the timeline; present is a camera tour', 'place:FILES'],
     ['/studio home, Studio lens, legacy StudioProject IDE', 'The project menu opens a world; Studio lens opens at the App kiosk', 'pop:proj', 'Legacy IDE deleted'],
     ['Preview "Agents" toggle, room agentStation, workforce section, roster chips', 'The agents in the world and the Agents tab: one drawing of agents, not five', 'ptab:agents'],

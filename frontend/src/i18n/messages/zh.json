@@ -27008,7 +27008,7 @@
     "worldHybrid": "自动 · 混合",
     "worldDevice": "自动 · 此设备",
     "worldFree": "自动 · 此设备 + Free",
-    "worldFreeDisclosure": "此项目优先在本机运行。如果任务超出本机能力或本机运行失败，BuilderForce Free 可接收提示词、相关项目上下文和工具结果。不会切换到付费模型。此选择将保存在当前浏览器中。",
+    "worldFreeDisclosure": "自动模式优先使用此设备。如果任务超出本机能力或本机尝试失败，BuilderForce Free 可能会收到完整的模型请求，包括对话历史、系统指令、文件内容和工具结果。不会切换到付费模型。此选择仅保存在当前浏览器中，适用于此项目。",
     "worldFreeAllow": "允许切换到 Free",
     "worldFreeSaveFailed": "无法保存选择。请检查浏览器存储空间。",
     "worldFreeWorkload": "上次转至 Free · 任务超出本机能力",
