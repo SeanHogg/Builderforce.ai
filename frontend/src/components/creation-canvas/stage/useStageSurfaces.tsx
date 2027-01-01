@@ -50,13 +50,14 @@ function usePlaceDoors(): CanvasPlaceDoors {
 function useObjectScoped() {
   const { exitSurface } = useCanvasSurfaceSlice();
   const { surfaceNode, cardsEditable, updateNodeData } = useCanvasSync();
-  return <P extends ObjectScopedProps>(Surface: ComponentType<P>, extra?: (id: string) => Omit<P, keyof ObjectScopedProps>) => {
+  const drawScoped = <P extends ObjectScopedProps>(Surface: ComponentType<P>, extra?: (id: string) => Omit<P, keyof ObjectScopedProps>) => {
     if (!surfaceNode) return null;
     const { id, data } = surfaceNode;
     const edit = cardsEditable ? { onEdit: (patch: Partial<CreationNodeData>) => updateNodeData(id, patch) } : {};
     const props = { data, onExit: exitSurface, ...edit, ...extra?.(id) } as unknown as P;
     return <Surface {...props} />;
   };
+  return drawScoped;
 }
 
 /** What an object-scoped runtime adds when it names the object it publishes from. */
