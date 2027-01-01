@@ -38,6 +38,8 @@ test('regression: the manual CPU benchmark allows only measurements and a sealed
   assert.match(workflow, /if: env.BF_CODING_PILOT == 'true' && inputs.recipient != ''/);
   assert.match(workflow, /openssl cms -encrypt -binary -aes-256-gcm -outform DER -out adapter.cms public.pem/);
   assert.match(workflow, /persist-credentials: false/);
+  const runner = readFileSync(new URL('run.py', import.meta.url), 'utf8');
+  assert.match(runner, /^import subprocess\b/m, 'bf-compare needs subprocess even when bf-install is skipped');
   assert.doesNotMatch(workflow, /secrets\.|pilot\.pem|\.key|results\.cms|id-token:/i);
   const files = workflow.split('          path: |\n')[1]?.split('          if-no-files-found: error')[0];
   assert.deepEqual(files?.trim().split(/\s*\n\s*/), ['optimization.json', 'manifest.json', 'decision.json', 'coding.json', 'adapter.cms'].map(

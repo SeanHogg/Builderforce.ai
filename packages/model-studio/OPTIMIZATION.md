@@ -2,6 +2,15 @@
 
 Choose **Optimize a model** when creating an AI project, or open **Model Studio → Optimize** in a project. You need developer access to upload data and create a job. You can review and save evidence locally before uploading anything.
 
+## Run the coding experiment in Synapse
+
+Use the tracked workspace to repeat the Qwen3 0.6B Python repair experiment. Synapse starts a GitHub Actions CPU job with fixed training examples, held-out tasks and settings. Each new run consumes Actions minutes.
+
+1. Check out the reviewed commit on its pushed branch. Follow the [coding pilot setup](../../api/qwen-pilot/coding/README.md) and make sure Git, Node.js and the authenticated GitHub CLI are available in Synapse.
+2. Choose **File → Open Workspace from File…** and open [Coding.code-workspace](../../api/qwen-pilot/coding/Coding.code-workspace) under `api/qwen-pilot/coding/`.
+3. Open the Command Palette, choose **Tasks: Run Task**, then **Model Studio: Train and compare coding adapter**. Keep the run ID shown in the terminal. If interrupted, stay on the same commit and use **Model Studio: Resume coding comparison** with that ID to avoid starting another job.
+4. Open `coding.json` in the results folder printed by the task. Compare the base model and adapter on the same 30 repairs, both with and without retrieval. Review which repairs each gained or lost. The task leaves your default model unchanged.
+
 ## Train locally in BuilderForce Desktop or on the web
 
 In BuilderForce Desktop, or on the web, open **Model Studio → Optimize → BuilderForce Runtime** with developer access. Use **Notebook** for Qwen and other compatible Transformers checkpoints.
