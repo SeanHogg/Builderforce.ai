@@ -5,6 +5,7 @@
  * maps to `null`, which every consumer treats as "cannot judge" rather than a
  * mismatch — a guard that guesses wrong blocks deploys.
  */
+import { isTestSourceName } from '../../../scripts/lib/moduleNames.mjs';
 const BUILDER_TYPES = {
   integer: 'integer',
   serial: 'integer',
@@ -129,7 +130,7 @@ export function parseReferencesText(text) {
   return refs;
 }
 
-export const source = file => file.startsWith('api/src/') && file.endsWith('.ts') && !file.endsWith('.test.ts');
+export const source = file => file.startsWith('api/src/') && file.endsWith('.ts') && !isTestSourceName(file);
 export const retain = (path, text) => !source(path) || /pgTable|customType/.test(text);
 
 export function schemaFacts(texts, cache) {

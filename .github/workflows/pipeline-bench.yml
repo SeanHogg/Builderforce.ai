@@ -184,7 +184,14 @@ jobs:
               exec runuser -u "$user" -- env HOME="$home" PATH="$user_path" CI=true "$@"
             ' replay "$(id -un)" "$HOME" "$PATH")
           fi
-          "${runner[@]}" pnpm run bench "${args[@]}"
+          # A failed bench says why in an annotation too, so the reason can be read without opening the log.
+          set -o pipefail
+          if ! "${runner[@]}" pnpm run bench "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/bench.log"; then
+            reason=$(tail -n 60 "$RUNNER_TEMP/bench.log" | tail -c 6000)
+            reason=${reason//'%'/%25}; reason=${reason//$'\r'/}; reason=${reason//$'\n'/%0A}
+            echo "::error title=Pipeline bench::$reason"
+            exit 1
+          fi
 
       # Replay stays on Node 24. Use V8's cumulative allocation counter for the growth probe.
       - uses: actions/setup-node@v6
