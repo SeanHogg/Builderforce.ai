@@ -22,7 +22,7 @@
  * Run: `pnpm exec playwright test tests/canvas-offline-acceptance.spec.ts` with BF_BASE_URL set.
  */
 
-import { chooseModels, prepareCanvasPage, renameAndSync, renameBoard } from '../src/canvasNavigation';
+import { chooseModels, expectOpenSession, prepareCanvasPage, renameAndSync, renameBoard } from '../src/canvasNavigation';
 import { BOARD_PATH, createBoard, OFFLINE_TEST_TIMEOUT, PAGE_LOAD, requireSignedIn, visitOnline } from '../src/canvasOffline';
 import { changesWaiting, DRAIN_TIMEOUT, expectDrained, heldBoardIds, orRequestFailed, requireSyncRole, workspaceFetch } from '../src/canvasSyncChecks';
 import { randomUUID } from 'node:crypto';
@@ -63,9 +63,7 @@ async function openedBoard(page: Page): Promise<string> {
   return (BOARD_PATH.exec(page.url()) ?? DEVICE_BOARD_PATH.exec(page.url()))![1]!;
 }
 
-async function expectTitle(page: Page, title: string): Promise<void> {
-  await expect(page.getByTestId('canvas-session-title')).toHaveValue(title, { timeout: PAGE_LOAD });
-}
+const expectTitle = (page: Page, title: string): Promise<void> => expectOpenSession(page, title, PAGE_LOAD);
 
 /** Every API call answers 503 (a database outage); static assets and the page itself are untouched. */
 async function failApi(context: BrowserContext, status = 503): Promise<void> {
@@ -123,7 +121,7 @@ test.describe('Canvas offline and outage acceptance', () => {
     // A new board starts with no network as well. The page leaves for the board it made, possibly before it has finished loading.
     await page.goto('/create/new', { waitUntil: 'commit' });
     expect(await openedBoard(page)).not.toBe(boardId);
-    await expect(page.getByTestId('canvas-session-title')).toBeVisible({ timeout: PAGE_LOAD });
+    await expectOpenSession(page, undefined, PAGE_LOAD);
     await context.close();
   });
 
@@ -194,7 +192,7 @@ test.describe('Canvas offline and outage acceptance', () => {
     expect(await held.count()).toBeLessThanOrEqual(SEEDED_RECENT_BOARDS);
     await held.first().click();
     await expect(page).toHaveURL(/\/create\/local\?board=/, { timeout: PAGE_LOAD });
-    await expect(page.getByTestId('canvas-session-title')).toBeVisible({ timeout: PAGE_LOAD });
+    await expectOpenSession(page, undefined, PAGE_LOAD);
   });
 
   test('on-device generation with a prepared model saves a rendition offline', async ({ page, context, bfSession }) => {

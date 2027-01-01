@@ -6,7 +6,7 @@
  * and the response derivations (`application/llm/gatewayChatSupport`), and the
  * header/envelope shaping (`chatCompletionResponse`).
  */
-import type { Hono } from 'hono';
+import type { Context, Hono } from 'hono';
 import type { HonoEnv } from '../../../env';
 import { getClientIp, getUserAgent } from '../../middleware/requestClaims';
 import { newTraceId, estimateRequestTokens } from '../../../application/llm/LlmProxyService';
@@ -21,7 +21,7 @@ import { recordUndispatchedAnswer } from '../../../application/llm/tenantProxy';
 import { isUndispatchedOutcome } from '../../../application/llm/deterministic/deterministicCompletion';
 import { pricesForCall } from '../../../application/llm/catalogView';
 import { GUEST_TOKEN_PREFIX } from '../../../application/guest/guestToken';
-import { proxyCanServe, proxyForCompletion, requestedRoutingMode } from '../../../application/llm/gatewayCompletionProxy';
+import { freeCompletionProxy, proxyCanServe, proxyForCompletion, requestedRoutingMode } from '../../../application/llm/gatewayCompletionProxy';
 import { cleanByoVendors } from '@builderforce/model-catalog';
 import { requestByoRotation } from './requestByoRotation';
 import { expandGatewayModelRefs, recordGatewayChatModelActivity } from '../../../application/llm/gatewayChatSupport';
@@ -43,17 +43,28 @@ import { accessOrRefusal } from './access';
 import { readChatBody } from './chatBody';
 
 export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
-  router.post('/v1/chat/completions', async (c) => {
+  router.post('/v1/chat/completions', completionHandler(false));
+  // A separate URL makes an old gateway fail closed instead of ignoring a funding hint.
+  const free = completionHandler(true);
+  router.post('/v1/free/chat/completions', async (c) => {
+    const response = await free(c);
+    if (response.ok) response.headers.set('x-builderforce-funding', 'free-only');
+    return response;
+  });
+}
+
+function completionHandler(freeOnly: boolean) {
+  return async (c: Context<HonoEnv>): Promise<Response> => {
     // Logged-out guest chat: a `bfguest_*` bearer routes to the isolated guest
     // handler BEFORE the tenant auth path ever runs (see handleGuestChat).
     if ((c.req.header('Authorization') ?? '').startsWith(`Bearer ${GUEST_TOKEN_PREFIX}`)) {
-      return handleGuestChat(c);
+      return handleGuestChat(c, freeOnly);
     }
 
     const access = await accessOrRefusal(c);
     if (access instanceof Response) return access;
 
-    const body = await readChatBody(c);
+    const body = await readChatBody(c, freeOnly);
     if (body instanceof Response) return body;
 
     // ── Client reasoning intent (VS Code chat "Thinking" toggle) ───────────
@@ -76,7 +87,7 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
 
     // ── Model-ref expansion (project Evermind / tenant model / workforce) ──
     const bodyAny = body as Record<string, unknown>;
-    await expandGatewayModelRefs(c.env, () => requestDb(c), access.tenantId, bodyAny);
+    if (!freeOnly) await expandGatewayModelRefs(c.env, () => requestDb(c), access.tenantId, bodyAny);
 
     // Capture SDK transport metadata for usage logging — the body's `metadata`
     // and `useCase` are consumed here and stripped before vendor dispatch
@@ -98,22 +109,24 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
     // The subscription powers direct-Claude; the BYO keys override the operator
     // keys for their vendors so the tenant's own account serves the call ($0 to us,
     // metered byo). The connected vendors also unlock free-plan model choice.
-    const tenantCreds = await resolveTenantLlmCredentials(c.env, access.tenantId);
+    const tenantCreds = freeOnly ? {
+      anthropicOAuthToken: null, vendorKeys: {}, configuredProviders: [], unresolvedReasons: {}, vendorPriority: [],
+    } : await resolveTenantLlmCredentials(c.env, access.tenantId);
     // DISPATCH vendor ids — a connected subscription rides `openai-codex` / `xai-oauth`.
     const byoVendors = byoVendorIdsFromCredentials(tenantCreds);
 
     // Strict-pin, premium, token caps, idempotent replay and the `max_tokens` clamp —
     // the ONE sequence `/v1/messages` runs too (`preDispatchGates`).
-    const gates = await runPreDispatchGates(c, access, body, { byoVendors, idempotencyKey });
+    const gates = await runPreDispatchGates(c, access, body, { byoVendors, idempotencyKey, freeOnly });
     if ('blocked' in gates) return gates.blocked;
     const { premiumSelected, pinnedModel, caps: capResult, creditHoldId, creditPolicy, apiCall } = gates;
     const { poolAccess, isPro, creditRoute, releaseHold } = callFunding(c, access, gates);
 
     // Validate required key for the active plan up-front so callers get a clear 503.
-    if (!proxyCanServe(c.env, isPro, tenantCreds)) {
+    if (!proxyCanServe(c.env, !freeOnly && isPro, tenantCreds)) {
       releaseHold();
       return c.json({
-        error: isPro
+        error: !freeOnly && isPro
           ? 'LLM proxy not configured (missing OPENROUTER_API_KEY_PRO or OPENROUTER_API_KEY)'
           : 'LLM proxy not configured (missing OPENROUTER_API_KEY)',
       }, 503);
@@ -129,7 +142,7 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
     if (bodyAny.routingMode != null && routingMode == null) delete bodyAny.routingMode;
     // Credit policy (Auto-only / no paid overflow), host egress, funding order, credentials —
     // built ONE way for every completion surface (`proxyCompletionOptions`).
-    const proxyOptions = await proxyCompletionOptions(c, access, tenantCreds, byoVendors, {
+    const proxyOptions = freeOnly ? null : await proxyCompletionOptions(c, access, tenantCreds, byoVendors, {
       source: 'presentation/routes/llm/chatCompletionsRoutes.ts',
       creditPolicy,
       ...(routingMode ? { routingMode } : {}),
@@ -137,7 +150,7 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
     // A host may split the pool around a locally dispatched account. Never forward routing metadata upstream.
     const requestedVendors = cleanByoVendors(bodyAny.byoVendors);
     delete bodyAny.byoVendors;
-    const byoRotation = await requestByoRotation(c, access, {
+    const byoRotation: Awaited<ReturnType<typeof requestByoRotation>> = freeOnly ? {} : await requestByoRotation(c, access, {
       source: 'presentation/routes/llm/chatCompletionsRoutes.ts',
       ...(routingMode ? { requested: routingMode } : {}),
     });
@@ -163,7 +176,7 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
     // a plain chat keeps the general pool. Reuses the credentials resolved above so
     // any direct-Claude resolution rides the tenant subscription and BYO vendors
     // serve from the tenant's own account.
-    const service = proxyForCompletion(c.env, poolAccess, body, proxyOptions);
+    const service = proxyOptions ? proxyForCompletion(c.env, poolAccess, body, proxyOptions) : freeCompletionProxy(c.env, body);
     // Context-fit seeding: estimate the turn's tokens so the proxy drops
     // small-window models from the first-pass seed. This is the preventive half
     // of the Brain "dies after several executions" fix — the reactive 413
@@ -184,7 +197,7 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
         // Permission to cache, scoped (`cacheScope.ts`) to the caller's principal + role
         // and the project the turn is attributed to. The proxy still applies its own
         // eligibility (idempotent useCase, low temperature, no tools, not streaming).
-        responseCache: {
+        responseCache: freeOnly ? undefined : {
           tenantId: access.tenantId,
           projectId: workHints.projectId ?? null,
           principal: {
@@ -218,7 +231,7 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
     const upstreamHeaders = await buildCompletionHeaders(c, {
       access, result, traceId, llmProduct, byoVendors,
       // With the providers this call skipped for want of a trusted host, not only the unresolved ones.
-      tenantCreds: { ...tenantCreds, unresolvedReasons: proxyOptions.byoDiagnostics.unresolvedReasons },
+      tenantCreds: { ...tenantCreds, unresolvedReasons: proxyOptions?.byoDiagnostics.unresolvedReasons ?? {} },
       body: body as { tools?: unknown }, caps: capResult,
     });
 
@@ -350,5 +363,5 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
     // store-absent → the 409 guard.
     storeIdempotentResponse(c, access, gates, idempotencyKey, responseStatus, JSON.stringify(responseEnvelope));
     return c.json(responseEnvelope, responseStatus);
-  });
+  };
 }

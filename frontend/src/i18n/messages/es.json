@@ -1151,6 +1151,11 @@
     }
   },
   "nav": {
+    "crumbs": {
+      "label": "Dónde estás",
+      "world": "Mundo",
+      "worldTitle": "Mostrar todo el mundo"
+    },
     "menu": "Menú",
     "expandSidebar": "Abrir el menú completo",
     "collapseSidebar": "Cerrar el menú",
@@ -1163,6 +1168,9 @@
       "whatsNew": "Novedades",
       "shortcuts": "Atajos de teclado",
       "keySearch": "Buscar",
+      "keyWorld": "Todo el Mundo",
+      "keyTowns": "De Idea a Alcance",
+      "keyUp": "Subir un nivel",
       "keyMenu": "Abrir o cerrar el menú completo",
       "version": "Versión {version}",
       "versions": "App {app} · API {api}"
@@ -2639,7 +2647,6 @@
     "schedule": {
       "manualProcessing": "Se ejecuta cuando un operador procesa el trabajo pendiente. No se dispara por reloj."
     },
-    "unfiled": "Sin archivar",
     "deleteRoadmapItemConfirm": "¿Eliminar este elemento de la hoja de ruta?",
     "removeAgentFromProjectConfirm": "¿Quitar «{name}» de este proyecto? Se borrarán sus capacidades por agente.",
     "unpairNodeConfirm": "¿Desvincular el nodo «{name}»? Esto lo desconectará.",
@@ -26998,6 +27005,15 @@
     "scopeLabelConnected": "Objetos conectados ({count})",
     "scopeLabelFrame": "Marco actual: {title}",
     "scopeLabelSelected": "Seleccionado: {title}",
+    "worldHybrid": "Auto · Híbrido",
+    "worldDevice": "Auto · Este dispositivo",
+    "worldFree": "Auto · Dispositivo + Free",
+    "worldFreeDisclosure": "En este proyecto, se usará primero este dispositivo. Si la tarea es demasiado grande o falla la ejecución local, BuilderForce Free podrá recibir la solicitud, el contexto relevante del proyecto y los resultados de las herramientas. No se usarán modelos de pago. La elección se guarda en este navegador.",
+    "worldFreeAllow": "Permitir el uso de Free",
+    "worldFreeSaveFailed": "No se pudo guardar la elección. Revisa el almacenamiento del navegador.",
+    "worldFreeWorkload": "Último envío a Free · Tarea demasiado grande",
+    "worldFreeUnavailable": "Último envío a Free · Modelo local no disponible",
+    "worldFreeRetry": "Último envío a Free · Falló el intento local",
     "memoryNeedsProject": "Añade un proyecto guardado para conectar su modelo",
     "agentExisting": "Colaborador existente",
     "agentPrepareNew": "Prepara a este nuevo colaborador",
@@ -31341,7 +31357,8 @@
       "draw": "Dibujar",
       "fit": "Ver todo",
       "map": "Mapa desde arriba",
-      "tools": "Preguntas y línea de tiempo"
+      "tools": "Preguntas y línea de tiempo",
+      "toolsMenu": "Herramientas"
     },
     "outlineAct": {
       "add": "Añadir objeto",
@@ -31377,10 +31394,7 @@
     "templateCategoryAutomation": "Automatizaciones",
     "templateCategoryPrompt": "Indicaciones",
     "commandBar": "Comandos del lienzo",
-    "runCanvas": "Ejecutar",
-    "runCanvasTitle": "Abre la aplicación que construye esta sesión y ejecútala",
     "quickAdd": "Añadir a la sesión",
-    "runCanvasLabel": "Ejecutar este lienzo",
     "nodePanel": {
       "config": "Ajustes",
       "schedule": "Programacion",
@@ -31435,7 +31449,6 @@
     "floatPrompt": "Flotar el prompt sobre el mundo",
     "hidePrompt": "Ocultar el prompt",
     "showPrompt": "Mostrar el prompt",
-    "backToLibrary": "Volver a tus lienzos",
     "sessionStage": "Etapa de la sesión",
     "rosterChip": "{count, plural, one {# persona en este lienzo} other {# personas en este lienzo}}",
     "promptName": "Pregunta a Brain",
@@ -32603,7 +32616,6 @@
       }
     },
     "phasePath": {
-      "badgeNext": "Siguiente paso",
       "kicker": "{phase} · {count, plural, one {a # paso} other {a # pasos}}",
       "goTo": "Ir a {phase}",
       "letBrain": "Que Brain se encargue: {verb}",
@@ -32713,7 +32725,6 @@
       "newApp": "Nueva app",
       "noApps": "Aún no hay otras apps.",
       "loadFailed": "No se pudieron cargar tus apps.",
-      "breadcrumb": "Dónde estás",
       "back": "Volver a tu biblioteca",
       "share": "Compartir"
     },
@@ -34113,18 +34124,13 @@
     "moreSeats": "{count} puestos más"
   },
   "sessions": {
-    "active": "Activo",
-    "renameAria": "Cambiar el nombre de este lienzo",
+    "renameAria": "Cambiar el nombre de esta sesión",
     "nameKept": "«{title}» es como se llama una sesión sin nombre, así que el nombre no ha cambiado.",
-    "closeAria": "Cerrar este lienzo (sigue en Recientes)",
-    "recents": "Recientes",
+    "closeAria": "Cerrar esta sesión (sigue en Todas las sesiones)",
     "untitled": "Lienzo sin título",
     "draft": "Borrador",
     "draftHint": "Guardado solo en este navegador: inicia sesión para conservarlo",
     "signInToKeep": "Inicia sesión para conservar tu trabajo",
-    "manage": "Gestionar sesiones y carpetas",
-    "tiedToProject": "En este proyecto",
-    "resizeAria": "Redimensionar el panel de sesiones",
     "synced": "Sincronizado",
     "offlineRetry": "Sin conexión · se reintentarán los cambios",
     "reconnecting": "Reconectando…",
@@ -45340,8 +45346,8 @@
     "watch": "Observar",
     "notInView": "+{n} fuera de esta vista",
     "acceptStart": "Aceptar e iniciar",
-    "approve": "Aprobar",
-    "deny": "Denegar",
+    "approve": "Permitir",
+    "deny": "Ahora no",
     "answer": "Responder",
     "answerFailed": "No se pudo enviar tu respuesta",
     "askInChat": "Responder en el chat de BuilderForce",
@@ -45667,7 +45673,17 @@
     "offerTowns": "los pueblos",
     "townsHeading": "Pueblos",
     "townBack": "Volver a {name}",
-    "offerControls": "deshacer, compartir y el menú de la sesión"
+    "offerControls": "deshacer, compartir y el menú de la sesión",
+    "offerSessions": "tus sesiones en el terreno",
+    "absentOnWeb": "Abre builderforce.ai para usarlo.",
+    "tabSessions": "Todas las sesiones",
+    "emptySessions": "Aún no hay sesiones",
+    "sessionsOnGround": "Sesiones en el terreno",
+    "sessionsOffGround": "Fuera del terreno",
+    "sessionEnter": "Entrar en {name}",
+    "sessionHere": "Estás en {name}",
+    "sessionObjects": "Objetos: {n}",
+    "sessionRunning": "Agentes trabajando"
   },
   "download": {
     "seo": {

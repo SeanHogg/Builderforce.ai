@@ -25,7 +25,7 @@
  * degradation `STENCIL_SHAPES` is a single list to prevent.
  */
 
-// Types only: this module is reached from the root layout (Sidebar → SessionList → canvasBoard).
+// Types only: this module is reached from the root layout (Sidebar → SessionRows → canvasBoard).
 import type { Edge, EdgeMarker } from '@/domains/canvas/domain/boardGraph';
 
 /** How the stroke is drawn. */

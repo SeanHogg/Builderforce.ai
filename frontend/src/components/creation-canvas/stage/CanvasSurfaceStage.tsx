@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
 import { CanvasSurfaceRouter } from '../CanvasSurfaceRouter';
 import { BoardAgentWorld } from './BoardAgentWorld';
+import { useHostWorldPorts } from '../hostWorld/hostWorldContext';
 import { WorldObjectBar } from '../worldBoard/WorldObjectBar';
 import { BoardNoticesProvider } from '../worldBoard/boardNotices';
 import { WorldRoomDesignTab } from '../canvasLazyPanels';
@@ -36,6 +37,8 @@ const NO_SLOT = () => undefined;
 export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLElement | null) => void } = {}) {
   const onScreen = useBoardOnScreen();
   const worldOnStage = useWorldOnStage();
+  // A host that draws the World is handed the bar for it (`BoardAgentWorld`).
+  const inHostWorld = useHostWorldPorts() !== null;
   const { sessionId } = useCanvasSessionFacts();
   const { hostSurfaces } = useCanvasHost();
   const { nodes } = useCanvasGraph();
@@ -90,5 +93,5 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLEl
       userSaid={userSaid}
       onExit={exitToBoard}
       composeDraft={composeDraft}
-    /></BoardNoticesProvider><WorldObjectBar /></BrainSurfaceProvider>;
+    /></BoardNoticesProvider>{!inHostWorld && <WorldObjectBar />}</BrainSurfaceProvider>;
 }

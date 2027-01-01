@@ -14,6 +14,7 @@ import type {
   ComposerCommandChoice,
   ComposerCommandProblem,
   ComposerCommandRegistry,
+  ComposerHelpModel,
   ComposerInput,
 } from './types';
 
@@ -35,6 +36,18 @@ export function composerCommandName(text: string): string | undefined {
   const trimmed = text.trim();
   if (trimmed.startsWith('//')) return undefined;
   return commandMatch(trimmed)?.[1];
+}
+
+/**
+ * The command line a sentence stands for (`Assign CMO` → `/assign CMO`), or undefined. Only a command marked `spoken`, and only
+ * when the rest of the line is exactly one of its choices: any other sentence is a message, however it begins.
+ */
+export function spokenCommandLine(text: string, help: ComposerHelpModel | undefined): string | undefined {
+  const match = /^([a-z][a-z-]*)\s+(\S.*)$/i.exec(text.trim());
+  if (!match) return undefined;
+  const entry = help?.entries.find((candidate) => candidate.spoken && candidate.id === match[1]!.toLowerCase());
+  const value = entry && matchChoice(match[2]!, entry.args[0]?.choices ?? []);
+  return value === undefined ? undefined : `/${entry!.id} ${value}`;
 }
 
 /** Split on whitespace, keeping `"quoted words"` / `'quoted words'` together. */
@@ -121,12 +134,12 @@ function parseArguments(command: ComposerCommand, tokens: string[]): { args: Rec
       else if (arg.required) problems.push({ code: 'missing-arg', name: arg.name });
       continue;
     }
-    const value = positionals[cursor];
+    const value = arg.rest ? positionals.slice(cursor).join(' ') || undefined : positionals[cursor];
     if (value === undefined) {
       if (arg.required) problems.push({ code: 'missing-arg', name: arg.name });
       continue;
     }
-    cursor += 1;
+    cursor = arg.rest ? positionals.length : cursor + 1;
     args[arg.name] = checkChoices(arg.name, [value], arg.choices, problems, arg.open)[0]!;
   }
   for (const extra of positionals.slice(cursor)) problems.push({ code: 'extra-arg', value: extra });

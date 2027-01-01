@@ -53,6 +53,7 @@ import { BUILTIN_AGENT_CATALOGUE } from '../../application/agent/provisionBuilti
 import { provisionHiredAgent, revokeHiredAgent } from '../../application/workforce/hiredAgents';
 import { AgentAssignmentService } from '../../application/agent/AgentAssignmentService';
 import type { Env, HonoEnv } from '../../env';
+import { AGENT_AREAS } from '@builderforce/agent-world/identity';
 import { parseBody, z, zNonEmptyString } from './requestBody';
 
 /** The fields a cloud agent's owner may write; create requires `name`, patch may also set `status`. */
@@ -70,6 +71,7 @@ const AgentWriteBody = z.object({
   priceUnit: z.string().nullable().optional(),
   published: z.boolean().optional(),
   psychometric: z.unknown().optional(),
+  area: z.enum(AGENT_AREAS).nullable().optional(),
 });
 const AgentCreateBody = AgentWriteBody.extend({ name: zNonEmptyString });
 const AgentPatchBody = AgentWriteBody.extend({ status: z.string().optional() });
@@ -479,6 +481,7 @@ export function createWorkforceRoutes(): Hono<HonoEnv> {
         priceUnit: body.priceUnit ?? null,
         published: body.published ?? false,
         psychometric,
+        area: body.area ?? null,
       })
       .returning(agentRowColumns);
     if (!row) throw new Error('ide_agents insert returned no row');
@@ -535,6 +538,7 @@ export function createWorkforceRoutes(): Hono<HonoEnv> {
         published:        body.published ?? existing.published,
         status:           body.status ?? existing.status,
         psychometric,
+        area:             body.area !== undefined ? body.area : existing.area,
         updatedAt:        sql`NOW()`,
       })
       .where(and(eq(ideAgents.id, id), eq(ideAgents.tenantId, tenantId)))

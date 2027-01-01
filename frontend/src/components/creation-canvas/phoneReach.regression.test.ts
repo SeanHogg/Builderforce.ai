@@ -25,7 +25,7 @@ describe('keyboard focus', () => {
     // With a fallback: without the token the whole outline would be dropped.
     expect(ring?.body).toContain('outline:2px solid var(--bf-accent,Highlight)');
     const shared: Array<[string, string[]]> = [
-      [GLOBALS, ['.nav-sessions__resizer', '.nav-sessions__close']],
+      [GLOBALS, ['.nav-session__close', '.nav-item', '.nav-mini']],
       [CHROME, ['.sessionActionButton', '.canvasAppBarButton', '.canvasAppBarTitle', '.canvasAppBarFaces']],
       [COMPOSER, ['.promptChrome button', '.promptResizeHandle', '.composerActionsTrigger']],
       [BRAIN, ['.brainDockLauncher']],
@@ -38,7 +38,7 @@ describe('keyboard focus', () => {
   });
 
   it('regression: the canvas\'s name shows focus on its edge, with no ring on a mouse click', () => {
-    const name = baseDeclarations(GLOBALS, '.nav-sessions__title-input:focus');
+    const name = baseDeclarations(GLOBALS, '.nav-session__title:focus');
     expect(name).toContain('outline:none');
     expect(name).toContain('border-color:var(--focus-color)');
   });

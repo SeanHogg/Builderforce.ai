@@ -6,6 +6,7 @@ import type { WorldCamera } from '@builderforce/knowledge-graph-view';
 import { useCanvasFlowRefs, useCanvasRefsSlice, useCanvasViewSlice } from '../canvasBoardSlices';
 import type { CreationFlowNode } from '../CreationNode';
 import { useLatestRef } from '../hooks/useLatestRef';
+import { useBoardPlace } from './boardPlace';
 import { viewHoldsSomething, worldBoardCamera } from './worldBoardCamera';
 
 const sizeOf = (el: Element | null) => ({ width: el?.clientWidth ?? 0, height: el?.clientHeight ?? 0 });
@@ -22,6 +23,7 @@ export function useWorldCamera(nodes: readonly CreationFlowNode[]): (camera: Wor
   const { cameraStored, phoneViewport } = useCanvasViewSlice();
   const shown = useLatestRef(nodes);
   const phone = useLatestRef(phoneViewport);
+  const place = useLatestRef(useBoardPlace());
 
   const stageSize = useCallback(() => sizeOf(flowWrapRef.current), [flowWrapRef]);
   /** The World's own stage in it, over its timeline. */
@@ -34,16 +36,16 @@ export function useWorldCamera(nodes: readonly CreationFlowNode[]): (camera: Wor
     if (pendingFocusRef) pendingFocusRef.current = null;
     if (pendingViewportRef) pendingViewportRef.current = null;
     if (asked) camera.focusObjects([asked]);
-    else if (left && !phone.current && viewHoldsSomething(left, stageSize(), shown.current, worldSize())) camera.show(left);
+    else if (left && !phone.current && viewHoldsSomething(left, stageSize(), shown.current, worldSize(), place.current)) camera.show(left);
     else camera.fit();
-  }, [pendingFocusRef, pendingViewportRef, phone, shown, stageSize, worldCameraRef, worldSize]);
+  }, [pendingFocusRef, pendingViewportRef, phone, place, shown, stageSize, worldCameraRef, worldSize]);
 
   const loaded = nodes.length > 0;
   useEffect(openThere, [cameraStored, loaded, openThere]);
   useEffect(() => () => { if (worldCameraRef) worldCameraRef.current = null; }, [worldCameraRef]);
   return useCallback((world) => {
     if (!worldCameraRef) return;
-    worldCameraRef.current = world && worldBoardCamera(world, () => shown.current, stageSize);
+    worldCameraRef.current = world && worldBoardCamera(world, () => shown.current, stageSize, () => place.current);
     openThere();
-  }, [openThere, shown, stageSize, worldCameraRef]);
+  }, [openThere, place, shown, stageSize, worldCameraRef]);
 }

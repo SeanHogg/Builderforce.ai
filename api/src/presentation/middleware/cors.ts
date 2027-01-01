@@ -31,6 +31,7 @@ export const EXPOSED_HEADERS = [
   'x-builderforce-byo-unresolved',
   'x-builderforce-provider-cap',
   'x-builderforce-credits-charged',
+  'x-builderforce-funding',
   'x-builderforce-trace-id',
   'x-builderforce-retries',
   'x-builderforce-product',

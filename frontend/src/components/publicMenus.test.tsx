@@ -143,7 +143,7 @@ describe('the marketing header renders the registry, not a raw key', () => {
 describe('the footer is the same registry, one column deeper', () => {
   it('includes the brand copyright in the compact auth footer', () => {
     renderWithCopy(<AppFooter />);
-    expect(screen.getByText(`${BRAND.name} © ${BRAND.year}`)).toBeInTheDocument();
+    expect(screen.getByText(`${BRAND.name} © ${new Date().getFullYear()}`)).toBeInTheDocument();
   });
 
   it('renders each column with the destination’s own name', () => {

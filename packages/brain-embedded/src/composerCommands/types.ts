@@ -35,6 +35,8 @@ export interface ComposerCommandArg {
   openHint?: string;
   /** Comma-separated and/or space-separated values collected into a list. */
   multiple?: boolean;
+  /** Takes the rest of the line as ONE value, spaces included (an agent's name). Must be last. */
+  rest?: boolean;
 }
 
 /** A `--name value` / `--name=v1,v2` option. */
@@ -60,6 +62,8 @@ export interface ComposerCommand {
   example: string;
   /** Omitted ⇒ available. */
   availability?: ComposerCommandAvailability;
+  /** Also understood without the `/` when what follows its name is exactly one of its choices (`Assign CMO`). */
+  spoken?: boolean;
 }
 
 /** The host's localized text for the registry. `describe(id)` is the one-line description of a command. */
@@ -99,6 +103,8 @@ export interface ComposerHelpEntry {
   runnable: boolean;
   /** What to put in the composer when the entry needs arguments: `/<id> `. */
   insertText: string;
+  /** See {@link ComposerCommand.spoken}. */
+  spoken?: boolean;
 }
 
 /** The `/help` model. `unknown` is set when it answers a command that does not exist ("no such command"). */

@@ -18,6 +18,7 @@ import type { CreationFlowNode } from '../CreationNode';
 import { useLatestRef } from '../hooks/useLatestRef';
 import { useBoardCamera } from '../boardCamera';
 import { usePhaseFocusIds } from '../phase/usePhaseFocusIds';
+import { useBoardPlace } from './boardPlace';
 import { useWorldCamera } from './useWorldCamera';
 import { cardResizeChange, groundEdges, inkOf } from './worldObjects';
 
@@ -32,13 +33,14 @@ function useWorldTools(): Pick<WorldEditing, 'placing' | 'pen' | 'gesture'> {
   const { t } = useCanvasI18nSlice();
   const { canEdit } = useCanvasSessionFacts();
   const { theme } = useTheme();
+  const { origin } = useBoardPlace();
   const { placing: waiting, placeChoiceAt, cancelPlacing } = intake ?? {};
   const commitStroke = interaction?.commitStroke;
   const placing = useMemo<WorldEditing['placing']>(() => (waiting && placeChoiceAt && cancelPlacing ? {
     name: waiting.title ?? t(`object.${waiting.kind}`), width: waiting.size.width * GROUND_PER_PX, depth: waiting.size.height * GROUND_PER_PX,
-    at: (x, z) => { cancelPlacing(); placeChoiceAt(waiting.choice, groundCentreToBoard({ x, z }, waiting.size)); },
+    at: (x, z) => { cancelPlacing(); placeChoiceAt(waiting.choice, groundCentreToBoard({ x, z }, waiting.size, origin)); },
     cancel: cancelPlacing,
-  } : null), [cancelPlacing, placeChoiceAt, t, waiting]);
+  } : null), [cancelPlacing, origin, placeChoiceAt, t, waiting]);
   // An object still waiting when the World is left is not waiting when it is back.
   useEffect(() => cancelPlacing, [cancelPlacing]);
   const pen = useMemo<WorldEditing['pen']>(() => {
@@ -49,14 +51,14 @@ function useWorldTools(): Pick<WorldEditing, 'placing' | 'pen' | 'gesture'> {
       stroke: ([first, ...rest]) => {
         if (!first) return;
         const path = { current: [] as { x: number; y: number }[] };
-        beginStrokePath(path, groundToBoard(first));
-        for (const point of rest) extendStrokePath(path, groundToBoard(point), STROKE_MIN_POINT_DISTANCE);
+        beginStrokePath(path, groundToBoard(first, origin));
+        for (const point of rest) extendStrokePath(path, groundToBoard(point, origin), STROKE_MIN_POINT_DISTANCE);
         commitStroke(endStrokePath(path));
       },
     };
     // The pen's colour is a theme token: it is read again in the other theme.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canEdit, commitStroke, drawing, theme]);
+  }, [canEdit, commitStroke, drawing, origin, theme]);
   return { placing, pen, gesture: canvasGesture === 'select' ? 'select' : 'pan' };
 }
 
@@ -83,7 +85,8 @@ export function useWorldEditing(nodes: readonly CreationFlowNode[], { people, si
   const onView = useCallback(() => { const at = camera()?.viewport(); if (at) keepView.current?.(at); }, [camera, keepView]);
   const chosen = useMemo(() => (selectedIds.length ? selectedIds : selectedId ? [selectedId] : []), [selectedId, selectedIds]);
   const selected = useMemo(() => chosen.map(objectPlaceId), [chosen]);
-  const latest = useLatestRef({ all, chosen });
+  const { origin } = useBoardPlace();
+  const latest = useLatestRef({ all, chosen, origin });
   const change = interaction?.onCanvasNodesChange;
 
   const select = useCallback<WorldEditing['select']>((places, how) => {
@@ -108,7 +111,7 @@ export function useWorldEditing(nodes: readonly CreationFlowNode[], { people, si
         const standing = new Map(latest.current.all.map((node) => [objectPlaceId(node.id), node]));
         const changes = moves.flatMap<NodeChange<CreationFlowNode>>(({ id, x, z }) => {
           const node = standing.get(id);
-          return node && canEdit && canvasPlacementUnlocked(node) ? [{ type: 'position', id: node.id, position: groundCentreToBoard({ x, z }, canvasNodeDimensions(node)), dragging: false }] : [];
+          return node && canEdit && canvasPlacementUnlocked(node) ? [{ type: 'position', id: node.id, position: groundCentreToBoard({ x, z }, canvasNodeDimensions(node), latest.current.origin), dragging: false }] : [];
         });
         if (changes.length) change?.(changes);
       },
@@ -119,7 +122,7 @@ export function useWorldEditing(nodes: readonly CreationFlowNode[], { people, si
         const { x, z } = size;
         // A far or left side moved: the corner moves with the size, as one change, so one undo takes back both.
         const corner = x !== undefined && z !== undefined && resized.type === 'dimensions' && resized.dimensions
-          ? groundCentreToBoard({ x, z }, resized.dimensions) : null;
+          ? groundCentreToBoard({ x, z }, resized.dimensions, latest.current.origin) : null;
         change?.(corner ? [{ type: 'position', id: node.id, position: corner, dragging: false }, resized] : [resized]);
       },
       ...(expandFrame && canEdit && { expand: (id: string) => { const node = nodeOf(id); if (node) expandFrame(node.id); } }),

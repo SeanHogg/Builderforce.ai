@@ -15,6 +15,8 @@ import type { WorldSessions } from './sessions/worldSessions';
 
 export interface WorldSiteInputs {
     places: readonly AgentWorldRow[];
+    /** Takes a place that opens in its own way (a town, a building in one); false ⇒ it is opened as any other. */
+    go?: (id: string) => boolean;
     /** The shell's open-a-place (drawer, host `onPlace`). */
     openPlace: (id: string) => void;
     /** Picks a place in the world (the Selected tab). */
@@ -40,7 +42,7 @@ export function objectAction(view: Pick<ObjectViewModel, 'onRun' | 'onStop' | 'o
     return action === 'run' ? view.onRun : action === 'stop' ? view.onStop : view.onPublish;
 }
 
-export function useWorldSite({ places, openPlace, pickPlace, picked, objectView, canOpen, focusPanel, room, editing, interior, sessions }: WorldSiteInputs) {
+export function useWorldSite({ places, go, openPlace, pickPlace, picked, objectView, canOpen, focusPanel, room, editing, interior, sessions }: WorldSiteInputs) {
     const [opened, setOpened] = useState<string>();
     const pending = useRef<{ id: string; action: PlaceAction } | null>(null);
     const hasObject = objectView != null;
@@ -62,15 +64,17 @@ export function useWorldSite({ places, openPlace, pickPlace, picked, objectView,
     // Only a world place becomes the open object's place (a place TAB opened meanwhile is not one). The place already open in
     // the panel is brought forward rather than opened again (a second click, its plate, its Open chip).
     const open = useCallback((id: string) => {
+        if (go?.(id)) return;
         if (hasObject && openId === id) { focusPanel(); return; }
         // A place tab opened meanwhile replaces the panel's object: the world place it showed is put down, so a click on that
         // place opens it again instead of only bringing a panel forward that now shows something else.
         setOpened(places.some((row) => row.id === id) ? id : undefined);
         openPlace(id);
-    }, [places, openPlace, hasObject, openId, focusPanel]);
+    }, [places, go, openPlace, hasObject, openId, focusPanel]);
     // A click on a place's object OPENS it, straight into the panel: never a Selected pane that only names it beside an
     // Open button. Only a host that opens no places (`canOpen` false) is left with the pick.
-    const pick = canOpen ? open : pickPlace;
+    const pickOnly = useCallback((id: string) => { if (!go?.(id)) pickPlace(id); }, [go, pickPlace]);
+    const pick = canOpen ? open : pickOnly;
     const value = useMemo<WorkspaceSiteValue>(() => ({
         places, openPlace: open, pickPlace: pick,
         run: placeRunOf(openId, objectView),

@@ -9,8 +9,6 @@
 .head h3 small { display: block; color: var(--text-secondary); font-size: var(--font-size-small); font-weight: 400; }
 .next { white-space: normal; }
 
-.icon { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border: 2px solid var(--agent); border-radius: 50%; background: color-mix(in srgb, var(--agent) 18%, transparent); color: var(--text-primary); font-size: var(--font-size-eyebrow); font-weight: 700; }
-
 .state { flex: none; color: var(--text-secondary); font-size: var(--font-size-small); }
 .state[data-state='unsaved'] { color: var(--warning-text); }
 .state[data-state='saved'] { color: var(--success-text); }

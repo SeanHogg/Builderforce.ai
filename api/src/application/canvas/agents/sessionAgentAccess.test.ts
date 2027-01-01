@@ -12,12 +12,18 @@ describe('parseSessionAgentAccess', () => {
     expect(parseSessionAgentAccess(DEFAULT_SESSION_AGENT_ACCESS)).toEqual(DEFAULT_SESSION_AGENT_ACCESS);
   });
 
+  it('regression: reads `none` on a named object, which hides that object and no other', () => {
+    const hidden = { ...stored, objects: { [CARD]: 'none' } };
+    expect(parseSessionAgentAccess(hidden)).toEqual(hidden);
+    expect(accessLevelFor(parseSessionAgentAccess(hidden)!, CARD)).toBe('none');
+    expect(accessLevelFor(parseSessionAgentAccess(hidden)!, OTHER)).toBe('read');
+  });
+
   it.each([
     ['nothing', null],
     ['a string', JSON.stringify(stored)],
     ['an array', [stored]],
     ['an unknown object level', { ...stored, objects: { [CARD]: 'owner' } }],
-    ['`none` on a named object', { ...stored, objects: { [CARD]: 'none' } }],
     ['an unknown default', { ...stored, default: 'write' }],
     ['a missing default', { objects: {}, askFirst: [], acceptance: [] }],
     ['a missing askFirst', { objects: {}, default: 'edit', acceptance: [] }],

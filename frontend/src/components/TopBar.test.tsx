@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * The top bar is brand | crumb | arc | right actions — nothing else. The account
+ * The top bar is brand | project | place | right actions — nothing else. The account
  * menu moved to the rail's bottom, the search trigger to the rail's top, and the
  * Marketplace link is a REACH row in the menu.
  */
@@ -26,7 +26,7 @@ vi.mock('./workspace/CommandPalette', () => ({ CommandPalette: () => <div data-t
 vi.mock('./ManagerStatusIndicator', () => ({ ManagerStatusIndicator: () => <div data-testid="manager" /> }));
 vi.mock('./OnboardingProgressPill', () => ({ OnboardingProgressPill: () => null }));
 vi.mock('./TenantProjectSwitcher', () => ({ TenantProjectSwitcher: () => <div data-testid="crumb" /> }));
-vi.mock('./navigation/TopBarArc', () => ({ TopBarArc: () => <nav data-testid="arc" /> }));
+vi.mock('./navigation/PlaceCrumbs', () => ({ PlaceCrumbs: () => <nav data-testid="place" /> }));
 vi.mock('@/components/creation-canvas/chrome/CanvasTopBarActions', () => ({ CanvasTopBarActions: () => <div data-testid="canvas-actions" /> }));
 
 const { default: TopBar } = await import('./TopBar');
@@ -46,19 +46,19 @@ describe('the top bar', () => {
     expect(document.querySelector('.topbar-hamburger')).toBeNull();
   });
 
-  it('draws the crumb, the arc once, the board actions and the manager status', () => {
+  it('draws the project, the place once, the board actions and the manager status', () => {
     render(<TopBar />);
     expect(screen.getAllByTestId('crumb')).toHaveLength(1);
-    expect(screen.getAllByTestId('arc')).toHaveLength(1);
+    expect(screen.getAllByTestId('place')).toHaveLength(1);
     expect(screen.getByTestId('canvas-actions')).toBeInTheDocument();
     expect(screen.getByTestId('manager')).toBeInTheDocument();
   });
 
-  it.each(['/create/board', '/media/board'])('leaves the workspace and phase controls to the board header on %s', (pathname) => {
+  it.each(['/create/board', '/media/board'])('leaves the workspace and the place to the board header on %s', (pathname) => {
     state.pathname = pathname;
     render(<TopBar />);
     expect(screen.queryByTestId('crumb')).toBeNull();
-    expect(screen.queryByTestId('arc')).toBeNull();
+    expect(screen.queryByTestId('place')).toBeNull();
     expect(screen.queryByTestId('canvas-actions')).toBeNull();
     expect(screen.getByTestId('manager')).toBeInTheDocument();
   });

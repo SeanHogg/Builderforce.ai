@@ -24,6 +24,7 @@ import { CanvasScopeChip } from './chrome/CanvasScopeChip';
 import { useCanvasSessionFacts } from './chrome/canvasSessionContext';
 import { useCanvasNextSteps, useCanvasStarters } from './chrome/useCanvasComposerOffers';
 import styles from './styles/composer.module.css';
+import { WorldAutoRouting } from './WorldAutoRouting';
 
 /**
  * THE ONE CANVAS PROMPT. One box per screen, whatever surface is under it.
@@ -211,6 +212,8 @@ export function CanvasComposer({ docked, preferAsk, onAsk, onCaptureIdea, appAge
           {...input}
           above={<>
             <CanvasComposerIntent intents={offered} value={active} onChange={choose} />
+            {signedIn && memoryProjectId != null && input.modelSelection?.mode === 'auto' &&
+              <WorldAutoRouting projectId={memoryProjectId} running={!!input.running} />}
             {clarifier && choice && <CanvasComposerClarifier clarifier={clarifier} value={choice.id} onChange={chooseClarifier} />}
           </>}
           {...(pause ? { pause } : {})}

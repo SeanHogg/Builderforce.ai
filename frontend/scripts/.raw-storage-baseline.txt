@@ -94,8 +94,6 @@
 ["guard","check:raw-storage","frontend/src/lib/pollApi.ts",109]
 ["guard","check:raw-storage","frontend/src/lib/qa/telemetry.ts",58]
 ["guard","check:raw-storage","frontend/src/lib/qa/telemetry.ts",61]
-["guard","check:raw-storage","frontend/src/lib/sessionListPreferences.ts",25]
-["guard","check:raw-storage","frontend/src/lib/sessionListPreferences.ts",37]
 ["guard","check:raw-storage","frontend/src/lib/useMarketingVisitor.ts",30]
 ["guard","check:raw-storage","frontend/src/lib/useMarketingVisitor.ts",32]
 ["guard","check:raw-storage","frontend/src/lib/visitor.ts",64]

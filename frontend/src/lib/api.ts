@@ -426,6 +426,8 @@ export interface CloudAgentInput {
   published?: boolean;
   /** This agent's OWN personality (Pro). null clears it; server ignores for free plans. */
   psychometric?: import('./psychometric').PsychometricProfile | null;
+  /** The area it works for: where the picker lists it and the colour it wears. */
+  area?: import('@builderforce/agent-world/identity').AgentArea | null;
 }
 
 /** The tenant's own agents (any publish state). */

@@ -32,7 +32,7 @@ button.aw-header__crumb:hover { color:var(--bf-text); background:var(--bf-surfac
 /* Then, in the design's order: saved, people, what needs you, Share, Brain. */
 .aw-header__session, .aw-header__parts { display:contents; }
 .aw-header__more { display:none; }
-.aw-header [data-header-part=saved] { order:2; }
+.aw-header [data-header-part=saved], .aw-header [data-header-part=controls] { order:2; }
 .aw-header [data-header-part=people] { order:3; }
 .aw-header [data-header-part=needs] { order:4; flex:none; }
 .aw-header [data-header-part=share] { order:5; }

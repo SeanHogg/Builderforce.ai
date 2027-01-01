@@ -3,20 +3,16 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OPEN_COMMAND_PALETTE_EVENT } from '@/lib/commandPalette';
 
-const state = vi.hoisted(() => ({ hasTenant: true, pathname: '/dashboard', newCanvas: vi.fn(), leave: vi.fn() }));
+const state = vi.hoisted(() => ({ hasTenant: true, newCanvas: vi.fn() }));
 
-vi.mock('next/navigation', () => ({ usePathname: () => state.pathname }));
 vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ hasTenant: state.hasTenant }) }));
 vi.mock('./useNewCanvas', () => ({ useNewCanvas: () => ({ newCanvas: state.newCanvas }) }));
-vi.mock('./useLeaveBoardGuard', () => ({ useLeaveBoardGuard: (onLeave?: () => void) => (event: { preventDefault: () => void }) => { state.leave(); event.preventDefault(); onLeave?.(); } }));
 
 const { RailTop } = await import('./RailTop');
 
 beforeEach(() => {
   state.hasTenant = true;
-  state.pathname = '/dashboard';
   state.newCanvas.mockClear();
-  state.leave.mockClear();
 });
 
 describe('the rail top cluster', () => {
@@ -35,19 +31,16 @@ describe('the rail top cluster', () => {
     window.removeEventListener(OPEN_COMMAND_PALETTE_EVENT, opened);
   });
 
-  it('regression: the row that opens the canvas is called World, at the same address, and is current there', () => {
-    state.pathname = '/create';
+  it('regression: is New and Search only: the World stands with its towns below', () => {
     render(<RailTop />);
-    const world = screen.getByRole('link', { name: 'nav.rail.world' });
-    expect(world).toHaveAttribute('href', '/create');
-    expect(world).toHaveAttribute('aria-current', 'page');
+    expect(screen.getAllByRole('button').map((row) => row.querySelector('.nav-item-label')?.textContent)).toEqual(['nav.rail.newApp', 'commandPalette.trigger']);
+    expect(screen.queryByRole('link')).toBeNull();
   });
 
-  it('routes the World click through the leave-board guard, and still folds the drawer', () => {
+  it('folds the drawer over the palette it opens', () => {
     const onNavigate = vi.fn();
     render(<RailTop onNavigate={onNavigate} />);
-    fireEvent.click(screen.getByRole('link', { name: 'nav.rail.world' }));
-    expect(state.leave).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'commandPalette.openAria' }));
     expect(onNavigate).toHaveBeenCalledTimes(1);
   });
 

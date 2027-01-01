@@ -14,7 +14,7 @@ import type { WorldSession } from './useSessionDetails';
 import type { WorldBrain } from './WorldHeader';
 import type { WorldFullScreen } from './WorldNavRail';
 import type { WorldVisit } from './useWorldVisit';
-import type { TownFacts, WorldTown } from './worldTownRows';
+import type { TownFacts, WorldTown } from './worldTowns';
 
 export const AGENT_WORLD_TABS = ['needsYou', 'sessions', 'chats', 'agents', 'selected', 'editor', 'reviews', 'changes'] as const;
 export type AgentWorldTab = (typeof AGENT_WORLD_TABS)[number];
@@ -84,7 +84,7 @@ export type AgentWorldLandmark = 'site' | 'model' | 'card' | 'hq' | 'board' | 'a
     | 'files' | 'outline' | 'environments' | 'miro' | 'social' | 'ads'
     /** On the field: a fenced area that holds objects, and ink drawn on the ground. */
     | 'frame' | 'ink'
-    /** A town, and a building in one (`worldTownRows.ts`). */
+    /** A town, and a building in one (`worldTowns.ts`). */
     | 'town' | 'townPlace';
 
 export interface AgentWorldRow {

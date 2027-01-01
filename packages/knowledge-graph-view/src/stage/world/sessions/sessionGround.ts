@@ -5,7 +5,7 @@
  */
 
 import {
-    SESSION_AREA_MIN, SESSION_AREA_SIZE, areasOverlap, isPlacedArea, type BoardExtent, type PlacedSessionArea, type SessionArea, type SessionAreaRect,
+    SESSION_AREA_MIN, SESSION_AREA_SIZE, areasOverlap, isPlacedArea, type BoardExtent, type PlacedSessionArea, type SessionArea,
 } from '@builderforce/creation-canvas-contract';
 import { GROUND_PER_PX } from '../field/boardGround';
 import { WORLD_BOUNDS, fixedSites, isDryLand, type GroundRect } from '../terrain/worldTerrain';
@@ -28,12 +28,12 @@ export interface SessionToLay {
     worldArea: SessionArea | null;
     objectCount: number;
     extent: BoardExtent | null;
+    /** Measured from its open board (`boardSize`), so it takes the place of the estimate from the two above. */
+    size?: { w: number; h: number };
 }
 
 /** `auto`: nobody placed it, so its area is this rule's and is not stored. `off`: taken off the ground. `full`: no spot is left. */
 export type SessionStand = { on: 'ground'; auto: boolean; area: PlacedSessionArea } | { on: 'off' } | { on: 'full' };
-
-const overlaps = (a: SessionAreaRect, b: SessionAreaRect): boolean => areasOverlap(a, b);
 
 // ---- may an area stand here ----
 
@@ -66,7 +66,7 @@ export function sessionObstacles(
 export function groundRefusal(area: GroundRect, obstacles: readonly GroundObstacle[]): GroundRefusal | null {
     if (!isInside(area, WORLD_BOUNDS)) return { reason: 'edge' };
     if (!isDry(area)) return { reason: 'water' };
-    const by = obstacles.find(({ rect }) => overlaps(area, rect));
+    const by = obstacles.find(({ rect }) => areasOverlap(area, rect));
     return by ? { reason: 'taken', by } : null;
 }
 
@@ -97,7 +97,7 @@ const HALVINGS = 12;
  * `from` is where the session stands now; what it already covers there never blocks it.
  */
 export function clampResize(from: GroundRect, to: GroundRect, obstacles: readonly GroundObstacle[]): { area: GroundRect; stoppedBy: GroundRefusal | null } {
-    const inTheWay = obstacles.filter(({ rect }) => !overlaps(from, rect));
+    const inTheWay = obstacles.filter(({ rect }) => !areasOverlap(from, rect));
     const wanted = atLeast(from, to);
     const stoppedBy = groundRefusal(wanted, inTheWay);
     if (!stoppedBy) return { area: wanted, stoppedBy: null };
@@ -145,7 +145,13 @@ export function autoSize({ objectCount, extent }: Pick<SessionToLay, 'objectCoun
     const down = extent ? (extent.maxY - extent.minY + OBJECT_PX.height) * GROUND_PER_PX + SESSION_AREA_PAD * 2 : 0;
     const w = Math.min(AUTO_MOST.w, Math.max(SESSION_AREA_SIZE.w, across));
     const h = Math.min(AUTO_MOST.h, Math.max(SESSION_AREA_SIZE.h, down, (objectCount * OBJECT_GROUND) / w));
-    return { w: toCells(w + AISLE) * CELL - AISLE, h: toCells(h + AISLE) * CELL - AISLE };
+    return wholeCells(w, h);
+}
+
+/** The size that holds all of an open board. `extent` is the box round its objects with their own sizes, and nothing caps it. */
+export function boardSize({ minX, minY, maxX, maxY }: BoardExtent): { w: number; h: number } {
+    return wholeCells(Math.max(SESSION_AREA_SIZE.w, (maxX - minX) * GROUND_PER_PX + SESSION_AREA_PAD * 2),
+        Math.max(SESSION_AREA_SIZE.h, (maxY - minY) * GROUND_PER_PX + SESSION_AREA_PAD * 2));
 }
 
 /** A colour of its own, the same for everyone and for good: it comes from the id. */

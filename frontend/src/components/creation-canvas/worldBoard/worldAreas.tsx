@@ -6,10 +6,11 @@ import { canvasSurface } from '@/lib/canvasHost';
 import { useNavPlaces } from '@/lib/destinations/useNavPlaces';
 import { METHOD_STAGES } from '@/lib/methodology';
 import { findActivePlace, railRows, type Place } from '@/lib/navPlaces';
-import { useStageNavigate } from '@/lib/useStageNavigate';
+import { useFlyToArea } from '@/lib/world/flyToArea';
+import { useWorldTowns } from '@/lib/world/useWorldTowns';
 
-/** The World header's areas and where picking one leads; empty ⇒ the World's own default strip. */
-export type WorldAreas = Pick<AgentWorldSurfaceProps, 'stages' | 'onStage'>;
+/** The World's areas, the towns they are on the ground, and where picking one leads; empty ⇒ the World's own defaults. */
+export type WorldAreas = Pick<AgentWorldSurfaceProps, 'stages' | 'onStage' | 'towns'>;
 
 const NO_AREAS: WorldAreas = {};
 const WorldAreasContext = createContext<WorldAreas>(NO_AREAS);
@@ -24,20 +25,23 @@ function WebWorldAreas({ children }: { children: ReactNode }) {
   const t = useTranslations('nav');
   const pathname = usePathname() || '';
   const { groups, places } = useNavPlaces();
-  const navigate = useStageNavigate();
+  const flyTo = useFlyToArea();
+  const towns = useWorldTowns();
   const current = findActivePlace(pathname, '', groups, places).place?.stage;
   const value = useMemo<WorldAreas>(() => ({
+    towns,
     stages: worldStages(places, current, (stage) => t(`stage.${stage}`)),
+    // An area is a town on the ground: picking it flies there, and no page is opened.
     onStage: (id) => {
       const stage = METHOD_STAGES.find((candidate) => candidate === id);
-      if (stage) navigate(stage);
+      if (stage) flyTo(stage);
     },
-  }), [places, current, t, navigate]);
+  }), [towns, places, current, t, flyTo]);
   return <WorldAreasContext.Provider value={value}>{children}</WorldAreasContext.Provider>;
 }
 
 /**
- * Hands the World the SAME areas the rail and the top bar list, and the same way into them. In the editor there are no web pages
+ * Hands the World the SAME areas the rail lists, as its towns, and the way to each. In the editor there are no web pages
  * to go to, so nothing is provided there and the World keeps its own strip.
  */
 export function WorldAreasProvider({ children }: { children: ReactNode }) {

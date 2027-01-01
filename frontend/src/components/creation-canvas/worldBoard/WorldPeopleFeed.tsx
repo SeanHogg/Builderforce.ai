@@ -1,7 +1,8 @@
 // No 'use client': mounted only from inside the `CreationCanvas` client boundary.
 import { useEffect } from 'react';
 import { useTranslations } from 'next-intl';
-import { boardToGround, type WorldPeople, type WorldPerson } from '@builderforce/knowledge-graph-view';
+import { boardToGround, type BoardOrigin, type WorldPeople, type WorldPerson } from '@builderforce/knowledge-graph-view';
+import { useBoardPlace } from './boardPlace';
 import { presenceColor } from '@/lib/canvas/presenceColor';
 import { objectPlaceId } from '@/lib/canvas/worldPlaceIds';
 import { resolveExportColor } from '@/lib/creation/exportColors';
@@ -23,12 +24,12 @@ function pointerOf({ cursor }: WorkingMember): { x: number; y: number } | null {
 }
 
 /** Everybody else with something to show: a pointer or a selection. The reader's own pointer is real and is never drawn. */
-export function peopleAtWork(members: readonly WorkingMember[], selfId: string | null, nameOf: (member: WorkingMember) => string, colourOf: (userId: string) => string): WorldPerson[] {
+export function peopleAtWork(members: readonly WorkingMember[], selfId: string | null, nameOf: (member: WorkingMember) => string, colourOf: (userId: string) => string, origin?: BoardOrigin): WorldPerson[] {
   return members.flatMap((member) => {
     const pointer = pointerOf(member);
     const selected = member.selection ?? [];
     if (member.userId === selfId || (!pointer && !selected.length)) return [];
-    return [{ id: member.userId, name: nameOf(member), colour: colourOf(member.userId), at: pointer && boardToGround(pointer), selected: selected.map(objectPlaceId) }];
+    return [{ id: member.userId, name: nameOf(member), colour: colourOf(member.userId), at: pointer && boardToGround(pointer, origin), selected: selected.map(objectPlaceId) }];
   });
 }
 
@@ -54,11 +55,12 @@ export function WorldPeopleFeed({ store }: { store: PeopleStore }) {
   const t = useTranslations('creationCanvas');
   const { liveMembers, presenceSelfId } = useCanvasPresenceGroup();
   const { shellRef } = useCanvasRefsSlice();
+  const { origin } = useBoardPlace();
   useEffect(() => {
     store.publish(peopleAtWork(liveMembers ?? [], presenceSelfId,
       (member) => `${member.displayName || t('collaborator')}${member.typing ? ` ${t('cursorTyping')}` : ''}`,
       // The presence tokens are the canvas's own: they are read where they are declared.
-      (userId) => resolveExportColor(presenceColor(userId), shellRef?.current)));
-  }, [liveMembers, presenceSelfId, shellRef, store, t]);
+      (userId) => resolveExportColor(presenceColor(userId), shellRef?.current), origin));
+  }, [liveMembers, origin, presenceSelfId, shellRef, store, t]);
   return null;
 }

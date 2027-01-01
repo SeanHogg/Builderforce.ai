@@ -27,15 +27,14 @@ import { useHostWorldPorts } from './hostWorld/hostWorldContext';
  * THE BOARD MENU'S BODY — the board's own errands, in ONE place and TWO hosts.
  *
  * Everything in here is done to the BOARD rather than to the work: how you are
- * looking at it, what it is made of, where its history went, which connected account
+ * looking at it, what it is made of, which connected account
  * it is pulling from. That is why the group it hangs under has a caption of its own
  * instead of a stage's — a control that answers no stage's question must not be given
  * a stage's name, which is how the old `Tools` shelf formed.
  *
  * ── WHY IT IS A COMPONENT NOW ────────────────────────────────────────────────────
  * It was ~70 lines inline in `CreationCanvas.tsx`, hung off the command bar's `Board`
- * group. A phone does not draw that bar at all (the composer's "+" is the command bar
- * at that width), so the sheet needed a second host — the canvas app bar's ••• — and
+ * group. It has two hosts now — a surface's row of commands, and the Tools of the World's bar — and
  * a second host is exactly where a body gets copied and then edited once. One body,
  * two hosts, no drift.
  *
@@ -80,7 +79,6 @@ export function CanvasBoardMenuBody({ onDismiss }: { onDismiss: () => void }) {
   const inHostWorld = useHostWorldPorts() !== null;
   const interaction = useCanvasActionGroup('interaction');
   const intake = useCanvasActionGroup('intake');
-  const files = useCanvasActionGroup('files');
   const view = useCanvasActionGroup('view');
   /** The World's own ground is what is on show, not a surface open over it. */
   const onGround = surfaceDef.worldReading !== undefined;
@@ -119,7 +117,6 @@ export function CanvasBoardMenuBody({ onDismiss }: { onDismiss: () => void }) {
     {canvasDocksIn('connected').map(({ id, icon }) => <button key={id} aria-pressed={open === id} onClick={() => { openCanvasDock(id, dockTitle(id), allow, toggle); onDismiss(); }}><span aria-hidden><Icon {...icon} size={null} /></span>{dockTitle(id)}</button>)}
 
     <span className={commandBarStyles.moreMenuHeading}>{t('sessionTools')}</span>
-    <button onClick={() => { files.openHistory(); onDismiss(); }}><span aria-hidden>↶</span>{t('history')}</button>
     {!inHostWorld && <button onClick={() => { sectionTour.openOffer(); onDismiss(); }}><span aria-hidden>?</span>{t('tutorial')}</button>}
     <button onClick={() => { setShowHidden((value) => !value); onDismiss(); }}><span aria-hidden>◉</span>{showHidden ? t('hideHidden') : t('showHidden')}</button>
     <button onClick={() => { intake.createBranch(); onDismiss(); }}><span aria-hidden>⑂</span>{t('branch')}</button>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { agentColourCss, type AgentArea } from '@builderforce/agent-world/identity';
+import { agentColourCss } from '@builderforce/agent-world/identity';
 import { avatarColor, initialsOf } from '@builderforce/design-system/avatar';
 import type { DirectedRecipient } from '@seanhogg/builderforce-brain-embedded';
 export { avatarColor, initialsOf } from '@builderforce/design-system/avatar';
@@ -23,16 +23,8 @@ export interface AvatarProps {
   style?: React.CSSProperties;
 }
 
-const AgentAreas = React.createContext<ReadonlyMap<string, AgentArea> | null>(null);
-
-/** The areas a workspace gave its own agents, by ref. Built-in agents need no entry: the rule knows theirs. */
-export function AgentAreasProvider({ areas, children }: { areas: ReadonlyMap<string, AgentArea>; children: React.ReactNode }) {
-  return <AgentAreas.Provider value={areas}>{children}</AgentAreas.Provider>;
-}
-
-function agentPaint(name: string, agentRef: string | undefined, areas: ReadonlyMap<string, AgentArea> | null): React.CSSProperties {
-  const id = agentRef ?? name;
-  const colour = agentColourCss({ id, area: areas?.get(id) });
+function agentPaint(agentId: string): React.CSSProperties {
+  const colour = agentColourCss(agentId);
   return {
     background: `color-mix(in srgb, ${colour} 22%, var(--bf-surface, transparent))`,
     color: 'var(--text-primary, var(--bf-text, inherit))',
@@ -43,8 +35,7 @@ function agentPaint(name: string, agentRef: string | undefined, areas: ReadonlyM
 
 /** A single participant avatar: initials on a coloured disc (a person) or tile (an agent). */
 export function Avatar({ name, kind = 'agent', agentRef, size = 18, title, style }: AvatarProps) {
-  const areas = React.useContext(AgentAreas);
-  const paint = kind === 'human' ? { background: avatarColor(name), color: '#fff' } : agentPaint(name, agentRef, areas);
+  const paint = kind === 'human' ? { background: avatarColor(name), color: '#fff' } : agentPaint(agentRef ?? name);
   return (
     <span
       aria-hidden

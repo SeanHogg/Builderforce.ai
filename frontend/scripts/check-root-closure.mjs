@@ -45,9 +45,10 @@
  * got easier; only the noise around it went away.
  *
  * Deliberate raises, so a name in the baseline always has an argument:
- *   +6 files, 11 in and 5 out (2027-01-01, the menu is the World and its five towns) — the session list and its resizer left the
+ *   +12 files, 17 in and 5 out (2027-01-01, the menu is the World and its five towns) — the session list and its resizer left the
  *     rail (`SessionList`, `CanvasSyncBadge`, `sessionListPreferences`, `usePointerResize`), and so did `useAreaCollapse`. In:
- *     one-purpose parts of the menu, drawn on first paint of every app route (`TownRow`, `TownPlaces`, `SessionRows`, `HelpMenu`,
+ *     its keys, which must answer at once (`lib/bareKey.ts`, `lib/shellKeys.ts`, `useMenuKeys`), `lib/content/useCopyrightYear.ts`,
+ *     one-purpose parts of the menu, drawn on first paint of every app route (`TownRow`, `TownPlaces`, `SessionRows`, `OpenSessionRow`, `useTypedName`, `HelpMenu`,
  *     `placeNeeds`, `useTownFlyout`, `useWorldDoor`, `account/AccountPlaces`), `lib/canvas/worldTown.ts` (the town chosen: the
  *     World's package is only named as a type), `lib/notificationHref.ts` (moved OUT of `NotificationsPanel`) and
  *     `lib/feedbackEvents.ts` (an event name and its dispatcher).

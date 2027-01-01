@@ -6,6 +6,7 @@
  * Carved out of `presentation/routes/llmRoutes.ts`: these are routing rules, not
  * HTTP concerns, and both completion surfaces share them.
  */
+import { creditRoutingFlags, unfundedCreditPolicy } from '../credits/creditPolicy';
 import type { Env } from '../../env';
 import {
   llmProxyForPlan,
@@ -113,6 +114,14 @@ interface CompletionProxyOptions {
  * (cost over capability) unchanged. Shared by /v1/chat/completions and the
  * /v1/messages our-models branch so both honour the identical ladder.
  */
+export function freeCompletionProxy(env: Env, body: ChatCompletionRequest) {
+  return llmProxyForPlan(env, 'free', false, {
+    ...creditRoutingFlags(unfundedCreditPolicy()),
+    operatorFreeOnly: true,
+    codingOnly: isAgenticToolTurn(body as { tools?: unknown }),
+  });
+}
+
 export function proxyForCompletion(
   env: Env,
   access: Pick<TenantAccess, 'tenantId' | 'effectivePlan' | 'premiumOverride'>,

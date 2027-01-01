@@ -28,6 +28,12 @@ describe('an agent\'s duty', () => {
     expect(isReadOnly(withAccess({}, 'ask'))).toBe(false);
   });
 
+  it('regression: an object it cannot see is nothing it can change', () => {
+    const hidden = { ...dutyOf(undefined), access: { objects: { [OBJECT_ID]: 'none' as const }, default: 'read' as const, askFirst: [] } };
+    expect(isReadOnly(hidden)).toBe(true);
+    expect(dutyToSave(option, hidden).access?.objects).toEqual({ [OBJECT_ID]: 'none' });
+  });
+
   it('offers to ask first only about tools that change the board', () => {
     expect(ASKABLE_TOOLS).toContain('canvas.objects.update');
     expect(ASKABLE_TOOLS).not.toContain('canvas.board.read');

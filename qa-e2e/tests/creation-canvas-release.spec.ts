@@ -1,4 +1,4 @@
-import { addObject, chooseModels, openPlace, prepareCanvasPage, renameAndSync, scriptBrainRemoval } from '../src/canvasNavigation';
+import { addObject, chooseModels, expectOpenSession, openPlace, openSessionMenu, prepareCanvasPage, renameAndSync, scriptBrainRemoval } from '../src/canvasNavigation';
 import { expectDrained, requireSyncRole, serverBoardsTitled } from '../src/canvasSyncChecks';
 import type { Page, Request } from '@playwright/test';
 import { expect, test } from '../src/sessionFixture';
@@ -11,9 +11,7 @@ async function openOutline(page: Page) {
   const dismiss = tour.getByRole('button', { name: 'Not now', exact: true });
   if (await dismiss.isVisible()) await dismiss.click();
   const outline = { name: 'Accessible canvas outline', exact: true };
-  const more = page.getByRole('button', { name: 'More session actions', exact: true });
-  if (await more.getAttribute('aria-expanded') !== 'true') await more.click();
-  const menu = page.getByTestId('canvas-more-menu');
+  const menu = await openSessionMenu(page);
   await menu.getByRole('button', outline).click();
   await expect(page.getByRole('complementary', outline)).toBeVisible();
   // On a desktop the view tools keep the menu open (CanvasBoardMenuBody), over the prompt and the section header. A person closes it.
@@ -43,7 +41,8 @@ async function addVoice(page: Page) {
 async function openLocalCanvas(page: Page) {
   await page.goto('/create/new');
   await expect(page).toHaveURL(/\/create\/(?:local-)?[a-f0-9-]+/);
-  await expect(page.getByTestId('canvas-session-title')).toBeVisible();
+  // A guest has no menu on a phone, so the board's prompt says it is open at any width.
+  await expect(page.getByTestId('canvas-composer').filter({ visible: true })).toBeVisible();
 }
 
 test.describe('Creation Canvas deployed product matrix', () => {
@@ -128,7 +127,7 @@ test.describe('Creation Canvas deployed product matrix', () => {
     });
 
     await page.goto(`/create/${sessionId}`);
-    await expect(page.getByTestId('canvas-session-title')).toHaveValue('Delivery E2E');
+    await expectOpenSession(page, 'Delivery E2E');
     await openSettings(page, 'Launch site');
     await page.getByRole('button', { name: /publish live website/i }).click();
     await expect(page.getByRole('link', { name: /open published site/i })).toBeVisible();
@@ -232,8 +231,9 @@ test.describe('Creation Canvas deployed product matrix', () => {
     await openLocalCanvas(page);
     await page.evaluate(() => { document.body.style.zoom = '200%'; });
 
-    const title = page.getByTestId('canvas-session-title');
-    await title.focus();
+    const tools = page.getByTestId('world-tools-button');
+    await expect(tools).toBeVisible();
+    await tools.focus();
     await page.keyboard.press('Tab');
     await expect(page.locator(':focus')).toBeVisible();
     await expect(page.getByTestId('canvas-composer').filter({ visible: true }).getByRole('textbox')).toBeVisible();
@@ -255,7 +255,7 @@ test.describe('Creation Canvas deployed product matrix', () => {
     // The first arrival at the dashboard in a tab goes to the board last worked on (LastBoardBridge, PRD 21 §6.8).
     await page.goto('/dashboard');
     await expect(page).toHaveURL(new RegExp(`/create/${boardId}`));
-    await expect(page.getByTestId('canvas-session-title')).toHaveValue(title);
+    await expectOpenSession(page, title);
 
     // From then on it is the dashboard, and its library is the server's own list. The rail also lists this device's boards,
     // which would prove nothing about the server.
@@ -265,7 +265,7 @@ test.describe('Creation Canvas deployed product matrix', () => {
     await expect(page).toHaveURL(/\/dashboard$/);
     await listed.getByText(title).click();
     await expect(page).toHaveURL(new RegExp(`/create/${boardId}`));
-    await expect(page.getByTestId('canvas-session-title')).toHaveValue(title);
+    await expectOpenSession(page, title);
   });
 
   test('legacy Brainstorm entry adapts into the canonical Canvas route', async ({ page, bfSession }) => {
@@ -281,7 +281,7 @@ test.describe('Creation Canvas deployed product matrix', () => {
     await expect(page).toHaveURL(/\/create\/(?:local-)?[a-f0-9-]{36}/, { timeout: 20_000 });
     await expect(page.getByTestId('canvas-composer').filter({ visible: true }).getByRole('textbox')).toBeVisible();
     // One link makes one board: the server lists the open one, and no second board of the same name follows it.
-    await expect(page.getByTestId('canvas-session-title')).toHaveValue(prompt);
+    await expectOpenSession(page, prompt);
     const boardId = /\/create\/(?:local-)?([a-f0-9-]{36})/.exec(page.url())![1]!;
     await expectDrained(page, boardId, prompt);
     // The device sends the boards it holds together, or on its next 30 s timer.

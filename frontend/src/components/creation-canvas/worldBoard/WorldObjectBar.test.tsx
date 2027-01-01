@@ -12,16 +12,22 @@ const setObjectPicker = vi.fn();
 const setDrawing = vi.fn();
 const setCanvasGesture = vi.fn();
 const camera = { fit: vi.fn(), fromAbove: vi.fn() };
+/** What the session's actions do (`useCanvasHandlers`), and the history's own opener. */
+const does = { undo: vi.fn(), redo: vi.fn(), run: vi.fn(), present: vi.fn(), talktrack: vi.fn(), standup: vi.fn() };
+const openHistory = vi.fn();
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
-function bar({ surface = 'room', editable = true, drawing = null as object | null, phone = false, openCardId = null as string | null, objectPickerOpen = false, canvasGesture = 'pan', container = undefined as HTMLElement | undefined } = {}) {
+function bar({ surface = 'room', editable = true, drawing = null as object | null, phone = false, openCardId = null as string | null, objectPickerOpen = false, canvasGesture = 'pan', canEdit = true, standup = {} as object, hosted = false, container = undefined as HTMLElement | undefined } = {}) {
+  const handlers = { ...Object.fromEntries(Object.entries(does).map(([id, run]) => [id, { run }])), standup: { run: does.standup, ...standup } };
   render(<CanvasTestValues
     board={{ worldCameraRef: { current: camera } } as never}
     boardState={{ surface, surfaceOrigin: null, phoneViewport: phone, presentMode: false, objectPickerOpen, setObjectPicker, setNodePanel: vi.fn(), drawing, setDrawing, canvasGesture, setCanvasGesture } as never}
     sessionState={{ dockPanel: null, openCardId } as never}
     runtime={{ cardsEditable: editable } as never}
     host={{}}
-  ><WorldObjectBar /></CanvasTestValues>, container && { container });
+    session={{ canEdit }}
+    actions={{ handlers, files: { openHistory } } as never}
+  ><WorldObjectBar hosted={hosted} /></CanvasTestValues>, container && { container });
 }
 
 describe('the bar over the World\'s ground', () => {
@@ -44,7 +50,7 @@ describe('the bar over the World\'s ground', () => {
   it('regression: it is one row with one Tab stop, and the arrow keys reach every icon, Map from above too', () => {
     bar();
     const icons = within(screen.getByRole('toolbar')).getAllByRole('button');
-    expect(icons).toHaveLength(5);
+    expect(icons).toHaveLength(10);
     expect(icons.filter((icon) => icon.tabIndex === 0)).toEqual([icons[0]]);
     icons[0]!.focus();
     for (const next of icons.slice(1)) {
@@ -53,6 +59,51 @@ describe('the bar over the World\'s ground', () => {
       expect(next).toHaveAttribute('tabindex', '0');
     }
     expect(screen.getByRole('button', { name: 'Map from above' })).toHaveFocus();
+  });
+
+  it.each([['the web on a desktop', {}], ['the web on a phone', { phone: true }], ['a host that draws the World', { hosted: true }]])('regression: undo, redo, play and present are in the bar, and recording, the standup and the history in its Tools (%s)', (_where, state) => {
+    bar(state);
+    const row = within(screen.getByRole('toolbar', { name: 'Arrange and view the ground' }));
+    for (const [name, run] of [['Undo canvas change', does.undo], ['Redo canvas change', does.redo], ['Run workflow', does.run], ['Present', does.present]] as const) {
+      fireEvent.click(row.getByRole('button', { name }));
+      expect(run, name).toHaveBeenCalledTimes(1);
+    }
+    const tools = row.getByRole('button', { name: 'Tools' });
+    for (const [name, run] of [['Record walkthrough', does.talktrack], ['Start standup', does.standup], ['History', openHistory]] as const) {
+      expect(row.queryByRole('button', { name }), name).toBeNull();
+      expect(tools).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.click(tools);
+      expect(tools).toHaveAttribute('aria-expanded', 'true');
+      fireEvent.click(within(screen.getByTestId('world-tools-menu')).getByRole('button', { name }));
+      expect(run, name).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId('world-tools-menu')).toBeNull();
+    }
+  });
+
+  it('regression: a viewer has nothing to undo, a standup that cannot start does nothing, and a running one offers to finish', () => {
+    bar({ canEdit: false, standup: { disabled: true } });
+    for (const name of ['Undo canvas change', 'Redo canvas change']) expect(screen.queryByRole('button', { name })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Tools' }));
+    const standup = screen.getByRole('button', { name: 'Start standup' });
+    expect(standup).toHaveAttribute('aria-disabled', 'true');
+    expect(standup).toHaveAttribute('title', 'Start a standup with everyone on this canvas');
+    fireEvent.click(standup);
+    expect(does.standup).not.toHaveBeenCalled();
+    cleanup();
+    bar({ standup: { active: true } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tools' }));
+    expect(screen.getByRole('button', { name: 'Finish standup' })).toBeInTheDocument();
+  });
+
+  it('regression: Add object shows its text', () => {
+    bar();
+    expect(screen.getByRole('button', { name: 'Add object' })).toHaveAttribute('data-shown', 'true');
+  });
+
+  it('regression: in a World its host draws, a narrow bar offers no fold for rows that are not folded there', () => {
+    bar({ hosted: true, phone: true });
+    expect(screen.queryByRole('button', { name: 'Questions and timeline' })).toBeNull();
+    expect(screen.getByTestId('world-object-bar')).not.toHaveAttribute('data-tools');
   });
 
   it('regression: Select several stays pressed while the picker that Add opened is open too', () => {

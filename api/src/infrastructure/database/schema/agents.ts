@@ -394,8 +394,11 @@ export const ideAgents = pgTable('ide_agents', {
   /** Explicit role keys this agent may act as (JSON string[]). NULL falls back to
    *  builtin_kind-derived + fuzzy title/skill matching — see roleCapability.ts. */
   roleKeys:         jsonb('role_keys'),
+  /** The area a person gave their own agent (`AGENT_AREAS`, @builderforce/agent-world/identity). NULL: none said, or a
+   *  built-in, whose area is in code (1440). */
+  area:             varchar('area', { length: 16 }),
   title:            varchar('title', { length: 255 }),
-  bio:              text('bio'),
+  bio:             text('bio'),
   skills:           text('skills'),              // JSON string[] as text
   baseModel:        varchar('base_model', { length: 120 }),
   status:           varchar('status', { length: 16 }).notNull().default('active'),

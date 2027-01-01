@@ -105,6 +105,7 @@ export function placeData(g: KnowledgeGraph, model: StageModel, req: PlacementRe
         position: d.position, scale: d.scale, extrude: d.extrude,
         links: paths.length ? [polylineBatch('edge', paths, 'world')] : [], planes, labels, captions, a11y,
         caption: { shown: a11y.length, total: a11y.length + rest.length - park.length, capped: rest.length > park.length },
+        notInView: rest.length,
         bounds: { min: [0, 0, 0], max: [width, 0, height] },
         rig: {
             projection: 'orthographic', frame: 'fill',

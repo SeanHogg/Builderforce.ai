@@ -20,6 +20,8 @@ export interface ComposerCommandContribution {
   executors: Readonly<Record<string, ComposerCommandExecutor>>;
   /** `/launch`'s environment choices this registrant knows. */
   environments?: readonly ComposerCommandChoice[];
+  /** The agents `/assign` can give a job here, by name. Given only by a page with a session: without it there is no `/assign`. */
+  agents?: readonly ComposerCommandChoice[];
   /**
    * Why a command this page would otherwise run CANNOT run right now, by command id, in the person's language (a viewer
    * who may not edit, an app with no code workspace). The registrant knows the situation, so it words the reason; a
@@ -31,6 +33,8 @@ export interface ComposerCommandContribution {
 export interface ComposerCommandContributions {
   executors: Readonly<Record<string, ComposerCommandExecutor>>;
   environments: readonly ComposerCommandChoice[];
+  /** Absent when no registrant has a session to assign agents to. */
+  agents?: readonly ComposerCommandChoice[];
   /** The registrants' reasons, merged (a later registration of the same id wins). */
   unavailable: Readonly<Record<string, string>>;
 }
@@ -69,12 +73,13 @@ export function ComposerCommandsProvider({ children }: { children: ReactNode }) 
     const executors: Record<string, ComposerCommandExecutor> = {};
     const environments = new Map<string, ComposerCommandChoice>();
     const unavailable: Record<string, string> = {};
+    const agents = entries.current.findLast(({ contribution }) => contribution.agents)?.contribution.agents;
     for (const { contribution } of entries.current) {
       Object.assign(executors, contribution.executors);
       Object.assign(unavailable, contribution.unavailable);
       for (const choice of contribution.environments ?? []) environments.set(choice.value, choice);
     }
-    return { executors, environments: [...environments.values()], unavailable };
+    return { executors, environments: [...environments.values()], unavailable, ...(agents ? { agents } : {}) };
     // `version` is the intentional recompute trigger; the ref itself is stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [version]);
@@ -97,6 +102,7 @@ const signatureOf = (contribution: ComposerCommandContribution): string =>
     Object.keys(contribution.executors).sort(),
     (contribution.environments ?? []).map((choice) => [choice.value, choice.label ?? null]),
     Object.entries(contribution.unavailable ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+    contribution.agents?.map((choice) => [choice.value, choice.label ?? null]) ?? null,
   ]);
 
 /**
@@ -128,6 +134,7 @@ export function useRegisterComposerCommands(contribution: ComposerCommandContrib
     return register({
       executors,
       ...(first.environments ? { environments: first.environments } : {}),
+      ...(first.agents ? { agents: first.agents } : {}),
       ...(first.unavailable ? { unavailable: first.unavailable } : {}),
     });
   }, [register, signature]);

@@ -39,6 +39,7 @@ function toHelpEntry(command: ComposerCommand, labels: ComposerCommandLabels): C
     availability: command.availability ?? { ok: true },
     runnable: !command.args.some((arg) => arg.required) && !flags.some((flag) => flag.required),
     insertText: `/${command.id} `,
+    ...(command.spoken ? { spoken: true } : {}),
   };
 }
 

@@ -217,7 +217,7 @@ export function llmProxyForPlan(
   env: ProxyEnv,
   effectivePlan: EffectivePlan,
   premiumOverride = false,
-  opts?: { tenantId?: number | null; backstopModels?: readonly string[]; disablePaidOverflow?: boolean; autoOnly?: boolean; codingOnly?: boolean; anthropicOAuthToken?: string | null; openaiCodexAuth?: { accessToken: string; accountId: string } | null; xaiOAuthToken?: string | null; tenantVendorKeys?: TenantVendorKeys | null; hostEgress?: VendorEgress | null; vendorCallTimeoutMs?: number; byoVendorPriority?: readonly string[]; byoAlertedVendors?: readonly string[]; byoProviderPriorities?: readonly { vendor: string; priority: number | null }[]; openRouterConnections?: readonly OpenRouterConnection[]; openRouterModelKeys?: Readonly<Record<string, string>>; byoSelectedModels?: Readonly<Record<string, readonly string[]>>; byoRequired?: boolean; allowGatewayAuto?: boolean; freeFirst?: boolean; byoDiagnostics?: ByoDiagnostics; tenantRouting?: TenantSeedRouting },
+  opts?: { tenantId?: number | null; backstopModels?: readonly string[]; disablePaidOverflow?: boolean; operatorFreeOnly?: boolean; autoOnly?: boolean; codingOnly?: boolean; anthropicOAuthToken?: string | null; openaiCodexAuth?: { accessToken: string; accountId: string } | null; xaiOAuthToken?: string | null; tenantVendorKeys?: TenantVendorKeys | null; hostEgress?: VendorEgress | null; vendorCallTimeoutMs?: number; byoVendorPriority?: readonly string[]; byoAlertedVendors?: readonly string[]; byoProviderPriorities?: readonly { vendor: string; priority: number | null }[]; openRouterConnections?: readonly OpenRouterConnection[]; openRouterModelKeys?: Readonly<Record<string, string>>; byoSelectedModels?: Readonly<Record<string, readonly string[]>>; byoRequired?: boolean; allowGatewayAuto?: boolean; freeFirst?: boolean; byoDiagnostics?: ByoDiagnostics; tenantRouting?: TenantSeedRouting },
 ): LlmProxyService {
   // `autoOnly` (the credit policy's Auto route) restricts the pool to the free vendor
   // tiers even for a paid plan; the pool, the coding pool and the timeout all follow it.
@@ -242,6 +242,7 @@ export function llmProxyForPlan(
     productName,
     ...(vendorCallTimeoutMs ? { vendorCallTimeoutMs } : {}),
     ...(opts?.backstopModels ? { backstopModels: opts.backstopModels } : {}),
+    ...(opts?.operatorFreeOnly ? { operatorFreeOnly: true } : {}),
     ...(opts?.disablePaidOverflow ? { disablePaidOverflow: true } : {}),
     ...(opts?.allowGatewayAuto ? { allowGatewayAuto: true } : {}),
     ...(opts?.freeFirst ? { freeFirst: true } : {}),

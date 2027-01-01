@@ -1,7 +1,7 @@
 // No 'use client' directive: rendered only inside the `CreationCanvas` client boundary.
 import { canvasSessionPath } from '@/lib/canvas/canvasHost';
 import Link from 'next/link';
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { CanvasAppPanel } from '@/components/apps/CanvasAppPanel';
 import { useTranslations } from 'next-intl';
 import { Icon } from '@/components/ui/Icon';
@@ -12,16 +12,18 @@ import { useCanvasBoardBridge } from '../canvasBoardBridge';
 import { StudioPopover } from './StudioPopover';
 import { useRegisterWorldProjectMenu, useWorldProjectSites } from './worldHeaderTools';
 import styles from '../styles/studioHeader.module.css';
+import headerStyles from '../styles/sessionHeader.module.css';
 
 export interface ProjectSwitcherProps {
+  /** The session's name: what the button says while no project is chosen. */
   title: string;
   currentId: string;
   showProjectActions?: boolean;
   onExitToLibrary?: () => void;
   /** Share this session — the World's project menu has it in its Library section, so it is offered here while the World is on screen. */
   onShare?: () => void;
-  /** The phone's app bar already shows the title, so its trigger is just a chevron (same accessible name, ≥32px tap target). */
-  compact?: boolean;
+  /** The workspace picker, where this page has one: the first thing in the menu. */
+  workspace?: ReactNode;
 }
 
 /** How many boards the menu lists; the library holds the rest. */
@@ -68,28 +70,30 @@ function WorldSites({ close }: { close: () => void }) {
   </div>;
 }
 
-/** The session's name, as the way to another of your apps — and, while the World is on screen, its project menu (`pop:proj`). */
-export function ProjectSwitcher({ title, currentId, showProjectActions, onExitToLibrary, onShare, compact }: ProjectSwitcherProps) {
+/**
+ * THE PROJECT MENU, the header's first part: the project's name, and behind it the workspace, your other apps, this project's sites,
+ * a new one and the library. While the World is on screen it is also the World's (`pop:proj`).
+ */
+export function ProjectSwitcher({ title, currentId, showProjectActions, onExitToLibrary, onShare, workspace }: ProjectSwitcherProps) {
   const t = useTranslations('creationCanvas.studioHeader');
+  const name = useOptionalProjectScope()?.currentProject?.name ?? title;
   const awaitingServer = useCanvasBoardBridge()?.awaitingServer;
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [open, setOpen] = useState(false);
   useRegisterWorldProjectMenu(useCallback(() => setOpen(true), []));
-  const popover = <StudioPopover dismissible={!drawerOpen}
+  return <span className={headerStyles.project} data-testid="project-menu"><StudioPopover dismissible={!drawerOpen}
     open={open}
     onOpenChange={setOpen}
-    label={t('projectSwitcher', { title })}
+    label={t('projectSwitcher', { title: name })}
     align="start"
-    trigger={compact
-      ? <Icon name="chevron-down" size={16} />
-      : <><strong className={styles.title} aria-current="page">{title}</strong><Icon name="chevron-down" size={13} /></>}
+    trigger={<><Icon name="folder" size={16} /><strong className="lbl">{name}</strong><Icon name="chevron-down" size={12} /></>}
   >
     {(close) => <>
+      {workspace && <div className={headerStyles.workspace}>{workspace}</div>}
       <SwitcherList currentId={currentId} close={close} onExitToLibrary={onExitToLibrary} onShare={onShare} />
       {showProjectActions && (
         <CanvasAppPanel sessionId={awaitingServer ? null : currentId} onOpenChange={(next) => { setDrawerOpen(next); if (!next) close(); }} />
       )}
     </>}
-  </StudioPopover>;
-  return compact ? <span className={styles.compactSwitcher} data-testid="project-switcher-compact">{popover}</span> : popover;
+  </StudioPopover></span>;
 }

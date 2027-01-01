@@ -19,6 +19,7 @@ import { AvatarFace } from '@/components/Avatar';
 import { Icon } from '@/components/ui/Icon';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { useEscapeLayer } from '@/lib/escapeLayers';
+import { ACCOUNT_KEY } from '@/lib/shellKeys';
 import { useAccountMenu, type AccountMenuAppearance, type AccountMenuRow } from './useAccountMenu';
 
 function RowBody({ row }: { row: AccountMenuRow }) {
@@ -95,6 +96,7 @@ export function AccountMenu({ variant = 'top', plan, extras }: {
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-keyshortcuts={variant === 'rail' ? ACCOUNT_KEY : undefined}
       >
         {/* `active` gives the face its deterministic colour rather than the
             elevated-surface fill — the menu it opens onto IS that surface, so an

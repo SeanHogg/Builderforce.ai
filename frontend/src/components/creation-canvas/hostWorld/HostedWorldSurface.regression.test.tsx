@@ -45,6 +45,13 @@ it('regression: the host is given the World with its own agents in it, and is to
   expect(publish).toHaveBeenLastCalledWith(null);
 });
 
+it('regression: the host is given the session\'s tools for the foot of its World, drawn from the canvas', () => {
+  const { last } = mount({ session: { name: 'Sales', tools: <button type="button">undo</button> } });
+  expect(last().session?.name).toBe('Sales');
+  act(() => { render(<section data-testid="foot">{last().session?.tools}</section>); });
+  expect(screen.getByTestId('foot').textContent).toBe('undo');
+});
+
 it('regression: a new handler alone is no new publication, and the host still reaches the newest one', () => {
   const first = vi.fn(), second = vi.fn();
   const { last, publish, again } = mount({ onPlace: first });

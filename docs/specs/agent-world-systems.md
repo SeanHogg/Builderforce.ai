@@ -105,10 +105,11 @@ Furniture has a height field but no control for it, turns on one axis only, cann
 
 The menu holds, in this order: **New** and **Search**; a line; **World** and its five towns, **Idea, Make, Run, Measure, Reach**, which scroll; **Account**; and the foot.
 
-- **Two widths.** It stands as a narrow rail, each icon over its name. The toggle at its foot (also Ctrl/Cmd+B or `[`) opens the full menu over the work, and the choice is remembered.
+- **Two widths.** It stands as a narrow rail, each icon over its name. The toggle at its foot (also `M`, `[` or Ctrl/Cmd+B) opens the full menu over the work, and the choice is remembered.
 - **World** shows the whole World. **A town flies the World's camera to its ground**; it never opens a list page. From a page, either one goes to the World first: the board on stage, else the last one open, else the page that starts one.
 - **Places.** The town the person is in lists its places under it in the open menu. On the narrow rail, resting the mouse or the keyboard on a town lists the same places beside it. A place opens its page; a page has sections, and a section with several views shows them as a second row.
-- **Idea** lists All sessions and up to eight sessions, the open one first, each with its colour and its number of objects.
+- **Idea** lists All sessions and up to eight sessions, the open one first, then the chosen project's, each with its colour and its number of objects. A session kept in this browser only is marked **Draft**. The open one's name is changed in its row, which also says its connection and puts it away.
+- **Keys.** `0` shows the World, `1` to `5` the towns, `6` opens the account. They choose the row, so they do what a click there does, and are silent while someone types, walks or designs, or has a dialog open. Help lists them (`lib/shellKeys.ts`).
 - **Needs you.** A town's badge counts the unread alerts whose link opens one of its places.
 - **Account** is the person's face with "My account", name and plan in the open menu. Its menu holds their own places, billing, the workspace switch and usage. Signed out, the same row leads to sign-in.
 - **The foot** is copyright and version (open menu only), Help and the toggle. Help holds docs, feedback, support, what's new, shortcuts, and the Terms and Privacy documents with their versions.
@@ -138,7 +139,7 @@ The menu holds, in this order: **New** and **Search**; a line; **World** and its
 3. Account type, role and feature switches filter views. A section or place with nothing left is not shown.
 4. A place with one section shows no section row. A section with one view shows no second row.
 5. The World's own area flyouts read the same data, so the rail and the World cannot disagree. Which ground each town is, is one table (`worldTowns.ts`).
-6. There is one header: place name, section icons, and page tools. Session pages keep the World's header.
+6. There is one header over the World on every host (`WorldHeader`), in one row: project menu, location (World › session › what is open), saved, people, what needs you, Share and Brain (Chat in the editor). Nothing else stands in it. How you look at the World (views, search, fit, full screen) is on its right edge; what you do there (add, draw, undo, redo, play, present, and Tools with record, standup, history, metrics, call, publish and the session's own menu) is in the bar at its foot; the name, phase and next step are in Session details, opened from the session's name. On a phone the project, the location, what needs you and Brain stay in the row, and the rest is behind •••. Off the World, the page bar has the project, World › town › place, and no stage strip.
 7. On phones, the rail becomes the existing bottom bar and drawer, from the same data. The drawer is always the full menu; off the World, a town there lists its places without leaving the page.
 
 ## 5. The World replaces the board
@@ -163,6 +164,22 @@ Rules:
 - Phones and machines without WebGL edit through the Outline, which must cover add, connect, move into a frame, duplicate and delete.
 - The Kanban task board is a different feature and stays.
 - The React Flow board and everything only it used are deleted in the same phase.
+
+### 5.1 One World, many sessions
+
+Every session is a named, coloured area on the one ground, and its objects stand inside it.
+
+| Part | What it is |
+|---|---|
+| Storage | `creation_sessions.world_area` (migration 1439): `{x, y, w, h, hue}` in ground units, or `{off: true}` when a person took it off the ground. Null means nobody placed it; the spot it is given is not stored. A draft on this device has no stored area yet |
+| Shape | `SessionArea` and its one reader, `packages/creation-canvas-contract/src/sessionArea.ts`, used by the API and the World |
+| Rule | `packages/knowledge-graph-view/src/stage/world/sessions/sessionGround.ts`: may an area stand here (edge, water, taken and by whom), the nearest free spot, how far a resize may go, and the spots of sessions nobody placed |
+| Contract | The `sessions` capability of `worldHostContract.tsx`: the list, `enter(id)` and `setArea(id, area)`. VS Code does not offer it yet and says so |
+| Layer | `session-areas` in `worldLayers.ts`. The entered session is highlighted; the others show their area, name and number of objects, and a click enters one. Without 3D the same sessions are a list |
+| API | `GET /api/creation-sessions/world` lists the sessions and the ground taken by sessions the person cannot open, without names. `PATCH /api/creation-sessions/:id/world-area` needs the permission renaming needs, and answers 409 with the session in the way |
+| Routes | `/create` is the whole World, with the canvas library as All sessions in its left panel. `/create/<id>` is the World with that session entered |
+
+Entering a session from `/create` goes to another mount of the same World, so the 3D stage starts again. One stage kept across both routes is still to be built.
 
 ## 6. One icon toolbar
 
@@ -233,6 +250,11 @@ Audience → email → click → landing page → lead → revenue. Audience to 
 5. A reviewer uses a different model from the agent that did the work.
 6. The built-in executives can be assigned anywhere. Default areas: CEO Idea, CTO Make, CRO Run, CFO Measure, CMO Reach.
 7. An agent looks the same in HQ, in a session and in a list.
+
+### 8.3 Roster, assignment and access
+
+- **Areas and colour.** `packages/agent-world/src/agentIdentity.ts` holds the one table of the 17 built-in agents and their areas, and the one colour rule. An agent wears its area's `--stage-*` token; an agent whose area nobody knows keeps a palette colour from its id. Figures, timeline lanes, chat avatars, the Agents tab, the team bar and the VS Code session list all use it.
+- **Access per object.** Each object can be `none` (cannot see it), `read`, `edit` or `ask`. The API stores the level and enforces it on every agent call. An object set to `none` is in no read and cannot be changed. The agent's brief says that some objects are hidden, never which ones.
 
 ## 9. 3D models and the digital twin
 

@@ -39,6 +39,8 @@ export interface CommandActionDeps {
   ask: (line: string) => Promise<ComposerInputResult>;
   /** Show a reply or failure that has no transcript row to live in (the chat could not record it, or no host answered). */
   showFailure: (reply: ComposerReply) => void;
+  /** The command line a sentence stands for (`spokenCommandLine`), or undefined when it is a message. Absent ⇒ none is. */
+  spoken?: (line: string) => string | undefined;
 }
 
 const errorReply = (message: string): ComposerReply => ({ kind: 'text', tone: 'error', lines: [message] });
@@ -71,8 +73,14 @@ export function composerCommandActions(deps: CommandActionDeps) {
     void runCommand(line).then((result) => settle(result));
   };
 
-  const submitLine = (): void => {
+  /** The line in the box; a sentence that stands for a command reads as that command, and takes its one path from here on. */
+  const line = (): string => {
     const text = draft.get().trim();
+    return deps.spoken?.(text) ?? text;
+  };
+
+  const submitLine = (): void => {
+    const text = line();
     if (!mayBeComposerCommand(text)) {
       submit();
       return;
@@ -105,7 +113,7 @@ export function composerCommandActions(deps: CommandActionDeps) {
 
   /** Alt+Enter's "queue for after the run": a command is answered now (it starts no run), anything else is queued. */
   const queueOr = (queueAfter: () => void) => (): void => {
-    if (mayBeComposerCommand(draft.get().trim())) submitLine();
+    if (mayBeComposerCommand(line())) submitLine();
     else queueAfter();
   };
 

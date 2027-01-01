@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { createComposerCommandRegistry, useComposerCommandContributions } from '@seanhogg/builderforce-brain-embedded';
 import type { ComposerCommandChoice, ComposerCommandExecutor, ComposerCommandRegistry } from '@seanhogg/builderforce-brain-embedded';
 import {
+  ASSIGN_COMMAND_ID,
   buildComposerCommands,
   LAUNCH_COMMAND_ID,
   LOC_COMMAND_ID,
@@ -48,8 +49,10 @@ export function buildWebComposerRegistry(input: {
   choices: WebComposerChoiceLabels;
   /** The reasons registrants worded for commands they cannot run (`ComposerCommandContribution.unavailable`). */
   contributed?: Readonly<Record<string, string>>;
+  /** The agents `/assign` takes, where the page has a session (`ComposerCommandContribution.agents`). */
+  agents?: readonly ComposerCommandChoice[] | undefined;
 }): ComposerCommandRegistry {
-  const { registered, environments, text, reasons, choices, contributed } = input;
+  const { registered, environments, text, reasons, choices, contributed, agents } = input;
   // The kits and extras are the catalogue's own (`starterKitChoices` / `starterKitExtraChoices`): never passed in.
   const commands = buildComposerCommands({
     // The web has no workspace "folder" to open: availability is decided per command by `unavailable` below.
@@ -62,7 +65,12 @@ export function buildWebComposerRegistry(input: {
     stopLabel: choices.launchStop,
     externalLabel: choices.launchExternal,
     // No local certificate on the web, so no `trust` choice (`trustLabel` is left out).
-    unavailable: webUnavailableReasons(registered, reasons, contributed),
+    // `/assign` has no general reason: whoever names the agents says why one cannot be assigned.
+    unavailable: {
+      ...webUnavailableReasons(registered, reasons, contributed),
+      ...(contributed?.[ASSIGN_COMMAND_ID] && !registered[ASSIGN_COMMAND_ID] ? { [ASSIGN_COMMAND_ID]: contributed[ASSIGN_COMMAND_ID] } : {}),
+    },
+    ...(agents ? { agents } : {}),
   });
   return createComposerCommandRegistry(commands, { describe: text.describe });
 }
@@ -71,9 +79,9 @@ export function buildWebComposerRegistry(input: {
 export function useWebComposerRegistry(): ComposerCommandRegistry {
   const text = useWebComposerCommandText();
   const { reasons, choices } = useWebComposerRegistryCopy();
-  const { executors, environments, unavailable } = useComposerCommandContributions();
+  const { executors, environments, unavailable, agents } = useComposerCommandContributions();
   return useMemo(
-    () => buildWebComposerRegistry({ registered: executors, environments, text, reasons, choices, contributed: unavailable }),
-    [executors, environments, unavailable, text, reasons, choices],
+    () => buildWebComposerRegistry({ registered: executors, environments, text, reasons, choices, contributed: unavailable, agents }),
+    [executors, environments, unavailable, agents, text, reasons, choices],
   );
 }

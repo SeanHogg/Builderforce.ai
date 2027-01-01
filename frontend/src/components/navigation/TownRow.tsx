@@ -3,6 +3,7 @@ import { useTranslations } from 'next-intl';
 import { Icon } from '@/components/ui/Icon';
 import type { Town } from '@/lib/canvas/worldTown';
 import { AREA_ICONS, type Place } from '@/lib/navPlaces';
+import { townKey, WORLD_KEY } from '@/lib/shellKeys';
 import { NeedsCount } from './NavRow';
 import { townNeeds } from './placeNeeds';
 import { TownPlaces, type TownPlacesProps } from './TownPlaces';
@@ -28,6 +29,7 @@ export function VisitRow({ town, icon, label, here, count = 0, door }: {
     className: `nav-item${here ? ' active' : ''}`,
     'aria-current': here ? 'true' as const : undefined,
     title: label,
+    'aria-keyshortcuts': town === null ? WORLD_KEY : townKey(town),
     onClick: () => door.choose(town),
   };
   const body = (

@@ -2,6 +2,7 @@
 
 import { existsSync } from 'node:fs';
 import type { Page } from '@playwright/test';
+import { expectOpenSession } from './canvasNavigation';
 import { expect, test } from './sessionFixture';
 
 /** `playwright.anon.config.ts` signs nobody in, whatever session file an earlier run left. */
@@ -29,9 +30,7 @@ export async function visitOnline(page: Page, path: string): Promise<void> {
 export async function createBoard(page: Page): Promise<string> {
   await page.goto('/create/new');
   await expect(page).toHaveURL(BOARD_PATH, { timeout: PAGE_LOAD });
-  const title = page.getByTestId('canvas-session-title');
-  await expect(title).toBeVisible({ timeout: PAGE_LOAD });
   // The board's own first name: reading the board in sets it, and would replace one typed before.
-  await expect(title).toHaveValue('Untitled session', { timeout: PAGE_LOAD });
+  await expectOpenSession(page, 'Untitled session', 2 * PAGE_LOAD);
   return BOARD_PATH.exec(page.url())![1]!;
 }

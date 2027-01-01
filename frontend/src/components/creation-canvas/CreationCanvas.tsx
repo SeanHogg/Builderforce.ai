@@ -61,7 +61,7 @@ function CanvasInner() {
 
 export function CreationCanvas({ sessionId, persistence = 'server', lens = 'canvas', initialFocusId, focusRequest, initialShareOpen, initialPrompt, initialStarter, initialReading, initialPresent, initialModelComparisonIds, stageActive = true, hostSurfaces, initialSurface, onExitToLibrary, workspaceSwitcher }: { sessionId: string; persistence?: 'local' | 'server'; /** Workspace or media presentation. */ lens?: CanvasLens; initialFocusId?: string | null; focusRequest?: CanvasHostValue['focusRequest']; initialShareOpen?: boolean; initialPrompt?: string | null; initialStarter?: 'designer'; initialReading?: CanvasHostValue['initialReading']; initialPresent?: boolean; initialModelComparisonIds?: readonly string[]; stageActive?: boolean; /** Surfaces the embedding host implements itself — see `CanvasSurfaceRouter`. VS Code supplies `chat`, whose runs execute in the extension host. */ hostSurfaces?: CanvasSurfaceNodes; /** The initial surface requested by a deep link. */ initialSurface?: CanvasSurfaceId;
   /**
-   * The way OUT of this board, on a phone — the back button in the canvas app bar.
+   * The way OUT of this board, on a phone — the last row of the header's project menu.
    *
    * A prop rather than a `router.push` in here because not every host has a library to
    * go back to: the VS Code webview opens one canvas and has no `/create` behind it, and

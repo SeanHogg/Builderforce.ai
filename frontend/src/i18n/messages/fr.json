@@ -1151,6 +1151,11 @@
     }
   },
   "nav": {
+    "crumbs": {
+      "label": "Où vous êtes",
+      "world": "Monde",
+      "worldTitle": "Afficher le monde entier"
+    },
     "menu": "Menu",
     "expandSidebar": "Ouvrir le menu complet",
     "collapseSidebar": "Replier le menu",
@@ -1163,6 +1168,9 @@
       "whatsNew": "Nouveautés",
       "shortcuts": "Raccourcis clavier",
       "keySearch": "Rechercher",
+      "keyWorld": "Le Monde entier",
+      "keyTowns": "D’Idée à Portée",
+      "keyUp": "Monter d’un niveau",
       "keyMenu": "Ouvrir ou replier le menu complet",
       "version": "Version {version}",
       "versions": "App {app} · API {api}"
@@ -2639,7 +2647,6 @@
     "schedule": {
       "manualProcessing": "S’exécute lorsqu’un opérateur traite le travail échu. Rien ne se déclenche sur une horloge."
     },
-    "unfiled": "Non classé",
     "deleteRoadmapItemConfirm": "Supprimer cet élément de la feuille de route ?",
     "removeAgentFromProjectConfirm": "Retirer « {name} » de ce projet ? Ses capacités par agent seront effacées.",
     "unpairNodeConfirm": "Dissocier le nœud « {name} » ? Cela le déconnectera.",
@@ -26998,6 +27005,15 @@
     "scopeLabelConnected": "Objets connectés ({count})",
     "scopeLabelFrame": "Cadre actuel : {title}",
     "scopeLabelSelected": "Sélection : {title}",
+    "worldHybrid": "Auto · Hybride",
+    "worldDevice": "Auto · Cet appareil",
+    "worldFree": "Auto · Appareil + Free",
+    "worldFreeDisclosure": "Pour ce projet, utiliser cet appareil en priorité. Si la tâche est trop complexe ou si l’exécution locale échoue, BuilderForce Free pourra recevoir la demande, le contexte pertinent du projet et les résultats des outils. Aucun recours à un modèle payant. Le choix sera enregistré dans ce navigateur.",
+    "worldFreeAllow": "Autoriser le recours à Free",
+    "worldFreeSaveFailed": "Impossible d’enregistrer le choix. Vérifiez le stockage du navigateur.",
+    "worldFreeWorkload": "Dernier transfert vers Free · Tâche trop complexe",
+    "worldFreeUnavailable": "Dernier transfert vers Free · Modèle local indisponible",
+    "worldFreeRetry": "Dernier transfert vers Free · Échec de la tentative locale",
     "memoryNeedsProject": "Ajoutez un projet enregistré pour connecter son modèle",
     "agentExisting": "Collaborateur existant",
     "agentPrepareNew": "Préparez ce nouveau collaborateur",
@@ -31341,7 +31357,8 @@
       "draw": "Dessiner",
       "fit": "Tout voir",
       "map": "Carte vue du dessus",
-      "tools": "Questions et chronologie"
+      "tools": "Questions et chronologie",
+      "toolsMenu": "Outils"
     },
     "outlineAct": {
       "add": "Ajouter un objet",
@@ -31377,10 +31394,7 @@
     "templateCategoryAutomation": "Automatisations",
     "templateCategoryPrompt": "Invites",
     "commandBar": "Commandes du canevas",
-    "runCanvas": "Exécuter",
-    "runCanvasTitle": "Ouvrir l'application construite par cette session et l'exécuter",
     "quickAdd": "Ajouter à la session",
-    "runCanvasLabel": "Exécuter ce canevas",
     "nodePanel": {
       "config": "Reglages",
       "schedule": "Planification",
@@ -31435,7 +31449,6 @@
     "floatPrompt": "Faire flotter le prompt sur le monde",
     "hidePrompt": "Masquer le prompt",
     "showPrompt": "Afficher le prompt",
-    "backToLibrary": "Revenir à vos canevas",
     "sessionStage": "Étape de la session",
     "rosterChip": "{count, plural, one {# personne sur ce canevas} other {# personnes sur ce canevas}}",
     "promptName": "Demander a Brain",
@@ -32603,7 +32616,6 @@
       }
     },
     "phasePath": {
-      "badgeNext": "Étape suivante",
       "kicker": "{phase} · {count, plural, one {à # étape} other {à # étapes}}",
       "goTo": "Aller à {phase}",
       "letBrain": "Laisser Brain {verb}",
@@ -32713,7 +32725,6 @@
       "newApp": "Nouvelle application",
       "noApps": "Aucune autre application pour l’instant.",
       "loadFailed": "Impossible de charger vos applications.",
-      "breadcrumb": "Où vous êtes",
       "back": "Retour à votre bibliothèque",
       "share": "Partager"
     },
@@ -34113,18 +34124,13 @@
     "moreSeats": "{count} sièges de plus"
   },
   "sessions": {
-    "active": "En cours",
-    "renameAria": "Renommer ce canevas",
+    "renameAria": "Renommer cette session",
     "nameKept": "« {title} » désigne une session sans nom, le nom n’a donc pas changé.",
-    "closeAria": "Fermer ce canevas (il reste dans Récents)",
-    "recents": "Récents",
+    "closeAria": "Fermer cette session (elle reste dans Toutes les sessions)",
     "untitled": "Canevas sans titre",
     "draft": "Brouillon",
     "draftHint": "Enregistré uniquement dans ce navigateur — connectez-vous pour le conserver",
     "signInToKeep": "Connectez-vous pour conserver votre travail",
-    "manage": "Gérer les sessions et les dossiers",
-    "tiedToProject": "Dans ce projet",
-    "resizeAria": "Redimensionner le panneau des sessions",
     "synced": "Synchronisé",
     "offlineRetry": "Hors ligne · les modifications seront réessayées",
     "reconnecting": "Reconnexion…",
@@ -45340,8 +45346,8 @@
     "watch": "Suivre",
     "notInView": "+{n} hors de cette vue",
     "acceptStart": "Accepter et démarrer",
-    "approve": "Approuver",
-    "deny": "Refuser",
+    "approve": "Autoriser",
+    "deny": "Pas maintenant",
     "answer": "Répondre",
     "answerFailed": "Impossible d’envoyer votre réponse",
     "askInChat": "Répondre dans le chat BuilderForce",
@@ -45667,7 +45673,17 @@
     "offerTowns": "les villes",
     "townsHeading": "Villes",
     "townBack": "Retour à {name}",
-    "offerControls": "annuler, partager et le menu de la session"
+    "offerControls": "annuler, partager et le menu de la session",
+    "offerSessions": "vos sessions sur le terrain",
+    "absentOnWeb": "Ouvrez builderforce.ai pour l’utiliser.",
+    "tabSessions": "Toutes les sessions",
+    "emptySessions": "Aucune session pour l’instant",
+    "sessionsOnGround": "Sessions sur le terrain",
+    "sessionsOffGround": "Hors du terrain",
+    "sessionEnter": "Entrer dans {name}",
+    "sessionHere": "Vous êtes dans {name}",
+    "sessionObjects": "Objets : {n}",
+    "sessionRunning": "Agents au travail"
   },
   "download": {
     "seo": {

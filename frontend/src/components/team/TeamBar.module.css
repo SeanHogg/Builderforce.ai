@@ -106,8 +106,12 @@
   letter-spacing: 0.02em;
 }
 
-/* A human reads as a person, an agent as a machine — one chip shape, two tints,
-   so `kind` is legible without a second component. */
+/* An agent wears its area's colour (`agentColourCss`), as its figure and its chat avatar do; a person keeps the cyan tint. */
+[data-kind='agent'] > .initials {
+  border: 1.5px solid var(--agent);
+  background: color-mix(in srgb, var(--agent) 22%, transparent);
+  color: var(--text-primary);
+}
 .chip[data-kind='human'] .initials {
   background: var(--surface-cyan-soft);
   color: var(--cyan-bright);

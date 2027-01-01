@@ -29,6 +29,7 @@ export interface ProxyConfig {
   readonly vendorCallTimeoutMs: number | undefined;
   readonly backstopModels: readonly string[];
   readonly disablePaidOverflow: boolean;
+  readonly operatorFreeOnly?: boolean;
   readonly codingOnly: boolean;
   readonly freeBudget: number;
   readonly anthropicOAuthToken: string | null;
@@ -64,6 +65,7 @@ export function resolveProxyConfig(env: ProxyEnv, options?: LlmProxyOptions): Pr
     vendorCallTimeoutMs: options?.vendorCallTimeoutMs,
     backstopModels: options?.backstopModels?.length ? options.backstopModels : [GUARANTEED_BACKSTOP_MODEL],
     disablePaidOverflow: options?.disablePaidOverflow ?? false,
+    operatorFreeOnly: options?.operatorFreeOnly === true,
     codingOnly: options?.codingOnly ?? false,
     freeBudget: options?.freeBudget && options.freeBudget > 0 ? options.freeBudget : FREE_ATTEMPT_BUDGET,
     anthropicOAuthToken: options?.anthropicOAuthToken ?? null,

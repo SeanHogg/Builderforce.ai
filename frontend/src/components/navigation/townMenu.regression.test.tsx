@@ -8,8 +8,8 @@ import { visitTown } from '@/lib/canvas/worldTown';
 const state = vi.hoisted(() => ({
   pathname: '/create/abc',
   push: vi.fn(),
-  entries: [{ id: 'abc', title: 'Launch plan', draft: false, tied: false }],
-  recent: [{ id: 'abc', preview: { objectCount: 4 } }],
+  entries: [{ id: 'abc', title: 'Launch plan', draft: false, tied: false }, { id: 'def', title: 'Pricing', draft: false, tied: false }],
+  recent: [{ id: 'abc', preview: { objectCount: 4 } }, { id: 'def', preview: { objectCount: 7 } }],
 }));
 
 vi.mock('next/navigation', () => ({
@@ -96,10 +96,12 @@ describe('the places of a town', () => {
   it('Idea lists the sessions, each with its colour and its object count', () => {
     render(<NavAreas collapsed={false} />);
     fireEvent.click(row('nav.stage.idea'));
-    const session = listed('nav.stage.idea').getByRole('link', { name: /Launch plan/ });
-    expect(session).toHaveAttribute('href', '/create/abc');
+    const session = listed('nav.stage.idea').getByRole('link', { name: /Pricing/ });
+    expect(session).toHaveAttribute('href', '/create/def');
     expect(session.querySelector('.nav-item__dot')).not.toBeNull();
-    expect(session.querySelector('.nav-item__end')).toHaveTextContent('4');
+    expect(session.querySelector('.nav-item__end')).toHaveTextContent('7');
+    // The open one is renamed in its own row.
+    expect(listed('nav.stage.idea').getByTestId('canvas-session-title')).toHaveValue('Launch plan');
   });
 
   it('regression: no "Manage sessions" link and no "Active" list', () => {
@@ -125,6 +127,27 @@ describe('the narrow rail', () => {
       vi.useRealTimers();
     }
   });
+});
+
+it('regression: a name being typed beside the narrow rail keeps its list when the mouse leaves; Escape ends the typing first', () => {
+  vi.useFakeTimers();
+  try {
+    render(<NavAreas collapsed />);
+    const holder = row('nav.stage.idea').parentElement!;
+    fireEvent.pointerEnter(holder, { pointerType: 'mouse' });
+    act(() => { vi.advanceTimersByTime(200); });
+    const title = listed('nav.stage.idea').getByTestId('canvas-session-title');
+    act(() => title.focus());
+    fireEvent.change(title, { target: { value: 'Half a na' } });
+    fireEvent.pointerLeave(holder);
+    act(() => { vi.advanceTimersByTime(1_000); });
+    expect(title).toHaveValue('Half a na');
+    fireEvent.keyDown(title, { key: 'Escape' });
+    expect(title).toHaveValue('Launch plan');
+    expect(title).toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 describe('the phone\'s drawer', () => {

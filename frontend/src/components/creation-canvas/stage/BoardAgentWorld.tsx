@@ -18,9 +18,12 @@ import { notOffered, SURFACE_LANDMARKS, TOUR_LANDMARK, type AgentWorldLandmark }
 import { BoardWorldRoomProvider, privatePlaceIds, useBoardWorldRoom } from '../room/boardWorldRoom';
 import { creationObjectName } from '../creationObjectRegistry';
 import { openAppPanel } from '../chrome/openAppPanel';
+import { SessionDetails } from '../chrome/SessionDetails';
+import { BoardPlaceProvider } from '../worldBoard/boardPlace';
 import { useWorldEditing } from '../worldBoard/useWorldEditing';
 import { useWorldGround } from '../worldBoard/useWorldGround';
 import { createPeopleStore, WorldPeopleFeed } from '../worldBoard/WorldPeopleFeed';
+import { WorldObjectBar } from '../worldBoard/WorldObjectBar';
 import { usePhaseGhost } from '../phase/PhaseGhostCard';
 import { useCanvasInterior } from '../interior/useCanvasInterior';
 import { useBoardCardPanelView } from './useBoardCardPanelView';
@@ -47,8 +50,15 @@ interface Destination {
   open(): void;
 }
 
+type BoardAgentWorldProps = CanvasWorldSurfaceProps & { reading: 'room' | 'knowledge'; background?: boolean };
+
+/** The board in the World, its objects inside its session's area. */
+export function BoardAgentWorld(props: BoardAgentWorldProps) {
+  return <BoardPlaceProvider sessionId={props.sessionId}><PlacedBoardWorld {...props} /></BoardPlaceProvider>;
+}
+
 /** Resolve doors against the currently open board and the same action handlers as its menus. */
-export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'room' | 'knowledge'; background?: boolean }) {
+function PlacedBoardWorld(props: BoardAgentWorldProps) {
   const t = useTranslations('creationCanvas');
   const title = useShownBoardName();
   // The objects on show, and where each stands on the ground: a hidden one is not listed here either.
@@ -177,8 +187,14 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
     if (!cardView && !dockView && props.objectView) props.onExit?.();
   };
   const privatePlaces = useMemo(() => (openChat ? privatePlaceIds(nodes) : undefined), [nodes, openChat]);
+  // The session's name in the header opens its details; full screen stands with the other ways to look (the World's right edge).
+  // A host that draws the World itself gets the bar with it; on the web the bar stands over the canvas (`CanvasSurfaceStage`).
+  const inHost = openChat !== undefined;
+  const session = useMemo(() => ({ name: title, details: <SessionDetails />, ...(inHost && { tools: <WorldObjectBar hosted /> }) }), [title, inHost]);
+  const wide = handlers.fullscreen;
   const shown = {
-    ...props, canRun, room: worldRoom.room, siteName: title, places, interior, toolPlaces, objectView, onPlace: openPlace, onClosePlace: closePlace, privatePlaces,
+    ...props, canRun, room: worldRoom.room, siteName: title, places, interior, toolPlaces, objectView, onPlace: openPlace, onClosePlace: closePlace, privatePlaces, session,
+    ...(wide && wide.available !== false && { fullScreen: { on: wide.active ?? false, toggle: wide.run } }),
   };
   return (
     <BoardWorldRoomProvider value={worldRoom} places={places} nodes={nodes}>

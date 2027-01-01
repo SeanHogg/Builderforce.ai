@@ -17,6 +17,7 @@ import {
   CommandRuns,
   composerCommandActions,
   runCommandLine,
+  spokenCommandLine,
   type BrainMessage,
   type BrainPersistenceAdapter,
   type CommandRow,
@@ -107,6 +108,7 @@ export function useComposerCommands({
 
   const actions = composerCommandActions({
     draft: draftStore, submit, seed, runCommand, ask: (line) => ask({ text: line }), showFailure: setFailure,
+    spoken: (line) => spokenCommandLine(line, help),
   });
   // The actions close over this render's props; the ones handed out below are stable so memoized rows are not re-rendered.
   const latest = useRef(actions);

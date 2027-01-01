@@ -60,7 +60,7 @@ function UserRowInner({
   return (
     <li id={pending ? undefined : brainMessageAnchorId(node.message.id)} className={`bf-tl__item bf-tl__item--user${focusClass}`}>
       <span className="bf-tl__gutter">
-        <span className="bf-tl__dot">{author ? <Avatar name={author.name} kind={author.kind} size={16} /> : dotIcon('user')}</span>
+        <span className="bf-tl__dot">{author ? <Avatar name={author.name} kind={author.kind} agentRef={author.ref} size={16} /> : dotIcon('user')}</span>
       </span>
       <div className="bf-tl__body">
         <div className="bf-tl__role" style={to.length > 0 ? { display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' } : undefined}>
@@ -170,7 +170,7 @@ function AssistantRowInner({
   return (
     <li id={brainMessageAnchorId(node.message.id)} className={`bf-tl__item bf-tl__item--assistant${focusClass}`}>
       <span className="bf-tl__gutter">
-        <span className="bf-tl__dot">{author ? <Avatar name={author.name} kind={author.kind} size={16} /> : dotIcon('assistant')}</span>
+        <span className="bf-tl__dot">{author ? <Avatar name={author.name} kind={author.kind} agentRef={author.ref} size={16} /> : dotIcon('assistant')}</span>
       </span>
       <div className="bf-tl__body">
         <div className="bf-tl__role">

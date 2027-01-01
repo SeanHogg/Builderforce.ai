@@ -22,7 +22,7 @@ import { reportCaughtError } from '../../../application/observability/caughtErro
 import { requestDb } from '../../../application/shared/dbHandle';
 import { resolveTenantLimits } from '../../../domain/tenant/tenantLimits';
 import { creditBalance, placeCreditHold, releaseCreditHold, type CreditHoldResult } from '../../../application/credits/creditLedger';
-import { gateAiCredits, holdCreditsFor, type CreditPolicy } from '../../../application/credits/creditPolicy';
+import { creditPolicy, gateAiCredits, holdCreditsFor, type CreditPolicy } from '../../../application/credits/creditPolicy';
 import { loadCreditPolicy } from '../../../application/credits/tenantCreditPolicy';
 import { autoWindow, type AutoWindowVerdict } from '../../../application/credits/autoWindowPort';
 import { aiCreditsExhausted, autoWindowExhausted } from '../../../application/credits/creditRefusals';
@@ -67,6 +67,10 @@ export interface CreditGatePassed {
   pinnedPaidModel: boolean;
 }
 
+function freeQuotaUnavailable() {
+  return { blocked: Response.json({ error: 'Free request quota unavailable', code: 'free_quota_unavailable', terminal: true }, { status: 503 }) };
+}
+
 /** Step 1: the policy, and the 402 for a request the tenant cannot fund. */
 export async function gateCredits(
   access: TenantAccess,
@@ -76,6 +80,7 @@ export async function gateCredits(
     byoVendors: ReadonlySet<string>;
     /** False for a call Auto's request window does not govern (an embedding). Default true. */
     consultAutoWindow?: boolean;
+    freeOnly?: boolean;
   },
   deps: CreditGateDeps,
 ): Promise<{ blocked: Response } | CreditGatePassed> {
@@ -83,7 +88,7 @@ export async function gateCredits(
   const pinnedByoModel = request.pinnedModel !== '' && request.byoVendors.has(vendorForModel(request.pinnedModel));
   const pinnedPaidModel = pinsPaidModel(request.pinnedModel, { premiumSelected: request.premiumSelected, pinnedByoModel });
 
-  const policy = await loadCreditPolicy((tenantId) => deps.balance(tenantId), {
+  const policy = request.freeOnly ? creditPolicy({ plan, balance: 0, unmetered: false }) : await loadCreditPolicy((tenantId) => deps.balance(tenantId), {
     tenantId: access.tenantId,
     effectivePlan: plan,
     limitsExempt: access.limitsExempt,
@@ -102,6 +107,7 @@ export async function gateCredits(
   if (request.consultAutoWindow !== false && policy.autoOnly && !policy.unmetered && !pinnedByoModel) {
     try {
       const verdict = await deps.admitAuto(access.tenantId, plan);
+      if (request.freeOnly && verdict.limit === 0) return freeQuotaUnavailable();
       if (!verdict.allowed) {
         return {
           blocked: planLimitRefusalResponse(autoWindowExhausted(plan, {
@@ -113,6 +119,7 @@ export async function gateCredits(
       }
     } catch (error) { /* the window is advisory protection of the free tiers: an outage admits the call */
       reportCaughtError(error, { source: 'presentation/routes/llm/creditGate.ts', operation: 'gateCredits.autoWindow', context: { tenantId: access.tenantId } });
+      if (request.freeOnly) return freeQuotaUnavailable();
     }
   }
   return gated;

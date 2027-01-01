@@ -7,6 +7,7 @@ import { GHOST_CARD_HEIGHT, GHOST_CARD_WIDTH, ghostPosition, phaseFirstKind, pha
 import { usePhoneViewport } from '@/lib/usePhoneViewport';
 import type { CreationObjectKind } from '../types';
 import type { CreationFlowNode } from '../CreationNode';
+import { useBoardPlace } from '../worldBoard/boardPlace';
 import { useCanvasPhase, useLetBrain } from './CanvasPhaseContext';
 import shellStyles from '../CreationCanvas.module.css';
 import styles from '../styles/phase.module.css';
@@ -27,6 +28,7 @@ import surfacesStyles from '../styles/surfaces.module.css';
 export function usePhaseGhost(nodes: readonly CreationFlowNode[]): { sign: WorldSign | null; card: ReactNode } {
   const phaseValue = useCanvasPhase();
   const phone = usePhoneViewport();
+  const { origin } = useBoardPlace();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const phase = phaseValue?.focusEnabled && !phone ? phaseValue.phase : null;
   // Keyed on the spot, not on `nodes`: an edit that moves nothing leaves the sign as it is.
@@ -35,9 +37,9 @@ export function usePhaseGhost(nodes: readonly CreationFlowNode[]): { sign: World
   const sign = useMemo<WorldSign | null>(() => {
     if (!key) return null;
     const [x, y] = key.split('|').map(Number) as [number, number];
-    const at = boardRectToGround({ x, y, width: GHOST_CARD_WIDTH, height: GHOST_CARD_HEIGHT });
+    const at = boardRectToGround({ x, y, width: GHOST_CARD_WIDTH, height: GHOST_CARD_HEIGHT }, origin);
     return { x: at.x, z: at.z, width: at.width, slot: setSlot };
-  }, [key]);
+  }, [key, origin]);
   // The spot can be in a World that is not inside the canvas's shell, so the card brings the canvas's palette with it.
   return { sign, card: sign && slot && phase ? createPortal(<div className={shellStyles.canvasPortal} data-phase={phase} style={{ display: 'contents' }}><PhaseGhostCard /></div>, slot) : null };
 }

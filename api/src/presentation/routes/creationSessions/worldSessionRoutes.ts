@@ -66,7 +66,7 @@ export function mountWorldSessionRoutes(router: Hono<HonoEnv>, { db }: { db: Db 
       case 'placed': return c.json({ id, worldArea });
       case 'missing': return c.json(SESSION_NOT_EDITABLE, 404);
       case 'overlap':
-        return c.json({ error: 'Another session already stands there', code: 'session_area_overlap', blocking: result.blocking }, 409);
+        return c.json({ error: 'Another session already stands there', code: 'session_area_overlap', details: { blocking: result.blocking } }, 409);
     }
   });
 }

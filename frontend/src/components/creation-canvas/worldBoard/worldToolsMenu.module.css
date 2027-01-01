@@ -1,0 +1,14 @@
+/* The Tools menu of the World's bar: a column of named actions. It is drawn on the page itself, so it reads the app's own tokens. */
+.menu { box-sizing:border-box; min-width:200px; padding:5px; border:1px solid var(--bf-border); border-radius:var(--radius-lg); background:var(--bf-surface); color:var(--bf-text); box-shadow:0 12px 32px rgba(0,0,0,.28); }
+.menu :global(.bf-iconbar) { align-items:stretch; }
+.menu :global(.bf-iconbar .bf-iconbar__item) { justify-content:flex-start; min-height:36px; }
+@media (max-width:767px) { .menu :global(.bf-iconbar .bf-iconbar__item) { min-height:44px; } }
+@media (pointer:coarse) { .menu :global(.bf-iconbar .bf-iconbar__item) { min-height:44px; } }
+/* The board's menu and its template browser, stood by the popover instead of by the button of a command bar (`commandBar.module.css`). */
+.board { width:max-content; }
+.board.board > * { position:static; box-sizing:border-box; width:min(330px, calc(100vw - 16px)); max-height:none; }
+.board button, .board label { min-height:36px; }
+.extras { grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:4px; }
+.extras:empty { display:none; }
+@media (max-width:767px) { .board button, .board label { min-height:44px; } }
+@media (pointer:coarse) { .board button, .board label { min-height:44px; } }

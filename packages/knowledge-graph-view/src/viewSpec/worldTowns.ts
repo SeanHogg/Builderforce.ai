@@ -1,27 +1,89 @@
 /**
- * The World's towns: the method's five stages as places on the ground. A town is the ground round the landmarks that stand for
- * it, so the host's menu can fly to one (`useWorldVisit`) without knowing where anything was laid out.
+ * The World's towns: what a host says of them, that as the World's own place rows, and the ground the camera shows of one. A host
+ * names its towns and what stands in each (the `towns` capability); every town and every place in it becomes ONE row, so the
+ * layers, the plates, the search and the camera treat them like any other place. The package knows no town's places itself: with no
+ * towns given, none stand, and a town is the ground round the landmark its stage opens. Pure.
  */
-import type { HqRoomSize } from '../stage/world/hq/hqLayout';
+import type { WorldTone } from '../scene/themeTokens';
 import { boundsOf } from '../stage/world/field/placedSlots';
+import type { HqRoomSize } from '../stage/world/hq/hqLayout';
 import { placeAnchors } from '../stage/world/placeAnchors';
+import { TOWN_IDS, TOWN_LOT, TOWN_SITES, townSize, type TownId } from '../stage/world/terrain/townSites';
 import type { AgentWorldLandmark, AgentWorldRow } from './agentWorldTypes';
 import type { GroundRect } from './worldEditing';
 
-export type TownId = 'idea' | 'make' | 'run' | 'measure' | 'reach';
+export type { TownId };
 
-/** The landmark each town stands round: the same object its stage opens from the World's own header. */
-export const TOWN_LANDMARK: Readonly<Record<TownId, AgentWorldLandmark>> = {
+/** A town's colour: its area's, or My account's own. */
+export type TownHue = Extract<WorldTone, 'areaIdea' | 'areaMake' | 'areaRun' | 'areaMeasure' | 'areaReach' | 'account'>;
+
+/** One place of a town: a building, in the host's words. */
+export interface WorldTownPlace {
+    /** The host's id: the camera flies to it by this name. */
+    id: string;
+    name: string;
+    /** A design-system icon name: where the place is listed, and the building's shape (`townBuildings.ts`). */
+    icon: string;
+    /** How many things wait there for the person. */
+    needs?: number;
+    open(): void;
+}
+
+export interface WorldTown {
+    id: TownId;
+    name: string;
+    hue: TownHue;
+    needs?: number;
+    places: readonly WorldTownPlace[];
+}
+
+/** What a town's or a place's row carries beside its name. */
+export interface TownFacts {
+    town: TownId;
+    hue: TownHue;
+    /** A building; absent ⇒ the town itself. */
+    place?: string;
+    icon?: string;
+    needs: number;
+}
+
+/** The row of a town. */
+export const townRowId = (town: TownId): string => `town:${town}`;
+/** The row of a place in a town, by the host's id. */
+export const townPlaceRowId = (place: string): string => `town-place:${place}`;
+
+/** Every town followed by its places, in the order the towns stand. */
+export function townRows(towns: readonly WorldTown[]): AgentWorldRow[] {
+    const order = [...towns].sort((a, b) => TOWN_IDS.indexOf(a.id) - TOWN_IDS.indexOf(b.id));
+    return order.flatMap(({ id: town, name, hue, needs = 0, places }): AgentWorldRow[] => [
+        { id: townRowId(town), title: name, landmark: 'town', town: { town, hue, needs } },
+        ...places.map((place): AgentWorldRow => ({
+            id: townPlaceRowId(place.id), title: place.name, detail: name, landmark: 'townPlace',
+            town: { town, hue, place: place.id, icon: place.icon, needs: place.needs ?? 0 },
+        })),
+    ]);
+}
+
+/** The landmark a town stands round where the host gave no towns: the object its stage opens. */
+export const TOWN_LANDMARK: Readonly<Record<string, AgentWorldLandmark>> = {
     idea: 'board', make: 'app', run: 'ops', measure: 'insights', reach: 'launch',
-};
+} satisfies Record<Exclude<TownId, 'account'>, AgentWorldLandmark>;
 
 /** The ground shown round one landmark, design units: the object with its neighbours, not a close-up of its sign. */
 const TOWN_SPAN = 18;
+/** The ground shown round one building, in lots. */
+const PLACE_LOTS = 2.6;
 
-/** The ground a town covers; null when none of its landmarks stand in this World. */
-export function townGround(town: TownId, places: readonly AgentWorldRow[], room?: HqRoomSize): GroundRect | null {
-    const kind = TOWN_LANDMARK[town];
-    return boundsOf(placeAnchors(places, 1, room)
-        .filter((anchor) => anchor.kind === kind)
-        .map(({ position: [x, , z] }) => ({ x, z, width: TOWN_SPAN, depth: TOWN_SPAN })));
+/** The ground the camera shows of a town or, by the host's id, of a place in one; null when it does not stand in this World. */
+export function townGround(target: string, places: readonly AgentWorldRow[], room?: HqRoomSize): GroundRect | null {
+    const anchors = placeAnchors(places, 1, room);
+    const own = anchors.find(({ group, rows: [row] }) => (group === 'town' && row?.town?.town === target) || (group === 'building' && row?.town?.place === target));
+    const facts = own?.rows[0]?.town;
+    if (own && facts) {
+        const site = TOWN_SITES[facts.town], [x, , z] = own.position, size = townSize(site), span = TOWN_LOT * site.scale * PLACE_LOTS;
+        return own.group === 'building' ? { x, z, width: span, depth: span } : { x, z, width: Math.max(TOWN_SPAN, size.width), depth: Math.max(TOWN_SPAN, size.depth) };
+    }
+    const kind = Object.hasOwn(TOWN_LANDMARK, target) ? TOWN_LANDMARK[target as keyof typeof TOWN_LANDMARK] : undefined;
+    return kind ? boundsOf(anchors.filter((anchor) => anchor.kind === kind)
+        .map(({ position: [x, , z] }) => ({ x, z, width: TOWN_SPAN, depth: TOWN_SPAN }))) : null;
 }

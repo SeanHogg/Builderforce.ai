@@ -7,7 +7,7 @@ import { stageTarget } from './navPlaces';
 
 /**
  * Pick an area (Idea / Make / Run / Measure / Reach) -> land on its first place
- * this visitor can open. The ONE owner of that rule: the top bar's arc and the shell
+ * this visitor can open. The ONE owner of that rule: the top bar's town and the shell
  * panel's fallback switcher both call it, and it reads the places the rail lists,
  * so none of them can disagree on where an area leads.
  */

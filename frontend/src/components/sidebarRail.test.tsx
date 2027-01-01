@@ -23,7 +23,7 @@ import Sidebar from './Sidebar';
 vi.mock('next/navigation', () => ({ usePathname: () => '/create/abc' }));
 vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ user: null, isAuthenticated: false }) }));
 vi.mock('@/lib/destinations/useDestinations', () => ({ useNavGroups: () => NAV_GROUPS }));
-vi.mock('./SessionList', () => ({ default: () => <div data-testid="sessions" /> }));
+vi.mock('./navigation/PendingRenames', () => ({ PendingRenames: () => null }));
 vi.mock('./UsageMeter', () => ({ default: () => <div data-testid="usage" /> }));
 vi.mock('./navigation/RailTop', () => ({ RailTop: () => <div data-testid="rail-top" /> }));
 vi.mock('./workspace/CommandPalette', () => ({ CommandPalette: () => <div data-testid="palette" /> }));
@@ -49,7 +49,7 @@ describe('the sidebar rail', () => {
     const bottom = document.querySelector('.nav-rail-bottom')!;
     expect(bottom.contains(screen.getByTestId('account'))).toBe(true);
     expect(screen.getByTestId('account')).toHaveAttribute('data-variant', 'rail');
-    expect(bottom.querySelector('a[href="/docs"]')).not.toBeNull();
+    expect(bottom.contains(screen.getByRole('button', { name: 'nav.help.open' }))).toBe(true);
     expect(screen.queryByTestId('legal')).toBeNull();
     expect(screen.queryByTestId('usage')).toBeNull();
   });

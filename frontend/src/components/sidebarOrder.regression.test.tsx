@@ -41,7 +41,7 @@ it('regression: the foot ends with Help, then the toggle that says what it does'
 it('regression: no session list, "Manage sessions" link or Terms and Policy versions stand in the menu', () => {
   render(<Sidebar collapsed={false} onToggleCollapsed={() => {}} />);
   const menu = document.querySelector('nav')!;
-  expect(menu.querySelector('.nav-sessions')).toBeNull();
-  expect(menu.textContent).not.toMatch(/sessions\.(manage|active)/);
+  expect(menu.querySelector('.nav-session')).toBeNull();
+  expect(menu.textContent).not.toMatch(/sessions\.|nav\.rail\.allSessions/);
   expect(menu.querySelector('.legal-doc-version')).toBeNull();
 });

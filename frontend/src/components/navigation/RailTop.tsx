@@ -2,11 +2,9 @@ import { useTranslations } from 'next-intl';
 import { Icon } from '@/components/ui/Icon';
 import { useAuth } from '@/lib/AuthContext';
 import { openCommandPalette } from '@/lib/commandPalette';
+import { SEARCH_KEY } from '@/lib/shellKeys';
 import { useModKeyLabel } from '@/lib/shortcutLabel';
 import { useNewCanvas } from './useNewCanvas';
-
-/** The palette's key; the modifier before it is the device's own (`useModKeyLabel`). */
-const SEARCH_KEY = 'K';
 
 /**
  * The top of the menu: New and Search, above the line. Same rows in both widths; the shortcut hint is drawn in the open

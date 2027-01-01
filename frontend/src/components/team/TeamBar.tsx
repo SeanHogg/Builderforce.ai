@@ -22,7 +22,8 @@
  * caller would have had to compute.
  */
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState, type CSSProperties } from 'react';
+import { agentColourCss } from '@builderforce/agent-world/identity';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useViewerSession } from '@/lib/viewerSession';
@@ -96,7 +97,7 @@ function TeammateChip({ member, locallyAvailable = false, compact = false, onBoa
     >
       {member.avatarUrl
         ? <img className={styles.avatar} {...avatarSources(member.avatarUrl, 20)} alt="" width={20} height={20} />
-        : <span className={styles.initials} aria-hidden="true">{initialsOf(member.seat ?? member.name)}</span>}
+        : <span className={styles.initials} style={member.kind === 'agent' ? { '--agent': agentColourCss(member.id) } as CSSProperties : undefined} aria-hidden="true">{initialsOf(member.seat ?? member.name)}</span>}
       {/* The name and the availability dot are what a BAND has room for. The compact
           strip keeps the accessible name — which already carries both — and drops only
           the drawn text, so nothing is lost to a screen reader. */}

@@ -1,10 +1,8 @@
 /**
  * Drag one axis with pointer capture, clamped, with an arrow-key nudge.
  *
- * Extracted from `BrainDock`'s inline width-drag handlers, which is now this
- * hook's first caller alongside the sessions panel's height-drag handle
- * (`SessionList`) — the same "grab an edge, drag, clamp, release" mechanism
- * on two different axes rather than two copies of it.
+ * Extracted from `BrainDock`'s inline width-drag handlers: the one "grab an
+ * edge, drag, clamp, release" mechanism, for either axis.
  */
 
 import { useCallback, useRef } from 'react';

@@ -319,6 +319,9 @@ const BY_ID = new Map<CanvasSessionActionId, CanvasSessionActionDef>(
   CANVAS_SESSION_ACTIONS.map((def) => [def.id, def]),
 );
 
+/** What the registry says of one action. */
+export const canvasSessionAction = (id: CanvasSessionActionId): CanvasSessionActionDef => BY_ID.get(id)!;
+
 /**
  * The actions that mean something on this surface.
  *

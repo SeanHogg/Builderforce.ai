@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /**
- * The rail and the library both follow the replica.
+ * The menu and the library both follow the replica.
  *  - A rename cut off by leaving the page was finished only when that same board was opened again; the
  *    library kept the old name until then.
- *  - A board first written once it was on screen (`/create/local`) never became the rail's active entry.
+ *  - A board first written once it was on screen (`/create/local`) never became the menu's open session.
  */
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -28,7 +28,6 @@ vi.mock('@/lib/AuthContext', () => ({ useAuth: () => world.session, useOptionalA
 vi.mock('@/lib/ProjectScopeContext', () => ({ useOptionalProjectScope: () => null }));
 vi.mock('@/lib/builderforceApi', () => ({ creationSessionsApi: { update: vi.fn() } }));
 vi.mock('@/lib/canvas/ActiveCanvasContext', () => ({ useOptionalActiveCanvas: () => world.stage }));
-vi.mock('@/components/canvas/CanvasSyncBadge', () => ({ CanvasSyncBadge: () => null }));
 vi.mock('@/lib/localFirst/studioBoot', () => ({
   studioBootStarted: () => true,
   whenStudioRuntimeBooted: async () => ({
@@ -46,11 +45,11 @@ vi.mock('@/lib/pendingWork', () => ({
   reportStudioFailure: world.report,
 }));
 
-const { SessionList } = await import('./SessionList');
-const { PendingRenames } = await import('./navigation/PendingRenames');
-const { useDeviceBoards } = await import('./creation-canvas/library/useDeviceBoardCards');
-const { useRecentBoards } = await import('./navigation/useRecentBoards');
-const { useHeldWorkspaceBoards } = await import('./navigation/heldBoardTitles');
+const { SessionRows } = await import('./SessionRows');
+const { PendingRenames } = await import('./PendingRenames');
+const { useDeviceBoards } = await import('../creation-canvas/library/useDeviceBoardCards');
+const { useRecentBoards } = await import('./useRecentBoards');
+const { useHeldWorkspaceBoards } = await import('./heldBoardTitles');
 const { adoptRename } = await import('@/lib/canvas/boardRenames');
 
 /** What the library lists, by its own read of the replica. */
@@ -85,21 +84,21 @@ describe('regression: a rename the page was left before saving', () => {
   it('regression: is finished on a page where the board is not open, and the library shows the new name', async () => {
     world.drafts = [row('held', 'Old name'), row('other', 'Other')];
     leave('guest', 'held', 'Old name', 'New name');
-    render(<><Library /><SessionList /></>);
+    render(<><Library /><SessionRows /></>);
     expect(await screen.findByRole('link', { name: /New name/ })).toHaveAttribute('href', '/create/held');
     await waitFor(() => expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['New name', 'Other']));
     expect(world.update.mock.calls).toEqual([['held', { title: 'New name' }]]);
     expect(sessionStorage.getItem(keyOf('guest', 'held'))).toBeNull();
   });
 
-  it('regression: is finished with the rail collapsed too', async () => {
+  it('regression: is finished while no session is listed in the menu too', async () => {
     world.drafts = [row('held', 'Old name')];
     leave('guest', 'held', 'Old name', 'New name');
     render(<><Library /><PendingRenames /></>);
     expect(await screen.findByText('New name')).toBeInTheDocument();
   });
 
-  it('regression: is noticed by the collapsed rail when a bind hands it over, without a render of the sidebar', async () => {
+  it('regression: is noticed by the narrow rail when a bind hands it over, without a render of the sidebar', async () => {
     world.session = { hasTenant: true, authReady: true, tenant: { id: 't1' }, user: { id: 'me' } };
     world.workspace = [row('bound', 'Old name')];
     leave('guest', 'bound', 'Old name', 'New name');
@@ -112,7 +111,7 @@ describe('regression: a rename the page was left before saving', () => {
   it('regression: gives way to a newer title, and is dropped', async () => {
     world.drafts = [row('held', 'Renamed in another tab')];
     leave('guest', 'held', 'Old name', 'New name');
-    render(<SessionList />);
+    render(<SessionRows />);
     await screen.findByRole('link', { name: /Renamed in another tab/ });
     await waitFor(() => expect(sessionStorage.getItem(keyOf('guest', 'held'))).toBeNull());
     expect(world.update).not.toHaveBeenCalled();
@@ -124,7 +123,7 @@ describe('regression: a rename the page was left before saving', () => {
     leave('t1:me', 'mine', 'Mine', 'Mine, renamed');
     leave('t1:them', 'shared', 'Old name', 'Theirs');
     leave('guest', 'shared', 'Old name', 'A guest\'s');
-    render(<SessionList />);
+    render(<SessionRows />);
     await screen.findByRole('link', { name: /Mine, renamed/ });
     expect(world.update.mock.calls).toEqual([['mine', { title: 'Mine, renamed' }]]);
     expect(sessionStorage.getItem(keyOf('t1:them', 'shared'))).not.toBeNull();
@@ -135,7 +134,7 @@ describe('regression: a rename the page was left before saving', () => {
     world.session = { ...world.session, authReady: false };
     world.drafts = [row('held', 'Old name')];
     leave('guest', 'held', 'Old name', 'New name');
-    render(<SessionList />);
+    render(<SessionRows />);
     await screen.findByRole('link', { name: /Old name/ });
     expect(world.update).not.toHaveBeenCalled();
     expect(sessionStorage.getItem(keyOf('guest', 'held'))).not.toBeNull();
@@ -146,8 +145,8 @@ describe('regression: a rename the page was left before saving', () => {
     world.update.mockRejectedValue(failure);
     world.drafts = [row('held', 'Old name')];
     leave('guest', 'held', 'Old name', 'New name');
-    render(<SessionList />);
-    await waitFor(() => expect(world.report).toHaveBeenCalledWith('SessionList.rename', failure));
+    render(<SessionRows />);
+    await waitFor(() => expect(world.report).toHaveBeenCalledWith('useBoardRenames.rename', failure));
     expect(sessionStorage.getItem(keyOf('guest', 'held'))).not.toBeNull();
   });
 });
@@ -183,11 +182,11 @@ it('regression: a workspace switch lists the new workspace\'s boards without a n
 });
 
 describe('regression: the board on the device shell', () => {
-  it('regression: becomes the active entry when it is written after the list was read', async () => {
+  it('regression: becomes the open session when it is written after the list was read', async () => {
     world.pathname = '/create/local';
     world.stage = { active: { sessionId: 'just-made' } };
     world.drafts = [row('earlier', 'Earlier board')];
-    render(<SessionList />);
+    render(<SessionRows />);
     await screen.findByRole('link', { name: /Earlier board/ });
     await waitFor(() => expect(world.listeners.size).toBe(1));
     expect(screen.queryByTestId('canvas-session-title')).toBeNull();
@@ -203,7 +202,7 @@ describe('the name of the board on stage', () => {
   const onStage = async (title: string) => {
     world.pathname = '/create/held';
     world.drafts = [row('held', title)];
-    render(<SessionList />);
+    render(<SessionRows />);
     const input = await screen.findByTestId('canvas-session-title');
     await waitFor(() => expect(input).toHaveValue(title));
     await waitFor(() => expect(world.listeners.size).toBe(1));

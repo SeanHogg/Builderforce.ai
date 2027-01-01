@@ -30,7 +30,6 @@ export const BRAND = {
   legalName: 'Builderforce',
   url: SITE_URL,
   founder: { name: 'Sean Hogg', path: FOUNDER_PROFILE_PATH, url: `${SITE_URL}${FOUNDER_PROFILE_PATH}` },
-  year: 2026,
   ogImage: '/og-image.png',
   ogImageWidth: 1200,
   ogImageHeight: 630,

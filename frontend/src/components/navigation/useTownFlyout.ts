@@ -12,7 +12,7 @@ export interface TownFlyout {
   /** For the box that holds both the town and its list: leaving either for the other keeps the list open. */
   holder: {
     onPointerEnter(event: PointerEvent<HTMLElement>): void;
-    onPointerLeave(): void;
+    onPointerLeave(event: PointerEvent<HTMLElement>): void;
     onFocus(event: FocusEvent<HTMLElement>): void;
     onBlur(event: FocusEvent<HTMLElement>): void;
     onKeyDown(event: KeyboardEvent<HTMLElement>): void;
@@ -48,7 +48,8 @@ export function useTownFlyout(enabled: boolean): TownFlyout {
     place,
     holder: {
       onPointerEnter: (event) => { if (event.pointerType === 'mouse') after(OPEN_MS, true); },
-      onPointerLeave: () => after(CLOSE_MS, false),
+      // A name being typed in the list keeps it: it closes when the keyboard leaves.
+      onPointerLeave: (event) => { if (!event.currentTarget.querySelector('input:focus')) after(CLOSE_MS, false); },
       onFocus: (event) => { if (event.target.matches(':focus-visible')) { clearTimeout(timer.current); setOpen(true); } },
       onBlur: (event) => { if (!event.currentTarget.contains(event.relatedTarget)) close(); },
       onKeyDown: (event) => { if (event.key === 'Escape' && open) { event.stopPropagation(); close(); } },

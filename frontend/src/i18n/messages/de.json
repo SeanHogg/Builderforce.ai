@@ -1151,6 +1151,11 @@
     }
   },
   "nav": {
+    "crumbs": {
+      "label": "Wo du bist",
+      "world": "Welt",
+      "worldTitle": "Die ganze Welt anzeigen"
+    },
     "menu": "Menü",
     "expandSidebar": "Vollständiges Menü öffnen",
     "collapseSidebar": "Menü einklappen",
@@ -1163,6 +1168,9 @@
       "whatsNew": "Neuigkeiten",
       "shortcuts": "Tastenkürzel",
       "keySearch": "Suchen",
+      "keyWorld": "Die ganze Welt",
+      "keyTowns": "Von Idee bis Reichweite",
+      "keyUp": "Eine Ebene nach oben",
       "keyMenu": "Vollständiges Menü öffnen oder einklappen",
       "version": "Version {version}",
       "versions": "App {app} · API {api}"
@@ -2639,7 +2647,6 @@
     "schedule": {
       "manualProcessing": "Läuft, wenn ein Betreiber fällige Arbeit verarbeitet. Es wird nicht nach einer Uhr ausgelöst."
     },
-    "unfiled": "Nicht abgelegt",
     "deleteRoadmapItemConfirm": "Dieses Roadmap-Element löschen?",
     "removeAgentFromProjectConfirm": "„{name}“ aus diesem Projekt entfernen? Die agentenspezifischen Fähigkeiten werden gelöscht.",
     "unpairNodeConfirm": "Knoten „{name}“ entkoppeln? Dadurch wird er getrennt.",
@@ -26998,6 +27005,15 @@
     "scopeLabelConnected": "Verbundene Objekte ({count})",
     "scopeLabelFrame": "Aktueller Rahmen: {title}",
     "scopeLabelSelected": "Ausgewählt: {title}",
+    "worldHybrid": "Auto · Hybrid",
+    "worldDevice": "Auto · Dieses Gerät",
+    "worldFree": "Auto · Gerät + Free",
+    "worldFreeDisclosure": "Für dieses Projekt zuerst dieses Gerät verwenden. Wenn die Aufgabe zu groß ist oder die lokale Ausführung fehlschlägt, kann BuilderForce Free die Anfrage, relevanten Projektkontext und Werkzeugergebnisse erhalten. Keine kostenpflichtige Ausweichlösung. Die Auswahl wird in diesem Browser gespeichert.",
+    "worldFreeAllow": "Wechsel zu Free erlauben",
+    "worldFreeSaveFailed": "Auswahl konnte nicht gespeichert werden. Browserspeicher prüfen.",
+    "worldFreeWorkload": "Letzter Wechsel zu Free · Aufgabe zu groß",
+    "worldFreeUnavailable": "Letzter Wechsel zu Free · Lokales Modell nicht verfügbar",
+    "worldFreeRetry": "Letzter Wechsel zu Free · Lokaler Versuch fehlgeschlagen",
     "memoryNeedsProject": "Fügen Sie ein gespeichertes Projekt hinzu, um dessen Modell zu verbinden",
     "agentExisting": "Vorhandener Mitarbeiter",
     "agentPrepareNew": "Diesen neuen Mitarbeiter vorbereiten",
@@ -31341,7 +31357,8 @@
       "draw": "Zeichnen",
       "fit": "Alles zeigen",
       "map": "Karte von oben",
-      "tools": "Fragen und Zeitleiste"
+      "tools": "Fragen und Zeitleiste",
+      "toolsMenu": "Werkzeuge"
     },
     "outlineAct": {
       "add": "Objekt hinzufügen",
@@ -31377,10 +31394,7 @@
     "templateCategoryAutomation": "Automatisierungen",
     "templateCategoryPrompt": "Prompts",
     "commandBar": "Canvas-Befehle",
-    "runCanvas": "Ausführen",
-    "runCanvasTitle": "Die von dieser Session gebaute App öffnen und ausführen",
     "quickAdd": "Zur Sitzung hinzufügen",
-    "runCanvasLabel": "Diesen Canvas ausführen",
     "nodePanel": {
       "config": "Einstellungen",
       "schedule": "Zeitplan",
@@ -31435,7 +31449,6 @@
     "floatPrompt": "Den Prompt über der Welt schweben lassen",
     "hidePrompt": "Den Prompt ausblenden",
     "showPrompt": "Den Prompt einblenden",
-    "backToLibrary": "Zurück zu deinen Canvas",
     "sessionStage": "Phase der Sitzung",
     "rosterChip": "{count, plural, one {# Person auf diesem Canvas} other {# Personen auf diesem Canvas}}",
     "promptName": "Brain fragen",
@@ -32603,7 +32616,6 @@
       }
     },
     "phasePath": {
-      "badgeNext": "Nächster Schritt",
       "kicker": "{phase} · {count, plural, one {noch # Schritt} other {noch # Schritte}}",
       "goTo": "Zu {phase}",
       "letBrain": "Brain soll {verb}",
@@ -32713,7 +32725,6 @@
       "newApp": "Neue App",
       "noApps": "Noch keine anderen Apps.",
       "loadFailed": "Deine Apps konnten nicht geladen werden.",
-      "breadcrumb": "Wo du bist",
       "back": "Zurück zur Bibliothek",
       "share": "Teilen"
     },
@@ -34113,18 +34124,13 @@
     "moreSeats": "{count} weitere Sitze"
   },
   "sessions": {
-    "active": "Aktiv",
-    "renameAria": "Diesen Canvas umbenennen",
+    "renameAria": "Diese Sitzung umbenennen",
     "nameKept": "„{title}“ heißt eine Sitzung ohne Namen, daher wurde der Name nicht geändert.",
-    "closeAria": "Diesen Canvas schließen (bleibt unter Zuletzt)",
-    "recents": "Zuletzt",
+    "closeAria": "Diese Sitzung schließen (sie bleibt unter „Alle Sitzungen“)",
     "untitled": "Unbenannter Canvas",
     "draft": "Entwurf",
     "draftHint": "Nur in diesem Browser gespeichert – melde dich an, um es zu behalten",
     "signInToKeep": "Melde dich an, um deine Arbeit zu behalten",
-    "manage": "Sitzungen & Ordner verwalten",
-    "tiedToProject": "In diesem Projekt",
-    "resizeAria": "Sitzungsbereich in der Größe ändern",
     "synced": "Synchronisiert",
     "offlineRetry": "Offline · Änderungen werden erneut versucht",
     "reconnecting": "Verbindung wird wiederhergestellt…",
@@ -45340,8 +45346,8 @@
     "watch": "Beobachten",
     "notInView": "+{n} außerhalb dieser Ansicht",
     "acceptStart": "Annehmen und starten",
-    "approve": "Genehmigen",
-    "deny": "Ablehnen",
+    "approve": "Erlauben",
+    "deny": "Jetzt nicht",
     "answer": "Antworten",
     "answerFailed": "Antwort konnte nicht gesendet werden",
     "askInChat": "Im BuilderForce-Chat antworten",
@@ -45667,7 +45673,17 @@
     "offerTowns": "die Städte",
     "townsHeading": "Städte",
     "townBack": "Zurück zu {name}",
-    "offerControls": "Rückgängig, Teilen und das Sitzungsmenü"
+    "offerControls": "Rückgängig, Teilen und das Sitzungsmenü",
+    "offerSessions": "deine Sitzungen auf dem Gelände",
+    "absentOnWeb": "Öffne builderforce.ai, um das zu nutzen.",
+    "tabSessions": "Alle Sitzungen",
+    "emptySessions": "Noch keine Sitzungen",
+    "sessionsOnGround": "Sitzungen auf dem Gelände",
+    "sessionsOffGround": "Nicht auf dem Gelände",
+    "sessionEnter": "{name} betreten",
+    "sessionHere": "Du bist in {name}",
+    "sessionObjects": "Objekte: {n}",
+    "sessionRunning": "Agenten bei der Arbeit"
   },
   "download": {
     "seo": {

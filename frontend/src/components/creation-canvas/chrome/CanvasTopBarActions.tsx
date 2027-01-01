@@ -18,11 +18,11 @@ import styles from './CanvasTopBarActions.module.css';
  * There is no Publish and no Play/Stop here: those belong to the object, in the object panel's own
  * header (the World's `ObjectPanel`), so the global bar never says which site they would act on.
  *
- * At 640px and below Share is hidden (the phone app bar has it) and Saved is a dot
+ * At 640px and below Share is hidden (the canvas header has it) and Saved is a dot
  * (`CanvasTopBarActions.module.css`), so the row fits beside the account menu at 360px.
  *
  * No phone Brain/App pane toggle: the canvas has no such pane concept — on a phone the Brain is a
- * sheet over the board (`CanvasPhoneAppBar`), not a pane to flip between.
+ * sheet over the board (`BrainDock`), not a pane to flip between.
  */
 export function CanvasTopBarActions() {
   const t = useTranslations('creationCanvas.workspaceViews.topBar');

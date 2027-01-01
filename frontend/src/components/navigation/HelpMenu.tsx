@@ -11,6 +11,7 @@ import { useProductUpdatesUnread } from '@/lib/betaPrograms';
 import { openFeedback } from '@/lib/feedbackEvents';
 import { openProductUpdates } from '@/lib/productUpdates';
 import { useOptionalProjectScope } from '@/lib/ProjectScopeContext';
+import { ACCOUNT_KEY, MENU_CHORD_KEY, MENU_KEY, SEARCH_KEY, TOWN_KEYS, WORLD_KEY } from '@/lib/shellKeys';
 import { useModKeyLabel } from '@/lib/shortcutLabel';
 
 const DOCS_HREF = '/docs';
@@ -33,8 +34,16 @@ function useCanSendFeedback(): boolean {
 
 function Shortcuts() {
   const t = useTranslations('nav.help');
+  const ta = useTranslations('accountMenu');
   const mod = useModKeyLabel();
-  const keys = [[t('keySearch'), `${mod} K`], [t('keyMenu'), `${mod} B · [`]] as const;
+  const keys = [
+    [t('keySearch'), `${mod} ${SEARCH_KEY}`],
+    [t('keyWorld'), WORLD_KEY],
+    [t('keyTowns'), `${TOWN_KEYS[0]} – ${TOWN_KEYS.at(-1)}`],
+    [ta('myAccount'), ACCOUNT_KEY],
+    [t('keyUp'), 'Esc'],
+    [t('keyMenu'), `${MENU_KEY} · ${mod} ${MENU_CHORD_KEY}`],
+  ] as const;
   return (
     <dl className="nav-help__keys">
       {keys.map(([name, key]) => <div key={name}><dt>{name}</dt><dd><kbd className="nav-item__kbd">{key}</kbd></dd></div>)}

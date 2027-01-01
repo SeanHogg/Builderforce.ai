@@ -10,6 +10,7 @@ import { MODE_BUTTONS, WorldModeContext, type WorldMode } from './worldMode';
 import { IconBar, type IconName } from '@builderforce/design-system/react';
 import type { KnowledgeGraphLabels } from '../labels';
 import { WorldHudPending } from './WorldHudPending';
+import type { WorldTownsView } from './useWorldTowns';
 
 interface NoteAction { id: string; label: string; icon: IconName; run(): void; testId?: string }
 
@@ -25,6 +26,8 @@ export interface WorldHudProps {
     scene: SceneChrome | null;
     /** Another view of the same marks is on show (not the city): its name and the way home. Null at the city. */
     view?: { label: string; onHome(): void } | null;
+    /** World › Town › Place, while the camera is at one (`useWorldTowns`). */
+    town?: Pick<WorldTownsView, 'trail' | 'climb'>;
     /** The host's breadcrumb text, used when no stage publishes crumbs. */
     breadcrumb?: string | undefined;
     /** The mount point the knowledge view portals its question / Colour by / Height controls into. */
@@ -41,7 +44,7 @@ export interface WorldHudProps {
     elevator?: ReactNode;
 }
 
-export function WorldHud({ copy, scene, view, breadcrumb, setHudSlot, pending, notInView, onNotInView, live, onBackToLive, onOpenOnGithub, focus, elevator }: WorldHudProps) {
+export function WorldHud({ copy, scene, view, town, breadcrumb, setHudSlot, pending, notInView, onNotInView, live, onBackToLive, onOpenOnGithub, focus, elevator }: WorldHudProps) {
     const { mode, setMode } = useContext(WorldModeContext);
     const toast = useContext(ToastContext);
     const copier = useCopyText();
@@ -53,6 +56,7 @@ export function WorldHud({ copy, scene, view, breadcrumb, setHudSlot, pending, n
             {/* Mockup renderCrumbs (M:4127): away from the city the trail is "⌂ › View: X"; home goes back to the city. */}
             {view ? <WorldCrumbs copy={copy} crumbs={[{ depth: 0, name: copy.home }, { depth: 1, name: fillTemplate(copy.viewCrumb, { name: view.label }) }]} onCrumb={() => view.onHome()} />
                 : crumbs.length > 1 ? <WorldCrumbs copy={copy} crumbs={crumbs} onCrumb={depth => scene?.climb(depth)} />
+                : town && town.trail.length > 1 ? <WorldCrumbs copy={copy} crumbs={town.trail} onCrumb={town.climb} named />
                 : breadcrumb && !scene ? <p className="hud aw-hud">{breadcrumb}</p> : null}
             <div ref={setHudSlot} className="hud aw-hud-slot" data-testid="agent-world-hud" />
             {pending ? <WorldHudPending labels={pending} reason={copy.hudPending} /> : null}

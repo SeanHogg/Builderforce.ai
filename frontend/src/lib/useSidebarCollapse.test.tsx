@@ -42,27 +42,37 @@ describe('isSidebarHotkey', () => {
 describe('useSidebarCollapse', () => {
   it('regression: Ctrl+B toggles the rail and persists it', () => {
     const { result } = renderHook(() => useSidebarCollapse());
-    expect(result.current.collapsed).toBe(false);
+    expect(result.current.collapsed).toBe(true);
     act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true, bubbles: true })); });
+    expect(result.current.collapsed).toBe(false);
+    expect(window.localStorage.getItem('builderforce-sidebar-collapsed')).toBe('0');
+    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', metaKey: true, bubbles: true })); });
     expect(result.current.collapsed).toBe(true);
     expect(window.localStorage.getItem('builderforce-sidebar-collapsed')).toBe('1');
-    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', metaKey: true, bubbles: true })); });
-    expect(result.current.collapsed).toBe(false);
   });
 
-  it('toggles on a bare [, but not with Ctrl or while typing', () => {
+  it.each(['[', 'm', 'M'])('toggles on a bare %s, but not with Ctrl, held down, or while typing', (key) => {
     const { result } = renderHook(() => useSidebarCollapse());
-    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: '[', bubbles: true })); });
-    expect(result.current.collapsed).toBe(true);
-    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: '[', ctrlKey: true, bubbles: true })); });
-    expect(result.current.collapsed).toBe(true);
-    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: '[', repeat: true, bubbles: true })); });
-    expect(result.current.collapsed).toBe(true);
+    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })); });
+    expect(result.current.collapsed).toBe(false);
+    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: true, bubbles: true })); });
+    expect(result.current.collapsed).toBe(false);
+    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key, repeat: true, bubbles: true })); });
+    expect(result.current.collapsed).toBe(false);
     const field = document.createElement('textarea');
     document.body.appendChild(field);
-    act(() => { field.dispatchEvent(new KeyboardEvent('keydown', { key: '[', bubbles: true })); });
-    expect(result.current.collapsed).toBe(true);
+    act(() => { field.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })); });
+    expect(result.current.collapsed).toBe(false);
     field.remove();
+  });
+
+  it('regression: over the World, where [ folds the World\'s own panel, it does not open the menu as well', () => {
+    const { result } = renderHook(() => useSidebarCollapse());
+    const world = (event: KeyboardEvent) => event.preventDefault();
+    window.addEventListener('keydown', world, true);
+    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: '[', bubbles: true, cancelable: true })); });
+    window.removeEventListener('keydown', world, true);
+    expect(result.current.collapsed).toBe(true);
   });
 
   it('does not toggle from inside an input', () => {
@@ -70,7 +80,7 @@ describe('useSidebarCollapse', () => {
     const input = document.createElement('input');
     document.body.appendChild(input);
     act(() => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true, bubbles: true })); });
-    expect(result.current.collapsed).toBe(false);
+    expect(result.current.collapsed).toBe(true);
     input.remove();
   });
 });

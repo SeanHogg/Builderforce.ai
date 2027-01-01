@@ -40,7 +40,9 @@
 .aw-viewtools > .aw-pop > summary { box-sizing:border-box; width:var(--bf-ctl-size,32px); height:var(--bf-ctl-size,32px); justify-content:center; padding:0; border-radius:7px; }
 .aw-viewtools > .aw-pop > summary:hover, .aw-viewtools > .aw-pop[open] > summary { background:var(--bf-surface-2); }
 .aw-viewtools .aw-pop__menu { top:0; left:auto; right:calc(100% + 11px); max-width:min(36rem, calc(100vw - 96px)); }
-/* The session's tools at the stage's foot, where the host gives them to the World (`WorldSession.tools`). */
+/* The session's tools at the stage's foot, where the host gives them to the World (`WorldSession.tools`). They stand down by
+   themselves (the pen, a presentation): no empty box is left. */
+.aw-tools:not(:has(button)) { display:none; }
 .aw-tools { position:absolute; z-index:4; left:50%; bottom:12px; box-sizing:border-box; display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:4px; max-width:calc(100% - 120px); padding:4px; transform:translateX(-50%); background:var(--stage-glass,var(--bf-surface)); border:1px solid var(--bf-border); border-radius:10px; box-shadow:var(--stage-shadow,none); }
 
 /* The control column, top right (mockup 252-257): compass, −, the zoom track, +, fit, Flat / 3D, full screen, ?. */
@@ -62,7 +64,9 @@
 .aw-elevator:has(> select) { display:flex; justify-content:flex-end; flex:1 1 0; width:auto; min-width:88px; padding:0; border:0; background:none; box-shadow:none; }
 .aw-elevator > select { box-sizing:border-box; width:100%; min-height:44px; text-overflow:ellipsis; }
 .aw-elevator > select, .aw-elevator option { color:var(--bf-text); background:var(--bf-surface); }
-.aw-nogl { position:absolute; z-index:3; left:50%; top:50%; transform:translate(-50%,-50%); margin:0; color:var(--bf-text-muted); }
+.aw-townlist { position:absolute; z-index:3; inset:auto 12px 12px; top:calc(50% + 24px); overflow:auto; display:flex; flex-wrap:wrap; justify-content:center; align-content:flex-start; gap:12px; pointer-events:auto; }
+.aw-townlist ul { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 0; padding:0; list-style:none; }
+.aw-nogl {position:absolute; z-index:3; left:50%; top:50%; transform:translate(-50%,-50%); margin:0; color:var(--bf-text-muted); }
 
 /* WP-F's gate-anchored site sign: the stage positions the anchor; the sign flows inside it. */
 .aw-sign-anchor > .aw-sign { position:static; max-width:min(16rem,60vw); box-shadow:var(--stage-shadow,none); }

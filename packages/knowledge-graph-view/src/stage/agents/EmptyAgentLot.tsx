@@ -1,5 +1,6 @@
 import { useContext, useMemo } from 'react';
 import { DEFAULT_KNOWLEDGE_GRAPH_LABELS, type KnowledgeGraphLabels } from '../../labels';
+import { SessionsHere } from '../../viewSpec/sessions/SessionList';
 import { WorldRigContext } from '../../viewSpec/worldGraph';
 import { Stage } from '../Stage';
 import { emptyLotScene } from './emptyLotScene';
@@ -18,5 +19,6 @@ export function EmptyAgentLot({ labels = DEFAULT_KNOWLEDGE_GRAPH_LABELS, inert =
             <Stage emptyLot {...view} renderer={renderer} marks={scene.model.marks} placement={scene.placement} paint={null}
                 selected={null} onSelect={() => {}} description={labels.regionLabel} />
         </WorldRigContext.Provider> : null}
+        {renderer && renderer.kind !== 'webgl' ? <div className="aw-sessions-flat"><SessionsHere /></div> : null}
     </div></div>;
 }

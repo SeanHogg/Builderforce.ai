@@ -131,7 +131,7 @@ export function buildCanvasBrainRequest(input: CanvasBrainRequestInput): BrainRu
     // change code (the build tools) then opens with the engineering standards; a clone child stays role-gated (`childLineage`).
     opening: {},
     // Bind the Agent World turn's inference permission before any model or tool round.
-    stream: withArcStage(input.stream ?? worldRunStream(config), input.arcStage),
+    stream: withArcStage(input.stream ?? worldRunStream(config, input), input.arcStage),
     ...(input.workspaceFiles ? { workspaceFiles: input.workspaceFiles } : {}),
     ...(input.decorateEvents ? { decorateEvents: input.decorateEvents } : {}),
     persistence: {

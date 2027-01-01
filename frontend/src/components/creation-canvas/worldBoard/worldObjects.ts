@@ -1,7 +1,7 @@
 /** A board's objects and connections as the World stands them on its ground. Pure: one node in, one placement out. */
 
 import type { Edge, NodeChange } from '@/domains/canvas/domain/boardGraph';
-import { GROUND_PER_PX, boardRectToGround, type AgentWorldLandmark, type GroundRect, type GroundStroke, type WorldObjectEdge, type WorldObjectPlacement } from '@builderforce/knowledge-graph-view';
+import { GROUND_PER_PX, boardRectToGround, type AgentWorldLandmark, type BoardOrigin, type GroundRect, type GroundStroke, type WorldObjectEdge, type WorldObjectPlacement } from '@builderforce/knowledge-graph-view';
 import { canvasPendingRemoval } from '@builderforce/creation-canvas-contract';
 import { readConnectionStyle } from '@/lib/canvasConnectionStyle';
 import { canvasStrokes, HIGHLIGHTER_OPACITY, HIGHLIGHTER_WIDTH_FACTOR, strokeRect, strokeTextSize, type CanvasStroke } from '@/lib/canvasDrawing';
@@ -23,8 +23,8 @@ const STRONG_EDGE_PX = 3;
 /** What a place becomes when its object is not a card on the ground. */
 export interface GroundObject { object: WorldObjectPlacement; landmark?: AgentWorldLandmark }
 
-export function groundRectOf(node: CreationFlowNode): GroundRect {
-  return boardRectToGround({ ...node.position, ...canvasNodeDimensions(node) });
+export function groundRectOf(node: CreationFlowNode, origin?: BoardOrigin): GroundRect {
+  return boardRectToGround({ ...node.position, ...canvasNodeDimensions(node) }, origin);
 }
 
 /** The points a stroke is drawn through, board px from the drawing's corner. A text mark has no line. */
@@ -115,7 +115,7 @@ export function cardResizeChange(node: CreationFlowNode, wanted: Size): NodeChan
  * Where a board object stands on the ground and how it may be changed; null for one without a position. `askedToRemove` words the
  * question an object waits on when an agent asked to remove it: it is shown on the object until a person answers.
  */
-export function groundObjectOf(node: CreationFlowNode, colourOf: (colour: string) => string, askedToRemove?: (agent: string) => string): GroundObject | null {
+export function groundObjectOf(node: CreationFlowNode, colourOf: (colour: string) => string, askedToRemove?: (agent: string) => string, origin?: BoardOrigin): GroundObject | null {
   if (!node.position) return null;
   const { kind } = node.data;
   const removal = askedToRemove && canvasPendingRemoval(node.data);
@@ -123,7 +123,7 @@ export function groundObjectOf(node: CreationFlowNode, colourOf: (colour: string
   const outlets = stepOutletsOf(node);
   const least = leastSizeOf(node);
   const object: WorldObjectPlacement = {
-    ...groundRectOf(node),
+    ...groundRectOf(node, origin),
     ...(!canvasPlacementUnlocked(node) && { locked: true }),
     ...(node.data.placementHidden === true && { hidden: true }),
     ...(sizeFixed(node) ? { collapsed: true }

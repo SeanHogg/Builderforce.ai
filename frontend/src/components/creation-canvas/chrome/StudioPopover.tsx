@@ -11,7 +11,7 @@ export interface StudioPopoverProps {
   /** What the trigger shows. */
   trigger: ReactNode;
   /** Extra trigger attribute the stylesheet reads (`data-tone`). */
-  tone?: 'ok' | 'error' | 'next';
+  tone?: 'ok' | 'error';
   children: (close: () => void) => ReactNode;
   /** Which edge of the trigger the panel lines up with. */
   align?: 'start' | 'end';

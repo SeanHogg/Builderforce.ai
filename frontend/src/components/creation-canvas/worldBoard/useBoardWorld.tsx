@@ -49,7 +49,7 @@ export function useBoardCrew(already: WorldState | undefined, { occupants, selfI
 }
 
 /** What only the caller knows: it gives each of these, or says why there is none. */
-type Given = Pick<WorldHostContract, 'room' | 'roomTab' | 'editing' | 'interior' | 'people' | 'controls'>;
+type Given = Pick<WorldHostContract, 'room' | 'roomTab' | 'editing' | 'interior' | 'people' | 'controls' | 'sessions' | 'towns'>;
 interface BoardOffer extends Given, Pick<WorldRewindInput, 'log' | 'bindings' | 'placeOf'> {
   projectId: number | null;
   crew: WorldState;
@@ -59,17 +59,17 @@ interface BoardOffer extends Given, Pick<WorldRewindInput, 'log' | 'bindings' | 
 }
 
 /** What the board offers, each capability or why it is not there, what it has to tell, and the World as it was. */
-export function useBoardOffer({ projectId, room, roomTab, editing, interior, people, controls, crew, canRun, agentsRequest, workforce, log, bindings, placeOf }: BoardOffer) {
+export function useBoardOffer({ projectId, room, roomTab, editing, interior, people, controls, sessions, towns, crew, canRun, agentsRequest, workforce, log, bindings, placeOf }: BoardOffer) {
   const board = useCanvasBoardBridge();
   const notices = useBoardNotices();
   const { rewind, recorded } = useWorldReplay({ projectId, log, roster: crew, bindings, placeOf });
   // Nothing recorded to read: a draft kept on this device, or no board at all.
   const noBoard: WorldAbsence = board ? 'draft' : 'noSession';
   const offer = useMemo(() => ({
-    room, editing, people, interior, controls, notices,
+    room, editing, people, interior, controls, sessions, towns, notices,
     recorded: recorded ?? notOffered(noBoard),
     sessionAgents: board ? <SessionAgentsTab board={board} focus={agentsRequest} canRun={canRun !== false} workforce={workforce} /> : notOffered('noSession'),
-  }), [room, editing, people, interior, controls, notices, recorded, noBoard, board, agentsRequest, canRun, workforce]);
+  }), [room, editing, people, interior, controls, sessions, towns, notices, recorded, noBoard, board, agentsRequest, canRun, workforce]);
   // Whoever may not change the room has nothing to design it with.
   const noTab = isNotOffered(room) ? room : room.onChange ? null : VIEW_ONLY;
   // Apart from the rest: a tab drawn anew makes nothing else of the offer new.

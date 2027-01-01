@@ -1,16 +1,23 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({ isAuthenticated: false, pathname: '/dashboard' }));
 
 vi.mock('next/navigation', () => ({ usePathname: () => state.pathname }));
 vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: state.isAuthenticated }) }));
-vi.mock('@/components/account/AccountMenu', () => ({ AccountMenu: () => <div data-testid="account-menu" /> }));
+// What the menu holds is drawn in it: the real one draws it once opened.
+vi.mock('@/components/account/AccountMenu', () => ({ AccountMenu: ({ extras }: { extras?: ReactNode }) => <div data-testid="account-menu">{extras}</div> }));
+vi.mock('@/components/account/AccountPlaces', () => ({ AccountPlaces: () => null, PlanName: () => null }));
 vi.mock('@/components/legal/LegalStrip', () => ({ LegalStrip: () => <div data-testid="legal-strip" /> }));
+vi.mock('@/components/legal/useLegalDocs', () => ({ useLegalDocs: () => ({ appVersion: null, apiVersion: null, legal: null }) }));
+vi.mock('@/lib/betaPrograms', () => ({ useProductUpdatesUnread: () => 0 }));
 vi.mock('@/components/UsageMeter', () => ({ default: () => <div data-testid="usage-meter" /> }));
 
 const { RailBottom } = await import('./RailBottom');
+
+const signIn = () => screen.queryByRole('link', { name: 'accountMenu.menuLabel' });
 
 beforeEach(() => {
   state.isAuthenticated = false;
@@ -21,9 +28,12 @@ describe('the rail bottom cluster', () => {
   it('links Help to the docs and folds the drawer on click', () => {
     const onNavigate = vi.fn();
     render(<RailBottom collapsed={false} onNavigate={onNavigate} />);
-    const help = screen.getByRole('link', { name: 'nav.rail.help' });
-    expect(help).toHaveAttribute('href', '/docs');
-    fireEvent.click(help);
+    fireEvent.click(screen.getByRole('button', { name: 'nav.help.open' }));
+    expect(onNavigate).not.toHaveBeenCalled();
+    const docs = within(screen.getByRole('dialog', { name: 'nav.help.open' })).getByRole('link', { name: 'nav.help.docs' });
+    expect(docs).toHaveAttribute('href', '/docs');
+    docs.addEventListener('click', (event) => event.preventDefault());
+    fireEvent.click(docs);
     expect(onNavigate).toHaveBeenCalledTimes(1);
   });
 
@@ -34,29 +44,31 @@ describe('the rail bottom cluster', () => {
     expect(screen.getByTestId('account-menu')).toBeInTheDocument();
   });
 
-  it('offers sign-in to a signed-out visitor on the wide rail, off a stage route', () => {
-    render(<RailBottom collapsed={false} />);
-    const signIn = screen.getByRole('link', { name: 'sessions.signInToKeep' });
-    expect(signIn.getAttribute('href')).toContain('/login');
+  it.each([true, false])('offers sign-in to a signed-out visitor, and says what for (narrow: %s)', (collapsed) => {
+    render(<RailBottom collapsed={collapsed} />);
+    expect(signIn()!.getAttribute('href')).toContain('/login');
+    expect(signIn()).toHaveAttribute('title', 'sessions.signInToKeep');
   });
 
-  it('regression: no sign-in offer on a stage route (the canvas already makes it), nor when signed in', () => {
+  it('regression: the sign-in row leads back to the board it was followed from, and is gone once signed in', () => {
     state.pathname = '/create/abc';
     const { rerender } = render(<RailBottom collapsed={false} />);
-    expect(screen.queryByRole('link', { name: 'sessions.signInToKeep' })).toBeNull();
-    state.pathname = '/dashboard';
+    expect(decodeURIComponent(signIn()!.getAttribute('href')!)).toContain('/create/abc');
     state.isAuthenticated = true;
     rerender(<RailBottom collapsed={false} />);
-    expect(screen.queryByRole('link', { name: 'sessions.signInToKeep' })).toBeNull();
+    expect(signIn()).toBeNull();
+    state.pathname = '/dashboard';
+    rerender(<RailBottom collapsed={false} />);
+    expect(signIn()).toBeNull();
   });
 
-  it('keeps the usage meter and legal strip to the wide rail', () => {
+  it('keeps the legal strip to the open menu, and usage to the account menu in both widths', () => {
     const { rerender } = render(<RailBottom collapsed={false} />);
-    expect(screen.getByTestId('usage-meter')).toBeInTheDocument();
+    const usage = () => within(screen.getByTestId('account-menu')).getByTestId('usage-meter');
+    expect(usage()).toBeInTheDocument();
     expect(screen.getByTestId('legal-strip')).toBeInTheDocument();
     rerender(<RailBottom collapsed />);
-    expect(screen.queryByTestId('usage-meter')).toBeNull();
+    expect(usage()).toBeInTheDocument();
     expect(screen.queryByTestId('legal-strip')).toBeNull();
-    expect(screen.queryByRole('link', { name: 'sessions.signInToKeep' })).toBeNull();
   });
 });

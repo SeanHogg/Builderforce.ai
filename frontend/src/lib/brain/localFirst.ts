@@ -41,7 +41,7 @@ import { webFailoverPolicy } from './failoverContext';
 let pageEngines: PageEngineSet | undefined;
 /** Where this browser keeps Hybrid's local-success predictor — one store, one history.
  *  Touches storage only when a Hybrid turn first consults it. */
-const webLocalSuccess = webStorageLocalSuccessStore();
+export const webLocalSuccess = webStorageLocalSuccessStore();
 /** How that predictor's head federates with the turn's project — the workspace session's
  *  own `apiRequest`, behind the web request gate (Local only refuses the Evermind routes).
  *  Background and best-effort: a refusal (a stale base, a frozen Evermind) or an outage is
@@ -152,6 +152,6 @@ function pageOnly(stream: BrainStreamFn): BrainStreamFn {
   };
 }
 
-async function refuseNetwork(): Promise<never> {
+export async function refuseNetwork(): Promise<never> {
   throw new Error(NO_LOCAL_MODEL);
 }

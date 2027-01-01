@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * Renaming the board on stage while the rail's own read of the device lags the server's list: the board was
+ * Renaming the open session while the menu's own read of the device lags the server's list: the board was
  * taken for one the device does not hold, so its name went to the server alone and the replica kept the old one.
  */
 import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
@@ -21,7 +21,6 @@ vi.mock('@/lib/AuthContext', () => ({ useAuth: () => world.session, useOptionalA
 vi.mock('@/lib/ProjectScopeContext', () => ({ useOptionalProjectScope: () => null }));
 vi.mock('@/lib/builderforceApi', () => ({ creationSessionsApi: { update: (boardId: string, patch: { title?: string }) => world.rest(boardId, patch) } }));
 vi.mock('@/lib/canvas/ActiveCanvasContext', () => ({ useOptionalActiveCanvas: () => null }));
-vi.mock('@/components/canvas/CanvasSyncBadge', () => ({ CanvasSyncBadge: () => null }));
 vi.mock('@/lib/pendingWork', () => ({
   fetchRecentCanvases: async () => [{ id: 'fresh', title: 'Untitled session', lastActivityAt: '2026-12-31T00:00:00.000Z' }],
   invalidateRecentCanvases: vi.fn(),
@@ -33,12 +32,12 @@ vi.mock('@/lib/pendingWork', () => ({
   reportStudioFailure: world.report,
 }));
 
-const { SessionList } = await import('./SessionList');
+const { SessionRows } = await import('./SessionRows');
 
 const NOTE = 'builderforce:create:rename:t1:me:fresh';
 
 async function renameTo(title: string) {
-  render(<SessionList />);
+  render(<SessionRows />);
   const input = await screen.findByTestId('canvas-session-title');
   fireEvent.change(input, { target: { value: title } });
   fireEvent.blur(input);
@@ -74,7 +73,7 @@ it('regression: a name the server refuses is reported, and the board shows the o
   world.update.mockResolvedValue({});
   world.rest.mockRejectedValue(refusal);
   const input = await renameTo('Named');
-  await waitFor(() => expect(world.report).toHaveBeenCalledWith('SessionList.rename', refusal));
+  await waitFor(() => expect(world.report).toHaveBeenCalledWith('useBoardRenames.rename', refusal));
   await waitFor(() => expect(input).toHaveValue('Untitled session'));
   expect(sessionStorage.getItem(NOTE)).toBeNull();
   // Kept nowhere, so typing it again is a new rename.
@@ -106,7 +105,7 @@ it('regression: a board that keeps its name says why, and one that takes the new
 it('regression: a rename cut off before the server answered is finished by the next page', async () => {
   world.update.mockResolvedValue({});
   sessionStorage.setItem(NOTE, JSON.stringify({ previous: 'Untitled session', title: 'Named' }));
-  render(<SessionList />);
+  render(<SessionRows />);
   await waitFor(() => expect(world.rest.mock.calls).toEqual([['fresh', { title: 'Named' }]]));
   await waitFor(() => expect(sessionStorage.getItem(NOTE)).toBeNull());
   expect(screen.getByTestId('canvas-session-title')).toHaveValue('Named');
@@ -117,7 +116,7 @@ it('regression: a name the server never answered for stays shown, and is left to
   world.update.mockResolvedValue({});
   world.rest.mockRejectedValue(unanswered);
   const input = await renameTo('Named');
-  await waitFor(() => expect(world.report).toHaveBeenCalledWith('SessionList.rename', unanswered));
+  await waitFor(() => expect(world.report).toHaveBeenCalledWith('useBoardRenames.rename', unanswered));
   expect(input).toHaveValue('Named');
 
   vi.resetModules();

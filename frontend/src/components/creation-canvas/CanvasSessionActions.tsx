@@ -45,7 +45,8 @@ import styles from './styles/chrome.module.css';
  * the arc, and asks the registry what it has for each stage.
  */
 
-const ACTION_ICON: Record<CanvasSessionActionId, IconName> = {
+/** Each action's glyph, for every bar that draws one (the World's bar reads it through `useSessionActionItems`). */
+export const ACTION_ICON: Record<CanvasSessionActionId, IconName> = {
   draw: 'draw',
   undo: 'undo',
   redo: 'redo',

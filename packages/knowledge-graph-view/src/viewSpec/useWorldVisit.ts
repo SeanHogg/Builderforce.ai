@@ -5,11 +5,10 @@
 import { useEffect, useRef } from 'react';
 import type { GroundRect } from './worldEditing';
 import type { RigChrome } from './worldGraph';
-import type { TownId } from './worldTowns';
 
 export interface WorldVisit {
-    /** Null ⇒ the whole World. */
-    town: TownId | null;
+    /** A town, or by the host's id a place in one. Null ⇒ the whole World. */
+    town: string | null;
     /** A new number is a new ask: choosing the same town again flies again. */
     nonce: number;
 }
@@ -21,7 +20,7 @@ export interface WorldVisitPorts {
     away: boolean;
     /** Comes back out to the city. */
     comeOut(): void;
-    groundOf(town: TownId): GroundRect | null;
+    groundOf(town: string): GroundRect | null;
     /** The ask was answered: the host forgets it, so a World mounted later does not fly again. */
     onVisited?: ((nonce: number) => void) | undefined;
 }

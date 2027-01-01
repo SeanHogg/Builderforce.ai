@@ -25,7 +25,7 @@ import {
 import { checkResponseFormatConformance } from './responseFormat';
 import { restoreResponseToolNames, restoreStreamToolNames } from './toolNameSanitizer';
 import { resetByoCooldown } from './byoCooldown';
-import { PREMIUM_VENDOR_CALL_TIMEOUT_MS } from './modelPool';
+import { FREE_MODEL_POOL, PREMIUM_VENDOR_CALL_TIMEOUT_MS } from './modelPool';
 import { attemptsToFailovers, fatalErrorAttempt, isRequestErrorStatus } from './proxyFailover';
 import { exhaustedResponse, requestErrorResponse, subrequestExhaustedResponse } from './proxyEnvelopes';
 import { toLlmUsage, type ChatCompletionRequest, type FailoverEvent, type ProxyResult } from './proxyTypes';
@@ -58,7 +58,7 @@ export class ProxyDispatcher {
     body: ChatCompletionRequest,
     requestHeaders?: Record<string, string>,
   ): Promise<ProxyResult | null> {
-    if (this.funding.byoStrict) return null;
+    if (this.cfg.operatorFreeOnly || this.funding.byoStrict) return null;
     const creditedEnv = this.funding.creditedVendorEnv();
     if (!creditedEnv.OPENROUTER_API_KEY) return null; // no paid key to fall back to
     const result = await this.dispatch([...this.cfg.backstopModels], body, requestHeaders, {
@@ -74,6 +74,13 @@ export class ProxyDispatcher {
     requestHeaders?: Record<string, string>,
     overrides?: DispatchOverrides,
   ): Promise<ProxyResult> {
+    // Re-check every dispatch, including recovery chains. Routing hints cannot
+    // widen the catalog allowlist or restore a paid or owner-supplied candidate.
+    if (this.cfg.operatorFreeOnly) {
+      candidates = candidates.filter((id) => FREE_MODEL_POOL.includes(id)
+        && this.cfg.modelPool.includes(id) && !this.funding.isOwnerServedModel(id));
+      if (!candidates.length) return exhaustedResponse(this.cfg.modelPool[0], candidates, 0);
+    }
     const { sanitizedBody, callParams, vendorEnv, retryAfterByModel } =
       await buildDispatchCallParams(this.cfg, this.funding, this.effects, body, overrides);
 

@@ -30,6 +30,7 @@
  * create/update/delete, hire/unhire, membership — invalidates
  * {@link teamRosterCacheKey}.
  */
+import { isAgentArea, type AgentArea } from '@builderforce/agent-world/identity';
 import { and, eq, inArray } from 'drizzle-orm';
 import { activePersonMember } from '../tenant/activePersonMember';
 import type { Db } from '../../infrastructure/database/connection';
@@ -58,6 +59,8 @@ export interface TeamRosterMember {
   /** The PRD 20 §3 seat this row owns, when it owns one ('CFO', 'Manager', …). */
   seat: string | null;
   domain: Domain | null;
+  /** The area a person gave one of the workspace's own agents. A built-in agent's is in `BUILTIN_AGENT_AREAS`. */
+  area?: AgentArea;
   /** Always-on seats render in the footer's first row, ahead of the invited team. */
   alwaysOn: boolean;
   /** Visible and disabled rather than absent — nothing is provisioned behind it. */
@@ -162,6 +165,7 @@ export async function loadTeamRoster(db: Db, tenantId: number, now = Date.now())
         name: ideAgents.name,
         title: ideAgents.title,
         builtinKind: ideAgents.builtinKind,
+        area: ideAgents.area,
         lastUsedAt: ideAgents.lastUsedAt,
       })
       .from(ideAgents)
@@ -230,6 +234,7 @@ export async function loadTeamRoster(db: Db, tenantId: number, now = Date.now())
       avatarUrl: null,
       seat: null,
       domain: null,
+      ...(isAgentArea(a.area) ? { area: a.area } : {}),
       alwaysOn: false,
       locked: false,
     }))

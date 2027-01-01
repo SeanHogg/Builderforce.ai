@@ -1137,6 +1137,11 @@
     }
   },
   "nav": {
+    "crumbs": {
+      "label": "Where you are",
+      "world": "World",
+      "worldTitle": "Show the whole world"
+    },
     "menu": "Menu",
     "expandSidebar": "Open the full menu",
     "collapseSidebar": "Close the menu",
@@ -1149,6 +1154,9 @@
       "whatsNew": "What’s new",
       "shortcuts": "Keyboard shortcuts",
       "keySearch": "Search",
+      "keyWorld": "The whole World",
+      "keyTowns": "Idea to Reach",
+      "keyUp": "Up one level",
       "keyMenu": "Open or close the full menu",
       "version": "Version {version}",
       "versions": "App {app} · API {api}"
@@ -2625,7 +2633,6 @@
     "schedule": {
       "manualProcessing": "Runs when an operator processes due work. It does not fire on a clock."
     },
-    "unfiled": "Unfiled",
     "deleteRoadmapItemConfirm": "Delete this roadmap item?",
     "removeAgentFromProjectConfirm": "Remove \"{name}\" from this project? Its per-agent capabilities will be cleared.",
     "unpairNodeConfirm": "Unpair node \"{name}\"? This will disconnect it.",
@@ -26973,6 +26980,15 @@
     "scopeLabelConnected": "Connected objects ({count})",
     "scopeLabelFrame": "Current frame: {title}",
     "scopeLabelSelected": "Selected: {title}",
+    "worldHybrid": "Auto · Hybrid",
+    "worldDevice": "Auto · This device",
+    "worldFree": "Auto · Device + Free",
+    "worldFreeDisclosure": "For this project, try this device first. If the task is too large or local execution fails, BuilderForce Free can receive the prompt, relevant project context and tool results. No paid fallback. This choice is saved in this browser.",
+    "worldFreeAllow": "Allow Free fallback",
+    "worldFreeSaveFailed": "Could not save the choice. Check browser storage.",
+    "worldFreeWorkload": "Last handoff to Free · Task exceeds local capacity",
+    "worldFreeUnavailable": "Last handoff to Free · Device model unavailable",
+    "worldFreeRetry": "Last handoff to Free · Local attempt failed",
     "memoryNeedsProject": "Add a saved Project to connect its model",
     "agentExisting": "Existing collaborator",
     "agentPrepareNew": "Prepare this new collaborator",
@@ -30599,7 +30615,8 @@
       "draw": "Draw",
       "fit": "See everything",
       "map": "Map from above",
-      "tools": "Questions and timeline"
+      "tools": "Questions and timeline",
+      "toolsMenu": "Tools"
     },
     "outlineAct": {
       "add": "Add object",
@@ -30635,10 +30652,7 @@
     "templateCategoryAutomation": "Automations",
     "templateCategoryPrompt": "Prompts",
     "commandBar": "Canvas commands",
-    "runCanvas": "Run",
-    "runCanvasTitle": "Open the app this session builds and run it",
     "quickAdd": "Add to the session",
-    "runCanvasLabel": "Run this canvas",
     "nodePanel": {
       "config": "Settings",
       "schedule": "Schedule",
@@ -30693,7 +30707,6 @@
     "floatPrompt": "Float the prompt over the World",
     "hidePrompt": "Hide the prompt",
     "showPrompt": "Show the prompt",
-    "backToLibrary": "Back to your canvases",
     "sessionStage": "Session stage",
     "rosterChip": "{count, plural, one {# person on this canvas} other {# people on this canvas}}",
     "promptName": "Ask Brain",
@@ -31865,7 +31878,6 @@
       }
     },
     "phasePath": {
-      "badgeNext": "Next step",
       "kicker": "{phase} · {count, plural, one {# step away} other {# steps away}}",
       "goTo": "Go to {phase}",
       "letBrain": "Let Brain {verb}",
@@ -31975,7 +31987,6 @@
       "newApp": "New app",
       "noApps": "No other apps yet.",
       "loadFailed": "Your apps could not be loaded.",
-      "breadcrumb": "Where you are",
       "back": "Back to your library",
       "share": "Share"
     },
@@ -33371,18 +33382,13 @@
     "moreSeats": "{count} more seats"
   },
   "sessions": {
-    "active": "Active",
-    "renameAria": "Rename this canvas",
+    "renameAria": "Rename this session",
     "nameKept": "“{title}” is what a session without a name is called, so the name did not change.",
-    "closeAria": "Close this canvas (it stays in Recents)",
-    "recents": "Recents",
+    "closeAria": "Close this session (it stays in All sessions)",
     "untitled": "Untitled canvas",
     "draft": "Draft",
     "draftHint": "Saved in this browser only — sign in to keep it",
     "signInToKeep": "Sign in to keep your work",
-    "manage": "Manage sessions & folders",
-    "tiedToProject": "In this project",
-    "resizeAria": "Resize sessions panel",
     "synced": "Synced",
     "offlineRetry": "Offline · edits will retry",
     "reconnecting": "Reconnecting…",
@@ -44395,8 +44401,8 @@
     "watch": "Watch",
     "notInView": "+{n} not in this view",
     "acceptStart": "Accept and start",
-    "approve": "Approve",
-    "deny": "Deny",
+    "approve": "Allow",
+    "deny": "Not now",
     "answer": "Answer",
     "answerFailed": "Could not send your answer",
     "askInChat": "Answer in the BuilderForce chat",
@@ -44722,7 +44728,17 @@
     "offerTowns": "the towns",
     "townsHeading": "Towns",
     "townBack": "Back to {name}",
-    "offerControls": "undo, sharing and the session menu"
+    "offerControls": "undo, sharing and the session menu",
+    "offerSessions": "your sessions on the ground",
+    "absentOnWeb": "Open builderforce.ai to use this.",
+    "tabSessions": "All sessions",
+    "emptySessions": "No sessions yet",
+    "sessionsOnGround": "Sessions on the ground",
+    "sessionsOffGround": "Not on the ground",
+    "sessionEnter": "Enter {name}",
+    "sessionHere": "You are in {name}",
+    "sessionObjects": "Objects: {n}",
+    "sessionRunning": "Agents at work"
   },
   "download": {
     "seo": {

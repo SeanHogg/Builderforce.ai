@@ -71,7 +71,7 @@ export interface ActiveCanvasValue {
   /**
    * Put ONE board away: its mounted instance (and whatever runtime it holds — an App
    * surface's preview, its polls) is released. The board itself is untouched; it is in
-   * Recents and opens again from there. Closing the board on stage leaves no board on it.
+   * All sessions and opens again from there. Closing the board on stage leaves no board on it.
    */
   closeBoard: (board: RetainedBoard) => void;
   /** A board says whether a Brain turn is in flight on it — such a board is never released. */

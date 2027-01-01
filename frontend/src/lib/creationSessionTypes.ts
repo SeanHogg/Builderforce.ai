@@ -3,6 +3,7 @@
  * objects and connections a board holds. Split out of `builderforceApi.ts` (re-exported there, so importers are unchanged).
  */
 
+import type { SessionArea } from '@builderforce/creation-canvas-contract';
 import type { CanvasPhase } from './canvasPhases';
 
 export type CreationSessionRole = 'viewer' | 'commenter' | 'editor' | 'runner' | 'owner';
@@ -19,6 +20,8 @@ export interface CreationSessionSummary {
   /** The tied folder's own Project tie, if any — distinct from `projectIds`,
    *  which is the session's own direct ties. */
   folderProjectId?: number | null;
+  /** Its area on the World's ground; null until somebody places it. */
+  worldArea?: SessionArea | null;
   status: 'active' | 'archived' | 'deleted';
   /** `frontier`: the arc stage a client last reported for the board (`PUT /:id/frontier`); absent on a board saved before frontiers were reported. */
   preview: { frontier?: CanvasPhase; objectCount?: number; kinds?: string[]; objects?: Array<{ id: string; kind: string; x: number; y: number; title: string; status?: string; resourceType?: string; resourceId?: string }> } | null;

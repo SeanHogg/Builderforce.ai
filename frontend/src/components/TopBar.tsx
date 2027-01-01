@@ -21,7 +21,7 @@ import { isStageRoute } from '@/lib/workbenchPolicy';
 import { lensChromeForRoute } from '@/lib/canvasLens';
 import dynamic from 'next/dynamic';
 import { optionalSurface } from './recoverableSurface';
-import { TopBarArc } from './navigation/TopBarArc';
+import { PlaceCrumbs } from './navigation/PlaceCrumbs';
 import { OnboardingProgressPill } from './OnboardingProgressPill';
 import { useOnboardingPrompt } from '@/lib/onboarding';
 
@@ -42,15 +42,15 @@ const PREVIEW_ROLES: PreviewRole[] = [...ROLE_ORDER].reverse();
 const PHONE_QUERY = '(max-width: 767px)';
 
 /**
- * The top bar is ONE row: brand | crumb | arc | right actions.
+ * The top bar is ONE row: brand | project | place | right actions.
  *
  *  - brand: the lockup. On a phone it opens the nav drawer instead of navigating.
  *  - crumb: workspace / project (`TenantProjectSwitcher`).
- *  - arc: Idea → Make → Run → Measure → Reach (`TopBarArc`).
- *  - right: the board's Saved / Share / Publish (`CanvasTopBarActions`, which gates
+ *  - place: World › town › place (`PlaceCrumbs`). The stages are the menu's towns.
+ *  - right: the board's Saved / Share (`CanvasTopBarActions`, which gates
  *    itself on an active board), then attention and preview chrome.
  *
- * On board routes, the canvas header owns the workspace picker and phase stepper.
+ * On board routes, the canvas's own header (`CanvasTopChrome`) says all of this.
  *
  * What it no longer carries: the Marketplace link (a REACH row in the menu), the
  * search trigger (the rail's Search row; Ctrl/Cmd+K is the palette's own) and the
@@ -75,7 +75,7 @@ export default function TopBar({ onMenuClick, boardSlot }: { onMenuClick?: () =>
         </span>
       )}
 
-      {/* Saved + Share + Publish — self-gating: nothing renders without an active board. */}
+      {/* Saved + Share — self-gating: nothing renders without an active board. */}
       {!isStageRoute(pathname ?? '') && <CanvasTopBarActions />}
 
       {/* New-account setup progress — self-gates to nothing once onboarding is
@@ -148,9 +148,7 @@ export default function TopBar({ onMenuClick, boardSlot }: { onMenuClick?: () =>
           <div className="topbar-crumb">
             <TenantProjectSwitcher />
           </div>
-          <div className="topbar-arc">
-            <TopBarArc />
-          </div>
+          <PlaceCrumbs />
         </>
       )}
 

@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Icon } from '@/components/ui/Icon';
 import { useAuth } from '@/lib/AuthContext';
 import { signInHref } from '@/lib/auth';
+import { ACCOUNT_KEY } from '@/lib/shellKeys';
 import { AccountMenu } from '@/components/account/AccountMenu';
 import { AccountPlaces, PlanName } from '@/components/account/AccountPlaces';
 import { LegalStrip } from '@/components/legal/LegalStrip';
@@ -17,7 +18,7 @@ function SignInRow() {
   const ts = useTranslations('sessions');
   const pathname = usePathname() || '';
   return (
-    <Link href={signInHref(pathname)} className="nav-item" title={ts('signInToKeep')}>
+    <Link href={signInHref(pathname)} className="nav-item" title={ts('signInToKeep')} aria-keyshortcuts={ACCOUNT_KEY}>
       <span className="nav-item-icon"><Icon name="person" size={21} /></span>
       <span className="nav-item-label">{t('menuLabel')}</span>
     </Link>

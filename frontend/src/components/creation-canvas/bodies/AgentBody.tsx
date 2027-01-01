@@ -17,12 +17,13 @@ export function AgentBody({ data }: CreationBodyProps) {
   const autonomy = optionLabel(data.autonomy, { low: t('lowAutonomy'), medium: t('mediumAutonomy'), high: t('highAutonomy') }, t('mediumAutonomy'));
   const existing = typeof data.resourceId === 'string' && data.resourceId.startsWith('agent:');
   const builtin = typeof data.agentDomain === 'string' && typeof data.agentSeat === 'string';
+  const agentRef = existing ? String(data.resourceId).slice('agent:'.length) : builtin ? `seat:${data.agentDomain}` : undefined;
   const managerBuiltin = builtin && data.agentDomain === 'delivery' && data.agentSeat === 'Manager';
   const thinking = data.collaborationState === 'thinking' || data.testStatus === 'Running';
   const latestReply = textValue(data.collaborationReply, textValue(data.testResponse));
   return <>
     <div className={styles.agentIdentity}>
-      <Avatar name={data.title} kind="agent" size={34} />
+      <Avatar name={data.title} agentRef={agentRef} size={34} />
       <span><b>{existing || builtin ? t('configuredAgent') : t('newAgent')}</b><small>{textValue(data.role, agentStatusLabel(data) || t('online'))}</small></span>
       <em>{isAutoModel(data.model) ? t('autoModel') : data.model}</em>
     </div>

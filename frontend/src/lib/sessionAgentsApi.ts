@@ -11,14 +11,14 @@ import type { CanvasAgentToolKey } from '@builderforce/creation-canvas-contract'
 import { apiRequest } from './apiClient';
 
 export type SessionAgentKind = 'builtin' | 'manifest' | 'workforce' | 'registered';
-/** `ask`: it reads the object, and every change waits for a person. */
-export type ObjectAccessLevel = 'read' | 'edit' | 'ask';
+/** `none`: it cannot see the object. `ask`: it reads the object, and every change waits for a person. */
+export type ObjectAccessLevel = 'none' | 'read' | 'edit' | 'ask';
 
 export interface SessionAgentAccess {
   /** By object id (lowercase). */
   objects: Record<string, ObjectAccessLevel>;
-  /** Every object not named above, and objects the agent would add. `none`: it cannot see them. */
-  default: 'none' | ObjectAccessLevel;
+  /** Every object not named above, and objects the agent would add. */
+  default: ObjectAccessLevel;
   /** Canvas tools that always wait for a person. Only tools that change the board. */
   askFirst: CanvasAgentToolKey[];
 }

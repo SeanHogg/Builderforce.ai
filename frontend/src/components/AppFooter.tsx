@@ -7,6 +7,7 @@ import LegalDocModal, { type LegalDocType } from './legal/LegalDocModal';
 import LegalDocLink from './legal/LegalDocLink';
 import ProductUpdatesTrigger from './releaseNotes/ProductUpdatesTrigger';
 import { BRAND } from '@/lib/content/brand';
+import { useCopyrightYear } from '@/lib/content/useCopyrightYear';
 import { destTitleKey, footerColumns } from '@/lib/publicDestinations';
 import { seatHueVar } from '@/lib/seats';
 import dynamic from 'next/dynamic';
@@ -33,6 +34,7 @@ const HonestyPledge = optionalSurface(() => dynamic(() => import('./marketing/Tr
 export default function AppFooter({ variant = 'legal' }: { variant?: 'legal' | 'full' }) {
   const { appVersion, apiVersion, legal, termsVersion, privacyVersion } = useLegalDocs();
   const t = useTranslations('footer');
+  const year = useCopyrightYear();
   // Column titles are the footer's own copy; the LINK labels are the
   // destination's, wherever the registry keeps it. Same rule as the header.
   const tRoot = useTranslations();
@@ -43,7 +45,7 @@ export default function AppFooter({ variant = 'legal' }: { variant?: 'legal' | '
   const versionStrip = (
     <div className={`global-footer-inner${variant === 'legal' ? ' global-footer-inner--legal' : ''}`}>
       {variant === 'legal' && (
-        <span className="global-footer-copyright">{BRAND.name} © {BRAND.year}</span>
+        <span className="global-footer-copyright">{BRAND.name} © {year}</span>
       )}
       <ProductUpdatesTrigger
         appVersion={appVersion}
@@ -95,7 +97,7 @@ export default function AppFooter({ variant = 'legal' }: { variant?: 'legal' | '
                 {/* An in-app route now, so it navigates in place rather than opening a tab
                     on another domain — the profile it lands on IS the résumé. */}
                 <Link href={BRAND.founder.path}>{BRAND.founder.name}</Link>{' '}
-                · {BRAND.name} © {BRAND.year}
+                · {BRAND.name} © {year}
               </p>
               {versionStrip}
             </div>

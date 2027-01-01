@@ -7,8 +7,7 @@ import type { ObjectAccessLevel, SessionAgentAccess } from '@/lib/sessionAgentsA
 import { useBoardObjectNames } from './useBoardObjectNames';
 import styles from './sessionAgents.module.css';
 
-const OBJECT_LEVELS = ['read', 'edit', 'ask'] as const satisfies readonly ObjectAccessLevel[];
-const DEFAULT_LEVELS = ['ask', 'edit', 'read', 'none'] as const satisfies readonly SessionAgentAccess['default'][];
+const LEVELS = ['ask', 'edit', 'read', 'none'] as const satisfies readonly ObjectAccessLevel[];
 
 export interface BoardObjectName { id: string; name: string }
 
@@ -40,7 +39,7 @@ export function AgentAccessFields({ access, objects, onChange }: AgentAccessFiel
       <legend>{t('title')}</legend>
       <LabelField label={t('default')}>
         <Select className={styles.select} aria-label={t('default')} value={access.default} onChange={(event) => onChange({ ...access, default: event.target.value as SessionAgentAccess['default'] })}>
-          {DEFAULT_LEVELS.map((level) => <option key={level} value={level}>{t(`level.${level}`)}</option>)}
+          {LEVELS.map((level) => <option key={level} value={level}>{t(`level.${level}`)}</option>)}
         </Select>
       </LabelField>
       {named.length > 0 && (
@@ -49,7 +48,7 @@ export function AgentAccessFields({ access, objects, onChange }: AgentAccessFiel
             <li key={id} className={styles.objectRow}>
               <span className={styles.objectName}>{nameOf(id)}</span>
               <Select className={styles.select} aria-label={t('objectLevel', { object: nameOf(id) })} value={level} onChange={(event) => setObject(id, event.target.value as ObjectAccessLevel)}>
-                {OBJECT_LEVELS.map((option) => <option key={option} value={option}>{t(`level.${option}`)}</option>)}
+                {LEVELS.map((option) => <option key={option} value={option}>{t(`level.${option}`)}</option>)}
               </Select>
               <Button size="lg" variant="ghost" aria-label={t('removeObject', { object: nameOf(id) })} onClick={() => removeObject(id)}>{t('remove')}</Button>
             </li>

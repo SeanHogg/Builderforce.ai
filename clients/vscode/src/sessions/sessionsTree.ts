@@ -1,3 +1,4 @@
+import { AGENT_COLOUR_SLOTS, agentColourSlot } from "@builderforce/agent-world/identity";
 import { avatarColor, initialsOf } from "@builderforce/design-system/avatar";
 import * as vscode from "vscode";
 import type { BfBrainChat } from "../bfApi";
@@ -239,14 +240,15 @@ export class SessionsTreeProvider implements vscode.TreeDataProvider<SessionTree
     // description text (16px avatars are small), with full names in the tooltip.
     // Agents resolve via the loaded agent-name pool; humans carry their display
     // name inline (kind='human', `name` set server-side) so they never show a raw id.
-    const names = (chat.participants ?? [])
-      .map((p) => this.store.current?.agentNames.get(p.ref) || (p as { name?: string }).name || p.ref)
-      .filter(Boolean);
+    const participants = (chat.participants ?? [])
+      .map((p) => ({ ref: p.ref, kind: p.kind, name: this.store.current?.agentNames.get(p.ref) || (p as { name?: string }).name || p.ref }))
+      .filter(({ name }) => Boolean(name));
+    const names = participants.map(({ name }) => name);
     if (names.length > 0) {
       const badge = names.slice(0, 3).map(initialsOf).join(" ");
       const extra = names.length > 3 ? ` +${names.length - 3}` : "";
       description = description ? `${description} · ${badge}${extra}` : `${badge}${extra}`;
-      item.iconPath = participantAvatarUri(names);
+      item.iconPath = participantAvatarUri(participants);
       item.tooltip = new vscode.MarkdownString(
         `${chat.title}\n\n**${vscode.l10n.t("Participants")}:** ${names.join(", ")}`,
       );
@@ -355,17 +357,19 @@ function esc(s: string): string {
  * A composite avatar icon for a session row: up to two overlapping coloured discs
  * with each participant's first initial (a native TreeItem takes only ONE icon).
  * Returned as a `data:` SVG URI — the tree's supported way to render a custom icon.
+ * An agent wears its area's colour, by the rule every surface uses; a tree icon cannot read CSS, so it takes the literal.
  */
-function participantAvatarUri(names: string[]): vscode.Uri {
-  const first = names.slice(0, 2);
+function participantAvatarUri(participants: readonly { ref: string; kind: string; name: string }[]): vscode.Uri {
+  const first = participants.slice(0, 2);
   const R = 8; // 16x16 canvas
-  const discs = first.map((name, i) => {
+  const discs = first.map(({ ref, kind, name }, i) => {
+    const [fill, ink] = kind === "agent" ? [AGENT_COLOUR_SLOTS[agentColourSlot(ref)]!.hex, "#111111"] : [avatarColor(name), "#ffffff"];
     // One disc → centred; two → offset so they overlap (back one first for z-order).
     const cx = first.length === 1 ? 8 : i === 0 ? 6 : 10;
     const glyph = esc(initialsOf(name).slice(0, 1));
     return (
-      `<circle cx="${cx}" cy="8" r="${R - (first.length > 1 ? 0.5 : 0)}" fill="${avatarColor(name)}" stroke="#00000022" stroke-width="0.5"/>` +
-      `<text x="${cx}" y="11.2" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="8" font-weight="700" fill="#ffffff" text-anchor="middle">${glyph}</text>`
+      `<circle cx="${cx}" cy="8" r="${R - (first.length > 1 ? 0.5 : 0)}" fill="${fill}" stroke="#00000022" stroke-width="0.5"/>` +
+      `<text x="${cx}" y="11.2" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="8" font-weight="700" fill="${ink}" text-anchor="middle">${glyph}</text>`
     );
   });
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">${discs.join("")}</svg>`;

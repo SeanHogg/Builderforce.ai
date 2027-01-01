@@ -1,0 +1,15 @@
+/* The World fills what the shell leaves; where the shell gives no height (the marketing shell) it keeps one of its own. */
+.world {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: min(560px, 80dvh);
+}
+
+/* The library answers to the width of the World's panel, as it does in `ShellPanel` (the `panel` container). */
+.library {
+  container: panel / inline-size;
+  min-width: 0;
+}

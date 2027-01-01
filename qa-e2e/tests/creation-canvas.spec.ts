@@ -1,4 +1,4 @@
-import { chooseLocalModels, openNewObject, openObjectPicker, openPlace, prepareCanvasPage, renameAndSync } from '../src/canvasNavigation';
+import { chooseLocalModels, expectOpenSession, openNewObject, openObjectPicker, openPlace, prepareCanvasPage, renameAndSync } from '../src/canvasNavigation';
 import { requireSyncRole } from '../src/canvasSyncChecks';
 import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
@@ -36,31 +36,31 @@ test('anonymous homepage prompt opens an unrestricted local Creation Session', a
   await page.getByRole('button', { name: 'Start creating', exact: true }).click();
   await chooseLocalModels(page);
   await expect(page).toHaveURL(WORKSPACE_PATH);
-  await expect(page.getByTestId('canvas-session-title')).toHaveValue('Build a new website');
+  await expectOpenSession(page, 'Build a new website');
   await expect(page.getByTestId('canvas-composer').filter({ visible: true })).toBeVisible();
   await expect(page.getByText(/assigned resources|required project/i)).toHaveCount(0);
   await expect(page.getByTestId('agent-world-surface')).toBeVisible();
   await page.reload();
-  await expect(page.getByTestId('canvas-session-title')).toHaveValue('Build a new website');
+  await expectOpenSession(page, 'Build a new website');
   await context.close();
 });
 
 test('signed-in user can create and reopen a durable Canvas Session', async ({ page }) => {
   await page.goto('/create/new');
   await expect(page).toHaveURL(/\/create\/(?!local-)[a-f0-9-]+/);
-  await expect(page.getByTestId('canvas-session-title')).toBeVisible();
+  await expectOpenSession(page);
   const path = new URL(page.url()).pathname;
   await expect(page.getByTestId('agent-world-surface')).toBeVisible();
   await page.goto(path.replace('/create/', '/studio/'));
   expect(new URL(page.url()).pathname).toBe(path);
   await page.reload();
-  await expect(page.getByTestId('canvas-session-title')).toBeVisible();
+  await expectOpenSession(page);
   await expect(page.getByTestId('canvas-composer').filter({ visible: true })).toBeVisible();
 });
 
 test('the QA objects are in the object picker and land in the World', async ({ page }) => {
   await page.goto('/create/new');
-  await expect(page.getByTestId('canvas-session-title')).toBeVisible();
+  await expectOpenSession(page);
 
   const picker = await openObjectPicker(page);
 
@@ -91,8 +91,21 @@ async function openLocalCanvas(page: import('@playwright/test').Page, prompt = '
   await expect(page.getByTestId('canvas-composer').filter({ visible: true })).toBeVisible();
 }
 
+/** The ONE header (`WorldHeader`), once and inside the page: a phone keeps the project, the place and Brain in sight, and the rest behind •••. */
+async function expectHeader(page: import('@playwright/test').Page, width: 'phone' | 'desktop') {
+  const header = activeBoard(page).getByTestId('agent-world-header');
+  await expect(header).toHaveCount(1);
+  for (const part of ['project', 'location', 'brain']) await expect(header.locator(`[data-header-part="${part}"]`)).toBeVisible();
+  const more = header.getByTestId('agent-world-header-more');
+  for (const part of ['people', 'share']) await expect(header.locator(`[data-header-part="${part}"]`)).toBeVisible({ visible: width === 'desktop' });
+  await expect(more).toBeVisible({ visible: width === 'phone' });
+  const box = (await header.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+}
+
 for (const theme of ['light', 'dark'] as const) {
-  test(`phone 390×844 ${theme}: app bar, no command bar`, async ({ browser, baseURL }) => {
+  test(`phone 390×844 ${theme}: the one header in its phone layout, no command bar`, async ({ browser, baseURL }) => {
     const context = await browser.newContext({
       baseURL,
       ...GUEST,
@@ -106,15 +119,15 @@ for (const theme of ['light', 'dark'] as const) {
     }, theme);
     await openLocalCanvas(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(activeBoard(page).getByTestId('canvas-app-bar')).toBeVisible();
-    // regression: there is ONLY the World — no surface strip under the app bar.
+    await expectHeader(page, 'phone');
+    // regression: there is ONLY the World — no surface strip under the header.
     await expect(activeBoard(page).getByTestId('canvas-surface-strip')).toHaveCount(0);
     await expect(activeBoard(page).getByTestId('canvas-command-bar')).toHaveCount(0);
     await expect(page.getByTestId('canvas-composer').filter({ visible: true })).toBeVisible();
     await context.close();
   });
 
-  test(`desktop 1440 ${theme}: command bar, no app bar`, async ({ browser, baseURL }) => {
+  test(`desktop 1440 ${theme}: the one header in full, its tools in the World`, async ({ browser, baseURL }) => {
     const context = await browser.newContext({
       baseURL,
       ...GUEST,
@@ -128,15 +141,16 @@ for (const theme of ['light', 'dark'] as const) {
     }, theme);
     await openLocalCanvas(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(activeBoard(page).getByTestId('canvas-command-bar')).toBeVisible();
-    // The app bar stays in the tree for first-paint CSS; it is not shown above 767.
-    await expect(activeBoard(page).getByTestId('canvas-app-bar')).not.toBeVisible();
+    await expectHeader(page, 'desktop');
+    // regression: what acts on the World stands in the World, so the header has no row of commands.
+    await expect(activeBoard(page).getByTestId('canvas-command-bar')).toHaveCount(0);
+    await expect(activeBoard(page).getByTestId('world-object-bar')).toBeVisible();
     await expect(page.getByTestId('canvas-composer').filter({ visible: true })).toBeVisible();
     await context.close();
   });
 }
 
-test('phone 360 still draws the app bar', async ({ browser, baseURL }) => {
+test('phone 360 still draws the one header', async ({ browser, baseURL }) => {
   const context = await browser.newContext({
     baseURL,
     ...GUEST,
@@ -145,7 +159,7 @@ test('phone 360 still draws the app bar', async ({ browser, baseURL }) => {
   const page = await context.newPage();
   await prepareCanvasPage(page);
   await openLocalCanvas(page, 'Floor-width canvas');
-  await expect(activeBoard(page).getByTestId('canvas-app-bar')).toBeVisible();
+  await expectHeader(page, 'phone');
   await expect(activeBoard(page).getByTestId('canvas-command-bar')).toHaveCount(0);
   await context.close();
 });

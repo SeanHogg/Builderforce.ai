@@ -20,6 +20,8 @@ const NO_PLACES: BoardWorld['places'] = [];
 const NONE_PRIVATE: BoardWorld['privateIds'] = new Set();
 const NO_TOOL_PLACES: WorldToolPlaces = { appNodeIds: [], terminal: false };
 const NO_SESSION = notOffered('noSession');
+/** The host keeps its sessions in a list of its own and draws one on the ground. */
+const ON_WEB = notOffered('onWeb');
 const CONTROLS = <WorldSessionControls />;
 
 /** What `CanvasWorldSurface` takes, where there is always a board: what is the World's own has to be given. */
@@ -47,7 +49,7 @@ const nodeOf = <Shown extends ReactElement | string>(value: Shown | NotOffered):
 const placed = <Shown,>(value: Shown | NotOffered, place: ReactElement | undefined): Shown | ReactElement | NotOffered => (isNotOffered(value) ? value : place ?? value);
 const reviewName = ({ id }: WorldNotice) => `review:${id}`;
 
-function Publisher({ ports, now, projectId, sessionId, canRun, workforceKey, agentsRequest, objectView, places = NO_PLACES, privatePlaces = NONE_PRIVATE, editing, interior, room, roomDesigner, toolPlaces = NO_TOOL_PLACES, onPlace, onClosePlace, occupants, selfId, userSaid }: HostedWorldSurfaceProps & { ports: HostWorldPorts; now: HostWorldNow }) {
+function Publisher({ ports, now, projectId, sessionId, canRun, workforceKey, agentsRequest, objectView, places = NO_PLACES, privatePlaces = NONE_PRIVATE, editing, interior, room, roomDesigner, toolPlaces = NO_TOOL_PLACES, onPlace, onClosePlace, occupants, selfId, userSaid, session }: HostedWorldSurfaceProps & { ports: HostWorldPorts; now: HostWorldNow }) {
   const { publish, office } = ports;
   const workforce = useWorldWorkforce(workforceKey, sessionId, agentsRequest?.agentId, canRun);
   // Where a call of the host's runs is worked at: by the same rule as the canvas's own (`worldToolPlace`).
@@ -58,7 +60,7 @@ function Publisher({ ports, now, projectId, sessionId, canRun, workforceKey, age
   // The host keeps the log of its own runs; each look at it is the whole log.
   const log = useMemo(() => ({ get: () => now.log, subscribe: () => () => undefined }), [now.log]);
   const { contract: offer, rewind } = useBoardOffer({
-    projectId, room, roomTab: roomDesigner, editing, interior, people: people ?? NO_SESSION, controls: CONTROLS, crew, canRun, agentsRequest,
+    projectId, room, roomTab: roomDesigner, editing, interior, people: people ?? NO_SESSION, controls: CONTROLS, sessions: ON_WEB, towns: ON_WEB, crew, canRun, agentsRequest,
     workforce: workforce.controls, log, bindings, placeOf,
   });
 
@@ -68,6 +70,8 @@ function Publisher({ ports, now, projectId, sessionId, canRun, workforceKey, age
     sessionAgents: nodeOf(sessionAgents),
     roomTab: isNotOffered(roomTab) ? null : <>{folder.tab && <div className="aw-rd-notices"><WorldNoticeRow notice={folder.tab} /></div>}{roomTab}</>,
     controls: nodeOf(controls),
+    sessionDetails: session?.details,
+    sessionTools: session?.tools,
     ...Object.fromEntries(notices.flatMap((notice) => (notice.review ? [[reviewName(notice), notice.review.body] as const] : []))),
   });
   const view = useCarriedView(objectView);
@@ -78,16 +82,19 @@ function Publisher({ ports, now, projectId, sessionId, canRun, workforceKey, age
   }, [at, folder.world, notices]);
   // By what the host draws, so a tab drawn anew in its place is no new contract.
   const tab = placed(roomTab, at.roomTab), agents = placed(sessionAgents, at.sessionAgents), header = placed(controls, at.controls);
-  const contract = useMemo<WorldHostContract>(() => ({ editing: arranging, people: present, interior: inside, room: hq, roomTab: tab, recorded, sessionAgents: agents, controls: header, notices: told }),
-    [arranging, present, inside, hq, tab, recorded, agents, header, told]);
+  const contract = useMemo<WorldHostContract>(() => ({ editing: arranging, people: present, interior: inside, room: hq, roomTab: tab, recorded, sessionAgents: agents, controls: header, sessions: ON_WEB, towns: offer.towns, notices: told }),
+    [arranging, offer.towns, present, inside, hq, tab, recorded, agents, header, told]);
 
+  // The session in the host's World: its name, and what stands behind it drawn from here.
+  const name = session?.name, details = at.sessionDetails, tools = at.sessionTools;
+  const open = useMemo(() => (name === undefined ? undefined : { name, ...(details && { details }), ...(tools && { tools }) }), [name, details, tools]);
   // One function each for good, so only what the World shows makes a new publication.
   const latest = useLatestRef({ onPlace, onClosePlace, onAnswer });
   const openPlace = useCallback((id: string) => latest.current.onPlace?.(id), [latest]);
   const close = useCallback(() => latest.current.onClosePlace?.(), [latest]);
   const answer = useCallback<BoardWorld['onAnswer']>(async (decision) => { await latest.current.onAnswer(decision); }, [latest]);
-  const published = useMemo<BoardWorld>(() => ({ contract, worldState, onAnswer: answer, rewind, places, privateIds: privatePlaces, onPlace: openPlace, close, objectView: view.view, agentsRequest }),
-    [contract, worldState, answer, rewind, places, privatePlaces, openPlace, close, view.view, agentsRequest]);
+  const published = useMemo<BoardWorld>(() => ({ contract, worldState, onAnswer: answer, rewind, places, privateIds: privatePlaces, onPlace: openPlace, close, objectView: view.view, agentsRequest, ...(open && { session: open }) }),
+    [contract, worldState, answer, rewind, places, privatePlaces, openPlace, close, view.view, agentsRequest, open]);
   useEffect(() => { publish(published); }, [publish, published]);
   // The board went: its host says so, and offers nothing of it.
   useEffect(() => () => publish(null), [publish]);

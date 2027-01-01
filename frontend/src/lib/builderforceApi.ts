@@ -24,6 +24,7 @@ import { AMBIENT_REQUEST_ERRORS } from './errors/transportFailure';
 import { whenSessionHeld } from './activeCanvasSyncStatus';
 import type { SessionApp } from './embeddedApps';
 import type { CanvasPhase } from './canvasPhases';
+import type { SessionArea, WorldSessionsResponse } from '@builderforce/creation-canvas-contract';
 import type { CreationSessionConnection, CreationSessionObject, CreationSessionSummary } from './creationSessionTypes';
 import type { TenantModel, TenantModelInput } from './tenantModelTypes';
 import type { OutcomeMetric, OutcomeMetricFamilyRef } from './outcomeMetrics';
@@ -8282,6 +8283,11 @@ export const canvasJoinApi = {
 };
 
 export const creationSessionsApi = {
+  /** Every session of the person as the World's ground needs it, and the ground other people's stand on. */
+  world: () => request<WorldSessionsResponse>('/api/creation-sessions/world'),
+  /** Puts a session somewhere on the ground. 409: another one stands there (`details.blocking`). */
+  setWorldArea: (id: string, area: SessionArea | null) =>
+    request<{ id: string; worldArea: SessionArea | null }>(`/api/creation-sessions/${encodeURIComponent(id)}/world-area`, { method: 'PATCH', body: JSON.stringify({ area }) }),
   list: (status: 'active' | 'archived' = 'active', projectId?: number | null, page?: { offset: number; limit: number }): Promise<{ sessions: CreationSessionSummary[]; hasMore: boolean }> => {
     const params = new URLSearchParams({ status });
     if (projectId != null) params.set('projectId', String(projectId));

@@ -18,6 +18,8 @@ import { knowledgeViewFromQuery } from '@/lib/knowledge/knowledgeChipRoute';
 import { useOptionalAuth } from '@/lib/AuthContext';
 import { useBoardCovered, useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
 import { townVisited, useTownVisit } from '@/lib/canvas/worldTown';
+import { useWorldSessions } from '@/lib/canvas/WorldSessionsContext';
+import { usePhoneViewport } from '@/lib/usePhoneViewport';
 import styles from './styles/surfaces.module.css';
 
 import { useAgentWorldCopy } from '@/lib/knowledge/useAgentWorldCopy';
@@ -67,14 +69,22 @@ export interface CanvasWorldSurfaceProps {
   prompt?: ReactNode;
   /** The board's app kiosks and Terminal: where a build tool's call stands the agent. Absent ⇒ agents go by file only. */
   toolPlaces?: WorldToolPlaces;
+  /** The open session: its name in the header, and its details behind it. */
+  session?: AgentWorldSurfaceProps['session'];
+  fullScreen?: AgentWorldSurfaceProps['fullScreen'];
+  /** At the level of the whole World: the page's list of sessions, shown in the World's left panel (`WholeWorld`). */
+  library?: ReactNode;
 }
 
+const LIBRARY_TAB = { tab: 'sessions', nonce: 0 } as const;
 const LIVE_REPLAY = { mode: 'live' } as const;
 /** This surface also stands away from any board (the app preview's workforce), which then gives it none of these. */
 const NO_SESSION = notOffered('noSession');
+/** Towns are the web app's pages; away from its areas none stand. */
+const ON_WEB = notOffered('onWeb');
 
 /** The board and preview supply project ports to the same World used by the editor. */
-export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId, siteName, reading = 'knowledge', interactive, canRun, roomDesigner, objectView, room, agentsRequest, workforceKey, occupants, selfId, userSaid, places, editing, onPlace, interior, prompt, toolPlaces }: CanvasWorldSurfaceProps) {
+export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId, siteName, reading = 'knowledge', interactive, canRun, roomDesigner, objectView, room, agentsRequest, workforceKey, occupants, selfId, userSaid, places, editing, onPlace, interior, prompt, toolPlaces, library, session, fullScreen }: CanvasWorldSurfaceProps) {
   const roomRequest = reading === 'room' ? agentsRequest : undefined;
   const { agentId } = roomRequest ?? {};
   const stationTab = useMemo(() => roomRequest ? { tab: 'agents' as const, nonce: roomRequest.nonce } : undefined, [roomRequest]);
@@ -84,18 +94,20 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
   const { bindings, crew, people } = useBoardCrew(workforce.world, { occupants, selfId, userSaid, sessionId, design: room?.design });
   const runs = useWorldRun(sessionId ? canvasRunKey(sessionId) : null, crew, workforce.onAnswer, placeOf);
   const activity = useWorldApprovalInbox(runs);
+  // The header's areas and the towns they are on the ground: the SAME ones the rail reads.
+  const { towns, ...areas } = useWorldAreas();
   // Every capability of the World, or why it is not here (`worldHostContract.tsx`).
+  const sessions = useWorldSessions(sessionId ?? null);
   const { contract, rewind } = useBoardOffer({
     projectId, room: room ?? NO_SESSION, roomTab: roomDesigner ?? NO_SESSION, editing: editing ?? NO_SESSION, interior: interior ?? NO_SESSION, people: people ?? NO_SESSION,
-    controls: room ? IN_PAGE_HEADER : NO_SESSION, crew, canRun, agentsRequest: roomRequest, workforce: workforce.controls, log: runs.log, bindings,
+    controls: room ? IN_PAGE_HEADER : NO_SESSION, sessions: sessions ?? NO_SESSION, towns: towns ?? ON_WEB, crew, canRun, agentsRequest: roomRequest, workforce: workforce.controls, log: runs.log, bindings,
   });
   const copy = useAgentWorldCopy();
   const covered = useBoardCovered();
   // The menu's choice of a town flies the board's World that is being looked at, and no other that is mounted.
   const onScreen = useBoardOnScreen();
-  const visit = useTownVisit(sessionId !== undefined && onScreen && !covered);
-  // The header's areas: the SAME ones the rail and the top bar read.
-  const areas = useWorldAreas();
+  const visit = useTownVisit((sessionId !== undefined || library !== undefined) && onScreen && !covered);
+  const phone = usePhoneViewport();
   // With no project there is no stage: the World draws its empty lot, and its ONE site sign says what to do first.
   const t = useTranslations('creationCanvas.surface.knowledge');
   const noProject = projectId === null;
@@ -118,7 +130,7 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
     <AgentWorldSurface
       stage={projectId !== null ? <CanvasKnowledgeStage search={search} viewSpec={knowledgeView} projectId={projectId} onExit={onExit} composeDraft={composeDraft} /> : null}
       {...(site && { site })}
-      {...worldHostProps(contract, { copy, tabPanels: { agents: workforce.controls } })}
+      {...worldHostProps(contract, { copy, tabPanels: { agents: workforce.controls, ...(library !== undefined && { sessions: library }) } })}
       prompt={prompt}
       siteName={siteName}
       replayHistory={replayWorldHistory}
@@ -126,6 +138,8 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
       {...areas}
       rewind={rewind}
       onPlace={onPlace}
+      {...(session && { session })}
+      {...(fullScreen && { fullScreen })}
       {...activity}
       // Pause / Resume of an agent's run from the world (its chip beside Follow), through the run store's ONE verb.
       onPause={runs.onPause} canPause={runs.canPause}
@@ -140,7 +154,8 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
       initialTab={focus.initialTab}
       // As in the mockup, the World opens uncovered; only a link that names a chat or an agent opens the panel on it.
       initiallyOpen={focus.chats.length > 0 || focus.agents.length > 0}
-      focusTab={stationTab}
+      // The whole World opens on All sessions; on a phone the panel would cover the ground, so there it waits for a tap.
+      focusTab={library !== undefined && !phone ? LIBRARY_TAB : stationTab}
       interactive={interactive}
       covered={covered}
       {...(visit && { visit })}

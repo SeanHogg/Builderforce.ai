@@ -166,7 +166,7 @@ describe('PATCH /:id/world-area', () => {
     store.place.mockResolvedValue({ kind: 'overlap', blocking } satisfies AreaPlacementResult);
     const { status, body } = await move({ area: AREA });
     expect(status).toBe(409);
-    expect(body).toEqual({ error: expect.any(String), code: 'session_area_overlap', blocking });
+    expect(body).toEqual({ error: expect.any(String), code: 'session_area_overlap', details: { blocking } });
   });
 });
 

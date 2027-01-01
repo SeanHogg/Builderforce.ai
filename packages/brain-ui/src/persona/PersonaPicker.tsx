@@ -81,8 +81,8 @@ export function PersonaPicker({ value, onChange, modalities, agents, labels, dis
   const agent = personaAgentOf(value, agents);
   const local = localId !== undefined ? localAgents.find((a) => a.id === localId) : undefined;
   const leading = agent
-    ? <Avatar name={agent.name} kind="agent" size={16} />
-    : local ? <Avatar name={local.label} kind="agent" size={16} />
+    ? <Avatar name={agent.name} agentRef={agent.ref} size={16} />
+    : local ? <Avatar name={local.label} agentRef={local.id} size={16} />
     : modality?.icon ? <span aria-hidden="true">{modality.icon}</span> : <IconBolt />;
   return (
     <PickerShell
@@ -120,7 +120,7 @@ export function PersonaPicker({ value, onChange, modalities, agents, labels, dis
                 {agents.map((a) => (
                   <PickerItem
                     key={agentPersonaChoice(a)}
-                    icon={<Avatar name={a.name} kind="agent" size={16} />}
+                    icon={<Avatar name={a.name} agentRef={a.ref} size={16} />}
                     label={a.name}
                     active={agent != null && agentPersonaChoice(agent) === agentPersonaChoice(a)}
                     onClick={() => pick(agentPersonaChoice(a))}

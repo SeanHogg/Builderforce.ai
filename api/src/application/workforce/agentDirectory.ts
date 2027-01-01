@@ -78,6 +78,7 @@ export const agentRowColumns = {
   psychometric:      ideAgents.psychometric,
   builtin_kind:      ideAgents.builtinKind,
   role_keys:         ideAgents.roleKeys,
+  area:              ideAgents.area,
 };
 
 /**

@@ -25,7 +25,7 @@ import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
 // tells the panel what to call it; the provider is the wire between them and has
 // to sit above BOTH the panel and the page it frames.
 import { ReferenceChromeProvider } from '@/lib/referenceChrome';
-import { isStageRoute, panelOpen } from '@/lib/workbenchPolicy';
+import { isStageRoute, isWorldRoute, panelOpen } from '@/lib/workbenchPolicy';
 import { lensChromeForRoute, lensForRoute } from '@/lib/canvasLens';
 
 function CanvasLoading() {
@@ -108,7 +108,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   // one frame before it lands is an empty stage, not a different layout.
   // Still `stageHosted`: the shells that have no stage at all (the embed tree,
   // marketing chrome) must not sprout one.
-  const panelHosted = (canvas?.stageHosted ?? false) && panelOpen(pathname ?? '');
+  // The whole World is the one destination that is not a panel: it takes the content area, edge to edge.
+  const wholeWorld = isWorldRoute(pathname ?? '');
+  const panelHosted = (canvas?.stageHosted ?? false) && !wholeWorld && panelOpen(pathname ?? '');
+  // From the first frame, so a board restored behind the page never moves the page to another branch.
+  const split = stageActive || panelHosted || (wholeWorld && (canvas?.stageHosted ?? false));
   // The page, with the ONE catch-all invitation over it: a signed-out visitor
   // whose read on this route was refused sees why an account matters, centred in
   // a dismissible modal rather than wedged into whatever corner a full-screen
@@ -146,8 +150,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         // a brand lockup, a theme toggle, Sign in and a green "Keep your work" — 56px of
         // the top of a 640px screen belonging to the website rather than to the canvas,
         // above a persistent bottom nav, with the canvas's own chrome floating over
-        // whatever was left. The canvas draws its own 52px app bar now
-        // (`CanvasPhoneAppBar`), every pixel of it about THIS session, so the shell's
+        // whatever was left. The canvas draws its own 52px header now
+        // (`CanvasTopChrome`), every pixel of it about THIS session, so the shell's
         // header stands down rather than being drawn twice.
         //
         // Declared here and applied in `globals.css` under the SAME `max-width: 767px` the
@@ -184,10 +188,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <NavCountsProvider>
           <main
             id="main-content"
-            className={`content${stageActive || panelHosted ? ' app-full-height' : ''}`}
+            className={`content${split ? ' app-full-height' : ''}`}
             style={{ width: '100%', paddingLeft: 0 }}
           >
-            {stageActive || panelHosted ? (
+            {split ? (
               // Stage + panel. The board keeps its place in the tree in BOTH
               // states, which is the entire mechanism: React only preserves a
               // component that stays mounted at the same position, so the stage
@@ -209,15 +213,15 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   // it only registers the board — or a route that keeps the whole
                   // screen (the IDE, a project). Both want the page in flow beside
                   // the stage; neither is allowed to drop it.
-                  <div className={onStage ? 'stage-split__registrar' : 'stage-split__full'}>
-                    {!onStage && !isFullScreenRoute(pathname) && <ShellIndex />}
+                  <div className={onStage ? 'stage-split__registrar' : 'stage-split__full'} data-edge={wholeWorld ? 'bleed' : undefined}>
+                    {!onStage && !wholeWorld && !isFullScreenRoute(pathname) && <ShellIndex />}
                     {page}
                   </div>
                 )}
               </div>
             ) : (
               <>
-                {!isFullScreenRoute(pathname) && <ShellIndex />}
+                {!wholeWorld && !isFullScreenRoute(pathname) && <ShellIndex />}
                 {page}
               </>
             )}

@@ -2,7 +2,7 @@
  * "Is the canvas on screen saved somewhere else too" — reported by the canvas,
  * read by the session rail.
  *
- * The two are siblings under the app shell, not parent and child (`SessionList`
+ * The two are siblings under the app shell, not parent and child (`OpenSessionRow`
  * mounts in `Sidebar`, the canvas mounts as page content), so there is no prop
  * path between them. This is a notification store in the same shape as
  * `workspaceFileEvents.ts`: the browser tab holds at most one live canvas, so

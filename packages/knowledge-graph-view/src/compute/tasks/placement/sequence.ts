@@ -63,9 +63,10 @@ export function placeSequence(g: KnowledgeGraph, model: StageModel, req: Placeme
     });
     const { marks, append, nodeSlot } = symbolSlots(model, full, g.nodes.length, flow.externals);
     const slotOf = (key: string): number | undefined => (band === 'system' ? model.stationSlot.get(key) : nodeSlot.get(key));
+    const stationFor = (key: string): string | undefined => (band === 'system' ? key : stationOfRef(model.stations, fileRefOf(key)));
     const layerOf = (key: string): number => {
         if (isExternal(key)) return 0;
-        const station = band === 'system' ? key : stationOfRef(model.stations, fileRefOf(key));
+        const station = stationFor(key);
         const layer = station === undefined ? undefined : model.stations.byId.get(station)?.layer;
         const at = layer ? (model.order ?? (LAYER_ORDER as readonly string[])).indexOf(layer) : -1;
         return Math.max(0, at);
@@ -119,6 +120,8 @@ export function placeSequence(g: KnowledgeGraph, model: StageModel, req: Placeme
         ],
         a11y,
         caption: { shown: messages.length, total: Math.max(messages.length, flow.total), capped: messages.length < flow.total },
+        // The caption counts messages; the marks left out are the stations no participant stands for.
+        notInView: model.stations.byId.size - new Set(participants.flatMap((p) => { const s = isExternal(p) ? undefined : stationFor(p); return s !== undefined && model.stations.byId.has(s) ? [s] : []; })).size,
         bounds: { min: [0, -sink * 8, 0], max: [right, method ? BAR_LIFT : 0, bottom + ROW] },
         rig: {
             projection: 'perspective', frame: 'fill',

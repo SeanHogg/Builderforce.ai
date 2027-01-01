@@ -273,8 +273,8 @@
          layout win against it — otherwise the palette toggle and the board chrome
          are pushed a dock's width off a 360px screen.
 
-         No height here: the board fills the shell as on a desktop. The app bar floats over
-         it (`.canvasPhoneChrome`), and `--canvas-top-chrome-space` reserves its band. */
+         No height here: the board fills the shell as on a desktop. The header stands over
+         it (`CanvasTopChrome`), and `--canvas-top-chrome-space` reserves its band. */
       --brain-dock-left:0px !important;
       --brain-dock-right:0px !important;
   }

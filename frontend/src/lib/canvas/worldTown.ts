@@ -30,10 +30,13 @@ function subscribe(listener: () => void): () => void {
   return () => { listeners.delete(listener); };
 }
 
-/** Choose a town, or the whole World, for the page at `at`. Choosing the same one again is a new flight. */
-export function visitTown(town: Town, at: string): void {
+/**
+ * Choose a town, or the whole World, for the page at `at`. Choosing the same one again is a new flight. `target` is what the
+ * camera flies to where that is not the town itself: a place in it, or My account.
+ */
+export function visitTown(town: Town, at: string, target: string | null = town): void {
   asks += 1;
-  set({ town, at, visit: { town, nonce: asks } });
+  set({ town, at, visit: { town: target, nonce: asks } });
 }
 
 /** A World flew this ask: no later one repeats it. */

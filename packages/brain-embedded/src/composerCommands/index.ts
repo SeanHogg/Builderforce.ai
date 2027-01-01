@@ -1,4 +1,4 @@
-export { parseComposerInput, describeComposerProblem, composerCommandName } from './parse';
+export { parseComposerInput, describeComposerProblem, composerCommandName, spokenCommandLine } from './parse';
 export { createComposerCommandRegistry, HELP_COMMAND_ID } from './registry';
 export type {
   ComposerCommand,

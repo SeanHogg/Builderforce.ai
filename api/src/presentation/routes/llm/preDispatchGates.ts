@@ -157,9 +157,12 @@ export async function runPreDispatchGates(
   c: Context<HonoEnv>,
   access: TenantAccess,
   body: ChatCompletionRequest,
-  opts: { byoVendors: ReadonlySet<string>; idempotencyKey: string | null },
+  opts: { freeOnly?: boolean; byoVendors: ReadonlySet<string>; idempotencyKey: string | null },
 ): Promise<{ blocked: Response } | PreDispatchPassed> {
   // An API key is a different wallet with a different price card: one door, two ledgers.
+  if (opts.freeOnly && isApiBilled(access)) {
+    return { blocked: c.json({ error: 'A Web session is required', code: 'free_route_session_required', terminal: true }, 403) };
+  }
   if (isApiBilled(access)) return runApiPreDispatchGates(c, access, body, opts);
 
   const strictRefusal = gateStrictPin(c, access, body, opts.byoVendors);
@@ -172,6 +175,7 @@ export async function runPreDispatchGates(
   // decides the route. The hold itself is placed LAST, once nothing can refuse the call.
   const deps = creditGateDeps(c);
   const credit = await gateCredits(access, {
+    ...(opts.freeOnly ? { freeOnly: true } : {}),
     pinnedModel: premiumGate.pinnedModel, premiumSelected: premiumGate.premiumSelected, byoVendors: opts.byoVendors,
   }, deps);
   if ('blocked' in credit) return credit;

@@ -10,8 +10,8 @@ export async function prepareCanvasPage(page: Page) {
   // The dashboard offers setup to a workspace OWNER who has not finished it (useOnboardingPrompt).
   const onboarding = page.getByRole('button', { name: 'Close onboarding', exact: true });
   await page.addLocatorHandler(onboarding, () => onboarding.click());
-  // The World's first-visit introduction is a modal over everything in the World, the outline included. The session menu belongs to the
-  // header, over the World: while it is open a person skips the introduction with Escape, and the menu stays.
+  // The World's first-visit introduction is a modal over everything in the World, the outline included. The session menu stands over
+  // the whole page: while it is open a person skips the introduction with Escape, and the menu stays.
   const introduction = page.getByTestId('agent-world-coach');
   await page.addLocatorHandler(introduction, async () => {
     if (await page.getByTestId('canvas-more-menu').isVisible()) await page.keyboard.press('Escape');
@@ -21,13 +21,26 @@ export async function prepareCanvasPage(page: Page) {
   });
 }
 
-/** Compact World search opens the same object panel as its 3D place. */
+/** The session's own menu: the last row of Tools, in the bar over the World's ground. Opened if it is not already. */
+export async function openSessionMenu(page: Page): Promise<Locator> {
+  const menu = page.getByTestId('canvas-more-menu');
+  if (await menu.isVisible()) return menu;
+  await page.getByTestId('world-tools-button').click();
+  await page.getByTestId('world-tools-menu').getByRole('button', { name: 'More session actions', exact: true }).click();
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
+/** The World's search, in More on its right edge, opens the same object panel as the 3D place. */
 export async function openPlace(page: Page, name: string) {
   const close = page.getByTestId('agent-world-object-close');
   if (await close.isVisible()) await close.click();
-  const tools = page.getByTestId('agent-world-header-tools').or(page.getByTestId('agent-world-surface')).first();
+  const tools = page.getByTestId('agent-world-view-tools');
   const search = tools.getByRole('searchbox');
-  if (!(await search.isVisible())) await tools.getByRole('button', { name: 'Search', exact: true }).click();
+  if (!(await search.isVisible())) {
+    await tools.getByTestId('agent-world-more').locator('summary').click();
+    await tools.getByTestId('agent-world-more-search').click();
+  }
   await search.fill(name);
   await tools.locator('.aw-search-results').getByRole('button', { name, exact: true }).last().click();
 }
@@ -69,12 +82,39 @@ export async function openObjectPicker(page: Page): Promise<Locator> {
   return picker;
 }
 
+/**
+ * The open session's name, in the menu's list of sessions. The menu stands as a rail of icons, and the list is beside Idea while
+ * the mouse rests on it: pointing flies nowhere, so the World stays as the test left it. The open session is always listed first.
+ */
+async function pointAtSessions(page: Page): Promise<Locator> {
+  // Away and back: a mouse already on the town does not enter it again.
+  await pointAway(page);
+  const idea = page.locator('nav.nav [data-stage="idea"]');
+  await idea.locator('> .nav-item').hover({ timeout: 5_000 });
+  return idea.getByTestId('canvas-session-title');
+}
+
+/** Puts the list of sessions away, which lies over the left of the World. */
+const pointAway = (page: Page) => page.mouse.move(640, 240);
+
+/** A session is open, by this name when one is given, as the menu's list of sessions says it. For a desktop width. */
+export async function expectOpenSession(page: Page, title?: string, timeout = 30_000): Promise<void> {
+  await expect(async () => {
+    const name = await pointAtSessions(page);
+    if (title === undefined) await expect(name).toBeVisible({ timeout: 2_000 });
+    else await expect(name).toHaveValue(title, { timeout: 2_000 });
+  }).toPass({ timeout });
+  await pointAway(page);
+}
+
 /** Name the open board. What was typed is then in the title, not in whatever took the keyboard meanwhile. */
 export async function renameBoard(page: Page, title: string): Promise<void> {
-  const name = page.getByTestId('canvas-session-title');
+  await expectOpenSession(page);
+  const name = await pointAtSessions(page);
   await name.fill(title);
-  await name.blur();
-  await expect(name).toHaveValue(title);
+  // Leaving the name gives it to the session, and puts the list away.
+  await name.press('Enter');
+  await expectOpenSession(page, title);
 }
 
 /** The first send in a new browser is held until the person says where models run (f792c124c6). */

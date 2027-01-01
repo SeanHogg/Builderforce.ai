@@ -1,0 +1,10 @@
+/* How the World's bar looks wherever it stands. Where it stands on the canvas is `worldObjectBar.module.css`. */
+/* In a World its host draws, the host's box is round it (`.aw-tools`). */
+.hosted { display:flex; min-width:0; max-width:100%; }
+/* Adding an object is what the bar is for first. */
+.look :global(.bf-iconbar [data-iconbar-item='add']) { background:var(--bf-accent); color:var(--bf-on-accent); }
+.look :global(.bf-iconbar [data-iconbar-item='add']:is(:hover, [data-selected='true'])) { background:color-mix(in srgb, var(--bf-accent) 85%, var(--bf-text)); color:var(--bf-on-accent); }
+.look :global(.bf-iconbar [data-iconbar-item='add']:focus-visible) { outline-color:var(--bf-on-accent); }
+/* Fingers. */
+@media (pointer:coarse) { .look { --bf-ctl-size:44px; } }
+@media (max-width:767px) { .hosted { --bf-ctl-size:44px; } }

@@ -4,6 +4,12 @@
 
 .scopeChip select option { background:var(--canvas-panel); color:var(--canvas-ink); }
 
+.worldRouting { font-size: 0.8125rem; color: var(--canvas-ink); padding: 4px 10px; }
+.worldRouting summary { cursor: pointer; width: fit-content; }
+.worldRouting p { margin: 6px 0; line-height: 1.4; }
+.worldRouting button { padding: 4px 8px; margin: 2px 6px 2px 0; border: 1px solid var(--bf-border); border-radius: 6px; }
+.worldRouting button:disabled { opacity: .65; }
+
 /* The run receipt, above the floating card. */
 .composerUtilities { display:flex; width:100%; min-width:0; align-items:flex-end; gap:12px; margin-bottom:8px; }
 

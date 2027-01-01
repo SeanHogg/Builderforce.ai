@@ -1,5 +1,5 @@
 import { CANVAS_ROUTE } from '@/lib/canvas/canvasHost';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { CreationCanvas } from '@/components/creation-canvas/CreationCanvas';
@@ -10,7 +10,8 @@ import { BoardOnScreenProvider } from '@/lib/canvas/BoardOnScreenContext';
 import { useOptionalProjectScope } from '@/lib/ProjectScopeContext';
 import { useOptionalLiveSession } from '@/lib/live/LiveSessionContext';
 import { usePanelAnchored } from '@/lib/canvas/panelDockLink';
-import { isStageRoute, panelOpen } from '@/lib/workbenchPolicy';
+import { WorldSessionsProvider } from '@/lib/canvas/WorldSessionsContext';
+import { isStageRoute, isWorldRoute, panelOpen } from '@/lib/workbenchPolicy';
 import { lensChromeForRoute } from '@/lib/canvasLens';
 import styles from './CanvasStage.module.css';
 
@@ -51,6 +52,11 @@ export function CanvasStage() {
   // if the board is actually visible under it. A route that keeps the whole
   // screen (the IDE, a single project) still takes it; the board waits, mounted.
   const shown = onStage || panelOpen(pathname);
+  // The whole World draws the ground itself: the board waits behind it, so two Worlds are never drawn at once.
+  const visible = shown && !isWorldRoute(pathname);
+  // Every board mounted here stands on the ground of the others' Worlds too, listed by the workspace or not.
+  const opened = canvas?.opened;
+  const here = useMemo(() => (opened ?? []).map((board) => board.sessionId), [opened]);
 
   // Presentation mode is shell state now, so leaving the board no longer ends the
   // presentation — but arriving at a board via `?present=1` still has to arm it.
@@ -73,7 +79,7 @@ export function CanvasStage() {
   return (
     <div
       className={`stage-split__stage ${styles.stage}`}
-      data-visible={shown ? 'true' : 'false'}
+      data-visible={visible ? 'true' : 'false'}
       // Visible is not the same as reachable: a board under an open panel is
       // seen but must be out of the tab order and out of the accessibility tree
       // while the panel owns the interaction, and a board behind a full-screen
@@ -85,7 +91,8 @@ export function CanvasStage() {
       {outOfScope && onStage && (
         <p className={styles.outOfScope} role="status">{t('outsideCurrentProject')}</p>
       )}
-      {(canvas?.opened ?? [active]).map((board) => {
+      <WorldSessionsProvider here={here}>
+      {(opened ?? [active]).map((board) => {
         const selected = board.sessionId === active.sessionId && board.persistence === active.persistence;
         return (
           <div
@@ -98,7 +105,7 @@ export function CanvasStage() {
             {/* Only the selected board, on a visible stage, runs its live loops
                 (presence, Evermind refresh, standup status) — a kept board, or the
                 last board held behind a full-screen route, is not being looked at. */}
-            <BoardOnScreenProvider onScreen={selected && shown} covered={shown && !onStage}>
+            <BoardOnScreenProvider onScreen={selected && visible} covered={shown && !onStage}>
               <CreationCanvas
                 sessionId={board.sessionId}
                 persistence={board.persistence}
@@ -128,6 +135,7 @@ export function CanvasStage() {
           </div>
         );
       })}
+      </WorldSessionsProvider>
     </div>
   );
 }

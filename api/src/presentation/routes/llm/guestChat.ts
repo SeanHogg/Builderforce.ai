@@ -36,6 +36,7 @@ import {
 import { wrapStreamForTrace } from '../../../application/llm/streamTrace';
 import { requestDb } from '../../../application/shared/dbHandle';
 import { GuestChatService } from '../../../application/guest/GuestChatService';
+import { freeCompletionProxy } from '../../../application/llm/gatewayCompletionProxy';
 import { guestProxy } from '../../../application/guest/guestProxy';
 import { consumeGuestRoundTrip } from '../../../application/guest/guestRoundTrips';
 import { GuestPromptService } from '../../../application/marketing/GuestPromptService';
@@ -61,7 +62,7 @@ const DEVICE_LIMIT_REACHED = 'This device has reached its free guest limit for t
 const guestLimitReached = (c: Context<HonoEnv>, reason: string | null | undefined, limit: number, error: string): Response =>
   c.json({ error, code: 'guest_limit_reached', reason, limit, terminal: true }, 429);
 
-export async function handleGuestChat(c: Context<HonoEnv>): Promise<Response> {
+export async function handleGuestChat(c: Context<HonoEnv>, freeOnly = false): Promise<Response> {
   if (!guestBrainEnabled(c.env)) {
     return c.json({ error: 'Guest chat is disabled.', code: 'guest_brain_disabled' }, 503);
   }
@@ -73,7 +74,7 @@ export async function handleGuestChat(c: Context<HonoEnv>): Promise<Response> {
   }
   const { visitorId, roomCode } = identity;
 
-  const body = await readChatBody(c);
+  const body = await readChatBody(c, freeOnly);
   if (body instanceof Response) return body;
 
   const ip = getClientIp(c);
@@ -148,7 +149,7 @@ export async function handleGuestChat(c: Context<HonoEnv>): Promise<Response> {
   }
 
   // A guest is never paid-allowed: a saturated free pool fails honestly, never onto our money.
-  const service = guestProxy(c.env);
+  const service = freeOnly ? freeCompletionProxy(c.env, body) : guestProxy(c.env);
   const traceId = newTraceId();
   const estimatedTokens = estimateRequestTokens(body.messages, undefined);
   const result = await service.complete(body, undefined, traceId, undefined, { estimatedTokens, guestTurn: true });
@@ -161,7 +162,7 @@ export async function handleGuestChat(c: Context<HonoEnv>): Promise<Response> {
   // tool-loop continuation carries no new human sentence and must not be logged
   // as one). `record` is idempotent about nothing and charges its own daily
   // ceiling, which is why the same service owns both entry points.
-  if (originalUserInput) {
+  if (originalUserInput && !freeOnly) {
     c.executionCtx.waitUntil(
       new GuestPromptService(requestDb(c))
         .record(c.env as Env, {

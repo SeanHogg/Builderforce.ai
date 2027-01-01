@@ -14,7 +14,7 @@ import type { RecordedReplay } from './recordedReplay';
 import type { WorldSessions } from './sessions/worldSessions';
 import type { WorldEditing } from './worldEditing';
 import type { WorldNotice } from './worldNotices';
-import type { WorldTown } from './worldTownRows';
+import type { WorldTown } from './worldTowns';
 
 /** The HQ room as a host supplies it: with the reader for its uploaded models, and why one cannot be shown. */
 export type HostRoom = WorldRoom & Required<Pick<WorldRoom, 'readModel' | 'modelProblem'>>;

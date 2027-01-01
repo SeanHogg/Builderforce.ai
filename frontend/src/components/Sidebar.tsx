@@ -1,4 +1,6 @@
+import { useRef } from 'react';
 import { useTranslations } from 'next-intl';
+import { useMenuKeys } from './navigation/useMenuKeys';
 import { NavAreas } from './navigation/NavAreas';
 import { NavCollapseToggle } from './navigation/NavCollapseToggle';
 import { PendingRenames } from './navigation/PendingRenames';
@@ -25,11 +27,13 @@ interface SidebarProps {
  */
 export default function Sidebar({ collapsed, onToggleCollapsed, mobileOpen = false, onMobileClose }: SidebarProps) {
   const t = useTranslations('nav');
+  const menu = useRef<HTMLElement | null>(null);
+  useMenuKeys(menu);
 
   return (
     <>
       <div className={`nav-backdrop${mobileOpen ? ' open' : ''}`} onClick={onMobileClose} aria-hidden="true" />
-      <nav className={`nav ${collapsed ? 'collapsed' : ''}${mobileOpen ? ' mobile-open' : ''}`} aria-label={t('menu')}>
+      <nav ref={menu} className={`nav ${collapsed ? 'collapsed' : ''}${mobileOpen ? ' mobile-open' : ''}`} aria-label={t('menu')}>
         {/* Mobile drawer header (hidden on desktop via CSS) */}
         <div className="nav-mobile-head">
           <span className="nav-mobile-title">{t('menu')}</span>

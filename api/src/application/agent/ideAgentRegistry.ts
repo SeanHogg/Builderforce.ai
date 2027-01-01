@@ -24,6 +24,7 @@ export const agentRow = {
   name: ideAgents.name,
   builtin_kind: ideAgents.builtinKind,
   role_keys: ideAgents.roleKeys,
+  area: ideAgents.area,
   title: ideAgents.title,
   bio: ideAgents.bio,
   skills: ideAgents.skills,

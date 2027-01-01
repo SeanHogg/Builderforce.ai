@@ -288,6 +288,8 @@ export interface LlmProxyOptions {
    *  put a hard ceiling on overflow spend (a Free tenant's primary free pool
    *  still runs — only the funded overflow path is closed). */
   disablePaidOverflow?: boolean;
+  /** Dedicated web escalation: only exact catalog FREE ids may leave the gateway. */
+  operatorFreeOnly?: boolean;
   /** Connected accounts first as ORDER, not a boundary (`fundingOrder.ts` byo_first /
    * free_first): keep connected accounts at the head (or behind the free tier with
    * `freeFirst`), but allow the gateway to continue into entitled shared routes. Absent

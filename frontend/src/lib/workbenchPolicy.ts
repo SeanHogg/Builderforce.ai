@@ -21,6 +21,7 @@
  */
 
 import { classifyShell, isReferenceSurface, rendersAppShell } from './shellRouting';
+import { CANVAS_ROUTE } from './canvas/canvasHost';
 import { lensForRoute } from './canvasLens';
 
 export type RouteBucket = 'stage' | 'workbench' | 'standalone';
@@ -64,6 +65,14 @@ const FULL_WIDTH_PATTERNS: RegExp[] = [
 /** True when this route puts a board on the stage rather than rendering a page. */
 export function isStageRoute(pathname: string): boolean {
   return lensForRoute(pathname) !== null || STAGE_PATTERNS.some((pattern) => pattern.test(pathname));
+}
+
+/**
+ * The whole World, with every session's area on the ground. Still a `workbench` destination for what a guest may open over a board,
+ * but it takes the content area itself: it is the ground the boards stand on, never a drawer over one of them.
+ */
+export function isWorldRoute(pathname: string): boolean {
+  return pathname === CANVAS_ROUTE || pathname === `${CANVAS_ROUTE}/`;
 }
 
 export function classifyRoute(pathname: string): RouteBucket {

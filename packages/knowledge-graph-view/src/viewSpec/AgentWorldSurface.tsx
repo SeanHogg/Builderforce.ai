@@ -18,10 +18,12 @@ import { CITY_VIEW, replayCommits, WorldGraphContext, WorldRigContext, type Grap
 import { railFlat, railRig, railSetFlat } from './worldRail';
 import { createHeadingStore, WorldHeadingContext } from './worldHeading';
 import { DEFAULT_KNOWLEDGE_GRAPH_LABELS } from '../labels';
-import { isPlaceTab, type AgentWorldSurfaceProps, type ReplaySelection, type SiteSignState } from './agentWorldTypes';
+import { isPlaceTab, type AgentWorldRow, type AgentWorldSurfaceProps, type ReplaySelection, type SiteSignState } from './agentWorldTypes';
 import { PLACE_COPY } from './placeTitle';
 import { useWorldVisit } from './useWorldVisit';
 import { townGround } from './worldTowns';
+import { useWorldTowns } from './useWorldTowns';
+import { TownList } from './TownList';
 import { WorldNotices } from './worldNotices';
 import { AGENT_WORLD_COPY_EN } from './agentWorldCopy';
 import { CONNECT_HOSTS } from './connectHosts';
@@ -72,12 +74,13 @@ const DEFAULT_STAGE_TARGETS: Readonly<Record<(typeof DEFAULT_STAGES)[number]['id
 const POP_MENUS: Readonly<Record<string, string>> = {
     proj: '[data-testid="agent-world-project"]', views: '[data-testid="agent-world-views"]', more: '[data-testid="agent-world-more"]', q: '.aw-hud-slot button[aria-haspopup="menu"]',
 };
+const NO_PLACES: readonly AgentWorldRow[] = [];
 const PINPOINT_TYPES = 'image/png,image/jpeg,image/webp';
 
 export function AgentWorldSurface({
     copy: copyProp, stage, worldState, replayHistory, listedAgentIds, people, onAnswer, onPause, canPause, site, onSiteAction, replay: replayProp, onReplay,
     initialTab = 'needsYou', initiallyOpen, widePanel, stageLabels, onTab, focusTab, interactive = true, covered = false,
-    asks = [], chats = [], agents = [], selected = null, reviews = [], changes = [], places = [], tabPanels, placePanels, onPlace,
+    asks = [], chats = [], agents = [], selected = null, reviews = [], changes = [], places: hostPlaces = NO_PLACES, towns, tabPanels, placePanels, onPlace,
     siteName, onSearch, onMore, hud, prompt, notInView, stages, onStage, workspacePicker, projects, onProject, onLibrary, onPinpoint, onOpenOnGithub,
     budget, branch, events, editorTree, objectView: hostObject, room, board, connectHosts = CONNECT_HOSTS, onConnect, consolidation = CONSOLIDATION_ROWS, onGo, rewind, recorded, editing, interior,
     header = 'shell', hostNeedsCount = 0, notices = [], controls, absent, visit, onVisited, session, brain, fullScreen, sessions,
@@ -88,6 +91,8 @@ export function AgentWorldSurface({
     // On a narrow screen an open drawer covers the sign's guidance, so there it starts collapsed unless the host says otherwise.
     const shell = useShellState({ initialTab, initiallyOpen: initiallyOpen ?? !(site?.guidance && narrowViewport()), focusTab, selectedId: selected?.id, onTab });
     const { open, tab, setTab, choose, pickedPlace, setPickedPlace, placeTab, setPlaceTab, fullView, openFull, closeFull, setMode } = shell;
+    // The towns stand among the host's places; what a town or a building does is theirs.
+    const town = useWorldTowns(towns, hostPlaces, copy.worldCrumb), { places } = town;
     const siteSelection = places.find(row => row.id === pickedPlace);
     const drawerSelection = siteSelection ?? people?.find(row => row.id === pickedPlace) ?? selected;
     const [replay, setReplay] = useState<ReplaySelection>(replayProp ?? { mode: 'live' });
@@ -206,10 +211,9 @@ export function AgentWorldSurface({
     const hq = useRoomInside({ room, copy, labels: stageLabels, outer: inside.crumbs(graph ? scene : null), away: atView || !!inside.scene });
     // The joined trail's first crumb is the city: climbing to it leaves a building, an object and the HQ room alike.
     const comeOut = () => { if (atView) graph!.showView(CITY_VIEW); hq.scene?.climb(0); };
-    useWorldVisit(visit, {
-        rig, away: atView || !!inside.scene || (hq.scene?.crumbs.length ?? 0) > 1, comeOut,
-        groundOf: town => townGround(town, places, room?.design), onVisited,
-    });
+    const flight = { rig, away: atView || !!inside.scene || (hq.scene?.crumbs.length ?? 0) > 1, comeOut, groundOf: (target: string) => townGround(target, places, room?.design) };
+    useWorldVisit(visit, { ...flight, onVisited: nonce => { town.arrived(visit?.town ?? null); onVisited?.(nonce); } });
+    useWorldVisit(town.asked, { ...flight, onVisited: () => town.arrived(town.asked?.town ?? null) });
     const drawerFocus = usePanelFocus(surface, open || hasObject);
     const objectFocus = usePanelFocus(surface, hasObject);
     const panelFocus = hasObject ? objectFocus : drawerFocus;
@@ -237,7 +241,7 @@ export function AgentWorldSurface({
     };
     const focusPanel = useCallback(() => { surface.current?.querySelector<HTMLButtonElement>('[data-testid="agent-world-object-close"]')?.focus(); }, []);
     // The world's places, their run state and the host's ONE place-action source (the object panel's Play / Publish).
-    const { site: worldSite, openPlace } = useWorldSite({ places, openPlace: openShellPlace, pickPlace: pickSitePlace, picked: pickedPlace,
+    const { site: worldSite, openPlace } = useWorldSite({ places, go: town.go, openPlace: openShellPlace, pickPlace: pickSitePlace, picked: pickedPlace,
         objectView: localPlace ? undefined : hostObject, canOpen: !!onPlace, focusPanel, room, editing, interior: inside.door, sessions });
     inside.opener.current = openPlace;
     const openId = worldSite.openId;
@@ -302,7 +306,7 @@ export function AgentWorldSurface({
     const railShown = (!!graph || stage != null || lotShown) && graph?.view !== 'list';
     const siteSign = <SiteSign siteName={siteName} site={effectiveSite} plan={graph?.plan} diagnostics={graph?.diagnostics} copy={copy} onAction={actOnSite} />;
     const labels = stageLabels ?? DEFAULT_KNOWLEDGE_GRAPH_LABELS;
-    const backToWorld = () => { objectView?.onClose(); comeOut(); navRig?.nav('reset'); };
+    const backToWorld = () => { objectView?.onClose(); comeOut(); navRig?.nav('reset'); town.arrived(null); };
     const place = <WorldHeaderPlace copy={copy} onWorld={backToWorld} session={session && { name: session.name, onDetails: details.toggle }}
         opened={details.view ? undefined : objectView?.title} needs={needsCount} onNeeds={() => { details.close(); choose('needsYou'); }} />;
 
@@ -326,11 +330,11 @@ export function AgentWorldSurface({
                 </WorldActivityContext.Provider></ConstructionSiteContext.Provider></WorkspaceSiteContext.Provider></WorldFiguresContext.Provider>
                 {workforce.overlay}
                 {signAnchor && effectiveSite.status !== 'loading' ? createPortal(siteSign, signAnchor) : siteSign}
-                <WorldHud copy={copy} scene={hq.scene} view={inside.scene ? null : viewCrumb} breadcrumb={hostLine || undefined} setHudSlot={setHudSlot} pending={graph ? null : labels}
+                <WorldHud copy={copy} town={town} scene={hq.scene} view={inside.scene ? null : viewCrumb} breadcrumb={hostLine || undefined} setHudSlot={setHudSlot} pending={graph ? null : labels}
                     notInView={notInView} onNotInView={graph ? () => { if (!graph.showView('list')) notWired(copy.views); } : undefined}
                     live={live} onBackToLive={backToLive} onOpenOnGithub={replaying && onOpenOnGithub ? () => onOpenOnGithub(replay) : undefined} focus={workforce.focus}
                     elevator={<>{graph ? <div ref={setElevator} className="hud aw-elevator" data-testid="agent-world-elevator" /> : null}{hq.elevator}</>} />
-                {graph?.noWebgl || rig?.noWebgl ? <p className="hud aw-nogl" role="status" data-testid="agent-world-nogl">{copy.noWebgl}</p> : null}
+                {graph?.noWebgl || rig?.noWebgl ? <><p className="hud aw-nogl" role="status" data-testid="agent-world-nogl">{copy.noWebgl}</p>{towns ? <TownList copy={copy} towns={towns} /> : null}</> : null}
                 <div className="aw-viewcol">
                     <WorldViewTools copy={copy} graph={graph} scene={graph ? scene : null} labels={labels} places={places} query={query} onQuery={search} onPickPlace={openPlace} setViews={setViews} setDiagrams={setDiagrams}
                         menu={menu} onPinpoint={pinpoint} onOpenViews={() => openMenu('views')} searchRef={searchRef} absent={absent?.more} />

@@ -145,74 +145,6 @@
 .appStudioLink { flex:none; display:inline-flex; align-items:center; gap:6px; min-height:28px; padding:2px 10px; border:1px solid var(--canvas-line); border-radius:var(--radius-md); background:var(--canvas-panel); color:var(--canvas-ink); font-size:11px; font-weight:650; white-space:nowrap; text-decoration:none; }
 .appStudioLink:hover,.appStudioLink:focus-visible { background:var(--canvas-hover); outline:none; }
 
-/* ── THE CANVAS APP BAR (no surface strip) — the phone's own chrome ────────────────────
-   `/create/<id>` on a phone is an APP SCREEN. The shell stands its header down on a
-   stage route (`globals.css`, `.shell[data-phone-chrome='stage']`) and the canvas draws
-   this instead: a 52px bar that is entirely about THIS session. `display:none` above the
-   breakpoint, where the floating cards are the chrome.
-
-   ABSOLUTE, like every other piece of canvas chrome, so the board still runs the whole
-   height of the shell behind it and everything that must clear it reads the MEASURED
-   `--canvas-top-chrome-space`. Never `position:fixed`: the persistent bottom nav owns
-   the bottom of the frame and `.app-frame` already reserves its height — a fixed band
-   here would have to subtract `--mobile-nav-height` and would be a second place that
-   number lives. */
-.canvasPhoneChrome { display:none; }
-.canvasAppBar {
-  /* One row on any phone. At 200% zoom (180px) its controls are wider than the screen: they take a second row, which the
-     measured band follows, instead of being drawn over each other with ••• off the edge. */
-  display:flex; flex-wrap:wrap; align-items:center; gap:4px;
-  min-height:52px; padding:0 6px 0 2px;
-  border-bottom:1px solid var(--canvas-line);
-  background:var(--canvas-panel);
-}
-.canvasAppBarButton {
-  display:grid; place-items:center; flex:none;
-  width:44px; height:44px; padding:0;
-  border:0; border-radius:var(--radius-md);
-  background:transparent; color:var(--canvas-ink);
-  font:400 22px/1 var(--font-sans); cursor:pointer;
-}
-.canvasAppBarButton:hover,.canvasAppBarButton:focus-visible { background:var(--canvas-hover); }
-/* A finger's size for the session's own buttons in this bar (`--bf-touch-min`); the title gives the width. */
-.canvasAppBar .sessionActionButton { width:max(30px, var(--bf-touch-min, 0px)); height:max(28px, var(--bf-touch-min, 0px)); }
-/* The session's name and its stage, as ONE control: pressing either opens the phase
-   stepper, because a stage you can read and not change is a label. */
-.canvasAppBarTitle {
-  display:flex; flex:1 1 48px; flex-direction:column; align-items:flex-start; gap:1px;
-  min-width:0; min-height:44px; padding:0 6px;
-  border:0; border-radius:var(--radius-md);
-  background:transparent; color:var(--canvas-ink);
-  font-family:var(--font-sans); text-align:left; cursor:pointer;
-}
-.canvasAppBarTitle:hover,.canvasAppBarTitle:focus-visible { background:var(--canvas-hover); }
-.canvasAppBarTitle strong { max-width:100%; overflow:hidden; font-size:15px; font-weight:700; text-overflow:ellipsis; white-space:nowrap; }
-/* The arc's hue and the arc's word — `--stage-<id>` and `nav.stage.<id>`, the same two
-   the left rail and the command bar's captions use. */
-.canvasAppBarStage { display:flex; align-items:center; gap:5px; color:var(--app-bar-stage,var(--canvas-muted)); font-size:11px; font-weight:650; }
-.canvasAppBarStage > i { width:6px; height:6px; flex:none; border-radius:var(--radius-full); background:currentColor; }
-.canvasAppBarStage[data-stage='idea'] { --app-bar-stage:var(--stage-idea); }
-.canvasAppBarStage[data-stage='make'] { --app-bar-stage:var(--stage-make); }
-.canvasAppBarStage[data-stage='run'] { --app-bar-stage:var(--stage-run); }
-.canvasAppBarStage[data-stage='measure'] { --app-bar-stage:var(--stage-measure); }
-.canvasAppBarStage[data-stage='reach'] { --app-bar-stage:var(--stage-reach); }
-.canvasAppBarFaces {
-  display:inline-flex; align-items:center; justify-content:center;
-  min-width:var(--bf-touch-min, 0px); height:max(32px, var(--bf-touch-min, 0px)); padding:0 8px 0 3px;
-  border:1px solid var(--canvas-line); border-radius:var(--radius-full);
-  background:var(--canvas-panel); color:var(--canvas-muted);
-  font:700 11px var(--font-sans); cursor:pointer;
-}
-.canvasAppBarFaces:disabled { cursor:default; }
-.canvasAppBarFaces:not(:disabled):hover,.canvasAppBarFaces:focus-visible { border-color:var(--canvas-accent); }
-.canvasAppBarFaces > i {
-  display:grid; place-items:center;
-  width:24px; height:24px;
-  border:2px solid var(--canvas-panel); border-radius:var(--radius-full);
-  font:700 9px var(--font-sans); font-style:normal;
-}
-.canvasAppBarFaces > i + i { margin-left:-8px; }
-.canvasAppBarFaces > b { margin-left:4px; font-weight:700; }
 .iconButton {
   border-color:var(--canvas-line);
   background:var(--canvas-panel);
@@ -241,26 +173,4 @@
 .phasePath[data-tone='next'] { border-color:var(--canvas-phase-ring); }
 @media (max-width:767px) {
   .phasePath { max-width:none; margin:6px 8px 0; }
-  /* The stage sheet shows every stage's readiness, so the path card folds away while it
-     is open: the sheet opens under the measured band, and the card was inside that band —
-     pushing the sheet's first row halfway down the screen, under the prompt. */
-  .canvasPhoneChrome:has(.canvasAppBarTitle[aria-expanded='true']) .phasePath { display:none; }
-}
-
-/* PHONE LAYOUT (<=767px) for this module's classes. Moved from CreationCanvas.module.css: the classes live
-   here now, so a rule written there matched nothing (CSS-Module hashing). The shell is found by
-   `data-canvas-shell` instead of a class. The editor host (`data-host="editor"`) keeps desktop chrome. */
-@media (max-width:767px) {
-  /* THE CANVAS APP BAR (and the board's tools under it), the phone's own chrome. Absolute at the
-       top of the shell, opaque, and MEASURED — `--canvas-top-chrome-space` is taken off
-       this wrapper (see `CreationCanvas.tsx`), so the band it publishes is everything in it. */
-  :global([data-canvas-shell]:not([data-host='editor'])) .canvasPhoneChrome { position:absolute; z-index:20; top:0; left:0; right:0; display:flex; flex-direction:column; }
-  /* A sheet opened from it (the ••• menu, the stage stepper, the invite panel, the template browser) goes over the prompt
-     (`.composerDock`, 21) and the Brain pill in its header row (`.brainDockLauncher`, 22). */
-  :global([data-canvas-shell]:not([data-host='editor'])) .canvasPhoneChrome:has([data-placement='sheet'], [role='dialog'], .templateFilters) { z-index:23; }
-}
-/* On a screen this short (a phone at 200% zoom) the prompt is taller than what the app bar leaves it. The bar stays on top:
-   the way back and the ••• menu must be reachable, and the box to type in is at the prompt's other end. */
-@media (max-height:480px) and (max-width:767px) {
-  :global([data-canvas-shell]:not([data-host='editor'])) .canvasPhoneChrome { z-index:23; }
 }

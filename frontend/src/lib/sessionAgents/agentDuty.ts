@@ -51,4 +51,4 @@ export function dutyToSave(option: SessionAgentOption, duty: AgentDuty): SaveSes
 
 /** True when the agent can change nothing at all: it can only answer in words. */
 export const isReadOnly = ({ access }: AgentDuty): boolean =>
-  (access.default === 'none' || access.default === 'read') && !Object.values(access.objects).some((level) => level !== 'read');
+  [access.default, ...Object.values(access.objects)].every((level) => level === 'none' || level === 'read');

@@ -235,13 +235,6 @@
 }
 .actionsSheetBody .barGroupRow > * > span { display:grid; place-items:center; width:22px; height:22px; flex:none; }
 .actionsSheetBody .barGroupRow > * > span > svg { display:block; width:16px; height:16px; }
-/* Positioned, because the invite sheet anchors `right:0` against whatever wraps the
-   chip that opens it — the same reason `.rosterInviteAnchor` exists on the bar. */
-.canvasAppBarRoster { position:relative; display:inline-flex; flex:none; align-items:center; }
-/* The invite panel anchors `bottom: calc(100% + 10px)` because every other host of it
-   is the bottom bar. This one is the TOP bar, so it opens downward — otherwise it would
-   be drawn off the top of the screen. */
-.canvasAppBarRoster > .shareMenu { top:calc(100% + 8px); right:0; bottom:auto; }
 .templateMenu {
   border-color:var(--canvas-line);
   background:var(--canvas-panel);
@@ -284,15 +277,14 @@
        bar's own menus declare: they are not opened from a bar (there is no bar at this
        width), so "above the button that opened me" has no anchor to mean anything against.
        It starts under the canvas app bar (measured), ends above the bottom navigation, and
-       scrolls between them. It covers the prompt while it is open (`.canvasPhoneChrome` in
-       chrome.module.css raises it): at 200% zoom the prompt fills everything between the
+       scrolls between them. It covers the prompt while it is open (`.region` in
+       sessionHeader.module.css raises it): at 200% zoom the prompt fills everything between the
        app bar and the navigation, so a sheet that stopped at the prompt had no height.
 
        THE TRIGGERS ARE NOT ITS BOX. Both wrappers are `position:relative` for the desktop
        popovers; left like that here, a sheet with `left:0; right:0` was as wide as the
        36px button that opened it. Static, the sheet is laid out in the phone chrome. */
-  :global([data-canvas-shell]:not([data-host='editor'])) .handoffGroup,
-  :global([data-canvas-shell]:not([data-host='editor'])) .canvasAppBarRoster { position:static; }
+  :global([data-canvas-shell]:not([data-host='editor'])) .handoffGroup { position:static; }
   :global([data-canvas-shell]:not([data-host='editor'])) .moreMenu[data-placement='sheet'] {
   top:calc(var(--canvas-top-chrome-space) + 8px);
       right:0; bottom:auto; left:0;

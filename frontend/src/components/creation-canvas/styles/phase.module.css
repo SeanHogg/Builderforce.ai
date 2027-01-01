@@ -2,7 +2,7 @@
    Split out of CreationCanvas.module.css, which keeps the board shell and the
    canvas palette (`--canvas-*`, light and dark) that every rule here reads. */
 
-/* THE PHONE'S STAGE SHEET — the phase stepper as rows (`CanvasPhoneAppBar`). `.phaseSheet`
+/* THE PHASE AS ROWS, in the session's details (`SessionDetails`). `.phaseSheet`
    is its flex column; the sheet supplies the border and background. There is no modality row
    under it any more: there is ONLY the World, and every surface is an object in it. */
 .phaseSheet { display:flex; flex-direction:column; }

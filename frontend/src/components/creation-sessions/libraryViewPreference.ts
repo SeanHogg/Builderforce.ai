@@ -12,9 +12,6 @@
  * `storage` events are part of the subscription on purpose — two tabs of the library
  * are two views of one preference, and the loser of a race should not keep showing the
  * layout the reader has since changed.
- *
- * Mirrors `lib/sessionListPreferences.ts`, the sibling convention for a stored bit of
- * canvas chrome.
  */
 
 import { useSyncExternalStore } from 'react';

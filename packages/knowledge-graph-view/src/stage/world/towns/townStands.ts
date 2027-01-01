@@ -4,7 +4,7 @@
  */
 
 import type { AgentWorldRow } from '../../../viewSpec/agentWorldTypes';
-import type { TownFacts } from '../../../viewSpec/worldTownRows';
+import type { TownFacts } from '../../../viewSpec/worldTowns';
 import { rowsIn } from '../placeRegistry';
 import { lampAt } from '../terrain/sceneryLayout';
 import { TOWN_LOT, TOWN_SITES, townLots, townSize } from '../terrain/townSites';

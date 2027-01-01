@@ -6,6 +6,7 @@
  * captions that matter most always win. Text sizes come from the mind map's label budget (ONE estimate of glyph size).
  */
 
+import { areasOverlap as overlaps } from '@builderforce/creation-canvas-contract';
 import { LINE_EM, textWidth } from '../map/labelBudget';
 import type { Band, Bounds } from './layout2d';
 
@@ -39,7 +40,7 @@ export function bandCaption(band: Band, bounds: Bounds, font: number, text: stri
     return { x, y, box: { x, y: y - font, w: textWidth(text.length, font), h: font * LINE_EM } };
 }
 
-export const overlaps = (a: Box, b: Box): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+export { overlaps };
 
 /** A uniform grid over placed boxes, so each test reads only the boxes near it (thousands of neighbours stay cheap). */
 class BoxGrid {

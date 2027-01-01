@@ -26,6 +26,7 @@ const DESCRIPTION_KEYS: Readonly<Record<string, string>> = {
   loc: 'describe.loc',
   improve: 'describe.improve',
   launch: 'describe.launch',
+  assign: 'describe.assign',
 };
 
 function problemText(t: ComposerTranslate, problem: ComposerCommandProblem): string {

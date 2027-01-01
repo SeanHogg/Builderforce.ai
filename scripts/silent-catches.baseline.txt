@@ -139,7 +139,6 @@
 ["guard","empty-catch","frontend/src/lib/onboarding/browserSectionTourHistory.ts",24]
 ["guard","empty-catch","frontend/src/lib/repoIdentifier.ts",45]
 ["guard","empty-catch","frontend/src/lib/reportError.ts",171]
-["guard","empty-catch","frontend/src/lib/sessionListPreferences.ts",38]
 ["guard","empty-catch","frontend/src/lib/storage.ts",83]
 ["guard","empty-catch","frontend/src/lib/useGuestRoom.ts",248]
 ["guard","empty-catch","frontend/src/lib/useGuestRoom.ts",259]

@@ -1,0 +1,67 @@
+/* THE SESSION'S PARTS OF THE ONE HEADER (`SessionHeaderParts`, `HeaderPeople`, `CanvasTopChrome`). The row itself is the World's
+   (`worldHeader.css`), and the container these rules measure is that header. Theme and canvas tokens only. */
+
+/* The page's header over the World: the stage starts under it (`--canvas-top-chrome-space`, measured). */
+.region {
+  position:absolute; z-index:20; top:0; left:var(--brain-dock-left, 0px); right:var(--brain-dock-right, 0px);
+  background:var(--canvas-panel); color:var(--canvas-ink);
+}
+/* An open menu or sheet goes over the prompt (21) and the Brain pill (22). */
+.region:has([data-placement='sheet'], [role='dialog'], [role='menu'], [data-open], details[open], .sheets > *, .surfaceRow input) { z-index:23; }
+/* On a screen this short (a phone at 200% zoom) the prompt reaches over the header, whose menus must stay within reach. */
+@media (max-height:480px) and (max-width:767px) { .region { z-index:23; } }
+/* A surface drawn on its own keeps its row of tools under the header. */
+.surfaceRow { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; padding:6px 10px; border-bottom:1px solid var(--canvas-line); background:var(--canvas-panel-muted); }
+/* What just happened, and the app's problems: under the header, over the stage, and nothing moves for them. */
+/* Beside the World's view controls: its questions stand at the other end. */
+.notes { position:absolute; top:calc(100% + 8px); right:76px; display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:6px; max-width:min(420px, calc(100% - 96px)); pointer-events:none; }
+.notes > * { max-width:100%; pointer-events:auto; }
+.notes:empty { display:none; }
+.notes > [data-testid='canvas-session-pill'] { box-sizing:border-box; padding:4px 10px; border:1px solid var(--canvas-line); border-radius:var(--radius-full); background:var(--canvas-panel); overflow:hidden; }
+/* Share's sheet hangs from the header's end. */
+.sheets { position:absolute; z-index:60; top:100%; right:12px; }
+/* A phone's sheets are as wide as the header, not as the button that opened them (`commandBar.module.css`). The editor keeps the desktop's. */
+@media (max-width:767px) { :global([data-canvas-shell]:not([data-host='editor'])) .sheets { position:static; } }
+
+.part, .saved { display:inline-flex; flex:none; align-items:center; min-width:0; }
+.part button { min-height:max(34px, var(--bf-touch-min, 0px)); min-width:max(34px, var(--bf-touch-min, 0px)); }
+
+/* All is well: only the dot, its sentence kept for the tooltip and for a screen reader. The pill's own look is inline. */
+@container (min-width:701px) {
+  .saved :global([role='status']):is([data-state='idle'], [data-state='syncing']) { padding:6px !important; border-color:transparent !important; background:transparent !important; }
+  .saved :global([role='status']):is([data-state='idle'], [data-state='syncing']) > span:last-child { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+}
+@container (max-width:700px) {
+  .saved, .part { min-height:44px; }
+  .part button { min-height:44px; min-width:44px; }
+}
+
+.faces { display:inline-flex; align-items:center; }
+.faces > i {
+  display:grid; place-items:center; width:24px; height:24px; box-sizing:border-box;
+  border:2px solid var(--canvas-panel); border-radius:var(--radius-full); font:700 9px var(--font-sans); font-style:normal;
+}
+.faces > i + i { margin-left:-8px; }
+.faces > b { margin-left:4px; font-weight:700; }
+.people { display:grid; gap:10px; min-width:200px; }
+.shellControls { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.shellControls:empty { display:none; }
+
+/* Session details in the World's left panel (`SessionDetails`). */
+.details { display:grid; align-content:start; gap:14px; padding:12px; color:var(--canvas-ink); font-family:var(--font-sans); }
+.details label { display:grid; gap:6px; color:var(--canvas-muted); font-size:12px; font-weight:650; }
+.details input { box-sizing:border-box; width:100%; min-height:max(36px, var(--bf-touch-min, 0px)); padding:6px 10px; border:1px solid var(--canvas-line); border-radius:var(--radius-md); background:var(--canvas-panel); color:var(--canvas-ink); font:600 14px var(--font-sans); }
+.details input:focus-visible { outline:2px solid var(--canvas-accent); outline-offset:1px; }
+.details h3 { margin:0 0 6px; color:var(--canvas-muted); font-size:12px; font-weight:650; }
+
+/* The project menu, the header's first part. Its name goes on a phone (`.lbl`, `worldHeader.css`); the button stays. */
+.project { display:flex; min-width:0; }
+.project button { min-height:max(34px, var(--bf-touch-min, 0px)); min-width:max(34px, var(--bf-touch-min, 0px)); max-width:min(30cqw, 280px); border-color:transparent; border-radius:8px; background:transparent; }
+.project button > svg { flex:none; }
+.project :global(.lbl) { overflow:hidden; font-size:13px; text-overflow:ellipsis; white-space:nowrap; }
+/* The workspace picker in that menu opens in place: the menu scrolls, so nothing in it may hang out of it. */
+.workspace { min-width:220px; margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid var(--canvas-line); font-size:12px; }
+.workspace :global([role='menu']) { position:static !important; max-width:none !important; margin-top:4px; box-shadow:none !important; }
+@container (max-width:700px) {
+  .project button { min-width:44px; min-height:44px; }
+}

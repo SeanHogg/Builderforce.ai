@@ -12,6 +12,7 @@
  * fetch wrapper is how three of those headers silently stopped being sent.
  */
 
+import type { AgentArea } from '@builderforce/agent-world/identity';
 import { AMBIENT_REQUEST_ERRORS } from '@/lib/errors/transportFailure';
 import { apiRequest } from '@/lib/apiClient';
 
@@ -220,6 +221,8 @@ export interface TeamRosterMember {
   /** The seat this row owns ('CFO', 'Manager', …), or null for the invited team. */
   seat: string | null;
   domain: Domain | null;
+  /** The area a person gave one of the workspace's own agents. */
+  area?: AgentArea;
   alwaysOn: boolean;
   /** Rendered visible and disabled — nothing is provisioned behind the seat yet. */
   locked: boolean;

@@ -21,6 +21,8 @@ export const SCAN_COMMAND_ID = "scan";
 export const SCAN_FIX_COMMAND_ID = "scan-fix";
 /** `/loc [path]`: measure the code deterministically (`loc.ts`). */
 export const LOC_COMMAND_ID = "loc";
+/** `/assign <agent>`, or just "Assign <agent>": give an agent a job in the open session. */
+export const ASSIGN_COMMAND_ID = "assign";
 export const MANIFEST_INIT_ACTION = "init";
 /** `/manifest move`: move a legacy root manifest into `.builderforce/` (`manifestMove.ts`). */
 export const MANIFEST_MOVE_ACTION = "move";
@@ -56,6 +58,8 @@ export interface ComposerCommandContext {
   trustLabel?: string;
   /** The label of the `external` choice (open the launcher in the system browser). */
   externalLabel: string;
+  /** The agents `/assign` takes, by name. Absent ⇒ this host has no session to assign one to: no `/assign`. */
+  agents?: readonly ComposerCommandChoice[];
   /**
    * Commands this host cannot run, by command id → the reason in the person's language. Such a command is listed
    * `{ ok: false, reason }` (disabled with its reason, never hidden); it wins over the workspace availability.
@@ -98,8 +102,17 @@ export function buildComposerCommands(context: ComposerCommandContext): Composer
     availability: (id === "login") !== account.signedIn ? { ok: true }
       : { ok: false, reason: account.signedIn ? account.signedInLabel : account.signedOutLabel },
   })) : [];
+  const sessionCommands: ComposerCommand[] = context.agents ? [{
+    id: ASSIGN_COMMAND_ID,
+    syntax: "/assign <agent>",
+    args: [{ name: "agent", required: true, rest: true, choices: [...context.agents] }],
+    example: `/assign ${context.agents[0]?.value ?? "CMO"}`,
+    availability: availabilityOf(ASSIGN_COMMAND_ID, { ok: true }),
+    spoken: true,
+  }] : [];
   return [
     ...accountCommands,
+    ...sessionCommands,
     {
       id: STARTER_KIT_COMMAND_ID,
       syntax: "/starter-kit <kit> [--with <extra,...>]",

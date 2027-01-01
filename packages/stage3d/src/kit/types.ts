@@ -167,6 +167,8 @@ export interface Placement {
     captions: Caption[];
     a11y: A11yItem[];
     caption: { shown: number; total: number; capped: boolean; edges?: { shown: number; total: number; capped: boolean } };
+    /** Marks that are not part of this view (the HUD's "+N not in this view"). Absent = what the caption leaves out (`total - shown`). */
+    notInView?: number;
     bounds: { min: Vec3; max: Vec3 };
     rig: CameraRig;
     /**
