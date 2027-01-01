@@ -86,6 +86,15 @@ describe('the layers of a room', () => {
     );
     expect(['desk-1', 'lamp-1', 'sofa-1'].map((id) => isRoomPieceLocked(design, id))).toEqual([true, true, false]);
   });
+
+  it('a locked piece holds what it is nested in, and that piece\'s own parents, but not its neighbours there', () => {
+    const design = building([
+      piece('desk-1'), piece('shelf-1', { parentId: 'desk-1' }), piece('lamp-1', { parentId: 'shelf-1', layerId: 'net' }), piece('bulb-1', { parentId: 'lamp-1' }),
+      piece('book-1', { parentId: 'shelf-1' }), piece('sofa-1'),
+    ], { layers: [{ id: 'net', name: 'Network', visible: true, locked: true }] });
+    expect([...immovableRoomPieces(design)].sort()).toEqual(['bulb-1', 'desk-1', 'lamp-1', 'shelf-1']);
+    expect(design.furniture.filter(({ id }) => isRoomPieceLocked(design, id)).map(({ id }) => id)).toEqual(['desk-1', 'shelf-1', 'lamp-1', 'bulb-1']);
+  });
 });
 
 describe('how high a piece stands', () => {

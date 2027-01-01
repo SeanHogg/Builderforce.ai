@@ -58,7 +58,7 @@ import {
   type PublicBoardRow,
 } from '../../application/publicApi/publicCanvasBoardService';
 import { requirePublicApiKey, type PublicApiContext } from '../../application/publicApi/publicApiAuth';
-import { keepStoredRooms } from '../../application/creation/storedRoomGuard';
+import { guardStoredRooms, keepStoredRooms } from '../../application/creation/storedRoomGuard';
 import { touchTenantApiKey } from '../../application/llm/tenantApiKeyService';
 import { parseOptionalBody, z } from './requestBody';
 
@@ -175,13 +175,16 @@ export function createPublicCanvasRoutes(db: Db): Hono<HonoEnv> {
     if (graph.objects.some((o) => o.id.toLowerCase() === id.toLowerCase())) {
       return c.json({ error: 'An item with that id already exists', code: 'ITEM_EXISTS' }, 409);
     }
-    const item: GraphObjectInput = {
-      id, kind,
+    const sent: GraphObjectInput = {
+      id, kind, roomSchema: body.roomSchema,
       resourceType: typeof body.resourceType === 'string' ? body.resourceType.slice(0, 64) : null,
       resourceId: body.resourceId == null ? null : String(body.resourceId).slice(0, 128),
       canvasData: body.geometry && typeof body.geometry === 'object' ? body.geometry : {},
       content: body.content && typeof body.content === 'object' ? body.content : { kind, title: kind },
     };
+    // The id may be one of a room taken off this board: as in the patch below, the answer carries the item as it is stored.
+    const { objects: [kept], refused } = await guardStoredRooms(db, board.id, graph.objects, [sent]);
+    const item = refused.length && kept ? kept : sent;
     const objects = [...graph.objects, item];
 
     const graphError = validCreationGraph(objects, graph.connections);
@@ -194,7 +197,7 @@ export function createPublicCanvasRoutes(db: Db): Hono<HonoEnv> {
       { type: 'canvas.item.created', objectId: id, data: { item: publicItemView(item) } },
       c.req.header('Idempotency-Key')?.slice(0, 128) || null,
     );
-    return c.json({ boardId: board.id, revision, item: publicItemView(item) }, 201);
+    return c.json({ boardId: board.id, revision, item: publicItemView(item), ...(refused.length ? { rejected: refused } : {}) }, 201);
   });
 
   /** PATCH /api/v1/boards/:boardId/items/:itemId — merge geometry and/or content. */

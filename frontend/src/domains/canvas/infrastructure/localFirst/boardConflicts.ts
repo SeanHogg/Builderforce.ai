@@ -26,7 +26,8 @@ import {
   type SyncConflict,
 } from '@builderforce/local-first';
 import { appendRecordEvent, writeRecord, type JournalContext } from './boardJournal';
-import { localProvenance, serverProvenance, withWriter } from './boardWriter';
+import { serverProvenance, withWriter } from './boardWriter';
+import { writeProvenance } from './roomDeclaration';
 import { sameServerValue, withServerBoardFields } from './boardServerForm';
 import { unuploadedMediaIn } from './heldBackRows';
 import {
@@ -219,7 +220,7 @@ export async function recordTabConflict(
     id,
     clientEntityId: existing.id,
     entityType: existing.entityType,
-    local: { ...existing, version: existing.version + 1, baseVersion: existing.version, updatedAt: at, payload: proposed, provenance: localProvenance(ctx) },
+    local: { ...existing, version: existing.version + 1, baseVersion: existing.version, updatedAt: at, payload: proposed, provenance: writeProvenance(ctx, existing, { entityType: existing.entityType, payload: proposed }) },
     remote: existing,
     reason: TAB_REASON,
     createdAt: open?.createdAt ?? at,
@@ -297,6 +298,7 @@ export async function resolveBoardConflict(plain: ConflictResolveContext, confli
           entityType: current.entityType,
           id: current.id,
           payload: local.payload,
+          designOf: local,
           destination: current.destination,
           ...(current.entityType === CANVAS_BOARD ? { syncPayload: syncedBoardPayload(local.payload as BoardPayload) } : { boardId: (local.payload as { boardId: string }).boardId }),
         });
@@ -329,6 +331,7 @@ export async function resolveBoardConflict(plain: ConflictResolveContext, confli
         entityType: current.entityType,
         id: copyId,
         payload: current.payload as ObjectPayload | EdgePayload,
+        designOf: current,
         destination: current.destination,
         boardId,
       });

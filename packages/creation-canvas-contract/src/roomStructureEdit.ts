@@ -8,7 +8,7 @@ import type { CanvasRoomDesign, RoomFurniture } from './roomDocument.js';
 import { nextKindId } from './nextKindId.js';
 import { roomLayersFrom, roomLevelsFrom } from './roomStructureRead.js';
 import {
-  MAX_ROOM_LAYERS, ROOM_STRUCTURE_LIMITS, lockedRoomPieces, roomNestingProblems, roomPieceFamily, roomPieceRoot, roomPieceWorldTransform, roomPointInto,
+  MAX_ROOM_LAYERS, ROOM_STRUCTURE_LIMITS, lockedRoomPieces, roomNestingProblems, roomPieceRoot, roomPieceWorldTransform, roomPointInto,
   type RoomNestingProblem, type RoomPieceTransform,
 } from './roomStructure.js';
 import type { RoomLayer, RoomLevel } from './roomStructureTypes.js';
@@ -58,10 +58,21 @@ export function removeRoomLayer(design: CanvasRoomDesign, id: string): CanvasRoo
   return setRoomLayers(design, (design.layers ?? []).filter((layer) => layer.id !== id || layer.locked));
 }
 
-/** Whether a piece must stay as it is: it, a piece it is nested in, or a piece nested in it is on a locked layer. */
-export function isRoomPieceLocked(design: Pick<CanvasRoomDesign, 'furniture' | 'layers'>, id: string): boolean {
+/** The pieces that must stay as they are: each on a locked layer, with all it is nested in and all that is nested in it. */
+export function immovableRoomPieces(design: Pick<CanvasRoomDesign, 'furniture' | 'layers'>): Set<string> {
   const locked = lockedRoomPieces(design);
-  return locked.size > 0 && [...roomPieceFamily(design, id)].some((member) => locked.has(member));
+  const fixed = new Set(locked);
+  if (!locked.size) return fixed;
+  const parentOf = new Map(design.furniture.map((item) => [item.id, item.parentId]));
+  for (const id of locked) {
+    for (let parent = parentOf.get(id); parent !== undefined && !fixed.has(parent); parent = parentOf.get(parent)) fixed.add(parent);
+  }
+  return fixed;
+}
+
+/** Whether a piece must stay as it is (`immovableRoomPieces`, which a caller asking for every piece reads once). */
+export function isRoomPieceLocked(design: Pick<CanvasRoomDesign, 'furniture' | 'layers'>, id: string): boolean {
+  return immovableRoomPieces(design).has(id);
 }
 
 /** The height of what a piece's position is measured from, above the floor of the level it is on. */

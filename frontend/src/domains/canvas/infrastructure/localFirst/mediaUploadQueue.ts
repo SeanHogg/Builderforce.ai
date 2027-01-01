@@ -106,6 +106,7 @@ export function createMediaUploadQueue(options: MediaUploadQueueOptions) {
           entityType: row.entityType,
           id: row.id,
           payload: rewriteMediaRefs(row.payload, mediaId, uploaded),
+          designOf: row,
           destination: row.destination,
           boardId: payload.boardId,
           dependsOn: [eventKey(CANVAS_MEDIA, mediaId, written.version)],

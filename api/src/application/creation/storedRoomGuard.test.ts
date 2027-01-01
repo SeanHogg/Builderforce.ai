@@ -11,7 +11,7 @@ vi.mock('../schedule/armObjectSchedules', () => ({ armObjectSchedulesFor: async 
 
 import { declareRoomSupport } from '@builderforce/creation-canvas-contract';
 import { commitBoardGraph } from '../canvas/commitBoardGraph';
-import { ROOM_KEPT_CODE } from './storedRoomGuard';
+import { ROOM_KEPT_CODE, keepStoredRooms } from './storedRoomGuard';
 
 const building = { schemaVersion: 3, layout: 'custom', levels: [{ id: 'up' }], furniture: [] };
 const flat = { schemaVersion: 2, layout: 'custom', furniture: [] };
@@ -39,6 +39,17 @@ describe('a whole-graph write over a version 3 room', () => {
     const { refused } = await commit([declareRoomSupport(room), note]);
     expect(written.objects).toEqual([room, note]);
     expect(refused).toEqual([]);
+  });
+
+  it('regression: the caller\'s own guard answer is written as it is, without reading the board again', async () => {
+    const kept = keepStoredRooms(before, [room, note]);
+    // A database that can only run the batch: any read throws.
+    const { refused } = await commitBoardGraph(
+      { batch: async () => undefined } as unknown as Db, {} as Env,
+      { sessionId: 's', tenantId: 1, objects: [room, note], connections: [] } as unknown as CreationGraphWrite, { before, kept },
+    );
+    expect(written.objects).toEqual(kept.objects);
+    expect(refused).toEqual(kept.refused);
   });
 
   it('a client may still take the room off the board', async () => {

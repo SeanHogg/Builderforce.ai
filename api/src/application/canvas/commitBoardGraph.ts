@@ -9,7 +9,7 @@
  * `db.batch(creationGraphStatements` appears anywhere else.
  *
  * It is also where a room a newer client made survives an older one: a write that would lower it without declaring it understands
- * the stored version keeps the stored design (`keepStoredRooms`), the rest is saved, and the kept rooms are returned as `refused`.
+ * the stored version keeps the stored design (`guardStoredRooms`), the rest is saved, and the kept rooms are returned as `refused`.
  *
  * It does not catch: a lost revision race throws out of the batch exactly as before, and each caller translates it its own
  * way (409, "not written"). The arming after a successful commit never throws.
@@ -19,12 +19,14 @@ import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { creationSessionObjects } from '../../infrastructure/database/schema';
 import { creationGraphStatements, type CreationGraphWrite } from '../creation/creationGraphWriter';
-import { keepStoredRooms, type RefusedRoom } from '../creation/storedRoomGuard';
+import { guardStoredRooms, type KeptRooms, type RefusedRoom } from '../creation/storedRoomGuard';
 import { armObjectSchedulesFor } from '../schedule/armObjectSchedules';
 
 export interface CommitBoardGraphOptions {
   /** The board's objects as they were before this write, when the caller already holds them; otherwise they are read here. */
   before?: ReadonlyArray<{ id: string; content: unknown }>;
+  /** `guardStoredRooms`' answer for this very write, when the caller needed it first: its objects are written in place of the write's own. */
+  kept?: KeptRooms;
   /** Statements that must commit in the SAME transaction (a presence row), appended after the graph's own. */
   extraStatements?: unknown[];
 }
@@ -38,7 +40,7 @@ async function storedObjects(db: Db, sessionId: string): Promise<Array<{ id: str
 
 export async function commitBoardGraph(db: Db, env: Env, write: CreationGraphWrite, options: CommitBoardGraphOptions = {}): Promise<{ refused: RefusedRoom[] }> {
   const before = options.before ?? await storedObjects(db, write.sessionId);
-  const { objects, refused } = keepStoredRooms(before, write.objects);
+  const { objects, refused } = options.kept ?? await guardStoredRooms(db, write.sessionId, before, write.objects);
   const statements = creationGraphStatements(db, { ...write, objects });
   if (options.extraStatements) statements.push(...options.extraStatements);
   await db.batch(statements as unknown as Parameters<typeof db.batch>[0]);

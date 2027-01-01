@@ -9,6 +9,7 @@ import { canvasAgentToolOf } from '@builderforce/creation-canvas-contract';
 import type { Db } from '../../../../infrastructure/database/connection';
 import type { Env } from '../../../../env';
 import { createSessionAgentRunStore } from '../../../../infrastructure/repositories/SessionAgentRunRepository';
+import { refusedRoomsIn } from '../../../creation/storedRoomGuard';
 import { runAgentCanvasTool, type AgentCanvasToolRunResult, type RunAgentCanvasToolInput } from '../../runAgentCanvasTool';
 import { reportCaughtError } from '../../../observability/caughtErrorReporter';
 import { agentRefsOf } from '../sessionAgentIdentity';
@@ -41,14 +42,20 @@ async function addCanvasStep(
   tenantId: number, runId: number, call: Pick<RunAgentCanvasToolInput, 'tool' | 'args'>, outcome: AgentCanvasToolRunResult,
   store: SessionAgentRunStore, now: Date,
 ): Promise<void> {
-  if (await store.countSteps(tenantId, runId) >= RUN_STEPS_MAX) return;
-  // The tool can turn a call down after it was allowed (a missing field, no such object): that is a call that did not work.
-  const ok = outcome.status === 'ok' && outcome.result.ok !== false;
+  if (await store.countSteps(tenantId, runId) >= RUN_STEPS_MAX) {
+    // An approved change is not checked against the run first, so it can land with no room left for its step.
+    if (outcome.status === 'ok' && outcome.written) throw new Error(`run_full: \`${call.tool}\` changed the board and its step was not recorded`);
+    return;
+  }
+  // The tool can turn a call down after it was allowed (a missing field, no such object), and the board can keep a room's stored
+  // design: that is a call that did not work.
+  const error = outcome.status === 'ok' ? refusedRoomsIn(outcome.result)[0]?.error ?? (outcome.result.ok === false ? String(outcome.result.error ?? '') : null) : null;
+  const ok = outcome.status === 'ok' && error === null;
   await store.addSteps(tenantId, runId, [{
     ok,
     input: boundedStep({
       eventId: `canvas:${crypto.randomUUID()}`, type: 'canvas', tool: call.tool, title: call.tool,
-      detail: outcome.status === 'refused' ? outcome.reason : ok ? JSON.stringify(call.args) : String(outcome.result.error ?? ''),
+      detail: outcome.status === 'refused' ? outcome.reason : error ?? JSON.stringify(call.args),
       objectIds: outcome.status === 'ok' ? outcome.changedIds ?? [] : [],
       wrote: ok && outcome.status === 'ok' && outcome.written && outcome.result.pending !== true,
     }),

@@ -40,6 +40,8 @@ export function serverFormOf(entityType: string, payload: unknown): unknown {
   if (entityType !== CANVAS_OBJECT) return payload;
   const form: Record<string, unknown> = { ...payload, canvasData: payload.canvasData ?? {}, content: payload.content ?? {} };
   for (const field of NULLABLE_OBJECT_FIELDS) form[field] = payload[field] ?? null;
+  // An event's room declaration (`roomDeclaration.ts`) is about the write: no record holds it.
+  delete form.roomSchema;
   return form;
 }
 

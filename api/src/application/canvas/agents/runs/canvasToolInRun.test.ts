@@ -4,7 +4,7 @@ const runTool = vi.hoisted(() => vi.fn());
 vi.mock('../../runAgentCanvasTool', () => ({ runAgentCanvasTool: runTool }));
 
 import { memoryRunStore, type MemoryRunStore } from './__fixtures__/memoryRunStore';
-import { runCanvasToolInRun } from './canvasToolInRun';
+import { recordCanvasStep, runCanvasToolInRun } from './canvasToolInRun';
 import { RUN_STEPS_MAX, boundedStep, toRunDetail, type RunInput, type SessionRunRow } from './sessionAgentRunModel';
 
 const at = new Date();
@@ -67,6 +67,25 @@ describe('a canvas call made inside a run', () => {
     expect(runTool).not.toHaveBeenCalled();
     expect(await call({ tool: 'canvas.board.read', args: {} })).toMatchObject({ status: 'ok' });
     expect(await store.countSteps(7, run.id)).toBe(RUN_STEPS_MAX);
+  });
+
+  it('regression: a change whose room kept its stored design is not recorded as done', async () => {
+    const rejected = [{ objectId: 'o1', code: 'canvas_room_needs_newer_client', error: 'The room design was kept.' }];
+    runTool.mockResolvedValue({ status: 'ok', revision: 5, written: true, result: { ok: true, rejected }, changedIds: [] });
+    await call();
+    expect(await steps()).toMatchObject([{ ok: false, wrote: false, objectIds: [], evidence: false, detail: 'The room design was kept.' }]);
+  });
+
+  it('regression: an approved change that lands in a full run is reported, not dropped silently', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    store.countSteps = async () => RUN_STEPS_MAX;
+    const landed = { status: 'ok' as const, revision: 5, written: true, result: { ok: true }, changedIds: ['o1'] };
+    await recordCanvasStep({} as never, 7, run.id, input(), landed, store);
+    expect(logged).toHaveBeenCalledWith('[caught-error]', expect.objectContaining({ operation: 'recordCanvasStep', message: expect.stringContaining('run_full') }));
+    logged.mockClear();
+    await recordCanvasStep({} as never, 7, run.id, input(), { ...landed, written: false }, store);
+    expect(logged).not.toHaveBeenCalled();
+    logged.mockRestore();
   });
 
   it('regression: a change that landed is answered as done when it could not be recorded', async () => {

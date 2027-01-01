@@ -27,7 +27,7 @@
 import { contentKeepingStoredRoom, isCreationObjectKind } from '@builderforce/creation-canvas-contract';
 import { conflict, rejected } from '../../sync/importers/importOutcomes';
 import { MAX_CREATION_OBJECTS, objectDeleteStatements, objectUpsertStatement, type GraphObjectInput } from '../creationGraphWriter';
-import { ROOM_KEPT_CODE } from '../storedRoomGuard';
+import { ROOM_KEPT_CODE, removedRoomsOf } from '../storedRoomGuard';
 import { validateResourceAccess } from '../resourceAccess';
 import { boardOfObject, countBoardObjects, objectsOnBoard, storedObjectContent } from './canvasGraphReads';
 import { optionalText, payloadRecord, readBoardId, type Parsed } from './canvasSyncPayload';
@@ -109,7 +109,8 @@ export const importSyncedCanvasObject = createBoardChildImporter<ObjectFields>({
   async settle(db, { session }, fields) {
     const { object } = fields;
     if (object.kind !== 'room') return null;
-    const content = contentKeepingStoredRoom(await storedObjectContent(db, session.id, object.id), object);
+    const stored = await storedObjectContent(db, session.id, object.id) ?? (await removedRoomsOf(db, session.id, [object]))[0]?.content;
+    const content = contentKeepingStoredRoom(stored, object);
     return content && { fields: { ...fields, object: { ...object, content } }, detail: ROOM_KEPT_CODE };
   },
   upsert: {

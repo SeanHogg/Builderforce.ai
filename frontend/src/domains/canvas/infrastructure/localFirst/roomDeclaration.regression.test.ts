@@ -1,0 +1,110 @@
+// @vitest-environment jsdom
+/** A room an older app lowered offline must not be declared by the updated app that sends it. */
+import { indexedDB } from 'fake-indexeddb';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { JournalEvent, LocalRecord } from '@builderforce/local-first';
+import type { CanvasObject } from '../../domain/canvasObject';
+import { commitBoardDiff, createBoard } from './boardCommit';
+import { recordTabConflict, resolveBoardConflict } from './boardConflicts';
+import { appendRecordEvent, writeRecord } from './boardJournal';
+import { CANVAS_OBJECT, type ObjectPayload } from './boardRecords';
+import { readBoard } from './boardReplica';
+import { sameServerValue } from './boardServerForm';
+import { ACCOUNT, boardOf, openTestStore, testContext, uuid } from './boardTestkit';
+import { localProvenance, serverProvenance } from './boardWriter';
+
+const flat = { schemaVersion: 2, layout: 'custom', furniture: [] };
+const open: Array<{ close(): void }> = [];
+afterEach(() => { for (const handle of open.splice(0)) handle.close(); });
+
+/** A saved board with one room, whose record then reads as `provenance` wrote it. */
+async function roomWrittenBy(provenance: LocalRecord['provenance']) {
+  const store = openTestStore(indexedDB, `room-declaration-${uuid()}`);
+  open.push(store);
+  const ctx = testContext(store);
+  const [boardId, roomId] = [uuid(), uuid()];
+  const room = { id: roomId, type: 'creation', position: { x: 0, y: 0 }, data: { kind: 'room', title: 'HQ', roomDesign: flat } } as unknown as CanvasObject;
+  await createBoard(ctx, { boardId, destination: ACCOUNT, header: { title: 'B' }, board: boardOf([room]) });
+  const stored = () => store.read(async (tx) => (await tx.get<ObjectPayload>(CANVAS_OBJECT, roomId))!);
+  await store.transact(async (tx) => {
+    const row = (await tx.get<ObjectPayload>(CANVAS_OBJECT, roomId))!;
+    await tx.put({ ...row, version: row.version + 1, baseVersion: row.version, provenance }, row.version);
+  });
+  const edit = async (patch: Record<string, unknown>) => {
+    const { board } = (await readBoard(store, boardId))!;
+    const next = boardOf(board.nodes.map((node) => ({ ...node, data: { ...node.data, ...patch } }) as CanvasObject), board.edges);
+    await commitBoardDiff(ctx, boardId, board, next);
+  };
+  /** The payload of the room's newest event. */
+  const sent = async () => {
+    const events: JournalEvent[] = [];
+    await store.read((tx) => tx.scanPending((event) => { if (event.clientEntityId === roomId) events.push(event as JournalEvent); }));
+    return events.sort((a, b) => a.localSequence - b.localSequence).at(-1)!.payload;
+  };
+  return { store, ctx, boardId, roomId, stored, edit, sent };
+}
+const older = localProvenance({ deviceId: 'device-a' });
+
+describe('the declaration of a room follows whoever made its design', () => {
+  it('regression: renaming a room an older app lowered does not declare it', async () => {
+    const { edit, sent } = await roomWrittenBy(older);
+    await edit({ title: 'Renamed' });
+    expect(await sent()).toMatchObject({ content: { title: 'Renamed' } });
+    expect(await sent()).not.toHaveProperty('roomSchema');
+  });
+
+  it('changing the design here declares it, and later edits carry that', async () => {
+    const { edit, sent, stored } = await roomWrittenBy(older);
+    await edit({ roomDesign: { ...flat, sky: '#112233' } });
+    expect(await sent()).toMatchObject({ roomSchema: 3 });
+    await edit({ title: 'Renamed' });
+    expect(await sent()).toMatchObject({ content: { title: 'Renamed' }, roomSchema: 3 });
+    expect((await stored()).payload).not.toHaveProperty('roomSchema');
+  });
+
+  it('a room read in from the server is declared on its first edit', async () => {
+    const { edit, sent } = await roomWrittenBy(serverProvenance());
+    await edit({ title: 'Renamed' });
+    expect(await sent()).toMatchObject({ roomSchema: 3 });
+  });
+
+  it('regression: sending a row again, or keeping mine in a conflict, does not declare an older app\'s room', async () => {
+    const { store, ctx, boardId, stored, sent } = await roomWrittenBy(older);
+    const row = await stored();
+    await store.transact((tx) => appendRecordEvent(tx, row, { boardId, idempotencyKey: 'again' }));
+    expect(await sent()).not.toHaveProperty('roomSchema');
+    await store.transact((tx) => tx.putConflict({
+      id: 'c', clientEntityId: row.id, entityType: CANVAS_OBJECT, local: row, remote: { ...row, version: 9, provenance: serverProvenance() },
+      reason: 'same_object_edited', createdAt: row.updatedAt,
+    }));
+    await resolveBoardConflict({ ...ctx, store }, 'c', 'mine');
+    expect((await stored()).version).toBe(row.version + 1);
+    expect(await sent()).not.toHaveProperty('roomSchema');
+  });
+
+  it('regression: a rewritten media link carries the declaration of the row it rewrites', async () => {
+    const { store, ctx, boardId, stored, sent } = await roomWrittenBy(older);
+    const row = await stored();
+    const payload = { ...row.payload, content: { ...row.payload.content, roomDesign: { ...flat, furniture: [{ id: 'a', kind: 'picture', imageUrl: 'https://files.example/p' }] } } };
+    await store.transact((tx) => writeRecord(tx, ctx, row, { entityType: CANVAS_OBJECT, id: row.id, payload, designOf: row, destination: row.destination, boardId }));
+    expect(await sent()).not.toHaveProperty('roomSchema');
+  });
+
+  it('a proposal kept from another tab is declared only when that tab made the design', async () => {
+    const { store, ctx, stored, sent } = await roomWrittenBy(older);
+    const row = await stored();
+    const propose = (content: Record<string, unknown>) => store.transact((tx) => recordTabConflict(tx, ctx, row, { ...row.payload, content: { ...row.payload.content, ...content } }));
+    await propose({ title: 'Mine' });
+    await resolveBoardConflict({ ...ctx, store }, `tab:${CANVAS_OBJECT}:${row.id}`, 'mine');
+    expect(await sent()).toMatchObject({ content: { title: 'Mine' } });
+    expect(await sent()).not.toHaveProperty('roomSchema');
+    await propose({ roomDesign: { ...flat, sky: '#112233' } });
+    await resolveBoardConflict({ ...ctx, store }, `tab:${CANVAS_OBJECT}:${row.id}`, 'mine');
+    expect(await sent()).toMatchObject({ roomSchema: 3 });
+  });
+
+  it('regression: a declared event still equals the record it was sent from, so an own echo is no conflict', () => {
+    const payload = { boardId: 'b', kind: 'room', canvasData: {}, content: { title: 'HQ' } };
+    expect(sameServerValue(CANVAS_OBJECT, payload, { ...payload, roomSchema: 3 })).toBe(true);
+  });
+});

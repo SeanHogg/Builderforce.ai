@@ -8,6 +8,7 @@
 import type { Db } from '../../../infrastructure/database/connection';
 import type { Env } from '../../../env';
 import type { CanvasEditRequest } from '../../../domain/approval/canvasEditApproval';
+import { refusedRoomsIn } from '../../creation/storedRoomGuard';
 import { runAgentCanvasTool, type RunAgentCanvasToolInput } from '../runAgentCanvasTool';
 import { findSessionAgents } from './sessionAgentAssignments';
 import { recordCanvasStep } from './runs/canvasToolInRun';
@@ -48,5 +49,8 @@ export async function applyApprovedCanvasEdit(db: Db, env: Env, { tenantId, appr
   }
   // The tool itself can turn the call down (the object is gone, a required field is missing): that is not an applied change.
   if (outcome.result.ok === false) return { ok: false, error: String(outcome.result.error ?? 'The change could not be applied to the board as it is now.') };
+  // A room kept its stored design: what was approved is not what the board now holds.
+  const [kept] = refusedRoomsIn(outcome.result);
+  if (kept) return { ok: false, error: `${kept.error} The rest of the change was saved. Reject the request.` };
   return { ok: true };
 }

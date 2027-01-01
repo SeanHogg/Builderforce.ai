@@ -156,6 +156,15 @@ describe('asking first', () => {
   });
 });
 
+it('regression: a room that kept its stored design is said to the agent and is not among the changed objects', async () => {
+  const refused = [{ objectId: CARD, code: 'canvas_room_needs_newer_client', error: 'The room design was kept.' }];
+  rewrite.mockImplementation(async (_db: unknown, _env: unknown, input: RewriteBoardGraphInput<unknown>) => {
+    const decision = input.edit(graph);
+    return { status: 'written', revision: 5, refused, result: (decision as { result: unknown }).result };
+  });
+  expect(await call({ actingAgentRef: 'agent-1' }, deps([assigned('agent-1', edits)]))).toMatchObject({ status: 'ok', result: { rejected: refused }, changedIds: [] });
+});
+
 describe('a cloud run, which no person is behind', () => {
   it('works under the board role of whoever saved its assignment', async () => {
     expect(await call({ userId: null, actingAgentRef: 'agent-1' }, deps([assigned('agent-1', edits)]))).toMatchObject({ status: 'ok' });

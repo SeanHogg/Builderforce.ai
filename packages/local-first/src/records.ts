@@ -173,6 +173,11 @@ export interface LocalRecord<T = unknown> {
      * it is never upgraded to one.
      */
     evidence?: 'client-reported' | 'server-observed';
+    /**
+     * A canvas room only: the newest room design version that the code which made this record's design reads. Absent on
+     * records of other kinds, on server read-ins, and on what an app without it wrote.
+     */
+    roomSchema?: number;
     policyVersion?: string;
     auditVersion?: string;
     modelVersion?: string;

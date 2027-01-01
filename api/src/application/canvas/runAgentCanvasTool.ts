@@ -168,10 +168,11 @@ export async function runAgentCanvasTool(
       ? { status: 'refused', code: 'access_denied', reason: `This change needs a person's approval, and it could not be requested: ${raised.error}. Nothing changed.` }
       : { status: 'refused', code: 'awaiting_approval', approvalId: raised.approvalId, reason: 'A person must approve this change first. They have been asked; it is applied when they approve. Nothing changed yet, so do not repeat the call.' };
   }
+  // A room that kept its stored design is said to the agent, and is not among the changed objects: that change was not made.
+  const refused = outcome.status === 'written' ? outcome.refused ?? [] : [];
   return {
     status: 'ok', revision: outcome.revision, written: outcome.status === 'written',
-    // A room that kept its stored design is said to the agent, so it does not report a change that was not made.
-    result: outcome.status === 'written' && outcome.refused ? { ...call.result, rejected: outcome.refused } : call.result,
-    ...(call.changedIds ? { changedIds: call.changedIds } : {}),
+    result: refused.length ? { ...call.result, rejected: refused } : call.result,
+    ...(call.changedIds ? { changedIds: call.changedIds.filter((id) => !refused.some((room) => room.objectId === id)) } : {}),
   };
 }

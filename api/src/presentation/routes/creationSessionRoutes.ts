@@ -102,7 +102,7 @@ import { sendTransactionalEmail } from '../../application/email/sendEmail';
 import { isEmailConfigured, sendCreationSessionInviteEmail } from '../../infrastructure/email/EmailService';
 import { reportCaughtError, reportedFallback } from '../../application/observability/caughtErrorReporter';
 import { commitBoardGraph } from '../../application/canvas/commitBoardGraph';
-import { keepStoredRooms } from '../../application/creation/storedRoomGuard';
+import { commandWithoutRoomSupport, guardStoredRooms, refusedCommands } from '../../application/creation/storedRoomGuard';
 import { bumpPublicCanvasVersion, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { removeAllSessionAgents } from '../../application/canvas/agents/sessionAgentAssignments';
 import { isOutcomePhase, normalizeOutcomeAction, recordOutcomeEvent } from '../../application/outcomes/outcomeLedger';
@@ -2116,7 +2116,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
           if (objects.some((object) => object.id === id)) { reject(index, 'Object id already exists'); return; }
           const resourceRef = command.resourceRef && typeof command.resourceRef === 'object' ? command.resourceRef as { type?: unknown; id?: unknown } : null;
           objects.push({
-            id, kind,
+            id, kind, roomSchema: command.roomSchema,
             resourceType: typeof resourceRef?.type === 'string' ? resourceRef.type : null,
             resourceId: typeof resourceRef?.id === 'string' || typeof resourceRef?.id === 'number' ? String(resourceRef.id) : null,
             canvasData: command.geometry && typeof command.geometry === 'object' ? command.geometry : {},
@@ -2177,10 +2177,8 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     if (resourceError) return c.json({ error: resourceError, code: 'RESOURCE_ACCESS_DENIED', rejected }, 403);
     // Rooms this client would have lowered without knowing keep their stored design (the commit sees to it); the command that
     // touched one last says so here, because the answer is part of the event the commit writes.
-    for (const room of keepStoredRooms(storedObjects, objects).refused) {
-      const index = commands.map((command) => command.type === 'graph.replace' || command.objectId === room.objectId).lastIndexOf(true);
-      rejected.push({ index, ...room });
-    }
+    const kept = await guardStoredRooms(db, access.session.id, storedObjects, objects);
+    rejected.push(...refusedCommands(commands, kept.refused));
     const nextRevision = access.session.canvasRevision + 1;
     const userId = c.get('userId') as string;
     const result = { accepted, rejected, serverIds: Object.fromEntries(clientIds), revision: nextRevision, savedAt: new Date().toISOString() };
@@ -2196,14 +2194,14 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
       revision: nextRevision,
       actorType: 'user', actorRef: userId, authorUserId: userId,
       eventType: 'canvas.commands_applied',
-      eventPayload: { commands, result },
+      eventPayload: { commands: commands.map(commandWithoutRoomSupport), result },
       idempotencyKey,
       viewport: access.session.viewport,
       snapshotViewport: personalViewport ?? access.session.viewport,
       // NOT swallowed here: a snapshot conflict means a concurrent writer took this
       // revision, and the caller has to be told — it is translated into the 409 below.
       snapshotOnConflictDoNothing: false,
-      }, { extraStatements: personalViewport ? [writePresenceStatement(db, access.session.id, userId, { viewport: personalViewport })] : [] });
+      }, { before: storedObjects, kept, extraStatements: personalViewport ? [writePresenceStatement(db, access.session.id, userId, { viewport: personalViewport })] : [] });
     } catch (error) {
       // The If-Match check above is necessarily a read before this transaction.
       // A concurrent writer can commit the same next revision (or idempotency key)

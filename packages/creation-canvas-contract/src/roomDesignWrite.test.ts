@@ -27,6 +27,23 @@ describe('contentKeepingStoredRoom', () => {
     expect(contentKeepingStoredRoom(undefined, { kind: 'room', content: { roomDesign: flat } })).toBeNull();
   });
 
+  it('regression: a write that keeps the number 3 but leaves out the levels or layers keeps the stored room', () => {
+    const emptied = { ...building, levels: undefined };
+    expect(contentKeepingStoredRoom(stored, { kind: 'room', content: { roomDesign: emptied } })).toMatchObject({ roomDesign: building });
+
+    const two = { ...building, levels: [{ id: 'up' }, { id: 'attic' }], layers: [{ id: 'walls' }] };
+    const keeping = (roomDesign: unknown, roomSchema?: number) =>
+      contentKeepingStoredRoom({ roomDesign: two }, { kind: 'room', content: { roomDesign }, ...(roomSchema ? { roomSchema } : {}) });
+    expect(keeping({ ...two, levels: [{ id: 'up' }] })).toEqual({ roomDesign: two });
+    expect(keeping({ ...two, layers: [] })).toEqual({ roomDesign: two });
+    expect(keeping({ ...two, levels: [{ id: 'up' }] }, 3)).toBeNull();
+    expect(keeping({ ...two, levels: [...two.levels, { id: 'roof' }] })).toBeNull();
+  });
+
+  it('does not protect a stored design that only carries the number 3', () => {
+    expect(contentKeepingStoredRoom({ roomDesign: { ...flat, schemaVersion: 3 } }, { kind: 'room', content: { roomDesign: flat } })).toBeNull();
+  });
+
   it('declares support on rooms only', () => {
     expect(declareRoomSupport({ kind: 'room' })).toEqual({ kind: 'room', roomSchema: 3 });
     expect(declareRoomSupport({ kind: 'note' })).toEqual({ kind: 'note' });

@@ -29,10 +29,9 @@ import {
   type LocalFirstTransaction,
   type LocalRecord,
 } from '@builderforce/local-first';
-import { declareRoomSupport } from '@builderforce/creation-canvas-contract';
-import { CANVAS_OBJECT, CANVAS_RECORD_SCHEMA_VERSION, boardCreateKey, eventKey, type ObjectPayload } from './boardRecords';
-import { localProvenance } from './boardWriter';
+import { CANVAS_RECORD_SCHEMA_VERSION, boardCreateKey, eventKey } from './boardRecords';
 import { unuploadedMediaIn } from './heldBackRows';
+import { eventPayloadOf, writeProvenance, type RoomWrite } from './roomDeclaration';
 
 export interface JournalContext {
   deviceId: string;
@@ -41,7 +40,7 @@ export interface JournalContext {
   now?: () => Date;
 }
 
-export interface RecordWrite<T> {
+export interface RecordWrite<T> extends RoomWrite {
   entityType: LocalEntityType;
   id: string;
   payload: T;
@@ -69,10 +68,6 @@ async function queuedEventsOf(tx: LocalFirstTransaction, record: LocalRecord): P
   }, record.destination);
   return queued;
 }
-
-/** What a record's event carries. An object says which rooms this client reads; the record itself does not, so it still equals the server's. */
-const eventPayloadOf = (record: LocalRecord): unknown =>
-  record.entityType === CANVAS_OBJECT ? declareRoomSupport(record.payload as ObjectPayload) : record.payload;
 
 /** Enqueue the event of a record just written (see the module comment for the rules). */
 export async function appendRecordEvent(
@@ -124,7 +119,7 @@ export async function writeRecord<T>(
       updatedAt: write.keepUpdatedAt ? existing.updatedAt : stamp,
       payload: write.payload,
       // This write's author: the next tab to commit over it can tell its own bump from another tab's.
-      provenance: localProvenance(ctx),
+      provenance: writeProvenance(ctx, existing, write),
       ...(write.deleted ? { deletedAt: stamp } : {}),
     };
   } else {
@@ -138,7 +133,7 @@ export async function writeRecord<T>(
         occurredAt: stamp,
         schemaVersion: CANVAS_RECORD_SCHEMA_VERSION,
       }),
-      provenance: localProvenance(ctx),
+      provenance: writeProvenance(ctx, undefined, write),
     };
   }
   await tx.put(record, existing?.version);
