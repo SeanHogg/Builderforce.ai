@@ -36,7 +36,7 @@ import {
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { broadcastRoom, creationSessionRoomName } from '../../infrastructure/relay/broadcastRoom';
 import { commitBoardGraph } from './commitBoardGraph';
-import type { RefusedRoom } from '../creation/storedRoomGuard';
+import { guardStoredRooms, type RefusedRoom } from '../creation/storedRoomGuard';
 import {
   isCreationEventWriteConflict,
   type GraphConnectionInput,
@@ -78,6 +78,8 @@ export interface RewriteBoardGraphInput<T> {
   edit: (graph: BoardGraph) => BoardGraphEdit<T>;
   /** Storage-cap options; `exempt` names a system or cleanup write. */
   guard?: StorageGuardOptions;
+  /** Write nothing when a room would keep its stored design (`refused`), instead of saving the rest. */
+  allOrNothing?: boolean;
 }
 
 export type RewriteBoardGraphOutcome<T> =
@@ -87,6 +89,8 @@ export type RewriteBoardGraphOutcome<T> =
   | { status: 'unchanged'; revision: number; result: T }
   /** `refused`: rooms that kept their stored design (`keepStoredRooms`); absent when there are none. */
   | { status: 'written'; revision: number; result: T; refused?: RefusedRoom[] }
+  /** An `allOrNothing` write in which these rooms would have kept their stored design: nothing was saved. */
+  | { status: 'refused'; revision: number; result: T; refused: RefusedRoom[] }
   /** A concurrent writer took the revision, or the write failed (and was reported). */
   | { status: 'conflict'; revision: number; result: T };
 
@@ -130,14 +134,18 @@ export async function rewriteBoardGraph<T>(
   const decision = input.edit(before);
   if ('unchanged' in decision) return { status: 'unchanged', revision: session.revision, result: decision.unchanged };
 
+  const stored = before.objects.map((object) => ({ id: object.id, content: object.content }));
+  const kept = await guardStoredRooms(db, session.id, stored, decision.graph.objects, 'automation');
+  const { refused } = kept;
+  if (input.allOrNothing && refused.length) return { status: 'refused', revision: session.revision, result: decision.result, refused };
+
   // The board history grows by one event and a snapshot per write: refuse at the storage cap (402),
   // outside the try below so the refusal is never swallowed as a "conflict".
   await assertTenantStorageAvailable(db, input.tenantId, { env, ...input.guard });
 
   const revision = session.revision + 1;
-  let refused: RefusedRoom[];
   try {
-    ({ refused } = await commitBoardGraph(db, env, {
+    await commitBoardGraph(db, env, {
       sessionId: session.id,
       tenantId: input.tenantId,
       objects: decision.graph.objects,
@@ -155,7 +163,7 @@ export async function rewriteBoardGraph<T>(
       // The loss must SURFACE here so it can be reported as "not written" rather
       // than silently recorded as a success that never happened.
       snapshotOnConflictDoNothing: false,
-    }, { before: before.objects.map((object) => ({ id: object.id, content: object.content })) }));
+    }, { before: stored, kept });
   } catch (error) {
     if (!isCreationEventWriteConflict(error)) {
       reportCaughtError(error, { source: 'application/canvas/rewriteBoardGraph.ts', operation: input.operation });

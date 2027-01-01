@@ -18,7 +18,7 @@ const input = (over: Record<string, unknown> = {}) => ({
   tenantId: 7, sessionId: 's1', userId: 'u1', tool: 'canvas.objects.update', args: { objectId: 'o1' }, agent: { id: 'writer', runId: run.id }, ...over,
 });
 const call = (over: Record<string, unknown> = {}) => runCanvasToolInRun({} as never, {} as never, input(over), store);
-const steps = async () => toRunDetail(run, await store.children(7, [run.id]), new Date()).steps;
+const steps = async () => toRunDetail(run, await store.children(7, run.id), new Date()).steps;
 
 beforeEach(async () => {
   store = memoryRunStore();

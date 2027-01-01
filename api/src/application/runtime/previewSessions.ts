@@ -166,19 +166,22 @@ export async function checkPreviewCapacity(
   return { ok: true };
 }
 
+/** What a lease read returns, whichever key found it. */
+const LEASE_COLUMNS = {
+  executionId: previewSessions.executionId,
+  projectId: previewSessions.projectId,
+  port: previewSessions.port,
+  status: previewSessions.status,
+  detail: previewSessions.detail,
+  lastSeenAt: previewSessions.lastSeenAt,
+};
+
 /** The lease for one execution, or null. */
 export async function loadPreviewSession(
   db: Db, tenantId: number, executionId: number,
 ): Promise<PreviewSessionRow | null> {
   const [row] = await db
-    .select({
-      executionId: previewSessions.executionId,
-      projectId: previewSessions.projectId,
-      port: previewSessions.port,
-      status: previewSessions.status,
-      detail: previewSessions.detail,
-      lastSeenAt: previewSessions.lastSeenAt,
-    })
+    .select(LEASE_COLUMNS)
     .from(previewSessions)
     .where(scopedToTenant(previewSessions, tenantId, eq(previewSessions.executionId, executionId)))
     .limit(1);
@@ -194,14 +197,7 @@ export async function loadProjectPreviewSession(
   db: Db, tenantId: number, projectId: number,
 ): Promise<PreviewSessionRow | null> {
   const [row] = await db
-    .select({
-      executionId: previewSessions.executionId,
-      projectId: previewSessions.projectId,
-      port: previewSessions.port,
-      status: previewSessions.status,
-      detail: previewSessions.detail,
-      lastSeenAt: previewSessions.lastSeenAt,
-    })
+    .select(LEASE_COLUMNS)
     .from(previewSessions)
     .where(scopedToTenant(
       previewSessions, tenantId,

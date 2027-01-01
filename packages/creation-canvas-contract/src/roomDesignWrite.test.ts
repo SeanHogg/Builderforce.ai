@@ -40,6 +40,23 @@ describe('contentKeepingStoredRoom', () => {
     expect(keeping({ ...two, levels: [...two.levels, { id: 'roof' }] })).toBeNull();
   });
 
+  it('regression: a write that drops a binding or a parent from a piece it keeps, keeps the stored room', () => {
+    const at = { position: [0, 0, 0], yaw: 0, scale: [1, 1, 1] };
+    const desk = { id: 'desk', kind: 'desk', ...at };
+    const lamp = { id: 'lamp', kind: 'lamp', ...at };
+    const binding = { kind: 'agent', id: 'writer' };
+    const linked = { ...building, furniture: [{ ...desk, binding }, { ...lamp, parentId: 'desk' }] };
+    const keeping = (furniture: unknown[], roomSchema?: number) =>
+      contentKeepingStoredRoom({ roomDesign: linked }, { kind: 'room', content: { roomDesign: { ...building, furniture } }, ...(roomSchema ? { roomSchema } : {}) });
+    expect(keeping([{ ...desk, binding }, { ...lamp, parentId: 'desk' }])).toBeNull();
+    expect(keeping([desk, { ...lamp, parentId: 'desk' }])).toEqual({ roomDesign: linked });
+    expect(keeping([{ ...desk, binding }, lamp])).toEqual({ roomDesign: linked });
+    expect(keeping([desk, lamp], 3)).toBeNull();
+    // Taking a piece out is an edit, also when it was the parent of one that stays.
+    expect(keeping([{ ...desk, binding }])).toBeNull();
+    expect(keeping([lamp])).toBeNull();
+  });
+
   it('does not protect a stored design that only carries the number 3', () => {
     expect(contentKeepingStoredRoom({ roomDesign: { ...flat, schemaVersion: 3 } }, { kind: 'room', content: { roomDesign: flat } })).toBeNull();
   });

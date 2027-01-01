@@ -15,7 +15,7 @@
  *
  * Measured 2026-10-17 on core, at its Neon storage ceiling: canvas command bodies 46 MB. (Run-step
  * payloads, 75 MB then, left core with the steps: `brain_chat_steps` on the operational
- * endpoint is row-aged by the swept-tables registry.) (Surplus snapshots are NOT capped here: the per-plan maxCreationSessionHistory cap is enforced by pruneHistory in creationSessionRoutes.)
+ * endpoint is row-aged by the swept-tables registry.) (Surplus snapshots are NOT capped here: the per-plan maxCreationSessionHistory cap is applied after each board write, by `creation/boardHistoryCap.ts`.)
  */
 import { sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';

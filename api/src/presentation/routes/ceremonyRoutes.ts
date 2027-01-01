@@ -305,7 +305,7 @@ export function createCeremonyRoutes(db: Db): Hono<HonoEnv> {
     // The companion meeting (0366) — this ceremony's calendar entry + media room. Seeded
     // after the roster so the meeting's guest list matches. Best-effort: a ceremony
     // without its shell still records attendance perfectly well.
-    await ensureCeremonyMeeting(db, session).catch((err) => {
+    await ensureCeremonyMeeting(db, c.env as Env, session).catch((err) => {
       reportCaughtError(err, { source: "presentation/routes/ceremonyRoutes.ts", operation: "createCeremonyRoutes", context: { logMessage: `[ceremony:start] companion meeting failed session=${session.id}`, details: err } });
     });
 

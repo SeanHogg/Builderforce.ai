@@ -6,8 +6,9 @@
  *   cloud_run  a question or a gated call of a cloud run, on a ticket of a project this session is linked to
  *
  * Unlike the workspace queue, this read carries the change itself (`canvasEdit.args`): it is board content, and the caller has
- * just been checked against the board. Both are decided through `PATCH /api/approvals/:id`. Not cached: it is an inbox, and a
- * decided request must be gone on the next read.
+ * just been checked against the board. Both are decided through `PATCH /api/approvals/:id`, and a cloud run's request is listed only
+ * for somebody that route accepts the decision from (`decidableBy`): a board role says nothing about it. Not cached: it is an inbox,
+ * and a decided request must be gone on the next read.
  */
 import { desc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
@@ -21,6 +22,7 @@ import { LIST_ROW_CAP } from '../../domain/shared/boundedInt';
 import { isUuid } from '../../domain/shared/uuid';
 import { requireSessionRole } from '../creation/sessionAccess';
 import { resolveAgentIdentities } from '../brain/agentDisplayNames';
+import { decidableBy, type ApprovalDecider } from './approvalDeciders';
 import { pendingCanvasEdits } from './canvasEditRequests';
 
 export interface SessionApproval {
@@ -49,8 +51,8 @@ const common = (row: ApprovalRow) => ({
   createdAt: row.createdAt.toISOString(), expiresAt: row.expiresAt?.toISOString() ?? null,
 });
 
-/** Pending requests of cloud runs on tickets in the session's linked projects. */
-async function cloudRunApprovals(db: Db, tenantId: number, sessionId: string, viewerUserId: string): Promise<SessionApproval[]> {
+/** Pending requests of cloud runs on tickets in the session's linked projects that `viewer` may decide. */
+async function cloudRunApprovals(db: Db, env: Env, tenantId: number, sessionId: string, viewer: ApprovalDecider): Promise<SessionApproval[]> {
   const linked = db.select({ projectId: creationSessionProjectLinks.projectId }).from(creationSessionProjectLinks)
     .where(eq(creationSessionProjectLinks.sessionId, sessionId));
   const rows = await db
@@ -61,7 +63,9 @@ async function cloudRunApprovals(db: Db, tenantId: number, sessionId: string, vi
     .where(scopedToTenant(approvals, tenantId, eq(approvals.status, 'pending'), inArray(tasks.projectId, linked)))
     .orderBy(desc(approvals.createdAt))
     .limit(LIST_ROW_CAP);
-  const waiting = rows.filter(({ approval }) => isApprovalVisibleTo(approval, viewerUserId) && effectiveApprovalStatus(approval) === 'pending');
+  const pending = rows.filter(({ approval }) => isApprovalVisibleTo(approval, viewer.userId) && effectiveApprovalStatus(approval) === 'pending');
+  const decidable = new Set((await decidableBy(db, env, tenantId, viewer, pending.map(({ approval }) => approval))).map(({ id }) => id));
+  const waiting = pending.filter(({ approval }) => decidable.has(approval.id));
   const names = await resolveAgentIdentities(db, tenantId, waiting.flatMap(({ approval }) => approval.cloudAgentRef ?? []));
   return waiting.map(({ approval, taskId, projectId }) => ({
     ...common(approval), source: 'cloud_run', agentRef: approval.cloudAgentRef,
@@ -71,11 +75,15 @@ async function cloudRunApprovals(db: Db, tenantId: number, sessionId: string, vi
 }
 
 /** The session's pending requests, newest first; null when the caller cannot open the session. */
-export async function listSessionApprovals(db: Db, env: Env, tenantId: number, viewerUserId: string, sessionId: string): Promise<SessionApproval[] | null> {
-  const access = isUuid(sessionId) ? await requireSessionRole(db, sessionId, tenantId, viewerUserId, 'viewer', env) : null;
+export async function listSessionApprovals(db: Db, env: Env, tenantId: number, viewer: ApprovalDecider, sessionId: string): Promise<SessionApproval[] | null> {
+  const access = isUuid(sessionId) ? await requireSessionRole(db, sessionId, tenantId, viewer.userId, 'viewer', env) : null;
   if (!access) return null;
   const { id, tenantId: boardTenantId } = access.session;
-  const [edits, cloudRuns] = await Promise.all([pendingCanvasEdits(db, boardTenantId, id), cloudRunApprovals(db, boardTenantId, id, viewerUserId)]);
+  const [edits, cloudRuns] = await Promise.all([
+    pendingCanvasEdits(db, boardTenantId, id),
+    // A decision is looked up in the caller's own workspace, so another workspace's runs are not theirs to decide.
+    boardTenantId === tenantId ? cloudRunApprovals(db, env, tenantId, id, viewer) : [],
+  ]);
   const canvas = edits.map(({ row, request }): SessionApproval => ({
     ...common(row), source: 'canvas', agentRef: request.agentRef, agentName: request.agentName,
     executionId: null, taskId: null, projectId: null,

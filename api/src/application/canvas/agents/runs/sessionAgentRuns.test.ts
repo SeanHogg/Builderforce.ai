@@ -4,7 +4,7 @@ import type { AgentAssignment } from '../../../agent/agentAssignmentModel';
 import type { SessionAgentAccess } from '../sessionAgentAccess';
 import { memoryRunStore, type MemoryRunStore } from './__fixtures__/memoryRunStore';
 import type { AskReviewer } from './reviewSessionAgentRun';
-import { HOST_STEPS_MAX, RUN_SILENT_AFTER_MS, boundedStep } from './sessionAgentRunModel';
+import { HOST_STEPS_MAX, RUN_SILENT_AFTER_MS, RUN_STEPS_MAX, boundedStep } from './sessionAgentRunModel';
 import { SessionAgentRuns, type ReportedEvent, type SessionRef } from './sessionAgentRuns';
 
 const CARD = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -221,6 +221,37 @@ describe('the verdict', () => {
     store.board.length = 0;
     reviewer = passes('reviewer', [readBacks().at(-1)!]);
     expect(await runs.review(ref, id, 'u1')).toMatchObject({ ok: true, run: { checks: [{ verdict: 'not_checked' }] } });
+  });
+
+  it('regression: a run that holds all the steps it keeps is still judged on its objects as they stand, and reviews do not add up', async () => {
+    const id = await started();
+    store.board.push({ id: CARD, kind: 'sticky', content: { title: 'Budget 100' } });
+    const wrote = { input: boundedStep({ eventId: 'c1', type: 'canvas', title: 'update', objectIds: [CARD], wrote: true }), ok: true };
+    const notes = Array.from({ length: RUN_STEPS_MAX - 1 }, (_, n) => ({ input: boundedStep({ eventId: `x${n}`, type: 'note', title: 'x' }), ok: true }));
+    await store.addSteps(7, id, [...notes, wrote], now);
+    await runs.finish(ref, id, 'u1', { outcome: 'succeeded', models: ['worker'] });
+    let read = '';
+    reviewer = async (_system, user) => { read = user; return null; };
+    await runs.review(ref, id, 'u1');
+    expect(read).toContain('Budget 100');
+    for (let n = 0; n < 3; n += 1) { later(1); await runs.review(ref, id, 'u1'); }
+    expect(await store.countSteps(7, id)).toBe(RUN_STEPS_MAX + 1);
+  });
+
+  it('regression: of many changed objects, the ones changed last are read back', async () => {
+    const id = await started();
+    const cards = Array.from({ length: 25 }, (_, n) => `card-${n}`);
+    store.board.push(...cards.map((card) => ({ id: card, kind: 'sticky', content: { title: `Title of ${card}.` } })));
+    // The first card is changed again at the end.
+    const changed = [...cards, cards[0]!].map((card, n) => ({ input: boundedStep({ eventId: `c${n}`, type: 'canvas', title: 'update', objectIds: [card], wrote: true }), ok: true }));
+    await store.addSteps(7, id, changed, now);
+    await runs.finish(ref, id, 'u1', { outcome: 'succeeded', models: ['worker'] });
+    let read = '';
+    reviewer = async (_system, user) => { read = user; return null; };
+    await runs.review(ref, id, 'u1');
+    expect(read).toContain('Title of card-0.');
+    expect(read).toContain('Title of card-24.');
+    expect(read).not.toContain('Title of card-1.');
   });
 
   it('regression: the list gives the same verdicts as the run itself', async () => {

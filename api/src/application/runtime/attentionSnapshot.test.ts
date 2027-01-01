@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readAttention } from './attentionSnapshot';
 import { bumpExecutionState } from './executionStateVersion';
+import { bumpMeetingState } from '../meetings/meetingState';
 import { FRESH_MIN_INTERVAL_MS } from './freshReadThrough';
 import { __clearL1CacheForTests } from '../../infrastructure/cache/readThroughCache';
 import { approvals, chatReadState, executions, projectManagerConfigs } from '../../infrastructure/database/schema';
@@ -162,6 +163,19 @@ describe('readAttention', () => {
 
     await readAttention(env, db, { tenantId: 1 });
     expect(callsFor(executions)).toBe(2);
+  });
+
+  it('regression: says a meeting moved, without loading the snapshot again', async () => {
+    const { env } = fakeEnv();
+    const { db, callsFor } = fakeDb(EMPTY_ROWS);
+
+    const first = await readAttention(env, db, { tenantId: 1 });
+    expect((await readAttention(env, db, { tenantId: 1 })).meetings).toBe(first.meetings);
+    await bumpMeetingState(env, 1);
+    const second = await readAttention(env, db, { tenantId: 1 });
+    expect(second.meetings).toEqual(expect.any(String));
+    expect(second.meetings).not.toBe(first.meetings);
+    expect(callsFor(executions)).toBe(1);
   });
 
   it('does not orphan a DIFFERENT tenant\'s cached snapshot', async () => {

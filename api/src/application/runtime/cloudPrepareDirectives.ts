@@ -41,11 +41,24 @@ export function fileCountLabel(workspace: Workspace): string {
   return `${workspace.fileCount}${workspace.truncated ? '+' : ''}`;
 }
 
+/** Where the bound files come from: the trust notice's and the block's label. */
+export function workspaceSourceRef(workspace: Workspace): string {
+  if (workspace.repo) return `${workspace.repo.owner}/${workspace.repo.repo}`;
+  return workspace.ide ? `workspace:${workspace.ide.projectName}` : 'unbound workspace';
+}
+
 /**
  * The bound repository, shown BEFORE the first LLM call so a wrong/empty binding is caught up-front
  * instead of after a conceptual non-answer (the exec #54 failure: only `agent-runtime` was bound).
+ * An IDE workspace is a real working tree: a run with one is never told there are no files to edit.
  */
 export function workspaceBlockBody(workspace: Workspace, repoLabel: string | null): string {
+  if (!workspace.repo && workspace.ide) {
+    return `## Repository / workspace\n\n`
+      + `No git repository is bound. Your working tree is the **IDE workspace** for **${workspace.ide.projectName}**, which currently contains ${fileCountLabel(workspace)} file(s). `
+      + `write_file / edit_file / delete_file land here and appear in the Designer immediately — there is no branch and no pull request. Do NOT dump file contents in your final summary.\n\n`
+      + (workspace.topLevel.length ? workspace.topLevel.map((p) => `- \`${p}\``).join('\n') : '_(empty)_');
+  }
   if (!workspace.repo) {
     return `## Repository / workspace\n\n`
       + `⚠ No repository is bound to this task${workspace.reason ? ` (${workspace.reason})` : ''}, so there are no files to edit. Return the complete deliverable in your final summary and state that a repository must be bound before code can ship.`;

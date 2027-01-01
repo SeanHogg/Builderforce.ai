@@ -2,18 +2,16 @@
  * Session-agent runs in the kernel's `runs` table. Queries only: what the rows mean is
  * `application/canvas/agents/runs/sessionAgentRunModel.ts`.
  */
-import { and, asc, count, desc, eq, inArray, lt, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, lt, notInArray, sql } from 'drizzle-orm';
 import { inTransaction, type Db } from '../database/connection';
 import { creationSessionObjects, runs } from '../database/schema';
 import { scopedToTenant } from '../database/tenantScope';
 import { isUniqueViolation } from '../database/uniqueViolation';
 import { ACCEPTANCE_MAX } from '../../application/canvas/agents/sessionAgentAccess';
-import { CHECK_KIND, CONTROL_KIND, RUN_KIND, STEP_KIND, type CheckOutput, type ControlInput, type RunRow, type SessionRunRow, type SessionRunSummaryRow } from '../../application/canvas/agents/runs/sessionAgentRunModel';
+import { CHECK_KIND, CONTROL_KIND, RUN_KIND, RUN_STEPS_READ_MAX, STEP_KIND, type CheckOutput, type ControlInput, type RunRow, type SessionRunRow, type SessionRunSummaryRow } from '../../application/canvas/agents/runs/sessionAgentRunModel';
 import type { SessionAgentRunStore } from '../../application/canvas/agents/runs/sessionAgentRunPorts';
 
 const ACTIVE_RUN_INDEX = 'uq_runs_session_agent_active';
-/** Rows read under one run: well past the host's and the server's step limits, its criteria and its messages. */
-const CHILDREN_MAX = 5_000;
 /** Messages handed to a host in one answer. */
 const CONTROLS_MAX = 100;
 
@@ -90,12 +88,12 @@ export function createSessionAgentRunStore(db: Db): SessionAgentRunStore {
       return rows.map(({ id, input }) => ({ id, input: input as ControlInput }));
     },
 
-    async children(tenantId, runIds) {
-      if (runIds.length === 0) return [];
-      const rows = await db.select().from(runs)
-        .where(scopedToTenant(runs, tenantId, inArray(runs.parentRunId, [...runIds])))
-        .orderBy(asc(runs.id)).limit(CHILDREN_MAX);
-      return rows.map(toRow);
+    async children(tenantId, runId) {
+      const [checks, newest] = await Promise.all([
+        db.select().from(runs).where(childOf(tenantId, runId, CHECK_KIND)).orderBy(asc(runs.id)).limit(ACCEPTANCE_MAX),
+        db.select().from(runs).where(childOf(tenantId, runId, STEP_KIND)).orderBy(desc(runs.id)).limit(RUN_STEPS_READ_MAX),
+      ]);
+      return [...checks, ...newest.reverse()].map(toRow);
     },
 
     async move(tenantId, runId, from, to, patch, now) {
@@ -125,6 +123,14 @@ export function createSessionAgentRunStore(db: Db): SessionAgentRunStore {
       await db.insert(runs).values(steps.map(({ input, ok }) => ({
         tenantId, kind: STEP_KIND, parentRunId: runId, status: ok ? 'succeeded' : 'failed', startedAt: now, finishedAt: now, updatedAt: now, input,
       }))).onConflictDoNothing();
+    },
+
+    async dropReadBacks(tenantId, runId, keep) {
+      const eventId = sql`${runs.input}->>'eventId'`;
+      await db.delete(runs).where(and(
+        childOf(tenantId, runId, STEP_KIND), sql`${runs.input}->>'type' = 'object'`,
+        keep.length > 0 ? notInArray(eventId, [...keep]) : undefined,
+      ));
     },
 
     async saveCheck(tenantId, checkId, status, output, now) {

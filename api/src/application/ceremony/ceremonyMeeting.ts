@@ -28,9 +28,11 @@
  */
 
 import { and, eq } from 'drizzle-orm';
+import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { ceremonyParticipants, ceremonySessions, meetings, meetingAttendees } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { bumpMeetingState } from '../meetings/meetingState';
 
 /** Human-readable meeting titles per ceremony kind. Mirrors meetingRoutes' defaults. */
 const TITLES: Record<string, string> = { standup: 'Daily Standup', planning: 'Planning Session' };
@@ -52,6 +54,7 @@ interface CeremonyMeetingRef {
  */
 export async function ensureCeremonyMeeting(
   db: Db,
+  env: Env,
   session: Pick<
     typeof ceremonySessions.$inferSelect,
     'id' | 'tenantId' | 'segmentId' | 'projectId' | 'kind' | 'facilitatorId' | 'startedAt' | 'meetingId'
@@ -118,6 +121,7 @@ export async function ensureCeremonyMeeting(
     .update(ceremonySessions)
     .set({ meetingId: meeting.id, updatedAt: new Date() })
     .where(eq(ceremonySessions.id, session.id));
+  await bumpMeetingState(env, session.tenantId);
 
   return { meetingId: meeting.id, roomKey: meeting.roomKey };
 }
@@ -129,12 +133,18 @@ export async function ensureCeremonyMeeting(
  * meetings" list shows yesterday's standup as still running — the meetings list filters
  * on exactly that status.
  */
-export async function endCeremonyMeeting(db: Db, meetingId: string | null, at: Date): Promise<void> {
+export async function endCeremonyMeeting(
+  db: Db,
+  env: Env,
+  { tenantId, meetingId }: Pick<typeof ceremonySessions.$inferSelect, 'tenantId' | 'meetingId'>,
+  at: Date,
+): Promise<void> {
   if (!meetingId) return;
   await db
     .update(meetings)
     .set({ status: 'ended', endedAt: at, updatedAt: at })
-    .where(and(eq(meetings.id, meetingId), eq(meetings.status, 'live')));
+    .where(scopedToTenant(meetings, tenantId, eq(meetings.id, meetingId), eq(meetings.status, 'live')));
+  await bumpMeetingState(env, tenantId);
 }
 
 /**

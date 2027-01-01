@@ -9,6 +9,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { PERMISSIONS } from '../../domain/permissions/permissionRegistry';
 import { CANVAS_EDIT_ACTION, readCanvasEditRequest } from '../../domain/approval/canvasEditApproval';
+import { isAnswerableKind, normalizeRequestKind } from '../../domain/approval/requestKind';
 import { isSelfOwnedApproval } from '../../domain/approval/selfOwned';
 import { TenantRole, hasMinRole, type RoleRefusalFields } from '../../domain/shared/types';
 import { roleRefusalBody } from '../../domain/shared/roleRefusal';
@@ -67,4 +68,23 @@ const RULES: ReadonlyMap<string, DeciderRule> = new Map([[CANVAS_EDIT_ACTION, bo
 /** Why `request.actor` may not decide this approval, or null when they may. */
 export function decisionRefusal(db: Db, env: Env, request: DecisionRequest): Promise<DeciderRefusal | null> {
   return (RULES.get(request.approval.actionType) ?? workspaceRule)(db, env, request);
+}
+
+/**
+ * The requests `actor` may decide: answer, when they are questions, else approve. The same rule as {@link decisionRefusal}. The
+ * workspace's rule reads only the action type and the status, so it is asked once for all rows that share them, not once a row.
+ */
+export async function decidableBy<T extends Pick<ApprovalRow, 'id' | 'kind' | 'actionType' | 'metadata'>>(
+  db: Db, env: Env, tenantId: number, actor: ApprovalDecider, rows: readonly T[],
+): Promise<T[]> {
+  const asked = new Map<string, Promise<DeciderRefusal | null>>();
+  const refusals = rows.map((approval) => {
+    const status = isAnswerableKind(normalizeRequestKind(approval.kind)) ? 'answered' as const : 'approved' as const;
+    const key = RULES.has(approval.actionType) ? approval.id : `${status}:${approval.actionType}`;
+    const answer = asked.get(key) ?? decisionRefusal(db, env, { tenantId, approval, status, actor });
+    asked.set(key, answer);
+    return answer;
+  });
+  const refused = await Promise.all(refusals);
+  return rows.filter((_, index) => refused[index] === null);
 }

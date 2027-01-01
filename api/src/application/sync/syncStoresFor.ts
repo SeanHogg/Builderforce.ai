@@ -28,6 +28,7 @@ import { chatOwnedBy } from '../brain/brainChatGuards';
 import { projectInTenant } from '../project/projectOwnership';
 import { isActiveTenantMember } from '../tenant/tenantRoles';
 import { namedSyncImporters } from './importers/namedSyncImporters';
+import { pruneBoardHistory } from '../creation/boardHistoryCap';
 import { boardSnapshotScheduler, previousBoardObjects } from '../creation/boardSnapshotWriter';
 import { armAfterSyncedSnapshot } from '../schedule/armObjectSchedules';
 import type { CanvasSyncPorts } from '../creation/sync/canvasSyncPorts';
@@ -66,7 +67,7 @@ export function syncStoresFor(db: Db, env: Env): SyncStores {
     // A synced object that carries its own schedule arms the session alarm (WC-G023): the snapshot is the sync path's one post-commit point.
     scheduleSnapshot: boardSnapshotScheduler(db, (sessionId, objects, saver) => armAfterSyncedSnapshot(db, env, {
       sessionId, tenantId: saver?.tenantId ?? 0, saverUserId: saver?.userId ?? null, coalescedSaverIds: saver?.alsoUserIds, objects, previous: () => previousBoardObjects(db, sessionId),
-    })),
+    }), (board) => pruneBoardHistory(db, env, board)),
   };
   return {
     ...createSyncRepository(

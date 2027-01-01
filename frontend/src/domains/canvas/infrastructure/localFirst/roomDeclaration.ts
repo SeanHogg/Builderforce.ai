@@ -5,7 +5,8 @@
  * the newest room version its maker reads. An old app can lower a room offline, update, and have the new app send it: when a person
  * renames the card, when a conflict is settled, when a row is sent again. So the declaration follows the design and not the sender:
  *
- *   - set when this code makes the design: a new card, or a write that changes the design;
+ *   - set when this code makes the design: a new card, or a write that changes a design an older app cannot have lowered;
+ *   - not set by a change made over a room an older app may have lowered (`mayBeLowered`), until the server's copy is read in;
  *   - implied by a record read in from the server, whose design is the server's own;
  *   - carried through every other write of the record;
  *   - absent on what an older app wrote. Its writes build `provenance` anew, so they also drop a mark set here.
@@ -13,7 +14,7 @@
  * It lives in `provenance`, never in the payload, which must stay equal to the server's.
  */
 
-import { declareRoomSupport } from '@builderforce/creation-canvas-contract';
+import { ROOM_DESIGN_STRUCTURE_SCHEMA_VERSION, canvasRoomDesignFrom, declareRoomSupport } from '@builderforce/creation-canvas-contract';
 import type { LocalEntityType, LocalRecord } from '@builderforce/local-first';
 import { CANVAS_OBJECT, samePayload, type ObjectPayload } from './boardRecords';
 import { localProvenance } from './boardWriter';
@@ -39,6 +40,16 @@ const designIn = (payload: unknown): unknown => {
   return { roomDesign: roomDesign ?? null, roomLayout: roomLayout ?? null };
 };
 
+/**
+ * Whether an older app may have lowered this live room: nobody declared it, and its design needs no version 3. A design made over it
+ * starts from what that app left, so it says nothing about the levels the server may still hold.
+ */
+function mayBeLowered(record: Provenanced & Pick<LocalRecord, 'payload'>): boolean {
+  const { kind, content } = record.payload as ObjectPayload;
+  return kind === 'room' && !record.deletedAt && declaredBy(record) === undefined
+    && canvasRoomDesignFrom(content?.roomDesign).schemaVersion < ROOM_DESIGN_STRUCTURE_SCHEMA_VERSION;
+}
+
 /** The provenance of a local write over `existing`, with the declaration its room design has. */
 export function writeProvenance(
   ctx: { deviceId: string; tabId?: string },
@@ -47,7 +58,8 @@ export function writeProvenance(
 ): NonNullable<LocalRecord['provenance']> {
   const provenance = localProvenance(ctx);
   if (write.entityType !== CANVAS_OBJECT) return provenance;
-  const carried = write.designOf ?? (existing && samePayload(designIn(existing.payload), designIn(write.payload)) ? existing : undefined);
+  const carries = existing && (mayBeLowered(existing) || samePayload(designIn(existing.payload), designIn(write.payload)));
+  const carried = write.designOf ?? (carries ? existing : undefined);
   const roomSchema = carried ? declaredBy(carried) : declareRoomSupport(write.payload as ObjectPayload).roomSchema;
   return (write.payload as ObjectPayload).kind === 'room' && roomSchema !== undefined ? { ...provenance, roomSchema } : provenance;
 }

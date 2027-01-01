@@ -102,6 +102,7 @@ import { sendTransactionalEmail } from '../../application/email/sendEmail';
 import { isEmailConfigured, sendCreationSessionInviteEmail } from '../../infrastructure/email/EmailService';
 import { reportCaughtError, reportedFallback } from '../../application/observability/caughtErrorReporter';
 import { commitBoardGraph } from '../../application/canvas/commitBoardGraph';
+import { pruneBoardHistory } from '../../application/creation/boardHistoryCap';
 import { commandWithoutRoomSupport, guardStoredRooms, refusedCommands } from '../../application/creation/storedRoomGuard';
 import { bumpPublicCanvasVersion, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { removeAllSessionAgents } from '../../application/canvas/agents/sessionAgentAssignments';
@@ -556,21 +557,6 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
       currentPlan,
       limitsExempt: await resolveUsageLimitsExemptFlag(c.env, c.get('userId') as string),
     });
-  }
-
-  async function pruneHistory(sessionId: string, tenantId: number) {
-    const limit = (await creationLimits(tenantId)).maxCreationSessionHistory;
-    if (limit === -1) return;
-    await db.execute(sql`
-      DELETE FROM creation_session_snapshots
-      WHERE session_id = ${sessionId}
-        AND label IS NULL
-        AND revision NOT IN (
-          SELECT revision FROM creation_session_snapshots
-          WHERE session_id = ${sessionId}
-          ORDER BY revision DESC LIMIT ${limit}
-        )
-    `);
   }
 
   async function notifyAttention(c: Context<HonoEnv>, session: SessionKey, input: { kind: string; title: string; body?: string; directUserIds?: string[]; allWatchers?: boolean }) {
@@ -1853,7 +1839,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     if (sourceTimeline.length) statements.push(db.insert(creationSessionTimeline).values(sourceTimeline.map((message) => ({ sessionId: targetAccess.session.id, clientMessageId: `merge:${crypto.randomUUID()}`, messageRole: message.messageRole, body: message.body, metadata: message.metadata, createdBy: message.createdBy }))));
     if (newProjectLinks.length) statements.push(db.insert(creationSessionProjectLinks).values(newProjectLinks.map(({ projectId }) => ({ sessionId: targetAccess.session.id, projectId, addedBy: userId }))));
     await db.batch(statements as unknown as Parameters<typeof db.batch>[0]);
-    await pruneHistory(targetAccess.session.id, targetAccess.session.tenantId);
+    await pruneBoardHistory(db, c.env as Env, { tenantId: targetAccess.session.tenantId, sessionId: targetAccess.session.id });
     return c.json({ session: { id: targetAccess.session.id, title: targetAccess.session.title, revision }, mergedSessionId: sourceId });
   });
 
@@ -1966,7 +1952,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
       db.insert(creationSessionSnapshots).values({ sessionId: access.session.id, revision: nextRevision, graph: { objects, connections }, viewport: access.session.viewport, createdBy: userId }),
     );
     await db.batch(statements as unknown as Parameters<typeof db.batch>[0]);
-    await pruneHistory(access.session.id, access.session.tenantId);
+    await pruneBoardHistory(db, c.env as Env, { tenantId: access.session.tenantId, sessionId: access.session.id });
     return c.json({ revision: nextRevision, objectIds: [...idMap.values()] }, 201);
   });
 
@@ -2043,7 +2029,6 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
       viewport: body.viewport ?? access.session.viewport,
       snapshotOnConflictDoNothing: true,
     }, { before: currentObjects });
-    await pruneHistory(access.session.id, access.session.tenantId);
     c.executionCtx.waitUntil(Promise.all([
       broadcastRoom(
         c.env?.SESSION_ROOM,
@@ -2221,7 +2206,6 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
         error: 'Session changed', code: 'REVISION_CONFLICT', revision: current?.revision ?? access.session.canvasRevision,
       }, 409);
     }
-    await pruneHistory(access.session.id, access.session.tenantId);
     c.executionCtx.waitUntil(Promise.all([
       broadcastRoom(
         c.env?.SESSION_ROOM,

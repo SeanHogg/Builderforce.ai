@@ -8,7 +8,9 @@ import {
   remediationDirectiveBody,
   reviewDirectiveBody,
   workspaceBlockBody,
+  workspaceSourceRef,
 } from './cloudPrepareDirectives';
+import { workModeToolingPrompt } from './costLoop/workModePrompt';
 
 const bound = {
   repo: { owner: 'acme', repo: 'web', base: 'main' },
@@ -29,6 +31,28 @@ describe('cloudPrepareDirectives', () => {
   it('says plainly that no repository is bound, with the reason', () => {
     const body = workspaceBlockBody({ repo: null, topLevel: [], fileCount: 0, truncated: false, priorChanges: [], reason: 'no git' } as never, null);
     expect(body).toContain('No repository is bound to this task (no git)');
+  });
+
+  it('regression: tells the model to WRITE the IDE workspace, not dump prose', () => {
+    const view = {
+      repo: null, ide: { projectId: 34, projectName: 'Brain App' }, topLevel: ['src/', 'package.json'], fileCount: 4, truncated: false, priorChanges: [],
+    } as never;
+    const block = workspaceBlockBody(view, null);
+    expect(block).toContain('IDE workspace');
+    expect(block).toContain('Brain App');
+    expect(block).toContain('write_file');
+    expect(block).toContain('- `src/`');
+    expect(block).not.toMatch(/no files to edit/i);
+    expect(block).not.toMatch(/return the complete deliverable in your final summary/i);
+    expect(workspaceSourceRef(view)).toBe('workspace:Brain App');
+  });
+
+  it('falls back to prose only when neither git nor workspace is bound', () => {
+    const view = { repo: null, reason: 'no repo bound to this task', topLevel: [], fileCount: 0, truncated: false, priorChanges: [] } as never;
+    expect(workspaceBlockBody(view, null)).toMatch(/no files to edit/i);
+    expect(workspaceSourceRef(view)).toBe('unbound workspace');
+    expect(workspaceSourceRef(bound)).toBe('acme/web');
+    expect(workModeToolingPrompt({ diffEdits: false, parallelReads: false })).toMatch(/no repository and no IDE workspace/i);
   });
 
   it('marks a truncated listing with a plus', () => {

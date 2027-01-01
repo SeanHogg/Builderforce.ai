@@ -36,9 +36,10 @@ describe('applyApprovedCanvasEdit', () => {
     expect(record).not.toHaveBeenCalled();
   });
 
-  it('regression: an approved change whose room kept its stored design is not applied, and the approver is told', async () => {
-    runTool.mockResolvedValue({ ...ok, changedIds: [], result: { ok: true, rejected: [{ objectId: 'o1', code: 'canvas_room_needs_newer_client', error: 'The room design was kept.' }] } });
-    expect(await approve()).toEqual({ ok: false, error: expect.stringMatching(/The room design was kept\..*Reject the request/) });
+  it('regression: an approved change that would take structure from a room is not applied, and the approver is told to reject it', async () => {
+    const reason = 'Nothing was saved. Reject the request.';
+    runTool.mockResolvedValue({ status: 'refused', code: 'room_kept', reason });
+    expect(await approve()).toEqual({ ok: false, error: reason });
   });
 
   it('applies nothing once the agent is no longer assigned', async () => {

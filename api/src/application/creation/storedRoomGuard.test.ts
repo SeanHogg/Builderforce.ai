@@ -52,6 +52,13 @@ describe('a whole-graph write over a version 3 room', () => {
     expect(refused).toEqual(kept.refused);
   });
 
+  it('regression: an app is told to update, and an agent or integration that a person must do it', () => {
+    expect(keepStoredRooms(before, [room]).refused[0]!.error).toMatch(/Update to change it/);
+    const told = keepStoredRooms(before, [room], 'automation').refused[0]!.error;
+    expect(told).toMatch(/A person must change its structure in the office designer/);
+    expect(told).not.toMatch(/Update/);
+  });
+
   it('a client may still take the room off the board', async () => {
     expect(await commit([note])).toEqual({ refused: [] });
     expect(written.objects).toEqual([note]);

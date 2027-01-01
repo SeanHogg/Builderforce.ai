@@ -165,6 +165,17 @@ it('regression: a room that kept its stored design is said to the agent and is n
   expect(await call({ actingAgentRef: 'agent-1' }, deps([assigned('agent-1', edits)]))).toMatchObject({ status: 'ok', result: { rejected: refused }, changedIds: [] });
 });
 
+it('regression: an approved call is saved whole or not at all, and a kept room refuses it', async () => {
+  const d = deps([assigned('agent-1', edits)]);
+  await call({ actingAgentRef: 'agent-1' }, d);
+  expect(rewrite.mock.calls[0]![2]).toMatchObject({ allOrNothing: false });
+  rewrite.mockImplementation(async (_db: unknown, _env: unknown, input: RewriteBoardGraphInput<unknown>) =>
+    ({ status: 'refused', revision: 4, refused: [], result: (input.edit(graph) as { result: unknown }).result }));
+  expect(await call({ actingAgentRef: 'agent-1', approved: { objectIds: [CARD], creates: false } }, d))
+    .toMatchObject({ status: 'refused', code: 'room_kept', reason: expect.stringMatching(/Nothing was saved\. Reject the request/) });
+  expect(rewrite.mock.calls[1]![2]).toMatchObject({ allOrNothing: true });
+});
+
 describe('a cloud run, which no person is behind', () => {
   it('works under the board role of whoever saved its assignment', async () => {
     expect(await call({ userId: null, actingAgentRef: 'agent-1' }, deps([assigned('agent-1', edits)]))).toMatchObject({ status: 'ok' });

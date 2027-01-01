@@ -18,12 +18,12 @@ const open: Array<{ close(): void }> = [];
 afterEach(() => { for (const handle of open.splice(0)) handle.close(); });
 
 /** A saved board with one room, whose record then reads as `provenance` wrote it. */
-async function roomWrittenBy(provenance: LocalRecord['provenance']) {
+async function roomWrittenBy(provenance: LocalRecord['provenance'], roomDesign: Record<string, unknown> = flat) {
   const store = openTestStore(indexedDB, `room-declaration-${uuid()}`);
   open.push(store);
   const ctx = testContext(store);
   const [boardId, roomId] = [uuid(), uuid()];
-  const room = { id: roomId, type: 'creation', position: { x: 0, y: 0 }, data: { kind: 'room', title: 'HQ', roomDesign: flat } } as unknown as CanvasObject;
+  const room = { id: roomId, type: 'creation', position: { x: 0, y: 0 }, data: { kind: 'room', title: 'HQ', roomDesign } } as unknown as CanvasObject;
   await createBoard(ctx, { boardId, destination: ACCOUNT, header: { title: 'B' }, board: boardOf([room]) });
   const stored = () => store.read(async (tx) => (await tx.get<ObjectPayload>(CANVAS_OBJECT, roomId))!);
   await store.transact(async (tx) => {
@@ -53,8 +53,23 @@ describe('the declaration of a room follows whoever made its design', () => {
     expect(await sent()).not.toHaveProperty('roomSchema');
   });
 
-  it('changing the design here declares it, and later edits carry that', async () => {
-    const { edit, sent, stored } = await roomWrittenBy(older);
+  it('regression: changing the design of a room an older app lowered does not declare it, and later edits carry that', async () => {
+    const { edit, sent } = await roomWrittenBy(older);
+    for (const sky of ['#112233', '#445566']) {
+      await edit({ roomDesign: { ...flat, sky } });
+      expect(await sent()).toMatchObject({ content: { roomDesign: { sky } } });
+      expect(await sent()).not.toHaveProperty('roomSchema');
+    }
+  });
+
+  it('taking the levels out of a room that has them declares it, whoever wrote it', async () => {
+    const { edit, sent } = await roomWrittenBy(older, { ...flat, schemaVersion: 3, levels: [{ id: 'up' }] });
+    await edit({ roomDesign: flat });
+    expect(await sent()).toMatchObject({ roomSchema: 3 });
+  });
+
+  it('changing the design of a room read in from the server declares it, and later edits carry that', async () => {
+    const { edit, sent, stored } = await roomWrittenBy(serverProvenance());
     await edit({ roomDesign: { ...flat, sky: '#112233' } });
     expect(await sent()).toMatchObject({ roomSchema: 3 });
     await edit({ title: 'Renamed' });
@@ -90,17 +105,21 @@ describe('the declaration of a room follows whoever made its design', () => {
     expect(await sent()).not.toHaveProperty('roomSchema');
   });
 
-  it('a proposal kept from another tab is declared only when that tab made the design', async () => {
-    const { store, ctx, stored, sent } = await roomWrittenBy(older);
-    const row = await stored();
-    const propose = (content: Record<string, unknown>) => store.transact((tx) => recordTabConflict(tx, ctx, row, { ...row.payload, content: { ...row.payload.content, ...content } }));
-    await propose({ title: 'Mine' });
-    await resolveBoardConflict({ ...ctx, store }, `tab:${CANVAS_OBJECT}:${row.id}`, 'mine');
-    expect(await sent()).toMatchObject({ content: { title: 'Mine' } });
-    expect(await sent()).not.toHaveProperty('roomSchema');
-    await propose({ roomDesign: { ...flat, sky: '#112233' } });
-    await resolveBoardConflict({ ...ctx, store }, `tab:${CANVAS_OBJECT}:${row.id}`, 'mine');
-    expect(await sent()).toMatchObject({ roomSchema: 3 });
+  it('regression: a proposal kept from another tab is declared only when the room it changed was the server\'s', async () => {
+    const keepProposal = async (provenance: LocalRecord['provenance'], content: Record<string, unknown>) => {
+      const { store, ctx, stored, sent } = await roomWrittenBy(provenance);
+      const row = await stored();
+      await store.transact((tx) => recordTabConflict(tx, ctx, row, { ...row.payload, content: { ...row.payload.content, ...content } }));
+      await resolveBoardConflict({ ...ctx, store }, `tab:${CANVAS_OBJECT}:${row.id}`, 'mine');
+      return sent();
+    };
+    const design = { roomDesign: { ...flat, sky: '#112233' } };
+    for (const content of [{ title: 'Mine' }, design]) {
+      const sent = await keepProposal(older, content);
+      expect(sent).toMatchObject({ content });
+      expect(sent).not.toHaveProperty('roomSchema');
+    }
+    expect(await keepProposal(serverProvenance(), design)).toMatchObject({ content: design, roomSchema: 3 });
   });
 
   it('regression: a declared event still equals the record it was sent from, so an own echo is no conflict', () => {

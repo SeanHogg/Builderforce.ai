@@ -41,6 +41,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import { approvals, chatTicketLinks, executions, projectManagerConfigs, tasks } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { executionStateVersion } from './executionStateVersion';
+import { meetingStateVersion } from '../meetings/meetingState';
 import { liveExecution } from '../rehearsal/executionMode';
 import { loadUnread, readUnreadCached, type UnreadSnapshot } from '../brain/chatUnreadCache';
 import { readThroughFresh } from './freshReadThrough';
@@ -59,6 +60,8 @@ interface AttentionSnapshot {
   chatUnread: Record<number, number>;
   counts: { running: number; awaiting: number; unread: number };
   manager: { lastRunAt: string | null; recentlyActive: boolean };
+  /** Differs once a meeting of the tenant went live or stopped being live: whoever lists meetings reads them again. */
+  meetings?: string;
 }
 
 /** What is cached per tenant: everything user-independent except the clock-derived `recentlyActive`. */
@@ -98,11 +101,12 @@ export async function readAttention(
   const key = `attention:v:${version}:${args.tenantId}:${args.projectId ?? 'all'}`;
   // The caller's unread map is global (not project-scoped) and only for a real user; an
   // agentHost runtime token sees {}.
-  const [tenant, unread] = await Promise.all([
+  const [tenant, unread, meetings] = await Promise.all([
     readThroughFresh(env, key, () => loadAttention(db, args.tenantId, args.projectId), ATTENTION_CACHE, args.fresh),
     args.userId ? readUnreadCached(env, db, args.tenantId, args.userId, args.fresh) : NO_UNREAD,
+    meetingStateVersion(env, args.tenantId),
   ]);
-  return compose(tenant, unread);
+  return { ...compose(tenant, unread), meetings };
 }
 
 function compose(tenant: TenantAttention, unread: UnreadSnapshot): AttentionSnapshot {

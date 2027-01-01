@@ -6,7 +6,7 @@
  * A room that is not on the board can still be a stored one: an old client deletes the card, saves, and presses Undo. Its design is
  * then the one the board's history holds (`removedRoomsOf`).
  */
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { desc, eq, inArray, sql } from 'drizzle-orm';
 import { ROOM_DESIGN_MAX_SCHEMA_VERSION, contentKeepingStoredRoom } from '@builderforce/creation-canvas-contract';
 import type { Db } from '../../infrastructure/database/connection';
 import { creationSessionSnapshots } from '../../infrastructure/database/schema';
@@ -31,7 +31,14 @@ export interface KeptRooms {
 type StoredObjects = ReadonlyArray<{ id: string; content: unknown }>;
 const keyOf = (id: string): string => id.toLowerCase();
 
-export function keepStoredRooms(stored: StoredObjects, incoming: readonly GraphObjectInput[]): KeptRooms {
+/** Who is told that a room was kept: a person's app can be updated, an agent or an integration cannot. */
+export type RoomWriter = 'app' | 'automation';
+const KEPT_ERROR: Record<RoomWriter, string> = {
+  app: 'The room design was kept: it has levels, layers or bindings this client cannot read. Update to change it.',
+  automation: 'The room design was kept: this change would remove levels, layers or links from it. A person must change its structure in the office designer.',
+};
+
+export function keepStoredRooms(stored: StoredObjects, incoming: readonly GraphObjectInput[], writer: RoomWriter = 'app'): KeptRooms {
   const before = new Map(stored.map((object) => [keyOf(object.id), object.content]));
   const refused: RefusedRoom[] = [];
   const objects = incoming.map((object) => {
@@ -42,7 +49,7 @@ export function keepStoredRooms(stored: StoredObjects, incoming: readonly GraphO
     refused.push({
       objectId: object.id,
       code: ROOM_KEPT_CODE,
-      error: 'The room design was kept: it has levels, layers or bindings this client cannot read. Update to change it.',
+      error: KEPT_ERROR[writer],
     });
     return { ...row, content };
   });
@@ -51,24 +58,36 @@ export function keepStoredRooms(stored: StoredObjects, incoming: readonly GraphO
 
 const declares = (object: GraphObjectInput): boolean => typeof object.roomSchema === 'number' && object.roomSchema >= ROOM_DESIGN_MAX_SCHEMA_VERSION;
 
-/** What the board's history last held for each of these rooms, in one query. A room it never held is left out. */
+/** How many of the newest snapshots are searched: each holds the whole board, and a new room is searched for too. */
+export const REMOVED_ROOM_SNAPSHOTS = 20;
+
+/** What the board's newest snapshots last held for each of these rooms, in one query. A room none of them held is left out. */
 export async function removedRoomsOf(db: Db, sessionId: string, rooms: readonly GraphObjectInput[]): Promise<StoredObjects> {
   const ids = rooms.filter((object) => object.kind === 'room' && !declares(object)).map((object) => keyOf(object.id));
   if (ids.length === 0) return [];
   const id = sql<string>`lower(entry ->> 'id')`;
+  const recent = db
+    .select({ revision: creationSessionSnapshots.revision, graph: creationSessionSnapshots.graph })
+    .from(creationSessionSnapshots)
+    .where(eq(creationSessionSnapshots.sessionId, sessionId))
+    .orderBy(desc(creationSessionSnapshots.revision))
+    .limit(REMOVED_ROOM_SNAPSHOTS)
+    .as('recent');
   return db
     .selectDistinctOn([id], { id, content: sql<unknown>`entry -> 'content'` })
-    .from(creationSessionSnapshots)
-    .innerJoin(sql`jsonb_path_query(${creationSessionSnapshots.graph}, '$.objects[*]') as entry`, inArray(id, ids))
-    .where(and(eq(creationSessionSnapshots.sessionId, sessionId), sql`entry ->> 'kind' = 'room'`))
-    .orderBy(id, desc(creationSessionSnapshots.revision));
+    .from(recent)
+    .innerJoin(sql`jsonb_path_query(${recent.graph}, '$.objects[*]') as entry`, inArray(id, ids))
+    .where(sql`entry ->> 'kind' = 'room'`)
+    .orderBy(id, desc(recent.revision));
 }
 
 /** `keepStoredRooms` for a board's own write: an undeclared room that is not on the board is compared with the one in its history. */
-export async function guardStoredRooms(db: Db, sessionId: string, stored: StoredObjects, incoming: readonly GraphObjectInput[]): Promise<KeptRooms> {
+export async function guardStoredRooms(
+  db: Db, sessionId: string, stored: StoredObjects, incoming: readonly GraphObjectInput[], writer?: RoomWriter,
+): Promise<KeptRooms> {
   const onBoard = new Set(stored.map((object) => keyOf(object.id)));
   const removed = await removedRoomsOf(db, sessionId, incoming.filter((object) => !onBoard.has(keyOf(object.id))));
-  return keepStoredRooms([...stored, ...removed], incoming);
+  return keepStoredRooms([...stored, ...removed], incoming, writer);
 }
 
 /** The refused rooms as parts of a command batch: each names the last command that wrote the room. */

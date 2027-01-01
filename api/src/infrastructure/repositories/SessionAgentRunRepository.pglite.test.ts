@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tenantsByHistoryWindow } from '../../application/maintenance/planHistoryRetention';
 import { runSessionAgentRunRetention } from '../../application/maintenance/sessionAgentRunRetention';
-import { HOST_STEP_TYPES, boundedStep, toRunView, type RunInput, type StepType } from '../../application/canvas/agents/runs/sessionAgentRunModel';
+import { HOST_STEP_TYPES, RUN_STEPS_READ_MAX, boundedStep, toRunView, type RunInput, type StepType } from '../../application/canvas/agents/runs/sessionAgentRunModel';
 import { DAY_MS } from '../../domain/shared/time';
 import { fullSchemaDatabase } from '../../test/pgliteSchema';
 import type { Db } from '../database/connection';
@@ -56,7 +56,7 @@ describe('the narrow reads', () => {
   it('regression: a list reads the criteria and only the steps they cite, without detail or instructions', async () => {
     const first = await seeded('one', NOW);
     const second = await seeded('two', NOW);
-    const rows = await store.children(tenantId, [first]);
+    const rows = await store.children(tenantId, first);
     const check = rows.find((row) => row.kind === 'session_agent_check')!;
     const cited = rows.find((row) => row.kind === 'session_agent_step')!;
     await store.saveCheck(tenantId, check.id, 'succeeded', { evidence: [cited.id] }, NOW);
@@ -82,6 +82,33 @@ describe('the narrow reads', () => {
     expect(await store.queuedControls(tenantId, id)).toEqual([]);
     expect(await store.countSteps(tenantId, id)).toBe(2);
     expect(await store.countSteps(tenantId, id, HOST_STEP_TYPES)).toBe(1);
+  });
+});
+
+describe('a run with more steps than one read returns', () => {
+  it('regression: the newest are read, oldest first, with its criteria', async () => {
+    const id = await seeded('one', NOW);
+    const notes = (from: number, count: number) => Array.from({ length: count }, (_, i) => step(`x${from + i}`, 'note'));
+    for (let from = 0; from < RUN_STEPS_READ_MAX; from += 500) await store.addSteps(tenantId, id, notes(from, 500), NOW);
+    await store.addSteps(tenantId, id, [step('newest', 'object')], NOW);
+    const rows = await store.children(tenantId, id);
+    const steps = rows.filter((row) => row.kind === 'session_agent_step').map((row) => (row.input as { eventId: string }).eventId);
+    expect(steps).toHaveLength(RUN_STEPS_READ_MAX);
+    expect([steps[0], steps.at(-1)]).toEqual(['x1', 'newest']);
+    expect(rows.filter((row) => row.kind === 'session_agent_check')).toHaveLength(1);
+  });
+
+  it('regression: a review\'s read-backs replace the earlier ones, and nothing else goes', async () => {
+    const id = await seeded('one', NOW);
+    const other = await seeded('two', NOW);
+    await store.addSteps(tenantId, id, [step('old', 'object'), step('new', 'object')], NOW);
+    await store.addSteps(tenantId, other, [step('old', 'object')], NOW);
+    const held = async (run: number) => (await store.children(tenantId, run)).flatMap((row) => (row.input as { eventId?: string }).eventId ?? []);
+    await store.dropReadBacks(tenantId, id, ['new']);
+    expect(await held(id)).toEqual(['e1', 'c1', 'new']);
+    await store.dropReadBacks(tenantId, id, []);
+    expect(await held(id)).toEqual(['e1', 'c1']);
+    expect(await held(other)).toEqual(['e1', 'c1', 'old']);
   });
 });
 

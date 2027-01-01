@@ -52,5 +52,5 @@ export function workModeToolingPrompt(opts: WorkModePromptOptions): string {
     // the tool is advertised and never reached: a model told to "follow the PRD"
     // does not infer that it may also correct one.
     'The PRD above is the ticket\'s SHARED spec and you can write to it with `update_prd`: use mode "append" to record a decision you made, a constraint you discovered, or work you deliberately left out of scope, so the next run on this ticket does not re-derive or repeat it; use mode "section" ONLY to correct a section that is genuinely WRONG (it replaces that section\'s whole body). Do not use it to narrate progress — that is what your summary and `builtin_tasks_update` are for. ' +
-    'If no repository is bound, return the complete deliverable in your final summary instead. Make explicit, reasonable assumptions where specifics are unknown.';
+    'If no repository and no IDE workspace is bound, return the complete deliverable in your final summary instead. Make explicit, reasonable assumptions where specifics are unknown.';
 }

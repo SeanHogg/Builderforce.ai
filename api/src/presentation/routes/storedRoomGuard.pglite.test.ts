@@ -25,7 +25,8 @@ vi.mock('../../application/llm/tenantApiKeyService', async (original) => ({
 vi.mock('../../application/schedule/armObjectSchedules', () => ({ armObjectSchedulesFor: async () => undefined }));
 vi.setConfig({ hookTimeout: 300_000, testTimeout: 60_000 });
 
-import { ROOM_KEPT_CODE } from '../../application/creation/storedRoomGuard';
+import { rewriteBoardGraph } from '../../application/canvas/rewriteBoardGraph';
+import { REMOVED_ROOM_SNAPSHOTS, ROOM_KEPT_CODE } from '../../application/creation/storedRoomGuard';
 import { SESSION_MEMBER_KIND, SESSION_OBJECT_KIND } from '../../application/creation/sessionMembers';
 import type { Db } from '../../infrastructure/database/connection';
 import {
@@ -121,6 +122,24 @@ describe('a version 3 room written by a client that does not declare it', () => 
   });
 });
 
+describe('a version 3 room in a server rewrite', () => {
+  const NOTE = crypto.randomUUID();
+  const rewrite = (allOrNothing: boolean) => rewriteBoardGraph(db, {} as never, {
+    sessionId: SESSION, tenantId, actor: { type: 'agent', ref: 'agent-1', userId: null }, eventType: 'canvas.agent_tool', operation: 'test', allOrNothing,
+    edit: (graph) => ({ graph: { objects: [...graph.objects.map((object) => ({ ...object, ...room(flat) })), { id: NOTE, kind: 'sticky', canvasData: {}, content: { title: 'Also' } }], connections: [] }, result: null }),
+  });
+
+  it('regression: an all-or-nothing rewrite that would lower the room saves nothing, and another saves the rest', async () => {
+    const at = await revision();
+    expect(await rewrite(true)).toMatchObject({ status: 'refused', revision: at, refused: [refusal] });
+    expect(await revision()).toBe(at);
+    expect(await stored()).toEqual({ title: 'HQ', roomDesign: building });
+    expect(await rewrite(false)).toMatchObject({ status: 'written', refused: [{ ...refusal, error: expect.stringMatching(/A person must/) }] });
+    expect(await revision()).toBe(at + 1);
+    expect(await stored()).toEqual(kept);
+  });
+});
+
 describe('a version 3 room an old client deletes and brings back', () => {
   it('regression: the design comes from the newest snapshot that held it', async () => {
     await save([{ ...room(building, 'First') }]);
@@ -141,6 +160,15 @@ describe('a version 3 room an old client deletes and brings back', () => {
     await save([]);
     const added = await send('POST', `/v1/boards/${SESSION}/items`, { id: ROOM, kind: 'room', content: { title: 'Renamed', roomDesign: flat } });
     expect(added).toMatchObject({ status: 201, body: { item: { content: kept }, rejected: [refusal] } });
+  });
+
+  it('regression: only the newest snapshots are searched', async () => {
+    await save([room(building, 'First')]);
+    for (let saved = 1; saved < REMOVED_ROOM_SNAPSHOTS; saved += 1) await save([]);
+    expect((await save([room(flat)])).body).toMatchObject({ rejected: [refusal] });
+    for (let saved = 0; saved < REMOVED_ROOM_SNAPSHOTS; saved += 1) await save([]);
+    expect((await save([room(flat)])).body).not.toHaveProperty('rejected');
+    expect(await stored()).toMatchObject({ roomDesign: flat });
   });
 
   it('a client that declares it may bring the room back lower, and a room the board never held is stored as sent', async () => {

@@ -8,7 +8,7 @@
  * The caller has proved the board role. `userId` is checked here only for reporting: a run is reported by the person whose
  * browser hosts it and nobody else, so a colleague cannot write evidence into it.
  */
-import { RUN_SILENT_AFTER_MS, CHECK_STATUS, CHECK_KIND, FINISHED_STATUSES, HOST_STEP_TYPES, HOST_STEPS_MAX, RUN_STEPS_MAX, STEP_KIND,
+import { RUN_SILENT_AFTER_MS, CHECK_STATUS, CHECK_KIND, FINISHED_STATUSES, HOST_STEP_TYPES, HOST_STEPS_MAX, STEP_KIND,
   boundedStep, checkInputs, stepsForReview, toRunDetail, toRunView,
   type CheckInput, type RunInput, type RunOutcome, type RunRow, type SessionAgentRunDetail, type SessionAgentRunView, type SessionRunRow, type StepInput } from './sessionAgentRunModel';
 import type { SessionAgentRunStore } from './sessionAgentRunPorts';
@@ -106,7 +106,7 @@ export class SessionAgentRuns {
     if (!run) return refuse('already_running');
     return {
       ok: true,
-      run: toRunView(run, await store.children(ref.tenantId, [run.id]), at),
+      run: toRunView(run, await store.children(ref.tenantId, run.id), at),
       brief: briefOf(run.id, record, toolsWithin(access, granted)),
     };
   }
@@ -130,7 +130,7 @@ export class SessionAgentRuns {
   }
 
   private async view(ref: SessionRef, run: SessionRunRow): Promise<SessionAgentRunDetail> {
-    return toRunDetail(run, await this.deps.store.children(ref.tenantId, [run.id]), this.deps.now());
+    return toRunDetail(run, await this.deps.store.children(ref.tenantId, run.id), this.deps.now());
   }
 
   /**
@@ -189,8 +189,8 @@ export class SessionAgentRuns {
     if (!run) return refuse('not_found');
     if (!(FINISHED_STATUSES as readonly string[]).includes(run.status)) return refuse('still_running');
 
-    const readBack = await this.readBackObjects(ref, run, await store.children(ref.tenantId, [runId]));
-    const children = await store.children(ref.tenantId, [runId]);
+    const readBack = await this.readBackObjects(ref, run, await store.children(ref.tenantId, runId));
+    const children = await store.children(ref.tenantId, runId);
     const result = await reviewRun({
       tenantId: ref.tenantId, userId, projectId: run.input.projectId, instructions: run.input.instructions,
       workerModels: [...new Set(run.output?.models ?? [])],
@@ -200,18 +200,22 @@ export class SessionAgentRuns {
 
     const at = now();
     for (const check of result.checks) await store.saveCheck(ref.tenantId, check.checkId, CHECK_STATUS[check.verdict], check.output, at);
+    // Last, so a verdict never cites a step that is gone before the one that replaces it is stored.
+    await store.dropReadBacks(ref.tenantId, runId, [...readBack]);
     await store.saveOutput(ref.tenantId, runId, { ...run.output, review: { at: at.toISOString(), model: result.model, problem: result.problem } }, at);
     const reviewed = await this.runOf(ref, runId);
     return reviewed ? { ok: true, run: await this.view(ref, reviewed) } : refuse('not_found');
   }
 
-  /** Store the objects the run changed, as they stand now: what a criterion about the result is judged on. Answers the event ids written. */
+  /**
+   * Store the objects the run changed last, as they stand now: what a criterion about the result is judged on. Answers the event
+   * ids written. A run that holds all the steps it keeps is read back too: these replace the ones of the review before.
+   */
   private async readBackObjects(ref: SessionRef, run: SessionRunRow, children: readonly RunRow[]): Promise<ReadonlySet<string>> {
     const { store, now } = this.deps;
     const wrote = children.map((row) => (row.kind === STEP_KIND ? row.input as StepInput : null)).filter((step) => step?.type === 'canvas' && step.wrote);
-    const ids = [...new Set(wrote.flatMap((step) => step!.objectIds))].slice(-REVIEWED_OBJECTS_MAX);
-    const room = RUN_STEPS_MAX - children.filter((row) => row.kind === STEP_KIND).length;
-    const objects = (await store.objects(ref.sessionId, ids)).slice(0, Math.max(0, room));
+    const ids = [...new Set(wrote.flatMap((step) => step!.objectIds).reverse())].slice(0, REVIEWED_OBJECTS_MAX);
+    const objects = await store.objects(ref.sessionId, ids);
     const at = now();
     const steps = objects.map((object) => ({
       input: boundedStep({

@@ -37,12 +37,14 @@ const TOOL_CATEGORIES = ['tool', 'code_edit'];
 const isToolCall = (category: typeof toolAuditEvents.category | typeof toolAuditDaily.category) => or(isNull(category), inArray(category, TOOL_CATEGORIES));
 
 /**
- * The tallies that are calls of runs, so that the agent's runs say whose they are. Moving a ticket to Done opens its pull
- * request in the agent's name with no run (`taskFinalize.ts`), for any project; a tally mixes those with the ones a run
- * opened, so that tool is left out whole. A tally that counts no run at all is left out whatever its tool.
+ * The tallies that are calls of runs, so that the agent's runs say whose they are; one that counts no run at all is left out.
+ * Moving a ticket to Done opens its pull request in the agent's name with no run (`taskFinalize.ts`), for any project, and a
+ * tally mixes those with the ones runs opened. A run opens its pull request once, so that tool counts its runs, not its calls.
  */
 const RUNLESS_TOOL = 'pr_opened';
-const isOfRuns = sql`(${toolAuditDaily.toolName} <> ${RUNLESS_TOOL} AND ${toolAuditDaily.distinctExecutions} > 0)`;
+const isOfRuns = sql`${toolAuditDaily.distinctExecutions} > 0`;
+const eventCount = sql<number>`sum(${toolAuditDaily.events})::int`;
+const runCount = sql<number>`sum(${toolAuditDaily.distinctExecutions})::int`;
 
 const FILE_CHANGE: Readonly<Partial<Record<FileToolKind, 'edit' | 'delete'>>> = { create: 'edit', edit: 'edit', delete: 'delete' };
 
@@ -105,12 +107,19 @@ export const toolCalls: ReplayLane = {
 /** The start of the UTC day `days` before `now`: the folds work on whole days. */
 const daysBack = (now: number, days: number): number => Math.floor(now / DAY_MS) * DAY_MS - days * DAY_MS;
 
-/** The days an agent worked ONLY for this project: a daily tally names no project, so any other day cannot be told apart. */
-async function daysOfThisProjectOnly({ db, access }: ReplayContext, from: number, to: number): Promise<Set<string>> {
+/**
+ * The days (`day|agent`) an agent worked ONLY for this project, with when its runs were at work in each: a daily tally names
+ * no project, so any other day cannot be told apart.
+ */
+async function daysOfThisProjectOnly({ db, access }: ReplayContext, from: number, to: number): Promise<Map<string, { from: string; to: string }>> {
   const day = sql<string>`to_char(worked.day, 'YYYY-MM-DD')`;
   const ours = sql`bool_and(${readableTaskSql(access)})`;
   const rows = await db
-    .select({ day, agent: executions.cloudAgentRef })
+    .select({
+      day, agent: executions.cloudAgentRef,
+      from: instantSql(sql`min(greatest(${executions.startedAt}, worked.day))`),
+      to: instantSql(sql`max(least(${runEndSql}, worked.day + interval '1 day' - interval '1 microsecond'))`),
+    })
     .from(executions)
     .innerJoin(tasks, eq(tasks.id, executions.taskId))
     .innerJoin(sql`LATERAL generate_series(
@@ -124,7 +133,7 @@ async function daysOfThisProjectOnly({ db, access }: ReplayContext, from: number
     ))
     .groupBy(sql`worked.day`, executions.cloudAgentRef)
     .having(ours);
-  return new Set(rows.map((row) => `${row.day}|${row.agent}`));
+  return new Map(rows.map((row) => [`${row.day}|${row.agent}`, { from: row.from, to: row.to }]));
 }
 
 export const toolRetention: SourceRetention = {
@@ -134,12 +143,12 @@ export const toolRetention: SourceRetention = {
     const { db, access } = context;
     const exclusive = await daysOfThisProjectOnly(context, from, to);
     if (!exclusive.size) return [];
-    const agents = [...new Set([...exclusive].map((key) => key.slice(11)))];
+    const agents = [...new Set([...exclusive.keys()].map((key) => key.slice(11)))];
     const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
     const rows = await runTelemetryDatabase(db)
       .select({
         day: sql<string>`to_char(${toolAuditDaily.day}, 'YYYY-MM-DD')`, agent: toolAuditDaily.cloudAgentRef, tool: toolAuditDaily.toolName,
-        calls: sql<number>`sum(${toolAuditDaily.events})::int`,
+        events: eventCount, runs: runCount,
         firstAt: instantSql(sql`min(${toolAuditDaily.firstTs})`), lastAt: instantSql(sql`max(${toolAuditDaily.lastTs})`),
       })
       .from(toolAuditDaily)
@@ -154,9 +163,13 @@ export const toolRetention: SourceRetention = {
       .limit(SUMMARY_LIMIT);
     const names = await nameActors(db, access.tenantId, agents.map((ref) => ({ kind: 'agent', ref })));
     return rows.flatMap((row): WorldReplayDay[] => {
-      if (!row.agent || !exclusive.has(`${row.day}|${row.agent}`)) return [];
+      const atWork = exclusive.get(`${row.day}|${row.agent}`);
+      if (!row.agent || !atWork) return [];
+      const calls = row.tool === RUNLESS_TOOL ? row.runs : row.events;
+      // Calls no run made are in the tally, so its first and last may be theirs: say when the runs were at work instead.
+      const [first, last] = calls < row.events ? [atWork.from, atWork.to] : [row.firstAt, row.lastAt];
       const agentId = actorWorldId({ kind: 'agent', ref: row.agent });
-      return [{ day: row.day, source: 'tools', agentId, name: names.get(agentId) ?? agentId, tool: row.tool, calls: row.calls, firstAt: msOf(row.firstAt), lastAt: msOf(row.lastAt) }];
+      return [{ day: row.day, source: 'tools', agentId, name: names.get(agentId) ?? agentId, tool: row.tool, calls, firstAt: msOf(first), lastAt: msOf(last) }];
     });
   },
 };

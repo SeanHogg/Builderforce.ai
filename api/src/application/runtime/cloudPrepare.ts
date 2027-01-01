@@ -46,6 +46,7 @@ import {
   remediationDirectiveBody,
   reviewDirectiveBody,
   workspaceBlockBody,
+  workspaceSourceRef,
 } from './cloudPrepareDirectives';
 
 /** The identity block renders before every other system block: who the agent is comes before what it is told. */
@@ -282,8 +283,8 @@ export async function prepareCloudRun(
     },
     {
       kind: 'workspace', subject: `workspace:${taskRow.id}`, channel: 'user', order: RUN_CONTEXT_ORDER.workspace,
-      trustTier: 'repository', sourceRef: repoLabel ?? 'unbound workspace',
-      body: `${trustNotice('repository', repoLabel ?? 'unbound workspace')}\n\n${workspaceBlock}`,
+      trustTier: 'repository', sourceRef: workspaceSourceRef(workspace),
+      body: `${trustNotice('repository', workspaceSourceRef(workspace))}\n\n${workspaceBlock}`,
     },
     {
       kind: 'prior_changes', subject: `prior-changes:${taskRow.id}`, channel: 'user', order: RUN_CONTEXT_ORDER.priorChanges,

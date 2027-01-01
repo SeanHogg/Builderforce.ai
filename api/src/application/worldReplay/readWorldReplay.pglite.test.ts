@@ -165,12 +165,24 @@ describe('where detail ends', () => {
 });
 
 describe('a summarised day holds only calls of runs', () => {
-  it('regression: a call no run made, which may be another project\'s, is not in it', async () => {
+  it('regression: a call no run made, which may be another project\'s, is not in it, and a pull request a run opened is', async () => {
     const day = new Date(FROM).toISOString().slice(0, 10);
     const tally = (id: number, tool: string, runs: number) => ({ id, tenant_id: TENANT, day, tool_name: tool, category: 'tool', cloud_agent_ref: 'agent-7', events: 3, distinct_executions: runs, first_ts: at(2), last_ts: at(8) });
     await store.insert('executions', run(1, 10, 1, 9));
     await store.insert('tool_audit_daily', tally(1, 'read_file', 1), tally(2, 'pr_opened', 1), tally(3, 'runless', 0));
-    expect((await read({}, NOW + 40 * DAY_MS)).days.map((row) => row.tool)).toEqual(['read_file']);
+    const named = { day, source: 'tools', agentId: 'agent-7', name: 'Bob' };
+    expect((await read({}, NOW + 40 * DAY_MS)).days).toEqual([
+      // One of the three was a run's: counted once, at the time the run was at work, never at the others' times.
+      { ...named, tool: 'pr_opened', calls: 1, firstAt: FROM + 60_000, lastAt: FROM + 9 * 60_000 },
+      { ...named, tool: 'read_file', calls: 3, firstAt: FROM + 2 * 60_000, lastAt: FROM + 8 * 60_000 },
+    ]);
+  });
+
+  it('regression: pull requests only runs opened keep their own times', async () => {
+    const day = new Date(FROM).toISOString().slice(0, 10);
+    await store.insert('executions', run(1, 10, 1, 9), run(2, 10, 1, 9));
+    await store.insert('tool_audit_daily', { id: 1, tenant_id: TENANT, day, tool_name: 'pr_opened', category: 'tool', cloud_agent_ref: 'agent-7', events: 2, distinct_executions: 2, first_ts: at(7), last_ts: at(8) });
+    expect((await read({}, NOW + 40 * DAY_MS)).days).toMatchObject([{ tool: 'pr_opened', calls: 2, firstAt: FROM + 7 * 60_000, lastAt: FROM + 8 * 60_000 }]);
   });
 });
 

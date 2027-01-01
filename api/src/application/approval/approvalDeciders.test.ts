@@ -6,7 +6,7 @@ const { requireSessionRole, memberHasPermission } = vi.hoisted(() => ({ requireS
 vi.mock('../creation/sessionAccess', () => ({ requireSessionRole }));
 vi.mock('../rbac/effectivePermissions', () => ({ memberHasPermission }));
 
-import { decisionRefusal, type DecisionRequest } from './approvalDeciders';
+import { decidableBy, decisionRefusal, type DecisionRequest } from './approvalDeciders';
 
 const metadata = JSON.stringify({ sessionId: 's1', agentRef: 'agent-1', tool: 'canvas.objects.update', args: {}, objectIds: ['o1'], creates: false, callKey: 'k' });
 const member = { userId: 'eddie', role: 'contributor', isManager: false };
@@ -63,5 +63,26 @@ describe('every other kind', () => {
   it('a question is answered by a developer, not by less', async () => {
     expect(await ask({ approval, status: 'answered', actor: { ...member, role: 'developer' } })).toBeNull();
     expect(await ask({ approval, status: 'answered' })).toMatchObject({ details: { requiredRole: 'developer' } });
+  });
+});
+
+describe('the requests somebody may decide', () => {
+  const row = (id: string, kind: string, actionType = 'governance.tool_call') => ({ id, kind, actionType, metadata });
+  const rows = [row('gate-1', 'approval'), row('gate-2', 'approval'), row('asks', 'question')];
+  const idsFor = async (actor: DecisionRequest['actor'], list = rows) => (await decidableBy({} as never, {} as never, 7, actor, list)).map(({ id }) => id);
+
+  it('regression: are the ones the decision itself would accept, by role', async () => {
+    expect(await idsFor(member)).toEqual([]);
+    expect(await idsFor({ ...member, role: 'developer' })).toEqual(['asks']);
+    expect(await idsFor(manager)).toEqual(['gate-1', 'gate-2', 'asks']);
+    memberHasPermission.mockResolvedValue(false);
+    expect(await idsFor(manager)).toEqual(['asks']);
+  });
+
+  it('regression: ask the workspace rule once per kind of request, and a board\'s rule for each change', async () => {
+    await idsFor(manager);
+    expect(memberHasPermission).toHaveBeenCalledTimes(1);
+    expect(await idsFor(member, [row('c1', 'approval', CANVAS_EDIT_ACTION), row('c2', 'approval', CANVAS_EDIT_ACTION)])).toEqual(['c1', 'c2']);
+    expect(requireSessionRole).toHaveBeenCalledTimes(2);
   });
 });

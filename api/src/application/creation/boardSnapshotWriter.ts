@@ -108,6 +108,8 @@ export function boardSnapshotScheduler(
    * alarm when an object carries its own schedule (WC-G023). It must not throw.
    */
   afterWrite?: (sessionId: string, objects: GraphObjectInput[], saver?: BoardSaver) => Promise<void>,
+  /** Applies the plan's history cap to the board, once per snapshot (`pruneBoardHistory`). It must not throw. */
+  trimHistory?: (board: { tenantId: number; sessionId: string }) => Promise<void>,
 ): (tenantId: number, sessionId: string, saverUserId?: string) => BoardSnapshotEffect {
   // Board → every person whose edit joined the snapshot in flight: a coalesced edit is not lost, so its author counts too.
   const inFlight = new Map<string, Set<string>>();
@@ -131,6 +133,7 @@ export function boardSnapshotScheduler(
       handed = new Set(savers);
       const [first, ...rest] = [...handed];
       await afterWrite?.(sessionId, objects, first ? { tenantId, userId: first, alsoUserIds: rest } : undefined);
+      await trimHistory?.({ tenantId, sessionId });
     } catch (error) {
       reportCaughtError(error, {
         source: 'application/creation/boardSnapshotWriter.ts',

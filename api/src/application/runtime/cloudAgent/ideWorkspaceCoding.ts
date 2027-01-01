@@ -7,7 +7,7 @@
  * `resolveTicketRepoContext` missed, `write_file` told the model to dump the
  * deliverable in its summary. Scratch-repo-at-create is rejected (Brain tenants
  * have no git provider). This module resolves the R2 working-tree substitute and
- * describes it to the prompt; the file tools over it are the shared coding
+ * lists it (`cloudPrepareDirectives.ts` words it for the prompt); the file tools over it are the shared coding
  * provider on `ide/r2WorkspaceFs.ts` (wired in `ideWorkspaceProvider.ts`).
  */
 import type { Env } from '../../../env';
@@ -22,16 +22,6 @@ export interface IdeWorkspaceRun {
   bucket: R2Bucket;
   projectId: number;
   projectName: string;
-}
-
-/** Prompt-facing view of the bound coding target (git, IDE workspace, or neither). */
-interface WorkspacePromptView {
-  repo: { owner: string; repo: string; base: string } | null;
-  ide?: { projectId: number; projectName: string };
-  reason?: string;
-  topLevel: string[];
-  fileCount: number;
-  truncated: boolean;
 }
 
 /**
@@ -76,48 +66,4 @@ export async function snapshotIdeWorkspace(run: IdeWorkspaceRun): Promise<{
     fileCount: entries.length,
     truncated: unique.length > 40,
   };
-}
-
-/** Trust / timeline label for the bound coding target. */
-export function workspaceSourceRef(workspace: WorkspacePromptView): string {
-  if (workspace.repo) return `${workspace.repo.owner}/${workspace.repo.repo}`;
-  if (workspace.ide) return `workspace:${workspace.ide.projectName}`;
-  return 'unbound workspace';
-}
-
-/**
- * The `## Repository / workspace` prompt block. An IDE workspace is a real
- * working tree — do not tell the model there are "no files to edit".
- */
-export function describeWorkspaceBlock(workspace: WorkspacePromptView): string {
-  const listing = workspace.topLevel.length
-    ? workspace.topLevel.map((p) => `- \`${p}\``).join('\n')
-    : '_(empty)_';
-  const count = `${workspace.fileCount}${workspace.truncated ? '+' : ''}`;
-  if (workspace.repo) {
-    const repoLabel = `${workspace.repo.owner}/${workspace.repo.repo}`;
-    return `## Repository / workspace\n\n`
-      + `Your changes run against **${repoLabel}** (base \`${workspace.repo.base}\`), which currently contains ${count} file(s). Top-level entries:\n\n`
-      + listing
-      + `\n\nIf these files are clearly UNRELATED to what the task asks for (e.g. the task is about a website but this repo holds none of its code), do NOT invent a conceptual answer or edit unrelated files — say so plainly in your summary, name the bound repository (${repoLabel}), and state that the correct repo must be bound. Explore with list_files / search_code before concluding.`;
-  }
-  if (workspace.ide) {
-    return `## Repository / workspace\n\n`
-      + `No git repository is bound. Your working tree is the **IDE workspace** for **${workspace.ide.projectName}**, which currently contains ${count} file(s). `
-      + `write_file / edit_file / delete_file land here and appear in the Designer immediately — there is no branch and no pull request. Do NOT dump file contents in your final summary.\n\n`
-      + listing;
-  }
-  return `## Repository / workspace\n\n`
-    + `⚠ No repository is bound to this task${workspace.reason ? ` (${workspace.reason})` : ''}, so there are no files to edit. Return the complete deliverable in your final summary and state that a repository must be bound before code can ship.`;
-}
-
-/** Closing sentence of the core-tooling prompt: write files, or dump prose only as last resort. */
-export function codingTargetToolingLine(workspace: WorkspacePromptView): string {
-  if (workspace.ide && !workspace.repo) {
-    return 'No git repository is bound. Write files into the IDE workspace with write_file / edit_file — they appear in the Designer immediately. Do NOT dump file contents in your final summary. Make explicit, reasonable assumptions where specifics are unknown.';
-  }
-  if (workspace.repo) {
-    return 'Make explicit, reasonable assumptions where specifics are unknown.';
-  }
-  return 'If no repository and no IDE workspace is bound, return the complete deliverable in your final summary instead. Make explicit, reasonable assumptions where specifics are unknown.';
 }

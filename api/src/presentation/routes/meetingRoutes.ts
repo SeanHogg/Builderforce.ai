@@ -42,6 +42,7 @@ import { iceServers } from '../../application/meetings/iceServers';
 import { canJoinMediaRoom } from '../../application/meetings/mediaRoomAccess';
 import { canAccessMeeting, type MeetingCaller } from '../../application/meetings/meetingAccess';
 import { listMeetings } from '../../application/meetings/listMeetings';
+import { moveMeeting } from '../../application/meetings/meetingState';
 import { boundedIntParam } from './queryParams';
 import { parseBody, z, zNonEmptyString, zOptionalString, zPositiveInt } from './requestBody';
 import { admitBodyClientResult } from './clientResultHttp';
@@ -283,7 +284,7 @@ export function createMeetingRoutes(db: Db): Hono<HonoEnv> {
     const now = new Date();
     // First join flips a scheduled meeting live.
     if (m.status === 'scheduled') {
-      await db.update(meetings).set({ status: 'live', startedAt: m.startedAt ?? now, updatedAt: now }).where(scopedToTenant(meetings, tenantId, eq(meetings.id, id)));
+      await moveMeeting(db, env, m, 'live', now);
     }
     // Upsert my attendee row (walk-ins allowed) + stamp joinedAt.
     const [mine] = await db.select().from(meetingAttendees)
@@ -439,8 +440,7 @@ export function createMeetingRoutes(db: Db): Hono<HonoEnv> {
     const { tenantId } = scope(c);
     const res = await loadForMutation(c, c.req.param('id'));
     if ('error' in res) return c.json({ error: res.error }, res.code);
-    const now = new Date();
-    await db.update(meetings).set({ status: 'live', startedAt: res.meeting.startedAt ?? now, updatedAt: now }).where(scopedToTenant(meetings, tenantId, eq(meetings.id, res.meeting.id)));
+    await moveMeeting(db, c.env as Env, res.meeting, 'live');
     return c.json(await hydrate(tenantId, res.meeting.id));
   });
 
@@ -449,7 +449,7 @@ export function createMeetingRoutes(db: Db): Hono<HonoEnv> {
     const res = await loadForMutation(c, c.req.param('id'));
     if ('error' in res) return c.json({ error: res.error }, res.code);
     const now = new Date();
-    await db.update(meetings).set({ status: 'ended', endedAt: now, updatedAt: now }).where(scopedToTenant(meetings, tenantId, eq(meetings.id, res.meeting.id)));
+    await moveMeeting(db, c.env as Env, res.meeting, 'ended', now);
     // Auto-generate minutes from the transcript (best-effort: never block ending).
     if (!res.meeting.summary) {
       try { await summarizeMeeting(db, c.env as Env, { ...res.meeting, status: 'ended', endedAt: now }); } catch (error) { /* honest no-op */ 
@@ -465,7 +465,7 @@ export function createMeetingRoutes(db: Db): Hono<HonoEnv> {
     const res = await loadForMutation(c, c.req.param('id'));
     if ('error' in res) return c.json({ error: res.error }, res.code);
     const m = res.meeting;
-    await db.update(meetings).set({ status: 'cancelled', updatedAt: new Date() }).where(scopedToTenant(meetings, tenantId, eq(meetings.id, m.id)));
+    await moveMeeting(db, env, m, 'cancelled');
     // Remove the mirrored calendar event.
     if (m.calendarProvider && m.calendarEventId && m.createdBy) {
       await deleteMeetingEvent(db, env, tenantId, m.createdBy, m.calendarProvider as CalendarProviderName, m.calendarEventId);

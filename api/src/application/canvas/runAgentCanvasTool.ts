@@ -73,7 +73,9 @@ export type AgentCanvasToolRefusalCodeOrAccess =
   /** The session-agent run the call names is not the caller's, or is over. */
   | 'run_not_active'
   /** The run holds as many steps as it keeps, so a change could not be recorded. */
-  | 'run_full';
+  | 'run_full'
+  /** An approved change would have taken structure from a room, so none of it was saved. */
+  | 'room_kept';
 
 export type AgentCanvasToolRunResult =
   | { status: 'ok'; revision: number; written: boolean; result: Record<string, unknown>; /** The objects an assigned agent's call changed. */ changedIds?: string[] }
@@ -135,6 +137,8 @@ export async function runAgentCanvasTool(
     actor,
     eventType: 'canvas.agent_tool',
     operation: `agentCanvasTool:${tool}`,
+    // A person approved the whole change: part of it is not what they approved.
+    allOrNothing: !!input.approved,
     edit: (graph) => {
       const written = (applied: { graph: typeof graph; result: Record<string, unknown>; changedIds?: string[] }) => ({
         graph: applied.graph,
@@ -155,6 +159,7 @@ export async function runAgentCanvasTool(
 
   if (outcome.status === 'missing') return boardRefusal;
   if (outcome.status === 'conflict') return { status: 'refused', code: 'conflict', reason: 'The board changed while this call ran. Nothing changed; read the board and try again.' };
+  if (outcome.status === 'refused') return { status: 'refused', code: 'room_kept', reason: 'This change would remove levels, layers or links from a room, which an agent may not do. Nothing was saved. Reject the request; a person can change the structure in the office designer.' };
 
   const call = outcome.result;
   if (call.kind === 'denied') return { status: 'refused', code: 'access_denied', reason: call.reason };

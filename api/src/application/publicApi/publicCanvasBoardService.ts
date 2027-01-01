@@ -30,6 +30,7 @@ import { broadcastRoom, creationSessionRoomName } from '../../infrastructure/rel
 import { commitBoardGraph } from '../canvas/commitBoardGraph';
 import { isUuid } from '../../domain/shared/uuid';
 import type { GraphConnectionInput, GraphObjectInput } from '../creation/creationGraphWriter';
+import type { KeptRooms } from '../creation/storedRoomGuard';
 import { emitWebhookEvent, type WebhookEvent } from '../seams/webhookService';
 
 export type PublicBoardRow = typeof creationSessions.$inferSelect;
@@ -206,6 +207,8 @@ export async function commitPublicBoardGraph(
   connections: GraphConnectionInput[],
   event: { type: WebhookEvent; objectId: string; data: Record<string, unknown> },
   idempotencyKey: string | null,
+  /** `guardStoredRooms`' answer for these objects, when the caller already has it. */
+  kept?: KeptRooms,
 ): Promise<number> {
   const revision = board.canvasRevision + 1;
   await commitBoardGraph(db, env, {
@@ -223,7 +226,7 @@ export async function commitPublicBoardGraph(
     // A public caller that retries the same request must not be handed a 500 by
     // its own retry; the revision conflict below is what tells it to re-read.
     snapshotOnConflictDoNothing: true,
-  });
+  }, { kept });
 
   waitUntil(Promise.all([
     broadcastRoom(

@@ -152,19 +152,9 @@ export const PersonaCreateBody = z.object({
 });
 
 /** Present fields are written; `null` clears the nullable text columns. */
-export const PersonaPatchBody = z.object({
+export const PersonaPatchBody = PersonaCreateBody.extend({
   name: z.string().optional(),
   slug: z.string().optional(),
-  description: text,
-  voice: text,
-  perspective: text,
-  decisionStyle: text,
-  outputPrefix: text,
-  capabilities: z.array(z.string()).nullish(),
-  tags: z.array(z.string()).nullish(),
-  psychometric: z.unknown().optional(),
-  source: text,
-  author: text,
   active: z.boolean().optional(),
 });
 

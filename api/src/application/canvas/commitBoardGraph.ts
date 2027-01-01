@@ -12,12 +12,13 @@
  * the stored version keeps the stored design (`guardStoredRooms`), the rest is saved, and the kept rooms are returned as `refused`.
  *
  * It does not catch: a lost revision race throws out of the batch exactly as before, and each caller translates it its own
- * way (409, "not written"). The arming after a successful commit never throws.
+ * way (409, "not written"). The arming and the history cap (`pruneBoardHistory`) after a successful commit never throw.
  */
 import { eq } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { creationSessionObjects } from '../../infrastructure/database/schema';
+import { pruneBoardHistory } from '../creation/boardHistoryCap';
 import { creationGraphStatements, type CreationGraphWrite } from '../creation/creationGraphWriter';
 import { guardStoredRooms, type KeptRooms, type RefusedRoom } from '../creation/storedRoomGuard';
 import { armObjectSchedulesFor } from '../schedule/armObjectSchedules';
@@ -51,5 +52,6 @@ export async function commitBoardGraph(db: Db, env: Env, write: CreationGraphWri
     before,
     after: objects.map((object) => ({ id: object.id, content: object.content })),
   });
+  await pruneBoardHistory(db, env, write);
   return { refused };
 }

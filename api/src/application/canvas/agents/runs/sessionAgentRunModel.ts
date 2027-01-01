@@ -28,6 +28,8 @@ export const RUN_SILENT_AFTER_MS = 5 * 60_000;
 /** Steps kept per run: how many the host may report (its own types only), and the total at which the server stops adding its own. */
 export const HOST_STEPS_MAX = 500;
 export const RUN_STEPS_MAX = 1_000;
+/** The newest steps one read of a run returns: every step a run can hold, the host's reports past the total and a review's read-backs included. */
+export const RUN_STEPS_READ_MAX = 2 * RUN_STEPS_MAX;
 const STEP_TEXT_MAX = 4_000;
 
 /** What the host may report. `note` is the agent talking and `step` what it is doing; neither proves anything. */

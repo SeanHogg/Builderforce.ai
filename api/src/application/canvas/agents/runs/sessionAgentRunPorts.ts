@@ -20,8 +20,8 @@ export interface SessionAgentRunStore {
   checksWithEvidence(tenantId: number, sessionObjectId: string, runIds: readonly number[]): Promise<RunRow[]>;
   /** The messages the host has not yet said it delivered, oldest first; a long queue comes in parts as they are acknowledged. */
   queuedControls(tenantId: number, runId: number): Promise<Array<{ id: number; input: ControlInput }>>;
-  /** Every row under these runs, oldest first, with everything in it: for one run at a time. */
-  children(tenantId: number, runIds: readonly number[]): Promise<RunRow[]>;
+  /** One run's criteria and its newest steps (`RUN_STEPS_READ_MAX`), each oldest first, with everything in them. */
+  children(tenantId: number, runId: number): Promise<RunRow[]>;
   /** Move a run on, only while it is in one of `from`. Null when it was not: somebody else moved it. */
   move(tenantId: number, runId: number, from: readonly RunRowStatus[], to: RunRowStatus, patch: { output?: RunOutput; error?: string | null }, now: Date): Promise<SessionRunRow | null>;
   /** Record that the run is alive. */
@@ -31,6 +31,8 @@ export interface SessionAgentRunStore {
   countSteps(tenantId: number, runId: number, types?: readonly StepType[]): Promise<number>;
   /** Store steps; one already stored under its `eventId` is left as it is. */
   addSteps(tenantId: number, runId: number, steps: ReadonlyArray<{ input: StepInput; ok: boolean }>, now: Date): Promise<void>;
+  /** Remove the objects read back for the run's earlier reviews: all but the steps under `keep` (event ids). */
+  dropReadBacks(tenantId: number, runId: number, keep: readonly string[]): Promise<void>;
   saveCheck(tenantId: number, checkId: number, status: RunRowStatus, output: CheckOutput, now: Date): Promise<void>;
   addControl(tenantId: number, runId: number, input: { message: string; sentBy: string }, now: Date): Promise<number>;
   /** Mark messages the host says it has given the agent. */

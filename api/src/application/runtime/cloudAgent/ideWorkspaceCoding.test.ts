@@ -9,13 +9,7 @@ import { describe, it, expect } from 'vitest';
 import type { Db } from '../../../infrastructure/database/connection';
 import type { Env } from '../../../env';
 import { writeWorkspaceFile } from '../../ide/workspaceStore';
-import {
-  codingTargetToolingLine,
-  describeWorkspaceBlock,
-  resolveIdeWorkspaceForRun,
-  snapshotIdeWorkspace,
-  workspaceSourceRef,
-} from './ideWorkspaceCoding';
+import { resolveIdeWorkspaceForRun, snapshotIdeWorkspace } from './ideWorkspaceCoding';
 
 function fakeR2() {
   const store = new Map<string, string>();
@@ -53,49 +47,6 @@ function fakeDb(rowsInOrder: unknown[][]): Db {
     insert: () => ({ values: async () => undefined }),
   } as unknown as Db;
 }
-
-describe('describeWorkspaceBlock / codingTargetToolingLine', () => {
-  it('tells the model to WRITE the IDE workspace, not dump prose', () => {
-    const view = {
-      repo: null,
-      ide: { projectId: 34, projectName: 'Brain App' },
-      topLevel: ['src/', 'package.json'],
-      fileCount: 4,
-      truncated: false,
-    };
-    const block = describeWorkspaceBlock(view);
-    expect(block).toContain('IDE workspace');
-    expect(block).toContain('Brain App');
-    expect(block).toContain('write_file');
-    expect(block).not.toMatch(/no files to edit/i);
-    expect(block).not.toMatch(/return the complete deliverable in your final summary/i);
-
-    const line = codingTargetToolingLine(view);
-    expect(line).toContain('Write files into the IDE workspace');
-    expect(line).not.toMatch(/return the complete deliverable/i);
-
-    expect(workspaceSourceRef(view)).toBe('workspace:Brain App');
-  });
-
-  it('keeps the git prompt when a repo IS bound', () => {
-    const view = {
-      repo: { owner: 'acme', repo: 'web', base: 'main' },
-      topLevel: ['src/'],
-      fileCount: 12,
-      truncated: false,
-    };
-    expect(describeWorkspaceBlock(view)).toContain('acme/web');
-    expect(codingTargetToolingLine(view)).not.toContain('IDE workspace');
-    expect(workspaceSourceRef(view)).toBe('acme/web');
-  });
-
-  it('falls back to prose only when neither git nor workspace is bound', () => {
-    const view = { repo: null, reason: 'no repo bound to this task', topLevel: [], fileCount: 0, truncated: false };
-    expect(describeWorkspaceBlock(view)).toMatch(/no files to edit/i);
-    expect(codingTargetToolingLine(view)).toMatch(/no repository and no IDE workspace/i);
-    expect(workspaceSourceRef(view)).toBe('unbound workspace');
-  });
-});
 
 describe('resolveIdeWorkspaceForRun / snapshotIdeWorkspace', () => {
   it('returns null when R2 is not configured', async () => {

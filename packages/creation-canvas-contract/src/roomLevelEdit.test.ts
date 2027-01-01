@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MAX_ROOM_LAYERS, MAX_ROOM_LEVELS, ROOM_DESIGN_STRUCTURE_SCHEMA_VERSION, addRoomLayer, addRoomLevel, canMoveRoomLevel, canRemoveRoomLevel, isRoomPieceLocked,
+  MAX_ROOM_LAYERS, MAX_ROOM_LEVELS, ROOM_DESIGN_STRUCTURE_SCHEMA_VERSION, addRoomLayer, addRoomLevel, canMoveRoomLevel, canRemoveRoomLevel, immovableRoomPieces, isRoomPieceLocked,
   moveRoomLevel, removeRoomLayer, removeRoomLevel, renameRoomLevel, resizeRoomLevel, resizeRoomWalls, roomPieceElevation, setRoomPieceElevation, updateRoomLayer,
   type CanvasRoomDesign, type RoomFurniture,
 } from './index.js';

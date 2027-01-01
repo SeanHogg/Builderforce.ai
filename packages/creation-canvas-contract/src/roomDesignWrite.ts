@@ -9,6 +9,7 @@
  */
 
 import { canvasRoomDesignFrom } from './roomDesignRead.js';
+import type { RoomFurniture } from './roomDocument.js';
 import { ROOM_DESIGN_MAX_SCHEMA_VERSION, ROOM_DESIGN_STRUCTURE_SCHEMA_VERSION } from './roomStructure.js';
 
 /** An object as a client sends it. `roomSchema` is about the write and is never stored. */
@@ -32,6 +33,19 @@ const loses = (kept: ReadonlyArray<{ id: string }> = [], next: ReadonlyArray<{ i
   return kept.some((entry) => !left.has(entry.id));
 };
 
+type Linked = Pick<RoomFurniture, 'id' | 'parentId' | 'binding'>;
+
+/** Whether a piece in both lists lost its binding, or its parent while that parent is still there. Taking a piece out is no such loss. */
+const unlinks = (kept: readonly Linked[], next: readonly Linked[]): boolean => {
+  const now = new Map(next.map((piece) => [piece.id, piece]));
+  return kept.some(({ id, parentId, binding }) => {
+    const piece = now.get(id);
+    if (!piece) return false;
+    return (binding !== undefined && piece.binding === undefined)
+      || (parentId !== undefined && piece.parentId === undefined && now.has(parentId));
+  });
+};
+
 /**
  * The content to store when `write` would take from the `stored` room what its writer did not say it can read: the writer's other
  * fields, with the stored design. Null when the write stands as it is. Both versions are the ones the designs really need, not the
@@ -46,6 +60,7 @@ export function contentKeepingStoredRoom(stored: unknown, write: RoomObjectWrite
   if (typeof write.roomSchema === 'number' && write.roomSchema >= before.schemaVersion) return null;
   const { roomLayout: _layout, ...rest } = recordOf(write.content);
   const after = canvasRoomDesignFrom(rest.roomDesign);
-  if (after.schemaVersion >= before.schemaVersion && !loses(before.levels, after.levels) && !loses(before.layers, after.layers)) return null;
+  const whole = !loses(before.levels, after.levels) && !loses(before.layers, after.layers) && !unlinks(before.furniture, after.furniture);
+  if (after.schemaVersion >= before.schemaVersion && whole) return null;
   return { ...rest, roomDesign, ...(roomLayout !== undefined ? { roomLayout } : {}) };
 }

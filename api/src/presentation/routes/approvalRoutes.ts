@@ -37,12 +37,13 @@
  * tenant holds OWNER, which clears every gate here.
  */
 import { Hono } from 'hono';
-import type { MiddlewareHandler } from 'hono';
+import type { Context, MiddlewareHandler } from 'hono';
 import { authMiddleware, isManager } from '../middleware/authMiddleware';
 import { TenantRole, hasMinRole } from '../../domain/shared/types';
 import { roleRefusalBody } from '../../domain/shared/roleRefusal';
 import { verifyAgentHostApiKey } from '../../infrastructure/auth/agentHostAuth';
 import { requestApproval } from '../../application/approval/requestApproval';
+import type { ApprovalDecider } from '../../application/approval/approvalDeciders';
 import { decideApproval } from '../../application/approval/decideApproval';
 import { getApproval, listApprovals } from '../../application/approval/approvalQueue';
 import { listSessionApprovals } from '../../application/approval/sessionApprovals';
@@ -117,6 +118,12 @@ function buildApprovalAuth(db: Db): MiddlewareHandler<ApprovalHonoEnv> {
   };
 }
 
+/** The caller, as the rule on who may decide an approval reads them. */
+const deciderOf = (c: Context<ApprovalHonoEnv>): ApprovalDecider => ({
+  userId: c.get('userId') as string, role: c.get('role') as string, isManager: isManager(c),
+  isAgent: Boolean(c.get('agentActorRef') ?? c.get('machineActor')),
+});
+
 // Slack/email fan-out + manager-email lookup live in the shared approvalNotifier
 // so the cloud `ask_human` path notifies identically — see imports above.
 
@@ -168,11 +175,11 @@ export function createApprovalRoutes(db: Db, runtimeService: RuntimeService): Ho
   // approval isn't tied to a task (e.g. a self-hosted host gate). An explicit
   // `?projectId=` narrows server-side.
   // `?sessionId=` is another question: what waits for a person in ONE creation session
-  // (pending only, gated on the board role — see `sessionApprovals.ts`).
+  // (pending only, gated on the board role, a cloud run's request only for whoever may decide it — see `sessionApprovals.ts`).
   router.get('/', async (c) => {
     const sessionId = c.req.query('sessionId');
     if (sessionId !== undefined) {
-      const waiting = await listSessionApprovals(db, c.env as Env, c.get('tenantId') as number, c.get('userId') as string, sessionId);
+      const waiting = await listSessionApprovals(db, c.env as Env, c.get('tenantId') as number, deciderOf(c), sessionId);
       return waiting ? c.json({ approvals: waiting }) : c.json({ error: 'Session not found' }, 404);
     }
     const agentHostId = c.req.query('agentHostId') ? Number(c.req.query('agentHostId')) : null;
@@ -219,10 +226,7 @@ export function createApprovalRoutes(db: Db, runtimeService: RuntimeService): Ho
       tenantId: c.get('tenantId') as number,
       segmentId: c.get('segmentId') ?? null,
       approvalId: c.req.param('id'),
-      actor: {
-        userId: c.get('userId') as string, role: c.get('role') as string, isManager: isManager(c),
-        isAgent: Boolean(c.get('agentActorRef') ?? c.get('machineActor')),
-      },
+      actor: deciderOf(c),
       status: body.status,
       reviewNote: body.reviewNote,
       responseText: body.responseText,

@@ -1,5 +1,5 @@
 /** A `SessionAgentRunStore` in memory, with the two rules the database enforces: one active run per agent, one row per event. */
-import { CHECK_KIND, CONTROL_KIND, RUN_KIND, STEP_KIND, type CheckOutput, type ControlInput, type RunInput, type RunRow, type SessionRunRow, type StepInput } from '../sessionAgentRunModel';
+import { CHECK_KIND, CONTROL_KIND, RUN_KIND, RUN_STEPS_READ_MAX, STEP_KIND, type CheckOutput, type ControlInput, type RunInput, type RunRow, type SessionRunRow, type StepInput } from '../sessionAgentRunModel';
 import type { ReviewedObject, SessionAgentRunStore } from '../sessionAgentRunPorts';
 
 export interface MemoryRunStore extends SessionAgentRunStore {
@@ -12,8 +12,9 @@ export function memoryRunStore(): MemoryRunStore {
   const board: ReviewedObject[] = [];
   const tenants = new Map<number, number>();
   const boards = new Map<number, string>();
+  let lastId = 0;
   const put = (tenantId: number, kind: string, parentRunId: number | null, status: string, input: unknown, now: Date): RunRow => {
-    const row: RunRow = { id: rows.length + 1, kind, parentRunId, status, startedAt: now, finishedAt: null, updatedAt: now, error: null, input, output: null };
+    const row: RunRow = { id: ++lastId, kind, parentRunId, status, startedAt: now, finishedAt: null, updatedAt: now, error: null, input, output: null };
     rows.push(row);
     tenants.set(row.id, tenantId);
     return row;
@@ -58,8 +59,9 @@ export function memoryRunStore(): MemoryRunStore {
       return rows.filter((row) => row.parentRunId === runId && row.kind === CONTROL_KIND && row.status === 'queued' && tenants.get(row.id) === tenantId)
         .map((row) => ({ id: row.id, input: row.input as ControlInput }));
     },
-    async children(tenantId, runIds) {
-      return rows.filter((row) => row.parentRunId !== null && runIds.includes(row.parentRunId) && tenants.get(row.id) === tenantId).map(copy);
+    async children(tenantId, runId) {
+      const under = (kind: string) => rows.filter((row) => row.parentRunId === runId && row.kind === kind && tenants.get(row.id) === tenantId);
+      return [...under(CHECK_KIND), ...under(STEP_KIND).slice(-RUN_STEPS_READ_MAX)].map(copy);
     },
     async move(tenantId, runId, from, to, patch, now) {
       const row = own(tenantId, runId, RUN_KIND);
@@ -82,6 +84,11 @@ export function memoryRunStore(): MemoryRunStore {
         const stored = rows.some((row) => row.parentRunId === runId && row.kind === STEP_KIND && (row.input as StepInput).eventId === input.eventId);
         if (!stored) put(tenantId, STEP_KIND, runId, ok ? 'succeeded' : 'failed', input, now);
       }
+    },
+    async dropReadBacks(tenantId, runId, keep) {
+      const gone = new Set(rows.filter((row) => row.parentRunId === runId && row.kind === STEP_KIND && tenants.get(row.id) === tenantId
+        && (row.input as StepInput).type === 'object' && !keep.includes((row.input as StepInput).eventId)));
+      rows.splice(0, rows.length, ...rows.filter((row) => !gone.has(row)));
     },
     async saveCheck(tenantId, checkId, status, output, now) {
       Object.assign(own(tenantId, checkId, CHECK_KIND)!, { status, output, updatedAt: now });

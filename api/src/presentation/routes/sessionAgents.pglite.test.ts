@@ -27,7 +27,8 @@ vi.setConfig({ hookTimeout: 300_000, testTimeout: 60_000 });
 
 import type { Db } from '../../infrastructure/database/connection';
 import {
-  agentAssignments, approvals, creationSessionConnections, creationSessionObjects, creationSessions, memberships, objects, runs, tenantMembers, tenants, users,
+  agentAssignments, approvals, creationSessionConnections, creationSessionObjects, creationSessionProjectLinks, creationSessions, executions, memberships, objects,
+  projects, runs, tasks, tenantMembers, tenants, users,
 } from '../../infrastructure/database/schema';
 import { decodeJwtPayload } from '../../infrastructure/auth/JwtService';
 import { issueScheduledRunSession } from '../../application/schedule/scheduledRunSession';
@@ -231,7 +232,8 @@ describe('a change that asks first', () => {
     await save({ access: { ...allowAll, objects: { [CARD]: 'ask' } } });
     await inRun();
   });
-  const waiting = (as: string) => listSessionApprovals(db, env, tenantId, who(as), SESSION);
+  const waiting = (as: string, role = 'viewer') =>
+    listSessionApprovals(db, env, tenantId, { userId: who(as), role, isManager: role === 'manager' }, SESSION);
 
   it('raises one approval however often the agent retries, and the session\'s inbox lists it', async () => {
     const first = (await tool(...change())).body;
@@ -240,6 +242,22 @@ describe('a change that asks first', () => {
     expect(await statusOf(CARD)).toBeUndefined();
     expect(await waiting('victor')).toMatchObject([{ id: first.approvalId, source: 'canvas', agentRef: SEAT, canvasEdit: { tool: change()[0],objectIds: [CARD] } }]);
     expect(await waiting('nobody')).toBeNull();
+  });
+
+  it('regression: a cloud run\'s request is listed only for somebody whose decision is accepted, a board editor or not', async () => {
+    const [project] = await db.insert(projects).values({ tenantId, key: `INBOX-${n}`, name: 'Inbox' }).returning({ id: projects.id });
+    const [task] = await db.insert(tasks).values({ tenantId, projectId: project!.id, key: `INBOX-${n}-1`, title: 'Ship it' }).returning({ id: tasks.id });
+    const [execution] = await db.insert(executions).values({ tenantId, taskId: task!.id, submittedBy: 'system:test' }).returning({ id: executions.id });
+    await db.insert(creationSessionProjectLinks).values({ sessionId: SESSION, projectId: project!.id });
+    const [gate, question] = [crypto.randomUUID(), crypto.randomUUID()];
+    await db.insert(approvals).values([
+      { id: gate, tenantId, executionId: execution!.id, kind: 'approval', actionType: 'governance.tool_call', description: 'Deploy' },
+      { id: question, tenantId, executionId: execution!.id, kind: 'question', actionType: 'ask_human', description: 'Which one?' },
+    ]);
+    const listed = async (as: string, role: string) => (await waiting(as, role))!.map(({ id }) => id).sort();
+    expect(await listed('eddie', 'viewer')).toEqual([]);
+    expect(await listed('eddie', 'developer')).toEqual([question]);
+    expect(await listed('olive', 'manager')).toEqual([gate, question].sort());
   });
 
   it('is applied for an approver who edits the board, and for nobody else', async () => {

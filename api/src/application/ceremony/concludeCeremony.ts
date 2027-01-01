@@ -232,7 +232,7 @@ export async function concludeCeremonySession(
   // Close the companion meeting (0366). Without this the shell sits status='live'
   // forever and every "upcoming meetings" list — which filters on exactly that status —
   // keeps showing yesterday's standup as still running.
-  await endCeremonyMeeting(db, session.meetingId, now).catch((err) => {
+  await endCeremonyMeeting(db, env, session, now).catch((err) => {
     reportCaughtError(err, { source: "application/ceremony/concludeCeremony.ts", operation: "concludeCeremonySession", context: { logMessage: `[ceremony:conclude] could not end companion meeting session=${session.id}`, details: err } });
   });
 

@@ -183,8 +183,7 @@ export function createPublicCanvasRoutes(db: Db): Hono<HonoEnv> {
       content: body.content && typeof body.content === 'object' ? body.content : { kind, title: kind },
     };
     // The id may be one of a room taken off this board: as in the patch below, the answer carries the item as it is stored.
-    const { objects: [kept], refused } = await guardStoredRooms(db, board.id, graph.objects, [sent]);
-    const item = refused.length && kept ? kept : sent;
+    const { objects: [item = sent], refused } = await guardStoredRooms(db, board.id, graph.objects, [sent], 'automation');
     const objects = [...graph.objects, item];
 
     const graphError = validCreationGraph(objects, graph.connections);
@@ -195,7 +194,7 @@ export function createPublicCanvasRoutes(db: Db): Hono<HonoEnv> {
     const revision = await commitPublicBoardGraph(
       db, c.env, (p) => c.executionCtx.waitUntil(p), board, auth, objects, graph.connections,
       { type: 'canvas.item.created', objectId: id, data: { item: publicItemView(item) } },
-      c.req.header('Idempotency-Key')?.slice(0, 128) || null,
+      c.req.header('Idempotency-Key')?.slice(0, 128) || null, { objects, refused },
     );
     return c.json({ boardId: board.id, revision, item: publicItemView(item), ...(refused.length ? { rejected: refused } : {}) }, 201);
   });
@@ -227,7 +226,7 @@ export function createPublicCanvasRoutes(db: Db): Hono<HonoEnv> {
         : current.content,
     };
     // Applied here as well as in the commit, so the answer and the webhook carry the item as it is stored.
-    const { objects: [kept], refused } = keepStoredRooms([{ id: current.id, content: current.content }], [patched]);
+    const { objects: [kept], refused } = keepStoredRooms([{ id: current.id, content: current.content }], [patched], 'automation');
     const updated = refused.length && kept ? kept : patched;
     const objects = [...graph.objects];
     objects[index] = updated;

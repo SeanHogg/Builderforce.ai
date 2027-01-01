@@ -243,7 +243,7 @@ async function openScheduledCeremony(
   // list from it: a ceremony whose shell failed to mint is still a valid ceremony that
   // records attendance, whereas a shell with no guests would be a link to an empty room.
   await reportedStep({ source: 'application/ceremony/runDueCeremonies.ts', operation: 'openScheduledCeremony', context: { logMessage: `companion meeting failed session=${session.id}` } }, async () => {
-    await ensureCeremonyMeeting(db, {
+    await ensureCeremonyMeeting(db, env, {
       id: session.id,
       tenantId: s.tenantId,
       segmentId: s.segmentId,
