@@ -75,7 +75,6 @@ function TrailingAction({ labels, canSubmit, running, disabled = false, onSend, 
         className={`bf-cmp-iconbtn bf-cmp-iconbtn--voice${dictation.recording ? ' is-listening' : ''}`}
         title={label}
         aria-label={label}
-        aria-pressed={dictation.recording}
         disabled={disabled}
         onClick={dictation.recording ? dictation.stopVoice : dictation.startVoice}
       >

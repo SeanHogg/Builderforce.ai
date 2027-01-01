@@ -44,7 +44,7 @@ export function EvermindPackPicker({ projectId, selected, onChange }: {
                 <button type="button" className={styles.pack} aria-pressed={chosen.has(pack.rootId)} onClick={() => toggle(pack.rootId)}>
                   <span className={styles.packRow}>
                     <span className={styles.packName}>{pack.title}</span>
-                    <span className={styles.packState}>{chosen.has(pack.rootId) ? t('selected') : t('select')}</span>
+                    <span className={styles.packState} aria-hidden>{chosen.has(pack.rootId) ? t('selected') : t('select')}</span>
                   </span>
                   {line && <span className={styles.packMeta}>{t(line.key, line.values)}</span>}
                 </button>

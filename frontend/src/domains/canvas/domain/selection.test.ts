@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { duplicateAddUpdateTarget, selectionViolations, selectionWithinBoard, shouldAcquireCanvasObjectLock } from './selection';
+import { duplicateAddUpdateTarget, selectionViolations, selectionWithinBoard, selectionWithoutRemoved, shouldAcquireCanvasObjectLock } from './selection';
 import type { CanvasObject, CreationObjectKind } from './canvasObject';
 
 function object(id: string, kind: string): CanvasObject {
@@ -17,6 +17,18 @@ describe('selectionWithinBoard', () => {
 
   it('empties a selection when the board is empty', () => {
     expect(selectionWithinBoard(['a', 'b'], [])).toEqual([]);
+  });
+
+  it('regression: the same selection comes back when nothing is missing, so a reader is not told of a change', () => {
+    const selection = ['b', 'a'];
+    expect(selectionWithinBoard(selection, [object('a', 'website'), object('b', 'dashboard')])).toBe(selection);
+  });
+
+  it('regression: what left the board is forgotten, what has yet to land is kept, and nothing left is the same selection', () => {
+    const [a, b] = [object('a', 'website'), object('b', 'dashboard')];
+    const selection = ['a', 'late', 'b'];
+    expect(selectionWithoutRemoved(selection, [a!, b!], [b!])).toEqual(['late', 'b']);
+    expect(selectionWithoutRemoved(selection, [a!, b!], [b!, a!])).toBe(selection);
   });
 
   it('reports the violation, naming the id, for a caller that wants to assert', () => {

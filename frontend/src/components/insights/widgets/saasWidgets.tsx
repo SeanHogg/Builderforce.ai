@@ -62,7 +62,6 @@ function LtvTranchesCard(_: ComponentSurfaceProps) {
       <button
         type="button"
         onClick={() => setAsTable((v) => !v)}
-        aria-pressed={asTable}
         style={{ background: 'transparent', color: 'var(--text-primary)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', cursor: 'pointer' }}
       >
         {asTable ? t('saas.chartView') : t('saas.tableView')}

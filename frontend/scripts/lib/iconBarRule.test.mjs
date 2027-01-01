@@ -53,6 +53,28 @@ test('regression: another group, the class in prose or a selector, and a group b
   ]) assert.deepEqual(keys(file, text), [], text);
 });
 
+test('regression: a named row of three or more buttons with no role is found, with or without a count before them', () => {
+  const file = 'frontend/src/components/A.tsx';
+  const button = "<button onClick={() => run('a')} disabled={!canEdit}>{t('a')}</button>\n";
+  for (const text of [
+    `<div className={styles.bar} aria-label={t('actions')}>\n${button.repeat(3)}</div>`,
+    `<div className={styles.bar} aria-label={t('actions')}>\n  <span>{t('selected', { count })}</span>\n${button.repeat(7)}</div>`,
+    `<span aria-label={t('tools', { kind })}><span className={styles.kind}>{kind}</span>${button.repeat(4)}</span>`,
+  ]) assert.deepEqual(keys(file, text), [`${file}#1`], text);
+});
+
+test('regression: two buttons, an unnamed row, a dialog foot, a role of its own and an <IconBar> are not findings', () => {
+  const file = 'frontend/src/components/A.tsx';
+  const button = '<button onClick={() => go()}>x</button>';
+  for (const text of [
+    `<div aria-label="Pager">${button.repeat(2)}</div>`,
+    `<div className="foot">${button.repeat(4)}</div>`,
+    `<section role="dialog" aria-label="Delete">${button.repeat(3)}</section>`,
+    `<div aria-label="Panel"><p>Text</p>${button.repeat(3)}</div>`,
+    '<div aria-label="Row"><IconBar mode="actions" label="Row" items={items} value={null} /></div>',
+  ]) assert.deepEqual(keys(file, text), [], text);
+});
+
 test('regression: moving a row keeps its key, one fewer passes and one more in the same file fails', () => {
   const file = 'frontend/src/A.tsx';
   const row = '<div role="tablist">\n';

@@ -158,6 +158,68 @@ describe('<IconBar> toggle and actions', () => {
     expect(run).toHaveBeenCalledTimes(1);
   });
 
+  it('regression: a danger fold on its own under a form keeps every name in sight and says why its action is off', () => {
+    const run = vi.fn();
+    const { container } = render(<IconBarDanger block label="Danger zone" note="Three pieces stand on it." items={[{ id: 'x', label: 'Delete Attic', icon: 'trash', disabled: true, run }]} />);
+    const remove = container.querySelector<HTMLButtonElement>('[data-iconbar-item="x"]')!;
+    expect([container.querySelector('summary')!.dataset.shown, remove.dataset.shown, remove.dataset.tone]).toEqual(['true', 'true', 'danger']);
+    const note = screen.getByText('Three pieces stand on it.');
+    expect(note.compareDocumentPosition(remove) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(remove.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(remove);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('regression: an item whose words change while it is on looks on, and never also says it is pressed', () => {
+    for (const mode of ['actions', 'toggle'] as const) {
+      const row = (pressed: boolean) => <IconBar mode={mode} label="Tools" value={null} items={[{ id: 'l', label: 'Lock', onLabel: 'Unlock', icon: 'lock', pressed }]} />;
+      const { rerender } = render(row(false));
+      const button = screen.getByRole('button', { name: 'Lock' });
+      expect([button.title, button.hasAttribute('aria-pressed'), button.dataset.selected]).toEqual(['Lock', false, undefined]);
+      rerender(row(true));
+      expect(screen.getByRole('button', { name: 'Unlock' })).toBe(button);
+      expect([button.title, button.hasAttribute('aria-pressed'), button.dataset.selected]).toEqual(['Unlock', false, 'true']);
+      cleanup();
+    }
+  });
+
+  it('regression: an item with a fixed name still says it is pressed, even when its drawn words change', () => {
+    render(<IconBar mode="actions" label="Tools" value={null} items={[{ id: 'l', label: 'Lock', onLabel: 'Unlock', name: 'Lock chair', icon: 'lock', pressed: true }]} />);
+    expect(screen.getByRole('button', { name: 'Lock chair' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('regression: the danger fold says its name once: the row inside it is no second toolbar of that name', () => {
+    const { container } = render(<IconBarDanger label="Danger zone" items={[{ id: 'x', label: 'Delete', icon: 'trash' }]} />);
+    expect(container.querySelectorAll('[role="toolbar"], [aria-label="Danger zone"]')).toHaveLength(0);
+    expect(screen.getAllByText('Danger zone')).toHaveLength(1);
+  });
+
+  it('regression: using a dangerous action folds it away, and focus is on the fold before the action runs', () => {
+    let focused: Element | null = null;
+    const run = vi.fn(() => { focused = document.activeElement; });
+    const { container } = render(<IconBarDanger label="Danger zone" items={[{ id: 'x', label: 'Delete', icon: 'trash', run }, { id: 'y', label: 'Empty', icon: 'close', disabled: true, run }]} />);
+    const fold = container.querySelector('details')!, summary = container.querySelector('summary')!;
+    const item = (id: string) => container.querySelector<HTMLButtonElement>(`[data-iconbar-item="${id}"]`)!;
+    fold.open = true;
+    item('y').focus();
+    fireEvent.click(item('y'));
+    expect([fold.open, document.activeElement]).toEqual([true, item('y')]);
+    item('x').focus();
+    fireEvent.click(item('x'));
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(fold.open).toBe(false);
+    expect(focused).toBe(summary);
+    expect(document.activeElement).toBe(summary);
+  });
+
+  it('regression: a fold used while focus is elsewhere leaves focus where it is', () => {
+    const { container } = render(<><input /><IconBarDanger label="Danger zone" items={[{ id: 'x', label: 'Delete', icon: 'trash' }]} /></>);
+    const input = container.querySelector('input')!;
+    input.focus();
+    fireEvent.click(container.querySelector('[data-iconbar-item="x"]')!);
+    expect(document.activeElement).toBe(input);
+  });
+
   it('regression: an item carries its host hooks, its own name and a live drawing', () => {
     const ref = { current: null as HTMLButtonElement | null };
     render(<IconBar mode="actions" label="Tools" value={null} data={{ 'data-testid': 'row' }} items={[

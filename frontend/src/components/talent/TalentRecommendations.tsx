@@ -162,7 +162,6 @@ export function TalentRecommendations({ jobId }: { jobId: string }) {
                   <button
                     type="button"
                     disabled={busy === `save:${match.freelancerUserId}`}
-                    aria-pressed={shortlisted.has(match.freelancerUserId)}
                     onClick={() => void toggleShortlist(match.freelancerUserId)}
                     style={{
                       ...ghostButton,

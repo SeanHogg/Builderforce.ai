@@ -755,7 +755,7 @@ function ToggleRow({
         <div style={fieldHint}>{hint}</div>
       </div>
       <button
-        type="button" onClick={onToggle} disabled={disabled} aria-pressed={on}
+        type="button" onClick={onToggle} disabled={disabled}
         style={{
           padding: '6px 14px', fontSize: '0.78rem', fontWeight: 700, borderRadius: 999,
           border: `1px solid ${on ? C.accent : C.border}`,

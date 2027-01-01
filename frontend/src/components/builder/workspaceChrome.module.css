@@ -357,7 +357,7 @@
   cursor: not-allowed;
 }
 
-.toolbarButton[aria-pressed='true'] {
+.toolbarButton[data-on='true'] {
   border-color: var(--accent);
   color: var(--accent);
 }

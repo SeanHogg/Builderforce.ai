@@ -28,7 +28,7 @@ export function ProjectBoardPlace({ projectId, labels }: { projectId: number; la
   const visible = data?.tasks.filter(task => columns.some(column => column.key === task.status)).length ?? 0;
   return <section aria-label={t('world.board', 'Board')}>
     <button type="button" className="ds-btn" onClick={() => void load({ refresh: true })}>{t('list.refresh','Refresh')}</button>
-    <button type="button" className="ds-btn" aria-pressed={hideClosed} onClick={() => { writeStored(preference, String(!hideClosed)); setHidden(!hideClosed); }}>{hideClosed ? t('world.showClosed','Show closed') : t('world.hideClosed','Hide closed')}</button>
+    <button type="button" className="ds-btn" onClick={() => { writeStored(preference, String(!hideClosed)); setHidden(!hideClosed); }}>{hideClosed ? t('world.showClosed','Show closed') : t('world.hideClosed','Hide closed')}</button>
     {error && <p role="alert">{error}</p>}
     {data && <p>{visible} {t('list.items', 'items')} {visible < data.tasks.length && t('world.closedHidden', '({0} closed hidden)').replace('{0}', String(data.tasks.length - visible))}</p>}
     <div className="bf-world-board">{columns.map(column =>

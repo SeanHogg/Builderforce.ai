@@ -13,7 +13,6 @@ function ControlButton({ on, onClick, onIcon, offIcon, labelOn, labelOff }: {
     <button
       type="button"
       onClick={onClick}
-      aria-pressed={!on}
       aria-label={on ? labelOn : labelOff}
       title={on ? labelOn : labelOff}
       style={{

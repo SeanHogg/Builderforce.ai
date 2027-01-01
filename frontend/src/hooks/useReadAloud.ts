@@ -11,8 +11,9 @@ const noVoice = () => false;
 
 export interface ReadAloudControl {
   speaking: boolean;
-  /** What pressing it does now: start reading, or stop. */
+  /** What pressing it does: start reading, or (`onLabel`, while it reads) stop. */
   label: string;
+  onLabel: string;
   toggle: () => void;
 }
 
@@ -46,5 +47,5 @@ export function useReadAloud(text: string): ReadAloudControl | null {
     setSpeaking(true);
     window.speechSynthesis.speak(utterance);
   };
-  return { speaking, label: speaking ? t('stop') : t('play'), toggle: speaking ? stop : speak };
+  return { speaking, label: t('play'), onLabel: t('stop'), toggle: speaking ? stop : speak };
 }

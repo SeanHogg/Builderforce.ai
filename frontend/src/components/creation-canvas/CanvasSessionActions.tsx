@@ -161,8 +161,10 @@ export function CanvasSessionActions({
       title: def.titleKey ? t(def.titleKey as 'share') : label,
       // A command that is over needs neither attribute; a mode needs `pressed` and a
       // panel needs `expanded`. The registry decides which, so no call site has to
-      // remember that full screen is a mode and the invite sheet is not.
-      'aria-pressed': def.state === 'pressed' ? active : undefined,
+      // remember that full screen is a mode and the invite sheet is not. A mode whose NAME
+      // changes while it is on ("Exit full screen") is only lit: pressed would contradict it.
+      'aria-pressed': def.state === 'pressed' && !def.activeLabelKey ? active : undefined,
+      'data-on': def.state === 'pressed' && active ? 'true' : undefined,
       'aria-expanded': def.state === 'expanded' ? active : undefined,
     };
   };

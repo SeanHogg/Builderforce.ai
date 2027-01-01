@@ -180,7 +180,7 @@ export function VsCodeChatHistory({ id, chats, total, loading, activeId, titleOf
       <button
         type="button"
         className="bf-history__toggle"
-        aria-pressed={showArchived}
+        data-on={showArchived || undefined}
         onClick={onToggleArchived}
       >
         {showArchived ? t('app.historyShowLive', 'Live') : t('app.historyShowArchived', 'Archived')}

@@ -40,7 +40,7 @@ export function CanvasObjectTools({ node: { id, data }, handlers, onFold }: { no
       badge: <span className={styles.count} data-severity={worst} aria-hidden>{messages.length}</span>, run: beside('messages', (rect) => onOpenPanel(id, 'messages', rect)) }] : []),
     ...(onOpenDetails ? [{ id: 'details', label: t('moreOptions', { title }), icon: 'more-horizontal', data: named('more'), run: () => onOpenDetails(id) }] : []),
     ...(exports ? [{ id: 'export', label: tExport('group'), icon: 'download', expands: true, data: named('export'), run: () => setExporting(!exporting) }] : []),
-    ...(reading ? [{ id: 'read', label: reading.label, icon: reading.speaking ? 'pause' : 'volume', pressed: reading.speaking, data: named('read'), run: reading.toggle }] : []),
+    ...(reading ? [{ id: 'read', label: reading.label, onLabel: reading.onLabel, icon: reading.speaking ? 'pause' : 'volume', pressed: reading.speaking, data: named('read'), run: reading.toggle }] : []),
     ...(onInsertFrom ? [{ id: 'insert', label: t('insertAfter', { title }), icon: 'plus', data: named('insert'), run: beside('insert', (rect) => onInsertFrom(id, rect)) }] : []),
     ...(onFold ? [{ id: 'density', label: t('toPreview'), icon: DENSITY_ICON.expanded, data: named('density'), run: onFold }] : []),
   ];

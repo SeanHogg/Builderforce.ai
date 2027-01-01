@@ -420,7 +420,6 @@ export default function MarketplaceGigsSection({ search, engagement }: Marketpla
                       they are ready to bid — which is the whole point of a shortlist. */}
                   {isAuthenticated && !j.myProposal && (
                     <button type="button" disabled={task.busy}
-                      aria-pressed={savedIds.has(j.id)}
                       onClick={() => act(() => (savedIds.has(j.id) ? unsaveJob(j.id) : saveJob(j.id)))}
                       title={savedIds.has(j.id) ? t('jobs.unsave') : t('jobs.save')}
                       style={{ padding: '7px 12px', borderRadius: 'var(--radius-md)', cursor: 'pointer',

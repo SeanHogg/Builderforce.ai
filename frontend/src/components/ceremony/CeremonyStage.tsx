@@ -457,7 +457,6 @@ function CeremonyStageInner({
           <button
             type="button"
             onClick={() => { if (camerasOn) leaveMedia(); else setCamerasOn(true); }}
-            aria-pressed={camerasOn}
             style={{
               display: 'inline-flex', alignItems: 'center', gap: 6,
               padding: '6px 12px', fontSize: 13, fontWeight: 600, borderRadius: 'var(--radius-md)', cursor: 'pointer',

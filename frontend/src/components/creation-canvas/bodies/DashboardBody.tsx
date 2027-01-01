@@ -42,7 +42,6 @@ export function DashboardBody({ data }: CreationBodyProps) {
         <button
           type="button"
           data-active={editing ? 'true' : undefined}
-          aria-pressed={editing}
           onClick={(event) => { event.stopPropagation(); setEditing(!editing); }}
         >{editing ? t('dashboardDone') : t('dashboardEdit')}</button>
       </div>}

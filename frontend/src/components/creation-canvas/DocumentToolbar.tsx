@@ -89,8 +89,8 @@ export function DocumentToolbar({ marks, inserting, onCommand, onToggleCode, onM
       items={LIST_COMMANDS.map((entry) => ({ id: entry.id, label: t(entry.id), icon: entry.icon, pressed: marks.inline.includes(entry.id), run: () => onCommand(entry.command) }))} />
     <ToolGroup last mode="actions" label={t('insertGroup')} value={inserting} items={[
       ...NEST_COMMANDS.map((entry) => ({ id: entry.id, label: t(entry.id), icon: entry.icon, disabled: !marks.list, run: () => onCommand(entry.command) })),
-      { id: 'link', label: t('link'), icon: 'link', run: () => onInsert('link') },
-      { id: 'image', label: t('image'), icon: 'image', run: () => onInsert('image') },
+      { id: 'link', label: t('link'), icon: 'link', expands: true, run: () => onInsert('link') },
+      { id: 'image', label: t('image'), icon: 'image', expands: true, run: () => onInsert('image') },
       { id: 'table', label: t('table'), icon: 'table', run: onInsertTable },
       { id: 'rule', label: t('rule'), icon: 'horizontal-rule', run: () => onCommand('insertHorizontalRule') },
       { id: 'clear', label: t('clearFormatting'), icon: 'clear-format', run: () => onCommand('removeFormat') },

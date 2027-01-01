@@ -79,7 +79,6 @@ export function CeremonyTaskCard({
         {pick && (
           <button
             type="button"
-            aria-pressed={isPicked}
             aria-label={isPicked ? t('putDown', { title: task.title }) : t('pickUp', { title: task.title })}
             onClick={(event) => { event.stopPropagation(); pick.pick(task.id, task.title); }}
             style={{

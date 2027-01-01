@@ -53,7 +53,6 @@ export function GuestRoomMeeting({ code, name, onLeave }: { code: string; name: 
           <button
             type="button"
             onClick={media.toggleMic}
-            aria-pressed={media.micOn}
             className={media.micOn ? 'gr-media-btn' : 'gr-media-btn gr-media-off'}
           >
             {media.micOn ? t('micOn') : t('micOff')}
@@ -61,7 +60,6 @@ export function GuestRoomMeeting({ code, name, onLeave }: { code: string; name: 
           <button
             type="button"
             onClick={media.toggleCam}
-            aria-pressed={media.camOn}
             className={media.camOn ? 'gr-media-btn' : 'gr-media-btn gr-media-off'}
           >
             {media.camOn ? t('camOn') : t('camOff')}

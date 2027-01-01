@@ -69,7 +69,7 @@ export function AgentWatchPane({ sessionId, name, run, nameOf, canControl }: Age
         <IconBar
           label={t('actions')} mode="actions" value={steering ? 'steer' : null} onPick={pick}
           items={[
-            { id: 'steer', label: t('steer'), icon: 'message', disabled: !working },
+            { id: 'steer', label: t('steer'), icon: 'message', expands: true, disabled: !working },
             { id: 'stop', label: t('stop'), icon: 'stop', disabled: busy },
           ]}
         />

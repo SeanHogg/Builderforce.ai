@@ -176,7 +176,6 @@ export function CanvasComposer({ docked, preferAsk, onAsk, onCaptureIdea, appAge
           <button
             type="button"
             data-testid="canvas-prompt-dock"
-            aria-pressed={dockedPreference}
             aria-label={dockedPreference ? t('floatPrompt') : t('dockPrompt')}
             title={dockedPreference ? t('floatPrompt') : t('dockPrompt')}
             onClick={toggleDock}

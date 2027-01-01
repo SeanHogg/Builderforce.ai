@@ -33,13 +33,12 @@
   .objectName { grid-column: 1 / -1; }
 }
 
-.more > summary, .danger > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--text-secondary); }
-.more > summary::before, .danger > summary::before { content: '▸'; width: 1.2em; }
-.more[open] > summary::before, .danger[open] > summary::before { content: '▾'; }
-.more > summary:focus-visible, .danger > summary:focus-visible, .agentRow:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.more > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--text-secondary); }
+.more > summary::before { content: '▸'; width: 1.2em; }
+.more[open] > summary::before { content: '▾'; }
+.more > summary:focus-visible, .agentRow:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .check { min-height: 44px; display: flex; align-items: center; gap: var(--space-2); cursor: pointer; }
-.danger { border-top: 1px solid var(--border-default); }
-.danger > p { margin-bottom: var(--space-2); }
+.danger { --bf-ctl-size: 44px; padding-top: var(--space-2); border-top: 1px solid var(--border-default); }
 
 .section { margin: var(--space-2) 0; color: var(--text-secondary); font-size: var(--font-size-small); }
 .agentRow { width: 100%; min-height: 44px; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2); border: 1px solid var(--border-default); border-radius: var(--radius-md); background: var(--surface-raised); color: inherit; font: inherit; text-align: left; cursor: pointer; }

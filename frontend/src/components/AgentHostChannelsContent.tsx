@@ -292,7 +292,6 @@ export function AgentHostChannelsContent({ agentHostId }: AgentHostChannelsConte
               type="button"
               onClick={() => handleToggle(ch)}
               disabled={busyId === ch.id}
-              aria-pressed={ch.enabled}
               style={{
                 padding: '4px 10px',
                 fontSize: 11,

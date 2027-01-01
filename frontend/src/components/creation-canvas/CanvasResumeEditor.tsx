@@ -173,7 +173,7 @@ export function CanvasResumeEditor({ data, onEdit, onTailor, onDetach, shareActi
         { id: 'makeMaster', label: t('makeMaster'), icon: 'flag', disabled: !onEdit || active.id === family.masterRevisionId, run: () => setPendingLifecycleAction({ kind: 'promote', revisionId: active.id }) },
         { id: 'archive', label: family.archivedAt ? t('unarchive') : t('archive'), icon: 'archive', disabled: !onEdit, run: () => commit(updateResumeFamilySettings(family, { archivedAt: family.archivedAt ? null : new Date().toISOString() })) },
         { id: 'watch', label: family.watched ? t('unwatch') : t('watch'), icon: 'eye', pressed: family.watched, disabled: !onEdit, run: () => commit(updateResumeFamilySettings(family, { watched: !family.watched })) },
-        { id: 'share', label: t('shareResume'), icon: 'share-canvas', disabled: !shareActions || family.privacy !== 'public', run: () => setSharesOpen((open) => !open) },
+        { id: 'share', label: t('shareResume'), icon: 'share-canvas', expands: true, disabled: !shareActions || family.privacy !== 'public', run: () => setSharesOpen((open) => !open) },
       ]} />
     </div>
     <ResumeImportReview resumeImport={resumeImport} />
@@ -223,7 +223,7 @@ export function CanvasResumeEditor({ data, onEdit, onTailor, onDetach, shareActi
         {RESUME_TEMPLATES.map((item) => <option key={item.id} value={item.id}>{t(item.labelKey)}</option>)}
       </select></label>
       <IconBar mode="actions" label={t('templateActions')} value={galleryOpen ? 'browse' : null} items={[
-        { id: 'browse', label: t('browseTemplates'), icon: 'template', run: () => setGalleryOpen((open) => !open) },
+        { id: 'browse', label: t('browseTemplates'), icon: 'template', expands: true, run: () => setGalleryOpen((open) => !open) },
         { id: 'default', label: isDefaultTemplate ? t('defaultTemplate') : t('setDefaultTemplate'), icon: 'pin', shown: isDefaultTemplate, disabled: !onEdit || isDefaultTemplate, run: () => commit(updateResumeFamilySettings(family, { defaultTemplateId: active.templateId })) },
       ]} />
       <label><span>{t('pageSize')}</span><select value={active.pageSize} disabled={!onEdit} onChange={(event) => changePresentation({ pageSize: event.target.value as ResumePageSize })}>

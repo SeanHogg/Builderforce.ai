@@ -20,7 +20,6 @@ export function PinButton({ widgetKey }: { widgetKey: string }) {
       onClick={(e) => { e.stopPropagation(); pins.toggle(widgetKey); }}
       title={label}
       aria-label={label}
-      aria-pressed={pinned}
       style={{
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
         width: 28, height: 28, flexShrink: 0,

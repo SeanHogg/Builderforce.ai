@@ -217,7 +217,7 @@ export function LivePreviewPanel({
           <button type="button" className={styles.action} onClick={preview.reload}>{t('reload')}</button>
           <button type="button" className={styles.action} onClick={() => preview.restart(active.id)}>{t('restart')}</button>
           {hasLogs && (
-            <button type="button" className={styles.action} aria-pressed={showLogs} onClick={() => setShowLogs((v) => !v)}>
+            <button type="button" className={styles.action} onClick={() => setShowLogs((v) => !v)}>
               {showLogs ? t('hideLogs') : t('logs')}
             </button>
           )}

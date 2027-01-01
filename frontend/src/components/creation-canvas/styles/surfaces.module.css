@@ -368,16 +368,6 @@
   margin-right:auto; color:var(--canvas-muted);
   font:650 9px/1.6 var(--font-mono,var(--font-sans)); letter-spacing:.12em; text-transform:uppercase;
 }
-.siteSectionTools button {
-  display:grid; place-items:center; min-width:26px; min-height:26px; padding:0 5px;
-  border:1px solid transparent; border-radius:var(--radius-sm);
-  background:transparent; color:var(--canvas-muted); font-family:inherit; font-size:12px; line-height:1; cursor:pointer;
-}
-.siteSectionTools button:hover:not(:disabled),
-.siteSectionTools button:focus-visible:not(:disabled) { border-color:var(--canvas-line); background:var(--canvas-panel); color:var(--canvas-ink); outline:none; }
-/* Disabled, never hidden: a control that vanishes teaches nothing about WHY the hero
-   cannot be deleted, and a rail whose buttons move as you use it is unusable. */
-.siteSectionTools button:disabled { opacity:.35; cursor:not-allowed; }
 
 /* Time needs width, which is the whole reason this surface exists. */
 .timelineStage { min-height:0; flex:1; display:flex; flex-direction:column; width:min(100%,1440px); margin:0 auto; padding:14px 16px 20px; }

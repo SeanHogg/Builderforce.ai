@@ -1,8 +1,8 @@
 import { memo } from 'react';
-import { IconBar } from '@builderforce/design-system/react';
+import { IconBar, IconBarDanger } from '@builderforce/design-system/react';
 import { addRoomLayer, removeRoomLayer, updateRoomLayer, type CanvasRoomDesign } from '@builderforce/creation-canvas-contract';
 import { fillTemplate } from '../template';
-import { DangerZone, IconToggle, NameField } from './railParts';
+import { IconToggle, NameField } from './railParts';
 import type { RoomDesignerLabels } from './roomDesignerTypes';
 import type { RoomFullness } from './RoomStructureSections';
 import type { FurnitureDesigner } from './useFurnitureDesigner';
@@ -40,11 +40,7 @@ const LayerRow = memo(function LayerRow({ layer, labels, editRoom }: {
             <IconToggle item={{ label: fillTemplate(labels.layerLocked, { name }), icon: 'lock' }} on={locked}
                 onToggle={() => editRoom((room) => updateRoomLayer(room, id, { locked: !locked }))} />
         </div>
-        <DangerZone title={labels.danger}>
-            {locked && <p className="aw-rd-hint">{labels.layerIsLocked}</p>}
-            <button type="button" className="ds-btn sm danger" disabled={locked} onClick={() => editRoom((room) => removeRoomLayer(room, id))}>
-                {fillTemplate(labels.deleteThis, { name })}
-            </button>
-        </DangerZone>
+        <IconBarDanger block label={labels.danger} note={locked ? labels.layerIsLocked : undefined}
+            items={[{ id: 'delete', label: fillTemplate(labels.deleteThis, { name }), icon: 'trash', disabled: locked, run: () => editRoom((room) => removeRoomLayer(room, id)) }]} />
     </li>;
 });

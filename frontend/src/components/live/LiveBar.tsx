@@ -193,10 +193,10 @@ export function LiveBar() {
           trough is what says "these belong together", which loose buttons in a
           row cannot say however carefully they are ordered. */}
       <span className={styles.trough}>
-        <button type="button" className={styles.ctl} data-on={live.micOn ? '1' : '0'} onClick={live.toggleMic} aria-pressed={live.micOn}>
+        <button type="button" className={styles.ctl} data-on={live.micOn ? '1' : '0'} onClick={live.toggleMic}>
           <span aria-hidden="true"><Icon source="🎤" size="1em" /></span>{live.micOn ? t('mic') : t('micOff')}
         </button>
-        <button type="button" className={styles.ctl} data-on={live.camOn ? '1' : '0'} onClick={live.toggleCam} aria-pressed={live.camOn}>
+        <button type="button" className={styles.ctl} data-on={live.camOn ? '1' : '0'} onClick={live.toggleCam}>
           <span aria-hidden="true"><Icon source="📷" size="1em" /></span>{live.camOn ? t('camera') : t('cameraOff')}
         </button>
       </span>
@@ -210,7 +210,6 @@ export function LiveBar() {
             className={styles.ctl}
             data-on={live.sharing ? '1' : '0'}
             onClick={() => void live.toggleShare()}
-            aria-pressed={live.sharing}
           >
             <span aria-hidden="true"><Icon source="🖥" size="1em" /></span>{live.sharing ? t('stopSharing') : t('shareScreen')}
           </button>
@@ -220,7 +219,6 @@ export function LiveBar() {
           className={styles.ctl}
           data-on={live.presentMode ? '1' : '0'}
           onClick={() => live.setPresentMode(!live.presentMode)}
-          aria-pressed={live.presentMode}
         >
           <span aria-hidden="true"><Icon source="👁" size="1em" /></span>{live.presentMode ? t('stopLeading') : t('followMe')}
         </button>
@@ -230,7 +228,6 @@ export function LiveBar() {
             className={styles.ctl}
             data-on={live.recording ? '1' : '0'}
             onClick={live.toggleRecording}
-            aria-pressed={live.recording}
             disabled={live.recordingSaving}
           >
             <span aria-hidden="true">●</span>{live.recording ? t('stopRecording') : live.recordingSaving ? t('savingRecording') : t('record')}

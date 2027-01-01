@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { IconBar } from '@builderforce/design-system/react';
+import { IconBar, IconBarDanger } from '@builderforce/design-system/react';
 import { useConfirm } from '@/components/ConfirmProvider';
 import { Button } from '@/components/ui';
 import { useErrorText } from '@/i18n/useErrorMessage';
@@ -139,11 +139,10 @@ export function SessionAgentPanel({ sessionId, option, assigned, objects, app, c
       {run.failed && <p role="alert" className={styles.bad}>{t('panel.stale')}</p>}
       <div role="tabpanel" aria-label={t(`panel.step.${shown}`)}>{body[shown]()}</div>
       {canEdit && duty.stored && (
-        <details className={styles.danger}>
-          <summary>{t('danger.title')}</summary>
-          <p className={styles.hint}>{t(open ? 'danger.running' : 'danger.hint', { name })}</p>
-          <Button variant="danger" size="lg" disabled={open || facts.saving} onClick={() => void remove()}>{t('danger.remove')}</Button>
-        </details>
+        <div className={styles.danger}>
+          <IconBarDanger block label={t('danger.title')} note={t(open ? 'danger.running' : 'danger.hint', { name })}
+            items={[{ id: 'remove', label: t('danger.remove'), icon: 'trash', disabled: open || facts.saving, run: () => void remove() }]} />
+        </div>
       )}
     </section>
   );

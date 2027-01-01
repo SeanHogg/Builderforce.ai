@@ -11,6 +11,7 @@ import type { Projector } from '@builderforce/stage3d/kit';
 import { fillTemplate } from '../../../template';
 import type { AgentWorldCopy } from '../../../viewSpec/agentWorldTypes';
 import type { StageBus } from '../../anchor/stageBus';
+import { useFocusKept } from '../../interaction/badgeFocus';
 import { useStageFrame } from '../../interaction/project';
 import type { FieldObject, FieldObjects } from './fieldObjects';
 import { previewRect, type FieldPreview } from './fieldPreview';
@@ -84,6 +85,8 @@ export function FieldGrips({ bus, copy, objects, selected, designing, hidden, ar
 }) {
     const grips = hidden ? [] : gripsOf(objects, selected, designing, copy);
     const els = useRef(new Map<string, HTMLButtonElement>());
+    const root = useRef<HTMLDivElement>(null);
+    const kept = useFocusKept(root, hidden);
     useStageFrame(bus, (projector) => {
         for (const grip of grips) {
             const el = els.current.get(grip.key);
@@ -124,7 +127,7 @@ export function FieldGrips({ bus, copy, objects, selected, designing, hidden, ar
         else if (grip.kind === 'connect' && byKey) ports.onArm(grip.object.row.id, grip.outlet);
     };
 
-    return <div className="aw-grips" data-testid="aw-field-grips">{grips.map((grip) => {
+    return <div ref={root} className="aw-grips" data-testid="aw-field-grips" {...kept}>{grips.map((grip) => {
         const id = grip.object.row.id, waiting = grip.kind === 'connect' && armed?.from === id && armed.outlet === grip.outlet;
         return <button key={grip.key} type="button" className="aw-handle aw-grip" data-m={grip.side?.name ? 'dot' : 'icon'} data-field-grip={grip.kind} data-side={grip.side?.id} data-object={id} hidden
             aria-label={grip.label} title={grip.label} {...(grip.kind === 'connect' ? { 'aria-pressed': waiting } : { 'aria-keyshortcuts': ARROW_KEYS })}

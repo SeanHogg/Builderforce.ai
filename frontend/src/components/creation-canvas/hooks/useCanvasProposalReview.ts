@@ -7,7 +7,6 @@ import { persistCanonicalProjectPrd } from '../canvasProjectSync';
 import { canvasPlacementFlags } from '@/domains/canvas/domain/canvasObject';
 import { associateBrainWithArtifacts } from '@/domains/canvas/domain/canvasBoard';
 import { provenanceTargets } from '@/domains/canvas/domain/canvasProvenance';
-import { selectionWithinBoard } from '@/domains/canvas/domain/selection';
 import { leadsToRoom } from '@/lib/canvas/roomCreations';
 import { trackActivity } from '@/lib/activity/tracker';
 import { canvasSurface } from '@/lib/canvasHost';
@@ -34,7 +33,7 @@ export function useCanvasProposalReview({ evaluateCanvas }: { evaluateCanvas: (p
   const { proposedChanges, setProposedChanges, acceptedProposalIds, setAcceptedProposalIds, autoApplyPending, setAutoApplyPending, setPendingBrainActions } = useSessionProposalsSlice();
   const { t } = useCanvasI18nSlice();
   const { nodes, setNodes, setEdges } = useCanvasGraph();
-  const { selectedId, setSelectedId, setSelectedIds } = useCanvasSelection();
+  const { selectedId, setSelectedId } = useCanvasSelection();
   const { setNotice } = useCanvasNoticeWriters();
   const { layoutViewportRef } = useCanvasFlowRefs();
   const camera = useBoardCamera();
@@ -193,18 +192,8 @@ export function useCanvasProposalReview({ evaluateCanvas }: { evaluateCanvas: (p
       const changedArtifactIds = [...materializedAdditions.map((change) => change.node.id), ...updates.map((change) => change.objectId), ...layouts.map((change) => change.objectId), ...actions.map((change) => change.objectId)];
       return brain && changedArtifactIds.length ? associateBrainWithArtifacts(reviewed, brain.id, provenanceTargets(changedArtifactIds, connectionAdditions.map((change) => change.edge)), 'Changed with Brain') : reviewed;
     });
-    // `selectionWithinBoard`, in the same change as the deletion.
-    //
-    // This used to clear the multi-selection only when the SINGLE `selectedId`
-    // happened to be one of the deleted objects, and not at all when the proposal
-    // also added something — so a turn that deleted one of three selected cards
-    // left `selectedIds` naming an object the board no longer held, and a turn
-    // that added and deleted left every stale id in place. The invariant says
-    // "in the same change, not on the next render", which is what makes this a
-    // filter here rather than an effect that tidies up afterwards.
-    if (deletedObjectIds.size) setSelectedIds((current) => selectionWithinBoard(current, nodes.filter((node) => !deletedObjectIds.has(node.id))));
+    // What the turn deleted leaves the selection by itself (`useBoardSelection`).
     if (materializedAdditions.length) setSelectedId(materializedAdditions[materializedAdditions.length - 1]!.node.id);
-    else if (selectedId && deletedObjectIds.has(selectedId)) { setSelectedId(null); setSelectedIds([]); }
     // A 3D creation stands in the ROOM — that is where it is walked round and opened
     // from — and a room design IS the room, so a turn that made either takes the
     // reader there, on every device.
@@ -219,7 +208,7 @@ export function useCanvasProposalReview({ evaluateCanvas }: { evaluateCanvas: (p
     setAcceptedProposalIds(new Set());
     setNotice(canonicalPrds.length ? t('noticePrdsSavedChangesApplied', { prds: canonicalPrds.length, count: selected.length }) : t('noticeReviewedChangesApplied', { count: selected.length }));
     trackActivity('creation_change_set_applied', { sessionId, metadata: { clientSurface: canvasSurface(), commandCount: selected.length } });
-  }, [acceptedProposalIds, camera, layoutViewportRef, nodes, proposedChanges, selectedId, sessionId, setAcceptedProposalIds, setEdges, setNodes, setNotice, setPendingBrainActions, setProposedChanges, setSelectedId, setSelectedIds, setSurface, t]);
+  }, [acceptedProposalIds, camera, layoutViewportRef, nodes, proposedChanges, sessionId, setAcceptedProposalIds, setEdges, setNodes, setNotice, setPendingBrainActions, setProposedChanges, setSelectedId, setSurface, t]);
 
   useEffect(() => {
     if (!autoApplyPending || !proposedChanges.length || acceptedProposalIds.size !== proposedChanges.length) return;

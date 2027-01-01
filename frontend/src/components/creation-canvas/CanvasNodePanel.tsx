@@ -153,7 +153,6 @@ export function CanvasNodePanel({
         <button
           type="button"
           data-testid={`canvas-node-panel-expand-${nodeId}`}
-          aria-pressed={expanded}
           aria-label={expanded ? t('narrowPanel') : t('widenPanel')}
           title={expanded ? t('narrowPanel') : t('widenPanel')}
           onClick={onToggleExpanded}

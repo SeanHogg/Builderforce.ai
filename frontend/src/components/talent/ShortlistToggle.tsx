@@ -45,7 +45,6 @@ export function ShortlistToggle({ freelancerUserId }: { freelancerUserId: string
     <button
       type="button"
       disabled={task.busy}
-      aria-pressed={saved}
       title={task.error ?? undefined}
       onClick={() => void toggle()}
       style={{

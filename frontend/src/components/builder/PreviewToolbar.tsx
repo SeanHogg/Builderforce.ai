@@ -28,7 +28,7 @@ export function PreviewToolbar({ chrome, onOpenAgents, compact = false }: { chro
       type="button"
       className={styles.toolbarButton}
       onClick={() => chrome.arm(!chrome.armed)}
-      aria-pressed={chrome.armed}
+      data-on={chrome.armed || undefined}
       disabled={!url}
       title={t('visualEditHint')}
     >

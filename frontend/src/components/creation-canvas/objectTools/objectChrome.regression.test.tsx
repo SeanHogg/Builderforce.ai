@@ -47,6 +47,15 @@ describe('what an object opened as its surface carries', () => {
     expect(reader.onExport).toHaveBeenCalledWith('n1', 'markdown');
   });
 
+  it('regression: Export says whether its choices are open, closed included; a tool that opens nothing here says neither', () => {
+    open(reader, page());
+    const tool = screen.getByTestId('canvas-node-export-n1');
+    expect(tool).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(tool);
+    expect(screen.getByTestId('canvas-node-export-n1')).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByTestId('canvas-node-read-n1')).not.toHaveAttribute('aria-expanded');
+  });
+
   it('regression: an editor gets the message count, the next step and less of it, each through the card\'s own callbacks', () => {
     open(editor, page({ messages: [{ id: 'm', severity: 'warning', text: 'No owner' }] }));
     expect(names()).toEqual(['messages', 'details', 'export', 'read', 'insert', 'density']);

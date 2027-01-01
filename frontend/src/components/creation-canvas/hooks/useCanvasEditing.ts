@@ -84,12 +84,9 @@ export function useCanvasEditing() {
     }
     setNodes((current) => current.filter((node) => !removable.has(node.id)));
     setEdges((current) => current.filter((edge) => !removable.has(edge.source) && !removable.has(edge.target)));
-    // Only what actually went. Clearing the whole selection would drop the other cards a
-    // person had gathered, which is a second, unasked-for edit.
-    setSelectedIds((current) => current.filter((id) => !removable.has(id)));
-    setSelectedId((current) => (current && removable.has(current) ? null : current));
+    // The selection lets go of what went, and only of that, by itself (`useBoardSelection`).
     setNotice(t('noticeObjectsDeleted', { count: removable.size }));
-  }, [canEdit, nodesRef, setEdges, setNodes, setNotice, setSelectedId, setSelectedIds, t]);
+  }, [canEdit, nodesRef, setEdges, setNodes, setNotice, t]);
   /** Stable across renders — see above. */
   const deleteNodeFromCard = useCallback((nodeId: string) => deleteObjects([nodeId]), [deleteObjects]);
   const deleteSelection = useCallback(() => deleteObjects(selectionIds()), [deleteObjects, selectionIds]);

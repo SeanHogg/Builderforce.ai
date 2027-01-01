@@ -69,7 +69,6 @@ export function DocumentBody({ data }: CreationBodyProps) {
     <button
       type="button"
       data-active={editing ? 'true' : undefined}
-      aria-pressed={editing}
       onClick={(event) => { event.stopPropagation(); setEditing(!editing); }}
     >{editing ? t('documentDone') : t('documentEdit')}</button>
   </div> : null;

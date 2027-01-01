@@ -6,6 +6,7 @@
  */
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { IconBar } from '@builderforce/design-system/react';
 import {
   canvasViewport,
   websiteBeforeFrom,
@@ -200,25 +201,15 @@ export function CanvasSiteSurface({ data, onExit, onEdit }: CanvasSiteSurfacePro
       // rather than re-deriving "is this the hero" and "is this the last one" here —
       // is what keeps a disabled button and a refused edit the same answer.
       const can = websiteSectionCapabilities(page, section.id);
-      return <span className={styles.siteSectionTools} aria-label={t('surface.site.sectionTools', { kind: section.kind })}>
+      return <div className={styles.siteSectionTools}>
         <span className={styles.siteSectionKind}>{section.kind}</span>
-        <button
-          type="button" onClick={() => edit({ op: 'move', sectionId: section.id, direction: 'up' })}
-          disabled={!can.canMoveUp} title={t('surface.site.moveUp')} aria-label={t('surface.site.moveUp')}
-        >↑</button>
-        <button
-          type="button" onClick={() => edit({ op: 'move', sectionId: section.id, direction: 'down' })}
-          disabled={!can.canMoveDown} title={t('surface.site.moveDown')} aria-label={t('surface.site.moveDown')}
-        >↓</button>
-        <button
-          type="button" onClick={() => edit({ op: 'duplicate', sectionId: section.id })}
-          disabled={!can.canDuplicate} title={t('surface.site.duplicate')} aria-label={t('surface.site.duplicate')}
-        >⧉</button>
-        <button
-          type="button" onClick={() => edit({ op: 'delete', sectionId: section.id })}
-          disabled={!can.canDelete} title={t('surface.site.delete')} aria-label={t('surface.site.delete')}
-        >✕</button>
-      </span>;
+        <IconBar mode="actions" label={t('surface.site.sectionTools', { kind: section.kind })} value={null} items={[
+          { id: 'up', label: t('surface.site.moveUp'), icon: 'arrow-up', disabled: !can.canMoveUp, run: () => edit({ op: 'move', sectionId: section.id, direction: 'up' }) },
+          { id: 'down', label: t('surface.site.moveDown'), icon: 'arrow-down', disabled: !can.canMoveDown, run: () => edit({ op: 'move', sectionId: section.id, direction: 'down' }) },
+          { id: 'duplicate', label: t('surface.site.duplicate'), icon: 'density-expanded', disabled: !can.canDuplicate, run: () => edit({ op: 'duplicate', sectionId: section.id }) },
+          { id: 'delete', label: t('surface.site.delete'), icon: 'trash', tone: 'danger', disabled: !can.canDelete, run: () => edit({ op: 'delete', sectionId: section.id }) },
+        ]} />
+      </div>;
     }
     : undefined;
 

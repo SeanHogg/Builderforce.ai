@@ -8,6 +8,7 @@ import { useContext, useEffect, useMemo } from 'react';
 import { rigOf } from '@builderforce/stage3d/kit';
 import { U } from '../../../compute/tasks/placement/levelGeometry';
 import { StageBusContext, type StageBus } from '../../anchor/stageBus';
+import { groundUse } from '../../interaction/groundUse';
 import type { WorldLayerProps } from '../worldLayers';
 import { WorkspaceSiteContext, type WorkspaceSiteValue } from '../hq/siteContext';
 import { rowsIn } from '../placeRegistry';
@@ -52,7 +53,7 @@ function Field({ bus, site, colors, world }: WorldLayerProps & { bus: StageBus; 
             {editing?.people && <PeopleSelections people={editing.people} objects={objects} preview={preview} />}
             {editing && <FieldOutlines editing={editing} objects={objects} preview={preview} focus={world?.worldFocus ?? colors.worldAccent} blocked={colors.errorText} />}
         </group>
-        {waiting.length > 0 && <FieldWaiting bus={bus} waiting={waiting} preview={preview} open={openPlace} />}
+        {waiting.length > 0 && <FieldWaiting bus={bus} waiting={waiting} preview={preview} open={openPlace} use={groundUse(editing)} />}
         {editing && <FieldEditing bus={bus} editing={editing} objects={objects} preview={preview} />}
     </>;
 }

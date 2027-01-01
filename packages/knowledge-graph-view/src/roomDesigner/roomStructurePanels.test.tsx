@@ -75,6 +75,17 @@ describe('levels', () => {
         expect(now().design.furniture.some(({ id }) => id === 'chair')).toBe(true);
     });
 
+    it('regression: deleting a level waits in the shared danger fold, closed, with its name and why it is off in words', () => {
+        openRail(building());
+        const fold = button('Delete Upstairs').closest('details')!;
+        expect(fold.open).toBe(false);
+        expect(fold.matches('.bf-iconbar__danger[data-block]')).toBe(true);
+        expect(fold.querySelector('summary')!.textContent).toBe(words.danger);
+        expect(fold.textContent).toContain('Pieces still on this level: 1.');
+        press('Delete Upstairs');
+        expect(storeys()).toContain('Upstairs');
+    });
+
     it('Show shows one storey in the World, and pressed again the whole building', () => {
         const { now } = openRail(building());
         press('Show Upstairs');

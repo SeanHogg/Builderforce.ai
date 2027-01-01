@@ -45,7 +45,6 @@ export function CanvasFullscreenAction({ target }: CanvasFullscreenActionProps) 
       type="button"
       className={styles.objectSurfaceAction}
       onClick={fullscreen.toggle}
-      aria-pressed={fullscreen.active}
       title={label}
     >
       <span aria-hidden>{fullscreen.active ? '⤡' : '⤢'}</span> {label}

@@ -4,9 +4,10 @@
  * the connections' words, the selecting box and what the field waits for. It owns no rule about objects: the host does.
  */
 
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useThree } from '@react-three/fiber';
 import { rigOf } from '@builderforce/stage3d/kit';
+import { U } from '../../../compute/tasks/placement/levelGeometry';
 import { fillTemplate } from '../../../template';
 import { AGENT_WORLD_COPY_EN } from '../../../viewSpec/agentWorldCopy';
 import type { AgentWorldCopy } from '../../../viewSpec/agentWorldTypes';
@@ -14,8 +15,10 @@ import type { WorldEditing } from '../../../viewSpec/worldEditing';
 import { WorldGraphContext } from '../../../viewSpec/worldGraph';
 import { WorldModeContext } from '../../../viewSpec/worldMode';
 import type { StageBus } from '../../anchor/stageBus';
+import { groundUse } from '../../interaction/groundUse';
 import { useOverlayRoot } from '../../interaction/overlayRoot';
 import { claimPicks, stagePickOf } from '../../interaction/stagePick';
+import { centreOf } from '../../interaction/targets';
 import { EdgeLabels } from './EdgeLabels';
 import { fieldDrags } from './fieldDrags';
 import { bindFieldGestures, type ClientBox, type FieldGesturePorts } from './fieldGestures';
@@ -51,16 +54,31 @@ export function FieldEditing({ bus, editing, objects, preview }: { bus: StageBus
     useFieldSelection(bus, editing, objects);
     useEffect(() => () => preview.clear(), [preview]);
 
+    /** The waiting object goes down here (design units). */
+    const putDown = useCallback((x: number, z: number) => { preview.clear(); live.current.editing.placing?.at(x, z); }, [preview]);
+    const use = groundUse(editing), placingNow = use === 'place';
+    // Said on the stage's box, for the plates and signs other layers stand over the ground (`worldOverlays.css`, `field.css`).
+    useEffect(() => {
+        const box = stageBoxOf(gl.domElement);
+        if (!box || !use) return undefined;
+        box.dataset.groundUse = use;
+        return () => { delete box.dataset.groundUse; };
+    }, [gl, use]);
+
     // A connection waiting for its other end takes the next pick, by badge, key or click. One whose start is gone waits no more.
+    // So does an object waiting for its spot, which comes first: picking another object puts it down there and opens nothing.
     const from = armed && objects.has(armed.from) && editing.editable ? armed : null;
-    useEffect(() => (from ? claimPicks(bus, (t) => {
-        setArmed(null);
-        if (live.current.editing.canConnect(from.from, t.key)) live.current.editing.connect(from.from, t.key, from.outlet);
-        return true;
-    }) : undefined), [bus, from]);
+    useEffect(() => {
+        if (placingNow) return claimPicks(bus, (t) => { const [x, z] = centreOf(t); putDown(x / U, z / U); return true; });
+        return from ? claimPicks(bus, (t) => {
+            setArmed(null);
+            if (live.current.editing.canConnect(from.from, t.key)) live.current.editing.connect(from.from, t.key, from.outlet);
+            return true;
+        }) : undefined;
+    }, [bus, from, placingNow, putDown]);
 
     useEffect(() => {
-        const box = gl.domElement.closest<HTMLElement>('[data-stage]') ?? host;
+        const box = stageBoxOf(gl.domElement);
         if (!box) return undefined;
         const local = ({ left, top, right, bottom }: ClientBox): ScreenBox => {
             const r = box.getBoundingClientRect();
@@ -70,9 +88,7 @@ export function FieldEditing({ bus, editing, objects, preview }: { bus: StageBus
             gesture: (shift) => {
                 const now = live.current;
                 if (now.walking) return null;
-                if (now.editing.placing) return 'place';
-                if (now.editing.pen) return 'draw';
-                return shift || now.editing.gesture === 'select' ? 'box' : null;
+                return groundUse(now.editing) ?? (shift || now.editing.gesture === 'select' ? 'box' : null);
             },
             cameraPointers: () => rigOf(bus)?.pointers ?? null,
             groundAt: camera.groundAt,
@@ -92,11 +108,11 @@ export function FieldEditing({ bus, editing, objects, preview }: { bus: StageBus
                 const placing = live.current.editing.placing;
                 preview.set({ ghost: at && placing ? { ...at, width: placing.width, depth: placing.depth } : null });
             },
-            onPlace: (at) => { preview.clear(); live.current.editing.placing?.at(at.x, at.z); },
+            onPlace: (at) => putDown(at.x, at.z),
             onCancel: () => preview.clear(),
         };
         return bindFieldGestures(box, gl.domElement, () => ports);
-    }, [bus, gl, host, camera, preview]);
+    }, [bus, gl, camera, preview, putDown]);
 
     const grips = useMemo(() => fieldDrags(bus, scene, preview, () => live.current,
         (id, outlet) => setArmed((cur) => (cur?.from === id && cur.outlet === outlet ? null : { from: id, ...(outlet ? { outlet } : {}) }))), [bus, scene, preview]);
@@ -107,13 +123,18 @@ export function FieldEditing({ bus, editing, objects, preview }: { bus: StageBus
         {sign && !walking ? <FieldSign bus={bus} sign={sign} /> : null}
         {people ? <PeopleCursors bus={bus} people={people} /> : null}
         <FieldGrips bus={bus} copy={copy} objects={objects} selected={editing.selected} designing={mode === 'design'}
-            hidden={walking || !editing.editable} armed={from} preview={preview} ports={grips} />
+            hidden={walking || !!use || !editing.editable} armed={from} preview={preview} ports={grips} />
         <SelectingBox preview={preview} />
         {placing ? <FieldNotice key="placing" text={fillTemplate(copy.placeHint, { name: placing.name })}
-            onPress={() => { const view = camera.view(); preview.clear(); placing.at(view.x, view.z); }} onCancel={() => { preview.clear(); placing.cancel(); }} /> : null}
+            onPress={() => { const view = camera.view(); putDown(view.x, view.z); }} onCancel={() => { preview.clear(); placing.cancel(); }} /> : null}
         {from && !placing ? <FieldNotice key="connecting" text={connectText(copy, objects, from.from)} onCancel={() => setArmed(null)} /> : null}
     </>);
     return null;
+}
+
+/** The box of the whole stage: the canvas and every overlay over it. */
+function stageBoxOf(canvas: HTMLElement): HTMLElement | null {
+    return canvas.closest<HTMLElement>('[data-stage]') ?? canvas.parentElement;
 }
 
 function connectText(copy: AgentWorldCopy, objects: FieldObjects, id: string): string {

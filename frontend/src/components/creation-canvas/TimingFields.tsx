@@ -42,7 +42,7 @@ export function TimingFields({
       <button
         type="button"
         className={styles.advancedSwitch}
-        aria-pressed={schedule.enabled}
+        data-on={schedule.enabled || undefined}
         disabled={!editable}
         onClick={() => write({ ...schedule, enabled: !schedule.enabled })}
       ><i aria-hidden />{schedule.enabled ? t('scheduleOn') : t('scheduleOff')}</button>
@@ -69,7 +69,7 @@ export function TimingFields({
         <button
           type="button"
           className={styles.advancedSwitch}
-          aria-pressed={schedule.weekdaysOnly === true}
+          data-on={schedule.weekdaysOnly || undefined}
           disabled={!editable}
           onClick={() => write({ ...schedule, weekdaysOnly: !schedule.weekdaysOnly })}
         ><i aria-hidden />{schedule.weekdaysOnly ? t('scheduleOn') : t('scheduleOff')}</button>

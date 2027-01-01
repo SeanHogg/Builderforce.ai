@@ -93,6 +93,11 @@
 .bf-iconbar__danger > summary { list-style: none; }
 .bf-iconbar__danger > summary::-webkit-details-marker { display: none; }
 
+/* On its own under a form: one thing under the other, and a long name wraps instead of scrolling away. */
+.bf-iconbar__danger[data-block] { display: block; }
+.bf-iconbar__danger[data-block] .bf-iconbar__item { flex-shrink: 1; line-height: 1.3; overflow-wrap: anywhere; text-align: start; white-space: normal; }
+.bf-iconbar__note { margin: 4px 0 6px; color: var(--bf-text-muted); font-size: var(--bf-font-ui-sm); line-height: 1.45; }
+
 /* A column. It does not scroll, so an action's text opens beside it and the column keeps its width. */
 .bf-iconbar[data-orientation='vertical'] {
   flex-direction: column;

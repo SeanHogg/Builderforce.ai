@@ -1,6 +1,6 @@
 /** The small parts the Room designer's sections share. */
 
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { IconBar, type IconBarItem } from '@builderforce/design-system/react';
 
 /** A name a person types: written when they leave the field or press Enter. An emptied one goes back to what it was. */
@@ -28,12 +28,4 @@ export type RailAction = IconBarItem & { run(): void };
 export function RailActions({ label, actions }: { label: string; actions: readonly RailAction[] }) {
     if (!actions.length) return null;
     return <IconBar className="aw-rd-icons" mode="actions" label={label} items={actions} value={null} />;
-}
-
-/** What cannot be taken back with the same button sits folded away. */
-export function DangerZone({ title, children }: { title: string; children: ReactNode }) {
-    return <details className="aw-rd-danger">
-        <summary>{title}</summary>
-        <div className="aw-rd-row">{children}</div>
-    </details>;
 }

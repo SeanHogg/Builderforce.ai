@@ -357,8 +357,8 @@
   background: var(--canvas-panel);
   transition: transform .16s ease;
 }
-.advancedSwitch[aria-pressed='true'] > i { background: var(--canvas-accent); }
-.advancedSwitch[aria-pressed='true'] > i::after { transform: translateX(13px); }
+.advancedSwitch:is([aria-pressed='true'], [data-on='true']) > i { background: var(--canvas-accent); }
+.advancedSwitch:is([aria-pressed='true'], [data-on='true']) > i::after { transform: translateX(13px); }
 .advancedSwitch:disabled { opacity: .5; cursor: not-allowed; }
 .advancedSwitch:focus-visible { outline: 2px solid var(--canvas-accent); outline-offset: 2px; border-radius: var(--radius-sm); }
 @media (prefers-reduced-motion: reduce) { .advancedSwitch > i, .advancedSwitch > i::after { transition: none; } }

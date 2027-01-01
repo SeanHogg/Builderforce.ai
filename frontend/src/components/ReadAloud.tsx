@@ -26,11 +26,11 @@ export interface ReadAloudProps {
 export function ReadAloud({ text, className }: ReadAloudProps) {
   const reading = useReadAloud(text);
   if (!reading) return null;
+  const label = reading.speaking ? reading.onLabel : reading.label;
   return <button
     type="button"
     className={className}
-    aria-pressed={reading.speaking}
-    title={reading.label}
+    title={label}
     onClick={(event) => { event.stopPropagation(); reading.toggle(); }}
-  ><span aria-hidden><Icon source={reading.speaking ? '⏸️' : '▶'} size={15} /></span>{reading.label}</button>;
+  ><span aria-hidden><Icon source={reading.speaking ? '⏸️' : '▶'} size={15} /></span>{label}</button>;
 }

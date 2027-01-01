@@ -58,7 +58,7 @@ export function GuestRoomBar({
           ))}
         </ul>
         <div className="gr-bar-actions">
-          <button type="button" onClick={onToggleMeeting} aria-pressed={meetingOn} className="gr-btn">
+          <button type="button" onClick={onToggleMeeting} className="gr-btn">
             {meetingOn ? t('stopVideo') : t('startVideo')}
           </button>
           <button type="button" onClick={onLeave} className="gr-btn gr-btn-quiet">{t('leave')}</button>

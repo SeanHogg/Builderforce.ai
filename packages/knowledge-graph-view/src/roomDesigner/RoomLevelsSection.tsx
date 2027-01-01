@@ -1,11 +1,11 @@
-import { IconBar } from '@builderforce/design-system/react';
+import { IconBar, IconBarDanger } from '@builderforce/design-system/react';
 import {
     ROOM_LEVEL_LIMITS, addRoomLevel, canMoveRoomLevel, moveRoomLevel, removeRoomLevel, renameRoomLevel, resizeRoomLevel, roomLevelPieces,
     type CanvasRoomDesign, type RoomLevel,
 } from '@builderforce/creation-canvas-contract';
 import { fillTemplate } from '../template';
 import { NumberField } from './NumberField';
-import { DangerZone, IconToggle, NameField } from './railParts';
+import { IconToggle, NameField } from './railParts';
 import type { RoomDesignerLabels } from './roomDesignerTypes';
 import type { RoomFullness } from './RoomStructureSections';
 import type { RoomLevelChoice, RoomView } from './roomView';
@@ -40,12 +40,8 @@ function LevelRow({ level, design, designer, view, labels }: SectionProps & { le
         </div>
         <NumberField label={labels.levelHeight} value={level.height} min={ROOM_LEVEL_LIMITS.minHeight} max={ROOM_LEVEL_LIMITS.maxHeight} step={0.1}
             onCommit={(height) => designer.editRoom((room) => resizeRoomLevel(room, id, height))} />
-        <DangerZone title={labels.danger}>
-            {pieces > 0 && <p className="aw-rd-hint">{fillTemplate(labels.levelNotEmpty, { n: pieces })}</p>}
-            <button type="button" className="ds-btn sm danger" disabled={pieces > 0} onClick={() => designer.editRoom((room) => removeRoomLevel(room, id))}>
-                {fillTemplate(labels.deleteThis, { name })}
-            </button>
-        </DangerZone>
+        <IconBarDanger block label={labels.danger} note={pieces > 0 ? fillTemplate(labels.levelNotEmpty, { n: pieces }) : undefined}
+            items={[{ id: 'delete', label: fillTemplate(labels.deleteThis, { name }), icon: 'trash', disabled: pieces > 0, run: () => designer.editRoom((room) => removeRoomLevel(room, id)) }]} />
     </li>;
 }
 

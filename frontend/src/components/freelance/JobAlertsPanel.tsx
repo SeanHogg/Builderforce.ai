@@ -116,7 +116,6 @@ export function JobAlertsPanel() {
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button type="button" disabled={busy === `toggle:${alert.id}`}
-              aria-pressed={alert.enabled}
               onClick={() => act(`toggle:${alert.id}`, () => updateJobAlert(alert.id, { enabled: !alert.enabled }))}
               style={{ padding: '7px 14px', borderRadius: 'var(--radius-md)', cursor: 'pointer',
                 border: `1px solid ${alert.enabled ? 'var(--coral-bright)' : 'var(--border-subtle)'}`,

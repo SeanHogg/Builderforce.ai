@@ -43,6 +43,12 @@ export interface IconBarItem {
   shown?: boolean | undefined;
   /** `actions` and `toggle`: on or off on its own (`aria-pressed`), so several can be on at once (bold and italic). */
   pressed?: boolean | undefined;
+  /**
+   * The label while it is `pressed`, for an item that then says what pressing it does now ("Lock" → "Unlock"). Its words tell the
+   * state, so it looks on but never reports `aria-pressed`: "Unlock, pressed" would say the opposite of what it does.
+   * Give this instead of a `label` that changes with `pressed`.
+   */
+  onLabel?: string | undefined;
   /** `actions`: it opens something while it is the row's `value`, so it also says when that is closed (`aria-expanded="false"`). */
   expands?: boolean | undefined;
   /** What picking this item does, for a row whose items do different things. Runs before the row's `onPick`. */
@@ -57,8 +63,8 @@ export interface IconBarItem {
 }
 
 export interface IconBarProps {
-  /** Accessible name of the row. */
-  label: string;
+  /** Accessible name of the row. `null` inside something that already says it (a fold): the row then has no role or name of its own. */
+  label: string | null;
   items: readonly IconBarItem[];
   /** Selected tab / pressed toggle / open action. `null` when none is. */
   value: string | null;
@@ -151,9 +157,9 @@ export function IconBar({ label, items, value, onPick, mode = 'tabs', orientatio
       className={['bf-iconbar', className].filter(Boolean).join(' ')}
       data-mode={mode}
       data-orientation={vertical ? 'vertical' : undefined}
-      role={asLinks ? 'navigation' : ROW_ROLE[mode]}
-      aria-label={label}
-      aria-orientation={vertical && roving && !asLinks ? 'vertical' : undefined}
+      role={label === null ? undefined : asLinks ? 'navigation' : ROW_ROLE[mode]}
+      aria-label={label ?? undefined}
+      aria-orientation={label !== null && vertical && roving && !asLinks ? 'vertical' : undefined}
       onKeyDown={onKeyDown}
       onBlur={(event: FocusEvent<HTMLElement>) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocusedId(null);
@@ -162,6 +168,9 @@ export function IconBar({ label, items, value, onPick, mode = 'tabs', orientatio
       {items.map((item, index) => {
         const open = item.id === value;
         const selected = open || item.pressed === true;
+        // A fixed `name` is what a screen reader hears, so nothing it hears flips and the state still needs `aria-pressed`.
+        const flips = item.onLabel !== undefined && item.name === undefined;
+        const text = (selected ? item.onLabel : undefined) ?? item.label;
         const shown = item.shown || !item.icon || (mode !== 'actions' && selected) || (typeof item.icon === 'string' && ambiguous.has(iconName(item.icon)));
         const shared = {
           ...item.data,
@@ -173,15 +182,16 @@ export function IconBar({ label, items, value, onPick, mode = 'tabs', orientatio
           'data-tone': item.tone,
           'aria-label': item.name,
           'aria-controls': item.controls,
-          title: item.title ?? item.label,
+          title: item.title ?? text,
           tabIndex: !roving || item.id === tabStop ? 0 : -1,
           onFocus: () => setFocusedId(item.id),
           ...stateProps({ mode, asLinks, steps }, { open, pressed: item.pressed, expands: item.expands }),
+          ...(flips ? { 'aria-pressed': undefined } : {}),
         };
         const body = (
           <>
             {item.icon && <Icon source={item.icon} size={16} />}
-            <span className="bf-iconbar__label">{item.label}</span>
+            <span className="bf-iconbar__label">{text}</span>
             {item.badge}
           </>
         );

@@ -1,4 +1,5 @@
 import { useTranslations } from 'next-intl';
+import { IconBar, IconBarDanger } from '@builderforce/design-system/react';
 import { useCanvasGraph, useCanvasLiveSlice } from '../canvasBoardSlices';
 import { useCanvasLensScope } from '../canvasRuntimeContext';
 import { useCanvasActionGroup } from '../canvasActionsContext';
@@ -13,6 +14,7 @@ import styles from '../styles/stage.module.css';
  */
 export function CanvasSelectionToolbar() {
   const t = useTranslations('creationCanvas');
+  const tw = useTranslations('agentWorldShell');
   const { canEdit } = useCanvasSessionFacts();
   const { nodes } = useCanvasGraph();
   const { presentMode } = useCanvasLiveSlice();
@@ -21,20 +23,22 @@ export function CanvasSelectionToolbar() {
   const onGround = useGroundOnStage();
   const covered = usePhoneGroundCovered();
   if (!onGround || presentMode || covered || selectedIds.length < 2) return null;
-  return <div className={styles.selectionToolbar} aria-label={t('selectionActions')}>
-          <span>{t('selectedCount', { count: selectedIds.length })}</span>
-          <button onClick={onFocus}>{t('focus')}</button>
-          <button onClick={onDuplicate} disabled={!canEdit}>{t('duplicate')}</button>
-          <button onClick={onAlign} disabled={!canEdit}>{t('align')}</button>
-          <button onClick={onFrame} disabled={!canEdit}>{t('frame')}</button>
-          <button onClick={onTogglePlacementLock} disabled={!canEdit}>{selectedIds.some((id) => nodes.find((node) => node.id === id)?.data.placementLocked !== true) ? t('lock') : t('unlock')}</button>
-          <button onClick={onToggleHidden} disabled={!canEdit}>{t('hide')}</button>
-          {/* The one action a person reaches for that this bar did not offer. It has to
-              be HERE and not only on the card, because the kinds with no header row of
-              their own — a sticky, an annotation, a docked conversation — have nowhere
-              to draw a trash, and a selection of twelve objects has no single card to
-              press it on. Last in the row and styled apart: the destructive one should
-              not be adjacent to Duplicate by accident. */}
-          <button className={styles.selectionDelete} onClick={onDelete} disabled={!canEdit} data-testid="canvas-selection-delete">{t('delete')}</button>
-        </div>;
+  const count = t('selectedCount', { count: selectedIds.length });
+  const locks = selectedIds.some((id) => nodes.find((node) => node.id === id)?.data.placementLocked !== true);
+  return <div className={styles.selectionToolbar} role="group" aria-label={t('selectionActions')}>
+    <span>{count}</span>
+    <IconBar mode="actions" label={count} value={null} items={[
+      { id: 'focus', label: t('focus'), icon: 'target', run: onFocus },
+      { id: 'duplicate', label: t('duplicate'), icon: 'density-expanded', disabled: !canEdit, run: onDuplicate },
+      { id: 'align', label: t('align'), icon: 'align-left', disabled: !canEdit, run: onAlign },
+      { id: 'frame', label: t('frame'), icon: 'rectangle', disabled: !canEdit, run: onFrame },
+      { id: 'lock', label: t('lock'), onLabel: t('unlock'), icon: 'lock', pressed: !locks, disabled: !canEdit, run: onTogglePlacementLock },
+      { id: 'hide', label: t('hide'), icon: 'eye', disabled: !canEdit, run: onToggleHidden },
+    ]} />
+    {/* Here and not only on the card: a sticky, an annotation or a docked conversation has no header to draw a trash on, and
+        twelve selected objects have no single card to press it on. Apart from the rest, as on the object bar. */}
+    <IconBarDanger label={tw('dangerZone')} items={[
+      { id: 'delete', label: t('delete'), icon: 'trash', disabled: !canEdit, data: { 'data-testid': 'canvas-selection-delete' }, run: onDelete },
+    ]} />
+  </div>;
 }

@@ -1,12 +1,13 @@
 import { Suspense, lazy, useRef, useState } from 'react';
 import { ROOM_FURNITURE_SPECS, ROOM_ROTATE_STEP, roomPieceChildren, type CanvasRoomDesign, type RoomFurniture } from '@builderforce/creation-canvas-contract';
+import { IconBarDanger } from '@builderforce/design-system/react';
 import { hexColor } from '@builderforce/design-system/tokens';
 import { FURNITURE_ROLE } from '@builderforce/stage3d/kit';
 import type { RoomPalette } from '@builderforce/stage3d';
 import { PictureAddressField } from './PictureAddressField';
 import { PieceBindingField } from './PieceBindingField';
 import { PiecePlacementFields } from './PiecePlacementFields';
-import { DangerZone, RailActions, type RailAction } from './railParts';
+import { RailActions, type RailAction } from './railParts';
 import { roomPieceNames } from './roomWords';
 import type { RoomView } from './roomView';
 import type { FurnitureDesigner } from './useFurnitureDesigner';
@@ -106,8 +107,6 @@ export function RoomPieceInspector({ designer, design, view, palette, labels, po
         <PiecePlacementFields key={item.id} {...piece} design={design} names={names} insideRef={inside} />
         {ports.bindings && <PieceBindingField binding={item.binding} disabled={designer.locked} load={ports.bindings} labels={labels} onCommit={(binding) => designer.patchSelected({ binding })} />}
         <PieceLooks key={`looks-${item.id}`} {...piece} palette={palette} upload={ports.upload} />
-        <DangerZone title={labels.danger}>
-            <button type="button" className="ds-btn sm danger" disabled={designer.locked} onClick={designer.removeSelected}>{labels.remove}</button>
-        </DangerZone>
+        <IconBarDanger block label={labels.danger} items={[{ id: 'remove', label: labels.remove, icon: 'trash', disabled: designer.locked, run: designer.removeSelected }]} />
     </>;
 }

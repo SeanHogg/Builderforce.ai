@@ -44,8 +44,6 @@
 .aw-rd-entry .aw-rd-row { flex-wrap: nowrap; }
 .aw-rd-name { flex: 1 1 auto; min-width: 0; font-size: 12px; color: var(--bf-text); }
 .aw-rd-icons { flex: 0 0 auto; }
-.aw-rd-danger > summary { padding: 6px 0; font-size: 12px; color: var(--bf-text-muted); cursor: pointer; }
-.aw-rd-danger > .aw-rd-row, .aw-rd-entry .aw-rd-danger > .aw-rd-row { flex-wrap: wrap; }
 .aw-rd-warn { margin: 0; padding: 8px; border: 1px solid var(--bf-border); border-radius: 6px; background: var(--bf-surface-2); font-size: 12px; line-height: 1.45; color: var(--bf-text); }
 .aw-rd-notice { border-inline-start: 3px solid var(--bf-accent); font-size: 12px; }
 .aw-rd-notice p { margin: 0; }
@@ -73,7 +71,7 @@
 /* A finger needs 44px, on a phone and on a touch laptop alike. */
 @media (max-width: 760px), (pointer: coarse) {
   .aw-rd { --bf-ctl-size: 44px; }
-  .aw-rd-tile, .aw-rd-choices label, .aw-rd-danger > summary, .aw-rd-field select,
+  .aw-rd-tile, .aw-rd-choices label, .aw-rd-field select,
   .aw-rd-field input[type='number'], .aw-rd-field input[type='url'], input.aw-rd-name { min-height: 44px; }
   .aw-rd .aw-rd-icons .bf-iconbar__item { min-width: 44px; min-height: 44px; }
   .aw-rd-field input[type='color'] { width: 44px; height: 44px; }

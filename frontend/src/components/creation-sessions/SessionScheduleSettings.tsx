@@ -143,7 +143,6 @@ export function SessionScheduleSettings({ sessionId }: { sessionId: string }) {
           id="session-schedule-enabled"
           type="button"
           variant="secondary"
-          aria-pressed={draft.enabled}
           onClick={() => patch({ enabled: !draft.enabled })}
         >{draft.enabled ? t('on') : t('off')}</Button>
       </div>

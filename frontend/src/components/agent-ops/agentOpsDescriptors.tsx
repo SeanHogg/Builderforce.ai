@@ -186,7 +186,7 @@ export function rehearsalsDescriptor(t: T, fmt: Formatter, actions: RehearsalRow
     const picked = actions.isCompared(r.id);
     return (
       <div style={{ ...cardRow, justifyContent: 'flex-end' }}>
-        <button type="button" style={button(picked ? 'primary' : 'ghost')} aria-pressed={picked} onClick={() => actions.onToggleCompare(r.id)}>
+        <button type="button" style={button(picked ? 'primary' : 'ghost')} onClick={() => actions.onToggleCompare(r.id)}>
           {picked ? t('rehearsal.selected') : t('rehearsal.selectCompare')}
         </button>
         <button type="button" style={button()} onClick={() => actions.onOpenReport(r.id)}>

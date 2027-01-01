@@ -38,7 +38,7 @@ export function AnimationToolbar({
 }: AnimationToolbarProps) {
   const t = useTranslations('canvas.kinds.animation');
   return <div className={`${styles.toolbar} nodrag nowheel`}>
-    <button type="button" className={styles.button} onClick={onTogglePlay} disabled={state.frames.length < 2} aria-pressed={playing}>
+    <button type="button" className={styles.button} onClick={onTogglePlay} disabled={state.frames.length < 2}>
       {playing ? t('pause') : t('play')}
     </button>
     {editable && <>

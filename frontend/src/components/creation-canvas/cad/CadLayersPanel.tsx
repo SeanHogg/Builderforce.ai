@@ -27,8 +27,8 @@ export function CadLayersPanel({ state, editable, onAdd, onRemove, onUpdate, onA
       {state.layers.map((layer) => {
         const active = layer.name === state.activeLayerName;
         return <li key={layer.name} className={styles.layerRow} data-active={active || undefined}>
-          <button type="button" className={buttons.iconButton} aria-pressed={layer.visible} aria-label={t(layer.visible ? 'hide' : 'show', { name: layer.name })} disabled={!editable} onClick={() => onUpdate(layer.name, { visible: !layer.visible })}>{layer.visible ? '◉' : '○'}</button>
-          <button type="button" className={buttons.iconButton} aria-pressed={layer.locked} aria-label={t(layer.locked ? 'unlock' : 'lock', { name: layer.name })} disabled={!editable} onClick={() => onUpdate(layer.name, { locked: !layer.locked })}>{layer.locked ? '▣' : '□'}</button>
+          <button type="button" className={buttons.iconButton} aria-label={t(layer.visible ? 'hide' : 'show', { name: layer.name })} disabled={!editable} onClick={() => onUpdate(layer.name, { visible: !layer.visible })}>{layer.visible ? '◉' : '○'}</button>
+          <button type="button" className={buttons.iconButton} aria-label={t(layer.locked ? 'unlock' : 'lock', { name: layer.name })} disabled={!editable} onClick={() => onUpdate(layer.name, { locked: !layer.locked })}>{layer.locked ? '▣' : '□'}</button>
           <input type="color" className={styles.layerColor} value={layer.color} aria-label={t('color', { name: layer.name })} disabled={!editable} onChange={(event) => onUpdate(layer.name, { color: event.target.value })} />
           <button type="button" className={styles.layerName} aria-pressed={active} aria-label={t('activate', { name: layer.name })} onClick={() => onActivate(layer.name)}>{layer.name}</button>
           {state.layers.length > 1 && <button type="button" className={buttons.iconButton} aria-label={t('remove', { name: layer.name })} disabled={!editable} onClick={() => onRemove(layer.name)}>×</button>}

@@ -51,7 +51,6 @@ export default function PasswordInput({
         type="button"
         onClick={() => setVisible(v => !v)}
         aria-label={visible ? 'Hide password' : 'Show password'}
-        aria-pressed={visible}
         title={visible ? 'Hide password' : 'Show password'}
         style={{
           position: 'absolute',

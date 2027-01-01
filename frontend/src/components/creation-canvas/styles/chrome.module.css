@@ -60,7 +60,7 @@
 .sessionActionButton:disabled { opacity:.45; cursor:not-allowed; }
 /* A mode that is on, or a panel this button owns that is open, is LIT — the same
    signal the surface switcher uses for the surface you are on. */
-.sessionActionButton[aria-pressed='true'],.sessionActionButton[aria-expanded='true'] {
+.sessionActionButton[aria-pressed='true'],.sessionActionButton[data-on='true'],.sessionActionButton[aria-expanded='true'] {
   background:var(--canvas-panel); color:var(--canvas-accent); box-shadow:0 1px 2px var(--canvas-shadow);
 }
 /* Shared FREE session (no account): the roster and the stop/keep controls. The

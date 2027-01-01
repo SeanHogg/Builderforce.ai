@@ -35,6 +35,18 @@ export function selectionWithinBoard<S extends Selection>(selection: S, nodes: r
   return missing.size ? selection.filter((id) => !missing.has(id)) : selection;
 }
 
+/**
+ * The selection, minus what left the board between `before` and `nodes`. An id that neither board holds stays: its object has yet to
+ * land. The SAME selection comes back when nothing of it left.
+ */
+export function selectionWithoutRemoved<S extends Selection>(selection: S, before: readonly CanvasObject[], nodes: readonly CanvasObject[]): S | string[] {
+  const within = selectionWithinBoard(selection, nodes);
+  if (within === selection) return selection;
+  const kept = new Set<string>(within);
+  const removed = new Set<string>(selectionWithinBoard(selection, before).filter((id) => !kept.has(id)));
+  return removed.size ? selection.filter((id) => !removed.has(id)) : selection;
+}
+
 /** Whether a selection already satisfies the invariant, for a test or an assert. */
 export function selectionViolations(selection: Selection, nodes: readonly CanvasObject[]): string[] {
   const present = new Set(nodes.map((node) => node.id));

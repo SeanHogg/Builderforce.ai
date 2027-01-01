@@ -58,7 +58,7 @@ export function TranslatableText({ text, contentId, enabled = true, render = pla
         <span className="bf-tr__meta">
           {labels.translatedFrom.replace('{language}', languageDisplayName(state.from, locale))}
           {' · '}
-          <button type="button" className="bf-tr__link" onClick={() => setOriginal((v) => !v)} aria-pressed={original}>
+          <button type="button" className="bf-tr__link" onClick={() => setOriginal((v) => !v)}>
             {original ? labels.showTranslation : labels.showOriginal}
           </button>
         </span>
