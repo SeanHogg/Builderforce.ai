@@ -449,7 +449,7 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'clients/vscode/src/composerCommands/launcherAgents/plugin.test.ts',
-    blob: 'cdd6a0bb225e5b39576e2a941c6269ab7a9ec4dc',
+    blob: 'dafa0cbabac8cde93232974caa7f8874e91e3b19',
     changed: "Re-bound 2026-12-31 (Agent World systems): the launcher's growth brief form is removed because an agent's duty is now saved on its session in the World, so its case became 'regression: a whole growth team is reviewed and started like any other…': no form, the sentence naming where duties are set, and the grant review still gates the start. Earlier: Checks the launcher open button and fixed host event, and scopes the original no-model text assertion to its notice.",
     reason: "The launcher now opens the shared World while preserving its workforce lifecycle.",
     approvedBy: APPROVED_BY,
