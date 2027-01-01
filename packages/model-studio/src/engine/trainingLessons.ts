@@ -50,16 +50,42 @@ export async function historyFor(coach: TrainingCoach, project: string | number,
   return { rows: [] };
 }
 
-function best(rows: Lesson[]) {
-  return rows.filter(row => !row.tradeoff && row.candidateBps > Math.max(row.baselineBps, row.retrievalBps))
-    .sort((a, b) => b.candidateBps - a.candidateBps || a.epochs - b.epochs)[0];
+// One Beta(1,1) posterior per epoch choice. Refit from the bounded history so undo
+// removes exactly one observation. A score gain is a training signal, never a release gate.
+function fit(rows: Lesson[]) {
+  const choices = Array.from({ length: containerLimits.epochs }, (_, i) => ({
+    epochs: i + 1, wins: 1, attempts: 2, gain: 0,
+  }));
+  for (const row of rows) {
+    const choice = choices[row.epochs - 1]!;
+    const gain = row.candidateBps - Math.max(row.baselineBps, row.retrievalBps);
+    choice.attempts++;
+    if (!row.tradeoff && gain > 0) choice.wins++;
+    choice.gain += row.tradeoff ? Math.min(0, gain) : gain;
+  }
+  return choices;
+}
+
+function nextEpochs(rows: Lesson[], initial: number) {
+  const choices = fit(rows);
+  const preferred = choices.filter(c => c.wins * 2 > c.attempts && c.gain > 0)
+    .sort((a, b) => b.wins * a.attempts - a.wins * b.attempts ||
+      b.gain * (a.attempts - 2) - a.gain * (b.attempts - 2) || a.epochs - b.epochs)[0];
+  if (preferred) return preferred.epochs;
+  const last = rows.at(-1);
+  if (!last) return initial;
+  // Explore untried settings in a fixed order, including after the maximum.
+  for (let offset = 0; offset < choices.length; offset++) {
+    const choice = choices[(last.epochs + offset) % choices.length]!;
+    if (choice.attempts === 2) return choice.epochs;
+  }
+  return 0; // Exhausted. No recommendation, including from a provider.
 }
 
 export function coachingSummary(plan: LocalExperiment, { rows }: History) {
   const { train, eval: evaluation, epochs = 2 } = plan.request;
   const last = rows.at(-1);
-  const previous = best(rows);
-  const recommendedEpochs = previous?.epochs ?? (last ? Math.min(containerLimits.epochs, last.epochs + 1) : epochs);
+  const recommendedEpochs = nextEpochs(rows, epochs);
   return {
     trainRows: train.length, evalRows: evaluation.length, epochs, priorRuns: rows.length,
     lastEpochs: last?.epochs ?? 0, baselineBps: last?.baselineBps ?? 0,
@@ -71,7 +97,7 @@ export async function advise(coach: TrainingCoach, project: string | number, pla
   const history = await historyFor(coach, project, plan);
   const summary = coachingSummary(plan, history);
   const fallback = { history, fallback: true, suggestion: summary.recommendedEpochs };
-  if (signal.aborted) return fallback;
+  if (signal.aborted || !summary.recommendedEpochs) return fallback;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const response = await Promise.race([
@@ -79,7 +105,10 @@ export async function advise(coach: TrainingCoach, project: string | number, pla
       new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), 30000); }),
     ]);
     if (typeof response !== 'string' || !/^[1-8]$/.test(response.trim())) return fallback;
-    return { history, fallback: false, suggestion: Number(response.trim()) };
+    const suggestion = Number(response.trim());
+    const choice = fit(history.rows)[suggestion - 1]!;
+    if (choice.attempts > 2 && (choice.wins * 2 <= choice.attempts || choice.gain <= 0)) return fallback;
+    return { history, fallback: false, suggestion };
   } catch { return fallback; }
   finally { clearTimeout(timer); }
 }
@@ -110,10 +139,10 @@ export function remember(history: History, plan: LocalExperiment, report: Contai
   if (!valid(row)) return;
   const saved = replace(history, [...history.rows, row].slice(-maxRuns));
   if (!saved) return;
-  const prior = best(history.rows);
+  const prior = Math.max(0, ...history.rows.filter(r => !r.tradeoff && r.candidateBps > Math.max(r.baselineBps, r.retrievalBps)).map(r => r.candidateBps));
   return {
     regressed: row.tradeoff || row.candidateBps <= Math.max(row.baselineBps, row.retrievalBps) ||
-      (!!prior && row.candidateBps < prior.candidateBps),
+      row.candidateBps < prior,
     next: coachingSummary(plan, saved).recommendedEpochs,
     undo: () => !!replace(saved, history.rows),
   };

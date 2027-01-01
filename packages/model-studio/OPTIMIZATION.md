@@ -8,7 +8,9 @@ Choose **Training Coach** in the Command Palette or the graduation cap on the Bu
 2. Select the seeded training target or a compatible small `.evermind` checkpoint. Choose training and evaluation data as described below. Review the split and the suggested epoch count. Apply it if appropriate, then start training explicitly. Both modes train on this device.
 3. Review the three scores and resource costs. Save a candidate separately and keep the previous model for rollback. You can undo the latest coaching observation. The webview retains up to eight completed observations per coach, target and ordered split in local storage. Repeated use of the same holdout can bias decisions. Confirm any improvement on fresh cases.
 
-The coach recommends an epoch count. Its weights stay fixed. The local training worker updates the target adapter. The separate research workflow below trains Qwen itself using GitHub compute.
+The local coach fits a small statistical model of which epoch settings helped. Each setting starts with a Beta(1,1) prior. A win means the candidate beat both controls on ROUGE-L without a reported resource tradeoff. Missing resource measurements do not establish safety for release. On each run or undo the coach recalculates the estimates from retained observations. It prefers settings with a mean win probability above half and positive cumulative gain. Ties favor larger average gains, then fewer epochs. When no setting qualifies, it tries an untested setting in order. A known losing suggestion falls back to this policy.
+
+The GGUF weights stay fixed. The local training worker updates the target adapter. The separate research workflow below trains Qwen itself using GitHub compute.
 
 Choose **Optimize a model** when creating an AI project, or open **Model Studio → Optimize** in a project. You need developer access to upload data and create a job. You can review and save evidence locally before uploading anything.
 

@@ -109,7 +109,7 @@ function Experiment({ projectId, run, coach }: Props) {
     setError(undefined);
     setPhase('run');
     try {
-      const chosen = useAdvice && advice ? { ...plan, request: { ...plan.request, epochs: advice.suggestion } } : plan;
+      const chosen = useAdvice && advice?.suggestion ? { ...plan, request: { ...plan.request, epochs: advice.suggestion } } : plan;
       const output = await run(chosen.request, chosen.base, task.signal);
       if (task.signal.aborted) return;
       setPlan(chosen);
@@ -171,7 +171,8 @@ function Experiment({ projectId, run, coach }: Props) {
       {phase === 'plan' && plan && <>
         <p>{model?.name ?? t('fresh')} · {common('rows', { train: plan.request.train.length, count: plan.request.eval.length })}</p>
         <p>{common('policy')}</p>
-        {advice && <>
+        {advice && !advice.suggestion && <p role="status">{t('exhausted')}</p>}
+        {advice && advice.suggestion > 0 && <>
           <p role="status">{t(advice.fallback ? 'fallback' : 'suggestion', {
             epochs: advice.suggestion, runs: advice.history.rows.length,
           })}</p>
@@ -194,7 +195,7 @@ function Experiment({ projectId, run, coach }: Props) {
         <p>{t('steps', { count: report.training.steps, params: format.number(report.trainableParams) })}</p>
         <ComparisonTable {...report} />
         {coach && (undone ? <p role="status">{t('undone')}</p> : feedback ? <>
-          <p role="status">{t(feedback.regressed ? 'regressed' : 'learned', { epochs: feedback.next })}</p>
+          <p role="status">{feedback.next ? t(feedback.regressed ? 'regressed' : 'learned', { epochs: feedback.next }) : t('exhausted')}</p>
           <Button size="sm" variant="ghost" onClick={() => {
             setUndone(feedback.undo());
             setFeedback(undefined);
