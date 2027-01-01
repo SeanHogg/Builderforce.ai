@@ -2,6 +2,15 @@
 name: Pinned Qwen3 LoRA lifecycle
 on:
   workflow_dispatch:
+    inputs:
+      coding:
+        description: Compare expression repairs on the fixed Python holdout
+        type: boolean
+        default: false
+      recipient:
+        description: Optional public X.509 recipient certificate (base64 DER) for an encrypted coding adapter
+        type: string
+        required: false
 permissions:
   contents: read
 
@@ -11,6 +20,7 @@ jobs:
     timeout-minutes: 100
     env:
       BF_QWEN_PILOT: '1'
+      BF_CODING_PILOT: ${{ inputs.coding && 'true' || 'false' }}
       HF_HUB_OFFLINE: '1'
       HF_DATASETS_OFFLINE: '1'
       HF_HUB_DISABLE_TELEMETRY: '1'
@@ -33,6 +43,15 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+      - name: Validate the coding split and check each repair before training
+        if: env.BF_CODING_PILOT == 'true'
+        working-directory: api/qwen-pilot/coding
+        run: |
+          set -euo pipefail
+          node --test *.test.mjs
+          node --input-type=module -e 'import {writeSplits} from "./splits.mjs"; writeSplits(process.env.RUNNER_TEMP + "/splits")'
+          python -m unittest discover
+          python report.py "$RUNNER_TEMP/splits"
       - uses: ./.github/actions/pnpm-install
         with:
           cache-scope: ''
@@ -51,7 +70,9 @@ jobs:
         run: |
           set -euo pipefail
           node --test api/qwen-pilot/splits.test.mjs
-          node api/qwen-pilot/splits.mjs "$RUNNER_TEMP/splits"
+          if [[ "$BF_CODING_PILOT" != true ]]; then
+            node api/qwen-pilot/splits.mjs "$RUNNER_TEMP/splits"
+          fi
           echo "HF_HOME=$RUNNER_TEMP/hf" >> "$GITHUB_ENV"
           snapshot="$RUNNER_TEMP/hf/hub/models--Qwen--Qwen3-0.6B/snapshots/$QWEN_REVISION"
           mkdir -p "$snapshot"
@@ -73,7 +94,7 @@ jobs:
           fetch tokenizer_config.json 417d038a63fa3de29cfde265caedae14d1a58d92
           fetch vocab.json 4783fe10ac3adce15ac8f358ef5462739852c569
           fetch model.safetensors f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b
-      - name: Train on 60 examples and evaluate the three arms on 30 independent cases
+      - name: Train on 60 examples and evaluate on 30 independent cases
         working-directory: api
         run: |
           set -euo pipefail
@@ -81,6 +102,19 @@ jobs:
           source "$RUNNER_TEMP/notebook-cpu/bin/activate"
           pnpm exec vitest run --pool=forks --maxWorkers=1 --passWithNoTests=false \
             --testTimeout=4800000 src/qwenLifecycle.test.ts
+      - name: Score all four coding arms
+        if: env.BF_CODING_PILOT == 'true'
+        run: python api/qwen-pilot/coding/report.py "$RUNNER_TEMP/splits" "$RUNNER_TEMP/qwen-run"
+      - name: Seal the research adapter for local validation
+        if: env.BF_CODING_PILOT == 'true' && inputs.recipient != ''
+        env:
+          RECIPIENT: ${{ inputs.recipient }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/qwen-run"
+          printf '%s' "$RECIPIENT" | base64 -d | openssl x509 -inform DER -out public.pem
+          tar -C bf-adapter -cf - adapter_config.json adapter_model.safetensors |
+            openssl cms -encrypt -binary -aes-256-gcm -outform DER -out adapter.cms public.pem
       - name: Summarize the comparison
         run: cat "$RUNNER_TEMP/qwen-run/summary.md" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
@@ -90,5 +124,7 @@ jobs:
             ${{ runner.temp }}/qwen-run/optimization.json
             ${{ runner.temp }}/qwen-run/manifest.json
             ${{ runner.temp }}/qwen-run/decision.json
+            ${{ runner.temp }}/qwen-run/coding.json
+            ${{ runner.temp }}/qwen-run/adapter.cms
           if-no-files-found: error
           retention-days: 7
