@@ -29,7 +29,7 @@ describe('the chats the World lists', () => {
 });
 
 describe('useChatTitles', () => {
-  beforeEach(() => bridge.request.mockReset());
+  beforeEach(() => { bridge.request.mockReset(); });
   afterEach(cleanup);
   const stored = (titles: Record<number, string>) => bridge.request.mockImplementation(async (_type: string, { args }: { args: [number] }) => ({ title: titles[args[0]] }));
 
