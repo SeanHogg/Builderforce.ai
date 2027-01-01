@@ -2,7 +2,7 @@
  * The meeting list: one segment's meetings that the caller may open, newest first, each with its attendees.
  * Who sees what is `listableMeetingSql`, inside the query, so the limit counts the caller's own rows.
  */
-import { and, desc, eq, gte, inArray, isNull, or } from 'drizzle-orm';
+import { and, desc, eq, gt, gte, inArray, isNull, or } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { meetingAttendees, meetings } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
@@ -25,6 +25,7 @@ export interface MeetingWithAttendees {
 }
 
 const MEETING_LIST_LIMIT = 100;
+const ATTENDEE_PAGE_SIZE = 500;
 /** A standup that just started is still on the agenda. */
 const STARTED_GRACE_MS = 60 * 60 * 1000;
 
@@ -49,9 +50,19 @@ export async function listMeetings(db: Db, caller: MeetingCaller, filter: Meetin
     .limit(MEETING_LIST_LIMIT);
   if (!rows.length) return [];
 
-  const attendees = await db.select().from(meetingAttendees)
-    .where(scopedToTenant(meetingAttendees, caller.tenantId, inArray(meetingAttendees.meetingId, rows.map((row) => row.id))));
   const byMeeting = new Map<string, MeetingWithAttendees['attendees']>(rows.map((row) => [row.id, []]));
-  for (const attendee of attendees) byMeeting.get(attendee.meetingId)?.push(attendee);
+  // Page across the entire meeting list so a large meeting cannot truncate a later roster.
+  const scope = scopedToTenant(meetingAttendees, caller.tenantId, inArray(meetingAttendees.meetingId, [...byMeeting.keys()]));
+  const pageAfter = (cursor?: string) => db.select().from(meetingAttendees)
+    .where(and(scope, cursor ? gt(meetingAttendees.id, cursor) : undefined))
+    .orderBy(meetingAttendees.id)
+    .limit(ATTENDEE_PAGE_SIZE);
+  let cursor: string | undefined;
+  for (;;) {
+    const page = await pageAfter(cursor);
+    for (const attendee of page) byMeeting.get(attendee.meetingId)?.push(attendee);
+    if (page.length < ATTENDEE_PAGE_SIZE) break;
+    cursor = page[page.length - 1]!.id;
+  }
   return rows.map((meeting) => ({ meeting, attendees: byMeeting.get(meeting.id) ?? [] }));
 }

@@ -82,8 +82,9 @@ export function useWorldEditing(nodes: readonly CreationFlowNode[]): WorldEditin
   const select = useCallback<WorldEditing['select']>((places, how) => {
     const { all: now, chosen: before } = latest.current;
     const ids = nodeIds(places);
+    const named = new Set(ids), held = new Set(before);
     const next = how === 'only' ? ids : how === 'add' ? [...new Set([...before, ...ids])]
-      : [...before.filter((id) => !ids.includes(id)), ...ids.filter((id) => !before.includes(id))];
+      : [...before.filter((id) => !named.has(id)), ...ids.filter((id) => !held.has(id))];
     setSelectedIds(next);
     setSelectedId(next.length === 1 ? next[0]! : null);
     // React Flow keeps its own flag on each node and reports it back: the two must say the same.

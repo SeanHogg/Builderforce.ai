@@ -30,14 +30,19 @@ const idsOf = (parts: readonly ObjectPart[]): string[] => parts.flatMap((part) =
 export function levelOf(frame: InteriorFrame, reading: InteriorReading | null, words: InteriorWords): InteriorLevel | null {
     if (!reading) return null;
     const { parts: allParts, flow, checks } = reading.anatomy;
-    let parts = allParts, name = reading.name, about: ReadonlySet<string> | null = null;
+    let parts = allParts;
+    let selected: ObjectPart | undefined;
+    // Descend through direct children only. Collect descendants once, at the destination.
+    let cursor = 0;
     for (const id of frame.path) {
-        const part = parts.find((entry) => entry.id === id);
-        if (!part?.children?.length) return null;
-        parts = part.children;
-        name = wordsOf(words)(part.name);
-        about = new Set([part.id, ...idsOf(parts)]);
+        while (cursor < parts.length && parts[cursor]!.id !== id) cursor++;
+        selected = parts[cursor];
+        if (!selected?.children?.length) return null;
+        parts = selected.children;
+        cursor = 0;
     }
+    const name = selected ? wordsOf(words)(selected.name) : reading.name;
+    const about = selected ? new Set([selected.id, ...idsOf(parts)]) : null;
     return {
         frame, name, parts, allParts, diagram: anatomyDiagram(flow, words.translate, words.locale),
         checks: about ? checks.filter(({ partId }) => partId !== undefined && about.has(partId)) : checks,
@@ -78,8 +83,17 @@ export type DiagramNodeRef = Pick<AnatomyDiagram['nodes'][number], 'partId' | 'o
 export function subjectOfStep({ nodes, edges }: AnatomyDiagram, step: number): DiagramNodeRef | null {
     const edge = edges[step];
     if (!edge) return null;
-    const ends = [edge.to, edge.from].map((id) => nodes.find((node) => node.id === id));
-    return ends.find((node) => node?.partId !== undefined) ?? ends.find((node) => node?.objectId !== undefined) ?? null;
+    let destination: DiagramNodeRef | undefined;
+    let source: DiagramNodeRef | undefined;
+    for (const node of nodes) {
+        if (node.id === edge.to) destination = node;
+        if (node.id === edge.from) source = node;
+        if (destination && source) break;
+    }
+    if (destination?.partId !== undefined) return destination;
+    if (source?.partId !== undefined) return source;
+    if (destination?.objectId !== undefined) return destination;
+    return source?.objectId !== undefined ? source : null;
 }
 
 /** The step a picked node stands for: the one that arrives there, else the one that leaves it. */

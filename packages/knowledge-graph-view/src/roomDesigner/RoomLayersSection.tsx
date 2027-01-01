@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { IconBar } from '@builderforce/design-system/react';
 import { addRoomLayer, removeRoomLayer, updateRoomLayer, type CanvasRoomDesign } from '@builderforce/creation-canvas-contract';
 import { fillTemplate } from '../template';
@@ -21,21 +21,30 @@ export function RoomLayersSection({ design, designer, labels }: { design: Canvas
         {full && <p className="aw-rd-error" role="alert">{labels.noMore}</p>}
         {layers.length === 0 && <p className="aw-rd-hint">{labels.layersHint}</p>}
         {layers.length > 0 && <ul className="aw-rd-entries">
-            {layers.map(({ id, name, visible, locked }) => <li key={id} className="aw-rd-entry">
-                <div className="aw-rd-row">
-                    <NameField label={fillTemplate(labels.nameOf, { name })} value={name} onCommit={(next) => designer.editRoom((room) => updateRoomLayer(room, id, { name: next }))} />
-                    <IconToggle item={{ label: fillTemplate(labels.layerVisible, { name }), icon: 'eye' }} on={visible}
-                        onToggle={() => designer.editRoom((room) => updateRoomLayer(room, id, { visible: !visible }))} />
-                    <IconToggle item={{ label: fillTemplate(labels.layerLocked, { name }), icon: 'lock' }} on={locked}
-                        onToggle={() => designer.editRoom((room) => updateRoomLayer(room, id, { locked: !locked }))} />
-                </div>
-                <DangerZone title={labels.danger}>
-                    {locked && <p className="aw-rd-hint">{labels.layerIsLocked}</p>}
-                    <button type="button" className="ds-btn sm danger" disabled={locked} onClick={() => designer.editRoom((room) => removeRoomLayer(room, id))}>
-                        {fillTemplate(labels.deleteThis, { name })}
-                    </button>
-                </DangerZone>
-            </li>)}
+            {layers.map((layer) => <LayerRow key={layer.id} layer={layer} labels={labels} editRoom={designer.editRoom} />)}
         </ul>}
     </section>;
 }
+
+const LayerRow = memo(function LayerRow({ layer, labels, editRoom }: {
+    layer: NonNullable<CanvasRoomDesign['layers']>[number];
+    labels: RoomDesignerLabels;
+    editRoom: FurnitureDesigner['editRoom'];
+}) {
+    const { id, name, visible, locked } = layer;
+    return <li className="aw-rd-entry">
+        <div className="aw-rd-row">
+            <NameField label={fillTemplate(labels.nameOf, { name })} value={name} onCommit={(next) => editRoom((room) => updateRoomLayer(room, id, { name: next }))} />
+            <IconToggle item={{ label: fillTemplate(labels.layerVisible, { name }), icon: 'eye' }} on={visible}
+                onToggle={() => editRoom((room) => updateRoomLayer(room, id, { visible: !visible }))} />
+            <IconToggle item={{ label: fillTemplate(labels.layerLocked, { name }), icon: 'lock' }} on={locked}
+                onToggle={() => editRoom((room) => updateRoomLayer(room, id, { locked: !locked }))} />
+        </div>
+        <DangerZone title={labels.danger}>
+            {locked && <p className="aw-rd-hint">{labels.layerIsLocked}</p>}
+            <button type="button" className="ds-btn sm danger" disabled={locked} onClick={() => editRoom((room) => removeRoomLayer(room, id))}>
+                {fillTemplate(labels.deleteThis, { name })}
+            </button>
+        </DangerZone>
+    </li>;
+});

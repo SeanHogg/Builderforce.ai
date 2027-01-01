@@ -150,7 +150,7 @@ export function RoomDesignerRail({ design, change, applyPreset, title, rooms, se
 
             <section className="aw-rd-sect">
                 <h4>{labels.selected}</h4>
-                <RoomPieceInspector designer={designer} palette={palette} labels={labels} ports={ports} />
+                <RoomPieceInspector designer={designer} design={design} view={selection.view} palette={palette} labels={labels} ports={ports} />
             </section>
 
             <section className="aw-rd-sect">

@@ -54,7 +54,7 @@ jobs:
         run: |
           set -euo pipefail
           node --test *.test.mjs
-          node --input-type=module -e 'import {writeSplits} from "./splits.mjs"; writeSplits(process.env.RUNNER_TEMP + "/splits")'
+          node --input-type=module -e 'import {writeSplits} from "./splits.mjs"; await writeSplits(process.env.RUNNER_TEMP + "/splits")'
           python -m unittest discover
           python report.py "$RUNNER_TEMP/splits"
       - uses: ./.github/actions/pnpm-install

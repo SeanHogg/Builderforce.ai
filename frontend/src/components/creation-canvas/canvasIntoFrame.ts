@@ -1,4 +1,4 @@
-import { carriedNodeIds } from './canvasCarriedNodes';
+import { carriedNodesOf } from './canvasCarriedNodes';
 import { CANVAS_OBJECT_GAP, canvasNodeDimensions, canvasPlacementUnlocked, freeCanvasSlot } from './creationCanvasLayout';
 import type { CreationFlowNode } from './CreationNode';
 
@@ -11,29 +11,38 @@ const PADDING = 40;
  * carries), and the frame grows down when it has no room left. Locked objects stay. Returns the same nodes when nothing moved.
  */
 export function moveNodesIntoFrame(nodes: CreationFlowNode[], ids: readonly string[], frameId: string, memberIdsOf: (frameId: string) => readonly string[]): { nodes: CreationFlowNode[]; moved: string[] } {
-  const frame = nodes.find((node) => node.id === frameId && node.data.kind === 'frame');
-  if (!frame) return { nodes, moved: [] };
+  // A move changes where a node stands, never its place in the list or what it carries: both are indexed once.
+  const indexOf = new Map(nodes.map((node, index) => [node.id, index]));
+  const frameAt = indexOf.get(frameId);
+  const frame = frameAt === undefined ? undefined : nodes[frameAt];
+  if (frameAt === undefined || frame?.data.kind !== 'frame') return { nodes, moved: [] };
   const inside = new Set(memberIdsOf(frameId));
-  let next = nodes;
+  const carriedBy = carriedNodesOf(nodes, memberIdsOf);
+  const next = [...nodes];
   const moved: string[] = [];
   for (const id of ids) {
-    const node = next.find((one) => one.id === id);
-    if (!node || id === frameId || inside.has(id) || !canvasPlacementUnlocked(node) || carriedNodeIds(next, id, memberIdsOf).includes(frameId)) continue;
+    const at = indexOf.get(id);
+    if (at === undefined || id === frameId || inside.has(id) || !canvasPlacementUnlocked(next[at]!)) continue;
+    const along = new Set([id, ...carriedBy(id)]);
+    if (along.has(frameId)) continue;
+    const node = next[at]!;
     const size = canvasNodeDimensions(node);
-    const box = canvasNodeDimensions(next.find((one) => one.id === frameId)!);
-    const at = freeCanvasSlot(next.filter((one) => one.id !== id), { x: frame.position.x + PADDING, y: frame.position.y + TITLE }, size, { gap: CANVAS_OBJECT_GAP, wrapWidth: box.width - PADDING * 2 });
-    const dx = at.x - node.position.x;
-    const dy = at.y - node.position.y;
-    const along = new Set([id, ...carriedNodeIds(next, id, memberIdsOf)]);
+    const holder = next[frameAt]!;
+    const box = canvasNodeDimensions(holder);
+    const slot = freeCanvasSlot(next, { x: frame.position.x + PADDING, y: frame.position.y + TITLE }, size, { movingId: id, gap: CANVAS_OBJECT_GAP, wrapWidth: box.width - PADDING * 2 });
+    const dx = slot.x - node.position.x;
+    const dy = slot.y - node.position.y;
     const grown = {
       width: Math.max(box.width, size.width + PADDING * 2),
-      height: Math.max(box.height, at.y + size.height + PADDING - frame.position.y),
+      height: Math.max(box.height, slot.y + size.height + PADDING - frame.position.y),
     };
-    next = next.map((one) => {
-      if (one.id === frameId) return grown.width === box.width && grown.height === box.height ? one : { ...one, ...grown, measured: grown, style: { ...one.style, ...grown } };
-      return along.has(one.id) ? { ...one, position: { x: one.position.x + dx, y: one.position.y + dy } } : one;
-    });
+    if (grown.width !== box.width || grown.height !== box.height) next[frameAt] = { ...holder, ...grown, measured: grown, style: { ...holder.style, ...grown } };
+    for (const one of along) {
+      const index = indexOf.get(one)!;
+      const { position } = next[index]!;
+      next[index] = { ...next[index]!, position: { x: position.x + dx, y: position.y + dy } };
+    }
     moved.push(id);
   }
-  return { nodes: next, moved };
+  return { nodes: moved.length ? next : nodes, moved };
 }

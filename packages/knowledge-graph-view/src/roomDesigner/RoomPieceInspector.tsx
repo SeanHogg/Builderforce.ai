@@ -1,90 +1,112 @@
 import { useRef, useState } from 'react';
-import { ROOM_FURNITURE_SPECS, ROOM_ROTATE_STEP, type RoomFurniture } from '@builderforce/creation-canvas-contract';
+import { ROOM_FURNITURE_SPECS, ROOM_ROTATE_STEP, roomPieceChildren, type CanvasRoomDesign, type RoomFurniture } from '@builderforce/creation-canvas-contract';
+import { IconBar, type IconBarItem } from '@builderforce/design-system/react';
 import { hexColor } from '@builderforce/design-system/tokens';
 import { FURNITURE_ROLE } from '@builderforce/stage3d/kit';
 import type { RoomPalette } from '@builderforce/stage3d';
+import { PieceBindingField } from './PieceBindingField';
+import { PiecePlacementFields } from './PiecePlacementFields';
+import { DangerZone } from './railParts';
+import { roomPieceNames } from './roomWords';
+import type { RoomView } from './roomView';
 import type { FurnitureDesigner } from './useFurnitureDesigner';
 import type { RoomDesignerLabels, RoomDesignerPorts } from './roomDesignerTypes';
 
-/** The axes a piece can be stretched along, by what kind of piece it is. */
-function stretchAxes(item: RoomFurniture): ReadonlyArray<{ axis: 0 | 1 | 2; labelKey: 'pieceWidth' | 'pieceHeight' | 'pieceDepth' }> {
-    // A board on a wall is as wide and as tall as you like; its depth is its frame.
-    if (ROOM_FURNITURE_SPECS[item.kind].wallMounted) return [{ axis: 0, labelKey: 'pieceWidth' }, { axis: 1, labelKey: 'pieceHeight' }];
-    // Everything on the floor keeps its height — a taller table is not a table.
-    return [{ axis: 0, labelKey: 'pieceWidth' }, { axis: 2, labelKey: 'pieceDepth' }];
+interface PieceProps {
+    item: RoomFurniture;
+    designer: FurnitureDesigner;
+    labels: RoomDesignerLabels;
 }
 
-const SCALE_MIN = 0.3;
-const SCALE_MAX = 4;
-
-/**
- * THE SELECTED PIECE — turn it, stretch it, colour it, put a picture on it, remove it. Every control writes through the designer
- * (`useFurnitureDesigner`) and so through the contract's own mutations. A picture is stored by the host (`ports.upload`) and
- * referenced by URL — never inlined into the design.
- */
-export function RoomPieceInspector({ designer, palette, labels, ports }: {
-    designer: FurnitureDesigner;
-    palette: RoomPalette;
-    labels: RoomDesignerLabels;
-    ports: Pick<RoomDesignerPorts, 'upload'>;
-}) {
+/** Its colour, and the picture on it. A picture is stored by the host (`ports.upload`) and referenced by URL — never inlined. */
+function PieceLooks({ item, designer, labels, palette, upload }: PieceProps & { palette: RoomPalette; upload: RoomDesignerPorts['upload'] }) {
     const imageInput = useRef<HTMLInputElement>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const item = designer.selected;
-
-    if (!item) return <p className="aw-rd-hint">{labels.noSelection}</p>;
+    const { locked, patchSelected } = designer;
     const spec = ROOM_FURNITURE_SPECS[item.kind];
-    const colour = hexColor(item.color ?? spec.color ?? palette[FURNITURE_ROLE[item.kind]]);
 
     const uploadImage = async (file: File) => {
         // The piece it started on, patched on the design as it is when the upload lands (`patchPiece` reads the latest one).
         const pieceId = item.id;
         setBusy(true);
         setError(null);
-        const url = await ports.upload(file);
+        const url = await upload(file);
         setBusy(false);
         if (url) designer.patchPiece(pieceId, { imageUrl: url });
         else setError(labels.uploadFailed);
     };
-
     return <>
-        <strong>{labels.kind[item.kind]}</strong>
-        {!spec.wallMounted && <div className="aw-rd-row">
-            <button type="button" className="ds-btn sm" onClick={() => designer.rotateSelected(-ROOM_ROTATE_STEP)}>{labels.rotateLeft}</button>
-            <button type="button" className="ds-btn sm" onClick={() => designer.rotateSelected(ROOM_ROTATE_STEP)}>{labels.rotateRight}</button>
-        </div>}
-        {stretchAxes(item).map(({ axis, labelKey }) => (
-            <label key={axis} className="aw-rd-field">
-                <span>{labels[labelKey]}</span>
-                <input type="range" min={SCALE_MIN} max={SCALE_MAX} step={0.05} value={item.scale[axis]} onChange={(event) => {
-                    const next: [number, number, number] = [...item.scale];
-                    next[axis] = Number(event.target.value);
-                    designer.patchSelected({ scale: next });
-                }} />
-            </label>
-        ))}
         <label className="aw-rd-field">
             <span>{labels.color}</span>
             <span className="aw-rd-row">
-                <input type="color" value={colour} onChange={(event) => designer.patchSelected({ color: event.target.value })} />
-                {item.color && <button type="button" className="ds-btn sm" onClick={() => designer.patchSelected({ color: undefined })}>{labels.resetColor}</button>}
+                <input type="color" disabled={locked} value={hexColor(item.color ?? spec.color ?? palette[FURNITURE_ROLE[item.kind]])} onChange={(event) => patchSelected({ color: event.target.value })} />
+                {item.color && <button type="button" className="ds-btn sm" disabled={locked} onClick={() => patchSelected({ color: undefined })}>{labels.resetColor}</button>}
             </span>
         </label>
         {spec.takesImage && <>
             <label className="aw-rd-field">
                 <span>{labels.image}</span>
-                <input type="url" inputMode="url" value={item.imageUrl ?? ''} placeholder={labels.imagePlaceholder}
-                    onChange={(event) => designer.patchSelected({ imageUrl: event.target.value.trim() || undefined })} />
+                <input type="url" inputMode="url" disabled={locked} value={item.imageUrl ?? ''} placeholder={labels.imagePlaceholder}
+                    onChange={(event) => patchSelected({ imageUrl: event.target.value.trim() || undefined })} />
             </label>
             <div className="aw-rd-row">
-                <button type="button" className="ds-btn sm" disabled={busy} onClick={() => imageInput.current?.click()}>{busy ? labels.uploading : labels.uploadImage}</button>
-                {item.imageUrl && <button type="button" className="ds-btn sm" onClick={() => designer.patchSelected({ imageUrl: undefined })}>{labels.clearImage}</button>}
+                <button type="button" className="ds-btn sm" disabled={busy || locked} onClick={() => imageInput.current?.click()}>{busy ? labels.uploading : labels.uploadImage}</button>
+                {item.imageUrl && <button type="button" className="ds-btn sm" disabled={locked} onClick={() => patchSelected({ imageUrl: undefined })}>{labels.clearImage}</button>}
             </div>
             <input ref={imageInput} className="aw-rd-file" type="file" accept="image/*" aria-label={labels.uploadImage}
                 onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void uploadImage(file); }} />
             {error && <p className="aw-rd-error" role="alert">{error}</p>}
         </>}
-        <button type="button" className="ds-btn sm danger" onClick={designer.removeSelected}>{labels.remove}</button>
+    </>;
+}
+
+/** Enter it, put it inside another or take it out, turn it: the icons over its fields. */
+function PieceActions({ item, design, designer, labels, view, onPutInside }: PieceProps & { design: CanvasRoomDesign; view: RoomView | undefined; onPutInside(): void }) {
+    const { locked } = designer;
+    const turn = (delta: number) => () => designer.rotateSelected(delta);
+    const nested = item.parentId !== undefined;
+    const actions: (IconBarItem & { run(): void })[] = [
+        ...(view && view.inside !== item.id && roomPieceChildren(design, item.id).length ? [{ id: 'enter', label: labels.enter, icon: 'enter', run: () => view.enter(item.id) }] : []),
+        ...(design.furniture.length > 1 ? [{ id: 'putInside', label: labels.putInside, icon: 'folder', disabled: locked, run: onPutInside }] : []),
+        ...(nested ? [{ id: 'takeOut', label: labels.takeOut, icon: 'sign-out', disabled: locked, run: () => { designer.nestSelected(null); } }] : []),
+        ...(ROOM_FURNITURE_SPECS[item.kind].wallMounted ? [] : [
+            { id: 'turnLeft', label: labels.rotateLeft, icon: 'chevron-left', disabled: locked, run: turn(-ROOM_ROTATE_STEP) },
+            { id: 'turnRight', label: labels.rotateRight, icon: 'chevron-right', disabled: locked, run: turn(ROOM_ROTATE_STEP) },
+        ]),
+    ];
+    if (!actions.length) return null;
+    return <IconBar className="aw-rd-icons" mode="actions" label={labels.pieceActions} items={actions} value={null} onPick={(id) => actions.find((action) => action.id === id)?.run()} />;
+}
+
+/**
+ * THE SELECTED PIECE — where it is, how big, what it is inside, whom it belongs to, how it looks; and, folded away, its removal.
+ * Every control writes through the designer (`useFurnitureDesigner`) and so through the contract's own mutations. A piece on a locked
+ * layer shows all of it and changes none of it.
+ */
+export function RoomPieceInspector({ designer, design, view, palette, labels, ports }: {
+    designer: FurnitureDesigner;
+    design: CanvasRoomDesign;
+    view?: RoomView | undefined;
+    palette: RoomPalette;
+    labels: RoomDesignerLabels;
+    ports: Pick<RoomDesignerPorts, 'upload' | 'bindings'>;
+}) {
+    const inside = useRef<HTMLSelectElement>(null);
+    const item = designer.selected;
+    if (!item) return <p className="aw-rd-hint">{labels.noSelection}</p>;
+    const names = roomPieceNames(design, labels);
+    const piece = { item, designer, labels };
+    return <>
+        <strong>{names.get(item.id)}</strong>
+        {designer.locked && <p className="aw-rd-warn" role="status">{labels.pieceLocked}</p>}
+        <PieceActions {...piece} design={design} view={view} onPutInside={() => inside.current?.focus()} />
+        {/* Keyed by the piece: a number half typed, or a refusal, is not the next piece's. */}
+        <PiecePlacementFields key={item.id} {...piece} design={design} names={names} insideRef={inside} />
+        {ports.bindings && <PieceBindingField binding={item.binding} disabled={designer.locked} load={ports.bindings} labels={labels} onCommit={(binding) => designer.patchSelected({ binding })} />}
+        <PieceLooks key={`looks-${item.id}`} {...piece} palette={palette} upload={ports.upload} />
+        <DangerZone title={labels.danger}>
+            <button type="button" className="ds-btn sm danger" disabled={designer.locked} onClick={designer.removeSelected}>{labels.remove}</button>
+        </DangerZone>
     </>;
 }

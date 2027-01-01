@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import type { Edge } from '@xyflow/react';
-import { useCanvasPhase } from './CanvasPhaseContext';
-import { phaseFocusOf } from '@/lib/canvasPhaseLens';
+import { usePhaseFocusIds } from './usePhaseFocusIds';
 import styles from '../styles/phase.module.css';
 
 /**
@@ -14,19 +13,11 @@ import styles from '../styles/phase.module.css';
  * Returns the input array untouched when the lens is off, so React Flow sees no change.
  */
 export function usePhaseLensEdges(nodes: ReadonlyArray<{ id: string; data: { kind: string } }>, edges: Edge[]): Edge[] {
-  const phaseValue = useCanvasPhase();
-  const phase = phaseValue?.focusEnabled ? phaseValue.phase : null;
-  // Keyed on WHICH ids are out, not on `nodes`: a drag hands React Flow a new node array
-  // every frame, and re-mapping every edge then would re-render every edge per frame.
-  const outKey = useMemo(
-    () => (phase ? nodes.filter((node) => phaseFocusOf(node.data.kind, phase) === 'out').map((node) => node.id).join('\u0000') : ''),
-    [nodes, phase],
-  );
+  const { out: outIds } = usePhaseFocusIds(nodes);
   return useMemo(() => {
-    if (!outKey) return edges;
-    const outIds = new Set(outKey.split('\u0000'));
+    if (!outIds.size) return edges;
     return edges.map((edge) => (outIds.has(edge.source) && outIds.has(edge.target)
       ? { ...edge, className: edge.className ? `${edge.className} ${styles.edgeOut}` : styles.edgeOut }
       : edge));
-  }, [edges, outKey]);
+  }, [edges, outIds]);
 }

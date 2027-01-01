@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { train, holdout } from './fixtures.mjs';
 import { sha } from '../splits.mjs';
@@ -15,10 +15,9 @@ export function splitFiles() {
   return files;
 }
 
-export function writeSplits(target) {
-  mkdirSync(target);
-  for (const [name, data] of Object.entries(splitFiles())) {
-    writeFileSync(join(target, name), data, { flag: 'wx' });
-    console.log(sha(data), name);
-  }
+export async function writeSplits(target) {
+  await mkdir(target);
+  const entries = Object.entries(splitFiles());
+  await Promise.all(entries.map(([name, data]) => writeFile(join(target, name), data, { flag: 'wx' })));
+  for (const [name, data] of entries) console.log(sha(data), name);
 }

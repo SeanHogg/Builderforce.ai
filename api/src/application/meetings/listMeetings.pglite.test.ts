@@ -36,6 +36,20 @@ const list = (caller: MeetingCaller, more: Partial<MeetingListFilter> = {}) => l
 const ids = async (caller: MeetingCaller, more: Partial<MeetingListFilter> = {}) => (await list(caller, more)).map((row) => row.meeting.id);
 
 describe('who a meeting is listed to', () => {
+  it('keeps all attendees across a page boundary and groups later meetings correctly', async () => {
+    const guests = Array.from({ length: 501 }, (_, i) => 'guest-' + i);
+    await store.client.query(`INSERT INTO meeting_attendees (id, tenant_id, meeting_id, member_kind, member_ref, member_name, role, response)
+      SELECT gen_random_uuid(), $1, $2, 'human', 'guest-' || i, 'Guest', 'attendee', 'invited'
+      FROM generate_series(0, 500) AS i`, [TENANT, OPEN_CALL]);
+    await store.insert('meeting_attendees', invite(512, STANDUP, 'last'));
+    const rows = await list(boss);
+    const roster = (id: string) => rows.find(({ meeting }) => meeting.id === id)!.attendees.map(({ memberRef }) => memberRef).sort();
+    expect(roster(DIRECT)).toEqual(['cat', 'dan']);
+    expect(roster(OPEN_CALL)).toEqual(guests.sort());
+    expect(roster(STANDUP)).toEqual(['last']);
+  });
+
+
   it('regression: a member who is not invited is not given the meeting', async () => {
     expect(await ids(vic)).toEqual([]);
   });

@@ -81,6 +81,7 @@ export async function exportRoom(request: RoomExportRequest, signal: AbortSignal
     const { twin, unnamed } = surroundings ? withSurroundings(office, surroundings, design) : { twin: office, unnamed: 0 };
     const { data, triangles, omitted } = await exportTwin(twin, { palette });
     signal.throwIfAborted();
-    const unread = design.furniture.filter(({ id, model }) => model && !models.has(model.url) && bare.pieces.some((piece) => piece.id === id)).map(({ id }) => id);
+    const standing = new Set(bare.pieces.map(({ id }) => id));
+    const unread = design.furniture.filter(({ id, model }) => model && !models.has(model.url) && standing.has(id)).map(({ id }) => id);
     return { data, triangles, omitted, unread, unnamed };
 }

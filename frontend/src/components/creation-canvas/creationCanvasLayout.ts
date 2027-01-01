@@ -126,11 +126,11 @@ export function freeCanvasSlot(
   nodes: readonly CreationFlowNode[],
   anchor: { x: number; y: number },
   size: { width: number; height: number },
-  options: { gap?: number; wrapWidth?: number } = {},
+  options: { gap?: number; wrapWidth?: number; movingId?: string } = {},
 ): { x: number; y: number } {
   const gap = options.gap ?? CANVAS_OBJECT_GAP;
   const occupied = nodes
-    .filter((node) => node.hidden !== true && node.data.placementHidden !== true && node.data.kind !== 'frame')
+    .filter((node) => node.id !== options.movingId && node.hidden !== true && node.data.placementHidden !== true && node.data.kind !== 'frame')
     .map(canvasNodeRect);
   // A row at least one card wide, however little room the caller reported.
   const rowRight = anchor.x + Math.max(size.width, options.wrapWidth ?? size.width);

@@ -15,7 +15,7 @@ export function coachQuestion(summary: unknown): string | undefined {
     if (!Number.isInteger(n) || n < lo || n > hi) return;
     safe[key] = n;
   }
-  return "Select the epoch count for a small CPU LoRA run. Prefer recommendedEpochs unless validation shows a regression. Scores are ROUGE-L in basis points. Return just one digit from 1 to 8. " + JSON.stringify(safe);
+  return "Choose the epoch count for a small CPU LoRA run. Prefer recommendedEpochs unless validation shows a regression. Scores are ROUGE-L in basis points. Return just one digit from 1 to 8. " + JSON.stringify(safe);
 }
 
 export function boundedCoach(ask: (question: string) => Promise<string>) {
