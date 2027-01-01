@@ -18,7 +18,7 @@ const h = vi.hoisted(() => ({
   settings: {} as Record<string, string>,
 }));
 
-vi.mock("vscode", () => ({ workspace: { getConfiguration: (section: string) => ({ get: (key: string, unset: string) => h.settings[`${section}.${key}`] ?? unset }) }, l10n: { t: (text: string) => text }, window: { showWarningMessage: h.warn, setStatusBarMessage: h.status } }));
+vi.mock("vscode", () => ({ env: { appRoot: "/app" }, workspace: { getConfiguration: (section: string) => ({ get: (key: string, unset: string) => h.settings[`${section}.${key}`] ?? unset }) }, l10n: { t: (text: string) => text }, window: { showWarningMessage: h.warn, setStatusBarMessage: h.status } }));
 
 vi.mock("./runtime", () => ({
   installHostBfiRuntime: (options: Record<string, unknown>) => {

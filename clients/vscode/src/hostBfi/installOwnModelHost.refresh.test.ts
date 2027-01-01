@@ -23,6 +23,7 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("vscode", () => ({
+  env: { appRoot: "/app" },
   l10n: { t: (text: string) => text },
   window: { showWarningMessage: vi.fn() },
   commands: { registerCommand: vi.fn(() => ({ dispose() {} })) },
