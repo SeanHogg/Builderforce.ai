@@ -22,6 +22,7 @@ import torch
 torch.set_num_threads(4)
 from safetensors.torch import load_file
 
+coding = os.environ.get("BF_CODING_PILOT") == "true"
 fixture = Path(os.environ["RUNNER_TEMP"]) / "splits"
 work = Path(os.environ["RUNNER_TEMP"]) / "qwen-run"
 work.mkdir(mode=0o700)
@@ -84,6 +85,16 @@ arms = ("baseline", "retrieval", "candidate")
 for name, source in cells.items():
     if name in ("bf-install", "bf-config", "bf-api"):
         continue
+    if coding and name == "bf-compare":
+        # Capture answers only in this synthetic pilot after all timed operations.
+        marker = "def records(source):"
+        assert source.count(marker) == 1
+        capture = """
+label = "adapter" if arm == "candidate" and not knowledge else arm
+with open(label + "-answers.json", "x", encoding="utf-8") as sink:
+    json.dump([entry["output"] for entry in transcript], sink)
+"""
+        source = source.replace(marker, "worker += " + repr(capture) + "\n" + marker)
     exec(compile(source, name, "exec"))
     if name == "bf-train":
         assert args.seed == 42 and args.per_device_train_batch_size == 1
@@ -138,4 +149,16 @@ manifest = {
                                        "huggingface-hub", "safetensors", "numpy", "pyarrow")},
     "scope": "Single CPU pilot using public evidence and hypothetical exercises. Holdout excluded from training and retrieval. No deployed GGUF equivalence claim.",
 }
+if coding:
+    # Same adapter worker, with no retrieval and exactly the baseline prompts.
+    original = knowledge
+    try:
+        knowledge = []
+        plain = measure("candidate")
+    finally:
+        knowledge = original
+    assert plain["promptDigest"] == baseline["promptDigest"]
+    Path("adapter-scores.json").write_text(json.dumps(plain["scores"], allow_nan=False))
+    manifest["scope"] = "Synthetic Python expression repairs. Holdout excluded from training and retrieval."
+    manifest["plainAdapterPromptDigest"] = plain["promptDigest"]
 Path("manifest.json").write_text(json.dumps(manifest, indent=2, allow_nan=False))

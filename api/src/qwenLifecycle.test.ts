@@ -14,7 +14,8 @@ it.runIf(process.env.BF_QWEN_PILOT === '1')('trains and compares three Qwen3 arm
   const revision = process.env.QWEN_REVISION;
   expect(revision).toBe('c1899de289a04d12100db370d81485cdf75e47ca');
   const job = new FakeTrainingJobs().seed({
-    id: 'qwen3-cpu-pilot', datasetId: 'public-optimization-60-30',
+    id: 'qwen3-cpu-pilot',
+    datasetId: process.env.BF_CODING_PILOT === 'true' ? 'coding-repair-v1' : 'public-optimization-60-30',
     executor: 'notebook', method: 'lora', baseModel: 'Qwen/Qwen3-0.6B@' + revision,
     epochs: 1, batchSize: 1, learningRate: 0.0002, loraRank: 8,
   });
@@ -45,7 +46,7 @@ it.runIf(process.env.BF_QWEN_PILOT === '1')('trains and compares three Qwen3 arm
   expect(report.artifactDigest).toBe(await artifactDigest({ files: manifest }, sha256Bytes));
   const decision = optimizationVerdict(report);
   writeFileSync(join(work, 'decision.json'), JSON.stringify({ decision, published: false }));
-  const lines = ['## Qwen3 0.6B CPU comparison', '', '60 training cases, 30 held-out cases. Decision **' + decision + '**. No model was published.', '',
+  const lines = ['## Qwen3 0.6B CPU comparison', '', '60 training cases, 30 held-out cases. Lexical and resource decision **' + decision + '**. No model was published.', '',
     '| Arm | ROUGE-L | Load ms | Peak RSS bytes | Median latency ms | Tokens/s |', '|---|---:|---:|---:|---:|---:|'];
   for (const arm of ['baseline', 'retrieval', 'candidate']) {
     const m = report[arm];
