@@ -61,7 +61,7 @@ export function isNotOwner(error: unknown): boolean {
 
 export function platformInbox(options: PlatformInboxOptions): PlatformInbox {
   const scope = { applicationId: options.applicationId, environment: options.environment };
-  const call = <T>(operation: string, method: string, path: string, body?: unknown) => callPlatform<T>(options.fetchJson, `Workforce inbox ${operation}`, method, path, body);
+  const call = <T>(operation: string, method: string, path: string, body?: unknown) => callPlatform<T>(options.fetchJson, `Workforce inbox ${operation}`, { method, path, body });
   return {
     post: (message) => call("post", "POST", "/api/workforce/inbox", { ...scope, ...message, originHost: options.originHost }),
     async read(agentIds, limit) {

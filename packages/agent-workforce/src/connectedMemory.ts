@@ -45,7 +45,7 @@ const MEMORY_PATH = "/api/workforce/memory";
  */
 export function createAgentMemoryHttpClient({ fetchJson }: AgentMemoryHttpOptions): AgentMemoryClient {
   const query = (who: AgentMemoryKey, extra: Record<string, string> = {}) => new URLSearchParams({ scope: who.scope, agent: who.agentId, ...extra }).toString();
-  const call = <T>(method: string, path: string, body?: unknown): Promise<T> => callPlatform<T>(fetchJson, `Agent memory ${method}`, method, path, body);
+  const call = <T>(method: string, path: string, body?: unknown): Promise<T> => callPlatform<T>(fetchJson, `Agent memory ${method}`, { method, path, body });
   return {
     async recall(who, text, limit) {
       const answer = await call<{ entries: AgentMemoryEntry[] }>("GET", `${MEMORY_PATH}?${query(who, { q: text, ...(limit !== undefined ? { limit: String(limit) } : {}) })}`);

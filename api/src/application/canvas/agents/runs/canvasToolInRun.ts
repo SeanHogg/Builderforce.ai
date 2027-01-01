@@ -35,13 +35,19 @@ export async function recordCanvasStep(
   db: Db, tenantId: number, runId: number, call: Pick<RunAgentCanvasToolInput, 'tool' | 'args'>, outcome: AgentCanvasToolRunResult,
   store: SessionAgentRunStore = createSessionAgentRunStore(db), now: Date = new Date(),
 ): Promise<void> {
-  await addCanvasStep(tenantId, runId, call, outcome, store, now).catch(reportUnrecorded(runId, 'recordCanvasStep'));
+  await addCanvasStep(store, { tenantId, runId, call, outcome, now }).catch(reportUnrecorded(runId, 'recordCanvasStep'));
 }
 
-async function addCanvasStep(
-  tenantId: number, runId: number, call: Pick<RunAgentCanvasToolInput, 'tool' | 'args'>, outcome: AgentCanvasToolRunResult,
-  store: SessionAgentRunStore, now: Date,
-): Promise<void> {
+/** One canvas call, what came of it, and the run it was made in. */
+interface CanvasStep {
+  tenantId: number;
+  runId: number;
+  call: Pick<RunAgentCanvasToolInput, 'tool' | 'args'>;
+  outcome: AgentCanvasToolRunResult;
+  now: Date;
+}
+
+async function addCanvasStep(store: SessionAgentRunStore, { tenantId, runId, call, outcome, now }: CanvasStep): Promise<void> {
   if (await store.countSteps(tenantId, runId) >= RUN_STEPS_MAX) {
     // An approved change is not checked against the run first, so it can land with no room left for its step.
     if (outcome.status === 'ok' && outcome.written) throw new Error(`run_full: \`${call.tool}\` changed the board and its step was not recorded`);

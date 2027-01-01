@@ -69,8 +69,9 @@ export function platformCheckpointStore(options: PlatformCheckpointStoreOptions)
 
   async function put(snapshot: WorkforceSnapshot, expected: number | null, saveId: string): Promise<Attempt> {
     try {
-      const answer = await callPlatform<{ generation?: unknown } | null>(saveTransport, "Saving the platform checkpoint", "PUT", path, {
-        expectedGeneration: expected, snapshotVersion: snapshot.version, snapshot, ownerHost: options.ownerHost, saveId,
+      const answer = await callPlatform<{ generation?: unknown } | null>(saveTransport, "Saving the platform checkpoint", {
+        method: "PUT", path,
+        body: { expectedGeneration: expected, snapshotVersion: snapshot.version, snapshot, ownerHost: options.ownerHost, saveId },
       });
       if (typeof answer?.generation !== "number") throw new Error("The platform checkpoint save answered without a generation.");
       return { ok: true, generation: answer.generation };
@@ -98,7 +99,7 @@ export function platformCheckpointStore(options: PlatformCheckpointStoreOptions)
     async load() {
       let record: { generation?: unknown; snapshot?: unknown } | null;
       try {
-        record = await callPlatform(options.fetchJson, "Loading the platform checkpoint", "GET", path);
+        record = await callPlatform(options.fetchJson, "Loading the platform checkpoint", { method: "GET", path });
       } catch (error) {
         if (error instanceof PlatformCallError && error.status === 404) {
           generation = null;

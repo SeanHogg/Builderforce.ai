@@ -46,30 +46,30 @@ function timedRuntime(id: string, workMs: number): { runtime: SessionRunRuntime;
 
 /** Rejects when the agents could not be read, or when there are some and no time is left for them. */
 export async function runHeadlessSessionAgents({ sessionId, runtimeId, fetchJson, completionsPath, workMs, onFault }: HeadlessSessionAgentsDeps): Promise<DueSessionAgentsOutcome> {
-  const { agents } = await callPlatform<{ agents: DueSessionAgent[] }>(fetchJson, "Reading the session's agents", "GET", sessionAgentPaths.agents(sessionId));
+  const { agents } = await callPlatform<{ agents: DueSessionAgent[] }>(fetchJson, "Reading the session's agents", { method: "GET", path: sessionAgentPaths.agents(sessionId) });
   if (agentsWithWork(agents).length === 0) return { ran: 0, failures: [] };
   if (workMs <= 0) throw new Error("the run had no time left for them");
 
   const runPath = sessionAgentPaths.run;
   const api: SessionRunHostDeps["api"] = {
-    report: (session, runId, events, delivered) => callPlatform<SessionAgentRunReport>(fetchJson, "Reporting an agent's run", "POST", `${runPath(session, runId)}/events`, { events, delivered }),
-    finish: (session, runId, end) => callPlatform(fetchJson, "Finishing an agent's run", "POST", `${runPath(session, runId)}/finish`, end),
-    review: (session, runId) => callPlatform(fetchJson, "Checking an agent's run", "POST", `${runPath(session, runId)}/review`, {}),
+    report: (session, runId, events, delivered) => callPlatform<SessionAgentRunReport>(fetchJson, "Reporting an agent's run", { method: "POST", path: `${runPath(session, runId)}/events`, body: { events, delivered } }),
+    finish: (session, runId, end) => callPlatform(fetchJson, "Finishing an agent's run", { method: "POST", path: `${runPath(session, runId)}/finish`, body: end }),
+    review: (session, runId) => callPlatform(fetchJson, "Checking an agent's run", { method: "POST", path: `${runPath(session, runId)}/review`, body: {} }),
   };
   const { runtime, end } = timedRuntime(runtimeId, workMs);
   try {
     return await runDueSessionAgents(agents, {
       async start(agentRef) {
-        const { brief } = await callPlatform<{ brief: SessionRunBrief }>(fetchJson, "Starting an agent's run", "POST", sessionAgentPaths.runs(sessionId), { agentRef, runtime: { id: runtime.id } });
+        const { brief } = await callPlatform<{ brief: SessionRunBrief }>(fetchJson, "Starting an agent's run", { method: "POST", path: sessionAgentPaths.runs(sessionId), body: { agentRef, runtime: { id: runtime.id } } });
         const { over } = hostSessionRun({
           brief, runtime, api, onFault,
-          complete: (body, signal) => callPlatform(fetchJson, "The model gateway", "POST", completionsPath, body, signal),
+          complete: (body, signal) => callPlatform(fetchJson, "The model gateway", { method: "POST", path: completionsPath, body, signal }),
           canvas: createCanvasToolHttpClient({ fetchJson, path: brief.canvasTool.path }),
           onStored: () => undefined,
         });
         return { runId: brief.runId, over };
       },
-      read: async (runId) => (await callPlatform<{ run: { status: string; error: string | null } }>(fetchJson, "Reading an agent's run", "GET", runPath(sessionId, runId))).run,
+      read: async (runId) => (await callPlatform<{ run: { status: string; error: string | null } }>(fetchJson, "Reading an agent's run", { method: "GET", path: runPath(sessionId, runId) })).run,
     });
   } finally {
     end();

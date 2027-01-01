@@ -175,9 +175,10 @@ export async function runAgentCanvasTool(
   }
   // A room that kept its stored design is said to the agent, and is not among the changed objects: that change was not made.
   const refused = outcome.status === 'written' ? outcome.refused ?? [] : [];
+  const kept = new Set(refused.map((room) => room.objectId));
   return {
     status: 'ok', revision: outcome.revision, written: outcome.status === 'written',
     result: refused.length ? { ...call.result, rejected: refused } : call.result,
-    ...(call.changedIds ? { changedIds: call.changedIds.filter((id) => !refused.some((room) => room.objectId === id)) } : {}),
+    ...(call.changedIds ? { changedIds: call.changedIds.filter((id) => !kept.has(id)) } : {}),
   };
 }

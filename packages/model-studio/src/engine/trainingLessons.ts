@@ -46,7 +46,10 @@ export async function historyFor(coach: TrainingCoach, project: string | number,
     if (raw.length > 2048) return { rows: [] };
     const rows = JSON.parse(raw);
     if (Array.isArray(rows) && rows.length <= maxRuns && rows.every(valid)) return { key, rows };
-  } catch { /* Storage may be blocked by the host. */ }
+  } catch (error) {
+    // Storage may be blocked by the host, or hold something else. Training goes on without a history, and says its lesson is not saved.
+    console.warn('model-studio: the training history could not be read', error);
+  }
   return { rows: [] };
 }
 

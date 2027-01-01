@@ -68,45 +68,68 @@ export function responsiblePerson(input: CanvasCallerInput, assignments: readonl
   return assignments.length === 1 ? assignments[0]!.addedBy : null;
 }
 
+type Refusal = Extract<CanvasCallAuthority, { kind: 'refused' }>;
+const refuse = (code: Refusal['code'], reason: string): Refusal => ({ kind: 'refused', code, reason });
+
+/** The assignment a call works under, with its access as saved; `unassigned` when it needs none. */
+type Standing = { kind: 'assigned'; assignment: AgentAssignment; access: SessionAgentAccess } | { kind: 'unassigned' };
+
+/** Rule 1: what was saved about the caller in this session, or why that stops the call. */
+function standingOf(input: CanvasCallerInput, assignments: readonly AgentAssignment[]): Standing | Refusal {
+  if (assignments.length > 1) return refuse('access_denied', 'More than one agent in this session answers to that id, so what it may do is unclear. Nothing changed.');
+  const [assignment] = assignments;
+  if (!assignment) {
+    const ref = callerRef(input);
+    return ref && (isSeatAgentRef(ref) || input.agent?.runId !== undefined)
+      ? refuse('not_assigned', `"${ref}" is not assigned to this session. Nothing changed; a person assigns it in the session's agents panel.`)
+      : { kind: 'unassigned' };
+  }
+  const access = parseSessionAgentAccess(assignment.session?.access);
+  if (!access) {
+    return refuse('access_denied', 'What this agent may do in the session could not be read, so it may do nothing. A person saves its access again in the session\'s agents panel.');
+  }
+  // An agent the app does not declare works here only inside a run a person or a schedule started, which is where its calls are
+  // recorded. (`runs/canvasToolInRun.ts` has checked a run that is named; an approved call is the approver's.)
+  if (input.agent && input.agent.runId === undefined && !input.approved && manifestAgentIdOf(assignment.agentRef) === null) {
+    return refuse('run_not_active', `"${assignment.agentRef}" works in this session only inside a run, and this call names none. Nothing changed.`);
+  }
+  return { kind: 'assigned', assignment, access };
+}
+
+/** An agent the app's manifest declares, and whether its workforce puts a person before its removals. */
+interface DeclaredAgent { kind: 'declared'; id: string; removalWaits: boolean }
+
+/** Rule 2: whether the app's manifest grants this agent the tool. */
+async function manifestGrantOf(manifestId: string, tool: string, deps: CanvasAuthorityDeps): Promise<DeclaredAgent | Refusal> {
+  const org = await deps.loadOrg();
+  const declared = org?.agents.find((agent) => agent.id === manifestId);
+  if (!org || !declared) {
+    return refuse('not_granted', `Agent "${manifestId}" is not declared in this app's manifest, so it holds no canvas tools here. Nothing changed.`);
+  }
+  const decision = decideCanvasAgentToolCall({ id: declared.id, tools: declared.tools }, tool, true);
+  if (!decision.allowed) return refuse(decision.code, decision.reason);
+  return { kind: 'declared', id: declared.id, removalWaits: removalNeedsPerson(org) };
+}
+
 /** What limits this call, or why it may not run. `personId` already holds the board role the tool needs. */
 export async function authorityOf(
   input: CanvasCallerInput,
   { tool, personId, assignments }: { tool: string; personId: string; assignments: readonly AgentAssignment[] },
   deps: CanvasAuthorityDeps,
 ): Promise<CanvasCallAuthority> {
-  if (assignments.length > 1) {
-    return { kind: 'refused', code: 'access_denied', reason: 'More than one agent in this session answers to that id, so what it may do is unclear. Nothing changed.' };
-  }
-  const ref = callerRef(input);
-  const [assignment] = assignments;
-  if (ref && !assignment && (isSeatAgentRef(ref) || input.agent?.runId !== undefined)) {
-    return { kind: 'refused', code: 'not_assigned', reason: `"${ref}" is not assigned to this session. Nothing changed; a person assigns it in the session's agents panel.` };
-  }
-  const access = assignment ? parseSessionAgentAccess(assignment.session?.access) : null;
-  if (assignment && !access) {
-    return { kind: 'refused', code: 'access_denied', reason: 'What this agent may do in the session could not be read, so it may do nothing. A person saves its access again in the session\'s agents panel.' };
-  }
-
-  // An agent the app does not declare works here only inside a run a person or a schedule started, which is where its calls are
-  // recorded. (`runs/canvasToolInRun.ts` has checked a run that is named; an approved call is the approver's.)
-  if (assignment && input.agent && input.agent.runId === undefined && !input.approved && manifestAgentIdOf(assignment.agentRef) === null) {
-    return { kind: 'refused', code: 'run_not_active', reason: `"${assignment.agentRef}" works in this session only inside a run, and this call names none. Nothing changed.` };
-  }
+  const standing = standingOf(input, assignments);
+  if (standing.kind === 'refused') return standing;
+  const assignment = standing.kind === 'assigned' ? standing.assignment : undefined;
 
   let author: CanvasBoardToolAuthor = { ref: personId, name: personId };
   let removalWaits = false;
   // A manifest agent: named by the call and not assigned under another kind, or assigned as one.
   const manifestId = assignment ? manifestAgentIdOf(assignment.agentRef) : input.agent ? manifestIdOfCaller(input.agent.id) : null;
   if (manifestId !== null) {
-    const org = await deps.loadOrg();
-    const declared = org?.agents.find((agent) => agent.id === manifestId);
-    if (!org || !declared) {
-      return { kind: 'refused', code: 'not_granted', reason: `Agent "${manifestId}" is not declared in this app's manifest, so it holds no canvas tools here. Nothing changed.` };
-    }
-    const decision = decideCanvasAgentToolCall({ id: declared.id, tools: declared.tools }, tool, true);
-    if (!decision.allowed) return { kind: 'refused', code: decision.code, reason: decision.reason };
-    removalWaits = removalNeedsPerson(org);
-    author = { ref: manifestAgentRef(declared.id), name: input.agent?.name || assignment?.name || declared.id };
+    const grant = await manifestGrantOf(manifestId, tool, deps);
+    if (grant.kind === 'refused') return grant;
+    removalWaits = grant.removalWaits;
+    author = { ref: manifestAgentRef(grant.id), name: input.agent?.name || assignment?.name || grant.id };
   } else if (assignment) {
     // No manifest declares this agent, so no workforce has said its removals may skip a person.
     removalWaits = true;
@@ -120,6 +143,6 @@ export async function authorityOf(
     // An agent's call is attributed to the agent (no person made the write); a person's / MCP client's call to that person.
     actor: byAgent ? { type: 'agent', ref: author.ref, userId: null } : { type: 'user', ref: personId, userId: personId },
     removalWaits,
-    ...(assignment && access ? { assigned: { ref: assignment.agentRef, name: author.name, access } } : {}),
+    ...(standing.kind === 'assigned' ? { assigned: { ref: standing.assignment.agentRef, name: author.name, access: standing.access } } : {}),
   };
 }

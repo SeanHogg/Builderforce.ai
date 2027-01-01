@@ -63,7 +63,7 @@ export function createCanvasToolHttpClient({ fetchJson, path = CANVAS_TOOL_PATH 
     async call(input) {
       try {
         const body = await callPlatform<{ ok?: unknown; result?: unknown; code?: unknown; reason?: unknown; error?: unknown } | null>(
-          fetchJson, "The canvas API call", "POST", path, { sessionId: input.sessionId, tool: input.tool, arguments: input.args, agent: input.agent },
+          fetchJson, "The canvas API call", { method: "POST", path, body: { sessionId: input.sessionId, tool: input.tool, arguments: input.args, agent: input.agent } },
         );
         if (!body || typeof body !== "object") return unavailable(`The canvas API answered without a result. ${MAY_HAVE_CHANGED}`);
         if (body.ok === true) return { ok: true, result: body.result };

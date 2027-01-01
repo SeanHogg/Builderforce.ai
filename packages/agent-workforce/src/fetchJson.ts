@@ -13,11 +13,19 @@ export class PlatformCallError extends Error {
   }
 }
 
+/** One platform call: `body` (when given) goes as JSON, `signal` gives it up. */
+export interface PlatformRequest {
+  method: string;
+  path: string;
+  body?: unknown;
+  signal?: AbortSignal | undefined;
+}
+
 /**
- * The ONE platform call of the workforce's clients (agent memory, checkpoint, inbox, canvas tool): `body` (when given) goes
- * as JSON, a 2xx answer's body is returned, anything else THROWS a {@link PlatformCallError} (`<label> failed (<status>).`).
+ * The ONE platform call of the workforce's clients (agent memory, checkpoint, inbox, canvas tool): a 2xx answer's body is
+ * returned, anything else THROWS a {@link PlatformCallError} (`<label> failed (<status>).`).
  */
-export async function callPlatform<T = unknown>(fetchJson: FetchJson, label: string, method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+export async function callPlatform<T = unknown>(fetchJson: FetchJson, label: string, { method, path, body, signal }: PlatformRequest): Promise<T> {
   const answer = await fetchJson(path, {
     method,
     ...(body !== undefined ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}),

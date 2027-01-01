@@ -102,6 +102,15 @@ it('rejects malformed observations and untrusted suggestions without blocking lo
   expect((await historyFor(coach, 4, plan)).rows).toEqual([]);
 });
 
+it('regression: a training history that cannot be read is reported, and training goes on without it', async () => {
+  const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  const blocked = new Error('storage is blocked');
+  vi.stubGlobal('localStorage', { getItem: () => { throw blocked; }, clear: () => undefined });
+  expect(await historyFor(coach, 4, plan)).toEqual({ rows: [] });
+  expect(warned).toHaveBeenCalledWith(expect.stringContaining('training history'), blocked);
+  warned.mockRestore();
+});
+
 it.each(['en', 'de', 'es', 'fr', 'zh'])('resolves coaching labels in %s', locale => {
   const path = resolve(import.meta.dirname, '../../../../../frontend/src/i18n/messages', locale + '.json');
   const labels = JSON.parse(readFileSync(path, 'utf8')).modelStudio.container;
