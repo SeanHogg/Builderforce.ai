@@ -27,7 +27,8 @@ describe('regression: the World\'s rows on a phone', () => {
   it('regression: with no bar to bring them back (the pen, a presentation, a covered ground) nothing is put away', () => {
     const away = cssRules(BAR).filter((rule) => rule.body.includes('display:none'));
     expect(away.length).toBeGreaterThan(0);
-    for (const selector of away.flatMap((rule) => rule.selectors)) expect(selector.startsWith(FOLDED), selector).toBe(true);
+    // A scrollbar that is not drawn is no row.
+    for (const selector of away.flatMap((rule) => rule.selectors).filter((name) => !name.endsWith('::-webkit-scrollbar'))) expect(selector.startsWith(FOLDED), selector).toBe(true);
     expect(BAR).not.toContain(':not(:has(');
   });
 

@@ -47,9 +47,11 @@ const whole = () => act(async () => { cleanup(); render(<WorldSessionsProvider h
 
 beforeEach(() => { look.mockClear(); seen.person += 1; seen.world.mockReset().mockImplementation(async () => ({ sessions: [row('a'), row('b')], taken: [] })); });
 afterEach(cleanup);
+/** The workspace lists the board at the revision it is opened at. */
+const listedAtThree = () => { seen.world.mockImplementation(async () => ({ sessions: [{ ...row('a'), revision: 3 }, row('b')], taken: [] })); };
 
 it('regression: on the whole World a session holds what its board held when it was left, also while the list does not know yet', async () => {
-  seen.world.mockImplementation(async () => ({ sessions: [{ ...row('a'), revision: 3 }, row('b')], taken: [] }));
+  listedAtThree();
   const places = () => marksOf('a')?.map(([, x]) => x);
   await open([node('one', 40), node('two', 400), node('hidden', 800, { placementHidden: true })], true, 3);
   expect(places()).toEqual([40, 400]);
@@ -59,18 +61,20 @@ it('regression: on the whole World a session holds what its board held when it w
 });
 
 it('regression: a board that is loaded and empty has nothing standing in its session; one that is not loaded or cannot be read keeps what is listed', async () => {
-  await open([], false);
+  listedAtThree();
+  await open([], false, 3);
   expect(marksOf('a')).toEqual([NOTE]);
   cleanup();
-  await open([]);
+  await open([], true, 3);
   expect(marksOf('a')).toEqual([]);
 });
 
 it('regression: objects that are there before the board is loaded do not stand for the whole of it', async () => {
-  await open([node('one', 40)], false);
+  listedAtThree();
+  await open([node('one', 40)], false, 3);
   expect(marksOf('a')).toEqual([NOTE]);
   cleanup();
-  await open([node('one', 40)]);
+  await open([node('one', 40)], true, 3);
   expect(marksOf('a')?.map(([, x]) => x)).toEqual([40]);
 });
 

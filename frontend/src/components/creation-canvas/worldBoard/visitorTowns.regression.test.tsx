@@ -27,7 +27,10 @@ const seenBy = (auth: unknown) => {
 };
 const listed = (auth: unknown) => seenBy(auth).towns.map(({ id, places }) => [id, places.map((place) => place.id)]);
 const account = (auth: unknown) => seenBy(auth).towns.find(({ id }) => id === 'account')!.places;
-const enter = (auth: unknown, id: string) => act(() => { account(auth).find((place) => place.id === id)!.open(); });
+const enter = (auth: unknown, id: string) => {
+  const chosen = account(auth).find((place) => place.id === id)!;
+  act(() => { chosen.open(); });
+};
 
 const request = vi.fn(() => Promise.reject(new Error('no request is made here')));
 beforeEach(() => {
