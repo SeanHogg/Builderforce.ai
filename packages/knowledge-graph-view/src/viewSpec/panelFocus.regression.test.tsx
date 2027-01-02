@@ -19,7 +19,7 @@ function Host({ menu = false, declines = false }: { menu?: boolean; declines?: b
         <button type="button" onClick={() => setObject(true)}>open the room</button>
         {menu ? <button type="button" aria-haspopup="menu" aria-expanded="true">a menu</button> : null}
         <button type="button" onClick={() => setObject(false)}>the host closes it</button>
-        <AgentWorldSurface initiallyOpen={false} prompt={<><textarea aria-label="prompt" /><input aria-label="field" /></>}
+        <AgentWorldSurface initiallyOpen={false} tools={<><textarea aria-label="prompt" /><input aria-label="field" /></>}
             objectView={object ? { title: 'Room', running: false, body: <p>room</p>, onClose: () => { if (!declines) setObject(false); } } : undefined} />
     </>;
 }

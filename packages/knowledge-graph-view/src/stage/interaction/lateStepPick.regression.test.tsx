@@ -23,7 +23,7 @@ vi.mock('./frameBeside', () => ({ frameBeside: stage.beside }));
 vi.mock('./HoverRim', async (original) => ({ ...(await original<Record<string, unknown>>()), HoverRim: () => null }));
 vi.mock('./SelectionRing', () => ({ SelectionRing: () => null }));
 vi.mock('./StageHalos', () => ({ StageHalos: () => null }));
-vi.mock('./DesignGizmo', () => ({ DesignGizmo: () => null }));
+vi.mock('./DesignGrips', async (original) => ({ ...(await original<Record<string, unknown>>()), DesignGizmo: () => null }));
 
 const { InteractionLayer } = await import('./InteractionLayer');
 afterEach(() => { cleanup(); document.body.replaceChildren(); });
