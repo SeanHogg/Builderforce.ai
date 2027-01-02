@@ -914,6 +914,9 @@ jobs:
             skip_existing "Open VSX already has $version but it is not downloadable yet (review pending or namespace ownership prompt); skipping publish. See clients/vscode/PUBLISHING.md."
           fi
           if [ "$publish_status" -ne 0 ]; then
+            # The registry's own reason, readable without opening the log.
+            reason=$(tail -c 2000 "$tmp/publish" | sed -e 's/%/%25/g' -e 's/\r//g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=Open VSX refused $version::$reason"
             exit 1
           fi
 
