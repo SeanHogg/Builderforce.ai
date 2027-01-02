@@ -40,6 +40,8 @@ export interface SessionManagementPorts {
   onRename: (title: string) => void | Promise<void>;
   onMove: (folder: string | null) => void | Promise<void>;
   onMerge?: (sourceId: string) => void | Promise<void>;
+  /** What else there is to know before this source is merged in. */
+  mergeNote?: (sourceId: string) => ReactNode;
   onDelete: () => void | Promise<void>;
   extraActions?: SessionMenuAction[];
   localOnly?: boolean;
@@ -54,7 +56,7 @@ type Editor = 'rename' | 'move' | 'merge' | 'project' | 'schedule' | null;
  * PRESENTED — `SessionActionBar` renders them where the reader can see them,
  * and nothing has to re-derive the confirm copy or the folder list to do it.
  */
-export function useSessionManagement({ session, mergeCandidates = [], folders = [], projects = [], linkedProjectIds = [], onLinkProject, onUnlinkProject, onRename, onMove, onMerge, onDelete, extraActions = [], localOnly = false }: SessionManagementPorts): { actions: SessionMenuAction[]; editor: ReactNode } {
+export function useSessionManagement({ session, mergeCandidates = [], folders = [], projects = [], linkedProjectIds = [], onLinkProject, onUnlinkProject, onRename, onMove, onMerge, mergeNote, onDelete, extraActions = [], localOnly = false }: SessionManagementPorts): { actions: SessionMenuAction[]; editor: ReactNode } {
   const t = useTranslations('sessionManagement');
   const confirm = useConfirm();
   const [editor, setEditor] = useState<Editor>(null);
@@ -139,6 +141,7 @@ export function useSessionManagement({ session, mergeCandidates = [], folders = 
             <Select id="session-merge-source" value={value} onChange={(event) => setValue(event.target.value)} aria-label={t('mergeSource')}>
               {mergeCandidates.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.title}</option>)}
             </Select>
+            {mergeSource && mergeNote?.(mergeSource.id)}
           </div>
         ) : editor === 'move' ? (
           <FolderField value={value} folders={folders} onChange={setValue} />

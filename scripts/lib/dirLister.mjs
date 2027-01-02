@@ -3,26 +3,31 @@
  * `collectSourceFiles.mjs`). It answers from the first read, so it does not see files created after it.
  */
 import { existsSync, statSync } from 'node:fs';
-import { basename, dirname } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { readDir, VANISHED } from './collectSourceFiles.mjs';
 
 /** What a listing fails with when the path names no directory: it is not there, or no file system could hold it. */
 const NO_SUCH_DIR = new Set([...VANISHED, 'ENAMETOOLONG', 'EINVAL']);
 
 /**
- * @returns {{ list: (dir: string) => import('node:fs').Dirent[], isFile: (path: string) => boolean }}
- *   `list` throws what `readdirSync` throws, and names the directory. `isFile` is
- *   `existsSync(path) && statSync(path).isFile()` asked of the listings: the disk is asked again only for a link, or a
- *   name spelled in another case (the same file on Windows and macOS, a different one on Linux) or outside ASCII. A
- *   directory that exists but cannot be read throws, because "no such file" would be a guess.
+ * @param {{ keeps?: (path: string) => boolean }} [options] `keeps`: which files and directories there are for this run, by
+ *   absolute path (`gitKnown` in `repoFiles.mjs`). Default: everything on the disk.
+ * @returns {{ list: (dir: string) => import('node:fs').Dirent[], listAll: (dir: string) => import('node:fs').Dirent[], isFile: (path: string) => boolean }}
+ *   `listAll` is the disk's own listing, whatever `keeps` says, off the same read. Both lists throw what `readdirSync`
+ *   throws, and name the directory. `isFile` is `existsSync(path) && statSync(path).isFile()` asked of `list`: the disk
+ *   is asked again only for a link, or a name spelled in another case (the same file on Windows and macOS, a different
+ *   one on Linux) or outside ASCII. A directory that exists but cannot be read throws, because "no such file" would be
+ *   a guess.
  */
-export function createDirLister() {
+export function createDirLister({ keeps } = {}) {
   /** @type {Map<string, import('node:fs').Dirent[]>} */
   const listings = new Map();
+  /** @type {Map<string, import('node:fs').Dirent[]>} */
+  const kept = new Map();
   /** @type {Map<string, { exact: Map<string, import('node:fs').Dirent>, folded: Set<string> } | null>} null: no such directory. */
   const indexes = new Map();
 
-  const list = (dir) => {
+  const listAll = (dir) => {
     let entries = listings.get(dir);
     if (!entries) {
       try {
@@ -31,6 +36,15 @@ export function createDirLister() {
         throw Object.assign(new Error(`could not list the directory ${dir}: ${error.message}`, { cause: error }), { code: error.code });
       }
       listings.set(dir, entries);
+    }
+    return entries;
+  };
+  const list = (dir) => {
+    if (!keeps) return listAll(dir);
+    let entries = kept.get(dir);
+    if (!entries) {
+      entries = listAll(dir).filter((entry) => keeps(join(dir, entry.name)));
+      kept.set(dir, entries);
     }
     return entries;
   };
@@ -62,5 +76,5 @@ export function createDirLister() {
     if (entry?.isDirectory() || !mayHold(index, name)) return false;
     return existsSync(path) && statSync(path).isFile();
   };
-  return { list, isFile };
+  return { list, listAll, isFile };
 }

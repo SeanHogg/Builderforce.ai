@@ -1,11 +1,37 @@
 import { relativeModule } from '../../../packages/agent-tools/src/scan/relativeModule.mjs';
+import { serverGraph, wayTo } from './serverGraph.mjs';
 
 const src = 'frontend/src/';
 const root = src + 'app/layout.tsx';
 const budget = 'frontend/scripts/.root-closure-baseline.json';
+/**
+ * What draws 3D: three.js and the packages built on it, by name (`three-dots` is none of them). The browser alone does, so
+ * nothing the server renders may reach one.
+ */
+const DRAWS_3D = new RegExp('^(?:@react-three/|(?:' + [
+  'three', 'three-(?:stdlib|mesh-bvh|bvh-csg|subdivide|custom-shader-material|globe|forcegraph|spritetext|render-objects|gpu-pathtracer|viewport-gizmo)',
+  'troika-[\\w-]+', 'postprocessing', 'meshline', 'camera-controls',
+].join('|') + ')(?:/|$))');
+const inPackage = path => /^packages\/[^/]+\/(?:package\.json$|src\/.+\.(?:tsx?|jsx?|mjs)$)/.test(path);
+const inApp = path => path.startsWith(src) && /\.(?:tsx?|jsx?|mjs|css|json)$/.test(path);
+/** Not in any bundle the two walks read: a test, and the catalogs that are only loaded for their own language. */
+const LEFT_OUT = /\.(?:test|spec)\.|\/i18n\/messages\/(?!en\.)[^/]+\.json$/;
+
+/** One finding for each module that takes a 3D package on the server, with the way there, and for each import the walk could not follow. */
+function drawnOnServer(texts) {
+  const { from, external, missing } = serverGraph(texts);
+  const takers = new Set([...external].flatMap(([name, files]) => (DRAWS_3D.test(name) ? [...files] : [])));
+  return [...takers].sort().map(file => ({
+    file, line: 1,
+    message: '3D drawing in the server\'s bundle. Write the import() inside dynamic(() => import(…), { ssr: false }). The way there: ' + wayTo(from, file).join(' > '),
+  })).concat(missing.map(({ file, specifier }) => ({
+    file, line: 1, message: `The server's bundle cannot be followed past ${file}: '${specifier}' is not in this repository's source.`,
+  })));
+}
+
 export const closureRule = {
-  id: 'check:root-closure', scope: 'repo', whole: true, targets: ['frontend/src', budget],
-  accepts: path => path === budget || (path.startsWith(src) && /\.(?:tsx?|jsx?|mjs|css|json)$/.test(path)),
+  id: 'check:root-closure', scope: 'repo', whole: true, targets: ['frontend/src', 'packages', budget],
+  accepts: path => path === budget || ((inPackage(path) || inApp(path)) && !LEFT_OUT.test(path)),
   support: path => path === budget || /^frontend\/src\/i18n\/messages\/[^/]+\.json$/.test(path),
   ready: texts => texts.has(root) && texts.has(budget),
   run(texts, _, cache) {
@@ -14,7 +40,7 @@ export const closureRule = {
     const stored = JSON.parse(texts.get(budget));
     const baseline = new Set(stored.files);
     const current = new Set(closure);
-    const findings = [];
+    const findings = drawnOnServer(texts);
     for (const file of closure) if (!baseline.has(file)) {
       findings.push({ file: src + file, line: 1, message: 'New static dependency of the root layout.' });
     }

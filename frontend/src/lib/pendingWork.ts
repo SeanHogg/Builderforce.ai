@@ -1,8 +1,7 @@
 import { creationSessionsApi, type CreationSessionSummary } from '@/lib/builderforceApi';
-import { SESSION_GROUND_FULL, givenBoardName, type SessionArea } from '@builderforce/creation-canvas-contract';
+import { SESSION_GROUND_FULL, type SessionArea } from '@builderforce/creation-canvas-contract';
 import { UNBOUND_DESTINATION, destinationKey, type EntityDestination } from '@builderforce/local-first';
 import { getStoredTenant, getStoredTenantToken, getStoredUser } from '@/lib/auth';
-import { getOrSetClientCached, invalidateClientCache } from '@/infrastructure/http/readThrough';
 import { clearGuestSession } from '@/domains/guest/infrastructure/guestSessionStore';
 import type { ChatMode } from '@/lib/brain';
 import type { LocalCreationSnapshot, ProjectTie } from '@/domains/canvas/domain/boardSnapshot';
@@ -12,9 +11,11 @@ import type { BoardObjectsRead } from '@/domains/canvas/infrastructure/localFirs
 
 export type { LocalCreationEntry };
 import { adoptRename } from './canvas/boardRenames';
+import { invalidateRecentCanvases } from './canvas/recentCanvases';
 import { boardsToWrite, noteUnwritten, retryUnwritten, writeNoted, type NewBoard, type UnwrittenBoard } from './canvas/unwrittenBoards';
 import { mayPushBoards } from './localFirst/syncPushRole';
-import { readLocalJson, writeLocalJson } from './storage';
+
+export { fetchRecentCanvases, invalidateRecentCanvases, readLastCanvas, rememberLastCanvas, type LastCanvas } from './canvas/recentCanvases';
 
 /**
  * "What was I working on?" — the ONE answer, for every surface that asks.
@@ -31,32 +32,13 @@ import { readLocalJson, writeLocalJson } from './storage';
  *      the URL, so losing the URL stops being data loss.
  *
  *   2. **Resuming.** The most recent canvas, so the switcher and the shell can
- *      offer a way back without the person remembering a name or an id.
+ *      offer a way back without the person remembering a name or an id
+ *      (`canvas/recentCanvases`, handed on from here).
  *
  * Both the route and the shell-level bridge call in here, and per-session
  * in-flight coalescing means whichever arrives second joins the first request
  * rather than double-claiming the same board.
  */
-
-/**
- * Both the last-canvas pointer and the recent-canvas cache are keyed by TENANT.
- *
- * Switching workspace is an identity change, not a filter: a canvas belongs to
- * exactly one tenant, so an unscoped pointer would offer the previous
- * workspace's board — a dead link at best, and one workspace's canvas title
- * shown inside another at worst. Account-less drafts are deliberately NOT scoped;
- * they predate any tenant and are claimed into whichever one signs in.
- */
-const LAST_CANVAS_PREFIX = 'builderforce:create:last:';
-
-/** The tenant these per-workspace reads and writes belong to. */
-function scopeKey(): string {
-  return getStoredTenant()?.id ?? 'none';
-}
-/** Server sessions change on the user's own edits, so this is a short read-through
- *  window that collapses the switcher + library + bridge mounting together into
- *  one request — not a durable cache. */
-const RECENT_TTL_MS = 30_000;
 
 export interface ClaimedDraft {
   /** The id the board had before it was bound (the same id: a board is never re-keyed). */
@@ -210,50 +192,6 @@ export function listPendingDrafts(): Promise<LocalCreationEntry[]> {
 }
 
 // ---------------------------------------------------------------------------
-// Resuming
-// ---------------------------------------------------------------------------
-
-export interface LastCanvas {
-  sessionId: string;
-  title: string;
-}
-
-export function rememberLastCanvas(sessionId: string, title: string): void {
-  // Private mode / quota / the server — the switcher still lists server sessions.
-  writeLocalJson(`${LAST_CANVAS_PREFIX}${scopeKey()}`, { sessionId, title } satisfies LastCanvas);
-}
-
-export function readLastCanvas(): LastCanvas | null {
-  const parsed = readLocalJson<Partial<LastCanvas>>(`${LAST_CANVAS_PREFIX}${scopeKey()}`);
-  if (!parsed || typeof parsed.sessionId !== 'string' || typeof parsed.title !== 'string') return null;
-  return { sessionId: parsed.sessionId, title: parsed.title };
-}
-
-// ---------------------------------------------------------------------------
-// Recent server canvases (shared read-through, so the switcher, the library and
-// the resume bridge mounting together cost ONE request)
-// ---------------------------------------------------------------------------
-
-const RECENT_CACHE_PREFIX = 'canvas:recent:';
-
-export function invalidateRecentCanvases(): void {
-  invalidateClientCache(RECENT_CACHE_PREFIX);
-}
-
-/** `projectId` scopes the read (tied sessions + unfiled, per GET /creation-sessions);
- *  omit or pass `null` for the tenant-wide, unfiltered list. A session nobody named has the title ''. */
-export function fetchRecentCanvases(projectId?: number | null): Promise<CreationSessionSummary[]> {
-  const tenant = scopeKey();
-  return getOrSetClientCached(`${RECENT_CACHE_PREFIX}${tenant}:${projectId ?? 'all'}`, () => creationSessionsApi.list('active', projectId)
-    .then((result) => {
-      const sessions = result.sessions.map((session) => ({ ...session, title: givenBoardName(session.title) ?? '' })).sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt));
-      return sessions;
-    })
-    // A failed read must not pin an empty list for the whole window.
-    .catch(() => [] as CreationSessionSummary[]), { ttlMs: RECENT_TTL_MS });
-}
-
-// ---------------------------------------------------------------------------
 // The device's boards, loaded on use
 // ---------------------------------------------------------------------------
 //
@@ -393,10 +331,10 @@ export const writeLocalCreationSession = async (boardId: string, snapshot: Param
   await (await ready()).writeLocalCreationSession(boardId, snapshot);
   retryUnwritten();
 };
-export const updateLocalCreationSession = async (boardId: string, patch: { title?: string; folder?: string | null; mode?: ChatMode; role?: CreationSessionSummary['role']; worldArea?: SessionArea | null; putAway?: boolean }): Promise<AskServer | undefined> => (await ready()).updateLocalCreationSession(boardId, patch);
+export const updateLocalCreationSession = async (boardId: string, patch: { title?: string | null; folder?: string | null; mode?: ChatMode; role?: CreationSessionSummary['role']; worldArea?: SessionArea | null; putAway?: boolean }): Promise<AskServer | undefined> => (await ready()).updateLocalCreationSession(boardId, patch);
 export const recordServerTitle = async (boardId: string, title: string, held?: string): Promise<void> => (await ready()).recordServerTitle(boardId, title, held);
 export const removeLocalCreationSession = async (boardId: string): Promise<void> => (await ready()).removeLocalCreationSession(boardId);
-/** Once a page, before it puts one away itself: the drafts an earlier page put away are deleted for good. Never rejects. */
+/** Once a page: the drafts that were put away and that nobody can bring back any more are deleted for good. Never rejects. */
 let putAwayGone: Promise<void> | undefined;
 export const clearPutAwayDrafts = (): Promise<void> => (putAwayGone ??= ready()
   .then((boards) => boards.deletePutAwayDrafts())

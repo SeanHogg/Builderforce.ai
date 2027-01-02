@@ -1,5 +1,19 @@
 [
   {
+    "slug": "your-work-has-a-place",
+    "title": "Your work has a place now: towns, sessions and Systems on one island",
+    "date": "2027-01-02",
+    "description": "Find your way round the product as five towns on an island, give each piece of work its own ground, group connected objects into Systems, and hand a session to an agent whose result is checked.",
+    "tags": [
+      "creation-canvas",
+      "agents",
+      "3d",
+      "idea-to-real",
+      "product"
+    ],
+    "author": "Sean Hogg"
+  },
+  {
     "slug": "run-models-larger-than-your-memory",
     "title": "Run AI models larger than your computer's memory",
     "date": "2026-12-31",

@@ -62,6 +62,15 @@ it('regression: one whose runtime another window took is not running here, and d
   expect(result.current.phase).toBe('idle');
 });
 
+it('regression: an app that ran and runs no more is stopped until it is started again', async () => {
+  const result = await startedApp();
+  expect(result.current.stopped).toBe(false);
+  exit({ error: new Error('taken'), taken: true });
+  expect(result.current.stopped).toBe(true);
+  await act(() => result.current.run());
+  expect(result.current.stopped).toBe(false);
+});
+
 it('regression: a runtime taken before the server was ready leaves an app that is not running, and records no failure', async () => {
   server.refusal = new RuntimeTaken();
   expect((await ranApp()).current.phase).toBe('idle');

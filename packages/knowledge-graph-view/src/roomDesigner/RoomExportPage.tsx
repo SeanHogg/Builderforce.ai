@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { CanvasRoomDesign } from '@builderforce/creation-canvas-contract';
 import type { RoomPalette } from '@builderforce/stage3d';
 import type { TwinPiecePrivate, TwinScope } from '@builderforce/stage3d/models';
+import { readThemeColors, readWorldColors } from '../scene/themeColors';
+import { movedCityThings } from '../stage/world/worldFile/cityThings';
 import { fillTemplate } from '../template';
 import { RailActions } from './railParts';
 import type { RoomExportFile, RoomExportProgress } from './roomExport';
@@ -21,13 +23,19 @@ const GROUND = '';
 /** The `.glb` name for what is exported. */
 const fileNameOf = (name: string): string => `${name.replace(/[^\w-]+/g, '-').toLowerCase() || 'office'}.glb`;
 
+const WITHHELD = [
+    ['unnamed', 'exportOmittedNames'], ['privateFiles', 'exportOmittedFiles'], ['untitled', 'exportOmittedTitles'], ['others', 'exportOmittedSessions'],
+    ['city', 'exportOmittedCity'],
+] as const satisfies readonly [keyof RoomExportFile['withheld'], keyof RoomDesignerLabels][];
+
 /** What the file does not hold, in words, so a person reads it before the file goes anywhere. */
 function LeftOut({ file, names, labels }: { file: RoomExportFile; names: ReadonlyMap<string, string>; labels: RoomDesignerLabels }) {
     const field = (key: string) => (Object.hasOwn(labels.twinField, key) ? labels.twinField[key as TwinPiecePrivate] : key);
     const lines = [
         ...file.omitted.map((part) => fillTemplate(labels.exportOmittedField, { name: names.get(part.id) ?? part.id, field: field(part.field) })),
         ...file.unread.map((id) => fillTemplate(labels.exportOmittedModel, { name: names.get(id) ?? id })),
-        ...(file.unnamed ? [fillTemplate(labels.exportOmittedNames, { n: file.unnamed })] : []),
+        ...file.bare.map((name) => fillTemplate(labels.exportOmittedCreation, { name })),
+        ...WITHHELD.flatMap(([key, label]) => (file.withheld[key] ? [fillTemplate(labels[label], { n: file.withheld[key] })] : [])),
     ];
     return <>
         <h4>{labels.exportOmitted}</h4>
@@ -62,8 +70,10 @@ export function RoomExportPage({ design, title, picked, surroundings, palette, l
     const [what, setWhat] = useState<What>('office');
     const [level, setLevel] = useState(GROUND);
     const [piece, setPiece] = useState(picked ?? design.furniture[0]?.id ?? '');
+    const [withoutCity, setWithoutCity] = useState(false);
     const [state, setState] = useState<State>({ step: 'choose' });
     const job = useRef<AbortController | null>(null);
+    const page = useRef<HTMLDivElement>(null);
     useEffect(() => () => job.current?.abort(), []);
 
     /** Another choice makes the written file another one's: start over. */
@@ -79,9 +89,9 @@ export function RoomExportPage({ design, title, picked, surroundings, palette, l
         show({ step: 'writing' });
         try {
             const { exportRoom } = await import('./roomExport');
-            const file = await exportRoom({
-                design, scope, name: named, pieceNames: names, palette, readModel: ports.readModel, surroundings: what === 'world' ? surroundings : undefined,
-            }, mine.signal, show);
+            // The World goes out in the colours of the theme on show.
+            const el = page.current, around = what === 'world' && surroundings && el ? { ...surroundings, withoutCity, paint: { colors: readThemeColors(el), world: readWorldColors(el) } } : undefined;
+            const file = await exportRoom({ design, scope, name: named, pieceNames: names, palette, readModel: ports.readModel, around }, mine.signal, show);
             show({ step: 'ready', file, fileName: fileNameOf(named) });
         } catch (error) {
             if (mine.signal.aborted) return;
@@ -92,7 +102,7 @@ export function RoomExportPage({ design, title, picked, surroundings, palette, l
     const working = state.step === 'reading' || state.step === 'writing';
 
     return <RoomRailPage title={labels.exportModel} back={labels.back} onClose={onClose}>
-        <div className="aw-rd-sect">
+        <div ref={page} className="aw-rd-sect">
             <p className="aw-rd-hint">{labels.exportHint}</p>
             <fieldset className="aw-rd-choices" disabled={working}>
                 <legend>{labels.exportWhat}</legend>
@@ -102,6 +112,13 @@ export function RoomExportPage({ design, title, picked, surroundings, palette, l
                 </label>)}
             </fieldset>
             {what === 'world' && <p className="aw-rd-hint">{labels.exportWorldHint}</p>}
+            {what === 'world' && surroundings?.layout && movedCityThings(surroundings.layout) > 0 && <fieldset className="aw-rd-choices" disabled={working}>
+                <legend>{labels.exportCityHint}</legend>
+                <label>
+                    <input type="checkbox" checked={withoutCity} onChange={(event) => { reset(); setWithoutCity(event.target.checked); }} />
+                    <span>{labels.exportWithoutCity}</span>
+                </label>
+            </fieldset>}
             {what === 'level' && <label className="aw-rd-field"><span>{labels.exportWhich}</span>
                 <select value={level} disabled={working} onChange={(event) => { reset(); setLevel(event.target.value); }}>
                     <option value={GROUND}>{labels.ground}</option>

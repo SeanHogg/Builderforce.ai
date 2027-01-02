@@ -7,7 +7,7 @@ vi.mock("vscode", () => ({
 vi.mock("../gateway/gateway", () => ({ getWebBaseUrl: () => "https://web.test" }));
 
 import { navigateFromCanvas } from "./canvasHostActions";
-import { sessionOfPath } from "./canvasPath";
+import { isAllSessions, queryOfPath, sessionOfPath } from "./canvasPath";
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -20,6 +20,15 @@ it.each([
 ])("regression: the session an address opens: %s", (path, id) => {
   expect(sessionOfPath(path)).toBe(id);
 });
+
+it.each([
+  ["/create/s1?focus=a&share=1", "focus=a&share=1"], ["/create/s1?focus=a#top", "focus=a"], ["/create/s1", ""], ["/create/s1#a?b", ""],
+])("regression: what an address asks for besides its page: %s", (path, query) => {
+  expect(queryOfPath(path)).toBe(query);
+});
+
+it.each([["/create", true], ["/create/", true], ["/create?status=archived", true], ["/create/s1", false], ["/created", false]])(
+  "regression: the canvas's own page is all the sessions: %s", (path, all) => { expect(isAllSessions(path)).toBe(all); });
 
 it("regression: a page of the product opens in the browser, and a session in the editor", () => {
   const openSession = vi.fn();

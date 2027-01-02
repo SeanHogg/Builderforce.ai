@@ -95,7 +95,7 @@ const COMMENT_ROW = {
  * `scopedToTenant(annotations, session.tenantId, ...)` so the scope is visible (and
  * guarded) at the query.
  */
-function onSession(session: SessionKey): SQL[] {
+export function onSession(session: SessionKey): SQL[] {
   return [
     // The session's registry object, kind 'creation_session' (sessionObjectRef.ts).
     sql`${annotations.objectId} = (select id from objects

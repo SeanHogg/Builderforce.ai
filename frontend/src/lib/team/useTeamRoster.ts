@@ -1,8 +1,8 @@
 import { recordedFailure } from '@/lib/reportError';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { getTeamRoster, type TeamRosterMember } from '@/lib/kernel/kernelApi';
-import { useViewerSession } from '@/lib/viewerSession';
-import { getOrSetClientCached, invalidateClientCache, readClientCached } from '@/infrastructure/http/readThrough';
+import { useSessionState } from '@/lib/useSessionState';
+import { clientCacheEpoch, getOrSetClientCached, invalidateClientCache, readClientCached } from '@/infrastructure/http/readThrough';
 
 /**
  * The ONE client read of the team roster (PRD 21 §4.1).
@@ -15,30 +15,35 @@ import { getOrSetClientCached, invalidateClientCache, readClientCached } from '@
  *
  * The endpoint answers for a visitor with no workspace too — the always-on seats,
  * locked — so the footer is present and honest on an anonymous canvas rather than
- * absent. That makes the held value AUDIENCE-SPECIFIC: signing in must not leave
- * the guest's locked seats on screen, so the cache carries who it was read for
- * and drops itself the moment that changes.
+ * absent. A held team is therefore ONE SESSION'S: the client cache drops it when
+ * another workspace or person takes over, and a surface that stands through that
+ * shows nobody until the new session's own answer is there. Nothing here asks who is
+ * signed in: the canvas renders this in an editor and in an embed, with no
+ * `AuthProvider` above it, and the cache follows the session in both.
  */
 
-type Audience = 'tenant' | 'guest';
+const CACHE_KEY = 'team-roster';
+/** One list for every render with nobody on it, so what is memoised on the members is not rebuilt. */
+const NOBODY: TeamRosterMember[] = [];
 
-const CACHE_PREFIX = 'team-roster:';
 const subscribers = new Set<(members: TeamRosterMember[]) => void>();
 
-function load(audience: Audience): Promise<TeamRosterMember[]> {
-  return getOrSetClientCached(`${CACHE_PREFIX}${audience}`, () => getTeamRoster())
+/** The workspace's team outside a component: what {@link useTeamRoster} holds, or a read. Rejects when it cannot be read. */
+export function readTeamRoster(): Promise<TeamRosterMember[]> {
+  const epoch = clientCacheEpoch();
+  return getOrSetClientCached(CACHE_KEY, () => getTeamRoster())
     .then((members) => {
-      for (const notify of subscribers) notify(members);
+      // Asked for in a session that is over, it is for whoever asked and for nobody else.
+      if (epoch === clientCacheEpoch()) for (const notify of subscribers) notify(members);
       return members;
     });
 }
 
-/** Drop the held roster. Call after any write that changes who is on the team —
+/** Drop the held roster and read the current one again. Call after any write that changes who is on the team —
  *  the api invalidates its own key, and this is the client side of that. */
 export function invalidateTeamRoster(): void {
-  const audience: Audience = readClientCached(`${CACHE_PREFIX}tenant`) ? 'tenant' : 'guest';
-  invalidateClientCache(CACHE_PREFIX);
-  void load(audience).catch(recordedFailure('Refreshing the team roster', undefined));
+  invalidateClientCache(CACHE_KEY);
+  void readTeamRoster().catch(recordedFailure('Refreshing the team roster', undefined));
 }
 
 export interface TeamRosterReading {
@@ -48,42 +53,36 @@ export interface TeamRosterReading {
   failed: boolean;
 }
 
+/** What the last read in one session said. `members` undefined: it has not been read. */
+interface Answer {
+  members: TeamRosterMember[] | undefined;
+  failed: boolean;
+}
+
+const NOT_READ: Answer = { members: undefined, failed: false };
+const notRead = (): Answer => NOT_READ;
+
 /** With `read` false nothing is asked: no members, and nothing on its way. */
 export function useTeamRoster(read = true): TeamRosterReading {
-  // NOT `useAuth()`: the canvas renders this through `TeamBar` in its command
-  // bar, and there is no `AuthProvider` above that tree in the VS Code webview
-  // or an embed. The viewer session answers the same question there, and for a
-  // signed-in editor viewer the right answer is the WORKSPACE, not "guest".
-  const { hasTenant } = useViewerSession();
-  const audience: Audience = hasTenant ? 'tenant' : 'guest';
-  const cached = readClientCached<TeamRosterMember[]>(`${CACHE_PREFIX}${audience}`);
-  const fresh = cached != null;
-  const [members, setMembers] = useState<TeamRosterMember[]>(cached ?? []);
-  const [loading, setLoading] = useState(!fresh);
-
-  const [failed, setFailed] = useState(false);
+  const [answer, setAnswer] = useSessionState(notRead);
 
   useEffect(() => {
-    if (!read) return;
+    if (!read) return undefined;
     let live = true;
-    const notify = (next: TeamRosterMember[]) => {
-      if (!live) return;
-      setMembers(next);
-      setFailed(false);
+    const notify = (members: TeamRosterMember[]) => {
+      setAnswer((was) => (was.members === members && !was.failed ? was : { members, failed: false }));
     };
     subscribers.add(notify);
-    setLoading(readClientCached(`${CACHE_PREFIX}${audience}`) == null);
-    load(audience)
-      .then(notify)
-      // A roster that cannot be read leaves the footer empty rather than broken:
-      // the shell must not fail because one panel's data did not arrive.
-      .catch((error: unknown) => {
-        recordedFailure('Reading the team roster', undefined)(error);
-        if (live) setFailed(true);
-      })
-      .finally(() => { if (live) setLoading(false); });
+    // A roster that cannot be read leaves the footer empty rather than broken:
+    // the shell must not fail because one panel's data did not arrive.
+    readTeamRoster().catch((error: unknown) => {
+      recordedFailure('Reading the team roster', undefined)(error);
+      if (live) setAnswer((was) => ({ members: was.members, failed: true }));
+    });
     return () => { live = false; subscribers.delete(notify); };
-  }, [audience, read]);
+  }, [read, setAnswer]);
 
-  return { members, loading: read && loading, failed: read && failed };
+  const { failed } = answer;
+  const members = answer.members ?? readClientCached<TeamRosterMember[]>(CACHE_KEY);
+  return { members: members ?? NOBODY, loading: read && members === undefined && !failed, failed: read && failed };
 }

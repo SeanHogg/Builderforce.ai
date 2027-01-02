@@ -29,6 +29,8 @@ export interface BrainIntent {
   text?: string;
   /** For 'seed': submit the text as the first message (through the composer's one submit door) instead of only pre-filling it. */
   send?: boolean;
+  /** For 'seed': the agent the text names, who joins the chat (created eagerly for it) to answer it. */
+  agent?: { ref: string; kind: string };
   /** For 'task': the BuilderForce task to scope a new chat to. `dispatched` marks a
    *  task that was just handed to the platform runtime, so the seed nudges the Brain
    *  to monitor the run (via the `executions.*` platform tools) rather than start work. */
@@ -123,7 +125,11 @@ export interface InitData {
     durable?: boolean;
     /** The object to select on the board: the one the person opened it from. */
     focusId?: string;
-    /** Which opening asked for `focusId`: the same object opened again is selected again. */
+    /** The query of the address it was opened by, read as the web reads it (`useSessionEntry`). */
+    query?: string;
+    /** This opening shows the session's conversation too. */
+    chat?: boolean;
+    /** Which opening asked for these: the same one asked for again is followed again. */
     focusRequest?: number;
   };
   /** The editor's active colour theme, so the canvas picks the matching palette

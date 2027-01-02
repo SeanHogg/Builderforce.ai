@@ -11,7 +11,7 @@ import { PreviewPane } from './PreviewPane';
 
 const edit = { armed: false, arm: vi.fn(), unresolved: false, frameRef: { current: null } } as never;
 
-function pane({ url, onRestart = vi.fn(), ...props }: { url?: string; phase: PreviewPhase; hasAgents?: boolean; onOpenAgents?: () => void; elsewhere?: boolean; onRestart?: () => void }) {
+function pane({ url, onRestart = vi.fn(), ...props }: { url?: string; phase: PreviewPhase; hasAgents?: boolean; onOpenAgents?: () => void; elsewhere?: boolean; stopped?: boolean; onRestart?: () => void }) {
   return render(<PreviewPane projectId={7 as never} projectName="kit" step={null} runnable
     onRestart={onRestart} edit={edit} framing="frame" url={url} {...props} />);
 }
@@ -39,6 +39,18 @@ describe('workspace preview', () => {
     expect(screen.getByText('ide.workspace.elsewhereTitle')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'ide.workspace.runHere' }));
     expect(onRestart).toHaveBeenCalledOnce();
+  });
+
+  it('regression: an app that was stopped says it is stopped and can be started again; one never started is starting', () => {
+    const onRestart = vi.fn();
+    const { unmount } = pane({ phase: 'idle', stopped: true, onRestart });
+    expect(screen.queryByText('ide.workspace.startingTitle')).toBeNull();
+    expect(screen.getAllByText('ide.workspace.statusStopped').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'ide.workspace.runHere' }));
+    expect(onRestart).toHaveBeenCalledOnce();
+    unmount();
+    pane({ phase: 'idle' });
+    expect(screen.getByText('ide.workspace.startingTitle')).toBeVisible();
   });
 
   it('an app that is running says nothing about another one', () => {

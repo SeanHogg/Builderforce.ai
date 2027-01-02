@@ -24,6 +24,9 @@ const screen = {
   },
 };
 
+const bridge = vi.hoisted(() => ({ post: vi.fn() }));
+vi.mock('../bridge/vscodeBridge', async (importOriginal) => ({ ...(await importOriginal<typeof import('../bridge/vscodeBridge')>()), post: bridge.post }));
+
 // A spy around the real hunk view: the Changes view's rows must come from the ONE code editor (AE-G060).
 const seen = vi.hoisted(() => ({ props: [] as Array<{ hunks?: unknown[]; style?: unknown }> }));
 vi.mock('@builderforce/code-editor', async (importOriginal) => {
@@ -54,4 +57,12 @@ describe('regression: the Changes view draws its hunks through the ONE code edit
     expect(screen.getByText('No diff to show (untracked file).')).toBeTruthy();
     expect(seen.props).toHaveLength(0);
   });
+});
+
+it('regression: Open change asks for that file\'s own diff, not for the text of all of them', () => {
+  const changes = changeSet(['src/app/run.ts', 'modified', false]);
+  const { container } = render(<ChangeTree graph={buildChangeGraph(changes, parseUnifiedDiff(MODIFIED), [])} labels={{}} hasEverWritten />);
+  const open = [...container.querySelectorAll('button')].find((button) => button.textContent === 'Open change')!;
+  act(() => open.click());
+  expect(bridge.post).toHaveBeenCalledExactlyOnceWith('changes.openDiff', { changePath: changes.repos[0]!.changes[0]!.path });
 });

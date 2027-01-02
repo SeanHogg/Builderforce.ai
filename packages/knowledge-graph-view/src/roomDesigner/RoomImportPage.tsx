@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState, type DragEvent } from 'react';
+import { Fragment, Suspense, lazy, useEffect, useRef, useState, type DragEvent } from 'react';
 import { roomFurnitureModel, type CanvasRoomDesign } from '@builderforce/creation-canvas-contract';
 import type { RoomPalette } from '@builderforce/stage3d';
 import { FURNITURE_ROLE } from '@builderforce/stage3d/kit';
@@ -8,11 +8,12 @@ import { officeOfTwin } from './officeOfTwin';
 import { RailActions, RailAnswer } from './railParts';
 import { RoomRailPage } from './RoomRailPage';
 import { metres, refusalText, uploadFailureText, UploadNeedsAccount } from './roomWords';
-import type { RoomDesignerLabels, RoomDesignerPorts } from './roomDesignerTypes';
+import type { RoomDesignerLabels, RoomDesignerPorts, RoomSurroundings } from './roomDesignerTypes';
 import type { FurnitureDesigner } from './useFurnitureDesigner';
 import { useModelImport } from './useModelImport';
 import type { FollowFile } from './useRailWork';
 import { useGoneSignal } from './useRoomStay';
+import { WorldArrangementSection } from './WorldArrangementSection';
 
 const MODEL_ACCEPT = '.stl,.obj,.gltf,.glb,.step,.stp';
 const Preview = lazy(() => import('./RoomModelPreview'));
@@ -43,7 +44,7 @@ function ImportChoices({ file, model, office, locked, opensAnywhere, designer, p
     file: File;
     model: ImportedModel;
     office: TwinDocument | null;
-} & Omit<RoomImportPageProps, 'onClose'>) {
+} & Omit<RoomImportPageProps, 'onClose' | 'surroundings'>) {
     const [asked, setAsked] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -123,6 +124,8 @@ export interface RoomImportPageProps {
     palette: RoomPalette;
     labels: RoomDesignerLabels;
     ports: Pick<RoomDesignerPorts, 'upload'>;
+    /** The World the office stands in, which the arrangement in a World file is for. */
+    surroundings?: RoomSurroundings | undefined;
     onClose(): void;
     /** The model is stored and placed as a piece, which is picked: its address. */
     onPlaced(url: string): void;
@@ -148,7 +151,7 @@ function useReadingFollowed(name: string | null, follow: FollowFile): void {
 }
 
 /** Bring in a 3D file: choose or drop it, see it at its real size, then place it as a piece or open the office it holds. */
-export function RoomImportPage({ onClose, ...props }: RoomImportPageProps) {
+export function RoomImportPage({ onClose, surroundings, ...props }: RoomImportPageProps) {
     const { labels, palette } = props;
     const input = useRef<HTMLInputElement>(null);
     const [over, setOver] = useState(false);
@@ -171,7 +174,9 @@ export function RoomImportPage({ onClose, ...props }: RoomImportPageProps) {
             {state.step === 'read' && <ModelFacts name={state.file.name} model={state.model} palette={palette} labels={labels} />}
         </div>
         {/* Keyed by its file: a question or an error about the last one is not about this one. */}
-        {state.step === 'read' && <ImportChoices key={`${state.file.name}|${state.file.lastModified}|${state.file.size}`} {...props} file={state.file} model={state.model}
-            office={officeOfTwin(state.model.twin)} />}
+        {state.step === 'read' && <Fragment key={`${state.file.name}|${state.file.lastModified}|${state.file.size}`}>
+            <ImportChoices {...props} file={state.file} model={state.model} office={officeOfTwin(state.model.twin)} />
+            {state.model.twin?.world && <WorldArrangementSection world={state.model.twin.world} fileName={state.file.name} surroundings={surroundings} labels={labels} />}
+        </Fragment>}
     </RoomRailPage>;
 }

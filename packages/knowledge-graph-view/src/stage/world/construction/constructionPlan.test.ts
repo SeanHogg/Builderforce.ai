@@ -118,18 +118,18 @@ describe('construction scenery', () => {
 
     it('regression: "What am I missing?" stands a named ghost per missing fundamental on an empty lot beside the finished city', () => {
         const ready = plan({ status: 'ready' }, { missing: [{ id: 'health' }, { id: 'rate' }] });
-        // The row kept for them along the city's front edge, spaced like the city's buildings; never on a building.
+        // The row kept for them along the city's front edge, on both sides of the kiosks; never on a building.
         const round = (n: number) => Math.round(n * 100) / 100;
-        expect(ready.lots.map((l) => [l.id, round(l.x), round(l.z), l.top])).toEqual([['health', -32.6, 49.8, 4.2], ['rate', -25.4, 49.8, 4.2]]);
+        expect(ready.lots.map((l) => [l.id, round(l.x), round(l.z), l.top])).toEqual([['health', -21.4, 26.8, 4.2], ['rate', 17.4, 26.8, 4.2]]);
         expect(ready.ghosts.map((b) => b.key)).toEqual(['ghost:health', 'ghost:rate']);
         expect(plan({ status: 'ready' }, { missing: [] }).lots).toEqual([]);
         // A site still being read shows its scan, not the lots.
         expect(plan({ status: 'loading', filesDone: 0, filesTotal: 2 }, { missing: [{ id: 'health' }] }).lots).toEqual([]);
         // A ghost that targets a file stands in front of the building holding it (b.ts is in building b, at x -4), as near as the row
-        // goes: Idea Town is straight ahead of that one.
+        // goes: the kiosks are straight ahead of that one.
         const targeted = plan({ status: 'ready' }, { missing: [{ id: 'rate' }, { id: 'health', target: 'src:r::api/b.ts' }] }).lots;
-        expect(round(targeted.find((l) => l.id === 'health')!.x)).toBe(-5.4);
-        expect(round(targeted.find((l) => l.id === 'rate')!.x)).toBe(-32.6);
+        expect(round(targeted.find((l) => l.id === 'health')!.x)).toBe(-17.4);
+        expect(round(targeted.find((l) => l.id === 'rate')!.x)).toBe(17.4);
     });
 
     it('lays a far district for a top-level folder the map does not show', () => {

@@ -2,6 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 
 /**
@@ -31,7 +32,11 @@ export interface ToastOptions {
   tone?: ToastTone;
   /** Auto-dismiss delay in ms. Default 5000; pass 0 to keep it until dismissed. */
   durationMs?: number;
+  /** One thing that can be done about it, such as Undo. Pressing it closes the toast. */
+  action?: ToastAction;
 }
+
+export interface ToastAction { label: string; run: () => void }
 
 interface ToastItem {
   id: string;
@@ -39,6 +44,7 @@ interface ToastItem {
   title?: string;
   tone: ToastTone;
   durationMs: number;
+  action?: ToastAction;
 }
 
 /** Convenience options for the tone helpers (tone is implied by the method). */
@@ -78,6 +84,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       title: o.title,
       tone: o.tone ?? 'info',
       durationMs: o.durationMs ?? DEFAULT_DURATION,
+      action: o.action,
     };
     setToasts((cur) => [...cur, item].slice(-MAX_TOASTS));
     return id;
@@ -145,7 +152,7 @@ function ToastCard({
     return () => clearTimeout(id);
   }, [toast.id, toast.durationMs, onDismiss]);
 
-  const tone = TONE[toast.tone];
+  const tone = TONE[toast.tone], { action } = toast;
   return (
     <div className="bf-toast" role={tone.role} style={{ borderLeft: `3px solid ${tone.accent}` }}>
       <span className="bf-toast-icon" aria-hidden style={{ color: tone.accent }}><Icon source={tone.icon} size={19} /></span>
@@ -153,6 +160,7 @@ function ToastCard({
         {toast.title && <div className="bf-toast-title">{toast.title}</div>}
         <div className="bf-toast-msg">{toast.message}</div>
       </div>
+      {action && <Button variant="ghost" size="sm" onClick={() => { onDismiss(toast.id); action.run(); }}>{action.label}</Button>}
       <button type="button" className="bf-toast-x" onClick={() => onDismiss(toast.id)} aria-label={dismissLabel}><Icon name="close" size={17} /></button>
     </div>
   );

@@ -100,6 +100,7 @@ export { idbRequest } from './idbTransaction.js';
 export {
   defaultLeaseLockManager,
   leaseStaleAfterMs,
+  shareWebLock,
   tryWebLock,
   type LeaseLockManager,
   type LeaseRow,

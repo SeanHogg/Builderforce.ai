@@ -32,9 +32,15 @@ export function turnAgentNodes(
     )).slice(0, 3);
 }
 
-/** The turn's agents that name a REAL agent, and the canvas object ids they came from. */
-export function canonicalTurnAgents(connectedAgentNodes: readonly CreationFlowNode[]): { agents: CanvasAgentParticipant[]; objectIds: Set<string> } {
+/**
+ * The turn's agents that name a REAL agent, and the canvas object ids they came from. Cards of one agent are one participant:
+ * `identityOf` says which refs are the same agent (`agentIdentities`).
+ */
+export function canonicalTurnAgents(
+  connectedAgentNodes: readonly CreationFlowNode[], identityOf: (ref: string) => string = (ref) => ref,
+): { agents: CanvasAgentParticipant[]; objectIds: Set<string> } {
   const objectIds = new Set<string>();
+  const asked = new Set<string>();
   const agents = connectedAgentNodes.flatMap((agent) => {
     // Two ways a card names a REAL agent: a canonical `agent:<id>` resource, or the
     // `ide_agents.id` a seated built-in teammate carries (`cmo-t14`, see
@@ -48,8 +54,11 @@ export function canonicalTurnAgents(connectedAgentNodes: readonly CreationFlowNo
       ?? (agent.data.builtinAgent === true && typeof agent.data.agentRef === 'string' && agent.data.agentRef.trim()
         ? agent.data.agentRef.trim()
         : undefined);
-    if (ref) objectIds.add(agent.id);
-    return ref ? [{ ref, name: agent.data.title || 'Specialist agent', role: typeof agent.data.role === 'string' ? agent.data.role : undefined }] : [];
+    if (!ref) return [];
+    objectIds.add(agent.id);
+    if (asked.has(identityOf(ref))) return [];
+    asked.add(identityOf(ref));
+    return [{ ref, name: agent.data.title || 'Specialist agent', role: typeof agent.data.role === 'string' ? agent.data.role : undefined }];
   });
   return { agents, objectIds };
 }

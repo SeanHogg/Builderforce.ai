@@ -7,6 +7,7 @@ vi.mock('../bridge/vscodeBridge', () => ({ post: h.post, request: vi.fn(), getTo
 vi.mock('@/lib/pendingWork', () => ({ listPendingDrafts: h.drafts, reportStudioFailure: h.failed }));
 vi.mock('@/lib/canvasHost', () => ({ registerCanvasHost: (host: unknown) => { h.host = host; } }));
 
+import { askForSessionChat, forgetSessionChat } from '@/lib/canvas/sessionChatAsked';
 import { installCanvasHost } from './hostActions';
 
 const follow = async (path: string) => {
@@ -32,6 +33,21 @@ it('regression: signed in, and for a page that is no session, the address goes a
   await follow('/create/s9');
   expect(h.post.mock.calls).toEqual([['canvas.navigate', { path: '/marketplace' }], ['canvas.navigate', { path: '/create/s9' }]]);
   expect(h.drafts).not.toHaveBeenCalled();
+});
+
+it("regression: a session gone to for its chat says so, for the tab it opens in cannot see that it was asked for here", async () => {
+  h.token = 't';
+  askForSessionChat('s2');
+  await follow('/create/s2');
+  await follow('/create/s9');
+  h.token = null;
+  askForSessionChat('d1');
+  await follow('/create/d1');
+  forgetSessionChat();
+  await follow('/create/d1');
+  expect(h.post.mock.calls.map(([, message]) => message as unknown)).toEqual([
+    { path: '/create/s2', chat: true }, { path: '/create/s9' }, { path: '/create/d1', chat: true, onDevice: true }, { path: '/create/d1', onDevice: true },
+  ]);
 });
 
 it('regression: drafts that cannot be read are reported, and the address is still followed', async () => {

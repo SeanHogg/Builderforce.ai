@@ -39,7 +39,7 @@ function loadManifestPlayer(): Promise<NonNullable<ReplayManifest['player']>> {
       if (!manifest.player?.url) throw new Error('replay manifest has no player');
       return manifest.player;
     },
-    { ttlMs: MANIFEST_TTL_MS },
+    { ttlMs: MANIFEST_TTL_MS, shared: true },
   );
 }
 
@@ -70,5 +70,5 @@ export function loadReplayerBundle<T>(): Promise<ReplayerBundleCtor<T>> {
     const bundle = (window as unknown as Record<string, { Replayer?: ReplayerBundleCtor<T> } | undefined>)[REPLAY_PLAYER_GLOBAL];
     if (!bundle?.Replayer) throw new Error('replay player bundle did not register');
     return bundle.Replayer;
-  });
+  }, { shared: true });
 }

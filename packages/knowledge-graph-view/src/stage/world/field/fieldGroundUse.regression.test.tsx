@@ -8,6 +8,7 @@ import { U } from '../../../compute/tasks/placement/levelGeometry';
 import { AGENT_WORLD_COPY_EN as copy } from '../../../viewSpec/agentWorldCopy';
 import type { WorldEditing } from '../../../viewSpec/worldEditing';
 import type { StageBus } from '../../anchor/stageBus';
+import { groundHeld } from '../../interaction/groundHold';
 import { pickClaimed, publishStagePick } from '../../interaction/stagePick';
 import { target } from '../../interaction/targetFixture';
 import OVERLAYS_CSS from '../worldOverlays.css?raw';
@@ -83,6 +84,52 @@ describe('the field with a tool in hand', () => {
         expect(at.mock.calls[0]![1]).toBeCloseTo(2);
         show({ pen });
         expect(pickClaimed(bus, card)).toBe(false);
+    });
+
+    it('regression: with Connect in hand the field asks for the first object, then for the second, and every pick is the tool\'s', async () => {
+        const { bus, show } = field(), pick = vi.fn(), cancel = vi.fn();
+        const card = target('card', { key: 'a' });
+        const hint = () => document.querySelector('[data-testid="aw-field-notice"]')?.textContent;
+        show({ connecting: { from: null, pick, cancel } });
+        await waitFor(() => expect(hint()).toBe(copy.connectFirst));
+        // No grip to press by mistake, and a press on the ground between the objects starts nothing.
+        expect(grips()).toHaveLength(0);
+        expect(groundHeld(bus)).toBe(true);
+        expect(pickClaimed(bus, card)).toBe(true);
+        expect(pick).toHaveBeenCalledExactlyOnceWith('a');
+        show({ connecting: { from: 'a', pick, cancel } });
+        await waitFor(() => expect(hint()).toBe(copy.connectPick.replace('{name}', 'The a')));
+        act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })); });
+        expect(cancel).toHaveBeenCalledTimes(1);
+        show({});
+        await waitFor(() => expect(hint()).toBeUndefined());
+        expect(pickClaimed(bus, card)).toBe(false);
+        expect(groundHeld(bus)).toBe(false);
+    });
+
+    it('regression: from the first object a line follows the pointer, says whether the object under it can be joined, and goes with the tool', () => {
+        const { bus, show } = field(), box = document.querySelector('canvas')!.parentElement!;
+        let over: ReturnType<typeof target> | null = null;
+        publishStagePick(bus, { objectAt: () => over, groundAt: (x, y) => [x * U, y * U] });
+        const line = () => fieldPreviewOf(bus).state.line;
+        const point = (x: number, y: number, buttons = 0) => act(() => { box.dispatchEvent(new MouseEvent('pointermove', { clientX: x, clientY: y, buttons })); });
+        const connecting = { from: null, pick: vi.fn(), cancel: vi.fn() };
+        show({ connecting });
+        point(3, 4);
+        expect(line()).toBeNull();
+        const canConnect = vi.fn(() => true);
+        show({ connecting: { ...connecting, from: 'a' }, canConnect });
+        point(3, 4);
+        expect(line()).toMatchObject({ to: { x: 3, z: 4 }, allowed: false });
+        over = target('card', { key: 'a' });
+        point(5, 6);
+        expect(canConnect).toHaveBeenCalledWith('a', 'a');
+        expect(line()).toMatchObject({ to: { x: 5, z: 6 }, allowed: true });
+        // A held button turns the camera: the line waits.
+        point(9, 9, 1);
+        expect(line()).toMatchObject({ to: { x: 5, z: 6 } });
+        show({});
+        expect(line()).toBeNull();
     });
 
     it('regression: the whole stage says the ground has the pointer, so the host\'s sign and the plates of places and agents let it through', () => {

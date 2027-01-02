@@ -9,6 +9,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { fillTemplate } from '../template';
 import type { AgentWorldCopy, AgentWorldRow, AgentWorldSurfaceProps, WorldRoom } from './agentWorldTypes';
 import { AGENT_WORLD_COPY_EN } from './agentWorldCopy';
+import type { WorldBuild } from './build/worldBuild';
 import type { InteriorSource } from './interior/interiorSource';
 import type { RecordedReplay } from './recordedReplay';
 import type { WorldSessions } from './sessions/worldSessions';
@@ -42,6 +43,8 @@ export interface WorldCapabilities {
     sessions: WorldSessions;
     /** The towns on the ground, and the product's places that stand in each. Keep the list between renders. */
     towns: readonly WorldTown[];
+    /** Where the workspace has things on the one ground, and Build while it is on. */
+    build: WorldBuild;
 }
 
 /** Why a capability is not offered here, and the words for it. */
@@ -65,7 +68,7 @@ const CAPABILITIES: Readonly<Record<keyof WorldCapabilities, { words: keyof Agen
     editing: { words: 'offerEditing', at: 'roomTab' }, people: { words: 'offerPeople', at: 'agentsTab' }, interior: { words: 'offerInterior', at: 'more' },
     room: { words: 'offerRoom', at: 'roomTab' }, roomTab: { words: 'offerRoomTab', at: 'roomTab' }, recorded: { words: 'offerRecorded', at: 'timeline' },
     sessionAgents: { words: 'offerSessionAgents', at: 'agentsTab' }, controls: { words: 'offerControls', at: 'more' },
-    sessions: { words: 'offerSessions', at: 'more' }, towns: { words: 'offerTowns', at: 'more' },
+    sessions: { words: 'offerSessions', at: 'more' }, towns: { words: 'offerTowns', at: 'more' }, build: { words: 'offerBuild', at: 'more' },
 };
 export const WORLD_CAPABILITIES = Object.keys(CAPABILITIES) as readonly (keyof WorldCapabilities)[];
 
@@ -97,14 +100,14 @@ function absentAt(contract: WorldHostContract, at: AbsencePlace, copy: AgentWorl
     </div> : undefined;
 }
 
-/** Only `worldHostProps` makes one: its key is not exported, so a World cannot be drawn with these props put together by hand. */
+/** Only `worldHostProps` makes one, and `heldHostProps` from one: its key is not exported, so a World cannot be drawn with these props put together by hand. */
 const FROM_CONTRACT = Symbol('from the World\'s contract');
-type OfferedProps = Pick<AgentWorldSurfaceProps, 'editing' | 'people' | 'interior' | 'room' | 'recorded' | 'placePanels' | 'tabPanels' | 'absent' | 'controls' | 'notices' | 'sessions' | 'towns'>;
+type OfferedProps = Pick<AgentWorldSurfaceProps, 'editing' | 'people' | 'interior' | 'room' | 'recorded' | 'placePanels' | 'tabPanels' | 'absent' | 'controls' | 'notices' | 'sessions' | 'towns' | 'build'>;
 export type WorldHostProps = OfferedProps & Required<Pick<AgentWorldSurfaceProps, 'notices'>> & { readonly [FROM_CONTRACT]: true };
 
 /** The contract as the World's props: what is offered is passed on, what is not is explained where it is looked for. `tabPanels` are the host's own. */
 export function worldHostProps(contract: WorldHostContract, { copy: words, tabPanels }: Pick<AgentWorldSurfaceProps, 'copy' | 'tabPanels'> = {}): WorldHostProps {
-    const { editing, people, interior, room, roomTab, recorded, sessionAgents, controls, sessions, towns, notices } = contract;
+    const { editing, people, interior, room, roomTab, recorded, sessionAgents, controls, sessions, towns, build, notices } = contract;
     const copy = { ...AGENT_WORLD_COPY_EN, ...words };
     const noRoom = absentAt(contract, 'roomTab', copy);
     const more = absentAt(contract, 'more', copy), timeline = absentAt(contract, 'timeline', copy);
@@ -121,8 +124,20 @@ export function worldHostProps(contract: WorldHostContract, { copy: words, tabPa
         ...(!isNotOffered(controls) && controls !== IN_PAGE_HEADER && { controls }),
         ...(!isNotOffered(sessions) && { sessions }),
         ...(!isNotOffered(towns) && { towns }),
+        ...(!isNotOffered(build) && { build }),
         ...((more || timeline) && { absent: { ...(more && { more }), ...(timeline && { timeline }) } }),
         placePanels: { room: isNotOffered(roomTab) ? noRoom : roomTab },
         tabPanels: { ...tabPanels, agents },
+    };
+}
+
+/** The same World with nobody's session on show in it: the one ground as it is laid out, and nothing that can be done to it, told or missed. */
+export function heldHostProps({ sessions, towns, build }: WorldHostProps): WorldHostProps {
+    return {
+        [FROM_CONTRACT]: true,
+        notices: [],
+        ...(sessions && { sessions }),
+        ...(towns && { towns }),
+        ...(build && { build: { layout: build.layout, canLayout: false, tool: null } }),
     };
 }

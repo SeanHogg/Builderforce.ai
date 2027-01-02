@@ -35,6 +35,23 @@ export const restrictedResourceContent = (kind: string) => ({
   kind, title: 'Access required', status: 'Permission missing', redacted: true, canRequestAccess: true,
 });
 
+/** Who reads a board, and in which workspace and segment it is. */
+export interface ResourceReader { tenantId: number; segmentId: string | null; userId: string }
+
+/** The ids of those objects that stand for something this reader may not open. To them such an object reads as `restrictedResourceContent`. */
+export async function unreadableObjects(
+  db: Db,
+  objects: readonly { id: string; kind: string; resourceType: string | null; resourceId: string | null }[],
+  { tenantId, segmentId, userId }: ResourceReader,
+): Promise<Set<string>> {
+  const referenced = objects.filter(({ resourceType, resourceId }) => resourceType && resourceId)
+    .map(({ id, kind, resourceType, resourceId }): GraphObjectInput => ({ id, kind, resourceType, resourceId }));
+  // One question for all of them: nearly always every one is theirs to open.
+  if (referenced.length === 0 || !await validateResourceAccess(db, referenced, tenantId, segmentId, userId)) return new Set();
+  const denied = await Promise.all(referenced.map((object) => validateResourceAccess(db, [object], tenantId, segmentId, userId)));
+  return new Set(referenced.flatMap(({ id }, at) => (denied[at] && id ? [id] : [])));
+}
+
 /** Pull records are stored once for all readers. Apply the current reader's resource gate at delivery. */
 export async function redactCanvasPullResources<R extends { entityType: string; payload: unknown }>(
   db: Db,

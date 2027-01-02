@@ -21,6 +21,7 @@ import {
 import { Calendar } from './Calendar';
 import styles from './Calendar.module.css';
 import { faultMessage } from '@/lib/apiClient';
+import { useSessionState } from '@/lib/useSessionState';
 /**
  * A CALENDAR BOUND TO A SOURCE — the whole vertical slice, in one self-contained piece.
  *
@@ -69,6 +70,9 @@ export interface BoundCalendarProps {
   nowMs?: number;
 }
 
+const NO_EVENTS: readonly CalendarEvent[] = [];
+const noEvents = () => NO_EVENTS;
+
 export function BoundCalendar({
   sourceId,
   context,
@@ -86,7 +90,8 @@ export function BoundCalendar({
 
   const [view, setView] = useState<CalendarView>(() => sanitizeCalendarView(defaultView));
   const [cursor, setCursor] = useState(() => startOfDay(nowMs ?? Date.now()));
-  const [events, setEvents] = useState<readonly CalendarEvent[]>([]);
+  // A new setter for each workspace and person, so the read below is made again when another takes over.
+  const [events, setEvents] = useSessionState(noEvents);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Bumped after every successful write. A counter rather than re-deriving from the
@@ -111,13 +116,13 @@ export function BoundCalendar({
     setLoading(true);
     setError(null);
     Promise.resolve(source.read({ startMs: range.startMs, endMs: range.endMs }, context))
-      .then((read) => { if (live) setEvents(read); })
+      .then((read) => { if (live) setEvents(() => read); })
       .catch((cause: unknown) => {
         if (!live) return;
         // The grid stays up and says why. A calendar that blanks on a failed read is
         // indistinguishable from a calendar with nothing in it, which is the reading
         // somebody would act on.
-        setEvents([]);
+        setEvents(noEvents);
         setError(faultMessage(cause, t('readFailed')));
       })
       .finally(() => { if (live) setLoading(false); });
@@ -125,7 +130,7 @@ export function BoundCalendar({
     // `context` is intentionally absent: `contextKey` is its value-identity, and the
     // callbacks it also carries must not re-trigger a read when they are re-created.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [source, range.startMs, range.endMs, contextKey, revision]);
+  }, [source, range.startMs, range.endMs, contextKey, revision, setEvents]);
 
   const after = useCallback(async (action: Promise<void> | void) => {
     await action;

@@ -28,6 +28,7 @@ import {
   canvasAgentToolOf,
   applyCanvasBoardTool,
   isCanvasAgentToolKey,
+  objectsKeepingSystemNames,
   type CanvasAgentToolRefusalCode,
 } from '@builderforce/creation-canvas-contract';
 import type { WorkforceOrg } from '@builderforce/agent-workforce/org';
@@ -139,9 +140,10 @@ export async function runAgentCanvasTool(
     operation: `agentCanvasTool:${tool}`,
     // A person approved the whole change: part of it is not what they approved.
     allOrNothing: !!input.approved,
-    edit: (graph) => {
+    edit: (graph, held) => {
       const written = (applied: { graph: typeof graph; result: Record<string, unknown>; changedIds?: string[] }) => ({
-        graph: applied.graph,
+        // A System keeps its name when the call deletes the object that carried it. Not the agent's change, so its access is not asked.
+        graph: { ...applied.graph, objects: objectsKeepingSystemNames(graph, applied.graph.objects, held) },
         eventPayload: { tool, authoredBy: author, ...(applied.result.pending === true ? { pending: 'removal' } : {}) },
         result: { kind: 'result' as const, result: applied.result, changedIds: applied.changedIds },
       });

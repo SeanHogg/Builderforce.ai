@@ -8,7 +8,7 @@
  * mirroring the `addressedTo` convention). This is the "next layer" over directed
  * messages: `@agent`-ing a participant used to only post the user's turn; now the
  * addressed agent actually answers, grounded on its own persona + ingested
- * knowledge (via the shared {@link resolveWorkforceModel}) and on the transcript.
+ * knowledge (`replyingAgent.ts`: an agent or a built-in seat) and on the transcript.
  *
  * The agent runs a BOUNDED server-side tool loop over the curated, non-destructive
  * platform tools (`CLOUD_AGENT_PLATFORM_TOOLS` — projects/tasks/specs/OKRs/knowledge
@@ -34,7 +34,6 @@ import { readTimelineTail } from '../../domain/shared/timelineTail';
 import { explicitModelPreemptsByo } from '../llm/LlmProxyService';
 import { loadCanvasBoardGrounding } from '../creation/canvasBoardGrounding';
 import { tenantProxyForPlan } from '../llm/tenantProxy';
-import { resolveWorkforceModel, WORKFORCE_MODEL_REF_PREFIX } from '../agent/agentPrompt';
 import { stepRow } from '@builderforce/agent-loop';
 import { MANAGER_ORIGIN } from './chatAccess';
 import { resolveChatMode } from './chatMode';
@@ -47,6 +46,7 @@ import type { BrainCallContext } from './brainLlmCall';
 import { agentReplySystemPrompt, agentReplyToolset } from './agentReplyPrompt';
 import { renderSkillCatalogBlock, skillLibraryCatalog } from '../skills/skillLibrary';
 import { runAgentReply } from './agentReplyRun';
+import { replyingAgentPort, resolveReplyingAgent } from './replyingAgent';
 import { emptyReplyError, persistAgentReply, regenerateOnEvermind } from './agentReplyOutcome';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
@@ -118,18 +118,17 @@ export async function agentReply(
   const already = alreadyRepliedAsAgent(msgs, input.agentRef);
   if (already) return already;
 
-  // Persona + own-knowledge grounding for a workforce agent (ref = ide_agents.id).
+  // Who answers: an agent of the workspace or a built-in seat, with its own persona and knowledge.
   const lastUser = [...msgs].reverse().find((m) => m.role === 'user')?.content ?? '';
-  const resolved = await resolveWorkforceModel(env, tenantId, WORKFORCE_MODEL_REF_PREFIX + input.agentRef, lastUser).catch(() => null);
-  const agentName = input.agentName?.trim() || 'the agent';
-  const persona = resolved?.directives
-    ? `${resolved.directives}\n\n`
-    : `You are ${agentName}, a member of this team's chat.\n\n`;
-  // The persona's compiled directives are already folded into `resolved.directives`
+  const agent = await resolveReplyingAgent(replyingAgentPort(db, env, tenantId), input, lastUser);
+  if (!agent) return { error: 'This is not one of the built-in agents' as const };
+  const agentName = agent.name;
+  const persona = `${agent.directives}\n\n`;
+  // The persona's compiled directives are already folded into `agent.directives`
   // (→ the system prompt), and its compiled temperature drives sampling here — so the
   // agent replies UNDER its personality, tone AND sampling, instead of a flat default.
   // An agent with no psychometric profile sets none: the ONE role table decides (D4).
-  const replyTemp = resolved?.execParams?.temperature;
+  const replyTemp = agent.temperature;
 
   const authorName = (label: string | null): string => {
     if (!label) return 'BuilderForce';
@@ -145,7 +144,10 @@ export async function agentReply(
   // answers from THAT board rather than from the project alone (see
   // `loadCanvasBoardGrounding`). A board that cannot be read degrades to no digest.
   const lastUserMetadata = [...msgs].reverse().find((m) => m.role === 'user')?.metadata ?? null;
-  const boardGrounding = await loadCanvasBoardGrounding(db, env, tenantId, userId, lastUserMetadata, input.agentRef).catch(() => null);
+  const boardGrounding = await loadCanvasBoardGrounding(db, env, tenantId, userId, lastUserMetadata, input.agentRef).catch((error: unknown) => {
+    reportCaughtError(error, { source: 'application/brain/agentReply.ts', operation: 'agentReply.boardGrounding' });
+    return null;
+  });
 
   // The request this reply is answering — the newest USER turn, not the whole
   // transcript and not a nudge this loop injected. The stall gate needs it to tell a
@@ -159,7 +161,7 @@ export async function agentReply(
   // whatever the column says — driving work IS what those conversations are for.
   const chatMode = resolveChatMode(chat as { origin?: string | null; mode?: string | null });
 
-  const toolset = agentReplyToolset(parseTenantRole(opts?.role));
+  const toolset = agentReplyToolset(parseTenantRole(opts?.role), agent.hasRuntime);
   // The workspace's Agent Skills catalog, as a cloud run is shown it — the addressed
   // agent loads a matching skill through `skills.read`, which its toolset carries.
   const skillCatalog = await skillLibraryCatalog(env, db, tenantId, projectHint).then(renderSkillCatalogBlock).catch((error: unknown) => {
@@ -189,7 +191,7 @@ export async function agentReply(
   // (Opus for this agentic turn) instead of a free operator-keyed coder (e.g. a default
   // `@cf/*` model) that returns empty turns and never touches the connected account —
   // the exact bug where a connected Claude subscription still ran Ada on `@cf/qwen/...`.
-  const baseModel = resolved?.baseModel ?? undefined;
+  const baseModel = agent.baseModel ?? undefined;
   const pinnedModel = explicitModelPreemptsByo(baseModel, byoVendors, registeredModels) ? baseModel : undefined;
   const hasConnectedAccount = byoVendors.size > 0;
 
@@ -199,11 +201,11 @@ export async function agentReply(
   const call: BrainCallContext = {
     env, ...(opts?.executionCtx ? { executionCtx: opts.executionCtx } : {}),
     apiKey, tenantId, userId, useCase: 'brain_agent_reply',
-    chatId, projectId: projectHint, agentRef: input.agentRef,
+    chatId, projectId: projectHint, agentRef: agent.actsAs,
   };
 
   const s = await runAgentReply({
-    db, env, tenantId, userId, chatId, agentRef: input.agentRef, agentName, opts,
+    db, env, tenantId, userId, chatId, agentRef: agent.actsAs, agentName, opts,
     service, convo, toolset, userRequest, replyTemp, pinnedModel, byoVendors, plan, call,
   });
 

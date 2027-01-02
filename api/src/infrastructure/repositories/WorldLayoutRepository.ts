@@ -4,26 +4,13 @@
  * one a session is placed under, so neither is ever put on ground the other has just taken.
  */
 import type { SessionAreaRect } from '@builderforce/creation-canvas-contract';
-import { eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import type { LayoutStep, WorldLayoutStore } from '../../application/creation/worldLayout';
 import type { WorldGround } from '../../application/creation/worldSessions';
-import { inTransaction, type Db, type Tx } from '../database/connection';
+import { inTransaction, type Db } from '../database/connection';
 import { settings } from '../database/schema';
-import { scopedToTenant } from '../database/tenantScope';
-import { lockGround, placedAreas } from './sessionGroundSql';
-
-const FEATURE = 'world_layout';
-const SCOPE = 'tenant';
-/** The segment the ground is of; empty for a workspace without segments. */
-const scopeRefOf = ({ segmentId }: WorldGround): string => segmentId ?? '';
-
-/** The layout as it is stored; undefined where nobody changed anything yet. Every check of a place on the ground reads it here. */
-export async function storedWorldLayout(db: Db | Tx, ground: WorldGround): Promise<unknown> {
-  const [row] = await (db as Db).select({ value: settings.value }).from(settings)
-    .where(scopedToTenant(settings, ground.tenantId, eq(settings.scope, SCOPE), eq(settings.scopeRef, scopeRefOf(ground)), eq(settings.feature, FEATURE)))
-    .limit(1);
-  return row?.value;
-}
+import { lockGround, placedSessions, standingOn } from './sessionGroundSql';
+import { LAYOUT_FEATURE, LAYOUT_SCOPE, layoutScopeRef, sitesOfLayout, storedWorldLayout } from './worldLayoutSql';
 
 export function createWorldLayoutStore(db: Db): WorldLayoutStore {
   return {
@@ -32,11 +19,12 @@ export function createWorldLayoutStore(db: Db): WorldLayoutStore {
     change<Answer>(ground: WorldGround, userId: string, step: (stored: unknown, sessions: readonly SessionAreaRect[]) => LayoutStep<Answer>) {
       return inTransaction<Answer>(db, async (tx) => {
         await lockGround(tx, ground);
-        const stored = await storedWorldLayout(tx, ground), sessions = await placedAreas(tx, ground);
+        const stored = await storedWorldLayout(tx, ground);
+        const sessions = standingOn(sitesOfLayout(stored), await placedSessions(tx, ground)).map(({ area }) => area);
         const { keep, answer } = step(stored, sessions);
         if (keep) {
           await tx.insert(settings).values({
-            tenantId: ground.tenantId, scope: SCOPE, scopeRef: scopeRefOf(ground), feature: FEATURE, value: keep, updatedBy: userId,
+            tenantId: ground.tenantId, scope: LAYOUT_SCOPE, scopeRef: layoutScopeRef(ground), feature: LAYOUT_FEATURE, value: keep, updatedBy: userId,
           }).onConflictDoUpdate({
             target: [settings.tenantId, settings.scope, settings.scopeRef, settings.feature],
             set: { value: keep, updatedBy: userId, updatedAt: sql`now()` },

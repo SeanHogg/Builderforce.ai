@@ -93,7 +93,7 @@ export function ChangeTree({ graph, labels, hasEverWritten, focus }: { focus?: {
 
               {expanded && (
                 <div className="bf-viz__diff" role="group" aria-label={t('viz.diffLabel', 'Before and after')}>
-                  <button type="button" className="ds-btn" onClick={() => post('changes.diff', { changePath: node.absolutePath })}>{t('world.openDiff', 'Open change')}</button>
+                  <button type="button" className="ds-btn" onClick={() => post('changes.openDiff', { changePath: node.absolutePath })}>{t('world.openDiff', 'Open change')}</button>
                   {node.diff.hunks.length === 0
                     ? <p className="bf-viz__nodiff">{t('viz.noDiff', 'No diff to show (untracked file).')}</p>
                     : <HunkView hunks={node.diff.hunks} />}

@@ -53,7 +53,7 @@ export function CanvasTestValues({ board, boardState, session, sessionState, con
     placeAppendedRef: { current: (_current: unknown, additions: readonly unknown[]) => [...additions] },
     ...board,
   };
-  const boardValue = { ...groupFlat(BOARD_GROUPS, boardFlat), ...(boardState ? groupFlat(BOARD_STATE_GROUPS, boardState) : {}) } as unknown as CanvasBoardValue;
+  const boardValue = { ...groupFlat(BOARD_GROUPS, boardFlat), ...(boardState ? groupFlat(BOARD_STATE_GROUPS, { street: null, setStreet: noop, ...boardState }) : {}) } as unknown as CanvasBoardValue;
   // Memoised on the caller's `session`, like the real host: a plain Provider re-renders EVERY reader whenever its value's identity changes.
   const sessionValue = useMemo<CanvasSessionFacts>(() => ({
     sessionId: 'test-session', persistence: 'local', role: 'owner', canEdit: true, notify: noop, requireAccount: noop as never,
@@ -65,8 +65,8 @@ export function CanvasTestValues({ board, boardState, session, sessionState, con
   } as unknown as CanvasSessionControls;
   const historyValue = {
     journalRef: { current: { record: noop, begin: () => noop, entries: () => [] } }, recentJournalEvidence: () => [],
-    undoStackRef: { current: [] }, redoStackRef: { current: [] }, historyBaselineRef: { current: null }, historyApplyingRef: { current: false },
-    storePendingStepRef: { current: null }, readHistory: () => ({ undoDepth: 0, actions: [] }),
+    undoStackRef: { current: [] }, redoStackRef: { current: [] }, droppedStepsRef: { current: 0 }, historyBaselineRef: { current: null }, historyApplyingRef: { current: false },
+    storePendingStepRef: { current: null }, readHistory: () => ({ undoDepth: 0, actions: [] }), lastStep: () => 0,
     ...history,
   } as unknown as CanvasHistoryValue;
   // Each region-level context wraps `children` only when named, innermost first: sites, chat, handlers, actions, runtime, host.

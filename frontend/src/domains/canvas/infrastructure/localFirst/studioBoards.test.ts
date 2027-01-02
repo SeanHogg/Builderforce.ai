@@ -3,7 +3,7 @@
 import { indexedDB } from 'fake-indexeddb';
 import { UNBOUND_DESTINATION, type EntityDestination } from '@builderforce/local-first';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ACCOUNT, openTestBlobs, openTestStore, sticky, testContext, uuid } from './boardTestkit';
+import { ACCOUNT, AT, openTestBlobs, openTestLocks, openTestStore, sticky, testContext, uuid } from './boardTestkit';
 
 const world = vi.hoisted(() => ({ runtime: undefined as unknown, destination: { kind: 'unbound' } as EntityDestination }));
 
@@ -17,6 +17,10 @@ vi.mock('@/lib/auth', () => ({
 
 // The verbs are reached through their one door, which hands the module its ports.
 const studio = await import('@/lib/pendingWork');
+const { bindStudioBoard, deletePutAwayDrafts } = await import('./studioBoards');
+const { appendTimelineMessage, updateBoardHeader } = await import('./boardCommit');
+const { openBoardSession } = await import('./boardSession');
+const { keepDraft } = await import('./putAwayDrafts');
 const { readBoard } = await import('./boardReplica');
 const { syncedBoardPayload } = await import('./boardRecords');
 
@@ -125,7 +129,7 @@ describe('the device\'s board lists', () => {
     expect(syncedBoardPayload(payload)).not.toHaveProperty('worldArea');
   });
 
-  it('regression: a draft that is put away is in no list, comes back whole, and is deleted by a later page', async () => {
+  it('regression: a draft that is put away is in no list and comes back whole', async () => {
     const store = boot();
     const id = studio.createLocalCreationSession('draft');
     expect(await studio.updateLocalCreationSession(id, { putAway: true })).toBeUndefined();
@@ -135,12 +139,109 @@ describe('the device\'s board lists', () => {
     await studio.updateLocalCreationSession(id, { putAway: false });
     expect(await studio.listPendingDrafts()).toMatchObject([{ sessionId: id }]);
     expect((await studio.readLocalCreationSession(id))?.nodes).toHaveLength(1);
+  });
 
-    const kept = studio.createLocalCreationSession('kept');
-    await studio.updateLocalCreationSession(id, { putAway: true });
-    await studio.clearPutAwayDrafts();
-    expect(await readBoard(store, id)).toBeUndefined();
-    expect(await readBoard(store, kept)).toBeDefined();
+  describe('a draft that was put away', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    let locks: ReturnType<typeof openTestLocks>;
+    beforeEach(() => {
+      locks = openTestLocks();
+      Object.defineProperty(navigator, 'locks', { configurable: true, value: locks });
+    });
+    afterEach(() => { Reflect.deleteProperty(navigator, 'locks'); });
+    /** Put away by a page that is closed since: the browser ended what it held. */
+    const putAwayEarlier = async (store: ReturnType<typeof boot>) => {
+      const id = studio.createLocalCreationSession('draft');
+      await studio.updateLocalCreationSession(id, { putAway: true });
+      locks.held.clear();
+      expect(await readBoard(store, id)).toBeDefined();
+      return id;
+    };
+
+    it('regression: another page that starts does not delete it within a day, and deletes it after that, and no other', async () => {
+      const store = boot();
+      const id = await putAwayEarlier(store), kept = studio.createLocalCreationSession('kept');
+      await studio.clearPutAwayDrafts();
+      await deletePutAwayDrafts(Date.now() + DAY / 2);
+      expect(await readBoard(store, id)).toBeDefined();
+      await deletePutAwayDrafts(Date.now() + DAY);
+      expect(await readBoard(store, id)).toBeUndefined();
+      expect(await readBoard(store, kept)).toBeDefined();
+    });
+
+    it('regression: however long ago, it stays while the page that put it away is open, and after it came back', async () => {
+      const store = boot();
+      const id = studio.createLocalCreationSession('draft');
+      await studio.updateLocalCreationSession(id, { putAway: true });
+      await deletePutAwayDrafts(Date.now() + 30 * DAY);
+      expect(await readBoard(store, id)).toBeDefined();
+      await studio.updateLocalCreationSession(id, { putAway: false });
+      await vi.waitFor(() => expect(locks.held.size).toBe(0));
+      await deletePutAwayDrafts(Date.now() + 30 * DAY);
+      expect(await studio.listPendingDrafts()).toMatchObject([{ sessionId: id }]);
+    });
+
+    it.each<[string, (store: ReturnType<typeof boot>, id: string) => Promise<unknown>]>([
+      ['an object', async (store, id) => {
+        const replica = (await readBoard(store, id))!, session = openBoardSession(testContext(store, 'device-b'), replica, false);
+        await session.commit({ board: { nodes: [...replica.board.nodes, sticky(uuid(), 0)], edges: [] }, timeline: [] });
+        session.dispose();
+      }],
+      ['a message', (store, id) => appendTimelineMessage(testContext(store, 'device-b'), id, { clientMessageId: 'later', role: 'user', body: 'More', createdAt: AT })],
+      ['a name', (store, id) => updateBoardHeader(testContext(store, 'device-b'), id, { title: 'Kept' })],
+    ])('regression: %s put on it in another page brings it back: it is listed again, and not deleted', async (_what, work) => {
+      const store = boot();
+      const id = await putAwayEarlier(store);
+      await work(store, id);
+      expect((await readBoard(store, id))!.header.payload.putAway).toBeNull();
+      await deletePutAwayDrafts(Date.now() + 30 * DAY);
+      expect(await studio.listPendingDrafts()).toMatchObject([{ sessionId: id }]);
+    });
+
+    it('regression: one that is only looked at stays put away, and is not deleted while a page has it open', async () => {
+      const store = boot();
+      const id = await putAwayEarlier(store), letGo = await keepDraft(id);
+      await updateBoardHeader(testContext(store, 'device-b'), id, { viewport: { x: 1, y: 2, zoom: 1 } });
+      await deletePutAwayDrafts(Date.now() + 30 * DAY);
+      expect(await readBoard(store, id)).toBeDefined();
+      expect(await studio.listPendingDrafts()).toEqual([]);
+      letGo();
+      await vi.waitFor(() => expect(locks.held.size).toBe(0));
+      await deletePutAwayDrafts(Date.now() + 30 * DAY);
+      expect(await readBoard(store, id)).toBeUndefined();
+    });
+
+    it('regression: what its header says under the lock counts, not the list read before', async () => {
+      const store = boot();
+      const id = await putAwayEarlier(store), request = locks.request;
+      locks.request = async (...args) => {
+        await updateBoardHeader(testContext(store, 'device-b'), id, { title: 'Kept' });
+        return request(...args);
+      };
+      await deletePutAwayDrafts(Date.now() + 30 * DAY);
+      expect(await studio.listPendingDrafts()).toMatchObject([{ sessionId: id, title: 'Kept' }]);
+    });
+
+    it('regression: one that a workspace takes in is put away no more, and a workspace\'s board is never deleted here', async () => {
+      const store = boot();
+      const id = await putAwayEarlier(store);
+      await bindStudioBoard(id, ACCOUNT);
+      expect((await readBoard(store, id))!.header.payload.putAway).toBeNull();
+      const owed = (await store.read((tx) => tx.pending())).length;
+      // As a record from before says it.
+      await updateBoardHeader(testContext(store), id, { putAway: true });
+      await deletePutAwayDrafts(Date.now() + 30 * DAY);
+      expect(await readBoard(store, id)).toBeDefined();
+      expect(await store.read((tx) => tx.pending())).toHaveLength(owed);
+    });
+
+    it('regression: where pages cannot know of each other nothing is deleted', async () => {
+      const store = boot();
+      const id = await putAwayEarlier(store);
+      Reflect.deleteProperty(navigator, 'locks');
+      await deletePutAwayDrafts(Date.now() + 30 * DAY);
+      expect(await readBoard(store, id)).toBeDefined();
+    });
   });
 
   it('renames and files a board through its header, and removes it with its checkpoints', async () => {

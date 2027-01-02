@@ -8,11 +8,15 @@ import { useCanvasMenusSlice, useCanvasPanelsSlice, useCanvasTemplatesSlice, use
 import { useCanvasLensScope, useCanvasSync } from '../canvasRuntimeContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useSessionActionItems } from '../chrome/useSessionActionItems';
+import { useBuildButton } from '../worldBuild/useBuildButton';
+import { WorldBuildRow } from '../worldBuild/WorldBuildRow';
 import { useConnectPress } from './useConnectTool';
 import { useWorldBar } from './useWorldBar';
+import { connectItem, offersUndo, toolsMenuItem } from './worldBarItems';
 import { WorldBoardMenu } from './WorldBoardMenu';
 import { useSelectedConnection, WorldConnectMenu } from './WorldConnectMenu';
 import { WorldStopBar } from './WorldStopBar';
+import { WorldStreetMenu } from './WorldStreetMenu';
 import { WorldToolsMenu } from './WorldToolsMenu';
 import { useOfferWorldViews, WorldViewsPopover } from './worldViewsSlot';
 import look from './worldBarLook.module.css';
@@ -42,7 +46,7 @@ function useTimelineHeight(bar: RefObject<HTMLElement | null>, out: boolean) {
 }
 
 /**
- * THE BAR OVER THE WORLD'S GROUND: put an object down, the Systems and the map (both open in the World's left panel), connect two
+ * THE BAR OVER THE WORLD'S GROUND: Build (`useBuildButton`), put an object down, the Systems and the map (both open in the World's left panel), connect two
  * objects (the two selected, or the next two picked: `useConnectTool`), everything else by name (`WorldToolsMenu`, which a selection of
  * several names and heads), the session's agents, the World's views, undo and redo. Over an open surface it keeps all but what acts on
  * the ground. Where it has to be put away (`useWorldBar`) what is still running keeps a Stop (`WorldStopBar`).
@@ -63,8 +67,10 @@ export function WorldObjectBar({ hosted = false }: { hosted?: boolean }) {
   const sessionItems = useSessionActionItems();
   const connection = useSelectedConnection();
   const asks = connection.ask !== null;
-  const { on: connecting, asked, press: pressConnect } = useConnectPress();
+  const connectTool = useConnectPress();
+  const { on: connecting, asked, press: pressConnect } = connectTool;
   const connectButton = useRef<HTMLButtonElement>(null);
+  const build = useBuildButton(drawn, ground);
   const openAgents = (useCanvasActionGroup('brain') as CanvasActions['brain'] | undefined)?.openWorldAgent;
   const { closeMoreMenu } = useCanvasMenusSlice();
   const { setTemplateOpen } = useCanvasTemplatesSlice();
@@ -98,22 +104,19 @@ export function WorldObjectBar({ hosted = false }: { hosted?: boolean }) {
     closeBoardMenu();
     setOpen((now) => (now === which ? null : which));
   };
-  const connect = connecting ? () => pressConnect() : asks ? toggle('connect') : connection.run ?? (() => pressConnect(connection.from));
   const order = phoneViewport ? PHONE_ORDER : BAR_ORDER;
-  const chosen = ground && selected.length > 1;
   const items: IconBarItem[] = [
+    ...(build ? [build] : []),
     ...(ground && cardsEditable ? [{ id: 'add', label: t('worldBar.add'), icon: 'add-object', shown: true, pressed: objectPickerOpen, run: add, data: { 'data-testid': 'canvas-quick-add' } }] : []),
     ...(ground && openAgents ? [
       { id: 'systems', label: t('worldBar.systems'), icon: 'workflow', run: () => openAgents(undefined, { tab: 'systems' }) },
       { id: 'map', label: t('worldBar.map'), icon: 'minimap', run: () => openAgents(undefined, { tab: 'map' }) },
     ] : []),
-    // It is a switch only while it is in hand: with two selected it acts once.
-    ...(ground && connection.offered ? [{ id: 'connect', label: t('outlineAct.connect'), icon: 'link', disabled: connection.held, pressed: connecting || undefined, title: connection.held ? t('noticeObjectLocked') : connection.title ?? t('worldBar.connectHint'), expands: asks, buttonRef: connectButton, run: connect }] : []),
-    // A phone hides the words: the count stands beside the icon there.
-    { id: 'menu', label: chosen ? t('selectedCount', { count: selected.length }) : t('worldBar.toolsMenu'), badge: chosen ? <span aria-hidden className={look.count}>{selected.length}</span> : undefined, icon: 'tools', shown: true, expands: true, buttonRef: menuButton, run: toggle('menu'), data: { 'data-testid': 'world-tools-button' } },
+    ...(ground && connection.offered ? [connectItem({ t, connection, tool: connectTool, buttonRef: connectButton, askWayOut: toggle('connect') })] : []),
+    toolsMenuItem({ t, count: ground ? selected.length : 0, buttonRef: menuButton, run: toggle('menu') }),
     ...(openAgents ? [{ id: 'agents', label: t('agents'), icon: 'users', run: () => openAgents() }] : []),
     ...(hasViews ? [{ id: 'views', label: tw('views'), icon: 'layer-guides', expands: true, buttonRef: viewsButton, run: toggle('views') }] : []),
-    ...(canEdit ? sessionItems(['undo', 'redo']) : []),
+    ...(offersUndo(canEdit, build) ? sessionItems(['undo', 'redo']) : []),
     ...(folds ? [{ id: 'tools', label: t('worldBar.tools'), icon: 'menu', pressed: toolsOut, run: () => setToolsOut((out) => !out), data: { 'data-testid': 'world-tools' } }] : []),
   ];
   return <>
@@ -122,8 +125,10 @@ export function WorldObjectBar({ hosted = false }: { hosted?: boolean }) {
       <IconBar label={t('worldBar.label')} mode="actions" value={open} items={[...items].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))} />
       <WorldToolsMenu open={open === 'menu'} ground={ground} anchorRef={menuButton} onClose={() => setOpen(null)} />
       <WorldConnectMenu open={open === 'connect'} connection={connection} anchorRef={connectButton} onClose={() => setOpen(null)} />
+      <WorldStreetMenu shown={ground && connection.offered} anchorRef={connectButton} />
       <WorldViewsPopover open={open === 'views'} anchorRef={viewsButton} onClose={() => setOpen(null)} />
       <WorldBoardMenu anchorRef={menuButton} />
+      <WorldBuildRow barRef={row} />
     </div>
     <WorldStopBar barDrawn />
   </>;

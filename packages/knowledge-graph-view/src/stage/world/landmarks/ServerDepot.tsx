@@ -7,7 +7,7 @@ import { MergedSolids } from '../solids/MergedSolids';
 import { box, cyl, each, lights, SIDES, type LandmarkPart } from './landmarkKit';
 import type { LandmarkProps } from './types';
 
-const SOLIDS: readonly LandmarkPart[] = [
+export const SOLIDS: readonly LandmarkPart[] = [
     box('dark', 0, 0, 0, 6.3, 0.1, 4.7, { r: 0.24 }), box('!blue', 0, 0.1, 0, 6.24, 0.05, 4.64, { r: 0.24 }),
     box('body', 0, 0.15, 0, 6, 3.25, 4.4, { r: 0.2 }),
     ...each([-2.4, -1.2, 0, 1.2, 2.4], (x) => box('slate', x, 0.15, 2.2, 0.14, 3.1, 0.08)),

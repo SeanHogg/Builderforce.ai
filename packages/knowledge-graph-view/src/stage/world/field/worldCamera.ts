@@ -10,7 +10,7 @@ import { U } from '../../../compute/tasks/placement/levelGeometry';
 import type { GroundRect, WorldCamera } from '../../../viewSpec/worldEditing';
 import type { StageBus } from '../../anchor/stageBus';
 import { stagePickOf } from '../../interaction/stagePick';
-import { overviewOf } from './overview';
+import { enteringOf, overviewOf, type WholeGround } from './overview';
 
 /** What is in view, as `WorldCamera.view` gives it. */
 export type WorldView = ReturnType<WorldCamera['view']>;
@@ -39,25 +39,27 @@ export function focusGround(bus: StageBus, { x, z, width, depth, y }: GroundRect
     fly(bus, target[0], target[2], pxPerUnit, y);
 }
 
-/** Flies out over the whole of a stretch of ground (`overviewOf`); gives the view it lands on. */
-export function surveyGround(bus: StageBus, ground: GroundRect, panelShare = 0): WorldView | null {
+/** Flies to lean over a stretch of ground, by default over the whole World (`overviewOf`); gives the view it lands on. */
+export function surveyGround(bus: StageBus, ground: WholeGround, panelShare = 0, viewOver = overviewOf): WorldView | null {
     const rig = rigOf(bus);
     if (!rig || !(rig.width > 0) || !(rig.height > 0)) return null;
     // Only an orbit can lean over the World; a flat view shows the same ground from above.
     if (!rig.orbiting) { focusGround(bus, ground, panelShare); return null; }
-    const { x, z, distance, yaw, pitch } = overviewOf(ground, rig, panelShare);
+    const { x, z, distance, yaw, pitch } = viewOver(ground, rig, panelShare);
     rig.flyOver([x * U, 0, z * U], distance * U, yaw, pitch, now(), rig.motionMs);
     bus.invalidate();
     return { x, z, width: rig.width / orbitPxPerWorld({ distance, fov: WORLD_CAMERA.fov, height: rig.height }) };
 }
 
-export function worldCameraOf(bus: StageBus): WorldCamera {
+/** `panelShare`: how much of the stage an open panel covers now; an area is entered beside it. */
+export function worldCameraOf(bus: StageBus, panelShare?: () => number): WorldCamera {
     return {
         groundAt: (clientX, clientY) => {
             const at = stagePickOf(bus)?.groundAt(clientX, clientY);
             return at ? { x: at[0] / U, z: at[1] / U } : null;
         },
         focus: (rect) => focusGround(bus, rect),
+        enter: (rect) => { surveyGround(bus, rect, panelShare?.(), enteringOf); },
         view: () => {
             const rig = rigOf(bus);
             if (!rig) return { x: 0, z: 0, width: 0 };

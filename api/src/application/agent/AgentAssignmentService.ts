@@ -268,10 +268,12 @@ export class AgentAssignmentService {
     return true;
   }
 
-  /** Remove EVERY assignment of one target (a deleted session's agents). Returns rows removed. */
-  async unassignTarget(tenantId: number, scope: AssignmentScope, scopeId: string): Promise<number> {
-    const rows = await this.listFresh(tenantId, scope, scopeId);
-    if (rows.length > 0) await this.removeRows(tenantId, rows);
+  /** Remove EVERY assignment of these targets (the agents of deleted sessions). Returns rows removed. */
+  async unassignTargets(tenantId: number, scope: AssignmentScope, scopeIds: readonly string[]): Promise<number> {
+    const rows = await this.db.select().from(agentAssignments).where(scopedToTenant(agentAssignments, tenantId,
+      eq(agentAssignments.scope, scope),
+      inArray(agentAssignments.scopeId, scopeIds.flatMap((scopeId) => normaliseScopeId(scope, scopeId) ?? []))));
+    if (rows.length > 0) await this.removeRows(tenantId, rows.map(toAssignment));
     return rows.length;
   }
 

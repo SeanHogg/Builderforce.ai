@@ -5,7 +5,7 @@ import { ball, box, cyl, type LandmarkPart } from './landmarkKit';
 import { Plinth } from './parts';
 import type { LandmarkProps } from './types';
 
-const SOLIDS: readonly LandmarkPart[] = [
+export const SOLIDS: readonly LandmarkPart[] = [
     box('teal', -0.3, 1, -0.05, 0.9, 0.9, 0.9, { r: 0.1 }), ball('orange', 0.55, 1.42, 0.3, 0.42),
     cyl('violet', 0.45, 1, -0.55, 0.28, 0.95, 0.02, 32), cyl('yellow', -0.25, 1, 0.72, 0.2, 0.26, 0.2, 28),
 ];

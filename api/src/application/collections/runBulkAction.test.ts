@@ -86,6 +86,23 @@ describe('runBulkAction', () => {
     expect(port.delete).not.toHaveBeenCalled();
   });
 
+  it('regression: a merge of more than the entity takes at once is refused before any write, and other actions are not', async () => {
+    const port = makePort({ mergeMax: 2 });
+    registerBulkEntityPort(port);
+    await expect(runBulkAction(ctx(), { entity: 'task', action: 'merge', ids: ['a', 'b', 'c'], targetId: 'a' })).rejects.toThrow('1 to 2 ids; got 3');
+    expect(port.merge).not.toHaveBeenCalled();
+    expect((await runBulkAction(ctx(), { entity: 'task', action: 'merge', ids: ['a', 'b'], targetId: 'a' })).succeeded).toEqual(['b']);
+    expect((await runBulkAction(ctx(), { entity: 'task', action: 'delete', ids: ['a', 'b', 'c'] })).succeeded).toHaveLength(3);
+  });
+
+  it('regression: more than the entity takes in one request is refused before any write', async () => {
+    const port = makePort({ bulkMax: 3, mergeMax: 2 });
+    registerBulkEntityPort(port);
+    await expect(runBulkAction(ctx(), { entity: 'task', action: 'delete', ids: ['a', 'b', 'c', 'd'] })).rejects.toThrow('1 to 3 ids; got 4');
+    expect(port.delete).not.toHaveBeenCalled();
+    expect((await runBulkAction(ctx(), { entity: 'task', action: 'archive', ids: ['a', 'b', 'c'] })).succeeded).toHaveLength(3);
+  });
+
   it("400s a merge without a targetId, and a targetId that isn't in ids", async () => {
     const port = makePort();
     registerBulkEntityPort(port);
@@ -103,6 +120,14 @@ describe('runBulkAction', () => {
     expect(port.delete).toHaveBeenCalled();
     expect(recordActivityBatch).not.toHaveBeenCalled();
     expect(port.invalidate).not.toHaveBeenCalled();
+  });
+
+  it('regression: a port is told of a dry run, and what it says of a merge reaches the caller', async () => {
+    const port = makePort({ merge: vi.fn(async () => ({ succeeded: ['b'], skipped: [], mergeIds: ['m'], leftOut: [{ id: 'bob', name: 'Bob' }] })) });
+    registerBulkEntityPort(port);
+    expect(await runBulkAction(ctx(), { entity: 'task', action: 'merge', ids: ['a', 'b'], targetId: 'a' })).toMatchObject({ mergeIds: ['m'], leftOut: [{ id: 'bob' }] });
+    await runBulkAction(ctx(), { entity: 'task', action: 'delete', ids: ['a'], dryRun: true });
+    expect(port.delete).toHaveBeenCalledWith(expect.objectContaining({ dryRun: true }), ['a']);
   });
 
   it('records one activity per succeeded id and invalidates on a real run', async () => {

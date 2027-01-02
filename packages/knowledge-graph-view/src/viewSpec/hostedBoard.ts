@@ -3,9 +3,10 @@
  * runs). The board is the same canvas as on the web; everything it computed for its World is handed to the host (`publish`).
  */
 
-import type { DragEventHandler, PointerEventHandler, RefObject } from 'react';
+import type { DragEventHandler, PointerEventHandler, ReactElement, RefObject } from 'react';
 import type { RoomDesignerPorts } from '../roomDesigner/roomDesignerTypes';
 import type { AgentWorldCopy, AgentWorldRow, AgentWorldSurfaceProps } from './agentWorldTypes';
+import type { WorldBuild } from './build/worldBuild';
 import type { ObjectViewModel } from './objectViewModel';
 import type { WorldSession } from './useSessionDetails';
 import { absenceText, notOffered, type WorldAbsence, type WorldHostContract } from './worldHostContract';
@@ -86,8 +87,18 @@ export interface WorldGround {
   /** Null while they are not read, or cannot be. */
   sessions: WorldSessions | null;
   towns: readonly WorldTown[];
+  /** Where the workspace has things, and Build while it is on. */
+  build: WorldBuild;
+  /** What the header has of the whole World's own, while no board is drawn. */
+  controls?: ReactElement;
   /** The header's areas, and where the person is: the same record the web's menu writes. */
   flight: Pick<AgentWorldSurfaceProps, 'stages' | 'onStage' | 'visit' | 'onVisited' | 'spot' | 'onVisit' | 'onLeftTown'>;
+}
+
+/** An agent of the session, by its id there. */
+export interface NamedAgent {
+  ref: string;
+  kind: string;
 }
 
 /** The host's half that never changes while its World is open. */
@@ -96,13 +107,15 @@ export interface HostWorldPorts {
   publish: (world: BoardWorld | null) => void;
   setGround: (ground: WorldGround | null) => void;
   setBox: (box: BoardBox | null) => void;
-  /** A Brain object opens its conversation where the host keeps conversations: there is no chat in the World. */
-  openChat: (objectId: string) => void;
+  /** A conversation opens where the host keeps them, a Brain object's or the session's own: there is no chat in the World. */
+  openChat: (objectId?: string) => void;
+  /** The session this board is of was deleted: whoever is in it is in the whole World from now on. */
+  onGone: (sessionId: string) => void;
   /**
    * What a person asks Brain from the World goes to the host's chat, where its answer, its approvals and its limits are seen: sent, or
-   * (`draft`) left in the chat's composer for them to finish. Without a prompt the host shows its chats.
+   * (`draft`) left in the chat's composer for them to finish. `agent`: the agent the text names, who joins that chat to answer it. Without a prompt the host shows its chats.
    */
-  askBrain: (prompt?: string, draft?: boolean) => void;
+  askBrain: (prompt?: string, draft?: boolean, agent?: NamedAgent) => void;
 }
 
 /** How far the host's board is, and why there is none yet. `ready`: it is being drawn and has not published. */
@@ -130,8 +143,8 @@ export function hostedWorldContract(board: BoardWorld | null, state: BoardState,
   const notices = 'action' in state
     ? [{ id: 'board', tone: 'problem' as const, text: state.text ?? absenceText(reason, copy), actions: [{ id: state.phase, ...state.action }] }] : NOTHING;
   return {
-    editing: absent, people: absent, interior: absent, room: absent, roomTab: absent, recorded: absent, sessionAgents: absent, controls: absent,
-    sessions: ground?.sessions ?? absent, towns: ground?.towns ?? absent, notices,
+    editing: absent, people: absent, interior: absent, room: absent, roomTab: absent, recorded: absent, sessionAgents: absent, controls: ground?.controls ?? absent,
+    sessions: ground?.sessions ?? absent, towns: ground?.towns ?? absent, build: ground?.build ?? absent, notices,
   };
 }
 

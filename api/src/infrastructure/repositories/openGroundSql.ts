@@ -1,27 +1,49 @@
 /**
  * Where on a workspace's ground an area may stand, asked with the ground locked (`lockGround`): the layout is read from its row and
- * not from the cache, so what always stands there and the sessions are both as the last change left them. The rule is the contract's.
+ * not from the cache, so what always stands there and the sessions are both as the last change left them. The rule is the contract's, and
+ * a session is in the way where the World shows it (`standingOn`), not where it was once stored.
  */
 import {
-  ISLAND, fixedSites, isPlacedArea, nearestSpotOn, readWorldLayout, refusalOn, sitesAsLaid,
-  type AreaGroundRefusal, type FixedSite, type GroundObstacle, type PlacedSessionArea, type SessionArea, type SessionAreaRect,
+  ISLAND, areasOverlap, isPlacedArea, nearestSpotOn, refusalOn,
+  type AreaGroundRefusal, type GroundObstacle, type PlacedSessionArea, type SessionArea, type SessionAreaRect,
 } from '@builderforce/creation-canvas-contract';
 import type { WorldGround } from '../../application/creation/worldSessions';
-import type { Tx } from '../database/connection';
-import { placedAreas } from './sessionGroundSql';
-import { storedWorldLayout } from './WorldLayoutRepository';
+import type { Db, Tx } from '../database/connection';
+import { placedSessions, standingOn } from './sessionGroundSql';
+import { sitesOfLayout, storedWorldLayout } from './worldLayoutSql';
 
-/** What always stands on this ground, as the workspace laid it out. */
-const sitesOn = async (tx: Tx, ground: WorldGround): Promise<readonly FixedSite[]> =>
-  sitesAsLaid(fixedSites(), readWorldLayout(await storedWorldLayout(tx, ground)));
+export interface SessionInTheWay { id: string; title: string }
+export type GroundInTheWay = { kind: 'notOpen'; why: AreaGroundRefusal } | { kind: 'overlap'; blocking: SessionInTheWay | null };
 
-/** Why an area may not stand here, whoever else is on the ground; null when no more than another session can be in its way. */
-export async function refusedGround(tx: Tx, ground: WorldGround, area: SessionAreaRect): Promise<AreaGroundRefusal | null> {
-  const refusal = refusalOn(ISLAND.facts, area, await sitesOn(tx, ground));
-  if (!refusal) return null;
-  if (refusal.reason !== 'taken') return { reason: refusal.reason };
-  const { id, site } = refusal.by;
-  return site ? { reason: 'site', id, site } : null;
+/**
+ * Where these sessions are shown, given their stored areas; one that finds no ground is left out. While all of that ground is open, and
+ * it nearly always is, they are shown where they are stored and no other session is read.
+ */
+export async function shownAreas(
+  db: Db, ground: WorldGround, areas: readonly { id: string; area: PlacedSessionArea }[],
+): Promise<PlacedSessionArea[]> {
+  const asStored = areas.map(({ area }) => area);
+  if (asStored.length === 0) return asStored;
+  const sites = sitesOfLayout(await storedWorldLayout(db, ground));
+  if (asStored.every((area) => !refusalOn(ISLAND.facts, area, sites))) return asStored;
+  const asked = new Set(areas.map(({ id }) => id));
+  return standingOn(sites, await placedSessions(db, ground)).filter(({ id }) => asked.has(id)).map(({ area }) => area);
+}
+
+/**
+ * Why an area may not stand here; null when it may. `selves`: the sessions it is for, which are not in their own way. `blocking` names
+ * a session only when the person is in it.
+ */
+export async function groundInTheWay(
+  tx: Tx, ground: WorldGround, area: SessionAreaRect, selves: readonly string[], userId: string,
+): Promise<GroundInTheWay | null> {
+  const sites = sitesOfLayout(await storedWorldLayout(tx, ground)), refusal = refusalOn(ISLAND.facts, area, sites);
+  if (refusal && refusal.reason !== 'taken') return { kind: 'notOpen', why: { reason: refusal.reason } };
+  if (refusal?.reason === 'taken' && refusal.by.site) return { kind: 'notOpen', why: { reason: 'site', id: refusal.by.id, site: refusal.by.site } };
+  const inTheWay = standingOn(sites, await placedSessions(tx, ground, userId), selves).filter((other) => areasOverlap(area, other.area));
+  if (inTheWay.length === 0) return null;
+  const named = inTheWay.find(({ mine }) => mine);
+  return { kind: 'overlap', blocking: named ? { id: named.id, title: named.title } : null };
 }
 
 /**
@@ -33,8 +55,8 @@ export async function placesFor(
   tx: Tx, ground: WorldGround, wanted: readonly (SessionArea | null)[], selves: readonly string[],
 ): Promise<(SessionArea | null)[]> {
   if (!wanted.some(isPlacedArea)) return [...wanted];
-  const sites = await sitesOn(tx, ground);
-  const standing = (await placedAreas(tx, ground, selves)).map((rect, index) => ({ id: `session:${index}`, name: null, rect }));
+  const sites = sitesOfLayout(await storedWorldLayout(tx, ground));
+  const standing = standingOn(sites, await placedSessions(tx, ground), selves).map(({ id, area: rect }) => ({ id, name: null, rect }));
   const obstacles: GroundObstacle[] = [...sites, ...standing];
   const stand = (area: PlacedSessionArea): PlacedSessionArea => {
     obstacles.push({ id: `coming:${obstacles.length}`, name: null, rect: area });

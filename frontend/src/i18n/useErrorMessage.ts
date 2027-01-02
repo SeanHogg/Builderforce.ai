@@ -2,8 +2,13 @@ import { useTranslations } from 'next-intl';
 import { useCallback } from 'react';
 
 import { faultMessage } from '@/lib/apiClient';
-import { RuntimeInUse, RuntimeTaken } from '@/lib/browserRuntime/runtimeErrors';
 import { ApiTransportError } from '@/lib/errors/transportFailure';
+
+/** The errors of `lib/browserRuntime/runtimeErrors.ts` by their `name`, so this hook, on every route's first paint, does not import them. */
+const RUNTIME_ERROR_KEYS: ReadonlyMap<string, string> = new Map([
+  ['RuntimeInUse', 'livePreview.reason.runtimeInUse'],
+  ['RuntimeTaken', 'livePreview.reason.superseded'],
+]);
 
 /*
  * No `'use client'`, deliberately. A hook module marks no boundary: a hook runs inside
@@ -46,8 +51,8 @@ export function useErrorMessage(): (error: unknown) => string | null {
   const t = useTranslations();
   return useCallback((error: unknown) => {
     if (error instanceof ApiTransportError) return t(`globalError.transport.${error.reason}`);
-    if (error instanceof RuntimeInUse) return t('livePreview.reason.runtimeInUse');
-    if (error instanceof RuntimeTaken) return t('livePreview.reason.superseded');
+    const runtimeKey = error instanceof Error ? RUNTIME_ERROR_KEYS.get(error.name) : undefined;
+    if (runtimeKey) return t(runtimeKey);
     const shieldKey = shieldReasonKeyOf(error);
     if (shieldKey && t.has(shieldKey)) return t(shieldKey);
     return faultMessage(error, t('common.actionFailed'));

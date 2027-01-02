@@ -8,6 +8,7 @@ import type { ObjectViewModel } from '../agentWorldTypes';
 import type { OpenTownPlace } from '../useWorldTowns';
 import { usePanelFront, type PanelFront, type PanelFrontInputs } from '../usePanelFront';
 import { townPlaceRowId } from '../worldTowns';
+import { narrowViewport } from '../WorldViewsMenu';
 import { usePlaceInFront } from './usePlaceInFront';
 import type { WorldPlaceView } from './worldPlaceView';
 
@@ -30,6 +31,11 @@ export interface OpenPlaceInPanel extends Pick<PanelFront, 'front' | 'drop' | 'a
     uncover(): void;
     /** So, and gives it the keyboard: it was asked for a second time. */
     focusCovered(): void;
+    /**
+     * Closes the place and `opened`, what else the panel has open, each by its own close, so its host is asked as when a person closes
+     * it. `covering`: only what leaves no ground to point at, which is all of it on a narrow screen and else a place at full width.
+     */
+    close(opened: Pick<ObjectViewModel, 'onClose'> | null | undefined, covering?: boolean): void;
 }
 
 export function useOpenPlace({ place, others, ...panel }: OpenPlaceInputs): OpenPlaceInPanel {
@@ -43,5 +49,10 @@ export function useOpenPlace({ place, others, ...panel }: OpenPlaceInputs): Open
         opened: place && { place: place.place, raise: () => { drop(); raise(); }, close: place.onClose },
         building: place?.place === undefined ? undefined : townPlaceRowId(place.place),
         full: !!view && !!place?.full?.on,
+        close: (opened, covering = false) => {
+            const all = !covering || narrowViewport();
+            if (all || place?.full?.on) place?.onClose();
+            if (all) opened?.onClose();
+        },
     };
 }

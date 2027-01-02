@@ -57,8 +57,8 @@ export interface BoardPayload {
   serverRevision?: number;
   /** Where a draft stands on the World's ground, as `creation_sessions.world_area` says it for a workspace's board. Never sent. */
   worldArea?: SessionArea | null;
-  /** A draft its person deleted, which can still be brought back: no list has it, and the next page deletes it for good. Never sent. */
-  putAway?: boolean;
+  /** When its person deleted this draft, which can still be brought back: no list has it. `putAwayDrafts.ts` says when it is deleted for good. `true` in an older record. Never sent. */
+  putAway?: string | true | null;
   /** The role the server last gave THIS person on the board: kept so a viewer who opens it offline cannot edit. This device's own; never sent. */
   role?: 'viewer' | 'commenter' | 'editor' | 'runner' | 'owner';
 }

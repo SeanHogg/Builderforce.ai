@@ -2,8 +2,10 @@
 import { eq } from 'drizzle-orm';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  DESIGN_LAYOUT, ISLAND, WORLD_BOUNDS, areasOverlap, fixedSites, isPlacedArea, refusalOn, worldThingId, type PlacedSessionArea, type SessionArea, type WorldLayout,
+  DESIGN_LAYOUT, ISLAND, WORLD_BOUNDS, areasOverlap, fixedSites, isPlacedArea, nearestSpotOn, refusalOn, worldThingId,
+  type GroundObstacle, type PlacedSessionArea, type SessionArea, type WorldLayout,
 } from '@builderforce/creation-canvas-contract';
+import { MOVED_TOWN_CASE } from '@builderforce/creation-canvas-contract/testing';
 import { RUN_SILENT_AFTER_MS } from '../../application/canvas/agents/runs/sessionAgentRunModel';
 import { SESSION_MEMBER_KIND, SESSION_OBJECT_KIND } from '../../application/creation/sessionMembers';
 import type { WorldGround, WorldSessionStore } from '../../application/creation/worldSessions';
@@ -163,6 +165,43 @@ describe('ground that is not open', () => {
     expect(await place(id, small(rect.x + 2, rect.y + 2))).toEqual({ kind: 'placed' });
   });
 
+  describe('under a session, since a town was moved onto it', () => {
+    const { layout, shut, next, shown, freeStrip, onShown } = MOVED_TOWN_CASE;
+    /** `of`: who is in the session the town was moved onto. */
+    const laidOut = async (of: string) => {
+      const first = await session('Shut', { area: shut, members: { [of]: 'owner' } });
+      await session('Next', { area: next, day: 1 });
+      await createWorldLayoutStore(db).change(ground, ann, () => ({ keep: layout, answer: null }));
+      return { first, moving: await session('Budget', { day: 2 }) };
+    };
+
+    it('regression: a move onto the free strip beside the town is accepted, and what is stored of the other session stays', async () => {
+      const { first, moving } = await laidOut(ann);
+      expect(await place(moving.id, freeStrip)).toEqual({ kind: 'placed' });
+      expect((await row(first.id)).worldArea).toEqual(shut);
+    });
+
+    it('regression: a move onto the place where that session is shown is refused, with its name only for who is in it', async () => {
+      const { first, moving } = await laidOut(ann);
+      expect(await place(moving.id, onShown)).toEqual({ kind: 'overlap', blocking: { id: first.id, title: 'Shut' } });
+      expect((await row(moving.id)).worldArea).toBeNull();
+    });
+
+    it('regression: for somebody who is not in it that place is taken too, and unnamed', async () => {
+      const { moving } = await laidOut(bob);
+      expect(await place(moving.id, onShown)).toEqual({ kind: 'overlap', blocking: null });
+      const { x, y, w, h } = shown;
+      expect(await store.takenByOthers(ground, ann)).toEqual([{ x, y, w, h }]);
+    });
+
+    it('regression: whoever lays out the World is told of the ground it is shown on', async () => {
+      await laidOut(ann);
+      const seen = await createWorldLayoutStore(db).change(ground, ann, (_stored, sessions) => ({ keep: null, answer: sessions }));
+      expect(seen).toHaveLength(2);
+      expect(seen).toEqual(expect.arrayContaining([shown, next]));
+    });
+  });
+
   it('regression: of a town that is moved and a session that is placed on the same ground at once, one is stored', async () => {
     const { id } = await session('Budget');
     const [town, placed] = await Promise.all([
@@ -202,9 +241,13 @@ describe('an area that comes along with a draft', () => {
 
   it('is not placed where nothing is free, nor for a session that is gone', async () => {
     const { id } = await session('Budget'), archived = await session('Archived', { status: 'archived' });
-    const { x, y, w, h } = WORLD_BOUNDS;
-    for (let part = 0; part < 9; part += 1) {
-      await session(`Part ${part}`, { area: { x: x + ((part % 3) * w) / 3, y: y + (Math.floor(part / 3) * h) / 3, w: w / 3, h: h / 3, hue: 200 } });
+    // All open ground is under sessions, the large stretches first: an area on closed ground would be in nobody's way.
+    const obstacles: GroundObstacle[] = [...fixedSites()];
+    for (const size of [{ w: 47, h: 31 }, { w: 23, h: 19 }, { w: open.w, h: open.h }]) {
+      for (let area = nearestSpotOn(ISLAND, { ...open, ...size }, obstacles); area; area = nearestSpotOn(ISLAND, { ...open, ...size }, obstacles)) {
+        obstacles.push({ id: `part:${obstacles.length}`, name: null, rect: area });
+        await session('Part', { area });
+      }
     }
     expect(await carry(id, open)).toEqual({ kind: 'full' });
     expect((await row(id)).worldArea).toBeNull();

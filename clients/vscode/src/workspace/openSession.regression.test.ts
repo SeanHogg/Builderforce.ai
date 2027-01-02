@@ -32,6 +32,15 @@ it("regression: it is the session a panel last went to, by its present name", as
   expect(await openSessionNow(ctx)).toMatchObject({ id: "s1", title: "Launch plan", durable: true });
 });
 
+it("regression: a panel pointed again at the session it is on makes that the open one", async () => {
+  const { sessionNote, openSessionNow } = await aWindow();
+  sessionNote()(session("s2"));
+  sessionNote()(session("s1"));
+  // The first panel's new note (`WorkspaceSurface.switchTo`).
+  sessionNote()(session("s2"));
+  expect(await openSessionNow(ctx)).toMatchObject({ id: "s2" });
+});
+
 it("regression: with no board opened yet it is the one this folder comes back to, and null when there is none", async () => {
   const { openSessionNow } = await aWindow();
   expect(await openSessionNow(ctx)).toMatchObject({ id: "s2", title: "Mine" });
@@ -53,6 +62,19 @@ it("a draft is answered without asking the workspace, and anything else is refus
   sessionNote()(session("d1", { durable: false, tenantId: undefined }));
   expect(await openSessionNow(ctx)).toMatchObject({ id: "d1", durable: false });
   expect(api.list).not.toHaveBeenCalled();
+});
+
+it("regression: a deleted session is not the open one any more", async () => {
+  const { sessionNote, forgetOpenSession, onOpenSession, openSessionNow } = await aWindow();
+  const heard = vi.fn();
+  sessionNote()(session("s1"));
+  onOpenSession(heard);
+  forgetOpenSession("another");
+  expect(heard).not.toHaveBeenCalled();
+  forgetOpenSession("s1");
+  expect(heard).toHaveBeenCalledOnce();
+  api.list.mockResolvedValue([{ id: "s2", title: "Mine", status: "active" }]);
+  expect(await openSessionNow(ctx)).toMatchObject({ id: "s2" });
 });
 
 it("tells who listens when the window goes to another session, and not when it stays", async () => {

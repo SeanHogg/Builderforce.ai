@@ -25,7 +25,7 @@ function glow(light: Mesh | null, lit: boolean) {
     if (light) (light.material as MeshStandardMaterial).emissiveIntensity = lit ? SOURCES_GLOW.lit : SOURCES_GLOW.dim;
 }
 
-const SOLIDS: readonly LandmarkPart[] = [
+export const SOLIDS: readonly LandmarkPart[] = [
     ...slab('green', 2, 2, 0.15),
     cyl('dark', 0, 0.15, 0, 0.45, 0.2, 0.3, 28), cyl('steel', 0, 0.35, 0, 0.18, 4.65, 0.1, 20), ...each([1.2, 2.2, 3.2], (y) => cyl('dark', 0, y, 0, 0.2, 0.1, 0.2, 20)),
     // The dish on its arm, with the feed in front of it, and a smaller one lower down.

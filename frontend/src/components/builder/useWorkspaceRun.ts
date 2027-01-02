@@ -58,7 +58,7 @@ export function useWorkspaceRun({ store, siteId, modality, files, setFiles, file
   const toast = useToast();
   const { mountFiles, runCommandAndWait, writeFile: writeRuntimeFile, startShell, startDevServer } = useProjectRuntime(String(store.id));
 
-  const { phase, step, previewUrl, manifestPreview, hasAgents, setPhase, setStep, setPreviewUrl, setManifestPreview, setHasAgents } = usePreviewState();
+  const { stopped, phase, step, previewUrl, manifestPreview, hasAgents, setPhase, setStep, setPreviewUrl, setManifestPreview, setHasAgents } = usePreviewState();
   // The app is not up any more. Leaving `live` also ends the run of an agent that works in it (`sessionRuntime`).
   const previewTaken = useCallback(() => {
     setPreviewUrl(undefined);
@@ -242,6 +242,7 @@ export function useWorkspaceRun({ store, siteId, modality, files, setFiles, file
     application: applicationControls,
     hasAgents,
     phase,
+    stopped,
     previewPhase: manifestPreview ?? phase,
     // The ONE place the step is decided: only a starting run has one — a stage event while the run is live, stopped,
     // failed or blocked (a service restarting inside a live session) never shows, and never lingers.

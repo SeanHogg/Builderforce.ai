@@ -12,13 +12,17 @@ import { onIntent, type BrainIntent } from '../bridge/vscodeBridge';
 /** A seeded chat that could not be created or opened is reported (the webview's console, as its other catches do), never dropped. */
 const reportIntentError = (error: unknown): void => console.error('[builderforce] host intent failed', error);
 
-export function useHostIntents({ persistence, projectId, setChatId, setInput, reloadChats, linkTicket, requestSend, t }: {
+export function useHostIntents({ persistence, projectId, setChatId, setInput, reloadChats, inviteAgent, onInviteFailed, linkTicket, requestSend, t }: {
   persistence: BrainPersistenceAdapter;
   /** The sidebar's project — a seeded chat lands there when its item names none. */
   projectId: number | null;
   setChatId: (id: number | null) => void;
   setInput: (text: string) => void;
   reloadChats: () => void;
+  /** Adds an agent to a chat's participants; rejects when it cannot. */
+  inviteAgent: (chatId: number, agent: { ref: string; kind: string }) => Promise<void>;
+  /** The agent a draft names is not in the chat that opened for it. Stable: a state setter. */
+  onInviteFailed: (chatId: number) => void;
   linkTicket: (chatId: number, ticket: { kind: string; ref: string }) => Promise<void>;
   /** A seed with `send`: submit the seeded draft through the composer's ONE submit door (once the seeded chat has rendered). */
   requestSend: () => void;
@@ -30,18 +34,21 @@ export function useHostIntents({ persistence, projectId, setChatId, setInput, re
         setChatId(null);
         setInput('');
       } else if (intent.kind === 'seed') {
-        if (intent.ticket) {
-          // A project-page row (roadmap/spec/…): create the chat eagerly, seed the
-          // prompt, and link the item — the rail then shows the linked ticket.
-          const ticket = intent.ticket;
-          const seedTitle = (ticket.title ?? intent.text ?? t('app.newChat', 'New chat')).slice(0, 60);
+        const { ticket, agent } = intent;
+        if (ticket || agent) {
+          // A project-page row (roadmap/spec/…) or a draft that names an agent: create the chat
+          // eagerly and seed the prompt. The item is linked (the rail then shows it); the agent
+          // joins BEFORE the chat is shown, so the participants read with it know the name.
+          const seedTitle = (ticket?.title ?? (intent.text?.trim() || t('app.newChat', 'New chat'))).slice(0, 60);
           persistence
-            .createChat({ title: seedTitle, projectId: ticket.projectId ?? projectId ?? null })
-            .then((chat) => {
+            .createChat({ title: seedTitle, projectId: ticket?.projectId ?? projectId ?? null })
+            .then(async (chat) => {
+              // One that cannot join is reported and told above the composer, and the person still gets their draft.
+              if (agent) await inviteAgent(chat.id, agent).catch((error: unknown) => { reportIntentError(error); onInviteFailed(chat.id); });
               setChatId(chat.id);
               setInput(intent.text ?? '');
               reloadChats();
-              void linkTicket(chat.id, ticket);
+              if (ticket) void linkTicket(chat.id, ticket);
               if (intent.send) requestSend();
             })
             .catch(reportIntentError);
@@ -76,7 +83,7 @@ export function useHostIntents({ persistence, projectId, setChatId, setInput, re
           .catch(reportIntentError);
       }
     });
-    // Same keys as before the lift: `setChatId` / `setInput` are stable setters.
+    // Same keys as before the lift: `setChatId` / `setInput` / `onInviteFailed` are stable setters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [persistence, reloadChats, t, linkTicket, projectId, requestSend]);
+  }, [persistence, reloadChats, t, inviteAgent, linkTicket, projectId, requestSend]);
 }

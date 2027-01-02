@@ -55,6 +55,8 @@ function WorldCompass({ fallback }: { fallback: number }) {
 }
 
 const navItem = (id: string, label: string, icon: IconBarItem['icon'], disabled: boolean): IconBarItem => ({ id, label, icon, disabled, data: { 'data-nav': id } });
+/** A control that is its word, as the design's Flat and ? are: no icon says it better. */
+const wordItem = (id: string, label: string, name: string, disabled: boolean): IconBarItem => ({ id, label, name, title: name, disabled, data: { 'data-nav': id } });
 
 export function WorldNavRail({ copy, rig, flat, onFlat, onHelp, fullScreen }: WorldNavRailProps) {
     const pick = (id: string) => {
@@ -97,9 +99,9 @@ export function WorldNavRail({ copy, rig, flat, onFlat, onHelp, fullScreen }: Wo
             {/* Flat / 3D names the view it goes to, so it is an action, not a pressed state beside a label that already swapped. */}
             <IconBar mode="actions" orientation="vertical" label={copy.navGroup} value={null} onPick={pick} items={[
                 navItem('in', copy.navIn, 'plus', pending), navItem('reset', copy.navReset, 'fit-view', pending),
-                navItem('flat', flat ? copy.nav3d : copy.navFlat, flat ? 'three-d' : 'minimap', !onFlat),
+                wordItem('flat', flat ? copy.nav3d : copy.navFlat, flat ? copy.nav3d : copy.navFlat, !onFlat),
                 ...(fullScreen ? [navItem('fullscreen', fullScreen.on ? copy.exitFullScreen : copy.fullScreen, fullScreen.on ? 'exit-fullscreen' : 'fullscreen', false)] : []),
-                navItem('help', copy.navHelp, 'help', !onHelp),
+                wordItem('help', '?', copy.navHelp, !onHelp),
             ]} />
         </div>
     );

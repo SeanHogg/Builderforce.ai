@@ -12,6 +12,12 @@ export interface GroundToolsCopy {
     /** Selects every object of a System; {name} is the System. */
     systemSelect: string;
     systemSelectAll: string;
+    systemRename: string;
+    /** Opens the field for the name; {name} is the System. */
+    systemRenameOf: string;
+    /** The field for the name. */
+    systemNameField: string;
+    systemNameSave: string;
     /** Nothing fits what was typed in the find box. */
     systemsNone: string;
     /** The camera goes there; {name} is a System, an object, a town or a session. */
@@ -34,6 +40,10 @@ export const GROUND_TOOLS_COPY_EN: GroundToolsCopy = {
     systemsIndependent: 'Independent objects',
     systemSelect: 'Select all of {name}',
     systemSelectAll: 'Select all',
+    systemRename: 'Rename',
+    systemRenameOf: 'Rename {name}',
+    systemNameField: 'Name of the system',
+    systemNameSave: 'Save',
     systemsNone: 'No object has that name',
     groundFly: 'Fly to {name}',
     mapHint: 'Select a place or an object to fly there.',

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** The ground of a World its host draws: this device's sessions and the towns, signed out and without a board, by the web's own code. */
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, render, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { WorldGround } from '@builderforce/knowledge-graph-view';
 import { setEmbedAuth } from '@/lib/auth';
@@ -17,13 +17,20 @@ vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')
   .realCatalogIntlMock((await import('@/i18n/messages/en.json')).default as Record<string, unknown>));
 vi.mock('@/lib/builderforceApi', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/lib/builderforceApi')>();
-  return { ...real, creationSessionsApi: { ...real.creationSessionsApi, world: seen.world } };
+  return { ...real, creationSessionsApi: { ...real.creationSessionsApi, world: seen.world, worldLayout: async () => ({ layout: { things: {}, scenery: {}, decor: {} }, canEdit: false }) } };
 });
 vi.mock('@/lib/pendingWork', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/pendingWork')>()),
   listPendingDrafts: seen.drafts, readHeldBoardNodes: async () => ({ nodes: new Map(), failed: [] }),
 }));
+/** The workspace's roster, and whether it was asked for. */
+const team = vi.hoisted(() => ({
+  read: vi.fn(), none: { members: [], loading: false, failed: false },
+  listed: { members: [{ kind: 'agent', id: 'cto-t7', name: 'Grace' }, { kind: 'agent', id: 'seat:finance', name: 'CFO', seat: 'CFO' }], loading: false, failed: false },
+}));
+vi.mock('@/lib/team/useTeamRoster', () => ({ useTeamRoster: (read = true) => { team.read(read); return read ? team.listed : team.none; } }));
 
+import { useWorldAreas, WorldAreasProvider } from '../worldBoard/worldAreas';
 import { HostedWorldGround } from './HostedWorldGround';
 
 const row = { id: 'saved', title: 'Saved', createdAt: '2027-01-01', worldArea: null, objectCount: 0, extent: null, needsYou: 0, running: false, canEdit: true };
@@ -35,7 +42,7 @@ async function ground(sessionId: string | undefined, readable = true) {
   const view = render(<HostedWorldGround ports={ports} sessionId={sessionId} readable={readable}><p>board</p></HostedWorldGround>);
   // The drafts and the workspace's sessions are read.
   await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0); }); });
-  return { last: () => setGround.mock.lastCall![0], unmount: view.unmount };
+  return { last: () => setGround.mock.lastCall![0], unmount: view.unmount, ports };
 }
 
 beforeEach(() => {
@@ -63,6 +70,54 @@ it('regression: with the workspace the host handed over its sessions stand too, 
   expect(last()!.sessions!.entered).toBe('saved');
   last()!.sessions!.enter('d1');
   expect(seen.push).toHaveBeenCalledWith('/create/d1');
+});
+
+it.each([
+  { who: 'signed out', claims: null, leads: ['idea CEO', 'make CTO', 'run CRO', 'measure CFO', 'reach CMO'] },
+  { who: 'signed in', claims: { tid: 7, sub: 'ann' }, leads: ['make Grace', 'measure CFO'] },
+])('regression: $who and with no board, a host\'s World has the same leads at its towns as the web\'s', async ({ claims, leads }) => {
+  if (claims) setEmbedAuth(token(claims));
+  team.read.mockClear();
+  const led = (towns: WorldGround['towns'] | undefined) => towns?.flatMap(({ id, lead }) => (lead ? [`${id} ${lead.name}`] : []));
+  const { last } = await ground(undefined);
+  expect(led(last()!.towns)).toEqual(leads);
+  cleanup();
+  expect(led(renderHook(useWorldAreas, { wrapper: WorldAreasProvider }).result.current.towns)).toEqual(leads);
+  // Signed out the workspace's roster is not asked for.
+  if (!claims) expect(team.read).not.toHaveBeenCalledWith(true);
+});
+
+it.each([null, { tid: 7, sub: 'ann' }])('regression: a host\'s World manages sessions as the web does, signed out too (%o)', async (claims) => {
+  if (claims) setEmbedAuth(token(claims));
+  const { manage } = (await ground(undefined)).last()!.sessions!;
+  for (const act of ['create', 'rename', 'contents', 'merge', 'unmerge', 'archive', 'unarchive', 'remove', 'restore', 'openChat', 'openObject'] as const) expect(manage![act], act).toBeTypeOf('function');
+});
+
+it('regression: an object of another session is gone to by its own address', async () => {
+  (await ground('d1')).last()!.sessions!.manage!.openObject!('saved', 'mail');
+  expect(seen.push).toHaveBeenCalledExactlyOnceWith('/create/saved?focus=mail');
+});
+
+it.each(['deleted', 'archived'] as const)('regression: the host is told when the session it is in was %s, and of no other', async (kind) => {
+  const { last, ports } = await ground('d1'), { desk } = last()!.sessions!.manage!;
+  act(() => desk.did({ kind, id: 'saved', title: 'Saved' }));
+  expect(ports.onGone).not.toHaveBeenCalled();
+  act(() => desk.did({ kind, id: 'd1', title: 'Draft' }));
+  expect(ports.onGone).toHaveBeenCalledExactlyOnceWith('d1');
+  act(() => { for (const step of desk.state.steps) desk.undone(step); });
+});
+
+it('regression: a session that left this World, came back elsewhere and is entered again is not told as gone, until it leaves once more', async () => {
+  const { desk } = (await ground(undefined)).last()!.sessions!.manage!;
+  act(() => desk.did({ kind: 'archived', id: 'd1', title: 'Draft' }));
+  cleanup();
+  const { ports } = await ground('d1');
+  act(() => desk.did({ kind: 'moved', id: 'd1', title: 'Draft', before: null }));
+  expect(ports.onGone).not.toHaveBeenCalled();
+  act(() => desk.did({ kind: 'archived', id: 'd1', title: 'Draft' }));
+  expect(ports.onGone).toHaveBeenCalledExactlyOnceWith('d1');
+  act(() => { for (const step of desk.state.steps) desk.undone(step); });
+  expect(ports.onGone).toHaveBeenCalledOnce();
 });
 
 it('regression: while the workspace cannot be read no sessions are offered, so the World can say why; the towns stay', async () => {

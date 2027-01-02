@@ -1,16 +1,18 @@
 import { useCallback, useState } from 'react';
-import { useTranslations } from 'next-intl';
 import { useToast } from '@/components/ToastProvider';
+import { useLatestCallback } from '@/hooks/useLatestCallback';
 import { collectionsApi } from '@/lib/collectionsApi';
 import type { BulkEntityKey } from './descriptor';
 import type { BulkAction, BulkResult, BulkSkipReason } from './collectionTypes';
+import { useBulkResult, type BulkUndoPorts } from './useBulkResult';
 
 /**
  * useBulkAction — the ONE-request bulk mutation every Collection shares
  * (PRD 47 §3.1). It issues a single `collectionsApi.bulk` call regardless of
  * the id count (the F6 429 was a per-id fan-out), then refetches the page,
  * clears the selection, and surfaces a toast with the succeeded/skipped counts
- * and the skip reasons expandable.
+ * and the skip reasons expandable. What the entity can take back has an Undo
+ * in that toast (`useBulkResult`). A dry run only answers: nothing was done, so nothing is said.
  */
 export interface RunBulkOptions {
   action: BulkAction;
@@ -30,52 +32,40 @@ export interface BulkActionApi {
 
 export function useBulkAction(
   entity: BulkEntityKey,
-  opts: { refetch: () => void; clearSelection: () => void },
+  opts: BulkUndoPorts & {
+    clearSelection: () => void;
+    /** See `CollectionDescriptor.refuseMerge`. */
+    refuseMerge?: ((ids: string[]) => Promise<string | null>) | undefined;
+  },
 ): BulkActionApi {
-  const t = useTranslations('common.collection');
   const toast = useToast();
-  const [busy, setBusy] = useState(false);
   const [lastSkipped, setLastSkipped] = useState<{ id: string; reason: BulkSkipReason }[]>([]);
+  const refetch = useLatestCallback(opts.refetch);
+  const clearSelection = useLatestCallback(opts.clearSelection);
+  const { refuseMerge, undoMerge, cameBack } = opts;
+  const { tell, attempt, busy } = useBulkResult(entity, { refetch, undoMerge, cameBack });
 
-  const run = useCallback(
-    async (o: RunBulkOptions): Promise<BulkResult | null> => {
-      setBusy(true);
-      try {
-        const result = await collectionsApi.bulk(entity, {
-          action: o.action,
-          ids: o.ids,
-          targetId: o.targetId,
-          dryRun: o.dryRun,
-        });
-        setLastSkipped(result.skipped);
-        // Toast: "{verb} {n}" plus a skipped count, reasons expandable.
-        const verbKey = `${o.action}Done`;
-        const succeeded = result.succeeded.length;
-        const skipped = result.skipped.length;
-        if (skipped > 0) {
-          const reasons = result.skipped
-            .map((s) => `${o.labelFor?.(s.id) ?? s.id}: ${t(`skipReason.${s.reason}`)}`)
-            .join(' · ');
-          toast.success(t('bulkResultSkipped', { verb: t(verbKey), count: succeeded, skipped }), {
-            title: reasons,
-          });
-        } else {
-          toast.success(t('bulkResult', { verb: t(verbKey), count: succeeded }));
-        }
-        if (!o.dryRun) {
-          opts.refetch();
-          opts.clearSelection();
-        }
-        return result;
-      } catch {
-        toast.error(t('bulkFailed'));
+  const run = useCallback((o: RunBulkOptions): Promise<BulkResult | null> => attempt(async () => {
+    if (o.action === 'merge' && !o.dryRun && refuseMerge) {
+      const why = await refuseMerge([...new Set([...o.ids, ...(o.targetId ? [o.targetId] : [])])]);
+      if (why !== null) {
+        toast.error(why);
         return null;
-      } finally {
-        setBusy(false);
       }
-    },
-    [entity, opts, t, toast],
-  );
+    }
+    const result = await collectionsApi.bulk(entity, {
+      action: o.action,
+      ids: o.ids,
+      targetId: o.targetId,
+      dryRun: o.dryRun,
+    });
+    if (o.dryRun) return result;
+    setLastSkipped(result.skipped);
+    tell(result, o);
+    refetch();
+    clearSelection();
+    return result;
+  }), [attempt, clearSelection, entity, refetch, refuseMerge, tell, toast]);
 
   return { run, busy, lastSkipped };
 }

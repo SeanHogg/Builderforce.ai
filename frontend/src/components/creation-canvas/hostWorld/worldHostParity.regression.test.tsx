@@ -30,7 +30,7 @@ vi.mock('@builderforce/knowledge-browser', async (importOriginal) => ({
 }));
 vi.mock('./WorldSessionControls', () => ({ WorldSessionControls: () => <p>controls</p> }));
 /** What stands round the canvas in both hosts: the person's sessions while a board is open, and the towns always. */
-const onGround = vi.hoisted(() => ({ list: [], towns: [] }));
+const onGround = vi.hoisted(() => ({ list: [], towns: [{ id: 'make', name: 'Make', hue: 'areaMake', places: [], lead: { id: 'cto', name: 'CTO', area: 'make', is: (ref: string) => ref === 'cto' } }] }));
 vi.mock('@/lib/canvas/WorldSessionsContext', async () => {
   const { useMemo: kept } = await import('react');
   return {
@@ -45,13 +45,16 @@ import { CanvasWorldSurface } from '../CanvasWorldSurface';
 import { HostedWorldGround } from './HostedWorldGround';
 import { HostedWorldSurface, type HostedWorldSurfaceProps } from './HostedWorldSurface';
 import { HostWorldProvider } from './hostWorldContext';
+import { leaveBuild, startBuild } from '../worldBuild/worldBuildStore';
+import { worldLayoutState } from '@/lib/canvas/worldLayoutStore';
 
-type Shown = Partial<Pick<AgentWorldSurfaceProps, 'editing' | 'people' | 'interior' | 'room' | 'recorded' | 'placePanels' | 'tabPanels' | 'controls' | 'sessions' | 'towns' | 'absent'>>;
+type Shown = Partial<Pick<AgentWorldSurfaceProps, 'editing' | 'people' | 'interior' | 'room' | 'recorded' | 'placePanels' | 'tabPanels' | 'controls' | 'sessions' | 'towns' | 'build' | 'absent'>>;
 /** Where each capability arrives in the World. */
 const IN_WORLD: Record<keyof WorldCapabilities, (props: Shown) => unknown> = {
   editing: ({ editing }) => editing, people: ({ people }) => people, interior: ({ interior }) => interior, room: ({ room }) => room,
   roomTab: ({ placePanels }) => placePanels?.room, recorded: ({ recorded }) => recorded, sessionAgents: ({ tabPanels }) => tabPanels?.agents,
   controls: ({ controls }) => controls, sessions: ({ sessions }) => sessions, towns: ({ towns }) => towns,
+  build: ({ build }) => build,
 };
 /** What is said to be missing at one place: each reason with its words. */
 function toldAt(place: ReactNode): (string | null | undefined)[][] {
@@ -103,7 +106,45 @@ const shownBy = async (host: keyof typeof HOSTS, props: HostedWorldSurfaceProps 
 };
 
 beforeEach(() => { seen.props = undefined; });
-afterEach(cleanup);
+afterEach(() => { cleanup(); leaveBuild(); });
+
+describe('regression: Build is the same in every host', () => {
+  /** With a session's board, and the whole World with none. */
+  const WORLDS: Record<string, () => ReactElement> = {
+    'the web, in a session': () => HOSTS.web(given),
+    'the web, over the whole World': () => <CanvasWorldSurface projectId={null} library={<p>sessions</p>} />,
+    'the editor, in a session': () => HOSTS.editor(given),
+    'the editor, with no board': () => HOSTS.editor(null),
+  };
+  const draw = async (tree: ReactElement) => { await act(async () => { render(<CanvasBoardBridgeProvider value={board}>{tree}</CanvasBoardBridgeProvider>); }); };
+  const build = () => (seen.props as Shown).build;
+
+  it.each(Object.keys(WORLDS))('regression: %s has the ground as it is laid out, and the tool while Build is on', async (name) => {
+    await draw(WORLDS[name]!());
+    expect(build()!.layout).toBe(worldLayoutState().layout);
+    expect(build()!.tool).toBeNull();
+    act(() => startBuild('landscape'));
+    expect(build()!.tool).toMatchObject({ mode: 'landscape', paint: null, picked: null, carry: null });
+    act(() => build()!.tool!.leave());
+    expect(build()!.tool).toBeNull();
+  });
+
+  it('regression: a World that is not the page\'s own is not built on', async () => {
+    await draw(<CanvasWorldSurface {...BARE} />);
+    act(() => startBuild());
+    expect(build()!.tool).toBeNull();
+  });
+
+  it('regression: the editor\'s World has the Build button where no board is, and signed out it says why it cannot be used', async () => {
+    await draw(HOSTS.editor(null));
+    const button = screen.getByTestId('whole-world-build');
+    expect(screen.getByTestId('header')).toContainElement(button);
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button.title).not.toBe('');
+    act(() => button.click());
+    expect(build()!.tool).toBeNull();
+  });
+});
 
 describe('regression: one World in every host', () => {
   it.each(['web', 'editor'] as const)('regression: %s offers every capability of the contract', async (host) => {
@@ -131,8 +172,17 @@ describe('regression: one World in every host', () => {
     expect(web.towns).toBe(onGround.towns);
     const editor = await told('editor');
     expect(editor.towns).toBe(onGround.towns);
-    expect(editor.missing).toEqual(web.missing);
+    // The page has the whole World's Build button in its own header; the editor's World has it in the World's.
+    expect(editor.missing).toEqual(web.missing.filter((name) => name !== 'controls'));
     expect(editor.reasons.flat().map(([reason]) => reason)).toEqual(['noSession', 'noSession', 'noSession']);
+  });
+
+  it.each(['web', 'editor'] as const)('regression: %s gives the World the leads of its towns, with no board and with one', async (host) => {
+    for (const props of [null, given]) {
+      const { towns } = await shownBy(host, props);
+      expect(towns?.map(({ lead }) => lead?.name)).toEqual(['CTO']);
+      cleanup();
+    }
   });
 
   it('regression: the same people stand in both, and the session\'s agents are drawn in the host\'s own panel', async () => {

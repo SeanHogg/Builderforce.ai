@@ -11,6 +11,7 @@
 
 import { desc, eq, sql } from 'drizzle-orm';
 import { CANVAS_WIDGET_RESOURCE_TYPE } from '@builderforce/canvas-widget-protocol';
+import { objectsKeepingSystemNames, systemNameOn } from '@builderforce/creation-canvas-contract';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import {
@@ -30,6 +31,7 @@ import { broadcastRoom, creationSessionRoomName } from '../../infrastructure/rel
 import { commitBoardGraph } from '../canvas/commitBoardGraph';
 import { isUuid } from '../../domain/shared/uuid';
 import type { GraphConnectionInput, GraphObjectInput } from '../creation/creationGraphWriter';
+import { objectsHeldByOthers } from '../creation/objectLocks';
 import type { KeptRooms } from '../creation/storedRoomGuard';
 import { emitWebhookEvent, type WebhookEvent } from '../seams/webhookService';
 
@@ -158,6 +160,19 @@ export async function readPublicBoardGraph(db: Db, env: Env, board: PublicBoardR
       };
     },
   );
+}
+
+/**
+ * The board without one of its items. Its connections go with it: the graph validator would reject the write otherwise, and refusing to
+ * delete a connected item makes an integration unable to clean up after itself. The System it was in keeps its name; a key is nobody, so
+ * any running lease is somebody else's.
+ */
+export async function publicGraphWithoutItem(db: Db, board: PublicBoardRow, graph: PublicBoardGraph, item: GraphObjectInput): Promise<PublicBoardGraph> {
+  const held = systemNameOn(item.content) ? await objectsHeldByOthers(db, board.id, '', new Date()) : [];
+  return {
+    objects: objectsKeepingSystemNames(graph, graph.objects.filter((object) => object.id !== item.id), new Set(held.map(({ id }) => id))),
+    connections: graph.connections.filter((edge) => edge.sourceObjectId !== item.id && edge.targetObjectId !== item.id),
+  };
 }
 
 /**

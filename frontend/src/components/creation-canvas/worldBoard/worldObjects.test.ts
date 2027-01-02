@@ -15,6 +15,15 @@ describe('a board object on the World\'s ground', () => {
     expect(groundCentreToBoard(object, { width: 300, height: 200 })).toEqual({ x: 120, y: -40 });
   });
 
+  it('regression: says what kind it is, which decides the model it stands as', () => {
+    expect(groundObjectOf(node({ kind: 'chart' }), same)!.object.kind).toBe('chart');
+  });
+
+  it('regression: carries the name of its System when it keeps one', () => {
+    expect(groundObjectOf(node({ kind: 'note', systemName: 'Launch' }), same)!.object.systemName).toBe('Launch');
+    expect(groundObjectOf(node({ kind: 'note' }), same)!.object).not.toHaveProperty('systemName');
+  });
+
   it('has no placement without a position, so the World gives it a slot of its own', () => {
     expect(groundObjectOf({ id: 'n1', data: { kind: 'note', title: 'One' } } as unknown as CreationFlowNode, same)).toBeNull();
   });

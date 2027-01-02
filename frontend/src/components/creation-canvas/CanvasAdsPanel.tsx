@@ -34,7 +34,7 @@ export interface CanvasAdsPanelProps {
 
 export function CanvasAdsPanel({ onClose }: CanvasAdsPanelProps) {
   const t = useTranslations('canvas.ads');
-  const { ready, loading } = useAdAccounts();
+  const { ready, loading, session } = useAdAccounts();
   const [chosen, setChosen] = useState<Mode | null>(null);
 
   // Opens on the job there is one to do: accounts when nothing can spend yet, campaigns
@@ -61,9 +61,10 @@ export function CanvasAdsPanel({ onClose }: CanvasAdsPanelProps) {
         ]}
       />
 
-      {mode === 'accounts' && <AdAccountsTab />}
-      {mode === 'campaigns' && <AdCampaignsTab />}
-      {mode === 'insights' && <AdInsightsTab />}
+      {/* By session: what a tab read or had picked for one workspace is never launched in another. */}
+      {mode === 'accounts' && <AdAccountsTab key={session} />}
+      {mode === 'campaigns' && <AdCampaignsTab key={session} />}
+      {mode === 'insights' && <AdInsightsTab key={session} />}
     </aside>
   );
 }

@@ -1,6 +1,10 @@
 /* The timeline as the mockup draws it (footer.time, #lanes, .rdot, .srcbtn, .budget: mockup 364-376, 92-94). Tokens only, so dark and light both hold. */
-.aw-timeline .aw-timeplot { height:50px; border-radius:6px; background:var(--bf-surface-2); }
+/* The strip has no ground of its own: the canvas draws one under real activity, and a thin track where nothing happened yet. */
+.aw-timeline .aw-timeplot { height:50px; border-radius:6px; background:none; }
 .aw-timeline .aw-lanes { border-radius:6px; cursor:pointer; }
+.aw-timeline > .bf-iconbar .bf-iconbar__item { border-color:var(--bf-border); color:var(--bf-text); background:var(--bf-surface-2); }
+.aw-timeline > .bf-iconbar .bf-iconbar__item:hover { border-color:var(--stage-focus,var(--bf-accent)); }
+.aw-timeline .aw-clock { font:600 12px/1 ui-monospace,Consolas,monospace; color:var(--bf-text); }
 
 /* The source button is the ONE live indicator: a pulsing red dot at the live head, a hollow one when scrubbed back, none in a commit replay. */
 .aw-srcbtn { display:inline-flex; align-items:center; gap:6px; min-width:0; max-width:300px; white-space:nowrap; }

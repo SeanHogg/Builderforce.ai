@@ -7,7 +7,7 @@ import type { AgentWorldCopy } from '../../../viewSpec/agentWorldTypes';
 import { finishResize, type ManagedSessions } from '../../../viewSpec/sessions/sessionActions';
 import { useDeskAim, useDeskState, type GroundTask, type SessionDesk } from '../../../viewSpec/sessions/sessionDesk';
 import { canMerge } from '../../../viewSpec/sessions/sessionMoves';
-import { aimText, problemText } from '../../../viewSpec/sessions/sessionWords';
+import { aimText, problemText, whyNotThere } from '../../../viewSpec/sessions/sessionWords';
 import { SessionActionRow } from '../../../viewSpec/sessions/SessionActionRow';
 import type { StageBus } from '../../anchor/stageBus';
 import { useStageFrame } from '../../interaction/project';
@@ -31,7 +31,7 @@ export function SessionTag({ bus, desk, title, copy }: { bus: StageBus; desk: Se
         node.style.left = `${Math.round(clampTo(xy[0]!, left, Math.max(left, projector.width - RAIL_PX - half)))}px`;
         node.style.top = `${Math.round(clampTo(xy[1]! - TAG_GAP, TAG_TOP, Math.max(TAG_TOP, projector.height - TAG_GAP)))}px`;
     });
-    return <div ref={el} className="aw-session-tag" data-state={aim?.refusal ? 'refused' : aim?.stoppedBy ? 'stopped' : undefined} hidden role="status" data-testid="aw-session-tag">
+    return <div ref={el} className="aw-session-tag" data-state={aim && whyNotThere(aim) ? 'refused' : aim?.stoppedBy ? 'stopped' : undefined} hidden role="status" data-testid="aw-session-tag">
         <b>{title}</b>{aim ? <span>{aimText(aim, copy)}</span> : null}
     </div>;
 }

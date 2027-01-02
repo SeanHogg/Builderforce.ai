@@ -6,7 +6,7 @@
 
 import { BufferAttribute, CircleGeometry, type BufferGeometry } from 'three';
 import { mergeSolids, type MergedGeometry } from '../../solids/mergeSolids';
-import { isOwn, type ModelPart, type ModelTone } from './objectModels';
+import { isOwn, type ModelPart, type ModelTone } from './modelParts';
 
 export interface ModelLayer {
     readonly key: string;

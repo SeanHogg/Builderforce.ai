@@ -9,8 +9,8 @@ import { handleTag, type HandleTag } from '../interaction/affordances';
 import { placeActions, type WorkspaceSiteValue } from './hq/siteContext';
 import { kindOfPlace } from './placeRegistry';
 
-/** What a place's tag may add: a name other than the row's, a stage halo, and its own Run / Publish (`placeActions`). */
-export type PlaceHandleExtra = Partial<Pick<HandleTag, 'name' | 'highlight' | 'actions' | 'alsoOpens'>>;
+/** What a place's tag may add: a name other than the row's, a stage halo, its own Run / Publish (`placeActions`), and that it is pointed at part by part. */
+export type PlaceHandleExtra = Partial<Pick<HandleTag, 'name' | 'highlight' | 'actions' | 'alsoOpens' | 'apart'>>;
 
 /** The tag of ONE place row's object. `running` undefined ⇒ the object does not run. */
 export function placeHandle(row: AgentWorldRow, running?: boolean, extra: PlaceHandleExtra = {}): ReturnType<typeof handleTag> {
@@ -20,6 +20,7 @@ export function placeHandle(row: AgentWorldRow, running?: boolean, extra: PlaceH
         ...(extra.highlight ? { highlight: true } : {}),
         ...(extra.actions ? { actions: extra.actions } : {}),
         ...(extra.alsoOpens?.length ? { alsoOpens: extra.alsoOpens } : {}),
+        ...(extra.apart ? { apart: true } : {}),
     });
 }
 

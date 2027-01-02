@@ -50,6 +50,8 @@ export interface HandleTag {
     highlight?: boolean;
     /** Further places this one object stands for (the HQ's Room design, the board's Ideas): one Open chip each. */
     alsoOpens?: readonly { id: string; name: string }[];
+    /** The pointer is on the object only within one of its group's own children, not anywhere in the box round them all. */
+    apart?: true;
 }
 
 /** An agent's interaction key (the picked key `AgentFigures` rings). */
@@ -84,6 +86,8 @@ export interface Target {
     /** Its box in world units (the hover rim) and the radius of its ground ring. */
     min: Vec3;
     max: Vec3;
+    /** The boxes the pointer is on it in, all within the one above. Absent ⇒ that one. */
+    boxes?: readonly { min: Vec3; max: Vec3 }[];
     radius: number;
     /** The stage slot it stands at (a mark, or an agent's focus): the existing nav centres it. -1 ⇒ none. */
     slot: number;

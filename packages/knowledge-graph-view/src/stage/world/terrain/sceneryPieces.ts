@@ -117,8 +117,14 @@ export const lamp = (x: number, z: number, scale = 1): ScenerySolid[] => [
 ];
 
 /** How wide a road between two towns is, its edges included. */
-export const ROAD_WIDTH = 2.6;
+const ROAD_WIDTH = 2.6;
 const DASH = { every: 1.6, length: 0.7 } as const;
+
+/** Where a road turns: a round plate under the ends of both lengths, as high as they are. */
+export const roadBend = (x: number, z: number): ScenerySolid[] => [
+    log('townRoadEdge', x, 0.06, z, ROAD_WIDTH, 0.05),
+    log('townRoad', x, 0.1, z, ROAD_WIDTH - 0.4, 0.05),
+];
 
 /** One length of a road, `turn` being the way it runs (0 is +z). */
 export function roadLength(x: number, z: number, length: number, turn: number): ScenerySolid[] {

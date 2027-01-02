@@ -40,6 +40,8 @@ export interface WorldObjectPlacement extends GroundRect {
     outlets?: readonly { id: string; name: string }[];
     /** Landmark `ink`: its marks. */
     ink?: readonly GroundStroke[];
+    /** The name people gave the System it is in, when this object carries it (`systemNameOf`). */
+    systemName?: string;
 }
 
 /** A connection, drawn as a labelled path on the ground. */
@@ -124,6 +126,8 @@ export interface WorldCamera {
     groundAt(clientX: number, clientY: number): { x: number; z: number } | null;
     /** Flies so the rectangle fits. `width` and `depth` also bound how near it comes; `y` is the height looked at (absent ⇒ the ground). */
     focus(rect: GroundRect & { y?: number }): void;
+    /** Flies to look over an area as a person enters it: from its front, leaning, from as far out as it needs. Absent ⇒ `focus` does. */
+    enter?(rect: GroundRect): void;
     /** What is in view: the centre and the ground width across the middle of the stage. */
     view(): { x: number; z: number; width: number };
     /** Flies to a centre and a ground width. */
@@ -148,6 +152,8 @@ export interface WorldEditing {
     resize(id: string, size: { width: number; depth: number; x?: number; z?: number }): void;
     /** Opens an object that is put away (`WorldObjectPlacement.collapsed`): what its resize grip does first. */
     expand?(id: string): void;
+    /** Keeps the name of a System on this object of it (`systemNameOf`), and answers false when it was refused. Absent ⇒ this person cannot rename one. */
+    nameSystem?(carrier: string, name: string): boolean;
     /** False ⇒ nothing can be connected now, so no object has a connect grip. Absent ⇒ it can. */
     connectable?: boolean;
     canConnect(from: string, to: string): boolean;

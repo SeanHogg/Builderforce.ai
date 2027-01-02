@@ -11,6 +11,8 @@ export default [
   // toolchain in the repository, and this is the gate every change goes through.
   // The guard derives its own repo root, so the cwd it runs from does not matter.
   ['check:source-package-graph', '../../scripts/check-source-package-graph.mjs'],
+  // Its rule modules (scripts/lib/sourceGraph*.mjs), each on a repo of a few files. Plain node:test.
+  ['check:source-graph-rules', '../../scripts/lib/sourceGraphRules.test.mjs'],
   // Its rule 10 (a wrangler bundle resolves through its project's paths), pinned. Plain node:test.
   ['check:wrangler-bundles-rule', '../../scripts/lib/wranglerBundles.test.mjs'],
   // The .NET runtime bundle mirror's rules (lockfile version, keys, manifest-last, hash check), pinned. Plain node:test.

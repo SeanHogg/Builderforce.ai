@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ISLAND, fixedSites, isDryArea } from './worldGround/index';
 import { DESIGN_LAYOUT, WORLD_LAYOUT_MAX, type Decoration, type WorldLayout } from './worldLayout';
-import { decorInArea, decorationRect, layoutRefusal, type LayoutGround } from './worldLayoutRule';
+import { decorInArea, decorationRect, layoutRefusal, readLayoutRefusal, type LayoutGround } from './worldLayoutRule';
 
 const ground: LayoutGround = { sites: fixedSites(), isDry: (rect) => isDryArea(ISLAND.facts, rect), sessions: [] };
 /** Open dry land, as the ground itself has it. */
@@ -82,6 +82,31 @@ describe('scenery', () => {
     expect(layoutRefusal(DESIGN_LAYOUT, { scenery: { 'pine:1': { dx: 1, dz: 1 } } }, { ...ground, scenery })).toMatchObject({ reason: 'taken', by: 'hq' });
     expect(layoutRefusal(DESIGN_LAYOUT, { scenery: { 'pine:1': { dx: 1, dz: 1 } } }, ground)).toBeNull();
     expect(layoutRefusal(DESIGN_LAYOUT, { scenery: { 'pine:1': { off: true } } }, { ...ground, scenery })).toBeNull();
+  });
+});
+
+describe('a refusal as it came over the wire', () => {
+  it.each([
+    { reason: 'water', id: 'town:make' }, { reason: 'taken', id: 'd-1', by: 'session' },
+    { reason: 'full', part: 'things' }, { reason: 'full', part: 'scenery' }, { reason: 'full', part: 'decor' },
+  ] as const)('regression: is read as it was sent: $reason', (refusal) => {
+    expect(readLayoutRefusal(JSON.parse(JSON.stringify({ refusal })))).toEqual(refusal);
+  });
+
+  it('regression: tells of a thing that somebody changed', () => {
+    expect(readLayoutRefusal({ refusal: { reason: 'changed', id: 'town:make' } })).toEqual({ reason: 'changed', id: 'town:make' });
+    expect(readLayoutRefusal({ refusal: { reason: 'changed' } })).toBeNull();
+  });
+
+  it('regression: keeps only what a refusal says', () => {
+    expect(readLayoutRefusal({ refusal: { reason: 'water', id: 'd-1', by: 'hq', more: 1 } })).toEqual({ reason: 'water', id: 'd-1' });
+  });
+
+  it.each([
+    [undefined], [null], ['water'], [{}], [{ refusal: null }], [{ refusal: 'water' }], [{ refusal: { reason: 'water' } }], [{ refusal: { reason: 'taken', id: 'd-1' } }],
+    [{ refusal: { reason: 'taken', id: 'd-1', by: 3 } }], [{ refusal: { reason: 'full', part: 'sky' } }], [{ refusal: { reason: 'moon', id: 'd-1' } }],
+  ])('regression: is none when it cannot be read: %j', (details) => {
+    expect(readLayoutRefusal(details)).toBeNull();
   });
 });
 

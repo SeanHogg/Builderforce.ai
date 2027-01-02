@@ -35,10 +35,13 @@ import { ingestServerTitle, listBoardsWithTies, readBoard, type BoardReplica } f
 import { isBoardAccepted } from './boardSyncOutcome';
 import { canEditSession } from '@/lib/creationSessionTypes';
 import { readBoardHeader, type BoardHeader } from './boardHeader';
+import { boardHeaderChanges, type BoardHeaderPatch } from './boardHeaderPatch';
 import { readBoardObjects, type BoardObjectsRead } from './boardObjectsRead';
 import type { BoardPayload } from './boardRecords';
 import { createBoardRecord, ensureBoardRecord } from './boardRecord';
 import { draftTouched, isHostDraft, nothingOnBoard } from './hostDrafts';
+import { holdPutAway, putAwayExpired, releasePutAway, unlessKept } from './putAwayDrafts';
+import { saveWaiting } from './waitingSaves';
 
 export { carryDraftArea, carryOwedAreas } from './draftArea';
 export { claimDrafts, moveOldDraft } from './draftClaim';
@@ -211,11 +214,15 @@ export async function listWorkspaceBoards(): Promise<LocalCreationEntry[]> {
   return entries((destination) => destination.kind === 'bound' && destinationKey(destination) === mine, true);
 }
 
-/** Deletes the drafts that were put away (`BoardPayload.putAway`) before now. */
-export async function deletePutAwayDrafts(): Promise<void> {
+/** Deletes the drafts that were put away and that nobody can bring back any more (`putAwayDrafts.ts`). */
+export async function deletePutAwayDrafts(now = Date.now()): Promise<void> {
   const runtime = await bound().runtime();
   if (!runtime) return;
-  for (const { boardId, putAway } of (await heldBoards(runtime.store)).boards) if (putAway) await removeLocalCreationSession(boardId);
+  for (const entry of (await heldBoards(runtime.store)).boards) {
+    if (!putAwayExpired(entry, now)) continue;
+    // It may have come back, or be a workspace's, since the list was read: its header says, as it is deleted.
+    await unlessKept(entry.boardId, () => removeLocalCreationSession(entry.boardId, ({ destination, payload: { putAway }, updatedAt }) => putAwayExpired({ destination, putAway, updatedAt }, now)));
+  }
 }
 
 /**
@@ -268,25 +275,21 @@ export interface AskServer { title?: string }
 
 /**
  * Rename, file or change the mode of a board — the header, which syncs. Answers `AskServer`, with nothing
- * written, when the change is the server's to make: this device holds no such board (or has no storage), or
- * the patch is a name its journal would not carry (`serverTakesName`).
+ * written, when the change is the server's to make: this device holds no such board (or has no storage), the patch takes the
+ * name of a workspace's board away (`title` null), or it is a name its journal would not carry (`serverTakesName`). A draft is put away with everything this page
+ * still had to save on it, or not at all: a save after it would bring the draft back.
  */
 export async function updateLocalCreationSession(
   boardId: string,
-  patch: { title?: string; folder?: string | null; mode?: ChatMode; role?: BoardPayload['role']; worldArea?: SessionArea | null; putAway?: boolean },
+  patch: BoardHeaderPatch,
 ): Promise<AskServer | undefined> {
+  if (patch.putAway) await saveWaiting(boardId);
   const runtime = await bound().runtime();
   let header = runtime ? await readBoardHeader(runtime.store, boardId) : undefined;
   // Merge only the edited fields inside the transaction. A concurrent role refresh
   // or mode change must never replay a title read before the person's rename.
-  const changes: BoardPayload = {};
-  const title = givenBoardName(patch.title)?.slice(0, 80);
-  if (title) changes.title = title;
-  // A move replaces the server's last word on the folder too, or that would go on being shown. null: in no folder.
-  if (patch.folder !== undefined) Object.assign(changes, { folder: patch.folder?.trim().slice(0, 120) || null, serverFolder: undefined });
-  if (patch.mode) changes.mode = patch.mode;
-  if (patch.worldArea !== undefined) changes.worldArea = patch.worldArea;
-  if (patch.putAway !== undefined) changes.putAway = patch.putAway;
+  const changes = boardHeaderChanges(patch), { title } = changes;
+  if (patch.putAway) await holdPutAway(boardId);
   if (runtime && !header && isHostDraft(boardId) && Object.keys(changes).length) {
     // The person's own doing, and no server has this board to ask. It is made with what they set.
     await ensureBoard(boardId, changes);
@@ -295,9 +298,13 @@ export async function updateLocalCreationSession(
     for (const field of Object.keys(changes) as (keyof BoardPayload)[]) if ((header?.payload[field] ?? null) === (changes[field] ?? null)) delete changes[field];
   }
   if (!runtime || !header) return {};
-  if ((patch.title !== undefined || patch.folder !== undefined) && await serverTakesName(runtime.store, header)) return { title: header.payload.title ?? '' };
+  const ask: AskServer = { title: header.payload.title ?? '' };
+  // A header without a name says nothing of the name there (`syncedBoardPayload`), so taking one away is asked.
+  if (patch.title === null && header.destination.kind === 'bound') return ask;
+  if ((patch.title !== undefined || patch.folder !== undefined) && await serverTakesName(runtime.store, header)) return ask;
   if (patch.role && patch.role !== header.payload.role) changes.role = patch.role;
   if (Object.keys(changes).length) await updateBoardHeader(runtime.ctx, boardId, changes);
+  if (patch.putAway === false) releasePutAway(boardId);
   // A name is something on a draft, as an object is.
   if (title) draftTouched(boardId);
   return undefined;
@@ -314,13 +321,13 @@ export async function recordServerTitle(boardId: string, title: string, held?: s
 
 /**
  * Delete a board: tombstoned (it syncs as a delete), its local bytes released, and — only once the
- * delete has committed — its sidecars swept. A failed delete keeps the checkpoints with the board.
+ * delete has committed — its sidecars swept. A failed delete keeps the checkpoints with the board, and so does `still` saying no of its header.
  */
-export async function removeLocalCreationSession(boardId: string): Promise<void> {
+export async function removeLocalCreationSession(boardId: string, still?: (header: BoardHeader) => boolean): Promise<void> {
   const runtime = await bound().runtime();
   const replica = runtime ? await readBoard(runtime.store, boardId) : undefined;
   if (runtime && replica) {
-    await deleteBoard(runtime.ctx, boardId);
+    if (!await deleteBoard(runtime.ctx, boardId, still)) return;
     for (const media of replica.media) await runtime.blobs.delete(media.id);
   }
   bound().afterRemove?.(boardId);

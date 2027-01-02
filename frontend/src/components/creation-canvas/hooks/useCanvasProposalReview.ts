@@ -6,6 +6,7 @@ import type { ProposedCanvasChange } from '@/domains/canvas/domain/canvasChange'
 import { persistCanonicalProjectPrd } from '../canvasProjectSync';
 import { canvasPlacementFlags } from '@/domains/canvas/domain/canvasObject';
 import { associateBrainWithArtifacts } from '@/domains/canvas/domain/canvasBoard';
+import { withoutDeletedNodes } from '@/domains/canvas/domain/canvasSystemNames';
 import { provenanceTargets } from '@/domains/canvas/domain/canvasProvenance';
 import { leadsToRoom } from '@/lib/canvas/roomCreations';
 import { trackActivity } from '@/lib/activity/tracker';
@@ -25,7 +26,7 @@ import { useOneWindowPrompt } from './useOneWindowPrompt';
 /** The board, the session, the host and the proposal queue are read from context; only the turn starter (`evaluateCanvas`, a sibling hook's result) is carried. */
 export function useCanvasProposalReview({ evaluateCanvas }: { evaluateCanvas: (promptOverride?: string) => void }) {
   const { initialFocusId, initialPrompt } = useCanvasHost();
-  const { stage } = useCanvasSync();
+  const { stage, heldByOthers } = useCanvasSync();
   const { entryApp } = useCanvasLensScope();
   // A lens is creating the board's app (pending and not failed): the FIRST turn waits for it, so it starts on a board that has a build to write into.
   const entryAppPending = entryApp.pending;
@@ -36,7 +37,7 @@ export function useCanvasProposalReview({ evaluateCanvas }: { evaluateCanvas: (p
   const { timeline } = useSessionTimelineSlice();
   const { proposedChanges, setProposedChanges, acceptedProposalIds, setAcceptedProposalIds, autoApplyPending, setAutoApplyPending, setPendingBrainActions } = useSessionProposalsSlice();
   const { t } = useCanvasI18nSlice();
-  const { nodes, setNodes, setEdges } = useCanvasGraph();
+  const { nodes, setNodes, edges, setEdges } = useCanvasGraph();
   const { selectedId, setSelectedId } = useCanvasSelection();
   const { setNotice } = useCanvasNoticeWriters();
   const { layoutViewportRef } = useCanvasFlowRefs();
@@ -178,10 +179,9 @@ export function useCanvasProposalReview({ evaluateCanvas }: { evaluateCanvas: (p
         return;
       }
     }
+    const linksBefore = [...edges, ...connectionAdditions.map((change) => change.edge)].filter((edge) => !deletedConnectionIds.has(edge.id));
     setNodes((current) => {
-      const next = [...current, ...materializedAdditions.map((change) => change.node)];
-      return next
-        .filter((node) => !deletedObjectIds.has(node.id))
+      const next = [...current, ...materializedAdditions.map((change) => change.node)]
         .map((node) => updates.reduce((value, change) => value.id === change.objectId ? { ...value, data: { ...value.data, ...change.patch } } : value, node))
         .map((node) => layouts.reduce((value, change) => {
           if (value.id !== change.objectId) return value;
@@ -195,6 +195,7 @@ export function useCanvasProposalReview({ evaluateCanvas }: { evaluateCanvas: (p
             data: { ...value.data, ...(change.hidden != null ? { placementHidden: change.hidden } : {}), ...(change.locked != null ? { placementLocked: change.locked } : {}) },
           };
         }, node));
+      return withoutDeletedNodes(next, linksBefore, deletedObjectIds, heldByOthers);
     });
     setEdges((current) => {
       const reviewed = [...current, ...connectionAdditions.map((change) => change.edge)]
@@ -220,7 +221,7 @@ export function useCanvasProposalReview({ evaluateCanvas }: { evaluateCanvas: (p
     setAcceptedProposalIds(new Set());
     setNotice(canonicalPrds.length ? t('noticePrdsSavedChangesApplied', { prds: canonicalPrds.length, count: selected.length }) : t('noticeReviewedChangesApplied', { count: selected.length }));
     trackActivity('creation_change_set_applied', { sessionId, metadata: { clientSurface: canvasSurface(), commandCount: selected.length } });
-  }, [acceptedProposalIds, camera, layoutViewportRef, nodes, proposedChanges, sessionId, setAcceptedProposalIds, setEdges, setNodes, setNotice, setPendingBrainActions, setProposedChanges, setSelectedId, setSurface, t]);
+  }, [acceptedProposalIds, camera, edges, heldByOthers, layoutViewportRef, nodes, proposedChanges, sessionId, setAcceptedProposalIds, setEdges, setNodes, setNotice, setPendingBrainActions, setProposedChanges, setSelectedId, setSurface, t]);
 
   useEffect(() => {
     if (!autoApplyPending || !proposedChanges.length || acceptedProposalIds.size !== proposedChanges.length) return;

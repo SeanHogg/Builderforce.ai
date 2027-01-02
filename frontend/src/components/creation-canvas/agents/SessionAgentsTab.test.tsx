@@ -7,7 +7,10 @@ import { fakeAppSession, OBJECT_ID, runStep } from '@/lib/sessionAgents/sessionA
 import { reportSiteRun, resetSiteRuns } from '@/lib/workspace/siteRunRegistry';
 import { endStart, startFailureOf } from '@/lib/sessionAgents/tabRuns';
 import { cardAddress, useWorkspaceCommands } from '@/lib/workspace/workspaceCommands';
+import { emptyReplayLog, initialWorld } from '@builderforce/agent-world';
 import type { CanvasBoardBridge } from '../canvasBoardBridge';
+import { HostWorldProvider } from '../hostWorld/hostWorldContext';
+import { hostWorldPorts } from '../testing/hostWorldPorts';
 import { createSessionAgentServer } from './sessionAgentServer.testkit';
 
 /**
@@ -166,6 +169,20 @@ describe('giving it a task', () => {
     expect(screen.getByTestId('session-agent-panel')).toBeInTheDocument();
   });
 
+  it('regression: in a World its host draws, the host is told which agent the draft names, so it joins that chat', async () => {
+    const seed = vi.fn(), ports = hostWorldPorts();
+    await saveDuty();
+    render(
+      <HostWorldProvider ports={ports} world={initialWorld()} log={emptyReplayLog()}>
+        <DockedBrainProvider reveal={() => undefined} seed={seed}><SessionAgentsTab board={board()} canRun /></DockedBrainProvider>
+      </HostWorldProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /CFO/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Give it a task' }));
+    expect(ports.askBrain).toHaveBeenCalledExactlyOnceWith('@CFO ', true, { ref: 'seat:finance', kind: 'builtin' });
+    expect(seed).not.toHaveBeenCalled();
+  });
+
   it('with no chat beside the World, or to somebody who may only look, it is not offered', async () => {
     await saveDuty();
     await openCfo();
@@ -174,6 +191,15 @@ describe('giving it a task', () => {
     inChat(vi.fn(), false);
     fireEvent.click(await screen.findByRole('button', { name: /CFO/ }));
     expect(await screen.findByTestId('session-agent-panel')).toBeInTheDocument();
+    expect(screen.queryByTestId('session-agent-task')).toBeNull();
+  });
+
+  it('regression: a registered agent, which answers nobody in the chat, is not offered a task there', async () => {
+    await server().agentsApi.save('', { agentKind: 'registered', agentRef: 'r-9', name: 'Scout', instructions: 'Watch the market' });
+    inChat(vi.fn());
+    fireEvent.click(await screen.findByRole('button', { name: /Scout/ }));
+    // Its work is saved and may be changed here; only the chat is no way to reach it.
+    expect(await screen.findByTestId('session-agent-next')).toBeInTheDocument();
     expect(screen.queryByTestId('session-agent-task')).toBeNull();
   });
 });

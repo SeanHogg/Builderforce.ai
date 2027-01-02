@@ -43,7 +43,7 @@ async function chat(init: Partial<InitData> = {}): Promise<Shown> {
   let now!: ReturnType<typeof useComposerActions>;
   function Chat() {
     now = useComposerActions({
-      init: whole, pageCommands: PORT, draftStore: box, persistence: persistence as never, t, openChat: nothing, reloadChats: nothing, linkTicket: link,
+      init: whole, pageCommands: PORT, draftStore: box, persistence: persistence as never, t, openChat: nothing, reloadChats: nothing, inviteAgent: link, linkTicket: link,
       submit: sent, queueAfter: nothing, replayMessage: nothing, seed: box.set, ensureChatId: ensure, reloadMessages: nothing, messages: none, activeChatId: 4,
     });
     return null;

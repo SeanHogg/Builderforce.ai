@@ -143,5 +143,15 @@ export const placementCacheKey = (build: string, r: PlacementReq): string => {
  */
 export const ZOOM_STEP_FIELDS: readonly number[] = [6, 10];
 
+/**
+ * A placement's key without what people moved of the city, so that one laid out otherwise is still the same view. Inside a building the
+ * moves stay in it: its floors stand where the building was put, and the camera goes there with them.
+ */
+export function viewKeyOf(cacheKey: string): string {
+    const level = drillFrameOf(cacheKey.split('|')[2] || null)?.level;
+    return level === 'package' || level === 'layer' ? cacheKey : cacheKey.replace(MOVES_FIELD, '');
+}
+const MOVES_FIELD = /\|m:[0-9a-z]+(?=\||$)/;
+
 /** The key a placement builder stamps on its answer: {@link placementCacheKey} under the MarkSet build it placed. */
 export const placementKeyOf = (marks: { generation: number }, r: PlacementReq): string => placementCacheKey(String(marks.generation), r);

@@ -16,6 +16,14 @@ describe('Avatar', () => {
     expect(told).toContain('--stage-idea');
   });
 
+  it("regression: an agent's head is its area's colour, without letters in sight; a person never has one", () => {
+    const head = renderToStaticMarkup(<Avatar name="Ada" agentRef="cto-t12" size={20} head />);
+    expect(head).toContain('--stage-make');
+    expect(head).toContain('font-size:0');
+    expect(head).toContain('height:18px');
+    expect(renderToStaticMarkup(<Avatar name="Ada" kind="human" head />)).toBe(renderToStaticMarkup(<Avatar name="Ada" kind="human" />));
+  });
+
   it('leaves a person the colour of their name', () => {
     expect(renderToStaticMarkup(<Avatar name="Ada" kind="human" agentRef="cto-t12" />)).not.toContain('--stage-');
   });

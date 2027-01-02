@@ -11,8 +11,8 @@ import { orbitDistanceFor, fittedOrbitDistance } from '../projection';
 import type { CameraRig } from '../types';
 import type { OrbitState, RigView } from './rigPose';
 import {
-    approach, blendOrbit, clamp, coupledPitch, DOLLY_MAX, DOLLY_MIN, FLAT_PITCH, flyEase, followSettled, followStep, lerp,
-    MAX_ZOOM_FACTOR, MIN_ZOOM_FACTOR, ORBIT_DEG_PER_PX, WALK_DISTANCE, WALK_PITCH, type CameraModel, type FollowOptions,
+    approach, blendOrbit, clamp, coupledPitch, DOLLY_MAX, DOLLY_MIN, FLAT_PITCH, flightRange, flyEase, followSettled, followStep, groundPanned, lerp,
+    MAX_ZOOM_FACTOR, MIN_ZOOM_FACTOR, ORBIT_DEG_PER_PX, orbitHomeOf, WALK_DISTANCE, WALK_PITCH, type CameraModel, type FollowOptions,
 } from './rigMath';
 import { RigState, type FollowTarget, type GroundExtent } from './rigState';
 
@@ -87,14 +87,8 @@ export class RigController extends RigState {
 
     private setOrbitHome(t: CameraRig['home']['target'], view: NonNullable<CameraRig['view']>, width: number, height: number): void {
         this.restingPitch = clamp(view.pitch, ...this.tiltRange);
-        this.fitView = view;
-        this.flatDepth = view.flatDepth;
-        const fitted = fittedOrbitDistance(view, width, height), m = this.model;
-        const bounds = m?.distance ?? this.distanceBounds;
-        // A camera model's Flat is a distance (far = top-down), not a pitch: the pitch follows the distance.
-        const distance = m && this.flatNow ? m.flat : bounds ? clamp(fitted, ...bounds) : fitted;
-        const pitch = m ? coupledPitch(m, distance, 0) : this.flatNow ? FLAT_PITCH : this.restingPitch;
-        this.orbitHome = { tx: t[0], ty: t[1], tz: t[2], yaw: view.yaw, pitch, distance, fov: view.fov };
+        this.fitView = view; this.flatDepth = view.flatDepth;
+        this.orbitHome = orbitHomeOf(t, view, width, height, { bounds: this.distanceBounds, model: this.model, resting: this.restingPitch, flat: this.flatNow });
     }
 
     /** What stands on the same ground is another thing now: Fit goes to its home; the view, and a flight under way, go on. */
@@ -172,11 +166,9 @@ export class RigController extends RigState {
         this.zoomRequested = true;
         this.release();
         const h = this.home;
-        this.moved = true;
-        this.focusPoint = null;
+        this.moved = true; this.focusPoint = null;
         if (this.kind === 'orbit') {
-            const home = this.orbitHome.distance;
-            const [lo, hi] = this.model?.distance ?? [this.distanceBounds?.[0] ?? home / MAX_ZOOM_FACTOR, this.distanceBounds?.[1] ?? home * DOLLY_MAX];
+            const [lo, hi] = flightRange(this.orbitHome.distance, { bounds: this.distanceBounds, model: this.model });
             this.reframed = true;
             this.flyOrbit(clamp(orbitDistanceFor(zoom, this.orbit.fov, this.height), lo, hi), [x, y, z], now, ms);
             return;
@@ -194,7 +186,7 @@ export class RigController extends RigState {
         if (at) this.release(); else this.stop();
         this.zoomRequested = true;
         this.moved = true; this.reframed = true;
-        const [lo, hi] = this.model?.distance ?? this.distanceBounds ?? [this.orbitHome.distance / MAX_ZOOM_FACTOR, this.orbitHome.distance * DOLLY_MAX];
+        const [lo, hi] = flightRange(this.orbitHome.distance, { bounds: this.distanceBounds, model: this.model });
         this.flyOrbit(clamp(distance, lo, hi), at, now, ms);
     }
 
@@ -274,12 +266,8 @@ export class RigController extends RigState {
     groundPanBy(dx: number, dy: number): void {
         if (this.kind !== 'orbit') { this.panBy(dx, dy); return; }
         this.release();
-        const o = this.orbit, k = 1 / Math.max(1e-6, this.pxPerWorld), yaw = (o.yaw * Math.PI) / 180;
-        const c = Math.cos(yaw), s = Math.sin(yaw);
-        const limit = (this.fitView?.radius ?? Infinity) * 1.1, h = this.orbitHome, e = this.groundExtent;
-        this.orbit = { ...o,
-            tx: clamp(o.tx - (dx * c + dy * s) * k, Math.min(h.tx - limit, e?.minX ?? Infinity), Math.max(h.tx + limit, e?.maxX ?? -Infinity)),
-            tz: clamp(o.tz + (dx * s - dy * c) * k, Math.min(h.tz - limit, e?.minZ ?? Infinity), Math.max(h.tz + limit, e?.maxZ ?? -Infinity)) };
+        const k = 1 / Math.max(1e-6, this.pxPerWorld), reach = (this.fitView?.radius ?? Infinity) * 1.1;
+        this.orbit = groundPanned(this.orbit, dx * k, dy * k, this.orbitHome, reach, this.groundExtent);
         this.moved = true; this.reframed = true;
         this.changed();
     }

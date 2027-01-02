@@ -225,12 +225,16 @@ export function filterMentionCandidates(participants: DirectedRecipient[], query
     .map((s) => s.p);
 }
 
-/** Resolve a leading "@name" in composer text to one of `participants`, if any. */
+/** A name in the letters and digits a mention is written in: "Chief Counsel" is "@ChiefCounsel". */
+const runTogether = (name: string): string => name.replace(/[^\p{L}\p{N}]+/gu, '');
+
+/** Resolve a leading "@name" in composer text to one of `participants`, if any; a name written in full and run together comes first. */
 export function mentionRecipient(text: string, participants: DirectedRecipient[]): DirectedRecipient | null {
   const m = /^\s*@([^\s@]+)/.exec(text);
   if (!m) return null;
   const tag = m[1].toLowerCase();
   return (
+    participants.find((p) => runTogether(p.name.toLowerCase()) === tag) ??
     participants.find((p) => {
       const name = p.name.toLowerCase();
       return name === tag || name.split(/\s+/)[0] === tag || name.startsWith(tag);

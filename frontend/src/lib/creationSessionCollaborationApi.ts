@@ -7,6 +7,7 @@ export type CreationSessionCollaboration = Pick<CreationSessionDetail, 'role' | 
 };
 
 export const creationSessionCollaborationApi = {
+  /** 404: the person may not open it, or it was merged into another session (`readMergedInto`). The caller says either. */
   get: (id: string): Promise<CreationSessionCollaboration> =>
-    apiRequest(`/api/creation-sessions/${encodeURIComponent(id)}?view=collaboration`),
+    apiRequest(`/api/creation-sessions/${encodeURIComponent(id)}?view=collaboration`, { expectedErrors: [404] }),
 };

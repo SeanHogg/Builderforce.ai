@@ -35,12 +35,15 @@ export interface PanelFrontInputs {
     surface: RefObject<HTMLElement | null>;
 }
 
-/** The tabs the knowledge view draws into the panel itself: one of them in front takes the panel from the place tab it draws there. */
+/** The tabs the knowledge view draws itself: one of them in front is what it is asked for, over the place tab it also draws. */
 const GRAPH_TABS: ReadonlySet<AgentWorldTab> = new Set(['selected', 'reviews', 'changes']);
 
-/** The place tab the knowledge view draws now. One that is covered goes on being drawn, so what is typed in it is still there after. */
-export const drawnPlace = <Place extends string>(place: Place | null, front: boolean, tab: AgentWorldTab): Place | null =>
-    (front && GRAPH_TABS.has(tab) ? null : place);
+/**
+ * The open place tab, as the knowledge view has it: what it is asked for (`shown`), or what one of its own tabs is in front of
+ * (`covered`). It is drawn either way, so what is typed in it is still there after.
+ */
+export const drawnPlace = <Place extends string>(place: Place | null, front: boolean, tab: AgentWorldTab): { shown: Place | null; covered: Place | null } =>
+    (front && GRAPH_TABS.has(tab) ? { shown: null, covered: place } : { shown: place, covered: null });
 
 export function usePanelFront({ focusTab, open, opened, choose, surface }: PanelFrontInputs): PanelFront {
     const [front, setFront] = useState(false);

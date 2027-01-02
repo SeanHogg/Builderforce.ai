@@ -23,6 +23,14 @@ it("regression: it is sent in a chat on the session it was asked in, or left the
   expect(h.surfaceError).not.toHaveBeenCalled();
 });
 
+it("regression: the agent a draft names goes with it to the chat; one not named in full does not", async () => {
+  const agent = { ref: "seat:finance", kind: "builtin" };
+  await askWorldChat(ctx, { text: "@CFO ", send: false, agent });
+  expect(h.openWorkspace).toHaveBeenLastCalledWith(ctx, { kind: "seed", text: "@CFO ", agent }, undefined);
+  await askWorldChat(ctx, { text: "@CFO ", send: false, agent: { ref: 7 } });
+  expect(h.openWorkspace).toHaveBeenLastCalledWith(ctx, { kind: "seed", text: "@CFO " }, undefined);
+});
+
 it("regression: a chat that does not open is said", async () => {
   const failure = new Error("no panel");
   h.openWorkspace.mockRejectedValueOnce(failure);

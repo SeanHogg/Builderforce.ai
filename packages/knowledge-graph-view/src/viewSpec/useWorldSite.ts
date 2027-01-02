@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { placeRunOf, type PlaceAction, type TownsListed, type WorkspaceSiteValue } from '../stage/world/hq/siteContext';
 import type { AgentWorldCopy } from './agentWorldCopyTypes';
 import type { AgentWorldRow, ObjectViewModel, WorldRoom } from './agentWorldTypes';
+import type { WorldBuild } from './build/worldBuild';
 import type { WorldEditing } from './worldEditing';
 import type { InteriorDoor } from './interior/interiorSource';
 import type { WorldSessions } from './sessions/worldSessions';
@@ -37,6 +38,8 @@ export interface WorldSiteInputs {
     interior?: InteriorDoor | undefined;
     /** The person's sessions on the ground (`AgentWorldSurfaceProps.sessions`). */
     sessions?: WorldSessions | undefined;
+    /** Where the workspace has things, and Build (`AgentWorldSurfaceProps.build`). */
+    build?: WorldBuild | undefined;
     /** The towns as a list shows them (`useTownFlights`). */
     towns?: TownsListed | undefined;
     /** The building whose place is open, by its row's id (`WorkspaceSiteValue.openBuilding`). */
@@ -52,7 +55,7 @@ export function objectAction(view: Pick<ObjectViewModel, 'onRun' | 'onStop' | 'o
     return action === 'run' ? view.onRun : action === 'stop' ? view.onStop : view.onPublish;
 }
 
-export function useWorldSite({ places, go, openPlace, pickPlace, picked, objectView, canOpen, focusPanel, room, editing, interior, sessions, towns, openBuilding, panelShare, copy }: WorldSiteInputs) {
+export function useWorldSite({ places, go, openPlace, pickPlace, picked, objectView, canOpen, focusPanel, room, editing, interior, sessions, build, towns, openBuilding, panelShare, copy }: WorldSiteInputs) {
     const [opened, setOpened] = useState<string>();
     const pending = useRef<{ id: string; action: PlaceAction } | null>(null);
     const hasObject = objectView != null;
@@ -96,6 +99,7 @@ export function useWorldSite({ places, go, openPlace, pickPlace, picked, objectV
         ...(editing ? { editing } : {}),
         ...(interior ? { interior } : {}),
         ...(sessions ? { sessions } : {}),
+        ...(build ? { build } : {}),
         ...(towns ? { towns } : {}),
         ...(openBuilding ? { openBuilding } : {}),
         ...(panelShare ? { panelShare } : {}),
@@ -116,6 +120,6 @@ export function useWorldSite({ places, go, openPlace, pickPlace, picked, objectV
                 openPlace(id);
             },
         } : {}),
-    }), [places, open, pick, openId, objectView, hasObject, focusPanel, canOpen, openPlace, room, editing, interior, sessions, towns, openBuilding, panelShare, copy]);
+    }), [places, open, pick, openId, objectView, hasObject, focusPanel, canOpen, openPlace, room, editing, interior, sessions, build, towns, openBuilding, panelShare, copy]);
     return { site: value, openPlace: open };
 }

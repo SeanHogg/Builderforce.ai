@@ -106,8 +106,8 @@ export function useWorldEditing(nodes: readonly CreationFlowNode[], { people, si
     if (changes.length) change?.(changes);
   }, [change, latest, setSelectedId, setSelectedIds]);
 
-  const expandFrame = editing?.expandFrame;
-  const arrange = useMemo<Pick<WorldEditing, 'move' | 'resize' | 'carried' | 'expand'>>(() => {
+  const expandFrame = editing?.expandFrame, nameSystem = editing?.nameSystem;
+  const arrange = useMemo<Pick<WorldEditing, 'move' | 'resize' | 'carried' | 'expand' | 'nameSystem'>>(() => {
     // `origin` by value: the World draws later than the board renders, and what it says of the ground is of the places this came with.
     const nodeOf = (place: string) => latest.current.all.find((node) => objectPlaceId(node.id) === place);
     return {
@@ -125,14 +125,20 @@ export function useWorldEditing(nodes: readonly CreationFlowNode[], { people, si
         if (!node || !resized) return;
         const { x, z } = size;
         // A far or left side moved: the corner moves with the size, as one change, so one undo takes back both.
-        const corner = x !== undefined && z !== undefined && resized.type === 'dimensions' && resized.dimensions
-          ? groundCentreToBoard({ x, z }, resized.dimensions, origin) : null;
+        const cornerOf = (made: { width: number; height: number }) => (x !== undefined && z !== undefined ? groundCentreToBoard({ x, z }, made, origin) : null);
+        // A drawing is made anew with its marks, and takes its corner along in that.
+        if (resized.type === 'replace') {
+          change?.([{ ...resized, item: { ...resized.item, position: cornerOf(canvasNodeDimensions(resized.item)) ?? resized.item.position } }]);
+          return;
+        }
+        const corner = resized.type === 'dimensions' && resized.dimensions ? cornerOf(resized.dimensions) : null;
         change?.(corner ? [{ type: 'position', id: node.id, position: corner, dragging: false }, resized] : [resized]);
       },
       ...(expandFrame && canEdit && { expand: (id: string) => { const node = nodeOf(id); if (node) expandFrame(node.id); } }),
+      ...(nameSystem && canEdit && { nameSystem: (place: string, name: string) => { const node = nodeOf(place); return node ? nameSystem(node.id, name) : false; } }),
       carried: (ids) => [...new Set(nodeIds(ids).flatMap(carriedNodesOf(latest.current.all, memberIdsOf)))].map(objectPlaceId),
     };
-  }, [canEdit, change, expandFrame, latest, memberIdsOf, origin]);
+  }, [canEdit, change, expandFrame, latest, memberIdsOf, nameSystem, origin]);
 
   const connection = useObjectConnection();
   const connections = useMemo<Pick<WorldEditing, 'connectable' | 'canConnect' | 'connect'>>(() => ({

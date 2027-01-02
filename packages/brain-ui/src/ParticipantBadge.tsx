@@ -23,6 +23,8 @@ export interface AvatarProps {
   size?: number;
   title?: string;
   style?: React.CSSProperties;
+  /** An agent is drawn as the head of its figure, as in the World, its initials out of sight: where the faces stand with no names, like the header. */
+  head?: boolean;
 }
 
 const AgentAreasContext = React.createContext<ReadonlyMap<string, AgentArea>>(new Map());
@@ -42,11 +44,22 @@ function agentPaint(id: string, area: AgentArea | null | undefined): React.CSSPr
   };
 }
 
-/** A single participant avatar: initials on a coloured disc (a person) or tile (an agent). */
-export function Avatar({ name, kind = 'agent', agentRef, area, size = 18, title, style }: AvatarProps) {
+const EYE = 'linear-gradient(var(--stage-object-ink, var(--bf-surface)), var(--stage-object-ink, var(--bf-surface)))';
+
+/** The head of an agent's figure: two eyes on its area's colour. */
+function headPaint(id: string, area: AgentArea | null | undefined, size: number): React.CSSProperties {
+  const eye = `${size * 0.175}px ${size * 0.3}px no-repeat`;
+  return {
+    height: size * 0.9, borderRadius: size * 0.25, fontSize: 0,
+    background: `${EYE} 26% 48% / ${eye}, ${EYE} 74% 48% / ${eye}, ${agentColourCss({ id, area })}`,
+  };
+}
+
+/** A single participant avatar: initials on a coloured disc (a person) or tile (an agent), or an agent's head. */
+export function Avatar({ name, kind = 'agent', agentRef, area, size = 18, title, style, head = false }: AvatarProps) {
   const areas = React.useContext(AgentAreasContext);
   const id = agentRef ?? name;
-  const paint = kind === 'human' ? { background: avatarColor(name), color: '#fff' } : agentPaint(id, area ?? areas.get(id));
+  const paint: React.CSSProperties = head && kind !== 'human' ? {} : kind === 'human' ? { background: avatarColor(name), color: '#fff' } : agentPaint(id, area ?? areas.get(id));
   return (
     <span
       aria-hidden
@@ -57,7 +70,7 @@ export function Avatar({ name, kind = 'agent', agentRef, area, size = 18, title,
         borderRadius: kind === 'human' ? '50%' : Math.round(size * 0.3),
         ...paint,
         fontSize: Math.max(8, Math.round(size * 0.44)), fontWeight: 700, lineHeight: 1,
-        letterSpacing: '-0.02em', userSelect: 'none', ...style,
+        letterSpacing: '-0.02em', userSelect: 'none', ...(head && kind !== 'human' && headPaint(id, area ?? areas.get(id), size)), ...style,
       }}
     >
       {initialsOf(name)}

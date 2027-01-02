@@ -4,7 +4,7 @@
  */
 
 import {
-    SESSION_AREA_MAX, SESSION_AREA_MIN, SESSION_AREA_SIZE, groundSettled, mergeShift, type BoardShift, type PlacedSessionArea, type SessionAreaRect,
+    SESSION_AREA_MAX, SESSION_AREA_MIN, SESSION_AREA_SIZE, groundSettled, mergeShift, middleOf, type BoardShift, type PlacedSessionArea, type SessionAreaRect,
 } from '@builderforce/creation-canvas-contract';
 import { GROUND_PER_PX } from '../../stage/world/field/boardGround';
 import type { GroundPoint } from '../../stage/world/field/ribbons';
@@ -63,8 +63,7 @@ export function aimResized(from: SessionAreaRect, side: ResizeSide, dx: number, 
     return { area, refusal: null, stoppedBy };
 }
 
-/** The middle of an area. */
-export const middleOf = ({ x, y, w, h }: SessionAreaRect): GroundPoint => ({ x: x + w / 2, z: y + h / 2 });
+export { middleOf };
 
 /** How large the session in hand is, and its colour. Null when it is not on the ground any more. */
 export function inHand(task: GroundTask, sessions: Pick<WorldSessions, 'list'>): { title: string; hue: number; size: { w: number; h: number }; area: PlacedSessionArea | null } | null {

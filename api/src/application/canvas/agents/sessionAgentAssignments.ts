@@ -153,6 +153,6 @@ export async function removeSessionAgent(db: Db, env: Env, session: SessionOfTen
 }
 
 /** A deleted session has no agents. Every deletion path ends here. `env` is the request's when the caller has no handle on it. */
-export function removeAllSessionAgents(db: Db, tenantId: number, sessionId: string, env?: Env): Promise<number> {
-  return new AgentAssignmentService(db, env).unassignTarget(tenantId, 'canvas', scopeOf(sessionId));
+export function removeAllSessionAgents(db: Db, tenantId: number, sessionIds: string | readonly string[], env?: Env): Promise<number> {
+  return new AgentAssignmentService(db, env).unassignTargets(tenantId, 'canvas', [sessionIds].flat().map(scopeOf));
 }

@@ -41,6 +41,7 @@ describe('regression: who is here, in the header', () => {
     const { trigger } = show();
     expect(trigger).toHaveTextContent('AHBHKA+4');
     expect(within(trigger).getByTitle('Kai')).toBeInTheDocument();
+    expect(within(trigger).getByTitle('Kai').style.fontSize, 'its head, not its letters').toMatch(/^0(px)?$/);
     expect(trigger).toHaveAttribute('title', '5 people on this canvas · Kai · Lee');
   });
 

@@ -118,6 +118,26 @@ export function readWorldLayoutPatch(value: unknown): WorldLayoutPatch | null {
   return patch as WorldLayoutPatch;
 }
 
+/** A step as it is sent: the patch, and with `expected` how the things it names stood for whoever asks. They may have been changed since. */
+export type WorldLayoutChange = WorldLayoutPatch & { readonly expected?: WorldLayoutPatch };
+
+/** A sent step; null when any of it is not one. `expected` is null for who says nothing of it: the step is then put on whatever stands. */
+export function readWorldLayoutChange(value: unknown): { patch: WorldLayoutPatch; expected: WorldLayoutPatch | null } | null {
+  const patch = readWorldLayoutPatch(value), sent = fieldsOf(value)?.expected;
+  const expected = sent === undefined ? null : readWorldLayoutPatch(sent);
+  return patch && (expected || sent === undefined) ? { patch, expected } : null;
+}
+
+/** The first thing that does not stand in the layout as `expected` has it (null there: as it was designed); null when all of them do. */
+export function changedSince(layout: WorldLayout, expected: WorldLayoutPatch): string | null {
+  const settled = (part: keyof WorldLayout, entry: unknown): string => JSON.stringify(entry ? PARTS[part].read(entry) : null);
+  for (const part of PART_NAMES) {
+    const found = Object.entries(expected[part] ?? {}).find(([id, entry]) => settled(part, layout[part][id]) !== settled(part, entry));
+    if (found) return found[0];
+  }
+  return null;
+}
+
 // ---- changing ----
 
 export const isEmptyPatch = (patch: WorldLayoutPatch): boolean => PART_NAMES.every((part) => Object.keys(patch[part] ?? {}).length === 0);

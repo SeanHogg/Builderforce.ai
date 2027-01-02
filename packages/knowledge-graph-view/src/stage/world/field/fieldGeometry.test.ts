@@ -46,9 +46,10 @@ describe('a connection’s path', () => {
             return ribbons.index.length / 3;
         };
         const plain = triangles();
-        expect(triangles({ ends: 'both' })).toBe(plain + 1);
-        expect(triangles({ ends: 'none' })).toBe(plain - 1);
-        expect(triangles({ ends: 'open' })).toBe(plain + 3);
+        // A head is two arms of two triangles; an open one differs in where it lies and how large it is (`streets.regression.test.ts`).
+        expect(triangles({ ends: 'both' })).toBe(plain + 4);
+        expect(triangles({ ends: 'none' })).toBe(plain - 4);
+        expect(triangles({ ends: 'open' })).toBe(plain);
         expect(triangles({ dash: 'dashed' })).toBeGreaterThan(plain);
         expect(triangles({ dash: 'dotted' })).toBeGreaterThan(triangles({ dash: 'dashed' }));
         expect(edgeCurve(box(0, 0), box(20, 0), true)!.c.z).toBe(0);

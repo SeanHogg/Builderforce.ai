@@ -15,6 +15,8 @@
 import { useEffect, useMemo } from 'react';
 import { useCanvasGraph, useCanvasRefsSlice } from '../canvasBoardSlices';
 import { useCanvasActionHistory } from '../canvasHistoryContext';
+import { boardMoved } from '../worldBuild/buildHistory';
+import { useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
 import type { Edge } from '@/domains/canvas/domain/boardGraph';
 import { describeGraphChange } from '@/lib/canvasActionJournal';
 import { withoutBrainMirror } from '@/lib/canvasBrainMirror';
@@ -34,7 +36,8 @@ const editedPart = (graph: { nodes: CanvasObject[]; edges: Edge[] }): string => 
 export function useCanvasHistoryCheckpoint(): void {
   const { nodes, edges } = useCanvasGraph();
   const { hydratedRef } = useCanvasRefsSlice();
-  const { historyApplyingRef, historyBaselineRef, journalRef, redoStackRef, storePendingStepRef, undoStackRef } = useCanvasActionHistory();
+  const onScreen = useBoardOnScreen();
+  const { droppedStepsRef, historyApplyingRef, historyBaselineRef, journalRef, redoStackRef, storePendingStepRef, undoStackRef } = useCanvasActionHistory();
   useEffect(() => {
     if (!hydratedRef.current || historyApplyingRef.current) return;
     const next = JSON.stringify({ nodes, edges });
@@ -61,16 +64,20 @@ export function useCanvasHistoryCheckpoint(): void {
           context: { surface: 'history-checkpoint' },
         });
       }
-      undoStackRef.current = [...undoStackRef.current.slice(-(UNDO_LIMIT - 1)), baseline];
+      const held = undoStackRef.current.slice(-(UNDO_LIMIT - 1));
+      droppedStepsRef.current += undoStackRef.current.length - held.length;
+      undoStackRef.current = [...held, baseline];
       historyBaselineRef.current = next;
       redoStackRef.current = [];
+      // Nor is a step of Build, once the board on show has a new one.
+      if (onScreen) boardMoved();
     };
     const handle = window.setTimeout(store, CHECKPOINT_SETTLE_MS);
     /** The change no longer waits: it was stored, or a newer one took its place. */
     const drop = () => { window.clearTimeout(handle); storePendingStepRef.current = null; };
     storePendingStepRef.current = store;
     return drop;
-  }, [edges, historyApplyingRef, historyBaselineRef, hydratedRef, journalRef, nodes, redoStackRef, storePendingStepRef, undoStackRef]);
+  }, [droppedStepsRef, edges, historyApplyingRef, historyBaselineRef, hydratedRef, journalRef, nodes, onScreen, redoStackRef, storePendingStepRef, undoStackRef]);
 }
 
 /**

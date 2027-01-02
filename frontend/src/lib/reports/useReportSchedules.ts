@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect } from 'react';
+import { useSessionState } from '@/lib/useSessionState';
 import {
   reportSchedulesApi,
   type CreateReportScheduleInput,
@@ -21,6 +22,10 @@ export interface ReportSchedulesState {
   remove: (id: string) => Promise<void>;
 }
 
+type Reading = Pick<ReportSchedulesState, 'schedules' | 'loading' | 'error'>;
+const UNREAD: Reading = { schedules: [], loading: true, error: null };
+const unread = () => UNREAD;
+
 /**
  * The report schedules a workspace delivers, with the three writes the API
  * takes. A write re-reads the list (the client invalidates its own key), so the
@@ -28,21 +33,16 @@ export interface ReportSchedulesState {
  * rather than an optimistic guess at it.
  */
 export function useReportSchedules(): ReportSchedulesState {
-  const [schedules, setSchedules] = useState<ReportSchedule[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<unknown>(null);
+  const [{ schedules, loading, error }, setReading] = useSessionState(unread);
 
   const reload = useCallback(async () => {
     try {
       const next = await reportSchedulesApi.list();
-      setSchedules(next);
-      setError(null);
+      setReading(() => ({ schedules: next, loading: false, error: null }));
     } catch (cause) {
-      setError(cause);
-    } finally {
-      setLoading(false);
+      setReading((was) => ({ ...was, loading: false, error: cause }));
     }
-  }, []);
+  }, [setReading]);
 
   useEffect(() => { void reload(); }, [reload]);
 

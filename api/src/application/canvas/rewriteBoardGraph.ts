@@ -42,6 +42,7 @@ import {
   type GraphConnectionInput,
   type GraphObjectInput,
 } from '../creation/creationGraphWriter';
+import { heldByAnother } from '../creation/objectLocks';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { assertTenantStorageAvailable, type StorageGuardOptions } from '../storage/tenantStorageCap';
 
@@ -75,7 +76,8 @@ export interface RewriteBoardGraphInput<T> {
   eventType: string;
   /** Names the write in an error report. */
   operation: string;
-  edit: (graph: BoardGraph) => BoardGraphEdit<T>;
+  /** `held`: the objects somebody other than the actor is editing. */
+  edit: (graph: BoardGraph, held?: ReadonlySet<string>) => BoardGraphEdit<T>;
   /** Storage-cap options; `exempt` names a system or cleanup write. */
   guard?: StorageGuardOptions;
   /** Write nothing when a room would keep its stored design (`refused`), instead of saving the rest. */
@@ -94,13 +96,15 @@ export type RewriteBoardGraphOutcome<T> =
   /** A concurrent writer took the revision, or the write failed (and was reported). */
   | { status: 'conflict'; revision: number; result: T };
 
-/** Read a stored board into the writer's input shape. */
-async function loadBoardGraph(db: Db, sessionId: string): Promise<BoardGraph> {
+/** Read a stored board into the writer's input shape, and which of its objects are held by somebody other than `userId`. */
+async function loadBoardGraph(db: Db, sessionId: string, userId: string | null): Promise<BoardGraph & { held: ReadonlySet<string> }> {
   const [storedObjects, storedConnections] = await Promise.all([
     db.select().from(creationSessionObjects).where(eq(creationSessionObjects.sessionId, sessionId)),
     db.select().from(creationSessionConnections).where(eq(creationSessionConnections.sessionId, sessionId)),
   ]);
+  const now = new Date();
   return {
+    held: new Set(storedObjects.filter((object) => heldByAnother(object, userId ?? '', now)).map((object) => object.id)),
     objects: storedObjects.map((object) => ({
       id: object.id, kind: object.kind, resourceType: object.resourceType, resourceId: object.resourceId,
       resourceRevision: object.resourceRevision, canvasData: object.canvasData, content: object.content,
@@ -130,8 +134,8 @@ export async function rewriteBoardGraph<T>(
     .limit(1);
   if (!session) return { status: 'missing' };
 
-  const before = await loadBoardGraph(db, session.id);
-  const decision = input.edit(before);
+  const { held, ...before } = await loadBoardGraph(db, session.id, input.actor.userId);
+  const decision = input.edit(before, held);
   if ('unchanged' in decision) return { status: 'unchanged', revision: session.revision, result: decision.unchanged };
 
   const stored = before.objects.map((object) => ({ id: object.id, content: object.content }));

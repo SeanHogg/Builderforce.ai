@@ -1,0 +1,45 @@
+/* BUILD'S ROW, at the head of the stage (the design's `#areaDock`), and its line under it (`#spaceStatus`). The World's own sheet puts it
+   beside an open panel (`.aw-stage-head`, `worldHud.css`). A press between the two is the ground's. */
+.place { z-index:5; top:12px; display:flex; flex-direction:column; align-items:center; gap:8px; color:var(--stage-bar-text, var(--bf-text)); pointer-events:none; }
+.place > * { pointer-events:auto; }
+.row, .status { box-sizing:border-box; max-width:100%; border:1px solid var(--stage-bar-border, var(--bf-border)); border-radius:12px; background:var(--stage-bar-bg, var(--bf-surface)); box-shadow:var(--stage-bar-shadow, none); }
+.row { padding:5px; overflow-x:auto; }
+.row :global(.bf-iconbar) { gap:3px; }
+.row :global(.bf-iconbar__item) { flex:none; padding:0 10px; border-color:transparent; color:inherit; font-size:var(--bf-font-ui-sm); }
+.row :global(.bf-iconbar__item:hover) { background:color-mix(in srgb, var(--bf-accent) 18%, transparent); }
+.row :global(.bf-iconbar__item[aria-pressed='true']) { background:var(--bf-accent); color:var(--bf-on-accent); }
+.row :global(.bf-iconbar__item[aria-pressed='true']:focus-visible) { outline-color:var(--bf-on-accent); }
+.status { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px 10px; padding:7px 12px; font-size:var(--bf-font-ui-sm); text-align:center; }
+/* Nothing to say: the line keeps its place in the page, where what comes into it is read out. */
+.status:not(:has(button)):has(> [role='status']:empty) { padding:0; border:0; }
+.status[data-problem] { border-color:var(--bf-danger); }
+/* What waits for its spot, and a session with handles, have their own notice right under the row. */
+.status[data-under] { margin-top:60px; }
+:global(.aw-stage):has(.place) { --aw-notice-top:64px; }
+/* The questions are about the code: while a person builds the row has their place. */
+:global(.aw-stage):has(.place) :global(.aw-topbar > .aw-hud-slot) { display:none; }
+/* Narrower, what stands at the stage's head already (Look, Walk, Design) has the first line. */
+@media (max-width:950px) {
+  .place { top:61px; }
+  :global(.aw-stage):has(.place) { --aw-notice-top:113px; }
+}
+@media (max-width:767px), (pointer:coarse) {
+  .row { --bf-ctl-size:44px; }
+  .status button { min-height:44px; }
+  :global(.aw-stage):has(.place) { --aw-notice-top:129px; }
+}
+
+/* Build in the header over the whole World (the design's `#worldBuild`). Folded into the project menu it has its word again. */
+.header { display:contents; }
+.header > button[aria-pressed='true'] { border-color:var(--bf-accent); background:var(--bf-accent); color:var(--bf-on-accent); }
+.header > button[aria-disabled='true'] { color:var(--bf-text-muted); cursor:default; }
+:global(.aw-header-fold) .header > button > :global(.aw-header__label) { display:inline; }
+
+/* The Landscape and "Move here" menus. They are drawn on the page itself, in the look of the bar's other menus. */
+.menu { display:grid; gap:8px; width:min(320px, calc(100vw - 16px)); padding:10px; }
+.menu h4, .menu p { margin:0; }
+.menu p { color:var(--bf-text-muted); font-size:var(--bf-font-ui-sm); }
+.pieces > :global(.bf-iconbar) { flex-wrap:wrap; overflow:visible; }
+.list > :global(.bf-iconbar) { align-items:stretch; }
+.list :global(.bf-iconbar__item) { justify-content:flex-start; min-height:36px; }
+@media (max-width:767px), (pointer:coarse) { .menu { --bf-ctl-size:44px; } .list :global(.bf-iconbar__item) { min-height:44px; } }

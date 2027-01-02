@@ -1,9 +1,18 @@
 import { canvasSessionPath } from '@/lib/canvas/canvasHost';
 import { useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { SESSION_REFUSAL_TEXTS, isSessionRefusal } from '@builderforce/creation-canvas-contract';
+import { useBulkResult } from '@/components/collection/useBulkResult';
+import type { BulkAction } from '@/components/collection/collectionTypes';
+import { useToast } from '@/components/ToastProvider';
+import { ApiRequestError } from '@/lib/apiClient';
 import { creationSessionFoldersApi, creationSessionsApi } from '@/lib/builderforceApi';
 import { openedBoardHref } from '@/lib/openedBoardHref';
-import { renameBoard, useNameKeptNotice } from '@/components/navigation/useBoardRenames';
+import { useNameKeptNotice } from '@/components/navigation/useBoardRenames';
+import { setSessionArchived } from '@/lib/canvas/archiveSession';
+import { boardsAreSent, sendAfterReturn } from '@/lib/canvas/boardsSent';
+import { renameBoard } from '@/lib/canvas/renameBoard';
 import { updateLocalCreationSession } from '@/lib/pendingWork';
 import { trackActivity } from '@/lib/activity/tracker';
 import type { CreationLibraryItem, CreationLibraryResource } from '@/domains/canvas/domain/creationLibrary';
@@ -29,6 +38,8 @@ export interface CreationLibraryActions {
   archive: (ids: string[]) => Promise<void>;
   remove: (ids: string[]) => Promise<void>;
   merge: (targetId: string, sourceIds: string[]) => Promise<void>;
+  /** Why these cannot be merged just now, in the person's own words; null: they can. */
+  refuseMerge: (ids: string[]) => Promise<string | null>;
   pin: (item: CreationLibraryItem) => Promise<void>;
   duplicate: (sessionId: string) => Promise<void>;
   share: (sessionId: string) => void;
@@ -49,6 +60,18 @@ interface Ports {
   clearSelection: () => void;
 }
 
+/** Takes merges into `targetId` back, the last one first: an earlier one cannot come apart while a later one stands on it. */
+export async function unmergeSessions(targetId: string, mergeIds: readonly string[]): Promise<void> {
+  for (const mergeId of [...mergeIds].reverse()) await creationSessionsApi.unmerge(targetId, mergeId);
+}
+
+/** Deleted sessions are back: what was changed on this device meanwhile is sent. */
+export const sessionsCameBack = (ids: string[]): void => { void sendAfterReturn(ids); };
+
+/** The workspace's own "not now", which is told in the person's words. Anything else is for whoever asked. */
+const REFUSED = { expectedErrors: [409] };
+const isRefused = (error: unknown): error is ApiRequestError => error instanceof ApiRequestError && error.status === 409;
+
 /** Turn a record into the session it opens as. Exhaustive by the union, not by a
  *  default branch — see the module header. */
 async function openResource(resource: CreationLibraryResource) {
@@ -67,6 +90,8 @@ async function openResource(resource: CreationLibraryResource) {
 export function useCreationLibraryActions({ status, reload, reloadFolders, clearSelection }: Ports): CreationLibraryActions {
   const router = useRouter();
   const sayNameKept = useNameKeptNotice();
+  const toast = useToast();
+  const tw = useTranslations('agentWorldShell');
 
   const open = useCallback(async (item: CreationLibraryItem) => {
     if (item.sessionId) {
@@ -78,35 +103,62 @@ export function useCreationLibraryActions({ status, reload, reloadFolders, clear
     router.push(openedBoardHref(opened, extra));
   }, [router]);
 
+  // What is done from a tile's own menu is told, and taken back, as the bulk bar does it.
+  const { tell } = useBulkResult('creation-session', { refetch: reload, undoMerge: unmergeSessions, cameBack: sessionsCameBack });
+
+  /** Does it to each, tells what was done with its Undo, and answers with what went wrong, for each that failed. */
+  const doToEach = useCallback(async (action: BulkAction, ids: string[], act: (id: string) => Promise<unknown>): Promise<unknown[]> => {
+    const outcomes = await Promise.allSettled(ids.map(act));
+    clearSelection();
+    reload();
+    const succeeded = ids.filter((_id, at) => outcomes[at]?.status === 'fulfilled');
+    if (succeeded.length > 0) tell({ action, succeeded, skipped: [] });
+    return outcomes.flatMap((outcome): unknown[] => (outcome.status === 'rejected' ? [outcome.reason] : []));
+  }, [clearSelection, reload, tell]);
+
   // The three write paths every surface shares. One item is the same call with a
   // one-entry list, so the single-item action bar and the bulk bar cannot drift on
   // what "archive" or "delete" actually does.
   const archive = useCallback(async (ids: string[]) => {
-    const nextStatus = status === 'archived' ? 'active' : 'archived';
-    await Promise.all(ids.map((id) => creationSessionsApi.update(id, { status: nextStatus })));
-    if (nextStatus === 'archived') ids.forEach((id) => trackActivity('creation_session_archived', { sessionId: id, metadata: { clientSurface: 'web' } }));
-    clearSelection();
-    reload();
-  }, [clearSelection, reload, status]);
+    const archived = status !== 'archived';
+    const failures = await doToEach(archived ? 'archive' : 'restore', ids, (id) => setSessionArchived(id, archived));
+    if (failures.length > 0) throw failures[0];
+  }, [doToEach, status]);
 
   const remove = useCallback(async (ids: string[]) => {
-    await Promise.all(ids.map((id) => creationSessionsApi.remove(id)));
-    clearSelection();
-    reload();
-  }, [clearSelection, reload]);
+    const failures = await doToEach('delete', ids, (id) => creationSessionsApi.remove(id, REFUSED));
+    // Agents at work in one keep it; that is for the person to end.
+    if (failures.some(isRefused)) toast.error(tw('sessionDeleteBusy'));
+    const others = failures.filter((failure) => !isRefused(failure));
+    if (others.length > 0) throw others[0];
+  }, [doToEach, toast, tw]);
+
+  const refuseMerge = useCallback(async (ids: string[]) => (await boardsAreSent(ids) ? null : tw('sessionUnsent')), [tw]);
 
   const merge = useCallback(async (targetId: string, sourceIds: string[]) => {
-    // Sequential: each merge rewrites the target's graph, so they cannot race.
-    for (const sourceId of sourceIds) await creationSessionsApi.merge(targetId, { sourceSessionId: sourceId });
-    clearSelection();
-    reload();
-  }, [clearSelection, reload]);
+    const why = await refuseMerge([targetId, ...sourceIds]);
+    if (why !== null) { toast.error(why); return; }
+    const mergeIds: string[] = [];
+    try {
+      // Sequential: each merge rewrites the target's graph, so they cannot race.
+      for (const sourceSessionId of sourceIds) mergeIds.push((await creationSessionsApi.merge(targetId, { sourceSessionId }, REFUSED)).mergeId);
+    } catch (error) {
+      if (!isRefused(error)) throw error;
+      toast.error(tw(isSessionRefusal(error.code) ? SESSION_REFUSAL_TEXTS[error.code] : 'sessionFailed'));
+    } finally {
+      // Those that were made before one failed can be taken back too.
+      if (mergeIds.length > 0) tell({ action: 'merge', succeeded: sourceIds.slice(0, mergeIds.length), skipped: [], mergeIds }, { targetId });
+      clearSelection();
+      reload();
+    }
+  }, [clearSelection, refuseMerge, reload, tell, toast, tw]);
 
   return {
     open,
     archive,
     remove,
     merge,
+    refuseMerge,
     pin: useCallback(async (item: CreationLibraryItem) => {
       if (!item.sessionId) return;
       await creationSessionsApi.pin(item.sessionId, !item.pinned);
@@ -114,8 +166,9 @@ export function useCreationLibraryActions({ status, reload, reloadFolders, clear
     }, [reload]),
     duplicate: useCallback(async (sessionId: string) => {
       const copy = await creationSessionsApi.duplicate(sessionId);
+      reload();
       router.push(canvasSessionPath(copy.session.id));
-    }, [router]),
+    }, [reload, router]),
     share: useCallback((sessionId: string) => {
       trackActivity('creation_session_shared', { sessionId, metadata: { clientSurface: 'web', intent: 'open_share' } });
       router.push(canvasSessionPath(sessionId, { share: '1' }));

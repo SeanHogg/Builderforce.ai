@@ -109,4 +109,15 @@ describe('createPullBoardSource', () => {
     await expect(createPullBoardSource({ transport, destination: DEST, onDetail }).read(board(1))).rejects.toThrow(BOARD_NOT_READABLE);
     expect(onDetail).not.toHaveBeenCalled();
   });
+
+  it('regression: a board that was merged into another session says which one, and only when the answer names it', async () => {
+    const onMerged = vi.fn();
+    const source = () => createPullBoardSource({ transport: transportOf([{ records: [] }]), destination: DEST, onDetail: vi.fn(), onMerged });
+    get.mockRejectedValueOnce(Object.assign(new Error('gone'), { code: 'session_merged', details: { mergedInto: board(2) } }));
+    await expect(source().read(board(1))).rejects.toThrow(BOARD_NOT_READABLE);
+    expect(onMerged).toHaveBeenCalledWith(board(2));
+    get.mockRejectedValueOnce(new Error('gone'));
+    await expect(source().read(board(1))).rejects.toThrow(BOARD_NOT_READABLE);
+    expect(onMerged).toHaveBeenCalledTimes(1);
+  });
 });

@@ -32,6 +32,7 @@ export interface SessionPlatesProps {
     sessions: readonly StandingSession[];
     entered: string | null;
     copy: AgentWorldCopy;
+    /** One was chosen, the one the person is in included: what that means is its owner's. */
     onEnter: (id: string) => void;
 }
 
@@ -77,7 +78,7 @@ export function SessionPlates({ bus, sessions, entered, copy, onEnter }: Session
                 ref={(el) => { if (el) plates.current.set(id, el); else plates.current.delete(id); }}
                 style={{ '--session-tone': sessionTone(session.stand.area.hue) } as CSSProperties}
                 aria-label={[sessionWayIn(title, here, copy), count, ...more].join('. ')} title={sessionWayIn(title, here, copy)}
-                onClick={() => { if (!here) onEnter(id); }}>
+                onClick={() => onEnter(id)}>
                 <i aria-hidden="true" data-running={session.running ? '' : undefined} /><b>{title}</b><small>{session.objectCount}</small>
                 {session.needsYou > 0 ? <em>{session.needsYou}</em> : null}
                 <span className="aw-session-plate__in" aria-hidden="true">›</span>

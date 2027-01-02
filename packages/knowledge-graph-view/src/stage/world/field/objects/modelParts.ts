@@ -6,6 +6,7 @@
 
 import { Color } from 'three';
 import type { WorldColors, WorldTone } from '../../../../scene/themeTokens';
+import { solidKit } from '../../solids/solidKit';
 import type { Solid } from '../../solids/solidModel';
 
 /** The shades of the object's own colour. A mesh of them is painted in greys and takes the colour of each object it draws. */
@@ -27,22 +28,23 @@ export function modelTones(world: WorldColors): Record<ModelTone, string> {
     return { objectBase, objectDeck, objectBand, objectTop, objectInk, objectPaper, objectPale, own: shade('own'), ownMid: shade('ownMid'), ownDeep: shade('ownDeep') };
 }
 
-type Extra = Partial<Pick<ModelPart, 'round' | 'unlit' | 'small' | 'tilt'>>;
-type PartOf = (tone: ModelTone, x: number, y: number, z: number, w: number, h: number, d: number, extra?: Extra) => ModelPart;
+/** `lean` tilts a box to its side, radians. */
+interface Extra { readonly round?: number; readonly unlit?: boolean; readonly small?: boolean; readonly lean?: number }
 
-/** A box by its middle, as the design gives them. */
-const box: PartOf = (tone, x, y, z, w, h, d, extra) => {
-    // A tilted box turns about its foot here and about its middle in the design.
-    const lean = extra?.tilt?.[1] ?? 0;
-    return { shape: 'box', tone, x: x + Math.sin(lean) * h / 2, y: y - Math.cos(lean) * h / 2, z, w, h, d, ...extra };
-};
+const kit = solidKit<ModelTone, ModelTone>((tone) => tone);
+
+/** A box by its middle, as the design gives them: the kit's stands, and leans, on its foot. */
+const box = (tone: ModelTone, x: number, y: number, z: number, w: number, h: number, d: number, { round, unlit, small, lean = 0 }: Extra = {}): ModelPart => ({
+    ...kit.box(unlit ? `!${tone}` : tone, x + Math.sin(lean) * h / 2, y - Math.cos(lean) * h / 2, z, w, h, d, { rz: lean, r: round }),
+    ...(small && { small }),
+});
 /** An upright disc of this radius by its middle. */
-const disc = (tone: ModelTone, y: number, radius: number, h: number, extra?: Extra): ModelPart =>
-    ({ shape: 'cyl', sides: 32, tone, x: 0, y: y - h / 2, z: 0, w: radius * 2, h, d: radius * 2, ...extra });
+const disc = (tone: ModelTone, y: number, radius: number, h: number, { unlit }: Pick<Extra, 'unlit'> = {}): ModelPart =>
+    kit.cyl(unlit ? `!${tone}` : tone, 0, y - h / 2, 0, radius, h, radius, 32);
 /** A small light. */
 const light = (tone: ModelTone, x: number, y: number, z: number, radius: number): ModelPart =>
-    ({ shape: 'cyl', sides: 10, tone, x, y: y - radius, z, w: radius * 2, h: radius * 2, d: radius * 2, unlit: true, small: true });
-const times = <T>(count: number, make: (i: number) => T | T[]): T[] => Array.from({ length: count }, (_, i) => make(i)).flat() as T[];
+    ({ ...kit.cyl(`!${tone}`, x, y - radius, z, radius, radius * 2, radius, 10), small: true });
+const times = (count: number, make: (i: number) => ModelPart | ModelPart[]): ModelPart[] => Array.from({ length: count }, (_, i) => i).flatMap(make);
 
 /** The platform's footprint, and how high its top is. */
 export const PLATFORM = { width: 3.7, depth: 3.3, top: 0.58 } as const;
@@ -100,7 +102,7 @@ export const OBJECT_MODELS = {
     /** What is said: a bubble with its words. */
     bubble: [
         box('own', 0, 1.62, 0, 2.6, 1.7, 0.95, { round: 0.4 }),
-        box('ownMid', -0.62, 0.62, 0, 0.5, 0.7, 0.5, { round: 0.1, tilt: [0, 0.6] }),
+        box('ownMid', -0.62, 0.62, 0, 0.5, 0.7, 0.5, { round: 0.1, lean: 0.6 }),
         ...SAID.map(([x, y, w]) => box('objectPale', x, y, 0.49, w, 0.16, 0.05)),
     ],
     /** What is written: three sheets, the first one's lines, and the stand they lean in. */
@@ -126,5 +128,7 @@ export const OBJECT_MODELS = {
 
 export type ObjectModelName = keyof typeof OBJECT_MODELS;
 
-/** The height of the tallest model above the platform: what stands over an object (its badge, a veil) clears every model. */
-export const MODEL_HEIGHT = 2.7;
+const topOf = (parts: readonly ModelPart[]): number => parts.reduce((top, { y, h }) => Math.max(top, y + h), 0);
+
+/** How high each model is above its platform. */
+export const MODEL_HEIGHTS = Object.fromEntries(Object.entries(OBJECT_MODELS).map(([name, parts]) => [name, topOf(parts)])) as Readonly<Record<ObjectModelName, number>>;

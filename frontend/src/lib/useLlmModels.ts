@@ -9,6 +9,7 @@ import { getPremiumModelCatalog, type ModelRecord } from './modelCatalog';
 import { getStoredTenantToken } from './auth';
 import { LLM_MODELS_CACHE_KEY } from './llmModelWindow';
 import { getOrSetClientCached, invalidateClientCache, readClientCached } from '@/infrastructure/http/readThrough';
+import { useClientCacheEpoch } from '@/infrastructure/http/useClientCacheEpoch';
 
 /**
  * Shared loader for the gateway model list. `models` is the full plan pool;
@@ -18,7 +19,7 @@ import { getOrSetClientCached, invalidateClientCache, readClientCached } from '@
  * `tenant_model:<slug>` ref. One source for every consumer — the run picker, the
  * cloud-agent form, AND the Designer Brain — so they never present different lists.
  *
- * Module-level promise cache: the endpoints are hit once per tab and shared across
+ * Module-level promise cache: the endpoints are hit once per session and tab and shared across
  * every mount, instead of each component re-fetching the same stable lists.
  */
 export interface LlmModelLists {
@@ -78,20 +79,18 @@ export interface LlmModelLists {
 
 const EMPTY: LlmModelLists = { models: [], freeModels: [], codingModels: [], teacherModels: [], tenantModels: [], isPaid: false, byoModels: [], byoProviders: [], fundingSurface: { data: [], byo: { models: [] } }, canChooseModel: false, canUseFrontierModels: false, canUsePremiumModels: false, premiumModels: [] };
 
-const CACHE_KEY = LLM_MODELS_CACHE_KEY;
-
 /** The shared, module-cached lists as a promise — for non-React callers (the stream's failover policy). */
 export { load as loadLlmModels };
 
 function load(): Promise<LlmModelLists> {
-  const cached = readClientCached<LlmModelLists>(CACHE_KEY);
+  const cached = readClientCached<LlmModelLists>(LLM_MODELS_CACHE_KEY);
   if (cached) return Promise.resolve(cached);
   // The local Creation Canvas is intentionally usable by guests. It mounts this
   // shared picker too, but tenant model/catalog endpoints require a workspace JWT.
   // Do not manufacture noisy 401 support tickets for an expected guest session;
   // guest inference chooses its model server-side.
   if (!getStoredTenantToken()) return Promise.resolve(EMPTY);
-  return getOrSetClientCached(CACHE_KEY, () => Promise.all([
+  return getOrSetClientCached(LLM_MODELS_CACHE_KEY, () => Promise.all([
       llmApi.models(),
       // Tenant models are tenant-scoped + optional; a failure must not block the pool.
       tenantModelApi.list().then((r) => r.models).catch(() => [] as TenantModel[]),
@@ -140,17 +139,19 @@ function load(): Promise<LlmModelLists> {
 /** Drop the module cache so the next mount re-fetches (call after creating/editing
  *  a tenant model, so freshly-saved "LLMs" show up in every picker). */
 export function invalidateLlmModels(): void {
-  invalidateClientCache(CACHE_KEY);
+  invalidateClientCache(LLM_MODELS_CACHE_KEY);
 }
 
 export function useLlmModels(): LlmModelLists {
-  const [state, setState] = useState<LlmModelLists>(readClientCached(CACHE_KEY) ?? EMPTY);
+  const epoch = useClientCacheEpoch();
+  const [held, setHeld] = useState(() => ({ epoch, lists: readClientCached<LlmModelLists>(LLM_MODELS_CACHE_KEY) ?? EMPTY }));
   useEffect(() => {
     let alive = true;
-    load().then((r) => { if (alive) setState(r); });
+    load().then((lists) => { if (alive) setHeld((was) => (was.epoch === epoch && was.lists === lists ? was : { epoch, lists })); });
     return () => { alive = false; };
-  }, []);
-  return state;
+  }, [epoch]);
+  // Lists read in another session are not this one's, from the very render of the switch.
+  return held.epoch === epoch ? held.lists : EMPTY;
 }
 
 /**

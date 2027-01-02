@@ -222,5 +222,7 @@ export const MODEL_WARNINGS = [
   'material-simplified',
   // Written by a newer version: shown as a plain model, its arrangement was not read.
   'newer-twin',
+  // What is round the office was arranged by a newer version, or cannot all be read. The office opens either way.
+  'newer-world', 'damaged-world',
 ] as const;
 export type ModelWarning = (typeof MODEL_WARNINGS)[number];

@@ -6,6 +6,7 @@
  * (`?after=`), so a frame now asks only for rows past the highest id this client
  * holds and folds them in.
  */
+import { isMergedMessageId } from '@builderforce/creation-canvas-contract';
 import { creationSessionsApi } from '@/lib/builderforceApi';
 import type { CanvasTimelineMessage } from '../canvasBoardTypes';
 
@@ -34,6 +35,24 @@ export function mergeTimelineTail(current: CanvasTimelineMessage[], incoming: re
     return saved;
   });
   return pending.size ? [...merged, ...pending.values()] : merged;
+}
+
+/**
+ * The whole transcript as the stored board has it, in its order: a merge puts messages between older ones, and taking it
+ * back takes them out. What is on screen and not stored yet (unsent, or just read by the live tail) stays, after it. A
+ * message a merge copied in does not: where the store has none, the merge was undone.
+ * The stored rows carry no server id, so each keeps the one it had on screen and the live tail goes on from there. A
+ * merge gives messages HIGHER ids than they had, so the tail reads those again, and they replace themselves in place.
+ */
+export function timelineOfStore(current: readonly CanvasTimelineMessage[], stored: readonly CanvasTimelineMessage[]): CanvasTimelineMessage[] {
+  const waiting = new Map(current.map((message) => [message.clientMessageId, message]));
+  const shown = stored.map((message) => {
+    const id = waiting.get(message.clientMessageId)?.id;
+    waiting.delete(message.clientMessageId);
+    return id === undefined ? message : { ...message, id };
+  });
+  for (const message of waiting.values()) if (!isMergedMessageId(message.clientMessageId)) shown.push(message);
+  return shown;
 }
 
 /** Every row after `after`, following `hasMore` for a bounded number of pages. */

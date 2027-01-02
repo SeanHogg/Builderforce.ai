@@ -88,7 +88,7 @@ export function Drawer(p: DrawerProps) {
     });
     const body = (
             <div
-                id="kg-drawer-body" role={world ? undefined : "tabpanel"} aria-labelledby={world ? undefined : `kg-drawer-tab-${tabId}`}
+                id={world && !world.open ? undefined : 'kg-drawer-body'} role={world ? undefined : "tabpanel"} aria-labelledby={world ? undefined : `kg-drawer-tab-${tabId}`}
                 style={open?.fill ? { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' } : { flex: 1, minHeight: 0, overflow: 'auto', padding: 12, display: 'flex', flexDirection: 'column', gap: 12 }}
             >
                 {tabId === ACT_TAB ? p.act : Body && (

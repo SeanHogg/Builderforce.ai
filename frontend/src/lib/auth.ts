@@ -22,6 +22,7 @@ import type { AuthUser, Tenant } from './types';
 import { API_ORIGIN } from './apiOrigin';
 import { isSafeRelativePath } from './safeRedirect';
 import { decodeTokenClaims, tenantIdFromToken } from './tokenClaims';
+import { startClientCacheSession } from '@/infrastructure/http/readThrough';
 
 export const AUTH_API_URL = API_ORIGIN;
 /** Fired in the tab that replaced the stored session tokens. */
@@ -74,6 +75,7 @@ let embedTenantToken: string | null = null;
 export function setEmbedAuth(token: string | null): void {
   if (token === embedTenantToken) return;
   embedTenantToken = token;
+  followSession();
   if (isBrowser()) queueMicrotask(() => window.dispatchEvent(new CustomEvent('bfembed:auth')));
 }
 
@@ -176,6 +178,7 @@ export function persistSession(
     document.cookie = `bf_tenant_token=${tenantToken}; path=/; SameSite=Lax${secure}`;
   }
   if (tenant) localStorage.setItem(TENANT_KEY, JSON.stringify(tenant));
+  followSession();
 }
 
 /** Replace ONLY the stored web token (a background renewal) — user and workspace stay as they are. */
@@ -192,6 +195,7 @@ export function persistTenantSession(tenantToken: string, tenant: Tenant): void 
   localStorage.setItem(TENANT_TOKEN_KEY, tenantToken);
   localStorage.setItem(TENANT_KEY, JSON.stringify(tenant));
   document.cookie = `bf_tenant_token=${tenantToken}; path=/; SameSite=Lax${secure}`;
+  followSession();
 }
 
 /** Past date for cookie expiry so the browser removes the cookie. */
@@ -223,7 +227,37 @@ export function clearSession(): void {
   // Clear cookies (path and expires required for reliable removal)
   document.cookie = `bf_web_token=; path=/; expires=${COOKIE_EXPIRE}; Max-Age=0`;
   document.cookie = `bf_tenant_token=; path=/; expires=${COOKIE_EXPIRE}; Max-Age=0`;
+  followSession();
 }
+
+// ---------------------------------------------------------------------------
+// Whose answers the client cache holds
+// ---------------------------------------------------------------------------
+
+/** The workspace requests are answered for, and the person who asks. A renewed token names the same two. */
+function sessionIdentity(): string {
+  try {
+    const workspace = tenantIdFromToken(getStoredTenantToken()) ?? getStoredTenant()?.id ?? '';
+    const person = embedTenantToken ? decodeTokenClaims(embedTenantToken).sub : getStoredUser()?.id;
+    return `${workspace}|${person ?? ''}`;
+  } catch {
+    // error-logging: a browser that refuses its storage holds no session, and whoever asks for one there reports it.
+    return '|';
+  }
+}
+
+let followedIdentity = sessionIdentity();
+
+/** Called after every write of the session: the client cache starts afresh when it is another workspace's or person's. */
+function followSession(): void {
+  const identity = sessionIdentity();
+  if (identity === followedIdentity) return;
+  followedIdentity = identity;
+  startClientCacheSession();
+}
+
+// Another tab's sign-in, sign-out or switch of workspace is this tab's too.
+if (isBrowser()) window.addEventListener?.('storage', ({ key }) => { if (isSessionStorageKey(key)) followSession(); });
 
 /**
  * THE way back in — `/login` carrying where the person was going.
@@ -328,6 +362,7 @@ export function handleApiUnauthorized(): never {
   // stale token and ask the host to re-auth; the embed page surfaces this.
   if (embedTenantToken !== null) {
     embedTenantToken = null;
+    followSession();
     if (isBrowser()) window.dispatchEvent(new CustomEvent('bfembed:unauthorized'));
     throw new Error('Embed session expired');
   }

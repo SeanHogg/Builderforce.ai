@@ -6,6 +6,7 @@
 
 import { solidKit, type PaintOf } from '../solids/solidKit';
 import type { Solid } from '../solids/solidModel';
+import type { Triple } from './landmarkSites';
 import type { LandmarkTones } from './landmarkTones';
 
 type Tone = keyof LandmarkTones;
@@ -14,6 +15,10 @@ export type LandmarkPart = Solid<Tone>;
 
 export const { box, cyl, ball, dome, ring, plate, each } = solidKit<Tone, Tone>((tone) => tone);
 export { QUARTER, SIDES } from '../solids/solidKit';
+
+/** A box of this size round this middle; `r` rounds its upright edges, `turn` is about the vertical. */
+export const boxRound = (c: LandmarkPaint, [w, h, d]: Readonly<Triple>, [x, y, z]: Readonly<Triple>, r = 0, turn = 0): LandmarkPart =>
+    box(c, x, y - h / 2, z, w, h, d, { r, ry: turn });
 
 /** The slab a landmark stands on, `h` high: a dark foot, a rim of light in the landmark's own colour and a rounded top in the ground's. */
 export const slab = (rim: Tone, w: number, d: number, h: number, x = 0, z = 0): LandmarkPart[] => [

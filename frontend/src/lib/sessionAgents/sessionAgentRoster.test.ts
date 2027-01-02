@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BUILTIN_AGENT_AREAS } from '@builderforce/agent-world/identity';
 import type { TeamRosterMember } from '@/lib/kernel/kernelApi';
-import { figureIdOf, sessionAgentOptions } from './sessionAgentRoster';
+import { agentIdentities, assignedNames, figureIdOf, sessionAgentOptions } from './sessionAgentRoster';
 import { assignment } from './sessionAgentTestkit';
 
 const member = (id: string, name: string, patch: Partial<TeamRosterMember> = {}) => ({
@@ -36,6 +36,26 @@ describe('the agents a session may give work to', () => {
       { kind: 'manifest', ref: 'manifest:content', name: 'content', role: 'Writer', area: null },
       { kind: 'registered', ref: 'r-9', name: 'Scout', role: null, area: null },
     ]);
+  });
+
+  it('regression: an assigned agent is called what it is called now, and what it was saved as once nobody knows it', () => {
+    const names = assignedNames([member('w-1', 'Grace')], [
+      assignment({ agentKind: 'workforce', agentRef: 'w-1', name: 'Ada' }), assignment({ agentKind: 'workforce', agentRef: 'w-gone', name: 'Scout' }),
+    ]);
+    expect([names.get('w-1'), names.get('w-gone')]).toEqual(['Grace', 'Scout']);
+  });
+
+  it('regression: a built-in agent hired from another workspace keeps its own name, and ours goes by what it is called now', () => {
+    const ours = [member('seat:finance', 'Priya', { seat: 'CFO' })];
+    const named = (agentRef: string) => assignedNames(ours, [assignment({ agentKind: 'workforce', agentRef, name: 'CFO' })], 12).get(agentRef);
+    expect([named('cfo-t99'), named('cfo-t12')]).toEqual(['CFO', 'Priya']);
+  });
+
+  it('regression: a built-in agent\'s seat and its row are one agent; one hired from elsewhere, or anybody else, is not it', () => {
+    const is = agentIdentities([member('made-early', 'CMO', { seat: 'CMO' }), member('cfo-t99', 'CFO', { hired: true })], 12);
+    expect(is('seat:finance')).toBe(is('cfo-t12'));
+    expect(is('seat:growth')).toBe(is('made-early'));
+    for (const other of ['cfo-t99', 'cfo-t7', 'w-1']) expect(is(other)).toBe(other);
   });
 
   it('a manifest agent\'s figure goes by its bare id', () => {

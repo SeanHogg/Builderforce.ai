@@ -48,7 +48,8 @@ export interface BulkRequest {
   dryRun?: boolean;
 }
 
-export type BulkSkipReason = 'not_found' | 'forbidden' | 'builtin' | 'conflict' | 'already';
+/** `limit`: the plan has no room for it. */
+export type BulkSkipReason = 'not_found' | 'forbidden' | 'builtin' | 'conflict' | 'already' | 'limit';
 
 export interface BulkSkipped {
   id: string;
@@ -60,4 +61,8 @@ export interface BulkResult {
   succeeded: string[];
   skipped: BulkSkipped[];
   preview?: Record<string, number>;
+  /** A merge that can be taken back: names each one, in the order they were made. */
+  mergeIds?: string[];
+  /** A merge with `dryRun`: who will not see the merged record. */
+  leftOut?: { id: string; name: string | null }[];
 }

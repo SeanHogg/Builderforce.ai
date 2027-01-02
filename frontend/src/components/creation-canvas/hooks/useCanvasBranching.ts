@@ -61,7 +61,8 @@ export function useCanvasBranching(awaitingText: string | null = null) {
     const retainedEdges = mergeReview.parentEdges.filter((edge) => parentOnly.has(edge.source) || parentOnly.has(edge.target));
     const graph = persistedGraphFromBoard({ nodes: merged, edges: [...retainedEdges, ...branchEdges] });
     setNotice(t('noticeApplyingMerge'));
-    void creationSessionsApi.saveGraph(mergeReview.parentId, { ...graph, objects: declareChosenRooms(mergeReview.items, graph.objects),expectedRevision: mergeReview.parentRevision }).then(() => { canvasNavigate(canvasSessionPath(mergeReview.parentId)); }).catch((error) => setNotice(faultText(error, t('noticeMergeFailed'))));
+    void creationSessionsApi.saveGraph(mergeReview.parentId, { ...graph, objects: declareChosenRooms(mergeReview.items, graph.objects),expectedRevision: mergeReview.parentRevision }).then(() => { canvasNavigate(canvasSessionPath(mergeReview.parentId)); })
+      .catch((error) => setNotice(error?.code === 'OBJECT_LOCKED' ? t('noticeObjectLocked') : faultText(error, t('noticeMergeFailed'))));
   }, [edges, mergeReview, setNotice, t]);
   return { createBranch, prepareMerge, applyMerge };
 }

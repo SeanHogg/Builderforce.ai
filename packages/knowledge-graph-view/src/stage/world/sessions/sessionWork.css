@@ -1,7 +1,7 @@
 /* A session in hand: the bar at the top of the stage that says what to do, and the tag on the outline. Tokens only. */
 
 .aw-session-bar {
-  position: absolute; left: calc(50% + var(--aw-panel, 0px) / 2); top: 60px; transform: translateX(-50%); z-index: 2;
+  position: absolute; left: calc(50% + var(--aw-panel, 0px) / 2); top: var(--aw-notice-top, 60px); transform: translateX(-50%); z-index: 2;
   display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; box-sizing: border-box;
   width: max-content; max-width: min(720px, calc(100% - var(--aw-panel, 0px) - 24px)); padding: 8px 12px; pointer-events: auto;
   font: 500 13px/1.4 system-ui, sans-serif; color: var(--bf-text); background: var(--bf-surface);

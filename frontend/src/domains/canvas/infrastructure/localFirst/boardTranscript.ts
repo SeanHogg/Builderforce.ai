@@ -8,6 +8,7 @@
  * Only messages that name media are looked up. A transcript with none costs nothing here.
  */
 
+import { isMergedMessageId } from '@builderforce/creation-canvas-contract';
 import type { LocalFirstStore } from '@builderforce/local-first';
 import type { LocalCreationSnapshot } from '../../domain/boardSnapshot';
 import { appendTimelineMessage, type BoardWriteContext } from './boardCommit';
@@ -69,7 +70,8 @@ export function openBoardTranscript(ctx: BoardWriteContext, boardId: string, ado
 
   return {
     async prepare(messages, options = {}) {
-      const fresh = messages.filter((message) => !written.has(message.clientMessageId));
+      // What a merge copied in is the workspace's to write: it comes with the board's read-in, and goes with it when the merge is undone.
+      const fresh = messages.filter(({ clientMessageId }) => !written.has(clientMessageId) && !isMergedMessageId(clientMessageId));
       const { mustCopyFrom } = options;
       // Before a board is deleted, also the messages another tab may have stored here unseen by this session.
       const looked = new Set(mustCopyFrom

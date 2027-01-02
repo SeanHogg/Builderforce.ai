@@ -25,7 +25,13 @@ export function stagePickOf(bus: StageBus): StagePick | null {
     return PICKS.get(bus) ?? null;
 }
 
-const CLAIMS = new WeakMap<StageBus, (t: Target) => boolean>();
+/** The stage's own mark (a building, a room) at a point of its canvas, px from the corner, which `objectAt` leaves out; null for none. */
+export function markAt(bus: Pick<StageBus, 'pick' | 'keys'>, x: number, y: number): Pick<Target, 'source' | 'ref' | 'key'> | null {
+    const hit = bus.pick(x, y), key = hit?.kind === 'mark' ? bus.keys[hit.slot] : undefined;
+    return key === undefined ? null : { source: 'mark', ref: key, key };
+}
+
+const CLAIMS =new WeakMap<StageBus, (t: Target) => boolean>();
 
 /** A gesture waiting for an object (a connection's other end) takes the next pick, so the pick neither selects nor opens it. */
 export function claimPicks(bus: StageBus, claim: (t: Target) => boolean): () => void {

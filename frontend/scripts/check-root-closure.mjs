@@ -12,6 +12,10 @@
  * imports excluded — they never bundle) starting at the root layout, resolving
  * `@/` and relative specifiers inside `src/`. Package imports are leaves.
  *
+ * It also holds the SERVER to one rule, which has no baseline: nothing a server render reaches may take a 3D package (`three`,
+ * `@react-three/*`, `troika-three-text`). The Worker carries every chunk of the server's compile, a lazy one included, and has a
+ * size limit (`check-worker-size.mjs`). That walk (`lib/serverGraph.mjs`) starts at every route and reads the packages' source too.
+ *
  *   node scripts/check-root-closure.mjs            # verify
  *   node scripts/check-root-closure.mjs --update   # re-baseline after cutting edges
  *
@@ -45,6 +49,15 @@
  * got easier; only the noise around it went away.
  *
  * Deliberate raises, so a name in the baseline always has an argument:
+ *   +1 file (2027-01-02, one state that is a workspace's own) — `lib/useSessionState.ts`, which `lib/useSharedResource.ts` (already
+ *     here) now uses in place of its own copy; 20 lines and no imports but React and `useClientCacheEpoch.ts`.
+ *   +2 files (2027-01-02, one way to name a session) — `lib/canvas/renameBoard.ts`, the one rename the session rows in the shell share
+ *     with the library and the World, and `lib/useSessionName.ts`, the one default name a session shows.
+ *   +1 file (2027-01-02, a split only, no new imports) — `lib/canvas/recentCanvases.ts`, the last and the recent boards, moved OUT of
+ *     `lib/pendingWork.ts` (already here), which hands them on.
+ *   +2 files (2027-01-02, what was read for one workspace is dropped when another takes over) — `lib/useSharedResource.ts`, whose
+ *     code `lib/useConsumption.ts` held a copy of (the plan chip is in the shell), and `infrastructure/http/useClientCacheEpoch.ts`,
+ *     the hook by which it reads again after a switch.
  *   +6 files, 9 in and 3 out (2027-01-01, a page opens in the World's left panel) — `ShellPanel`, `usePanelAnchor` and
  *     `panelDockLink` left. In their place, all needed for the first frame of a page opened by its address: `shell/PlaceInWorld.tsx`,
  *     `usePlaceView.ts`, `usePageSlot.ts` and `ReferenceIndex.tsx` (out of `ShellPanel`), `lib/canvas/worldAddress.ts` (the World a

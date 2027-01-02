@@ -19,9 +19,9 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 const node = (id: string, title: string, data: object) => ({ id, type: 'creation', position: { x: 0, y: 0 }, data: { title, ...data } });
 const nodes = [node('s', 'Decide', { kind: 'flowStep', stepKind: 'branch' }), node('a', 'Brief', { kind: 'note' }), node('b', 'Draft', { kind: 'note' })];
 
-const bar = (selected: string[], connectLocked = false) => <CanvasTestValues
+const bar = (selected: string[], connectLocked = false, tool: object = {}) => <CanvasTestValues
   board={{ nodes } as never}
-  boardState={{ surface: 'room', surfaceOrigin: null, phoneViewport: false, presentMode: false, objectPickerOpen: false, drawing: null, canvasGesture: 'pan', closeMoreMenu: vi.fn(), setTemplateOpen: vi.fn(), toggleMoreMenu: vi.fn(), stopTalktrack: null, talktrackOpen: false } as never}
+  boardState={{ surface: 'room', surfaceOrigin: null, phoneViewport: false, presentMode: false, objectPickerOpen: false, drawing: null, canvasGesture: 'pan', closeMoreMenu: vi.fn(), setTemplateOpen: vi.fn(), toggleMoreMenu: vi.fn(), stopTalktrack: null, talktrackOpen: false, ...tool } as never}
   sessionState={{ dockPanel: null, openCardId: null } as never}
   runtime={{ cardsEditable: !connectLocked, effectiveSelectedIds: selected } as never}
   host={{}}
@@ -41,6 +41,14 @@ it('regression: from a step that decides it asks which way out, and connects by 
   fireEvent.click(within(screen.getByTestId('world-connect-menu')).getByRole('button', { name: 'false' }));
   expect(onConnect).toHaveBeenCalledExactlyOnceWith({ source: 's', target: 'a', sourceHandle: 'outlet:false', targetHandle: null });
   expect(screen.queryByTestId('world-connect-menu')).toBeNull();
+});
+
+it('regression: with both ends picked by the tool, the question of which way out opens by itself and the tool is put down', () => {
+  const setConnecting = vi.fn();
+  render(bar(['s', 'a'], false, { connecting: { from: 's', to: 'a' }, setConnecting }));
+  expect(within(screen.getByTestId('world-connect-menu')).getByRole('button', { name: 'false' })).toBeInTheDocument();
+  expect(setConnecting).toHaveBeenCalledWith(null);
+  expect(onConnect).not.toHaveBeenCalled();
 });
 
 it('regression: its title says from which object to which', () => {

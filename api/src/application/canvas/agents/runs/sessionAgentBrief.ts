@@ -12,7 +12,7 @@ import {
   grantedCanvasAgentTools,
   type CanvasAgentToolKey,
 } from '@builderforce/creation-canvas-contract';
-import { MUTATING_CANVAS_TOOL_KEYS, type AcceptanceCriterion, type SessionAgentAccess } from '../sessionAgentAccess';
+import { HIDDEN_OBJECTS_NOTE, MUTATING_CANVAS_TOOL_KEYS, type AcceptanceCriterion, type SessionAgentAccess } from '../sessionAgentAccess';
 import type { RunInput } from './sessionAgentRunModel';
 
 /** `POST` here for every canvas call, with `agent` exactly as the brief gives it. */
@@ -62,7 +62,7 @@ function accessLines(access: SessionAgentAccess): string[] {
   const named = ([['edit', 'You may change'], ['ask', 'You may read, and ask a person before changing'], ['read', 'You may only read']] as const)
     .flatMap(([level, means]) => (at(level).length > 0 ? [`${means}: ${at(level).join(', ')}.`] : []));
   // Told that something is withheld, never what: an id it may not read is not in its instructions either.
-  const withheld = access.default !== 'none' && at('none').length > 0 ? ['Some objects are hidden from you: you are not shown them and cannot name them.'] : [];
+  const withheld = access.default !== 'none' && at('none').length > 0 ? [HIDDEN_OBJECTS_NOTE] : [];
   return [...named, DEFAULT_MEANS[access.default], ...withheld, ...(access.askFirst.length > 0 ? [`These always wait for a person: ${access.askFirst.map(canvasAgentToolFunctionName).join(', ')}.`] : [])];
 }
 

@@ -12,7 +12,8 @@ import { lastSavedSession, type WorkspaceCanvasSession } from "./workspaceSessio
 let current: WorkspaceCanvasSession | undefined;
 const listeners = new Set<() => void>();
 
-/** Notes the session a panel shows, when that changes: a panel redrawn on the same one does not take over from another. */
+/** Notes the session a panel shows, when that changes: a panel redrawn on the same one does not take over from another. One that is
+ *  pointed at a session again begins a new note (`WorkspaceSurface.switchTo`). */
 export function sessionNote(): (session: WorkspaceCanvasSession) => void {
   let noted = "";
   return (session) => {
@@ -22,6 +23,13 @@ export function sessionNote(): (session: WorkspaceCanvasSession) => void {
     current = session;
     for (const listener of [...listeners]) listener();
   };
+}
+
+/** The session was deleted: the window is in none until a panel goes to another. */
+export function forgetOpenSession(id: string): void {
+  if (current?.id !== id) return;
+  current = undefined;
+  for (const listener of [...listeners]) listener();
 }
 
 /** Runs `listener` whenever the window goes to another session. */

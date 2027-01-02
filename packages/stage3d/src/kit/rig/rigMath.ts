@@ -5,8 +5,10 @@
  */
 
 import type { Projector } from '../pick';
-import { groundScreenMatrix, orbitPxPerWorld, projectGround, projectOrbit, type GroundView, type OrbitPose } from '../projection';
+import { fittedOrbitDistance, groundScreenMatrix, orbitPxPerWorld, projectGround, projectOrbit, type GroundView, type OrbitPose } from '../projection';
+import type { OrbitView } from '../types';
 import type { OrbitState } from './rigPose';
+import type { GroundExtent } from './rigState';
 
 export const MIN_ZOOM_FACTOR = 0.2;
 /** Deep: the semantic zoom (B1a rule 9) nests each band inside its parent mark, down to a method's code. */
@@ -95,6 +97,36 @@ export interface CameraModel {
 /** The model's pitch at `distance` with a drag's `lean`, inside the model's limits. */
 export function coupledPitch(m: CameraModel, distance: number, lean: number): number {
     return clamp(m.pitchAt(clamp(distance, m.distance[0], m.distance[1])) + lean, m.pitch[0], m.pitch[1]);
+}
+
+/** What holds an orbit: a room's own distances, or the camera model, whose limits go before them. */
+export interface OrbitHold { bounds: readonly [number, number] | undefined; model: CameraModel | null }
+
+/** How near and far an orbit may fly, whose home is `home` away. */
+export const flightRange = (home: number, { bounds, model }: OrbitHold): readonly [number, number] => model?.distance ?? bounds ?? [home / MAX_ZOOM_FACTOR, home * DOLLY_MAX];
+
+/** An orbit placement's home in a box of this size: fitted, inside its limits. `resting`: its pitch in 3D; `flat`: the Flat view is on. */
+export function orbitHomeOf(
+    target: readonly [number, number, number], view: OrbitView, width: number, height: number, { bounds, model, resting, flat }: OrbitHold & { resting: number; flat: boolean },
+): OrbitState {
+    const fitted = fittedOrbitDistance(view, width, height), limits = model?.distance ?? bounds;
+    // A camera model's Flat is a distance (far = top-down), not a pitch: the pitch follows the distance.
+    const distance = model && flat ? model.flat : limits ? clamp(fitted, ...limits) : fitted;
+    const pitch = model ? coupledPitch(model, distance, 0) : flat ? FLAT_PITCH : resting;
+    return { tx: target[0], ty: target[1], tz: target[2], yaw: view.yaw, pitch, distance, fov: view.fov };
+}
+
+/**
+ * The orbit carried along the ground by (`dx`, `dy`) world units of the screen: its target slides along the camera's horizontal right and
+ * forward, no farther than `reach` from its home, or to where the content ends when that is beyond.
+ */
+export function groundPanned(o: OrbitState, dx: number, dy: number, home: Pick<OrbitState, 'tx' | 'tz'>, reach: number, content: GroundExtent | null): OrbitState {
+    const yaw = (o.yaw * Math.PI) / 180, c = Math.cos(yaw), s = Math.sin(yaw);
+    return {
+        ...o,
+        tx: clamp(o.tx - (dx * c + dy * s), Math.min(home.tx - reach, content?.minX ?? Infinity), Math.max(home.tx + reach, content?.maxX ?? -Infinity)),
+        tz: clamp(o.tz + (dx * s - dy * c), Math.min(home.tz - reach, content?.minZ ?? Infinity), Math.max(home.tz + reach, content?.maxZ ?? -Infinity)),
+    };
 }
 
 /** What the camera follows: a world point, and a heading (degrees) when the camera should also turn to stay behind it. */

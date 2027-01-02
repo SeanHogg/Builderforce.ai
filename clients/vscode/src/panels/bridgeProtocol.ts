@@ -177,6 +177,8 @@ export const BRAIN_HOST_MESSAGES = [
   /** What became of the panel's local draft, `{ step, savedId? }`: `held` something is on it; `bound` a workspace took it; `saved` that workspace
    *  has it, as `savedId`; `left` nothing is on it and the panel goes to `savedId`; `new` another draft is asked for. */
   'session.draft',
+  /** A session was deleted here, `{ sessionId }`: no panel goes back to it. */
+  'session.gone',
   /** The saved session to open instead of a draft with nothing on it → `{ id }`, or null: the panel stays on its draft. Makes no session. */
   'session.lastSaved',
   /** The session this window is in → `{ id, title, durable }`, or null: none is open. Refused when the workspace cannot be asked. */
@@ -215,7 +217,8 @@ export const BRAIN_HOST_MESSAGES = [
   'connections.testLocally',
   'open.artifact',
   'changes.open',
-  'changes.diff',
+  /** Open one uncommitted file's diff in the editor (`{ changePath }`) — the change tree's Open change. Answers nothing. */
+  'changes.openDiff',
   'changes.review',
   /** The working tree's unified diff (request → string) — the Visualization panel's before/after rows. */
   'changes.diff',

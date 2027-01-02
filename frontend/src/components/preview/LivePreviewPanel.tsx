@@ -20,12 +20,11 @@ import { CanvasDeviceFrame } from '@/components/creation-canvas/CanvasDeviceFram
 import { CanvasViewportSwitcher } from '@/components/creation-canvas/CanvasViewportSwitcher';
 import { QrCode } from '@/components/builder/QrCode';
 import { UpgradeGate } from '@/components/insights/UpgradeGate';
-import { useRuntimeElsewhere } from '@/lib/workspace/runtimeElsewhere';
-import { cardOfRun, isExpoPreviewUrl, useLivePreview } from './useLivePreview';
+import { isExpoPreviewUrl, useLivePreview } from './useLivePreview';
+import { usePreviewedRun } from './usePreviewedRun';
 import { RunTargetNote } from './RunTargetNote';
 import { RunLogsView } from './RunLogsView';
 import { AgentsView } from '@/components/workforce/AgentsView';
-import { useLaunchedWorkforce } from '@/components/workforce/useLaunchedWorkforce';
 import { runDeclaresAgents } from '@/lib/workforce/tabWorkforces';
 import { ServiceCard } from '@/components/environments/ServiceCard';
 import { useEnvironmentView } from '@/components/environments/useEnvironmentView';
@@ -50,11 +49,8 @@ export function LivePreviewPanel({
   const tAgents = useTranslations('agentWorkforce');
   const preview = useLivePreview({ projectId, executionId, enabled, siteId });
   const projectKey = projectId === undefined ? undefined : String(projectId);
-  const card = cardOfRun(preview.session, siteId);
-  const inProject = useLaunchedWorkforce(projectKey, card);
-  // The agents shown beside the app are those of THIS run: another surface may run the project too.
-  const launched = inProject && inProject.session === preview.session ? inProject : undefined;
-  const elsewhere = useRuntimeElsewhere(projectKey ? { projectId: projectKey, ...(siteId !== undefined && { siteId }), session: preview.session } : null);
+  const { card } = preview;
+  const { launched, stoppedText } = usePreviewedRun(preview, projectKey, siteId);
   const hasAgents = runDeclaresAgents(preview.session);
   const [showAgents, setShowAgents] = useState(false);
   // A launch (by the person, or by an agent's tool) opens the Agent World once; the viewer can switch back.
@@ -191,7 +187,7 @@ export function LivePreviewPanel({
   if (allStopped) {
     return (
       <div className={styles.root}>
-        <p className={styles.empty}>{t(stopKind === 'detach' ? 'detached' : elsewhere ? 'elsewhere' : 'stopped')}</p>
+        <p className={styles.empty}>{t(stoppedText)}</p>
         {servicesToggle}
         {servicesList}
         {showLogs && hasLogs && <RunLogsView key={active.id} session={preview.session} serviceId={active.id} />}

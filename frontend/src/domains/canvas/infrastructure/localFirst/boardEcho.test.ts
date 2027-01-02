@@ -7,6 +7,7 @@
  */
 import { indexedDB } from 'fake-indexeddb';
 import { afterEach, describe, expect, it } from 'vitest';
+import { mergedMessagesOf } from '@builderforce/creation-canvas-contract';
 import { createPlatformPolicy } from '@builderforce/local-first';
 import type { IndexedDbLocalFirstStore } from '@builderforce/local-first/indexed-db';
 import { createWebSyncDriver } from '@/lib/localFirst/webSyncDriver';
@@ -173,6 +174,23 @@ describe('ingesting a server snapshot', () => {
     const result = await ingestFromServer(db, server.snapshot(boardId), ACCOUNT, { replaceMissing: true, mappedBefore });
     expect(result.removed).toBe(1);
     expect((await readBoard(db, boardId))!.board.nodes.map((node) => node.id)).not.toContain(x);
+  });
+
+  it('regression: the messages of an undone merge leave this device and are not written again; any other message stays', async () => {
+    const { server, db, boardId, start, session } = await oneTab();
+    const said = (clientMessageId: string) => ({ clientMessageId, role: 'user' as const, body: clientMessageId, createdAt: '2026-11-24T11:00:00.000Z' });
+    const copy = said(`${mergedMessagesOf('m1')}0`), own = said('own');
+    const held = async () => (await readBoard(db, boardId))!.timeline.map((message) => message.clientMessageId).sort();
+    // On screen before the read-in has brought it: this device does not write it.
+    await session.commit({ board: start.board, timeline: [copy] });
+    expect(await held()).toEqual([]);
+    const board = server.snapshot(boardId);
+    await ingestFromServer(db, { ...board, timeline: [copy, own] }, ACCOUNT, { replaceMissing: true });
+    expect(await held()).toEqual([copy.clientMessageId, 'own']);
+    const mappedBefore = await mappedKeysOf(db, boardId, ACCOUNT);
+    expect(await ingestFromServer(db, { ...board, timeline: [] }, ACCOUNT, { replaceMissing: true, mappedBefore })).toMatchObject({ removed: 1 });
+    await session.commit({ board: start.board, timeline: [copy, own] });
+    expect(await held()).toEqual(['own']);
   });
 });
 

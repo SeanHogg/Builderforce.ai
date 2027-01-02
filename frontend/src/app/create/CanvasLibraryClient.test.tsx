@@ -15,6 +15,7 @@ vi.mock('@/components/creation-canvas/library/CanvasDeviceBoards', () => ({ Canv
 vi.mock('@/components/creation-canvas/library/CanvasLibraryHero', () => ({ CanvasLibraryHero: () => null }));
 vi.mock('@/components/creation-canvas/library/CanvasRecentProjects', () => ({ CanvasRecentProjects: () => null }));
 
+import { LibraryInWorldContext } from '@/components/creation-sessions/libraryInWorld';
 import CanvasLibraryPage from './CanvasLibraryClient';
 
 const START = { name: 'canvasLibrary.startLocalCanvas' };
@@ -69,6 +70,22 @@ describe('CanvasLibraryPage — which board list shows', () => {
     expect(screen.getByRole('button', START)).toBeDisabled();
     settle(false);
     await waitFor(() => expect(screen.getByRole('button', START)).toBeEnabled());
+  });
+
+  it('regression: in a World a device board gets its place on the ground first; a workspace\'s own one offline is started as before', () => {
+    const start = vi.fn(), world = { shown: null, start, has: () => false, details: vi.fn(), mergeTwo: () => false, changed: vi.fn() };
+    const page = () => render(<LibraryInWorldContext.Provider value={world}><CanvasLibraryPage /></LibraryInWorldContext.Provider>);
+    page();
+    fireEvent.click(screen.getByRole('button', START));
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(newCanvas).not.toHaveBeenCalled();
+    cleanup();
+    auth = { isAuthenticated: true, hasTenant: true };
+    online = false;
+    page();
+    fireEvent.click(screen.getByRole('button', START));
+    expect(newCanvas).toHaveBeenCalledTimes(1);
+    expect(start).toHaveBeenCalledTimes(1);
   });
 
   it('regression: unsaved boards are listed once — the pending list shows only beside the workspace library, never with the device list', () => {

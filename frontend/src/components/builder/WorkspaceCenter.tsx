@@ -80,6 +80,7 @@ export function WorkspaceCenter({ ws, hidden = false, overlay, statusExtra, onOp
                 onOpenAgents={onOpenAgents}
                 runnable={hasRunnableEntry(ws.files)}
                 elsewhere={ws.elsewhere}
+                stopped={runner.stopped}
                 onRestart={() => { void runner.run(); }}
                 onOpenVersions={ws.rightTabs.includes('versions') ? () => ws.openRail('versions') : undefined}
                 versions={ws.rightTabs.includes('versions') ? ws.versions : undefined}

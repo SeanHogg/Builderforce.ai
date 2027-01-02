@@ -28,7 +28,7 @@ vi.mock('@/lib/auth', () => ({
 // The real module otherwise: the board's modules build their API clients from it as they load.
 vi.mock('@/lib/builderforceApi', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/builderforceApi')>()), creationSessionsApi: { update: world.update } }));
 
-const { renameBoard } = await import('./useBoardRenames');
+const { renameBoard } = await import('@/lib/canvas/renameBoard');
 const { heldById, newerTitle } = await import('./heldBoardTitles');
 const { studioDestination, updateLocalCreationSession } = await import('@/lib/pendingWork');
 
@@ -251,6 +251,23 @@ it('regression: another name given on the device during the request stays', asyn
   });
   expect(await renameBoard(boardId, { title: 'Named' })).toEqual({ kind: 'server' });
   expect(await titleOf(boardId)).toBe('Newer');
+});
+
+it('regression: the name of a workspace\'s board is taken away by the server, and the device\'s copy has none then', async () => {
+  const boardId = await seed();
+  await updateBoardHeader(testContext(store), boardId, { title: 'Named' });
+  world.update.mockResolvedValueOnce({ title: 'Untitled session' });
+  expect(await renameBoard(boardId, { title: null })).toEqual({ kind: 'server' });
+  expect(world.update.mock.calls.map(([id, patch]) => [id, patch])).toEqual([[boardId, { title: null }]]);
+  expect(await titleOf(boardId)).toBe('Untitled session');
+});
+
+it('regression: the name of a draft is taken away on the device', async () => {
+  const boardId = await hold(UNBOUND_DESTINATION);
+  await updateBoardHeader(testContext(store), boardId, { title: 'Named' });
+  expect(await renameBoard(boardId, { title: null })).toEqual({ kind: 'device' });
+  expect(await titleOf(boardId)).toBeUndefined();
+  expect(world.update).not.toHaveBeenCalled();
 });
 
 it('regression: of two names asked for one after another the device ends with the last, with another change between', async () => {

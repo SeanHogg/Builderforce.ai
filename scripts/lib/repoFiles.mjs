@@ -5,7 +5,7 @@
  *
  * Returns repo-relative POSIX paths of REAL files (a symbolic link is never listed), in git's order or the walker's.
  */
-import { relative, resolve, sep } from 'node:path';
+import { dirname, relative, resolve, sep } from 'node:path';
 import { collectSourceFiles } from './collectSourceFiles.mjs';
 import { git } from './git.mjs';
 
@@ -37,6 +37,33 @@ export function gitListed(root, pathspecs, run = git) {
     }
     return undefined;
   }
+}
+
+/**
+ * The same answer for a guard that walks directories itself: is this absolute path a file git lists (`gitListed`), or a
+ * directory that holds one? Pass it to `createDirLister` as `keeps`. Outside `root` git is not asked: everything is kept.
+ *
+ * @param {string} root Absolute.
+ * @param {typeof git} [run]
+ * @returns {((path: string) => boolean) | undefined} `undefined` when git cannot answer here.
+ */
+export function gitKnown(root, run = git) {
+  const listed = gitListed(root, ['.'], run);
+  if (!listed) return undefined;
+  // Git keeps the spelling a file was added under. Where the disk ignores case (or composes accents differently) the
+  // listing there may spell it another way, and the file must not drop out of the check for that.
+  const spelling = (path) => path.normalize().toLowerCase();
+  const top = spelling(resolve(root));
+  const known = new Set([top]);
+  for (const file of listed) {
+    // A nested checkout is listed as `dir/`; `resolve` drops the slash.
+    for (let path = spelling(resolve(root, file)); !known.has(path); path = dirname(path)) known.add(path);
+  }
+  const under = top.endsWith(sep) ? top : top + sep;
+  return (path) => {
+    const asked = spelling(path);
+    return known.has(asked) || !asked.startsWith(under);
+  };
 }
 
 /** First non-empty line of `text`, or `undefined`. */

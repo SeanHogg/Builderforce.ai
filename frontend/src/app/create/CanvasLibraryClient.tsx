@@ -1,7 +1,8 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useContext, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/AuthContext';
 import { CreationLibraryPanel } from '@/components/creation-sessions/CreationLibraryPanel';
+import { LibraryInWorldContext } from '@/components/creation-sessions/libraryInWorld';
 import { CreationStarterPanel } from '@/components/creation-sessions/CreationStarterPanel';
 import { PendingDraftsNotice } from '@/components/workspace/PendingDraftsNotice';
 import { CanvasDeviceBoards } from '@/components/creation-canvas/library/CanvasDeviceBoards';
@@ -54,10 +55,14 @@ export default function CanvasLibraryPage() {
   // this device first, so it works offline — a device board otherwise.
   const { newCanvas } = useNewCanvas();
 
+  // In a World a device board gets its place on the ground first. A workspace's own one that is offline waits for its workspace.
+  const world = useContext(LibraryInWorldContext), startInWorld = !(isAuthenticated && hasTenant) && world ? world.start : undefined;
+
   const newDeviceCanvas = useCallback(async () => {
+    if (startInWorld) { startInWorld(); return; }
     setCreating(true);
     if (await newCanvas() === false) setCreating(false);
-  }, [newCanvas]);
+  }, [newCanvas, startInWorld]);
 
   return (
     <main style={{ display: 'flex', flexDirection: 'column', gap: 24, padding: 'clamp(16px, 3vw, 28px)', maxWidth: 1400, margin: '0 auto', width: '100%', minWidth: 0, boxSizing: 'border-box' }}>

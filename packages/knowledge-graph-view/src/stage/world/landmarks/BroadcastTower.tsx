@@ -37,10 +37,10 @@ const TURN = (Math.PI * 2) / 3;
 const LEG_HEIGHT = TOWER.legTop - TOWER.baseHeight;
 const LEG_ANGLES = [0, 1, 2].map((i) => i * TURN);
 const BRACE_LEVELS = [0.7, 1.1, 1.5, 1.9, 2.3, 2.7, 3.1, 3.5, 3.9];
-const RING: Shape = ['torus', SIGNAL.radius, SIGNAL.tube, 8, 32];
-const RING_FLAT: Triple = [Math.PI / 2, 0, 0];
+export const RING: Shape = ['torus', SIGNAL.radius, SIGNAL.tube, 8, 32];
+export const RING_FLAT: Triple = [Math.PI / 2, 0, 0];
 
-const SOLIDS: readonly LandmarkPart[] = [
+export const SOLIDS: readonly LandmarkPart[] = [
     ...slab('violet', 2.4, 2, TOWER.baseHeight),
     // The transmitter at the mast's foot, its lights to the south.
     box('steel', 0.78, TOWER.baseHeight, 0.3, 0.5, 0.7, 0.45, { r: 0.06 }), box('dark', 0.78, TOWER.baseHeight + 0.1, 0.53, 0.38, 0.48, 0.02),

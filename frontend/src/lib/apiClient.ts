@@ -41,6 +41,7 @@ import type { roleRefusalText as RoleRefusalText } from './errors/roleRefusal';
 import { LOCALE_HEADER, readLocaleCookie } from '@/i18n/config';
 import { assertWebApiRequest } from './localFirst/webRequestAccount';
 import { noteSignedOutRead } from '@/domains/guest/application/guestWall';
+import { startClientCacheSession } from '@/infrastructure/http/readThrough';
 
 /**
  * The localized role sentence (Developer, Manager, Owner) for a refusal (`errors/roleRefusal`). Loaded on the
@@ -80,13 +81,16 @@ export function getProjectsBaseUrl(): string {
 
 let _emulationToken: string | null = null;
 
-export function setEmulationToken(token: string): void {
+/** Requests are answered for somebody else from here on, so the client cache starts afresh, as it does for a stored session. */
+function emulateWith(token: string | null): void {
+  if (token === _emulationToken) return;
   _emulationToken = token;
+  startClientCacheSession();
 }
 
-export function clearEmulationToken(): void {
-  _emulationToken = null;
-}
+export const setEmulationToken = (token: string): void => emulateWith(token);
+
+export const clearEmulationToken = (): void => emulateWith(null);
 
 /**
  * The workspace an active emulation acts as, or null when nobody is being emulated.

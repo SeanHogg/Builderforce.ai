@@ -8,7 +8,7 @@ import { box, each, lights, slab, type LandmarkPart } from './landmarkKit';
 import type { LandmarkProps } from './types';
 import { rectSegments, useLineSet } from '../construction/dashed';
 
-const SOLIDS: readonly LandmarkPart[] = [
+export const SOLIDS: readonly LandmarkPart[] = [
     ...slab('green', 7, 5, 0.1),
     // Three cabinets: a glass door over rows of lights, a strip that says it runs, and a vent on top.
     ...each([-2, 0, 2], (x) => [

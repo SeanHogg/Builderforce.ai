@@ -1,11 +1,12 @@
 /**
  * The accessible canvas outline (a text outline of everything on the canvas, for screen readers and the keyboard): a
- * directory signpost. A slab, two posts holding an upright board whose face carries stacked line bars indented like a
+ * directory signpost. A lit slab, two posts holding an upright board whose face carries stacked line bars indented like a
  * tree (an outline, a table of contents), and an "i" info disc on top that glows while an agent is here.
  */
 
-import { Part, Repeat } from './parts';
-import { boxShape as box } from '../worldShapes';
+import { MergedSolids } from '../solids/MergedSolids';
+import { Part } from './parts';
+import { ball, boxRound, each, ring, slab, type LandmarkPart } from './landmarkKit';
 import type { Triple } from './landmarkSites';
 import type { LandmarkProps } from './types';
 
@@ -41,23 +42,32 @@ export const OUTLINE_LINES: readonly (readonly Triple[])[] = OUTLINE_LINE_WIDTH.
 /** The disc's glow at rest and while an agent is here. */
 export const OUTLINE_GLOW = { idle: 0.1, busy: 0.7 } as const;
 
-const DISC_TURN: Triple = [Math.PI / 2, 0, 0];
+export const DISC_TURN: Triple = [Math.PI / 2, 0, 0];
+
+const LINE_TONES = ['blue', 'teal', 'steel'] as const;
+const [FACE_W, FACE_H] = OUTLINE_FACE.size, [, FACE_Y] = OUTLINE_FACE.at;
+
+export const SOLIDS: readonly LandmarkPart[] = [
+    ...slab('blue', OUTLINE_SLAB.size[0], OUTLINE_SLAB.size[2], OUTLINE_SLAB.size[1]),
+    ...each(OUTLINE_POST.at, (at) => boxRound('steel', OUTLINE_POST.size, at, 0.05)),
+    boxRound('dark', OUTLINE_BOARD.size, OUTLINE_BOARD.at, 0.05),
+    // A line of light round the face.
+    boxRound('!blue', [FACE_W + 0.08, FACE_H + 0.08, 0.02], [0, FACE_Y, 0.065]),
+    boxRound('pale', OUTLINE_FACE.size, OUTLINE_FACE.at),
+    // Each row: its mark and its bar.
+    ...OUTLINE_LINES.flatMap((row, depth) => each(row, (at) => [
+        boxRound(LINE_TONES[depth]!, [OUTLINE_LINE_WIDTH[depth]!, OUTLINE_LINE_HEIGHT, OUTLINE_LINE_DEPTH], at),
+        boxRound('slate', [0.07, 0.07, OUTLINE_LINE_DEPTH], [at[0] - OUTLINE_LINE_WIDTH[depth]! / 2 - 0.1, at[1], at[2]]),
+    ])),
+    ring('pale', OUTLINE_DISC.at[0], OUTLINE_DISC.at[1], OUTLINE_DISC.at[2], 0.35, 0.04),
+    boxRound('white', OUTLINE_I_STEM.size, OUTLINE_I_STEM.at), ball('white', ...OUTLINE_I_DOT.at, OUTLINE_I_DOT.radius),
+];
 
 export function OutlineMap({ tones: t, busy }: LandmarkProps) {
-    const lineTones = [t.blue, t.teal, t.steel];
     return <>
-        <Part shape={box(OUTLINE_SLAB.size)} color={t.trim} at={OUTLINE_SLAB.at} />
-        <Repeat shape={box(OUTLINE_POST.size)} color={t.steel} at={OUTLINE_POST.at} />
-        <Part shape={box(OUTLINE_BOARD.size)} color={t.dark} at={OUTLINE_BOARD.at} />
-        <Part shape={box(OUTLINE_FACE.size)} color={t.pale} at={OUTLINE_FACE.at} shadow="receive" />
-        {OUTLINE_LINES.map((at, depth) => (
-            <Repeat key={depth} shape={['box', OUTLINE_LINE_WIDTH[depth], OUTLINE_LINE_HEIGHT, OUTLINE_LINE_DEPTH]}
-                color={lineTones[depth]} at={at} shadow="none" />
-        ))}
+        <MergedSolids name="outline" solids={SOLIDS} tones={t} shadow="both" />
         <Part shape={['cyl', OUTLINE_DISC.radius, OUTLINE_DISC.radius, OUTLINE_DISC.depth, 24]} color={t.blue}
             at={OUTLINE_DISC.at} rotation={DISC_TURN}
             surface={{ emissive: t.blue, emissiveIntensity: busy ? OUTLINE_GLOW.busy : OUTLINE_GLOW.idle }} />
-        <Part shape={box(OUTLINE_I_STEM.size)} color={t.white} at={OUTLINE_I_STEM.at} shadow="none" />
-        <Part shape={['sphere', OUTLINE_I_DOT.radius, 10, 8]} color={t.white} at={OUTLINE_I_DOT.at} shadow="none" />
     </>;
 }

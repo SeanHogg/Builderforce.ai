@@ -7,6 +7,12 @@
 .connect { display:grid; gap:6px; width:min(280px, calc(100vw - 16px)); }
 .connect > :global(.bf-iconbar) { align-items:stretch; }
 .connect > :global(.bf-iconbar .bf-iconbar__item) { justify-content:flex-start; min-height:44px; }
+/* The details of a street: which two objects it joins, its name, and what can be done with it. */
+.street { width:min(320px, calc(100vw - 16px)); }
+.streetForm { display:grid; gap:10px; padding:4px 7px 7px; }
+.streetEnds { margin:0; overflow-wrap:anywhere; font-weight:600; }
+.streetActions { display:flex; flex-wrap:wrap; gap:6px; }
+.streetActions > button { min-height:44px; flex:1 1 auto; }
 /* The World's own Views menu, in the pop-up the bar opens. */
 .views { width:min(36rem, calc(100vw - 16px)); }
 /* What can be done to a selection of several, over the rest. */

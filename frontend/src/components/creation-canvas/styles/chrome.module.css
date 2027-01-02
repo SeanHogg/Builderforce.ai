@@ -17,7 +17,8 @@
    surface tab, a Publish button), so the clip shows up on an ordinary 1440px desktop.
    It shrinks and ellipsises now: a truncated status still reads as a status. */
 .saved { min-width:0; overflow:hidden; color:var(--canvas-muted); font-size:11px; white-space:nowrap; text-overflow:ellipsis; }
-.avatarPink { background:#e94b9b; }.avatarOrange { background:#ff9827; }.avatarGreen { background:#43b77d; }
+.avatarPink { --face:#e94b9b; }.avatarOrange { --face:#ff9827; }.avatarGreen { --face:#43b77d; }
+:is(.avatarPink, .avatarOrange, .avatarGreen) { background:var(--face); }
 .sessionActionButton {
   width:30px; height:var(--canvas-bar-control,28px); display:inline-grid; place-items:center; padding:0;
   border:0; border-radius:var(--radius-sm); background:transparent;

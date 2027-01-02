@@ -8,6 +8,7 @@ import look from './worldBarLook.module.css';
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations'))
   .realCatalogIntlMock((await import('@/i18n/messages/en.json')).default as Record<string, unknown>));
 
+const { openWorldLayout } = await import('@/lib/canvas/worldLayoutStore');
 const { CanvasTestValues } = await import('../testing/CanvasTestValues');
 const { WorldObjectBar } = await import('./WorldObjectBar');
 const { WorldViewsSlotProvider, useWorldViewsPlace } = await import('./worldViewsSlot');
@@ -77,7 +78,7 @@ describe('the bar over the World\'s ground', () => {
 
   it('regression: the bar is the mockup\'s, in its order', () => {
     bar();
-    expect(barNames()).toEqual(['Add object', 'Systems', 'Map', 'Connect', 'Tools', 'Agents', 'Views', 'Undo canvas change', 'Redo canvas change']);
+    expect(barNames()).toEqual(['Build', 'Add object', 'Systems', 'Map', 'Connect', 'Tools', 'Agents', 'Views', 'Undo canvas change', 'Redo canvas change']);
   });
 
   it('regression: Tools lists the World, the session and the workspace under their names, the app among them', () => {
@@ -209,7 +210,7 @@ describe('the bar over the World\'s ground', () => {
   it('regression: it is one row with one Tab stop, and the arrow keys reach every icon, Systems and Map too', () => {
     bar();
     const icons = inBar().getAllByRole('button');
-    expect(icons).toHaveLength(9);
+    expect(icons).toHaveLength(10);
     expect(icons.filter((icon) => icon.tabIndex === 0)).toEqual([icons[0]]);
     icons[0]!.focus();
     for (const next of icons.slice(1)) {
@@ -251,6 +252,14 @@ describe('the bar over the World\'s ground', () => {
     cleanup();
     bar({ standup: { active: true } });
     expect(openTools().getByRole('button', { name: 'Finish standup' })).toBeInTheDocument();
+  });
+
+  it('regression: who may only build on the workspace\'s ground can take that back', () => {
+    openWorldLayout(null);
+    try {
+      bar({ canEdit: false });
+      for (const name of ['Undo canvas change', 'Redo canvas change']) expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    } finally { cleanup(); openWorldLayout('someone:else'); }
   });
 
   it('regression: Add object shows its text', () => {

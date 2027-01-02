@@ -28,11 +28,15 @@ const nearestOf = (hits: readonly Hit[]): Hit | null =>
 /** The roster target (not a stage mark) under the ray: the nearest, or the nearest smaller one within it; null when it passes through none. */
 export function hoverTargetOn(ray: Ray, targets: readonly Target[]): Target | null {
     const hits: Hit[] = [];
+    const test = (t: Target, { min, max }: Pick<Target, 'min' | 'max'>): void => {
+        scratch.min.set(min[0], min[1], min[2]);
+        scratch.max.set(max[0], max[1], max[2]);
+        if (ray.intersectBox(scratch, point)) hits.push({ target: t, box: scratch.clone(), volume: volumeOf(t), distance: point.distanceTo(ray.origin) });
+    };
     for (const t of targets) {
         if (t.source === 'mark') continue;
-        scratch.min.set(t.min[0], t.min[1], t.min[2]);
-        scratch.max.set(t.max[0], t.max[1], t.max[2]);
-        if (ray.intersectBox(scratch, point)) hits.push({ target: t, box: scratch.clone(), volume: volumeOf(t), distance: point.distanceTo(ray.origin) });
+        // A target of several boxes is under the ray in any of them, and is as large as all of them together.
+        if (t.boxes) for (const own of t.boxes) test(t, own); else test(t, t);
     }
     let best = nearestOf(hits);
     // Step inward: each step is to a strictly smaller box, so it ends.

@@ -19,11 +19,13 @@ import { MergeTargetPanel } from './MergeTargetPanel';
  * supports it but the viewer's role does not, the action renders DISABLED WITH
  * REASON (the RoleGate convention) — never hidden.
  *
- *  - Archive has no confirm; a toast offers Undo (a Restore call). When the
- *    view shows archived items, Archive becomes Restore.
+ *  - Archive has no confirm; the toast of `useBulkAction` offers Undo (a Restore
+ *    call). When the view shows archived items, Archive becomes Restore.
  *  - Delete is `useConfirm({ destructive: true })` with the count + first three
  *    labels.
  *  - Merge needs ≥ 2 selected and opens the MergeTargetPanel slide-out.
+ *  - Of more than the entity takes at once (`bulkMax`, `mergeMax`) the first ones are
+ *    taken, and the bar says so.
  */
 export interface CollectionBulkBarProps<Row> {
   descriptor: CollectionDescriptor<Row>;
@@ -101,14 +103,17 @@ function CollectionBulkBarBody<Row>({
   const [busy, setBusy] = useState(false);
 
   const cap = BULK_CAPABILITIES[entity];
-  const { allowed, required } = usePermission(cap.permission as Capability);
+  const { allowed: roleAllows, required } = usePermission((cap.permission ?? 'collections.manage') as Capability);
+  const allowed = cap.permission === null || roleAllows;
   const ids = useMemo(() => [...selection.selected], [selection.selected]);
+  const mergeMax = cap.mergeMax ?? BULK_MAX;
+  const mergeIds = useMemo(() => ids.slice(0, mergeMax), [ids, mergeMax]);
   // Stable identity: MergeTargetPanel re-runs its dry-run preview whenever
   // this callback changes, so an inline arrow would re-request every render.
   const previewMerge = useCallback(
     (targetId: string) =>
-      onBulk({ action: 'merge', ids, targetId, dryRun: true }).then((r) => r?.preview ?? null),
-    [onBulk, ids],
+      onBulk({ action: 'merge', ids: mergeIds, targetId, dryRun: true }).then((r) => r?.preview ?? null),
+    [onBulk, mergeIds],
   );
   const pageState = selection.pageState(pageIds);
   const wholePageSelected = pageState === 'all' && pageIds.length > 0;
@@ -129,29 +134,25 @@ function CollectionBulkBarBody<Row>({
     return row ? descriptor.label(row) : id;
   };
 
+  // The first ones, as many as one request takes; says so when more are selected.
+  const firstOf = (max: number): string[] => {
+    if (ids.length > max) toast.info(t('selectAllCapped', { total: ids.length, max }));
+    return ids.slice(0, max);
+  };
+  const bulkMax = cap.bulkMax ?? BULK_MAX;
+
   const doDelete = async () => {
-    const preview = ids.slice(0, 3).map(labelFor).join(', ');
+    const gone = firstOf(bulkMax);
+    const preview = gone.slice(0, 3).map(labelFor).join(', ');
     const approved = await confirm({
       title: t('deleteConfirmTitle'),
-      message: t('deleteConfirmMessage', { count: ids.length, labels: preview }),
+      message: t('deleteConfirmMessage', { count: gone.length, labels: preview }),
       destructive: true,
     });
-    if (approved) await run(() => onBulk({ action: 'delete', ids }));
+    if (approved) await run(() => onBulk({ action: 'delete', ids: gone }));
   };
 
-  const doArchive = async () => {
-    const restoring = archived === 'only';
-    await run(async () => {
-      await onBulk({ action: restoring ? 'restore' : 'archive', ids });
-      if (!restoring) {
-        // Undo toast → a Restore call for the same ids (PRD 47 §3.2).
-        toast.success(t('archivedToast', { count: ids.length }), {
-          durationMs: 8000,
-          title: t('undo'),
-        });
-      }
-    });
-  };
+  const doArchive = () => run(() => onBulk({ action: archived === 'only' ? 'restore' : 'archive', ids: firstOf(bulkMax) }));
 
   const selectAllMatching = async () => {
     const all = await fetchAllIds();
@@ -178,6 +179,13 @@ function CollectionBulkBarBody<Row>({
     return node;
   };
 
+  const openMerge = () => {
+    if (ids.length === 2 && archived !== 'only' && descriptor.mergeTwo?.(ids[0]!, ids[1]!)) selection.clear();
+    else {
+      firstOf(mergeMax);
+      setMergeOpen(true);
+    }
+  };
   const showRestore = archived === 'only';
 
   return (
@@ -203,7 +211,7 @@ function CollectionBulkBarBody<Row>({
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         {renderAction('merge', (
-          <Button type="button" variant="secondary" size="sm" disabled={busy || ids.length < 2} onClick={() => setMergeOpen(true)}>
+          <Button type="button" variant="secondary" size="sm" disabled={busy || ids.length < 2} onClick={openMerge}>
             <Icon name="workflow" size={16} /> {t('merge')}
           </Button>
         ))}
@@ -226,14 +234,14 @@ function CollectionBulkBarBody<Row>({
       {mergeOpen && (
         <MergeTargetPanel
           descriptor={descriptor}
-          selectedIds={ids}
+          selectedIds={mergeIds}
           rows={rows}
           busy={busy}
           onClose={() => setMergeOpen(false)}
           onPreview={previewMerge}
           onApply={(targetId) =>
             run(async () => {
-              await onBulk({ action: 'merge', ids, targetId });
+              await onBulk({ action: 'merge', ids: mergeIds, targetId });
               setMergeOpen(false);
             })
           }

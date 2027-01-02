@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useEscapeLayer } from '@/lib/escapeLayers';
+import { followElements } from '@/lib/followElements';
 import { ANCHOR_INSET, tourAnchor, type TourAnchor } from './tourPlace';
 import type { SectionTourExit, SectionTourPhase } from './useSectionTour';
 import styles from './SectionTour.module.css';
@@ -43,17 +44,14 @@ const SETTLE_LIMIT_MS = 900;
 /** One frame at 60Hz, as the settling budget counts them. */
 const FRAME_MS = 16;
 
-function findVisibleTarget(selector: string): HTMLElement | null {
-  return Array.from(document.querySelectorAll<HTMLElement>(selector)).find((element) => {
+function findVisibleTarget(selector: string, within: ParentNode = document): HTMLElement | null {
+  return Array.from(within.querySelectorAll<HTMLElement>(selector)).find((element) => {
     const rect = element.getBoundingClientRect();
     return element.offsetParent !== null && rect.width > 0 && rect.height > 0;
   }) ?? null;
 }
 
 const findStop = ({ target, fallback }: SectionTourStep) => findVisibleTarget(target) ?? (fallback ? findVisibleTarget(fallback) : null);
-
-/** How often the card looks where the control it keeps clear of is: one can appear, be dragged or grow without the host changing. */
-const KEEP_CLEAR_MS = 500;
 
 /**
  * A NON-MODAL card, never a dialog: the offer and every step are a `region` anchored at the
@@ -86,17 +84,18 @@ export function SectionTour(props: SectionTourProps) {
     const shown = card.current?.getBoundingClientRect();
     // Its height with all it says on show, also while it scrolls: the room it is given must not decide where it stands.
     const size = { width:shown?.width ?? 0, height:Math.max(shown?.height ?? 0,card.current?.scrollHeight ?? 0) };
-    const clear = keepClearOf ? findVisibleTarget(keepClearOf)?.getBoundingClientRect() ?? null : null;
+    const clear = keepClearOf ? findVisibleTarget(keepClearOf,host)?.getBoundingClientRect() ?? null : null;
     const next = tourAnchor(rect,size,window.innerHeight,clear);
     setAnchor((previous) => previous.left === next.left && previous.bottom === next.bottom ? previous : next);
   },[keepClearOf]);
   // The card's own height counts too: it is there once mounted, and each step has its own.
   useLayoutEffect(() => { if (phase !== 'idle') measureHost(); },[measureHost,mounted,phase,step]);
+  // The control it keeps clear of can appear, be dragged or grow without the host changing.
   useEffect(() => {
-    if (phase === 'idle' || !keepClearOf) return;
-    const timer = setInterval(measureHost,KEEP_CLEAR_MS);
-    return () => clearInterval(timer);
-  },[keepClearOf,measureHost,phase]);
+    const host = hostMarker.current?.parentElement;
+    if (phase === 'idle' || !keepClearOf || !host) return;
+    return followElements(host,keepClearOf,measureHost,card.current ? [card.current] : []);
+  },[keepClearOf,measureHost,mounted,phase]);
   useLayoutEffect(() => {
     if (phase === 'idle') return;
     window.addEventListener('resize',measureHost);

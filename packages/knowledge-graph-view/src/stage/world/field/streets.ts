@@ -45,6 +45,6 @@ export function drawStreets(ribbons: Ribbons, streets: readonly Street[], y: num
         const kerb = toneOf(edge.strong ? colors.worldFocus : colors.streetEdge, alpha);
         // The middle is always broken, so a connection its person drew broken says so along its edges too.
         for (const side of [-KERB, KERB]) drawShaft(ribbons, beside(curve, side * scale), KERB_LINE * heavy * scale, y, kerb, edge.dash);
-        drawEdge(ribbons, curve, MIDDLE_LINE * heavy * scale, y, edge.strong ? kerb : toneOf(colors.streetDash, alpha), { ...edge, dash: edge.dash ?? 'dashed' }, toneOf(colors.streetArrow, alpha));
+        drawEdge(ribbons, curve, MIDDLE_LINE * heavy * scale, y, edge.strong ? kerb : toneOf(colors.streetDash, alpha), { ...edge, dash: edge.dash ?? 'dashed' }, { tone: toneOf(colors.streetArrow, alpha), scale });
     }
 }

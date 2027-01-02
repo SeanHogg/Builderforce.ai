@@ -5,7 +5,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { gitListed, listRepoFiles } from './repoFiles.mjs';
+import { createDirLister } from './dirLister.mjs';
+import { collectModuleSources } from './moduleImports.mjs';
+import { gitKnown, gitListed, listRepoFiles } from './repoFiles.mjs';
+import { findTsconfigProjects } from './tsconfigPaths.mjs';
 
 function touch(root, name) {
   const full = join(root, name);
@@ -64,6 +67,41 @@ test('gitListed limits the listing to the pathspecs', () => {
 test('gitListed is undefined where git cannot answer', () => {
   withoutGitRepo(['a.ts'], (root) => {
     assert.equal(gitListed(root, ['.']), undefined);
+  });
+});
+
+test('gitKnown knows the listed files and the directories that hold them, whatever their case, and keeps what is outside the root', () => {
+  withRepo({ tracked: ['a.ts', 'Sub/deep/B.ts'], untracked: ['c.ts', 'ignored/e.ts'], ignore: ['ignored/'] }, (root) => {
+    const known = gitKnown(root);
+    for (const name of ['.', 'a.ts', 'c.ts', 'Sub', 'Sub/deep', 'Sub/deep/B.ts', 'sub/deep/b.ts']) assert.equal(known(join(root, name)), true, name);
+    for (const name of ['ignored', 'ignored/e.ts', 'none.ts']) assert.equal(known(join(root, name)), false, name);
+    assert.equal(known(join(root, '..', 'elsewhere.ts')), true);
+  });
+});
+
+test('gitKnown is undefined where git cannot answer, and a lister without it lists the disk', () => {
+  withoutGitRepo(['a.ts'], (root) => {
+    const known = gitKnown(root);
+    assert.equal(known, undefined);
+    assert.deepEqual(createDirLister({ keeps: known }).list(root).map((entry) => entry.name), ['a.ts']);
+  });
+});
+
+test('regression: the source-package walks skip an ignored folder and still check a new untracked source file', () => {
+  withRepo({
+    tracked: ['app/old.ts'],
+    untracked: ['app/new.ts', 'app/old.js', 'scratch/app/copy.ts'],
+    ignore: ['/scratch/', 'app/*.js'],
+  }, (root) => {
+    for (const dir of ['app', 'scratch/app']) writeFileSync(join(root, dir, 'tsconfig.json'), '{ "include": ["."] }');
+    const lister = createDirLister({ keeps: gitKnown(root) });
+    const sources = collectModuleSources(root, undefined, lister.list);
+    assert.deepEqual(sorted(sources), [join(root, 'app', 'new.ts'), join(root, 'app', 'old.ts')]);
+    assert.deepEqual(findTsconfigProjects(root, { listDir: lister.list }).map((project) => project.relative), ['app/tsconfig.json']);
+    assert.equal(lister.isFile(join(root, 'app', 'new.ts')), true);
+    assert.equal(lister.isFile(join(root, 'scratch', 'app', 'copy.ts')), false);
+    // An emitted file beside its source is ignored by git and must still be seen by the rule that looks for it.
+    assert.ok(lister.listAll(join(root, 'app')).some((entry) => entry.name === 'old.js'));
   });
 });
 

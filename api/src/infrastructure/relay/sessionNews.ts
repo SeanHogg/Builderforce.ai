@@ -6,9 +6,7 @@ import { broadcastRoom, creationSessionRoomName } from './broadcastRoom';
 
 export const createSessionNews = (env: Env): SessionNews => ({
   async changed({ id, tenantId, revision }) {
-    await Promise.all([
-      broadcastRoom(env.SESSION_ROOM, creationSessionRoomName(tenantId, id), JSON.stringify({ type: 'canvas.changed', revision })),
-      bumpPublicCanvasVersion(env, tenantId),
-    ]);
+    await broadcastRoom(env.SESSION_ROOM, creationSessionRoomName(tenantId, id), JSON.stringify({ type: 'canvas.changed', revision }));
   },
+  listsChanged: (tenantId) => bumpPublicCanvasVersion(env, tenantId),
 });

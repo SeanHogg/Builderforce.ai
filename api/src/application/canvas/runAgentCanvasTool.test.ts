@@ -94,6 +94,20 @@ describe('runAgentCanvasTool', () => {
     expect(autonomous.status === 'ok' && autonomous.result.pending).toBeUndefined();
   });
 
+  it('regression: an agent that deletes the object a System\'s name is on leaves the name with the System, past one somebody holds', async () => {
+    const graph: BoardGraph = {
+      objects: ['a', 'b', 'c'].map((id) => ({ id, kind: 'note', content: { title: id, ...(id === 'a' && { systemName: 'Orders' }) } })),
+      connections: [{ id: 'e1', sourceObjectId: 'a', targetObjectId: 'b' }, { id: 'e2', sourceObjectId: 'b', targetObjectId: 'c' }],
+    };
+    rewrite.mockImplementation(async (_db: unknown, _env: unknown, input: RewriteBoardGraphInput<unknown>) => {
+      const decision = input.edit(graph, new Set(['b']));
+      return { status: 'written', revision: 5, result: 'unchanged' in decision ? decision.unchanged : decision.result, graph: 'graph' in decision ? decision.graph : null };
+    });
+    await runAgentCanvasTool(db, env, { ...base, tool: 'canvas.objects.delete', args: { objectId: 'a' }, agent: { id: 'content' } }, deps('editor'));
+    const written = await (rewrite.mock.results[0]!.value as Promise<{ graph: BoardGraph }>);
+    expect(written.graph.objects.map(({ id, content }) => [id, (content as { systemName?: string }).systemName])).toEqual([['b', undefined], ['c', 'Orders']]);
+  });
+
   it('refuses a pending grant-less name, reports a missing board and a lost revision race', async () => {
     expect(await runAgentCanvasTool(db, env, { ...base, tool: 'fs.write', args: {} }, deps('editor'))).toMatchObject({ status: 'refused', code: 'not_canvas_tool' });
     rewrite.mockResolvedValueOnce({ status: 'missing' });

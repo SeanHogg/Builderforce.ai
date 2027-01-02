@@ -8,6 +8,7 @@
  * - the failed turn itself, with the server-decided remedy (`chatErrorAction`);
  * - a failed history action (summarize, rename, delete) — the shared `useBrainChats`
  *   reports those through its own `error`, which nothing else on this surface shows;
+ * - the agent a draft from the World names, when it could not join the chat;
  * - Hybrid's pick failed and the turn was answered with Auto — brain-ui's one-line
  *   `ModelFallbackNotice`, fed by the host's `run.modelFallback` (`hostRunDriver`).
  *
@@ -28,10 +29,13 @@ import { modelRemedies } from './inferenceModeOption';
 import { NoFolderNotice } from './NoFolderNotice';
 import { SignedOutBanner } from './SignedOutBanner';
 
-export function VsCodeChatNotices({ conv, chatsError, onDismissChatsError, bundle, init, composerId }: {
+export function VsCodeChatNotices({ conv, chatsError, onDismissChatsError, agentNotice, onDismissAgentNotice, bundle, init, composerId }: {
   conv: UseBrainConversation;
   chatsError: string;
   onDismissChatsError: () => void;
+  /** Why the agent the draft names is not in this chat; empty when there is nothing to say. */
+  agentNotice: string;
+  onDismissAgentNotice: () => void;
   /** The host's label bundle. */
   bundle: LabelBundle;
   /** The host's `init` frame — the inference mode decides the `no_local_model` remedies. */
@@ -106,6 +110,7 @@ export function VsCodeChatNotices({ conv, chatsError, onDismissChatsError, bundl
           dismiss: errorLabels.dismiss,
         }}
       />
+      <ChatErrorBanner className="bf-error" error={agentNotice} action={null} onDismiss={onDismissAgentNotice} labels={errorLabels} />
       {/* A chat the first send could not create fails the turn too — show that once.
           A host request that timed out because the extension was busy reads as such. */}
       <ChatErrorBanner className="bf-error" error={hostBusy(chatsError === conv.error ? '' : chatsError)} action={null} onDismiss={onDismissChatsError} labels={errorLabels} />

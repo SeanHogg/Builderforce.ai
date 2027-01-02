@@ -6,6 +6,12 @@ export function cleanTitle(raw: unknown, fallback: string = UNNAMED_SESSION): st
   return (title || fallback).slice(0, 255);
 }
 
+/** The title a change of a board gives it: null takes its name away, an empty or default one is no name and changes nothing (undefined). */
+export function changedTitle(raw: string | null | undefined): string | undefined {
+  if (raw === null) return UNNAMED_SESSION;
+  return givenBoardName(raw) === undefined ? undefined : cleanTitle(raw);
+}
+
 /** The title of a board made from another one: `name` of the name somebody gave that one. A board made from an unnamed one is unnamed too. */
 export function derivedTitle(source: unknown, name: (given: string) => string): string {
   const given = givenBoardName(source);

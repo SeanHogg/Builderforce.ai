@@ -14,5 +14,6 @@ export { exportTwin, type ExportedTwin } from './twin/twinExport';
 export type {
   OmittedTwinPart, TwinClassified, TwinDocument, TwinField, TwinLayer, TwinLevel, TwinPiece, TwinPiecePrivate,
 } from './twin/twinDocument';
+export { TWIN_WORLD_MAX, TWIN_WORLD_VERSION, type TwinWorld, type TwinWorldSession } from './twin/twinWorld';
 export type { TwinImage, TwinMaterial, TwinMesh, TwinModel, TwinNode, TwinTexture, TwinTextureSlot } from './twin/twinModel';
 export { roomDesignOfTwin, twinOfRoomDesign, type RoomTwinOptions, type TwinScope } from './twin/twinRoom';

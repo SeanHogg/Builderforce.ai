@@ -62,11 +62,11 @@ function Publisher({ ports, now, projectId, sessionId, canRun, workforceKey, wor
   // The person's sessions and the product's towns, from the same lists as on the web (`HostedWorldGround`).
   const onGround = useWorldSessions(sessionId ?? null) ?? NO_SESSION, standing = useWorldAreas().towns ?? NO_SESSION;
   const { contract: offer, rewind } = useBoardOffer({
-    projectId, room, roomTab: roomDesigner, editing, interior, people: people ?? NO_SESSION, controls: CONTROLS, sessions: onGround, towns: standing, crew, canRun, agentsRequest,
+    onShow: true, projectId, room, roomTab: roomDesigner, editing, interior, people: people ?? NO_SESSION, controls: CONTROLS, sessions: onGround, towns: standing, crew, canRun, agentsRequest,
     workforce: workforce.controls, log, bindings, placeOf,
   });
 
-  const { editing: arranging, people: present, interior: inside, room: hq, recorded, sessionAgents, roomTab, controls, sessions, towns, notices } = offer;
+  const { editing: arranging, people: present, interior: inside, room: hq, recorded, sessionAgents, roomTab, controls, sessions, towns, build, notices } = offer;
   const folder = useFolderOffice(office);
   const carried = useCarriedNodes<string>({
     sessionAgents: nodeOf(sessionAgents),
@@ -85,8 +85,8 @@ function Publisher({ ports, now, projectId, sessionId, canRun, workforceKey, wor
   }, [at, folder.world, notices]);
   // By what the host draws, so a tab drawn anew in its place is no new contract.
   const tab = placed(roomTab, at.roomTab), agents = placed(sessionAgents, at.sessionAgents), header = placed(controls, at.controls);
-  const contract = useMemo<WorldHostContract>(() => ({ editing: arranging, people: present, interior: inside, room: hq, roomTab: tab, recorded, sessionAgents: agents, controls: header, sessions, towns, notices: told }),
-    [arranging, sessions, towns, present, inside, hq, tab, recorded, agents, header, told]);
+  const contract = useMemo<WorldHostContract>(() => ({ editing: arranging, people: present, interior: inside, room: hq, roomTab: tab, recorded, sessionAgents: agents, controls: header, sessions, towns, build, notices: told }),
+    [arranging, sessions, towns, build, present, inside, hq, tab, recorded, agents, header, told]);
 
   // The session in the host's World: its name, and what stands behind it drawn from here.
   const name = session?.name, views = session?.views, details = at.sessionDetails, tools = at.sessionTools, share = at.sessionShare;

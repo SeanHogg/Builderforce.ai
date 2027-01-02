@@ -145,9 +145,9 @@ export async function canvasSyncDatabase(): Promise<CanvasSyncDatabase> {
     acceptedEventIds: (...args) => committed().acceptedEventIds(...args),
     findMapping: (...args) => committed().findMapping(...args),
     // The repository's own transaction, noting which handle is open while its work runs.
-    transact: async (work) => {
+    transact: async (work, boards) => {
       try {
-        return await repository.transact(work);
+        return await repository.transact(work, boards);
       } finally {
         open = null;
       }

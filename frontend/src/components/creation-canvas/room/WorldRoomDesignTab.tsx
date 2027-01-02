@@ -4,6 +4,7 @@ import { roomDesignSummary } from '@builderforce/creation-canvas-contract';
 import { isOwnMedia } from '@/lib/canvas/folderOffices';
 import { readCanvasMediaBytes, uploadCanvasFile } from '@/lib/canvasMediaStore';
 import { downloadBlob, downloadJson } from '@/lib/download';
+import { useAgentWorldCopy } from '@/lib/knowledge/useAgentWorldCopy';
 import { useSessionName } from '@/lib/useSessionName';
 import { useTheme } from '@/lib/useTheme';
 import { useViewerSession } from '@/lib/viewerSession';
@@ -55,7 +56,8 @@ export function WorldRoomDesignTab() {
   const { theme } = useTheme();
   const room = useRoomDesign();
   const selection = useRoomPieceSelection();
-  const surroundings = useRoomSurroundings();
+  const around = useRoomSurroundings(), copy = useAgentWorldCopy();
+  const surroundings = useMemo(() => around && { ...around, copy }, [around, copy]);
   const bindings = useRoomBindings();
   const hostFiles = useHostWorldPorts()?.office.files;
   const { canEdit } = useCanvasSessionFacts();

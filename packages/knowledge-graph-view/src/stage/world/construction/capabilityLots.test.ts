@@ -17,25 +17,28 @@ describe('capabilityLots', () => {
         // As wide as the city's widest building, and never wider than the row is kept for.
         expect(lots.every((l) => l.top === LOT_HEIGHT && l.foot === 3.6 && l.key === `ghost:${l.id}`)).toBe(true);
         // The middle of the row in front of the city's quarters.
-        for (const l of lots) expect(l.z).toBeCloseTo(49.8);
+        for (const l of lots) expect(l.z).toBeCloseTo(26.8);
         // No lot overlaps a building's footprint.
         for (const l of lots) for (const b of city) expect(Math.abs(l.z - b.z) >= (l.foot + b.foot) / 2).toBe(true);
-        expect(lots[1]!.x - lots[0]!.x).toBeCloseTo(7.2);
+        // One fits west of the kiosks at this size; the next begins the stretch east of them.
+        expect(lots[0]!.x).toBeCloseTo(-21.4);
+        expect(lots[1]!.x).toBeCloseTo(17.4);
     });
 
     it('regression: a ghost that targets a file stands in front of that file\'s building, and no two lots overlap', () => {
-        const city = [building(0, 0), building(30, 0)];
-        const lots = capabilityLots({ buildings: city }, [{ id: 'health', at: 30 }, { id: 'rate' }, { id: 'error', at: 30 }]);
-        expect(lots.find((l) => l.id === 'health')!.x).toBe(30);
+        const city = [building(0, 0), building(25, 0)];
+        const lots = capabilityLots({ buildings: city }, [{ id: 'health', at: 25 }, { id: 'rate' }, { id: 'error', at: 25 }]);
+        expect(lots.find((l) => l.id === 'health')!.x).toBe(25);
         const xs = lots.map((l) => l.x).sort((a, b) => a - b);
         for (let i = 1; i < xs.length; i++) expect(xs[i]! - xs[i - 1]!).toBeGreaterThanOrEqual(lots[0]!.foot * 2);
     });
 
     it('regression: on a site with no buildings yet they stand in the same row, not on the HQ', () => {
         const lots = capabilityLots({ buildings: [] }, [{ id: 'health' }, { id: 'rate' }]);
-        expect(lots[0]!.x).toBeCloseTo(-33.2);
-        expect(lots[1]!.x).toBeCloseTo(-28.4);
-        for (const l of lots) expect(l.z).toBeCloseTo(49.8);
+        expect(lots[0]!.x).toBeCloseTo(-22);
+        // As near to the first as the row goes: against the kiosks' ground.
+        expect(lots[1]!.x).toBeCloseTo(-17.2);
+        for (const l of lots) expect(l.z).toBeCloseTo(26.8);
     });
 
     it('regression: more than the row has room for all stand smaller, and none overlaps another', () => {

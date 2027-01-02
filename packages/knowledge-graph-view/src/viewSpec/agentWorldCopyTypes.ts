@@ -1,3 +1,4 @@
+import type { BuildCopy } from './build/buildCopy';
 import type { InteriorCopy } from './interior/interiorCopy';
 import type { SessionsCopy } from './sessions/sessionsCopy';
 import type { GroundToolsCopy } from './systems/groundToolsCopy';
@@ -7,7 +8,7 @@ import type { WorldHostCopy, WorldObjectCopy } from './worldHostCopyTypes';
  * The words the Agent World shell shows: every user-visible string, one key each. A host passes its translation
  * (the web's next-intl catalogs, VS Code's bundled `agentWorldShell` namespace); `AGENT_WORLD_COPY_EN` is the English.
  */
-export interface AgentWorldCopy extends InteriorCopy, SessionsCopy, GroundToolsCopy, WorldObjectCopy, WorldHostCopy {
+export interface AgentWorldCopy extends BuildCopy, InteriorCopy, SessionsCopy, GroundToolsCopy, WorldObjectCopy, WorldHostCopy {
     aria: string;
     openPanel: string;
     closePanel: string;

@@ -8,6 +8,7 @@ import { useCanvasBoardBridge } from '../canvasBoardBridge';
 import { worldPeople, type RoomSeat } from '../stage/worldPeople';
 import { useWorldBindings } from '../useWorldBindings';
 import { useWorldReplay } from '../useWorldReplay';
+import { useWorldBuild } from '../worldBuild/useWorldBuild';
 import { useBoardNotices } from './boardNotices';
 
 const VIEW_ONLY = notOffered('viewOnly');
@@ -56,10 +57,12 @@ interface BoardOffer extends Given, Pick<WorldRewindInput, 'log' | 'bindings' | 
   canRun: boolean | undefined;
   agentsRequest: WorldAgentsRequest | undefined;
   workforce: ReactNode;
+  /** This is the World a person looks at, and the page's or the host's own: it is the one that is built on (`useWorldBuild`). */
+  onShow: boolean;
 }
 
 /** What the board offers, each capability or why it is not there, what it has to tell, and the World as it was. */
-export function useBoardOffer({ projectId, room, roomTab, editing, interior, people, controls, sessions, towns, crew, canRun, agentsRequest, workforce, log, bindings, placeOf }: BoardOffer) {
+export function useBoardOffer({ onShow, projectId, room, roomTab, editing, interior, people, controls, sessions, towns, crew, canRun, agentsRequest, workforce, log, bindings, placeOf }: BoardOffer) {
   const board = useCanvasBoardBridge();
   const notices = useBoardNotices();
   const { rewind, recorded } = useWorldReplay({ projectId, log, roster: crew, bindings, placeOf });
@@ -72,7 +75,8 @@ export function useBoardOffer({ projectId, room, roomTab, editing, interior, peo
   }), [room, editing, people, interior, controls, sessions, towns, notices, recorded, noBoard, board, agentsRequest, canRun, workforce]);
   // Whoever may not change the room has nothing to design it with.
   const noTab = isNotOffered(room) ? room : room.onChange ? null : VIEW_ONLY;
-  // Apart from the rest: a tab drawn anew makes nothing else of the offer new.
-  const contract = useMemo<WorldHostContract>(() => ({ ...offer, roomTab: noTab ?? roomTab }), [offer, noTab, roomTab]);
+  const build = useWorldBuild(isNotOffered(sessions) ? null : sessions, onShow);
+  // Apart from the rest: a tab drawn anew, or a step of Build, makes nothing else of the offer new.
+  const contract = useMemo<WorldHostContract>(() => ({ ...offer, build, roomTab: noTab ?? roomTab }), [offer, build, noTab, roomTab]);
   return { contract, rewind };
 }

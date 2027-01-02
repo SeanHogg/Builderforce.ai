@@ -4,9 +4,10 @@ import { useTranslations } from 'next-intl';
 import { IconBar } from '@builderforce/design-system/react';
 import { AnchoredPopover } from '@/components/ui/AnchoredPopover';
 import { useMenuFocus } from '@/components/ui/useMenuFocus';
-import { useCanvasGraph } from '../canvasBoardSlices';
+import { useCanvasDrawingSlice, useCanvasGraph } from '../canvasBoardSlices';
 import { useCanvasLensScope } from '../canvasRuntimeContext';
 import { creationObjectName } from '../creationObjectRegistry';
+import { streetBetween, streetOf } from './streets';
 import { useObjectConnection } from './useObjectConnection';
 import { stepOutletsOf } from './worldObjects';
 import styles from './worldToolsMenu.module.css';
@@ -15,7 +16,7 @@ export interface SelectedConnection {
   offered: boolean;
   /** What pressing Connect does, in words: from which object to which. Undefined unless exactly two are selected that can be connected. */
   title: string | undefined;
-  /** Connects the two. Undefined unless exactly two are selected, and when the first has to be asked which way out (`ask`). */
+  /** Connects the two and opens the details of their connection; only opens them when they are connected already. Undefined unless exactly two are selected, and when the first has to be asked which way out (`ask`). */
   run: (() => void) | undefined;
   /** The first object is a step that decides: which of its ways out the connection leaves by is asked (`WorldConnectMenu`). */
   ask: { outlets: readonly { id: string; name: string; run: () => void }[] } | null;
@@ -29,7 +30,8 @@ export interface SelectedConnection {
 export function useSelectedConnection(): SelectedConnection {
   const t = useTranslations('creationCanvas');
   const { effectiveSelectedIds: [source, target, more] } = useCanvasLensScope();
-  const { nodes } = useCanvasGraph();
+  const { nodes, edges } = useCanvasGraph();
+  const { setStreet } = useCanvasDrawingSlice();
   const { offered, held, can, connect } = useObjectConnection();
   return useMemo(() => {
     const two = source && target && !more;
@@ -39,9 +41,15 @@ export function useSelectedConnection(): SelectedConnection {
     const from = nodes.find((node) => node.id === source), to = nodes.find((node) => node.id === target);
     const title = t('worldBar.connectPair', { from: from ? creationObjectName(from.data) : source, to: to ? creationObjectName(to.data) : target });
     const outlets = from && to ? stepOutletsOf(from) : null;
-    const ask = outlets ? { outlets: outlets.map(({ id, name }) => ({ id, name, run: () => connect(source, target, id) })) } : null;
-    return { offered, title, run: ask ? undefined : () => connect(source, target), ask, from: undefined, held: false };
-  }, [can, connect, held, more, nodes, offered, source, t, target]);
+    const details = () => setStreet({ one: source, other: target });
+    const ask = outlets ? { outlets: outlets.map(({ id, name }) => ({ id, name, run: () => { connect(source, target, id); details(); } })) } : null;
+    const joined = ask ? undefined : streetBetween(edges, source, target);
+    if (joined) {
+      const { from: start, to: end } = streetOf(joined, nodes);
+      return { offered, title: t('worldBar.connected', { from: start, to: end }), run: details, ask, from: undefined, held: false };
+    }
+    return { offered, title, run: ask ? undefined : () => { connect(source, target); details(); }, ask, from: undefined, held: false };
+  }, [can, connect, edges, held, more, nodes, offered, setStreet, source, t, target]);
 }
 
 /** Which way out of a deciding step the connection leaves by: one button each, so the arrow keys only go through them. */

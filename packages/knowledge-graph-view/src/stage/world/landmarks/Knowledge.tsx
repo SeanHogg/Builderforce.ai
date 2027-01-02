@@ -1,18 +1,19 @@
 /**
- * Knowledge (the Evermind brain; the design's `KNOWLEDGE`, M:2478-2483): a plinth, a glowing torus-knot brain that spins,
+ * Knowledge (the Evermind brain; the design's `KNOWLEDGE`, M:2478-2483): the lit plinth the creations stand on too, a glowing torus-knot brain that spins,
  * and six orbs in the agent palette orbiting it (M:3179). The orbs are one instanced draw.
  */
 
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { Color, type Mesh } from 'three';
 import { useIdleLoop } from '../idleLoop';
-import { Part, placeInstances, useInstances } from './parts';
+import { Part, Plinth, placeInstances, useInstances } from './parts';
 import { useShapeGeometry, type Shape } from '../worldShapes';
 import { useWorldMaterial } from '../worldMaterial';
 import type { Triple } from './landmarkSites';
 import type { LandmarkProps } from './types';
 
-const ORB: Shape = ['sphere', 0.16, 12, 8];
+export const ORB: Shape = ['sphere', 0.16, 12, 8];
+export const BRAIN: Shape = ['knot', 0.75, 0.24, 96, 12];
 const BRAIN_SURFACE = { roughness: 0.35, emissiveIntensity: 0.45 } as const;
 
 /** The brain's spin and its orbs' orbit (the design's rates, M:3179). */
@@ -47,8 +48,8 @@ export function Knowledge({ tones: t, motion }: LandmarkProps) {
         placeInstances(orbs, rest.map((_, i) => orbAt(now, i)));
     } : null);
     return <>
-        <Part shape={['cyl', 1.3, 1.5, 0.9]} color={t.plinth} at={[0, 0.45, 0]} />
-        <Part meshRef={brain} shape={['knot', 0.75, 0.24, 96, 12]} color={t.blue} at={[0, KNOWLEDGE_IDLE.brainY, 0]}
+        <Plinth rim="teal" tones={t} />
+        <Part meshRef={brain} shape={BRAIN} color={t.blue} at={[0, KNOWLEDGE_IDLE.brainY, 0]}
             surface={{ ...BRAIN_SURFACE, emissive: t.blue }} />
         <primitive object={orbs} castShadow />
     </>;

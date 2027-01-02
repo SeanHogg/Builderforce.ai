@@ -2017,6 +2017,7 @@
   "Unreadable tool call — asking again ({attempt} of {max})": "Unreadable tool call — asking again ({attempt} of {max})",
   "Show execution steps": "Show execution steps",
   "Could not save your rating: {reason}": "Could not save your rating: {reason}",
+  "The agent could not join this chat, so Brain would answer instead. Check that you are signed in and online, then give it the task again.": "The agent could not join this chat, so Brain would answer instead. Check that you are signed in and online, then give it the task again.",
   "The launcher environment \"{0}\" is no longer running.": "The launcher environment \"{0}\" is no longer running.",
   "The launcher environment \"{0}\" has no service \"{1}\".": "The launcher environment \"{0}\" has no service \"{1}\".",
   "\"{0}\" needs a service.": "\"{0}\" needs a service.",

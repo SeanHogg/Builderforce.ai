@@ -12,15 +12,16 @@ const MAX_DPR = 2;
 /** The part whose detail is gone: hatched, so it never reads as a quiet time. */
 const HATCH_PX = 6;
 
-/** Empty history still has a grid. Only real activity gets spans, ticks and flags. */
-function drawGuides(ctx: CanvasRenderingContext2D, width: number, height: number, token: (name: string) => string) {
-    const count = 5, guides = laneRows(count, height);
-    ctx.globalAlpha = LANE_AHEAD_ALPHA;
-    for (let i = 0; i < count; i++) {
-        ctx.fillStyle = token('--stage-agent-' + (i + 1));
-        ctx.fillRect(0, Math.round(guides.y(i) + guides.bar / 2), width, 1);
-    }
-    ctx.globalAlpha = 1;
+const TRACK_PX = 2;
+const HEAD_PX = 14;
+
+/** Nothing happened yet: a thin track with the live head at its end, on no ground of its own. Only real activity gets lanes. */
+function drawQuiet(ctx: CanvasRenderingContext2D, width: number, height: number, token: (name: string) => string) {
+    const middle = Math.round(height / 2);
+    ctx.fillStyle = token('--bf-border');
+    ctx.fillRect(0, middle - TRACK_PX / 2, width, TRACK_PX);
+    ctx.fillStyle = token('--bf-accent');
+    ctx.fillRect(width - TRACK_PX, middle - HEAD_PX / 2, TRACK_PX, HEAD_PX);
 }
 
 function drawWithoutDetail(ctx: CanvasRenderingContext2D, until: number, height: number, token: (name: string) => string) {
@@ -44,6 +45,7 @@ export function drawTimeline(el: HTMLCanvasElement, model: TimelineModel, cursor
     ctx.clearRect(0, 0, width, height);
     const style = getComputedStyle(el);
     const token = (name: string) => tokenColour(style, name);
+    if (model.empty && model.detailFrom === undefined) return drawQuiet(ctx, width, height, token);
     const x = (at: number) => plotX(at, model, width);
     const now = model.start + cursor * model.span;
     const rows = laneRows(model.lanes.length, height);
@@ -51,7 +53,6 @@ export function drawTimeline(el: HTMLCanvasElement, model: TimelineModel, cursor
 
     ctx.fillStyle = token('--bf-surface-2');
     ctx.fillRect(0, 0, width, height);
-    if (model.empty) drawGuides(ctx, width, height, token);
     if (model.detailFrom !== undefined) drawWithoutDetail(ctx, Math.min(width, x(model.detailFrom)), height, token);
     model.lanes.forEach((lane, i) => {
         const y = rows.y(i);

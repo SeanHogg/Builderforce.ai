@@ -4,7 +4,7 @@
  */
 import { Hono } from 'hono';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DESIGN_LAYOUT, ISLAND, type SessionAreaRect, type WorldLayout } from '@builderforce/creation-canvas-contract';
+import { DESIGN_LAYOUT, ISLAND, groundSettled, type SessionAreaRect, type WorldLayout } from '@builderforce/creation-canvas-contract';
 import type { LayoutStep } from '../../../application/creation/worldLayout';
 
 vi.mock('../../middleware/authMiddleware', () => ({
@@ -37,7 +37,8 @@ import { errorHandler } from '../../middleware/errorHandler';
 import { createCreationSessionRoutes } from '../creationSessionRoutes';
 
 const SEAT = ISLAND.rectOf(ISLAND.seats[0]!);
-const LAMP = { kind: 'lamp', x: SEAT.x + 2, z: SEAT.y + 2 } as const;
+/** On open ground, at a position as it is kept: two decimals. */
+const LAMP = { kind: 'lamp', x: groundSettled(SEAT.x + 2), z: groundSettled(SEAT.y + 2) } as const;
 
 let tenant = 7_000;
 async function send(method: string, body?: unknown, role = 'developer'): Promise<{ status: number; body: any }> {
@@ -79,6 +80,17 @@ describe('PATCH /world-layout', () => {
     expect(kept.value as WorldLayout).toEqual({ things: {}, scenery: { 'pine:4': { off: true } }, decor: { 'd-1': LAMP } });
   });
 
+  it('a finer position is rounded: what is judged, what is kept and what is answered are the same one', async () => {
+    const { body } = await send('PATCH', { decor: { 'd-1': { ...LAMP, x: LAMP.x + 0.004 } } });
+    expect(body.layout.decor).toEqual({ 'd-1': LAMP });
+    expect((kept.value as WorldLayout).decor).toEqual({ 'd-1': LAMP });
+    // A session begins just past where the rounded kiosk ends: the finer position would reach into it.
+    const kiosk = { x: LAMP.x, z: LAMP.z, w: 2, d: 2 };
+    Object.assign(kept, { value: undefined, sessions: [{ x: kiosk.x + 1.002, y: SEAT.y, w: 2, h: 4 }] });
+    expect((await send('PATCH', { things: { 'kiosk:k1': { ...kiosk, x: kiosk.x + 0.004 } } })).status).toBe(200);
+    expect((await send('PATCH', { things: { 'kiosk:k1': { ...kiosk, x: kiosk.x + 0.01 } } })).status).toBe(409);
+  });
+
   it('refuses ground that is taken and says by what, and writes nothing', async () => {
     expect(await send('PATCH', { decor: { 'd-1': { ...LAMP, x: 0, z: 0 } } })).toMatchObject({
       status: 409, body: { code: 'world_layout_refused', details: { refusal: { reason: 'taken', id: 'd-1', by: 'hq' } } },
@@ -87,6 +99,31 @@ describe('PATCH /world-layout', () => {
     expect(await send('PATCH', { things: { 'kiosk:k1': { x: SEAT.x + 5, z: SEAT.y + 5, w: 3, d: 3 } } })).toMatchObject({
       status: 409, body: { details: { refusal: { reason: 'taken', by: 'session' } } },
     });
+    expect(kept.writes).toBe(0);
+  });
+
+  it('regression: a step that expects the ground as it was is refused once somebody changed it, and their change stays', async () => {
+    const there = { ...LAMP, x: groundSettled(LAMP.x + 1) };
+    await send('PATCH', { decor: { 'd-1': LAMP } });
+    expect((await send('PATCH', { decor: { 'd-1': there }, expected: { decor: { 'd-1': LAMP } } })).body.layout.decor).toEqual({ 'd-1': there });
+    expect(await send('PATCH', { decor: { 'd-1': null }, expected: { decor: { 'd-1': LAMP } } })).toMatchObject({
+      status: 409, body: { code: 'world_layout_refused', details: { refusal: { reason: 'changed', id: 'd-1' } } },
+    });
+    // What was taken away meanwhile is a change too, and so is what was put back.
+    expect((await send('PATCH', { decor: { 'd-2': LAMP }, expected: { decor: { 'd-2': LAMP } } })).status).toBe(409);
+    expect((await send('PATCH', { decor: { 'd-1': LAMP }, expected: { decor: { 'd-1': null } } })).status).toBe(409);
+    expect((kept.value as WorldLayout).decor).toEqual({ 'd-1': there });
+    expect(kept.writes).toBe(2);
+  });
+
+  it('regression: who sends no expectation changes whatever stands there, as before', async () => {
+    await send('PATCH', { decor: { 'd-1': LAMP } });
+    await send('PATCH', { decor: { 'd-1': { ...LAMP, x: groundSettled(LAMP.x + 1) } } });
+    expect((await send('PATCH', { decor: { 'd-1': null } })).body.layout.decor).toEqual({});
+  });
+
+  it('regression: an expectation that cannot be read is no change', async () => {
+    expect((await send('PATCH', { decor: { 'd-1': LAMP }, expected: { decor: { 'd-1': { kind: 'castle' } } } })).status).toBe(400);
     expect(kept.writes).toBe(0);
   });
 

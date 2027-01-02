@@ -15,6 +15,7 @@ vi.mock("../tools/capabilityContext", () => ({ currentCapabilityInputs: () => ({
 vi.mock("../tools/capabilityStates", () => ({ networkDenied: () => false }));
 vi.mock("../diagnostics/errorReporter", () => ({ reportExtensionError: vi.fn(async () => undefined) }));
 
+import { sessionGone } from "./sessionGone";
 import { draftBound, enterSession, lastSavedSession, newDraftSession, savedDraft, sessionInForce, workspaceCanvasSession, type WorkspaceCanvasSession } from "./workspaceSession";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -129,6 +130,16 @@ it("regression: in another workspace a new draft is started, one for all panels,
   expect((await newDraftSession(ctx, draft.id)).id).toBe(fresh.id);
   api.tenantId = 7;
   expect((await newDraftSession(ctx, fresh.id)).id).toBe(draft.id);
+});
+
+it("regression: a deleted draft that a workspace took is not gone on with, and another one still is", async () => {
+  const { ctx, draft } = await folderWithDraft();
+  await draftBound(ctx, draft.id);
+  api.list.mockRejectedValue(new Error("offline"));
+  await sessionGone(ctx, "another");
+  expect((await workspaceCanvasSession(ctx)).id).toBe(draft.id);
+  await sessionGone(ctx, draft.id);
+  expect((await workspaceCanvasSession(ctx)).id).not.toBe(draft.id);
 });
 
 it("regression: a saved session nobody named is opened under the editor's own default, not under the text the API keeps for it", async () => {

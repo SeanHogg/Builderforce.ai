@@ -4,13 +4,14 @@
  * `storageCapGuard` reads this list, so protecting a new writer route is one line here and a
  * route file never names the guard.
  *
- * WHAT BELONGS. Routes that write canvas history (graph, commands, merge, templates, timeline),
+ * WHAT BELONGS. Routes that write canvas history (graph, commands, templates, timeline),
  * create sessions, upload files, and import datasets. Patterns are Hono-style paths
  * (`:param` = one segment, trailing `*` = the rest).
  *
  * WHAT DOES NOT. Reads, deletes, billing, auth and membership are never listed: a capped tenant
- * must be able to clean up, pay and sign in. Writers that do not come from a route (chat
- * messages, the ingest engines, board rewrites by agents) call `assertTenantStorageAvailable`
+ * must be able to clean up, pay and sign in. A merge of sessions is reached by two routes, one of
+ * which also deletes, so its use case asks (`sessionWork.ts`). Writers that do not come from a route
+ * (chat messages, the ingest engines, board rewrites by agents) call `assertTenantStorageAvailable`
  * from inside the writer instead, because they have no path to list and, for key-authenticated
  * ingest, no tenant until the collector resolves.
  */
@@ -34,7 +35,6 @@ export const STORAGE_CAP_WRITERS: readonly StorageCapWriter[] = [
   w('POST', '/api/creation-sessions/:id/commands'),
   w('POST', '/api/creation-sessions/:id/timeline'),
   w('POST', '/api/creation-sessions/:id/comments'),
-  w('POST', '/api/creation-sessions/:id/merge'),
   w('POST', '/api/creation-sessions/:id/duplicate'),
   w('POST', '/api/creation-sessions/:id/branches'),
   w('POST', '/api/creation-sessions/:id/checkpoints'),

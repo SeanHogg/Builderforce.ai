@@ -11,6 +11,7 @@ import { objectPlaceId } from '@/lib/canvas/worldPlaceIds';
 import { RoomDesignProvider, useRoomDesign, type RoomDesignState } from './useRoomDesign';
 import { RoomPieceSelectionProvider, type RoomPieceSelection } from './roomPieceSelection';
 import { useWebRoomLabels } from './useWebRoomLabels';
+import type { WorldAround } from './useWorldAround';
 
 type BoardNode = { id: string; data: object };
 
@@ -48,13 +49,15 @@ export function useBoardWorldRoom(): BoardWorldRoom {
   return useMemo(() => ({ state, room, selection }), [state, room, selection]);
 }
 
-export function BoardWorldRoomProvider({ value, places, nodes, children }: {
+export function BoardWorldRoomProvider({ value, places, nodes, around, children }: {
   value: BoardWorldRoom;
   places: readonly AgentWorldRow[];
   nodes: readonly BoardNode[];
+  /** The World this board stands in (`useWorldAround`); absent ⇒ its own places are all there is. */
+  around?: WorldAround;
   children?: ReactNode;
 }) {
-  const surroundings = useMemo<RoomSurroundings>(() => ({ places, privateIds: privatePlaceIds(nodes) }), [places, nodes]);
+  const surroundings = useMemo<RoomSurroundings>(() => ({ ...around, places, privateIds: privatePlaceIds(nodes) }), [around, places, nodes]);
   return (
     <RoomDesignProvider value={value.state}>
       <RoomPieceSelectionProvider value={value.selection} surroundings={surroundings}>{children}</RoomPieceSelectionProvider>

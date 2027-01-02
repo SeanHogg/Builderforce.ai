@@ -35,8 +35,8 @@ export function useHeaderFold(row: RefObject<HTMLElement | null>): HTMLElement |
     return narrow ? box : null;
 }
 
-/** A press that goes somewhere else, so the menu it is in closes: a place, or Share's sheet. */
-const LEAVES = '[data-header-part="location"] button, [data-header-part="share"] button';
+/** A press that goes somewhere else, so the menu it is in closes: a place, Share's sheet, or Build on the ground under it. */
+const LEAVES = '[data-header-part="location"] button, [data-header-part="share"] button, [data-header-part="build"] button:not([aria-disabled="true"])';
 
 /** In a project menu: the header's folded parts. Draws nothing while the header is wide enough to hold them. */
 export function HeaderFold({ onLeave }: { onLeave: () => void }) {

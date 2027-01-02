@@ -86,12 +86,13 @@ export const BUILTIN_KIND_ROLE_KEYS: Readonly<Record<string, string[]>> = {
   // The delivery-manager role, and the coordination half of team leadership.
   manager: ['manager', 'team-lead'],
 
-  // ── THE BUSINESS SEATS (migration 0436) — DELIBERATELY EMPTY ─────────────────
+  // ── THE BUSINESS SEATS (migrations 0436, 1441) — DELIBERATELY EMPTY ──────────
   //
   // `BUILTIN_KIND_ROLE_KEYS` is an authoritative boundary, and empty is a claim,
-  // not an omission: these six fill PRD 20 §3 domain seats (growth, finance,
-  // revenue, hiring, people, investor), and the role catalog above is the
-  // DELIVERY role catalog — it has no CMO, CFO, CRO, Recruiter, HR or CEO row for
+  // not an omission: these eight fill PRD 20 §3 domain seats (growth, finance,
+  // revenue, hiring, people, investor, legal, operations), and the role catalog above
+  // is the DELIVERY role catalog — it has no CMO, CFO, CRO, Recruiter, HR, CEO,
+  // Counsel or Operations row for
   // them to be capable of. Listing them here rather than letting them fall
   // through to the fuzzy title/skill match is the point: unlisted, a CRO whose
   // title reads "owns revenue: pipeline, deals" is one loose keyword away from
@@ -103,6 +104,8 @@ export const BUILTIN_KIND_ROLE_KEYS: Readonly<Record<string, string[]>> = {
   recruiter: [],
   hr: [],
   ceo: [],
+  counsel: [],
+  operations: [],
 };
 
 /**

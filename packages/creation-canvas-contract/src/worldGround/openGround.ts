@@ -9,10 +9,13 @@ import { isDryArea, refusalOn, type GroundFacts, type GroundObstacle } from './g
 const CELL = 4;
 /** Ground kept free round a session nobody placed, so its neighbours can be told apart. */
 export const AISLE = 1;
-/** Where sessions nobody placed begin: just east of the quarter, where a board's objects have always stood. */
-export const FIRST_SPOT = { x: 66, y: 0 };
-/** Their seats: one for a new session's area with its aisle, in cells, and how far from the first spot they go. */
-const SEAT = { across: 4, down: 3, reach: 72 } as const;
+/** Where sessions nobody placed begin: the meadow in front of the HQ, between Run Town, Measure Town and the beach. */
+export const FIRST_SPOT = { x: -6, y: 31 };
+/**
+ * Their seats: one for a new session's area with its aisle, in cells. Those within `near` of the first spot are the meadow's and are
+ * given first; the others go on to `reach`.
+ */
+const SEAT = { across: 4, down: 3, near: 44, reach: 88 } as const;
 
 const toCells = (length: number): number => Math.ceil(length / CELL - 1e-9);
 /** The cell a length from the world's edge begins or ends in. An area's corner is rounded, so a hair over the line is on it. */
@@ -29,6 +32,7 @@ export class GroundGrid {
   private sea: Uint8Array | null = null;
   private order: readonly number[] | null = null;
   private seatCells: readonly number[] | null = null;
+  private rings: readonly (readonly number[])[] | null = null;
 
   constructor(readonly facts: GroundFacts) {
     this.columns = Math.floor(facts.bounds.w / CELL);
@@ -60,6 +64,13 @@ export class GroundGrid {
     const open = new OpenGround(this, this.facts.sites.map(({ rect }) => rect));
     return (this.seatCells = this.inOrder.filter((cell) => cell % this.columns % SEAT.across === 0 && Math.floor(cell / this.columns) % SEAT.down === 0
       && this.fromFirst(cell) <= SEAT.reach && open.isFree(cell, SEAT.across, SEAT.down)));
+  }
+
+  /** The seats in the two rings they are given in, the near one first. */
+  get seatRings(): readonly (readonly number[])[] {
+    if (this.rings) return this.rings;
+    const near = this.seats.filter((cell) => this.fromFirst(cell) <= SEAT.near);
+    return (this.rings = [near, this.seats.slice(near.length)]);
   }
 
   /** An area grown to the whole cells it and its aisle are in: a session on other cells is not touched by it. */
@@ -130,11 +141,14 @@ export class OpenGround {
     return null;
   }
 
-  /** As `find`, from a seat of the session's own on: `turn` is a whole number that comes from the session alone. */
+  /**
+   * As `find`, from a seat of the session's own on: `turn` is a whole number that comes from the session alone. It has one seat of its
+   * own in the meadow and, once the meadow is full, one of its own beyond it.
+   */
   seat(turn: number, w: number, h: number, also?: OpenGround): { x: number; y: number } | null {
-    const across = toCells(w + AISLE), down = toCells(h + AISLE), { seats } = this.grid;
-    for (let i = 0; i < seats.length; i += 1) {
-      const cell = seats[(turn + i) % seats.length]!;
+    const across = toCells(w + AISLE), down = toCells(h + AISLE);
+    for (const ring of this.grid.seatRings) for (let i = 0; i < ring.length; i += 1) {
+      const cell = ring[(turn + i) % ring.length]!;
       if (this.isFree(cell, across, down) && also?.isFree(cell, across, down) !== false) return this.spotAt(cell, AISLE);
     }
     return this.find(w, h, also);

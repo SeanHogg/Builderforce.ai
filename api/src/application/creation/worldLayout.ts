@@ -4,7 +4,7 @@
  * did. What a layout is and where a thing may be put are the contract's (`worldLayout.ts`, `worldLayoutRule.ts`).
  */
 import {
-  ISLAND, fixedSites, isDryArea, isEmptyPatch, layoutRefusal, patchedLayout, readWorldLayout,
+  ISLAND, changedSince, fixedSites, isDryArea, isEmptyPatch, layoutRefusal, patchedLayout, readWorldLayout,
   type LayoutRefusal, type SessionAreaRect, type WorldLayout, type WorldLayoutPatch,
 } from '@builderforce/creation-canvas-contract';
 import type { Env } from '../../env';
@@ -13,6 +13,7 @@ import { versionToken } from '../../infrastructure/cache/versionToken';
 import type { Db } from '../../infrastructure/database/connection';
 import { createWorldLayoutStore } from '../../infrastructure/repositories/WorldLayoutRepository';
 import type { WorldGround } from './worldSessions';
+import { worldSessionsChanged } from './worldSessionsVersion';
 
 /** What a change makes of the stored layout: what to keep (null: leave it as it is), and the answer for whoever asked. */
 export interface LayoutStep<Answer> { keep: WorldLayout | null; answer: Answer }
@@ -42,16 +43,23 @@ export class WorldLayouts {
       async () => readWorldLayout(await this.store.read(ground)), CACHE_TTL);
   }
 
-  async change(ground: WorldGround, userId: string, patch: WorldLayoutPatch): Promise<LayoutChange> {
+  /** `expected`: how the things of the patch stood for the person. Where one does not any more, the newer change stays. */
+  async change(ground: WorldGround, userId: string, patch: WorldLayoutPatch, expected: WorldLayoutPatch | null = null): Promise<LayoutChange> {
     if (isEmptyPatch(patch)) return { kind: 'kept', layout: await this.read(ground) };
     const answer = await this.store.change<LayoutChange>(ground, userId, (stored, sessions) => {
-      const before = readWorldLayout(stored);
-      const refusal = layoutRefusal(before, patch, { sites: fixedSites(), isDry: (rect) => isDryArea(ISLAND.facts, rect), sessions });
+      const before = readWorldLayout(stored), changed = expected && changedSince(before, expected);
+      const refusal = changed ? { reason: 'changed' as const, id: changed } : layoutRefusal(before, patch, { sites: fixedSites(), isDry: (rect) => isDryArea(ISLAND.facts, rect), sessions });
       if (refusal) return { keep: null, answer: { kind: 'refused', refusal } };
       const layout = patchedLayout(before, patch);
       return { keep: layout, answer: { kind: 'kept', layout } };
     });
-    if (answer.kind === 'kept') await bumpCacheVersionSafe(this.env, versionKey(ground.tenantId), 'worldLayoutChanged', { tenantId: ground.tenantId });
+    if (answer.kind === 'kept') {
+      await Promise.all([
+        bumpCacheVersionSafe(this.env, versionKey(ground.tenantId), 'worldLayoutChanged', { tenantId: ground.tenantId }),
+        // Where a session is shown depends on where the towns are, and the lists tell of the ground hidden ones are shown on.
+        patch.things ? worldSessionsChanged(this.env, ground.tenantId) : undefined,
+      ]);
+    }
     return answer;
   }
 }

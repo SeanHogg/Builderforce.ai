@@ -39,6 +39,27 @@ export class FakeWorker implements WorkerLike {
     done(run: { id: number; graph: GraphId }, raw: unknown): void { this.reply({ type: 'done', id: run.id, graph: run.graph, raw }); }
 }
 
+const BUFFERS = { Float32Array, Float64Array, Int8Array, Int16Array, Int32Array, Uint8Array, Uint8ClampedArray, Uint16Array, Uint32Array };
+
+/** The same value with every buffer made again here, of the kind it was. */
+function madeHere(value: unknown): unknown {
+    if (ArrayBuffer.isView(value)) {
+        const kind = Object.prototype.toString.call(value).slice('[object '.length, -1), Made = BUFFERS[kind as keyof typeof BUFFERS];
+        if (!Made) throw new Error(`testKit: no buffer of kind ${kind}`);
+        return new Made(value as unknown as ArrayLike<number>);
+    }
+    if (Array.isArray(value)) return value.map(madeHere);
+    if (Object.prototype.toString.call(value) !== '[object Object]') return value;
+    return Object.fromEntries(Object.entries(value as object).map(([key, part]) => [key, madeHere(part)]));
+}
+
+/**
+ * What the other side of a worker receives. The test page and `structuredClone` may each have a `Float32Array` of their own, and
+ * `toEqual` holds two buffers of different constructors unequal whatever is in them: each is made again in this realm, kind and
+ * values kept, so an expectation on the whole answer stays as strict as it is without the clone.
+ */
+export const overTheWire = <T,>(value: T, transfer: Transferable[] = []): T => madeHere(structuredClone(value, { transfer })) as T;
+
 const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 /** Lets the client's microtasks and zero-delay timers run: the load stream yields once per slice, so wait out a generous run of them. */

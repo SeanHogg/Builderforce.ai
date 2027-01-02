@@ -41,6 +41,16 @@ it('regression: the words are hidden only from 1100px down', () => {
   expect(baseDeclarations(css('studioHeader.module.css'), ':global(.aw-header-fold) .pillText')).toContain('position:static');
 });
 
+it('regression: the saved dot and the faces have the design\'s sizes, and a narrow header keeps the agents\' heads', () => {
+  const header = css('sessionHeader.module.css');
+  const well = baseDeclarations(header, ".saved :global([role='status']):is([data-state='idle'], [data-state='syncing'])");
+  for (const rule of ['gap:7px', 'padding:0 8px', 'color:var(--canvas-muted)', 'font-size:13px']) expect(well).toContain(rule);
+  const face = baseDeclarations(header, '.faces > i');
+  for (const rule of ['width:28px', 'font:700 11px', 'var(--face,var(--canvas-accent)) 26%']) expect(face).toContain(rule);
+  expect(baseDeclarations(header, '.faces > i + i')).toContain('margin-left:-4px');
+  expect(mediaDeclarations(header, '@container (max-width:784px)', '.faces > i:not(:first-child)')).toContain('display:none');
+});
+
 it('regression: the header is as wide as the page with the chat open, and the chat starts under it at the one height', () => {
   const region = baseDeclarations(css('sessionHeader.module.css'), '.region');
   expect(region).toContain('left:0;right:0');

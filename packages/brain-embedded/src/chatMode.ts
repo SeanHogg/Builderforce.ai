@@ -127,7 +127,8 @@ export interface ChatRosterAgent {
  * than have each of them fetch the roster a SECOND time to tell the run about it — two
  * reads of one endpoint on every chat open — they derive it from what they have. One
  * mapping, here, so the agents the user can @-mention are exactly the agents the run is
- * told it may dispatch to.
+ * told it may dispatch to — but for a built-in seat nobody fills (`seat:finance`), which
+ * answers in the chat and has no agent behind it to give a ticket to.
  *
  * Typed structurally (`{ kind, ref, name }`) rather than against `DirectedRecipient` so
  * this module keeps its no-dependency posture; the shapes are checked by the call sites.
@@ -136,7 +137,7 @@ export function chatRosterFromParticipants(
   participants: readonly { kind: string; ref: string; name: string }[] | undefined,
 ): ChatRosterAgent[] {
   return (participants ?? [])
-    .filter((p) => p.kind === 'agent' && p.ref)
+    .filter((p) => p.kind === 'agent' && p.ref && !p.ref.startsWith('seat:'))
     .map((p) => ({ ref: p.ref, name: p.name || p.ref }));
 }
 

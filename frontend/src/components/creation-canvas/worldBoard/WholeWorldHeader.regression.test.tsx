@@ -2,7 +2,7 @@
 /** regression: the whole World has the World's own header, signed in or not, with nothing in it that acts on a board hidden behind the page. */
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { BoardHeaderAttention, BoardHeaderSlot } from '@/components/shell/BoardHeaderSlot';
 
@@ -21,7 +21,10 @@ vi.mock('@/components/navigation/useRecentBoards', () => ({ useRecentBoards: () 
 vi.mock('@/components/navigation/useNewCanvas', () => ({ useNewCanvas: () => ({ newCanvas: () => true }) }));
 vi.mock('@/components/apps/CanvasAppPanel', () => ({ CanvasAppPanel: () => null }));
 
+import { installPhoneViewport } from '@/test/phoneViewport';
+import { openWorldLayout } from '@/lib/canvas/worldLayoutStore';
 import { WorldHeaderToolsProvider } from '../chrome/worldHeaderTools';
+import { buildState, leaveBuild } from '../worldBuild/worldBuildStore';
 import { WholeWorldHeader } from './WholeWorldHeader';
 
 const teammate = (id: string, name: string, role: string | null = null) => ({
@@ -44,10 +47,26 @@ beforeEach(() => {
   seen.setOpen.mockReset();
 });
 
-it.each([true, false])('regression: project, a phone\'s New, people and Brain stand in it, and neither Saved nor Share (signed in: %s)', (signedIn) => {
+it.each([true, false])('regression: project, Build, a phone\'s New, people and Brain stand in it, and neither Saved nor Share (signed in: %s)', (signedIn) => {
   seen.signedIn = signedIn;
   render(<Shell />);
-  expect(parts()).toEqual(['project', 'new', 'people', 'brain']);
+  expect(parts()).toEqual(['project', 'build', 'new', 'people', 'brain']);
+});
+
+it('regression: on a phone Build stands in the project menu, which closes once Build is on', () => {
+  openWorldLayout(null);
+  const phone = installPhoneViewport(360);
+  try {
+    render(<Shell />);
+    expect(screen.queryByTestId('whole-world-build')).toBeNull();
+    fireEvent.click(within(screen.getByTestId('project-menu')).getByRole('button'));
+    fireEvent.click(within(screen.getByTestId('agent-world-header-fold')).getByTestId('whole-world-build'));
+    expect(buildState().on).toBe(true);
+    expect(screen.queryByTestId('agent-world-header-fold')).toBeNull();
+  } finally {
+    act(() => leaveBuild());
+    phone.restore();
+  }
 });
 
 it('regression: its project menu opens with no session marked as the one on screen, and offers no Share', () => {

@@ -8,9 +8,9 @@ import { townRows, wholeGround, type WorldTown } from '../../../viewSpec/worldTo
 import type { GroundRect } from '../../../viewSpec/worldEditing';
 import type { StageBus } from '../../anchor/stageBus';
 import { HQ_YARD } from './groundOnShow';
-import { overviewOf, type Overview } from './overview';
+import { enteringOf, overviewOf, type Overview } from './overview';
 import { untouched } from './useWholeView';
-import { focusGround } from './worldCamera';
+import { focusGround, worldCameraOf } from './worldCamera';
 
 const towns: readonly WorldTown[] = TOWN_IDS.map((id) => ({ id, name: id, hue: 'areaIdea', places: [] }));
 const grounds: readonly GroundRect[] = [HQ_YARD, ...TOWN_IDS.map((id) => ({ x: TOWN_SITES[id].x, z: TOWN_SITES[id].z, ...townSize(TOWN_SITES[id]) }))];
@@ -40,6 +40,33 @@ it.each([
     }
 });
 
+it('regression: the World as it is designed opens on the design\'s own view', () => {
+    const whole = wholeGround(townRows(towns))!, view = overviewOf(whole, { width: 1600, height: 1000 });
+    expect(view.x).toBeCloseTo(2, 6);
+    expect(view.z).toBeCloseTo(31, 6);
+    expect(view.distance).toBeCloseTo(108, 6);
+    expect(view.yaw).toBe(0);
+    expect(view.pitch).toBeCloseTo(90 - (0.68 * 180) / Math.PI, 6);
+});
+
+it('regression: ground that is used farther out takes the camera farther out', () => {
+    const whole = wholeGround(townRows(towns))!, far = { x: -90, z: 20, width: 20, depth: 20 };
+    const view = overviewOf({ ...whole, x: -22.85, width: 154.3, parts: [...whole.parts!, far] }, { width: 1600, height: 1000 });
+    expect(view.distance).toBeGreaterThan(108);
+    for (const dx of [-10, 10]) for (const dz of [-10, 10]) expect(Math.abs(seen(view, { width: 1600, height: 1000 }, far.x + dx, far.z + dz)[0])).toBeLessThanOrEqual(1);
+});
+
+it('regression: a session is entered as the design does it, and beside an open panel', () => {
+    const stage = { width: 1000, height: 1000 }, over = (width: number, depth: number, share?: number) => enteringOf({ x: 5, z: 40, width, depth }, stage, share);
+    expect(over(10, 8)).toMatchObject({ x: 5, z: 40, yaw: 0, distance: 29 });
+    expect(over(14, 20).distance).toBeCloseTo(43, 6);
+    expect(over(30, 10).distance).toBeCloseTo(55.5, 6);
+    const beside = over(30, 10, 0.5);
+    expect(beside.distance).toBeCloseTo(111, 6);
+    // The area stands in the middle of what the panel leaves free.
+    expect(seen(beside, stage, 5, 40)[0]).toBeCloseTo(0.5, 2);
+});
+
 it('regression: the HQ alone has no whole to show; the rig\'s resting view is used', () => {
     expect(wholeGround([])).toBeNull();
 });
@@ -54,6 +81,22 @@ it('regression: a list that arrives late frames again only where nobody moved th
 
 const unbind: (() => void)[] = [];
 afterEach(() => { for (const off of unbind.splice(0)) off(); });
+
+it('regression: the World\'s camera enters a session beside the panel that is open now', () => {
+    const flyOver = vi.fn(), bus = { invalidate: vi.fn() } as unknown as StageBus;
+    unbind.push(bindRig(bus, { width: 1000, height: 1000, orbiting: true, motionMs: 0, flyOver } as unknown as RigController));
+    let share = 0;
+    const camera = worldCameraOf(bus, () => share), area = { x: 5, z: 40, width: 30, depth: 10 };
+    camera.enter!(area);
+    share = 0.5;
+    camera.enter!(area);
+    const [alone, beside] = flyOver.mock.calls.map(([[x, , z], distance]) => ({ x: x / U, z: z / U, distance: (distance as number) / U }));
+    expect(alone!.x).toBeCloseTo(5, 6);
+    expect(alone!.z).toBeCloseTo(40, 6);
+    expect(alone!.distance).toBeCloseTo(55.5, 6);
+    expect(beside!.x).toBeLessThan(5);
+    expect(beside!.distance).toBeCloseTo(111, 6);
+});
 
 it('regression: a town is flown to beside the open panel, at a distance the free part has room for', () => {
     const flyTo = vi.fn(), bus = { invalidate: vi.fn() } as unknown as StageBus;

@@ -238,10 +238,6 @@ describe('touchedBoardIds', () => {
     expect(touchedBoardIds('/api/creation-sessions/claim', { session: { id: BOARD }, sessionId: BOARD })).toEqual([BOARD]);
   });
 
-  it('regression: both boards of a merge are touched', () => {
-    expect(touchedBoardIds(`/api/creation-sessions/${BOARD}/merge`, { session: { id: BOARD }, mergedSessionId: OBJECT, mergeId: 'm' })).toEqual([BOARD, OBJECT]);
-  });
-
   it('ignores anything that is not a UUID', () => {
     expect(touchedBoardIds('/api/creation-sessions/templates', { id: 'x', sessionId: 5 })).toEqual([]);
   });

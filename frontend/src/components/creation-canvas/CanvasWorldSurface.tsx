@@ -103,18 +103,18 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
   const { towns, ...areas } = useWorldAreas();
   // Every capability of the World, or why it is not here (`worldHostContract.tsx`).
   const sessions = useWorldSessions(sessionId ?? null);
+  const onScreen = useBoardOnScreen();
+  const ofPage = sessionId !== undefined || library !== undefined, shownHere = ofPage && onScreen;
   const { contract, rewind } = useBoardOffer({
-    projectId, room: room ?? NO_SESSION, roomTab: roomDesigner ?? NO_SESSION, editing: editing ?? NO_SESSION, interior: interior ?? NO_SESSION, people: people ?? NO_SESSION,
+    onShow: shownHere, projectId, room: room ?? NO_SESSION, roomTab: roomDesigner ?? NO_SESSION, editing: editing ?? NO_SESSION, interior: interior ?? NO_SESSION, people: people ?? NO_SESSION,
     controls: room ? IN_PAGE_HEADER : NO_SESSION, sessions: sessions ?? NO_SESSION, towns: towns ?? ON_WEB, crew, canRun, agentsRequest: roomRequest, workforce: workforce.controls, log: runs.log, bindings,
   });
   const copy = useAgentWorldCopy();
-  // The menu's choice of a town flies the board's World that is being looked at, and no other that is mounted.
-  const onScreen = useBoardOnScreen();
-  const ofPage = sessionId !== undefined || library !== undefined, shownHere = ofPage && onScreen;
   // The whole World's page and every board share the shell's ONE World; a World anywhere else is drawn where it stands.
   const shellStage = useWorldStage(), onStage = ofPage ? shellStage : null;
   // On it, a session of no project stands beside the same city as before it was entered.
   const scoped = useOptionalProjectScope()?.currentProjectId ?? null, ground = projectId ?? (onStage ? scoped : null);
+  // The menu's choice of a town flies the board's World that is being looked at, and no other that is mounted.
   const visit = useTownVisit(shownHere);
   const spot = useWorldSpot(shownHere);
   const phone = usePhoneViewport();

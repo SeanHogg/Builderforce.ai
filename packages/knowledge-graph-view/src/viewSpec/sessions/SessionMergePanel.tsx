@@ -1,6 +1,7 @@
 /** Merging two sessions in the panel: which one to merge with, then which name and colour stay and what becomes of the rest. */
 
 import { useMemo, type CSSProperties } from 'react';
+import { leftOutOfMerge, namesOf, type SessionContents } from '@builderforce/creation-canvas-contract';
 import { fillTemplate } from '../../template';
 import type { AgentWorldCopy } from '../agentWorldCopyTypes';
 import { mergeNow, startSessionMerge, type ManagedSessions } from './sessionActions';
@@ -29,6 +30,13 @@ function whereText({ how }: SessionMergePlan, copy: AgentWorldCopy): string {
     return how.kind === 'away' ? copy.sessionMergeAway : fillTemplate(copy.sessionMergeBeside, { name: how.moved.title, other: how.other.title });
 }
 
+/** Who will not see the merged session; null when everybody will. */
+function leftOutText({ target, source }: SessionMergePlan, read: ReadonlyMap<string, SessionContents>, copy: AgentWorldCopy): string | null {
+    const people = leftOutOfMerge(read.get(target.id)?.people ?? [], [read.get(source.id)?.people ?? []]), names = namesOf(people);
+    if (people.length === 0) return null;
+    return names ? fillTemplate(copy.sessionMergeLeftOut, { n: people.length, names }) : fillTemplate(copy.sessionMergeLeftOutCount, { n: people.length });
+}
+
 export function SessionMergeChoice({ sessions, task, copy }: { sessions: ManagedSessions; task: Extract<SessionTask, { kind: 'merge' }>; copy: AgentWorldCopy }) {
     const { manage } = sessions, { desk } = manage, { busy, problem } = useDeskState(desk);
     const contents = useSessionContents(manage, task.ids);
@@ -41,7 +49,7 @@ export function SessionMergeChoice({ sessions, task, copy }: { sessions: Managed
     const both = [plan.target, plan.source].sort((a, b) => task.ids.indexOf(a.id) - task.ids.indexOf(b.id));
     const objects = task.ids.reduce((sum, id) => sum + (contents.read.get(id)?.objects.length ?? 0), 0);
     // What was read is what the person decides by: once it is out of date they read it again before anything is merged.
-    const stale = problem?.code === 'session_changed';
+    const stale = problem?.code === 'session_changed', leftOut = leftOutText(plan, contents.read, copy);
     return <section aria-label={copy.sessionMergeTitle}>
         <h3>{copy.sessionMergeTitle}</h3>
         <fieldset className="aw-session__keep" disabled={busy}>
@@ -56,6 +64,8 @@ export function SessionMergeChoice({ sessions, task, copy }: { sessions: Managed
                 <li>{fillTemplate(copy.sessionMergeObjects, { n: objects })}</li>
                 <li>{copy.sessionMergeChats}</li>
                 <li>{whereText(plan, copy)}</li>
+                {leftOut ? <li>{leftOut}</li> : null}
+                <li>{copy.sessionMergeStaysBehind}</li>
             </ul>
             <p>{copy.sessionMergeOutline}</p>
         </WhenRead>

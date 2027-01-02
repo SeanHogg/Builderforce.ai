@@ -19,6 +19,8 @@ export interface WorldHeaderProps {
     place?: ReactNode;
     /** A phone's Search (`HeaderSearch`), or the element the World portals it into. */
     search?: ReactNode;
+    /** Build, where no bar over the ground has it; marked `data-header-part`. */
+    build?: ReactNode;
     /** A phone's New, in the host's words. */
     create?: { label: string; run(): void } | undefined;
     /** The session's own parts (saved, people), each marked `data-header-part`. Absent ⇒ there is no session to say it about. */
@@ -31,15 +33,16 @@ export interface WorldHeaderProps {
     brain?: ReactNode;
 }
 
-export function WorldHeader({ logo, project, place, search, create, session, needs, share, brain }: WorldHeaderProps) {
+export function WorldHeader({ logo, project, place, search, build, create, session, needs, share, brain }: WorldHeaderProps) {
     const row = useRef<HTMLElement>(null);
     const fold = useHeaderFold(row);
     return (
         <header ref={row} className="aw-header" data-testid="agent-world-header">
             {logo}
             <HeaderFoldContext.Provider value={fold}><div className="aw-header__project" data-header-part="project">{project}</div></HeaderFoldContext.Provider>
-            {fold ? createPortal(<>{place}{session}</>, fold) : place}
+            {fold ? createPortal(<>{place}{build}{session}</>, fold) : place}
             {search}
+            {fold ? null : build}
             {create ? <button type="button" className="aw-header__btn aw-header__phone" data-header-part="new" data-testid="agent-world-header-new" aria-label={create.label} title={create.label}
                 onClick={create.run}><Icon name="plus" size={18} /></button> : null}
             {fold ? null : session}

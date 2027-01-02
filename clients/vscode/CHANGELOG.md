@@ -14,6 +14,13 @@ All notable changes to the BuilderForce VS Code extension are documented here.
 - BuilderForce Desktop starts with the BuilderForce chat and the Agent World open. `builderforce.desktop.openOnStartup` turns that off.
 - The chat's `…` menu has the project and local model actions of the former sidebar.
 - New walkthrough: **Get to know the Agent World**.
+- The Agent World is an island now. Idea, Make, Run, Measure and Reach are towns, and every session has its own named and coloured ground.
+- Draw a session's boundary, resize it and merge two sessions in the World. Deleting a session is in a closed Danger Zone.
+- Start or open a session from an editor tab and keep its conversation beside it. A session deleted elsewhere takes you back to the World and says so.
+- **Build** moves objects, Systems, sessions, towns and scenery. Undo takes back the last step.
+- The Map, the Systems list and Connect are in the World's bottom bar.
+- Give an agent a task in a session: say when it is done, run it, and see the evidence from a second model that checked it. The session needs an app for the agent to work in.
+- Import GLB, glTF, OBJ, STL and STEP models, and export your office or the whole World as a GLB file.
 
 ## [2026.11.364]
 

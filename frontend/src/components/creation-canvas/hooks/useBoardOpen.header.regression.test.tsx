@@ -8,7 +8,8 @@ import { UNBOUND_DESTINATION } from '@builderforce/local-first';
 import { renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createBoard, updateBoardHeader, type BoardWriteContext } from '@/domains/canvas/infrastructure/localFirst/boardCommit';
-import { boardOf, openTestStore, sticky, testContext, uuid } from '@/domains/canvas/infrastructure/localFirst/boardTestkit';
+import { boardOf, openTestLocks, openTestStore, sticky, testContext, uuid } from '@/domains/canvas/infrastructure/localFirst/boardTestkit';
+import { unlessKept } from '@/domains/canvas/infrastructure/localFirst/putAwayDrafts';
 
 const h = vi.hoisted(() => ({ runtime: undefined as unknown, hydrated: vi.fn(), hydrating: Promise.resolve() }));
 
@@ -83,6 +84,18 @@ it('regression: a header write that renames nothing leaves the name on screen al
   await updateBoardHeader(ctx, boardId, { title: 'Named' });
   await waitFor(() => expect(setTitle).toHaveBeenLastCalledWith('Named'));
   expect(setTitle).toHaveBeenCalledTimes(shown + 1);
+});
+
+it('regression: a draft that was put away is not deleted while it is open, and can be once it is left', async () => {
+  Object.defineProperty(navigator, 'locks', { configurable: true, value: openTestLocks() });
+  try {
+    const { result, unmount } = open(), deleting = vi.fn(async () => undefined);
+    await waitFor(() => expect(result.current.boardLoaded).toBe(true));
+    await unlessKept(boardId, deleting);
+    expect(deleting).not.toHaveBeenCalled();
+    unmount();
+    await waitFor(async () => { await unlessKept(boardId, deleting); expect(deleting).toHaveBeenCalled(); });
+  } finally { Reflect.deleteProperty(navigator, 'locks'); }
 });
 
 it('regression: a rename made while the board is opening is not undone by the read begun before it', async () => {

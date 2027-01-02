@@ -87,7 +87,7 @@ const plinth = (rim: PlinthRim): readonly LandmarkPart[] => [
 
 /** The light round a plinth, by what stands on it: a model, a scene, a world. */
 export type PlinthRim = 'yellow' | 'teal' | 'green';
-const PLINTHS: Readonly<Record<PlinthRim, readonly LandmarkPart[]>> = { yellow: plinth('yellow'), teal: plinth('teal'), green: plinth('green') };
+export const PLINTHS: Readonly<Record<PlinthRim, readonly LandmarkPart[]>> = { yellow: plinth('yellow'), teal: plinth('teal'), green: plinth('green') };
 
 /** The plinth a creation stands on. */
 export function Plinth({ rim, tones }: { rim: PlinthRim; tones: LandmarkTones }) {

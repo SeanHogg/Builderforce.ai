@@ -76,6 +76,51 @@ export function planGraphMerge(target: BoardGraph, source: BoardGraph, shift: Bo
   };
 }
 
+/** A comment of a board, and what it is pinned to. */
+export interface PlacedComment { id: number; parentId: number | null; anchor: unknown }
+/** Where a comment goes: to the other board, with this anchor. */
+export interface MovedComment { id: number; anchor: unknown }
+
+const pinnedTo = ({ anchor }: PlacedComment): string | null => {
+  const { canvasObjectId } = asRecord(anchor);
+  return typeof canvasObjectId === 'string' ? canvasObjectId.toLowerCase() : null;
+};
+
+/** The comments of every thread in which one comment `goes`: a thread is never divided over two boards. */
+function wholeThreads(comments: readonly PlacedComment[], goes: (comment: PlacedComment) => boolean): PlacedComment[] {
+  const byId = new Map(comments.map((comment) => [comment.id, comment]));
+  const rootOf = (comment: PlacedComment): number => {
+    const seen = new Set<number>();
+    let at = comment;
+    while (at.parentId !== null && !seen.has(at.id)) {
+      seen.add(at.id);
+      const parent = byId.get(at.parentId);
+      if (!parent) return at.parentId;
+      at = parent;
+    }
+    return at.id;
+  };
+  const going = new Set(comments.filter(goes).map(rootOf));
+  return comments.filter((comment) => going.has(rootOf(comment)));
+}
+
+/** The second session's comments on its objects, as comments of the merged one. What is about its board as a whole stays with it. */
+export const planCommentMerge = (comments: readonly PlacedComment[], ids: IdMap): MovedComment[] =>
+  wholeThreads(comments, (comment) => ids.has(pinnedTo(comment) ?? '')).map(({ id, anchor }) => ({ id, anchor: withNewIds(anchor, ids) }));
+
+/**
+ * The comments of the merged session that go back with the objects a merge added: those that `came`, as they were, and what was said since
+ * in their threads or in a thread begun on one of those objects.
+ */
+export function planCommentReturn(
+  comments: readonly PlacedComment[], { came, ids, addedIds }: { came: readonly MovedComment[]; ids: IdMap; addedIds: ReadonlySet<string> },
+): MovedComment[] {
+  const were = new Map(came.map(({ id, anchor }) => [id, anchor]));
+  const back = new Map([...ids].map(([oldId, newId]) => [newId, oldId]));
+  return wholeThreads(comments, (comment) => were.has(comment.id) || (comment.parentId === null && addedIds.has(pinnedTo(comment) ?? '')))
+    .map(({ id, anchor }) => ({ id, anchor: were.has(id) ? were.get(id) : withNewIds(anchor, back) }));
+}
+
 export interface AgentMergePlan {
   /** Rows of the first session whose access names the added objects too. */
   changed: { id: string; access: SessionAgentAccess }[];

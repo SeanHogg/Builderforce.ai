@@ -20,4 +20,10 @@ describe('agentReply', () => {
     const result = await agentReply({} as never, 5, 1, 'user-1', { agentRef: 'a1', agentName: 'Ada' }, { OPENROUTER_API_KEY: 'k' } as never);
     expect(result).toEqual({ error: 'Nothing to reply to' });
   });
+
+  it('regression: a seat that is not one of the built-in agents is refused before anything is answered', async () => {
+    vi.spyOn(timelineTail, 'readTimelineTail').mockResolvedValueOnce([{ id: 1, role: 'user', content: '@CFO check it', metadata: null }] as never);
+    const result = await agentReply({} as never, 5, 1, 'user-1', { agentRef: 'seat:nowhere', agentName: 'CFO' }, { OPENROUTER_API_KEY: 'k' } as never);
+    expect(result).toEqual({ error: 'This is not one of the built-in agents' });
+  });
 });

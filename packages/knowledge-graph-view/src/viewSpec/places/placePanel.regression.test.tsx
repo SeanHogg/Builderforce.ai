@@ -52,7 +52,8 @@ describe('an open place', () => {
         expect(button('page')).toBe(slot);
         expect(pageSlot.mock.calls).toEqual([[slot]]);
         unmount();
-        expect(pageSlot).toHaveBeenLastCalledWith(null);
+        // React's development build pads the call that lets a ref go with undefined arguments.
+        expect(pageSlot.mock.lastCall?.[0]).toBeNull();
     });
 });
 

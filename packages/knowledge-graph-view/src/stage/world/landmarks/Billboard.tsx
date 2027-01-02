@@ -7,7 +7,7 @@
 
 import { MergedSolids } from '../solids/MergedSolids';
 import { Repeat } from './parts';
-import { ball, box, cyl, each, QUARTER, SIDES, slab, type LandmarkPaint, type LandmarkPart } from './landmarkKit';
+import { ball, box, boxRound, cyl, each, QUARTER, SIDES, slab, type LandmarkPaint, type LandmarkPart } from './landmarkKit';
 import type { Shape } from '../worldShapes';
 import type { Triple } from './landmarkSites';
 import type { LandmarkProps } from './types';
@@ -42,15 +42,15 @@ export const LAMPS: BillboardRepeat = { shape: ['box', 0.3, 0.14, 0.22], at: [[-
 export const LAMP_GLOW = { idle: 0.6, busy: 1.3 } as const;
 
 /** A measured part as the kit's solid: both stand round the same middle. */
-function solid(c: LandmarkPaint, shape: Shape, [x, y, z]: Triple, r = 0): LandmarkPart {
+function solid(c: LandmarkPaint, shape: Shape, at: Triple, r = 0): LandmarkPart {
     const [, a, b, h = 0] = shape as readonly [string, number, number, number?];
-    return shape[0] === 'cyl' ? cyl(c, x, y - h / 2, z, b, h, a) : box(c, x, y - b / 2, z, a, b, h, { r });
+    return shape[0] === 'cyl' ? cyl(c, at[0], at[1] - h / 2, at[2], b, h, a) : boxRound(c, [a, b, h], at, r);
 }
 
 const [, LOGO_RADIUS, , LOGO_DEPTH] = LOGO.shape as readonly [string, number, number, number];
 const LOGO_BACK = LOGO.at[2] - LOGO_DEPTH / 2;
 
-const SOLIDS: readonly LandmarkPart[] = [
+export const SOLIDS: readonly LandmarkPart[] = [
     ...slab('orange', 5, 1.9, 0.14),
     ...each(FOOTINGS.at, (at) => solid('dark', FOOTINGS.shape, at)),
     ...each(POSTS.at, (at) => solid('steel', POSTS.shape, at, 0.06)),

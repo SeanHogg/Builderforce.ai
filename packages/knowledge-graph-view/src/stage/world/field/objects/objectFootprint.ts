@@ -3,8 +3,10 @@
  * else grows evenly with the smaller side, so a model is never stretched. Design units. Pure.
  */
 
-import type { GroundRect } from '../../../../viewSpec/worldEditing';
-import { MODEL_HEIGHT, PLATFORM } from './objectModels';
+import type { GroundRect, WorldObjectPlacement } from '../../../../viewSpec/worldEditing';
+import type { TargetSize } from '../../PlaceTarget';
+import { MODEL_HEIGHTS, PLATFORM } from './modelParts';
+import { lookOf } from './objectLooks';
 
 /** A model grows no larger than this, however large its rectangle is. */
 const MOST = 1.8;
@@ -17,8 +19,14 @@ const GLOW_REACH = { selected: 1.85, plain: 0.85 } as const;
 export const objectScale = ({ width, depth }: Pick<GroundRect, 'width' | 'depth'>): number =>
     Math.min(width / PLATFORM.width, depth / PLATFORM.depth, MOST);
 
-/** How high an object stands above the ground, its model included. */
-export const objectHeight = (at: Pick<GroundRect, 'width' | 'depth'>): number => (PLATFORM.top + MODEL_HEIGHT) * objectScale(at);
+/** How high an object stands above the ground, the model of its kind included: what a person points at, and its rim, end where it does. */
+export const objectHeight = (at: Pick<WorldObjectPlacement, 'width' | 'depth' | 'kind'>): number => (PLATFORM.top + MODEL_HEIGHTS[lookOf(at.kind).model]) * objectScale(at);
+
+/** What a person points at: the platform over the whole rectangle, and the model standing in its middle. */
+export function objectBoxes(at: Pick<WorldObjectPlacement, 'width' | 'depth' | 'kind'>): TargetSize & { readonly middle: TargetSize } {
+    const scale = objectScale(at);
+    return { w: at.width, h: PLATFORM.top * scale, d: at.depth, middle: { w: PLATFORM.width * scale, h: objectHeight(at), d: PLATFORM.depth * scale } };
+}
 
 /** The radii of the glow under an object. */
 export function glowRadii(at: Pick<GroundRect, 'width' | 'depth'>, selected: boolean): { x: number; z: number } {

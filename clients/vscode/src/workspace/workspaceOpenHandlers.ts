@@ -4,22 +4,33 @@ import { artifactRoutePath } from "@seanhogg/builderforce-brain-embedded";
 import { surfaceError } from "../diagnostics/errorReporter";
 import { getWebBaseUrl } from "../gateway/gateway";
 import { navigateFromCanvas, openCapturedFile } from "../panels/canvasHostActions";
+import { isAllSessions, queryOfPath } from "../panels/canvasPath";
 import type { BrainInbound, SurfaceHandlerEnv } from "./workspaceSurfaceTypes";
+
+/** An address followed from the canvas: all the sessions are in the World, one session is opened as its address asks, and any other is the web's. */
+function followAddress({ path, chat, onDevice }: BrainInbound, hooks: SurfaceHandlerEnv["hooks"]): void {
+  if (!path) return;
+  if (hooks.openSessions && isAllSessions(path)) {
+    hooks.openSessions().catch((error: unknown) => surfaceError(error, "workspace:openSessions", vscode.l10n.t("The Agent World could not complete that action.")));
+    return;
+  }
+  navigateFromCanvas(path, (sessionId) => {
+    const opening = { query: queryOfPath(path), ...(chat === true && { chat: true }) };
+    hooks.openBoard?.(sessionId, onDevice === true, opening).catch((error: unknown) => surfaceError(error, "workspace:openBoard", vscode.l10n.t("This session could not be opened.")));
+  });
+}
 
 /**
  * The fire-and-forget "open something / run a command" messages of the workspace surface: they answer
  * nothing, so they need only the hooks. Returns whether `msg` was one of them.
  */
 export async function handleOpenMessage(msg: BrainInbound, env: SurfaceHandlerEnv): Promise<boolean> {
-  const { hooks } = env;
   switch (msg.type) {
     case "canvas.openFile":
       if (msg.path) await openCapturedFile(msg.path, msg.range);
       return true;
     case "canvas.navigate":
-      if (msg.path) navigateFromCanvas(msg.path, (sessionId) => {
-        hooks.openBoard?.(sessionId, msg.onDevice === true).catch((error: unknown) => surfaceError(error, "workspace:openBoard", vscode.l10n.t("This session could not be opened.")));
-      });
+      followAddress(msg, env.hooks);
       return true;
     // The board could not be drawn. It is reported HERE because a webview's console
     // is not somewhere anyone looks, and "the canvas doesn't load" is otherwise a
@@ -78,7 +89,7 @@ export async function handleOpenMessage(msg: BrainInbound, env: SurfaceHandlerEn
     // The chat's pending-changes bar: open ONE changed file's diff, or take the
     // user to the full Changes list. Both go through the same commands the sidebar
     // uses, so "open" and "review" mean exactly one thing across the extension.
-    case "changes.diff": {
+    case "changes.openDiff": {
       const { detectPendingChanges } = await import("../git/gitChanges");
       const { openPendingChange } = await import("../git/pendingChangesController");
       const set = await detectPendingChanges();

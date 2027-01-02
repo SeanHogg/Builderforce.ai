@@ -14,13 +14,19 @@ import { hqPieceStands } from '../world/hq/hqPieceStands';
 import { hqSeats } from '../world/hq/hqSeats';
 import { hqDesignOf } from '../world/hq/hqLayout';
 import { designInView } from '../../roomDesigner/roomView';
+import { townStands } from '../world/towns/townStands';
 import { placeSpots, type PlaceSpot } from './placeSlots';
+import { townLeadSlots } from './townLeads';
 
 export interface AgentPlaces {
     readonly spots: readonly PlaceSpot[];
     readonly seats: readonly Seat[];
     /** Where somebody stands at each piece of the HQ room that is bound to a person, agent, meeting or session. */
     readonly pieces?: readonly SlotPosition[];
+    /** Where the lead of each town stands while it works on nothing (`townLeads.ts`). */
+    readonly leads?: readonly SlotPosition[];
+    /** The middle of the HQ, where the plaza is: every door faces it and the crowd gathers round it. Absent ⇒ the middle of the world. */
+    readonly hq?: { readonly x: number; readonly z: number };
 }
 
 /** The context adapter: the current host's places and HQ seats, world units. */
@@ -36,6 +42,7 @@ export function useAgentPlaces(): AgentPlaces | null {
         // Nobody sits on a chair, or stands at a desk, that is not on show.
         const room = designInView(hqDesignOf(design), { level, inside });
         const hq = hqAt(places);
-        return { spots: placeSpots(anchors, places, U), seats: hqSeats(room, U, hq), pieces: hqPieceStands(room, U, hq) };
+        return { spots: placeSpots(anchors, places, U), seats: hqSeats(room, U, hq), pieces: hqPieceStands(room, U, hq), leads: townLeadSlots(townStands(places), U),
+            hq: { x: hq.x * U, z: hq.z * U } };
     }, [anchors, places, design, level, inside]);
 }

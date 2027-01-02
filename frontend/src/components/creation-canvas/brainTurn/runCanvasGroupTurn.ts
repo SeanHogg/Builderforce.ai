@@ -13,6 +13,8 @@ import { CanvasRunAbortedError, isCanvasRunAborted } from '@/lib/canvasAiErrors'
 import { canvasTranscriptForModel } from '@/lib/canvasTranscript';
 import { canvasDraftPersona } from '@/lib/canvasAiSystemPrompt';
 import { canvasProjectId, canvasProjectNodes } from '@/lib/canvasProjectRef';
+import { getStoredTenant } from '@/lib/auth';
+import { agentIdentities } from '@/lib/sessionAgents/sessionAgentRoster';
 import { runCanonicalCanvasGroupTurn } from '@/lib/creationAgentChat';
 import { runCreationCanvasAi } from '@/lib/creationCanvasAi';
 import { bindWorldRun } from '@/lib/brain/worldRunStream';
@@ -160,7 +162,7 @@ async function sequenceGroupTurn(ctx: CanvasGroupTurnContext, stopSignal: AbortS
   // `@agent` of the app's own workforce: handed to that agent first, deterministically; it answers in Chat itself.
   const workforce = publishedWorkforceFor(sessionId);
   const directed = workforce ? directMentionedAgents(request, workforce.org.agents, workforce.workforce) : [];
-  const { agents: carded, objectIds: canonicalObjectIds } = canonicalTurnAgents(connectedAgentNodes);
+  const { agents: carded, objectIds: canonicalObjectIds } = canonicalTurnAgents(connectedAgentNodes, agentIdentities([], getStoredTenant()?.id));
   const reportGroupFailure = (error: unknown, part: string) => {
     const detail = describeTurnError(error, 'noticeAgentGroupFailed');
     appendTimeline('system', t('noticeAgentGroupTurnFailed', { reason: detail }), { ...scope, error: true }, `${requestMessageId}:${part}`);

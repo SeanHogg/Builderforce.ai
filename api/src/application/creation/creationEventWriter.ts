@@ -15,6 +15,7 @@
  *
  * `creationGraphWriter` re-exports both, so "the writer" stays the one import for event writes.
  */
+import { getTableColumns, sql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { creationSessionEvents } from '../../infrastructure/database/schema';
 import { assertTenantStorageAvailable, type StorageGuardOptions } from '../storage/tenantStorageCap';
@@ -48,14 +49,13 @@ export function creationEventStatement(db: Db, event: CreationEventInput) {
 }
 
 /**
- * An event as members read it. `restore` in a payload is what taking the change back needs (`sessionWork.ts`), agents' settings
- * included: the server's own, and no part of the board's history.
+ * The columns of an event as members read it. `restore` in a payload is what taking the change back needs (`sessionWork.ts`), agents'
+ * settings included: the server's own, and no part of the board's history. It can be as large as the board, so the database leaves it out.
  */
-export function eventWithoutRestore<T extends { payload: unknown }>(event: T): T {
-  const { payload } = event;
-  if (typeof payload !== 'object' || payload === null || !('restore' in payload)) return event;
-  const { restore: _restore, ...shown } = payload as Record<string, unknown>;
-  return { ...event, payload: shown };
+export function shownEventColumns() {
+  const { payload, ...others } = getTableColumns(creationSessionEvents);
+  const shown = sql<unknown>`CASE WHEN jsonb_typeof(${payload}) = 'object' THEN ${payload} - 'restore'::text ELSE ${payload} END`;
+  return { ...others, payload: shown.mapWith(payload).as('payload') };
 }
 
 /** Append one event, after the storage cap. `guard.exempt` names a system or cleanup write. */

@@ -1,8 +1,10 @@
-import { useEffect, useMemo, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
 import { publishBoardTopBarActions, withdrawBoardTopBarActions } from '@/lib/canvas/boardTopBarActions';
+import { useFollowMergedSession } from '@/lib/canvas/mergedSession';
+import { canvasLensSessionPath } from '@/lib/canvasLens';
 import type { CanvasSessionActionId } from '@/lib/canvasSessionActions';
 import type { CanvasSessionActionHandler } from '../CanvasSessionActions';
 import { useCanvasDrawingSlice, useCanvasFocusSlice, useCanvasLiveSlice, useCanvasMenusSlice, useCanvasNoticeWriters, useCanvasViewSlice } from '../canvasBoardSlices';
@@ -29,7 +31,7 @@ import { useSessionDisplaySlice, useSessionMetricsSlice, useSessionTimelineSlice
 function useCanvasSessionActionHandlers(): Record<CanvasSessionActionId, CanvasSessionActionHandler> {
   const t = useTranslations('creationCanvas');
   const router = useRouter();
-  const { sessionId, persistence, requireAccount } = useCanvasSessionFacts();
+  const { sessionId, persistence, requireAccount, lens } = useCanvasSessionFacts();
   const { hasAccount } = useCanvasSessionControls();
   const { setNotice } = useCanvasNoticeWriters();
   const { closeActionMenus, shareOpen, setShareOpen } = useCanvasMenusSlice();
@@ -140,6 +142,7 @@ function useCanvasSessionActionHandlers(): Record<CanvasSessionActionId, CanvasS
   // The one the GLOBAL top bar presses (Share) — published while THIS board is the one
   // on screen, so a kept board behind another route never owns the bar.
   const onScreen = useBoardOnScreen();
+  useFollowMergedSession(sessionId, onScreen, useCallback((into) => router.replace(canvasLensSessionPath(lens, into)), [lens, router]));
   const { share } = handlers;
   useEffect(() => {
     if (!onScreen) return undefined;

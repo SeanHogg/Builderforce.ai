@@ -154,6 +154,9 @@ export function Collection<Row>({
   const bulk = useBulkAction(descriptor.entity ?? 'project', {
     refetch: source.refetch,
     clearSelection: selection.clear,
+    undoMerge: descriptor.undoMerge,
+    refuseMerge: descriptor.refuseMerge,
+    cameBack: descriptor.cameBack,
   });
 
   const rows = source.rows;

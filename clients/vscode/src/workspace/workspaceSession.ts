@@ -46,7 +46,11 @@ export interface WorkspaceCanvasSession {
   tenantId?: number;
   /** The object this opening selects. */
   focusId?: string;
-  /** Which opening asked for `focusId`: the same object opened again is selected again. */
+  /** The query of the address it was opened by. */
+  query?: string;
+  /** This opening shows the session's conversation too. */
+  chat?: boolean;
+  /** Which opening asked for these: the same one asked for again is followed again (`openedAt`). */
   focusRequest?: number;
 }
 
@@ -152,6 +156,11 @@ export const isFolderDraft = (ctx: vscode.ExtensionContext, id: string): boolean
 /** The draft is no longer this folder's signed-out one: the next person who is signed out gets a new one. */
 export async function giveUpDraft(ctx: vscode.ExtensionContext, draftId: string): Promise<void> {
   if (ctx.workspaceState.get<string>(LOCAL_KEY) === draftId) await ctx.workspaceState.update(LOCAL_KEY, undefined);
+}
+
+/** The draft a workspace took was deleted: nobody goes on with it there. */
+export async function forgetBoundDraft(ctx: vscode.ExtensionContext, draftId: string): Promise<void> {
+  if (ctx.workspaceState.get<{ id: string }>(BOUND_KEY)?.id === draftId) await ctx.workspaceState.update(BOUND_KEY, undefined);
 }
 
 /** The draft that was given up is this folder's again: something was put on it meanwhile. */

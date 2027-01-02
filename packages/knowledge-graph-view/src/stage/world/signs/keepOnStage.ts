@@ -44,6 +44,18 @@ export function stageX(x: number, half: number, stageWidth: number, options: Pic
 }
 
 /**
+ * The first height from `y` down at which a sign covers none already placed. Dropping below one can land it on another, so all are
+ * asked again until none is in the way; a sign only ever moves down, so each is dropped below once at most.
+ */
+function belowOthers(placed: readonly PlacedSign[], x: number, y: number, half: number, h: number): number {
+    for (let i = 0; i < placed.length; i += 1) {
+        const q = placed[i]!;
+        if (Math.abs(q.x - x) < half + q.half && y > q.y - q.h - 6 && y - h < q.y + 6) { y = q.y + h + 8; i = -1; }
+    }
+    return y;
+}
+
+/**
  * Where a sign of `size` anchored at `at` draws (its bottom-centre), or null when the anchor is behind the camera.
  * Pushes the result onto `placed`, so the next sign of the frame keeps clear of it.
  */
@@ -52,8 +64,7 @@ export function keepOnStage(at: { x: number; y: number; ok: boolean }, size: { w
     if (!at.ok) return null;
     const half = size.width / 2 + MARGIN, h = size.height;
     const x = stageX(at.x, half, stageWidth, options);
-    let y = Math.max(at.y, h + (options.hud ?? HUD_PX));
-    for (const q of placed) if (Math.abs(q.x - x) < half + q.half && y > q.y - q.h - 6 && y - h < q.y + 6) y = q.y + h + 8;
+    let y = belowOthers(placed, x, Math.max(at.y, h + (options.hud ?? HUD_PX)), half, h);
     if (options.bottom !== undefined) y = Math.min(y, Math.max(h + MARGIN, options.bottom - MARGIN));
     placed.push({ x, y, h, half });
     return { x, y };
@@ -72,8 +83,7 @@ export function pinOnStage(at: { x: number; y: number; ok: boolean }, size: { wi
     const half = size.width / 2, h = size.height, x = at.x;
     const left = options.left ?? 0, right = stage.width - (options.rail ?? RAIL_PX), top = options.hud ?? HUD_PX;
     if (x - half < left || x + half > right) return null;
-    let y = at.y;
-    for (const q of placed) if (Math.abs(q.x - x) < half + MARGIN + q.half && y > q.y - q.h - 6 && y - h < q.y + 6) y = q.y + h + 8;
+    const y = belowOthers(placed, x, at.y, half + MARGIN, h);
     if (y - h < top || y > stage.height) return null;
     placed.push({ x, y, h, half: half + MARGIN });
     return { x, y };

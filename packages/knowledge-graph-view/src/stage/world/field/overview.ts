@@ -11,7 +11,7 @@ import { boundsOf } from './placedSlots';
 /** The mockup's lean over ground, from straight down (radians). */
 const OVERVIEW_PHI = 0.68;
 /** The ground fills this share of the free stage at most; the rest is its edge, where the controls are. */
-const OVERVIEW_FILL = 0.92;
+const OVERVIEW_FILL = 0.94;
 /** A panel over more than this leaves too little beside it to frame anything in (`worldFrameBeside`'s own limit). */
 const WIDEST_PANEL = 0.8;
 /** The ground of the mockup's whole World: its middle is what the mockup's camera looks at. */
@@ -30,6 +30,9 @@ export interface Overview {
     yaw: number;
     pitch: number;
 }
+
+/** A stretch of ground and, where it goes round several, what stands in it: its corners may be open sea, which need not be in view. */
+export interface WholeGround extends GroundRect { parts?: readonly GroundRect[] }
 
 interface StageSize { width: number; height: number }
 
@@ -53,11 +56,12 @@ function fittingDistance(ground: GroundRect, x: number, z: number, aspect: numbe
 }
 
 /** The view over the whole World: the mockup's, and from farther out where the ground that is used reaches beyond it. */
-export function overviewOf(ground: GroundRect, stage: StageSize, panelShare = 0): Overview {
+export function overviewOf(ground: WholeGround, stage: StageSize, panelShare = 0): Overview {
     const share = Math.min(panelShare, WIDEST_PANEL), aspect = stage.width / Math.max(1, stage.height);
     const { x, z } = boundsOf([WHOLE, ground])!;
     const drawn = Math.min(ATLAS.farthest, Math.max(ATLAS.nearest, ATLAS.perHeight / Math.max(1e-6, aspect * (1 - share))));
-    return lookingAt(x, z, Math.max(drawn, fittingDistance(ground, x, z, aspect, share)), aspect, share);
+    const distance = (ground.parts ?? [ground]).reduce((far, part) => Math.max(far, fittingDistance(part, x, z, aspect, share)), drawn);
+    return lookingAt(x, z, distance, aspect, share);
 }
 
 /** The view over one session's area, as the mockup enters it. */

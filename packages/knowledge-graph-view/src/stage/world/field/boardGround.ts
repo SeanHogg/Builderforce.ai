@@ -9,6 +9,8 @@ import type { GroundRect } from '../../../viewSpec/worldEditing';
 
 /** Design units per board pixel: a 260 × 180 card stands 3.1 × 2.2, the size of a card on the HQ's own board. */
 export const GROUND_PER_PX = 0.012;
+/** A board keeps whole pixels: nearer than this, design units, is the same place. */
+export const SAME_PLACE = 0.03;
 /** Where a board's (0, 0) lies, design units. */
 export interface BoardOrigin { x: number; z: number }
 /** The origin with no session areas: east of the plaza, clear of the HQ quarter and the place landmarks. */

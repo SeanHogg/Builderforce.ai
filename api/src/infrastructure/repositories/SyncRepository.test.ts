@@ -242,6 +242,17 @@ describe('SyncRepository — the unit of work', () => {
     expect(db.calls.map((c) => c.kind)).toEqual(['insert']);
   });
 
+  it('regression: locks the boards of a batch in the order of their ids before any event', async () => {
+    const [one, two, three] = [1, 2, 3].map((n) => `${n}0000000-0000-4000-8000-000000000000`) as [string, string, string];
+    const { db, stores } = repo([[{ boardId: one }], []]);
+    let before = 0;
+    await stores.transact(async () => { before = db.calls.length; }, { tenantId: 7, boardIds: [three, two], recordIds: ['r'] });
+    expect(before).toBe(2);
+    expect(db.calls[1]?.chain).toEqual(['from', 'where', 'orderBy', 'for']);
+    expect(db.calls[1]?.orderBy).toHaveLength(1);
+    expect(whereColumns(db.calls[1]?.where)).toEqual(expect.arrayContaining(['tenant_id', 'id']));
+  });
+
   it('rolls a savepoint back by rethrowing, leaving the batch usable', async () => {
     const { stores } = repo([[]]);
     const outcome = await stores.transact(async (batch) => {

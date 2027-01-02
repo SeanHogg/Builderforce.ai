@@ -51,7 +51,7 @@ const TANK: readonly LandmarkPart[] = [
     cyl('!teal', -1.75, 0.85, -1.1, 0.468, 0.08, 0.468, 28), cyl('steel', -1.45, 0.42, -0.85, 0.05, 1.35, 0.05, 10, { rz: -QUARTER, ry: -0.6 }),
 ];
 
-const SOLIDS: readonly LandmarkPart[] = [...PAD, ...ROCKET, ...GANTRY, ...TANK];
+export const SOLIDS: readonly LandmarkPart[] = [...PAD, ...ROCKET, ...GANTRY, ...TANK];
 
 export function LaunchPad({ tones }: LandmarkProps) {
     return <MergedSolids name="launch-pad" solids={SOLIDS} tones={tones} shadow="both" />;

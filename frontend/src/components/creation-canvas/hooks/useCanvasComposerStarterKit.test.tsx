@@ -165,10 +165,11 @@ describe('the canvas /launch', () => {
     } as unknown as WorkspaceFileStore;
     const own = vi.fn(), copy = vi.fn();
     renderHook(() => {
-      useWorkspaceCommands(cardAddress('n1'), own);
-      useWorkspaceCommands(cardAddress('n1-copy'), copy);
+      // A card of this case alone: a run asked of a card that never opened waits for it, also after the case that asked.
+      useWorkspaceCommands(cardAddress('n42'), own);
+      useWorkspaceCommands(cardAddress('n42-copy'), copy);
     });
-    const { view } = mount({ app: { ...app, store: withManifest } as unknown as SessionApp, canEdit: true });
+    const { view } = mount({ app: { ...app, nodeId: 'n42', store: withManifest } as unknown as SessionApp, canEdit: true });
     await waitFor(() => expect(view.result.current.executors['launch']).toBeDefined());
     await view.result.current.executors['launch']!({});
     expect(own).toHaveBeenCalledExactlyOnceWith({ type: 'run' });

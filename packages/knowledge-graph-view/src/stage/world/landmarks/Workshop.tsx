@@ -9,7 +9,7 @@ import type { LandmarkProps } from './types';
 
 const GEAR = { x: -2.32, y: 1.45 } as const;
 
-const SOLIDS: readonly LandmarkPart[] = [
+export const SOLIDS: readonly LandmarkPart[] = [
     ...slab('orange', 5.1, 4.4, 0.15),
     box('orange', 0, 0.15, 0, 4.4, 2.1, 3.6, { r: 0.1 }), box('dark', 0, 0.15, 0, 4.46, 0.18, 3.66, { r: 0.12 }),
     ...each([-1.46, -0.72, 0.72, 1.46], (x) => box('orange-', x * 1.45, 0.3, 1.8, 0.09, 1.95, 0.06)),

@@ -54,7 +54,7 @@ export interface RoomDesignerRailProps {
     /** Absent ⇒ the one HQ room, nothing to switch between. */
     rooms?: RoomDesignerRooms | undefined;
     selection: RoomPieceSelection;
-    /** What an export of the whole World puts around the office. Absent ⇒ the office is all there is to export. */
+    /** What an export of the whole World puts around the office, and what a World file arranges. Absent ⇒ there is only the office. */
     surroundings?: RoomSurroundings | undefined;
     palette: RoomPalette;
     labels: RoomDesignerLabels;
@@ -105,7 +105,7 @@ function RoomRail({ design, unavailable, change, applyPreset, title, rooms, sele
     const name = title || layoutNameOf(labels, design.layout);
     const readOnly = isRoomDesignReadOnly(design);
     if (page === 'import') return <Rail railRef={rail} labels={labels}>
-        <RoomImportPage designer={designer} palette={palette} labels={labels} ports={ports} locked={readOnly} opensAnywhere={opensAnywhere} follow={work.follow} onFailed={work.tell} onClose={close}
+        <RoomImportPage designer={designer} surroundings={surroundings} palette={palette} labels={labels} ports={ports} locked={readOnly} opensAnywhere={opensAnywhere} follow={work.follow} onFailed={work.tell} onClose={close}
             onPlaced={(url) => { setPlaced(url); close(); }} onOpened={(office, dropped, fileName) => { files.openOffice(office, dropped, fileName); close(); }} />
     </Rail>;
     if (page === 'export' && !readOnly) return <Rail railRef={rail} labels={labels}>

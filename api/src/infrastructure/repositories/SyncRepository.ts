@@ -15,9 +15,10 @@
  * Every statement is tenant-scoped. The pull reads live in `SyncPullRepository`.
  */
 
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { SyncRecordChanged } from '../../application/sync/syncPorts';
 import type {
+  ChunkBoards,
   StoredSyncEvent,
   SyncEntityMappingRow,
   SyncNamedImporters,
@@ -26,7 +27,9 @@ import type {
   SyncStoreSet,
 } from '../../application/sync/syncPorts';
 import { CANVAS_ENTITY_TYPES, hashSyncPayload, type LocalEntityType, type SyncReceiptStatus } from '../../domain/sync/syncProtocol';
+import { isUuid } from '../../domain/shared/uuid';
 import { inTransaction, type Db, type Tx } from '../database/connection';
+import { creationSessions } from '../database/schema/canvas';
 import { syncChanges, syncEntityMappings, syncEvents, syncRecords } from '../database/schema/sync';
 import { scopedToTenant } from '../database/tenantScope';
 import { createSyncPullStore } from './SyncPullRepository';
@@ -259,12 +262,28 @@ export function createSyncRepository(
 
     // ONE transaction per push batch; each event is a SAVEPOINT (`tx.transaction` on the
     // transaction handle), so a failing event rolls back its own writes and the batch goes on.
-    transact: (work) => inTransaction(db, (tx) => work({
-      stores: storeSetFor(tx),
-      importers: importersFor(tx),
-      references: referencesInTx ? referencesInTx(tx) : references,
-      savepoint: (inner) => tx.transaction((sp) => inner({ stores: storeSetFor(sp), importers: importersFor(sp) })),
-    })),
+    transact: (work, boards) => inTransaction(db, async (tx) => {
+      if (boards) await lockBoards(tx, boards);
+      return work({
+        stores: storeSetFor(tx),
+        importers: importersFor(tx),
+        references: referencesInTx ? referencesInTx(tx) : references,
+        savepoint: (inner) => tx.transaction((sp) => inner({ stores: storeSetFor(sp), importers: importersFor(sp) })),
+      });
+    }),
   };
+}
+
+/** Locks the sessions a transaction will change, in the order of their ids: the order of every change of several sessions. */
+async function lockBoards(tx: Tx, { tenantId, boardIds, recordIds }: ChunkBoards): Promise<void> {
+  const placed = recordIds.length === 0 ? [] : await tx
+    .select({ boardId: sql<string | null>`${syncRecords.payload} ->> 'boardId'` })
+    .from(syncRecords)
+    .where(scopedToTenant(syncRecords, tenantId, inArray(syncRecords.entityType, [...CANVAS_ENTITY_TYPES]), inArray(syncRecords.clientEntityId, [...recordIds])));
+  const ids = [...new Set([...boardIds, ...placed.flatMap(({ boardId }) => (isUuid(boardId) ? [boardId.toLowerCase()] : []))])];
+  if (ids.length < 2) return;
+  await tx.select({ id: creationSessions.id }).from(creationSessions)
+    .where(scopedToTenant(creationSessions, tenantId, inArray(creationSessions.id, ids)))
+    .orderBy(asc(creationSessions.id)).for('update');
 }
 

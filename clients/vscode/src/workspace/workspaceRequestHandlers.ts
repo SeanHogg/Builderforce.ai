@@ -32,12 +32,32 @@ async function answer(msg: BrainInbound, env: SurfaceHandlerEnv, read: () => Pro
   }
 }
 
+/** The requests that are one read each, answered with what it resolves. */
+const READS = new Map<string | undefined, (msg: BrainInbound, ctx: vscode.ExtensionContext) => Promise<unknown>>([
+  // The Visualization panel's before/after rows: the diff text for the same working
+  // tree `pendingChanges` lists, re-asked whenever that list moves.
+  ["changes.diff", () => detectPendingDiff()],
+  // The session the window is in, for a chat that draws no board.
+  ["session.open", (_msg, ctx) => openSessionNow(ctx)],
+  // The panel's attachments, through the host so they reach the model: a text kept
+  // for the turn's inlined block, a binary uploaded with the extension's credential.
+  // A refusal (signed out, upload refused) answers with its sentence for the person.
+  ["attachment.ingress", (msg, ctx) => hostAttachmentIngress(ctx.secrets).handle(msg as AttachmentIngressRequest)],
+  // An attachment's preview → Download: the host fetches the original (with the
+  // extension's credential) and saves it where the person chooses.
+  ["attachment.download", (msg, ctx) => hostAttachmentDownload(ctx.secrets, msg as AttachmentDownloadRequest)],
+]);
+
 /**
  * The workspace surface's request/response messages: each is answered through `env.respond` (a failure
  * answers with its error, never leaves the webview request pending). Returns whether `msg` was one of them.
  */
 export async function handleRequestMessage(msg: BrainInbound, env: SurfaceHandlerEnv): Promise<boolean> {
-  const { ctx, hooks } = env;
+  const { ctx, hooks } = env, read = READS.get(msg.type);
+  if (read) {
+    await answer(msg, env, async () => read(msg, ctx));
+    return true;
+  }
   switch (msg.type) {
     // A card's Open code, a held run's release, a chat's stored cards (PRD 41 §C14, §12.5): `runDelta/runDeltaSurface.ts`.
     case "run-delta/open":
@@ -93,11 +113,6 @@ export async function handleRequestMessage(msg: BrainInbound, env: SurfaceHandle
         return provider ? await testAccountFromEditor(ctx.secrets, provider) : null;
       });
       return true;
-    // The Visualization panel's before/after rows: the diff text for the same working
-    // tree `pendingChanges` lists, re-asked whenever that list moves.
-    case "changes.diff":
-      await answer(msg, env, () => detectPendingDiff());
-      return true;
     // Composer `/` menu → model choice. The surface owns the LIST (it reads the same
     // gateway surface the QuickPick does), but the CHOICE is host state: it drives
     // every editor chat surface and outlives this one, so it is set here. Setting
@@ -129,20 +144,6 @@ export async function handleRequestMessage(msg: BrainInbound, env: SurfaceHandle
           record: (chatId, row) => localBrainApplication(ctx).persistence.sendMessages(chatId, [row]),
           report: logLine,
         }));
-      return true;
-    case "session.open":
-      await answer(msg, env, () => openSessionNow(ctx));
-      return true;
-    // The panel's attachments, through the host so they reach the model: a text kept
-    // for the turn's inlined block, a binary uploaded with the extension's credential.
-    // A refusal (signed out, upload refused) answers with its sentence for the person.
-    case "attachment.ingress":
-      await answer(msg, env, () => hostAttachmentIngress(ctx.secrets).handle(msg as AttachmentIngressRequest));
-      return true;
-    // An attachment's preview → Download: the host fetches the original (with the
-    // extension's credential) and saves it where the person chooses.
-    case "attachment.download":
-      await answer(msg, env, () => hostAttachmentDownload(ctx.secrets, msg as AttachmentDownloadRequest));
       return true;
     // Per-turn LIMBIC parity: the webview round-trips the turn's text here, where the
     // session's personality (signed-in user's id → their tone and setpoints) is cached.

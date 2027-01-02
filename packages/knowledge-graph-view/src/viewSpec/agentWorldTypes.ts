@@ -6,6 +6,7 @@ import type { RoomView } from '../roomDesigner/roomView';
 import type { ObjectViewModel } from './objectViewModel';
 import type { AgentWorldCopy } from './agentWorldCopyTypes';
 import type { RecordedReplay } from './recordedReplay';
+import type { WorldBuild } from './build/worldBuild';
 import type { WorldEditing, WorldObjectPlacement } from './worldEditing';
 import type { InteriorSource } from './interior/interiorSource';
 import type { WorldNotice } from './worldNotices';
@@ -264,6 +265,8 @@ export interface AgentWorldSurfaceProps {
     interior?: InteriorSource;
     /** The person's sessions, each an area on the ground (`worldHostContract.tsx`). Absent ⇒ no areas and no All sessions tab. */
     sessions?: WorldSessions;
+    /** Where the workspace has things on the ground, and Build while it is on. Keep it between renders. Absent ⇒ everything stands as designed. */
+    build?: WorldBuild;
     /**
      * Who draws the header row (`WorldHeader` in both). 'shell' (the default): the shell does, with its own project menu. A host
      * whose page has the header passes `{ tools }`: the shell draws no row and portals what only the World knows (where you are,

@@ -2,6 +2,7 @@
 /** The whole Esc order over a drawn stage (mockup M:4490-4505): open ask → pick → floor / building → chat focus → blueprint → view, one per key. */
 import { fireEvent, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { pushEscapeLayer } from '@builderforce/stage3d/kit';
 import { useWorldKeys, type WorldKeySteps } from './useWorldKeys';
 
 beforeEach(() => vi.useFakeTimers());
@@ -42,6 +43,20 @@ describe('regression: Esc walks the mockup\'s whole order, one step per key', ()
             host.remove();
         }
         expect(calls).toEqual(['ask', 'pick', 'floor', 'focus', 'blueprint', 'view']);
+    });
+
+    it('regression: what the host has over the World closes first, and the World keeps its step for the next key', () => {
+        const closeFull = vi.fn(), over = vi.fn();
+        const steps: WorldKeySteps = { find: () => null, coachOpen: false, closeCoach: vi.fn(), fullView: true, closeFull, drawerOpen: false, closeDrawer: vi.fn(),
+            walking: () => false, stopWalking: vi.fn(), toggleDrawer: vi.fn(), showSelected: vi.fn(), focus: null };
+        renderHook(() => useWorldKeys(true, steps));
+        const close = pushEscapeLayer(() => { over(); close(); });
+        fireEvent.keyDown(document.body, { key: 'Escape' });
+        vi.runAllTimers();
+        expect(over).toHaveBeenCalledTimes(1);
+        expect(closeFull).not.toHaveBeenCalled();
+        fireEvent.keyDown(document.body, { key: 'Escape' });
+        expect(closeFull).toHaveBeenCalledTimes(1);
     });
 
     it('regression: Esc in the open ask\'s answer box folds the card (a typing target, so it used to be ignored)', () => {

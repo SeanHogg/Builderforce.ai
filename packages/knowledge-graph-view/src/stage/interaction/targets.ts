@@ -90,7 +90,13 @@ export function agentTargets(crowd: ActivityLayout | null, activity: AgentSource
     return out;
 }
 
-const box = new Box3();
+const box = new Box3(), part = new Box3();
+
+/** The box of each of a group's own children. */
+const boxesOf = (group: Object3D): NonNullable<Target['boxes']> => group.children.map((child) => {
+    const { min, max } = part.setFromObject(child);
+    return { min: [min.x, min.y, min.z], max: [max.x, max.y, max.z] };
+});
 
 /** Every tagged group under `root` (a tagged group's own children are its body, not more objects). */
 export function tagTargets(root: Object3D, places: readonly AgentWorldRow[]): Target[] {
@@ -106,6 +112,7 @@ export function tagTargets(root: Object3D, places: readonly AgentWorldRow[]): Ta
         const kind = row ? kindOfPlace(row) : tag.kind;
         out.push({ key: tag.key, kind, name: tag.name || row?.title || tag.key, source: row ? 'place' : 'tag', ref: tag.key, slot: -1, tag,
             min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z],
+            ...(tag.apart && { boxes: boxesOf(o) }),
             radius: Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2 * RING_GROW });
     };
     visit(root);

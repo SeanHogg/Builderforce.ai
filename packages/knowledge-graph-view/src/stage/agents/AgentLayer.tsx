@@ -19,6 +19,7 @@ import { agentKey } from '../interaction/affordances';
 import { useWorldSelected } from '../interaction/worldSelection';
 import { ChromeRectCache } from './chromeRects';
 import { placeSlots } from './placeSlots';
+import { sendLeadsHome } from './townLeads';
 import type { AgentPlaces } from './agentPlaces';
 import '../world/worldOverlays.css';
 
@@ -58,17 +59,22 @@ export function agentLayout(activity: WorldActivity, keys: readonly string[], pl
     const worldLevel = world && placement.level?.level === 'world';
     const ground = Math.max(0, placement.bounds.min[1]);
     // A focus no mark stands for may be a world place (a build's kiosk, the terminal): its agents stand at that place's door.
-    if (worldLevel && places && focused.size) slots.push(...placeSlots(places.spots, focused, unit, ground));
+    if (worldLevel && places && focused.size) slots.push(...placeSlots(places.spots, focused, unit, ground, places.hq));
     // Or a piece of the HQ room bound to somebody: they stand at it.
     if (worldLevel && focused.size) for (const stand of places?.pieces ?? []) if (focused.has(stand.id)) slots.push(stand);
+    // A lead that works on nothing stands beside the town it leads. Its plate and its own facts stay as they are.
+    const homes = worldLevel ? places?.leads ?? [] : [];
+    slots.push(...homes);
+    const agents = sendLeadsHome(activity.agents, homes);
     const slotIds = new Set(slots.map(slot => slot.id));
-    const count = shown.filter(a => !a.focus || !slotIds.has(a.focus)).length;
-    const crowd = { origin: { x: (worldLevel ? 0 : target[0]) - (Math.max(1, Math.min(CROWD_COLUMNS, count)) - 1) * unit * CROWD_SPACING / 2,
-        y: ground, z: worldLevel ? 0 : target[2] },
+    const count = visibleAgents(agents, activity.hiddenChats).filter(a => !a.focus || !slotIds.has(a.focus)).length;
+    // On the city the crowd gathers where the HQ stands.
+    const middle = worldLevel ? places?.hq ?? { x: 0, z: 0 } : { x: target[0], z: target[2] };
+    const crowd = { origin: { x: middle.x - (Math.max(1, Math.min(CROWD_COLUMNS, count)) - 1) * unit * CROWD_SPACING / 2, y: ground, z: middle.z },
         spacing: CROWD_SPACING * unit, anchorOffset: { x: ANCHOR_OFFSET.x * unit, y: ANCHOR_OFFSET.y * unit, z: ANCHOR_OFFSET.z * unit },
         // An agent with nowhere to work sits in the HQ (M:1887-1889) before the crowd grid fills.
         ...(worldLevel && places?.seats.length ? { seats: places.seats } : {}) };
-    const frame = agentLayerFrame({ agents: activity.agents, slots, projected: noProjection, hiddenChats: activity.hiddenChats,
+    const frame = agentLayerFrame({ agents, slots, projected: noProjection, hiddenChats: activity.hiddenChats,
         ...(activity.focusedChat ? { focusedChatId: activity.focusedChat } : {}), crowd });
     return { shown, frame, unit, world, worldLevel };
 }

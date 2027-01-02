@@ -172,7 +172,7 @@ async function fetchCatalog(): Promise<ModelRecord[]> {
  */
 export async function getModelCatalog(): Promise<ModelRecord[]> {
   try {
-    return [...BUILDERFORCE_MODELS, ...(await getOrSetClientCached(CATALOG_CACHE_KEY, () => fetchCatalog()))];
+    return [...BUILDERFORCE_MODELS, ...(await getOrSetClientCached(CATALOG_CACHE_KEY, () => fetchCatalog(), { shared: true }))];
   } catch {
     return [...BUILDERFORCE_MODELS];
   }

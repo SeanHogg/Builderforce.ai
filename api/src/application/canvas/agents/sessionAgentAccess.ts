@@ -54,6 +54,9 @@ export function parseSessionAgentAccess(raw: unknown): SessionAgentAccess | null
   return parsed.success ? parsed.data : null;
 }
 
+/** What an agent is told of the objects it may not read: that there are some, never which ones or how many. */
+export const HIDDEN_OBJECTS_NOTE = 'Some objects are hidden from you: you are not shown them and cannot name them.';
+
 /** The levels from what allows least to what allows most. */
 const LEAST_FIRST: readonly ObjectAccessLevel[] = ['none', 'read', 'ask', 'edit'];
 const stricterLevel = (a: ObjectAccessLevel, b: ObjectAccessLevel): ObjectAccessLevel =>

@@ -46,6 +46,8 @@ interface View {
   run: LivePreviewRun | null;
   services: RunService[];
   session: RunSession | null;
+  /** The card the shown run is published as, where it is one's. */
+  card?: string;
   planError: unknown;
 }
 
@@ -58,14 +60,17 @@ function withBlueprintError(declined: TargetDecline[], readError: string | null)
 }
 
 /** The card a run is: a container is the project's own, and only a run in this tab's runtime is a card's. */
-export const cardOfRun = (session: RunSession | null, siteId: string | undefined): string | undefined =>
-  (session?.targetId === 'browser' ? siteId : undefined);
+const cardOfRun = (session: RunSession, siteId: string | undefined): string | undefined =>
+  (session.targetId === 'browser' ? siteId : undefined);
 
 export function useLivePreview(opts: {
   projectId?: number | string;
   executionId?: number | null;
   enabled?: boolean;
-  /** The board's card whose app this is, where it is one's. A copied card has the same project, and its run is never this one's. */
+  /**
+   * The board's card whose app this is, where it is one's. A copied card has the same project, and its run is never this one's.
+   * A run keeps the card it started as, also through a restart; one that started before the card was known is published as it once it is.
+   */
   siteId?: string;
 }) {
   const { projectId, executionId, enabled = true, siteId } = opts;
@@ -85,8 +90,22 @@ export function useLivePreview(opts: {
   // While a preview is open here, agents in other tabs reach this tab's browser run.
   useEffect(() => serveRuntimeToolsFromThisTab(), []);
 
+  // The card is read when a run starts and when it is published, and never restarts one. Before the run's own effect, which reads it.
+  const siteIdRef = useRef(siteId);
+  /** Publishes the held run as the card that is now known. Null unless it runs here and is no card's yet. */
+  const giveCard = useRef<((card: string) => void) | null>(null);
+  /** The card of the run being restarted, for the one run that takes its place. */
+  const restartedAs = useRef<{ key: string; card?: string } | null>(null);
   useEffect(() => {
+    siteIdRef.current = siteId;
+    if (siteId !== undefined) giveCard.current?.(siteId);
+  }, [siteId]);
+
+  useEffect(() => {
+    const restarted = restartedAs.current;
+    restartedAs.current = null;
     if (!key) return;
+    const startedAs = (restarted?.key === key ? restarted.card : undefined) ?? siteIdRef.current;
     let cancelled = false;
     let unsubscribe: (() => void) | null = null;
     let unregisterRestart: (() => void) | null = null;
@@ -128,21 +147,33 @@ export function useLivePreview(opts: {
         }
         const started = outcome.session;
         sessionRef.current = started;
+        const card = cardOfRun(started, startedAs ?? siteIdRef.current);
         // The agent's `runtime.*` tools in this tab answer from the run the preview holds.
         if (hasProject) {
-          const card = cardOfRun(started, siteId);
-          publishActiveRun({ projectId: String(projectId), ...(card !== undefined && { siteId: card }), session: started, declined, blueprint });
-          // The same run is offered for restart (an agent team added to the manifest), as any run's owner does.
-          unregisterRestart = registerRunRestart(String(projectId), {
-            restart: () => new Promise<boolean>((resolve) => {
-              restartWaiters.current.push(resolve);
-              setRequest((r) => ({ key, n: r.key === key ? r.n + 1 : 1 }));
-            }),
-            manifestFiles: async () => (await loadProjectRunFiles(projectId, true)).files,
-          }, card);
+          const publishAs = (as: string | undefined) => {
+            publishActiveRun({ projectId: String(projectId), ...(as !== undefined && { siteId: as }), session: started, declined, blueprint });
+            // The same run is offered for restart (an agent team added to the manifest), as any run's owner does.
+            unregisterRestart?.();
+            unregisterRestart = registerRunRestart(String(projectId), {
+              restart: () => new Promise<boolean>((resolve) => {
+                restartWaiters.current.push(resolve);
+                restartedAs.current = { key, ...(as !== undefined && { card: as }) };
+                setRequest((r) => ({ key, n: r.key === key ? r.n + 1 : 1 }));
+              }),
+              manifestFiles: async () => (await loadProjectRunFiles(projectId, true)).files,
+            }, as);
+          };
+          publishAs(card);
+          if (card === undefined && started.targetId === 'browser') {
+            giveCard.current = (given) => {
+              giveCard.current = null;
+              publishAs(given);
+              setView((v) => (v.session === started ? { ...v, card: given } : v));
+            };
+          }
         }
         // A plan limit met on the way no longer matters: another target is running the app.
-        land({ run: { targetId: started.targetId, declined }, services: started.services(), session: started, planError: null });
+        land({ run: { targetId: started.targetId, declined }, services: started.services(), session: started, ...(card !== undefined && { card }), planError: null });
         unsubscribe = started.onState(() => {
           if (!cancelled) setView((v) => (v.session === started ? { ...v, services: started.services() } : v));
         });
@@ -159,6 +190,7 @@ export function useLivePreview(opts: {
       cancelled = true;
       unsubscribe?.();
       unregisterRestart?.();
+      giveCard.current = null;
       const held = sessionRef.current;
       sessionRef.current = null;
       if (held) {
@@ -166,7 +198,7 @@ export function useLivePreview(opts: {
         void held.stop();
       }
     };
-  }, [key, requestN, hasProject, projectId, executionId, siteId]);
+  }, [key, requestN, hasProject, projectId, executionId]);
 
   const current = view.key === key ? view : EMPTY;
 
@@ -197,6 +229,7 @@ export function useLivePreview(opts: {
     run: current.run,
     services: current.services,
     session: current.session,
+    card: current.card,
     planError: current.planError,
     reloadKey,
     reload,

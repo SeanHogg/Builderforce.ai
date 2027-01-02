@@ -21,6 +21,7 @@ import {
 } from '@/lib/canvasHost';
 import type { NotebookKernel } from '@/lib/canvasNotebook';
 import type { NotebookKernelReply, NotebookKernelRequest } from '@builderforce/creation-canvas-contract';
+import { sessionChatAsked } from '@/lib/canvas/sessionChatAsked';
 import { listPendingDrafts, reportStudioFailure } from '@/lib/pendingWork';
 import { sessionOfPath } from '../../../src/panels/canvasPath';
 import { getToken, post, request, type LabelBundle } from '../bridge/vscodeBridge';
@@ -57,14 +58,18 @@ async function capture(id: string): Promise<CanvasHostCapture | null> {
   return result ?? null;
 }
 
-/** Signed out the host opens only the sessions this device has, and only this page knows which those are. */
+/**
+ * Signed out the host opens only the sessions this device has, and only this page knows which those are. The session may open in
+ * another tab, which cannot see that its chat was asked for here, so that is said too.
+ */
 function navigate(path: string): void {
   const session = sessionOfPath(path);
-  if (session === undefined || getToken()) { post('canvas.navigate', { path }); return; }
+  const asked = { path, ...(session !== undefined && session === sessionChatAsked() && { chat: true }) };
+  if (session === undefined || getToken()) { post('canvas.navigate', asked); return; }
   void listPendingDrafts().then((drafts) => drafts.some(({ sessionId }) => sessionId === session), (error: unknown) => {
     void reportStudioFailure('hostActions.navigate', error);
     return false;
-  }).then((onDevice) => post('canvas.navigate', { path, onDevice }));
+  }).then((onDevice) => post('canvas.navigate', { ...asked, onDevice }));
 }
 
 /**

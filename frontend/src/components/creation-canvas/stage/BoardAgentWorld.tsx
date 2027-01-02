@@ -16,6 +16,7 @@ import { useCanvasHandlers } from '../chrome/useCanvasSessionActionHandlers';
 import { CANVAS_DOCKS, openCanvasDock, useCanvasDockTitle } from '../canvasDocks';
 import { notOffered, SURFACE_LANDMARKS, TOUR_LANDMARK, type AgentWorldLandmark, type AgentWorldRow } from '@builderforce/knowledge-graph-view';
 import { BoardWorldRoomProvider, privatePlaceIds, useBoardWorldRoom } from '../room/boardWorldRoom';
+import { useWorldAround } from '../room/useWorldAround';
 import { creationObjectName } from '../creationObjectRegistry';
 import { openAppPanel } from '../chrome/openAppPanel';
 import { CanvasTwilioNotice } from '../chrome/CanvasTwilioNotice';
@@ -91,7 +92,7 @@ function PlacedBoardWorld(props: BoardAgentWorldProps) {
   const openBrainDock = (useCanvasActionGroup('interaction') as CanvasActions['interaction'] | undefined)?.openBrainDock;
   // Set where the host draws the World itself: the same World is then handed to it (`HostedWorldSurface`).
   const openChat = useHostWorldPorts()?.openChat;
-  useSessionChatAsked(props.sessionId, openBrainDock);
+  useSessionChatAsked(props.sessionId, openChat ?? openBrainDock);
   const { sessionApp, showApp } = useCanvasLensScope();
   const { apps, selectApp, startNewApp } = sessionApp;
   const appWorkspaceId = sessionApp.app?.store.id ?? null;
@@ -121,6 +122,7 @@ function PlacedBoardWorld(props: BoardAgentWorldProps) {
   // The HQ room in the world is the board's room: the Room designer's design, written through the same one writer. Read
   // ONCE here and provided below, so the Room designer the World hosts (`roomDesigner`) shares this reading.
   const worldRoom = useBoardWorldRoom();
+  const around = useWorldAround(props.sessionId, editing);
   const destinations = useMemo(() => {
     const destinations: Destination[] = boardCanvasSurfaces()
       // A host that draws the World keeps its conversations beside it, as its own place.
@@ -217,7 +219,7 @@ function PlacedBoardWorld(props: BoardAgentWorldProps) {
     ...(wide && wide.available !== false && { fullScreen: { on: wide.active ?? false, toggle: wide.run } }),
   };
   return (
-    <BoardWorldRoomProvider value={worldRoom} places={places} nodes={nodes}>
+    <BoardWorldRoomProvider value={worldRoom} places={places} nodes={nodes} around={around}>
       <div className={openChat ? undefined : styles.worldHost}>
         {openChat
           // A board that publishes no actions could not be set up to be worked on.

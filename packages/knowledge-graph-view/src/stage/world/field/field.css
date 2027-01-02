@@ -46,7 +46,7 @@
 @media (prefers-reduced-motion: reduce) { .aw-field-person { transition: none; } }
 
 .aw-field-notice {
-  position: absolute; left: 50%; top: 64px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); min-height: var(--bf-ctl-size);
+  position: absolute; left: 50%; top: var(--aw-notice-top, 64px); transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); min-height: var(--bf-ctl-size);
   display: flex; align-items: center; padding: 8px 14px; text-align: center; pointer-events: auto;
   font: 500 13px/1.4 system-ui, sans-serif; color: var(--bf-text); background: var(--bf-surface);
   border: 1px solid var(--stage-focus); border-radius: 10px; box-shadow: var(--stage-shadow);

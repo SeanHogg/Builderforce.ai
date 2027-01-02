@@ -31,13 +31,12 @@ it('regression: the Live selector pairs its dot with the source symbol even with
     expect(screen.getByTestId('agent-world-play').getAttribute('aria-disabled')).toBe('true');
 });
 
-it('regression: empty history draws full-width guides without adding events', () => {
+it('regression: empty history draws one quiet full-width track and the live head, on no ground of its own and without adding events', () => {
     const canvas = document.createElement('canvas');
     const fillRect = vi.fn();
     Object.defineProperty(canvas, 'getContext', { value: () => ({ setTransform: vi.fn(), clearRect: vi.fn(), fillRect }) });
     drawTimeline(canvas, timelineModel([], undefined), 1, () => false);
-    expect(fillRect.mock.calls.filter(([x, , w, h]) => x === 0 && w === 300 && h === 1)).toHaveLength(5);
-    expect(fillRect).toHaveBeenCalledTimes(7);
+    expect(fillRect.mock.calls).toEqual([[0, 24, 300, 2], [298, 18, 2, 14]]);
 });
 
 it('regression: the empty lot has four district approaches and a gate road without invented stations', () => {

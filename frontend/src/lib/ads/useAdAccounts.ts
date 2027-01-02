@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { adsApi, type AdAccount, type AdNetworkOption } from '@/lib/adsApi';
 import {
-  getOrSetClientCached, invalidateClientCache, readClientCached,
+  clientCacheEpoch, getOrSetClientCached, invalidateClientCache, readClientCached,
 } from '@/infrastructure/http/readThrough';
+import { useClientCacheEpoch } from '@/infrastructure/http/useClientCacheEpoch';
+import { useSessionState } from '@/lib/useSessionState';
 import { useErrorMessage } from '@/i18n/useErrorMessage';
 /**
  * THE client read of this workspace's ad accounts — every paid-media surface asks here.
@@ -35,11 +37,13 @@ export interface AdAccountsRead {
 const subscribers = new Set<(read: AdAccountsRead) => void>();
 
 function load(): Promise<AdAccountsRead> {
+  const epoch = clientCacheEpoch();
   return getOrSetClientCached<AdAccountsRead>(KEY, async () => {
     const [accountRead, networkRead] = await Promise.all([adsApi.accounts(), adsApi.networks()]);
     return { accounts: accountRead.accounts, networks: networkRead.networks };
   }).then((read) => {
-    for (const notify of subscribers) notify(read);
+    // Asked for in a session that is over, it is for whoever asked and for nobody else.
+    if (epoch === clientCacheEpoch()) for (const notify of subscribers) notify(read);
     return read;
   });
 }
@@ -59,33 +63,41 @@ export interface AdAccountsState extends AdAccountsRead {
   loading: boolean;
   /** Why the read failed, if it did. Null while it is merely in flight. */
   error: string | null;
+  /** Whose accounts these are: another number once another workspace or person takes over. What was picked or read for them goes with it. */
+  session: number;
 }
+
+const NOTHING: AdAccountsRead = { accounts: [], networks: [] };
+interface Reading { read: AdAccountsRead; loading: boolean; error: string | null }
+const held = (): Reading => {
+  const cached = readClientCached<AdAccountsRead>(KEY);
+  return { read: cached ?? NOTHING, loading: cached === undefined, error: null };
+};
 
 export function useAdAccounts(): AdAccountsState {
   const errorMessage = useErrorMessage();
-  const cached = readClientCached<AdAccountsRead>(KEY);
-  const [read, setRead] = useState<AdAccountsRead>(cached ?? { accounts: [], networks: [] });
-  const [loading, setLoading] = useState(cached == null);
-  const [error, setError] = useState<string | null>(null);
+  const session = useClientCacheEpoch();
+  const [{ read, loading, error }, setReading] = useSessionState(held);
 
   useEffect(() => {
     let live = true;
-    const notify = (next: AdAccountsRead) => { if (live) setRead(next); };
+    const notify = (next: AdAccountsRead) => { if (live) setReading((was) => ({ ...was, read: next })); };
     subscribers.add(notify);
     load()
       .then(notify)
       .catch((failure: unknown) => {
-        if (live) setError(errorMessage(failure));
+        if (live) setReading((was) => ({ ...was, error: errorMessage(failure) }));
       })
-      .finally(() => { if (live) setLoading(false); });
+      .finally(() => { if (live) setReading((was) => ({ ...was, loading: false })); });
     return () => { live = false; subscribers.delete(notify); };
-  }, [errorMessage]);
+  }, [errorMessage, setReading]);
 
   return {
     ...read,
     ready: read.accounts.filter((account) => account.ready),
     loading,
     error,
+    session,
   };
 }
 

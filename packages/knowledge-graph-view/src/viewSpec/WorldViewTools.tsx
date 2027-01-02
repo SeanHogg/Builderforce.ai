@@ -9,7 +9,7 @@ import type { AgentWorldCopy } from './agentWorldTypes';
 import { CITY_VIEW, type GraphChrome, type SceneChrome } from './worldGraph';
 import type { KnowledgeGraphLabels } from '../labels';
 import { MenuItem, PopMenu } from './PopMenu';
-import { narrowViewport, WorldDiagramsList, WorldViewsInBar, WorldViewsMenu } from './WorldViewsMenu';
+import { CodeToolsItem, narrowViewport, WorldDiagramsList, WorldViewsInBar, WorldViewsMenu } from './WorldViewsMenu';
 import type { WorldViewsPlace } from './useSessionDetails';
 import { CAMERAS } from '../surface/cameras';
 import { CameraMenu, cameraMenuItems } from '../surface/CameraMenu';

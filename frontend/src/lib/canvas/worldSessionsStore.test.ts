@@ -9,7 +9,7 @@ vi.mock('@/lib/builderforceApi', async (importOriginal) => {
   return { ...real, creationSessionsApi: { ...real.creationSessionsApi, world } };
 });
 
-import { followWorldSessions, noteBoardFit, noteListed, noteWorldArea, readWorldSessions, worldSessionsState } from './worldSessionsStore';
+import { followWorldSessions, noteBoardFit, noteListed, noteWorldArea, noteWorldTitle, readShownWorld, readWorldSessions, worldSessionsState } from './worldSessionsStore';
 
 const answerOf = (id: string): WorldSessionsResponse => ({
   sessions: [{ id, title: id, createdAt: '2027-01-01', worldArea: null, objectCount: 0, extent: null, needsYou: 0, running: false, canEdit: true } satisfies WorldSessionRow], taken: [],
@@ -24,6 +24,17 @@ beforeEach(() => {
   world.mockImplementation(() => new Promise<WorldSessionsResponse>((resolve) => { answers.push(resolve); }));
 });
 
+it('regression: the ground that is shown can be read again at any time, and nobody\'s is not read', async () => {
+  readShownWorld();
+  expect(world).not.toHaveBeenCalled();
+  const first = readWorldSessions('eve:1');
+  answers[0]!(answerOf('board'));
+  await first;
+  readShownWorld();
+  answers[1]!(answerOf('newer'));
+  await vi.waitFor(() => expect(listed()).toEqual([['newer', null]]));
+});
+
 it('regression: an answer for somebody who is not the one here any more is not shown', async () => {
   const ann = readWorldSessions('ann:1'), bob = readWorldSessions('bob:1');
   answers[0]!(answerOf('of-ann'));
@@ -33,6 +44,17 @@ it('regression: an answer for somebody who is not the one here any more is not s
   await bob;
   expect(worldSessionsState().whose).toBe('bob:1');
   expect(listed()).toEqual([['of-bob', null]]);
+});
+
+it('regression: a new name is shown at once, and an answer that was asked for before it does not bring the old one back', async () => {
+  const first = readWorldSessions('dee:1');
+  answers[0]!(answerOf('board'));
+  await first;
+  const late = readWorldSessions('dee:1');
+  noteWorldTitle('dee:1', 'board', 'Budget');
+  answers[1]!(answerOf('board'));
+  await late;
+  expect(worldSessionsState().answer?.sessions.map(({ title }) => title)).toEqual(['Budget']);
 });
 
 it('regression: of two answers the one asked for last stays, whichever comes first', async () => {

@@ -23,6 +23,7 @@ import { useFormat } from '@/i18n/useFormat';
 import { useErrorMessage } from '@/i18n/useErrorMessage';
 import type { ReportSchedule } from '@/lib/reports/reportSchedulesApi';
 import { useReportSchedules } from '@/lib/reports/useReportSchedules';
+import { useSessionState } from '@/lib/useSessionState';
 import { ReportScheduleForm, type ReportScheduleSubmit } from './ReportScheduleForm';
 
 const CAPABILITY = 'reports.manageSchedules' as const;
@@ -39,6 +40,7 @@ const nameStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', 
 const errorStyle: React.CSSProperties = { margin: 0, fontSize: 'var(--font-size-small)', color: 'var(--error-text)' };
 
 type Editing = { mode: 'create' } | { mode: 'edit'; schedule: ReportSchedule } | null;
+const notEditing = (): Editing => null;
 
 export function ReportSchedulesPanel() {
   const t = useTranslations('financeHub.reports');
@@ -46,11 +48,12 @@ export function ReportSchedulesPanel() {
   const confirm = useConfirm();
   const errorMessage = useErrorMessage();
   const { schedules, loading, error, create, update, remove } = useReportSchedules();
-  const [editing, setEditing] = useState<Editing>(null);
+  // The form, and the board picked in it, is one workspace's: it closes when another takes over.
+  const [editing, setEditing] = useSessionState(notEditing);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const close = () => setEditing(null);
+  const close = () => setEditing(notEditing);
 
   const submit = async (next: ReportScheduleSubmit) => {
     if (next.kind === 'create') await create(next.input);
@@ -91,7 +94,7 @@ export function ReportSchedulesPanel() {
           <p style={mutedStyle}>{t('blurb')}</p>
         </div>
         <RoleGate capability={CAPABILITY}>
-          <Button variant="primary" onClick={() => setEditing({ mode: 'create' })}>{t('new')}</Button>
+          <Button variant="primary" onClick={() => setEditing(() => ({ mode: 'create' }))}>{t('new')}</Button>
         </RoleGate>
       </div>
 
@@ -130,7 +133,7 @@ export function ReportSchedulesPanel() {
                     </div>
                     <div style={rowActionsStyle}>
                       <RoleGate capability={CAPABILITY}>
-                        <Button size="sm" variant="ghost" disabled={busy} onClick={() => setEditing({ mode: 'edit', schedule })}>
+                        <Button size="sm" variant="ghost" disabled={busy} onClick={() => setEditing(() => ({ mode: 'edit', schedule }))}>
                           {t('edit')}
                         </Button>
                       </RoleGate>

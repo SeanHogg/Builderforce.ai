@@ -120,7 +120,7 @@ export function useVsCodeChatSurface({ init, pageCommands }: { init: InitData; p
   // invited, the diagnostics — names its bound server id, or is not made.
   const serverChatId = serverChatIdOf(activeChat);
   const rail = useTicketRail({ init, apiReq, serverChatId, chatClientId: activeChat?.clientId ?? null, chats, persistence, reloadChats, reloadMessages: conv.reloadMessages });
-  const { ticketAdapter, ticketRefresh, linkTicket } = rail;
+  const { ticketAdapter, ticketRefresh, inviteAgent, linkTicket } = rail;
   // Multi-party chat: who a message goes to (the BRAIN executes; an invited agent/human is
   // talked to), and the live sub-agents a message can steer.
   const audience = useChatAudience({ ticketAdapter, chatId, serverChatId, messages: conv.messages, ticketRefresh, draftStore, personaAgents, onRoster: setChatRoster });
@@ -157,8 +157,8 @@ export function useVsCodeChatSurface({ init, pageCommands }: { init: InitData; p
   // A starter seeds the box (the person edits and sends it) and hands it focus.
   const pickStarter = useCallback((prompt: string) => { draftStore.set(prompt); setFocusToken((n) => n + 1); }, [draftStore]);
   // `/` commands, "Send again", host seeds and the queue door - all through the composer's one submit.
-  const { commands: composerCommands, sessionAgents, replayAny, queueOrCommand } = useComposerActions({
-    init, draftStore, persistence, t, openChat, reloadChats, linkTicket, submit, queueAfter, replayMessage, seed: pickStarter,
+  const { commands: composerCommands, sessionAgents, replayAny, queueOrCommand, agentNotice, dismissAgentNotice } = useComposerActions({
+    init, draftStore, persistence, t, openChat, reloadChats, inviteAgent, linkTicket, submit, queueAfter, replayMessage, seed: pickStarter,
     ensureChatId, reloadMessages: conv.reloadMessages, messages: conv.messages, activeChatId: chatId, pageCommands,
   });
 
@@ -174,6 +174,6 @@ export function useVsCodeChatSurface({ init, pageCommands }: { init: InitData; p
     setChatVisibility, chatIsOwner, associatedProjectId, persona, setPersona, personaAgents, setAutoApproveMode, models, composerModels,
     ticketAdapter, linkTicket, participants, liveChildren, mentionable, recipient, chooseRecipient, queued, stop, answerQuestion,
     sendSteers, pendingQuestion, askLabels, reveal, revealQuestion, composerCommands, sessionAgents, replayAny, queueOrCommand,
-    modeControl, memoryControl, autoModeControl, onNewChat, menuActions, historyControl, focusToken,
+    agentNotice, dismissAgentNotice, modeControl, memoryControl, autoModeControl, onNewChat, menuActions, historyControl, focusToken,
   };
 }

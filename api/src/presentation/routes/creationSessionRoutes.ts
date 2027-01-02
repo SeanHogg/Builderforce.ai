@@ -85,16 +85,14 @@ import { TenantRole } from '../../domain/shared/types';
 import { parsePlan } from '../../domain/tenant/effectivePlan';
 import { backfillCanvasSyncPage } from '../../application/creation/sync/backfillCanvasSyncRecords';
 import { canvasProjectionScope, reconcileCanvasBoards, touchedBoardIds } from '../../application/creation/sync/canvasSyncProjection';
-import { notify } from '../../application/notifications/notify';
+import { notifySessionMembers, type SessionAttention } from '../../application/creation/sessionArchive';
 import {
   isConfidentialityLevel,
   formatResourceRef,
-  givenBoardName,
   isCreationConnectionKind,
   isCreationObjectKind,
-  isPlacedArea,
+  objectsKeepingSystemNames,
   projectPublicResumeFamily,
-  readSessionArea,
   type CanvasResumeFamily,
   type ConfidentialityLevel,
   type CreationObjectKind,
@@ -170,15 +168,15 @@ import { isUuid } from '../../domain/shared/uuid';
 // already started to differ between the two copies; the public `/api/v1` item CRUD is
 // the third caller. See `creationGraphWriter.ts` for why it returns statements rather
 // than executing them.
-import { restrictedResourceContent, validateResourceAccess as validateCreationResourceAccess } from '../../application/creation/resourceAccess';
+import { restrictedResourceContent, unreadableObjects, validateResourceAccess as validateCreationResourceAccess } from '../../application/creation/resourceAccess';
 import { readTimelineMessage, sanitizeClaimedTimelineMetadata, sanitizeTimelineMetadata } from '../../application/creation/timelineMetadata';
 import { appendTimelineMessage } from '../../application/creation/timelineWriter';
-import { heldByAnother, lockConflict, objectsHeldByOthers } from '../../application/creation/objectLocks';
+import { ObjectLockedError, connectionLockConflict, heldByAnother, lockConflict, objectLockedAnswer, objectsHeldByOthers, savedConnectionsLockConflict, type LockedObject } from '../../application/creation/objectLocks';
 import { timelineAuthorName } from '../../application/creation/timelineAuthor';
 import {
   buildPreview,
   creationEventStatement,
-  eventWithoutRestore,
+  shownEventColumns,
   creationObjectSearchText,
   isCreationEventWriteConflict,
   newCreationSessionStatements,
@@ -206,10 +204,11 @@ import {
 } from '../../application/ceremony/ceremonyMinutesBoard';
 import { loadProjectInTenant } from '../../application/project/projectOwnership';
 import { mountCreateSessionRoute } from './creationSessions/createSessionRoute';
-import { mountSessionWorkRoutes, type SessionWorkFor } from './creationSessions/sessionWorkRoutes';
+import { SESSION_NOT_FOUND, mergedSessionAnswer } from './creationSessions/mergedSessionAnswer';
+import { mountSessionWorkRoutes, type WholeSessionWorkFor } from './creationSessions/sessionWorkRoutes';
 import { mountWorldLayoutRoutes } from './creationSessions/worldLayoutRoutes';
 import { mountWorldSessionRoutes } from './creationSessions/worldSessionRoutes';
-import { cleanTitle, derivedTitle } from './creationSessions/creationSessionTitle';
+import { changedTitle, cleanTitle, derivedTitle } from './creationSessions/creationSessionTitle';
 
 type SessionRole = SharedSessionRole;
 const ROLE_RANK = SESSION_ROLE_RANK;
@@ -256,7 +255,7 @@ const zGraphObjects = z.array(zGraphObject);
 const zGraphConnections = z.array(zGraphConnection);
 
 const PatchSessionBody = z.object({
-  title: z.string().optional(),
+  title: z.string().nullable().optional(),
   description: z.string().nullable().optional(),
   folderId: z.string().nullable().optional(),
   status: z.string().optional(),
@@ -420,10 +419,12 @@ async function ensureResumeObject(db: Db, env: Env, access: { session: SessionRe
   });
 }
 
-/** `workFor`: merging, deleting and bringing back; without it these requests are not served. */
-export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: SessionWorkFor } = {}): Hono<HonoEnv> {
+/** `workFor`: merging, deleting, archiving and bringing back; without it these requests are not served. */
+export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: WholeSessionWorkFor } = {}): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
   router.use('*', authMiddleware);
+  // Merging, deleting and bringing back a session. Ahead of the projection below: the use case projects what it changes itself.
+  if (workFor) mountSessionWorkRoutes(router, { db, workFor });
 
   // Server-originated board changes (these routes, other members, agent commands, template apply) reach
   // the sync pull projection: after a SUCCESSFUL write, reconcile the board(s) it touched, off the request
@@ -449,8 +450,6 @@ export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: Ses
   mountWorldSessionRoutes(router, { db });
   // `GET` and `PATCH /world-layout`: also ahead of them, `/world-layout` would read as an id.
   mountWorldLayoutRoutes(router, { db });
-  // Merging, deleting and bringing back a session.
-  if (workFor) mountSessionWorkRoutes(router, { db, workFor });
 
   /** Workspace manager or above: backfill the tenant's boards into the pull projection, one page per call (`afterId` pages; `dryRun` only counts). */
   router.post('/sync-projection/backfill', requireRole(TenantRole.MANAGER), async (c) => {
@@ -492,27 +491,11 @@ export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: Ses
       db.select().from(creationSessionObjects).where(eq(creationSessionObjects.sessionId, sessionId)),
       db.select().from(creationSessionConnections).where(eq(creationSessionConnections.sessionId, sessionId)),
     ]);
-    const referenced: GraphObjectInput[] = objects.map((object) => ({
-      id: object.id, kind: object.kind, resourceType: object.resourceType, resourceId: object.resourceId,
-      resourceRevision: object.resourceRevision, canvasData: object.canvasData, content: object.content,
-    }));
-    const graphDenied = await validateResourceAccess(referenced, tenantId, segmentId, userId);
-    if (!graphDenied) return { objects, connections };
-    const visibleObjects = await Promise.all(objects.map(async (object) => {
-      if (!object.resourceType || !object.resourceId) return object;
-      const denied = await validateResourceAccess([{
-        id: object.id, kind: object.kind, resourceType: object.resourceType, resourceId: object.resourceId,
-        resourceRevision: object.resourceRevision, canvasData: object.canvasData, content: object.content,
-      }], tenantId, segmentId, userId);
-      if (!denied) return object;
-      return {
-        ...object,
-        resourceId: null,
-        resourceRevision: null,
-        searchText: '',
-        content: restrictedResourceContent(object.kind),
-      };
-    }));
+    const unreadable = await unreadableObjects(db, objects, { tenantId, segmentId, userId });
+    if (unreadable.size === 0) return { objects, connections };
+    const visibleObjects = objects.map((object) => (unreadable.has(object.id)
+      ? { ...object, resourceId: null, resourceRevision: null, searchText: '', content: restrictedResourceContent(object.kind) }
+      : object));
     const visibleIds = new Set(visibleObjects.map((object) => object.id));
     return {
       objects: visibleObjects,
@@ -568,21 +551,8 @@ export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: Ses
     });
   }
 
-  async function notifyAttention(c: Context<HonoEnv>, session: SessionKey, input: { kind: string; title: string; body?: string; directUserIds?: string[]; allWatchers?: boolean }) {
-    const actorId = c.get('userId') as string;
-    const sessionId = session.id;
-    const members = await listSessionMembers(db, session);
-    const direct = new Set(input.directUserIds ?? []);
-    const recipients = members.filter((member) => member.userId !== actorId && (direct.has(member.userId) || (input.allWatchers && member.watchState === 'all')));
-    await Promise.all(recipients.map((member) => notify(db, c.env, {
-      userId: member.userId,
-      tenantId: c.get('tenantId') as number,
-      kind: input.kind,
-      title: input.title,
-      body: input.body ?? null,
-      ref: `/create/${sessionId}`,
-    })));
-  }
+  const askerOf = (c: Context<HonoEnv>) => ({ tenantId: c.get('tenantId') as number, userId: c.get('userId') as string });
+  const notifyAttention = (c: Context<HonoEnv>, session: SessionKey, input: SessionAttention) => notifySessionMembers(db, c.env, askerOf(c), session, input);
 
   /**
    * A session permission never grants access to the resources placed inside it.
@@ -974,8 +944,9 @@ export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: Ses
   mountCreateSessionRoute(router, { db, sessionQuota });
 
   router.get('/:id', async (c) => {
-    const access = await requireSession(c);
-    if (!access) return c.json({ error: 'Session not found' }, 404);
+    const access = await requireSession(c), elsewhere = await mergedSessionAnswer(db, c, access);
+    if (elsewhere) return elsewhere;
+    if (!access) return c.json(SESSION_NOT_FOUND, 404);
     const currentUserId = c.get('userId') as string;
     const collaboration = async () => {
       const members = await listSessionRoster(db, access.session);
@@ -1188,11 +1159,11 @@ export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: Ses
     if (!access) return c.json({ error: 'Session not found' }, 404);
     const after = boundedIntParam(c.req.query('after'), { def: 0, min: 0 });
     const limit = limitParam(c.req.query('limit'), 200, 500);
-    const events = await db.select().from(creationSessionEvents).where(and(
+    const events = await db.select(shownEventColumns()).from(creationSessionEvents).where(and(
       eq(creationSessionEvents.sessionId, access.session.id),
       sql`${creationSessionEvents.revision} > ${after}`,
     )).orderBy(asc(creationSessionEvents.revision)).limit(limit);
-    return c.json({ events: events.map(eventWithoutRestore), revision: access.session.canvasRevision, hasMore: events.length === limit });
+    return c.json({ events, revision: access.session.canvasRevision, hasMore: events.length === limit });
   });
 
   /**
@@ -1256,7 +1227,7 @@ export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: Ses
         id: creationSessionEvents.id,
         type: creationSessionEvents.eventType,
         objectId: creationSessionEvents.objectId,
-        payload: creationSessionEvents.payload,
+        payload: shownEventColumns().payload,
         revision: creationSessionEvents.revision,
         actorRef: creationSessionEvents.actorRef,
         actorName: users.displayName,
@@ -1268,7 +1239,7 @@ export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: Ses
       listCommentActivity(db, access.session, limit),
     ]);
     const activity = [
-      ...events.map((event) => ({ ...eventWithoutRestore(event), kind: 'event' as const })),
+      ...events.map((event) => ({ ...event, kind: 'event' as const })),
       ...comments.map((comment) => ({ ...comment, kind: 'comment' as const, type: comment.resolvedAt ? 'comment.resolved' : 'comment.created' })),
     ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, limit);
     return c.json({ activity });
@@ -1546,8 +1517,8 @@ export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: Ses
     if (!access) return c.json({ error: 'Session not found or not editable' }, 404);
     const body = await parseOptionalBody(c, PatchSessionBody);
     const patch: Partial<typeof creationSessions.$inferInsert> = { updatedBy: c.get('userId') as string, updatedAt: new Date(), lastActivityAt: new Date() };
-    // An empty or default title is no name: the board keeps the one it has.
-    if (givenBoardName(body.title) !== undefined) patch.title = cleanTitle(body.title);
+    const title = changedTitle(body.title);
+    if (title !== undefined) patch.title = title;
     if (body.description !== undefined) patch.description = body.description == null ? null : String(body.description).slice(0, 2_000);
     if (body.folderId !== undefined) {
       if (body.folderId == null) {
@@ -1561,26 +1532,20 @@ export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: Ses
         patch.folderId = folder.id;
       }
     }
-    if (body.status === 'active' || body.status === 'archived') {
-      patch.status = body.status;
-      patch.archivedAt = body.status === 'archived' ? new Date() : null;
-      // Its ground was free for others while it was away, so a restored session is placed anew.
-      if (body.status === 'active' && access.session.status !== 'active' && isPlacedArea(readSessionArea(access.session.worldArea))) patch.worldArea = null;
-    }
     // Conversation (`chat`) vs execution (`work`) — migration 0409, same vocabulary as
     // `brain_chats.mode`. An unrecognised value leaves the column untouched rather than
     // silently demoting a session that is mid-execution.
     const nextMode = normalizeChatMode(body.mode);
     if (nextMode) patch.mode = nextMode;
+    // Into the archive or out of it: the use case's, which also finds the place it comes back to and tells people.
+    if (body.status === 'active' || body.status === 'archived') {
+      const moved = await workFor?.(c.env).setArchived(askerOf(c), access.session.id, body.status === 'archived');
+      if (!moved || moved.kind === 'missing') return c.json({ error: 'Session not found or not editable' }, 404);
+    }
     const [updated] = await db.update(creationSessions).set(patch).where(and(
       eq(creationSessions.id, access.session.id),
       eq(creationSessions.tenantId, access.session.tenantId),
     )).returning();
-    if (body.status && body.status !== access.session.status) await notifyAttention(c, access.session, {
-      kind: body.status === 'archived' ? 'creation.session.archived' : 'creation.session.restored',
-      title: `${access.session.title} was ${body.status === 'archived' ? 'archived' : 'restored'}`,
-      allWatchers: true,
-    });
     c.executionCtx.waitUntil(bumpPublicCanvasVersion(c.env, access.session.tenantId));
     return c.json(updated);
   });
@@ -1883,11 +1848,14 @@ export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: Ses
     if (error) return c.json({ error }, 400);
     const resourceError = await validateResourceAccess(objects, access.session.tenantId, access.session.segmentId, c.get('userId') as string);
     if (resourceError) return c.json({ error: resourceError, code: 'RESOURCE_ACCESS_DENIED' }, 403);
-    const locked = lockConflict(await objectsHeldByOthers(db, access.session.id, c.get('userId') as string, new Date()), objects);
-    if (locked) return c.json({ error: 'An object is being edited by another collaborator', code: 'OBJECT_LOCKED', objectId: locked.id, lockedBy: locked.lockedBy, lockExpiresAt: locked.lockExpiresAt }, 409);
+    const held = await objectsHeldByOthers(db, access.session.id, c.get('userId') as string, new Date());
+    const locked = lockConflict(held, objects);
+    if (locked) return c.json(objectLockedAnswer(locked), 409);
     if (body.expectedRevision != null && body.expectedRevision !== access.session.canvasRevision) {
       return c.json({ error: 'Session changed', code: 'REVISION_CONFLICT', revision: access.session.canvasRevision }, 409);
     }
+    const lockedEnd = await savedConnectionsLockConflict(db, access.session.id, held, { objects, connections });
+    if (lockedEnd) return c.json(objectLockedAnswer(lockedEnd), 409);
     const userId = c.get('userId') as string;
     const nextRevision = access.session.canvasRevision + 1;
 
@@ -1983,7 +1951,8 @@ export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: Ses
       db.select().from(creationSessionObjects).where(eq(creationSessionObjects.sessionId, access.session.id)),
       db.select().from(creationSessionConnections).where(eq(creationSessionConnections.sessionId, access.session.id)),
     ]);
-    const activeForeignLocks = new Map(storedObjects.filter((object) => heldByAnother(object, c.get('userId') as string, new Date())).map((object) => [object.id, object]));
+    const held = storedObjects.filter((object) => heldByAnother(object, c.get('userId') as string, new Date()));
+    const heldById = new Map(held.map((object) => [object.id, object]));
     let objects: GraphObjectInput[] = storedObjects.map((object) => ({
       id: object.id, kind: object.kind, resourceType: object.resourceType, resourceId: object.resourceId,
       resourceRevision: object.resourceRevision, canvasData: object.canvasData, content: object.content,
@@ -1992,6 +1961,8 @@ export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: Ses
       id: edge.id, sourceObjectId: edge.sourceObjectId, targetObjectId: edge.targetObjectId,
       kind: edge.kind, label: edge.label, metadata: edge.metadata,
     }));
+    /** What the batch deletes, with the connections that went with it: the names of their Systems are handed over once it is all known. */
+    let deleted: { objects: GraphObjectInput[]; connections: GraphConnectionInput[] } = { objects: [], connections: [] };
     let personalViewport: unknown = null;
     const accepted: Array<{ index: number; type: string; id?: string; clientId?: string }> = [];
     const rejected: Array<{ index: number; error: string; objectId?: string; code?: string }> = [];
@@ -2000,13 +1971,27 @@ export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: Ses
       rejected.push({ index, error });
       if (body.atomic !== false) throw new Error(error);
     };
+    /** Refuse the command when somebody else holds what it would change. True when it was refused. */
+    const rejectHeld = (index: number, object: LockedObject | null | undefined): boolean => {
+      if (!object) return false;
+      const { error, code, objectId } = objectLockedAnswer(object);
+      rejected.push({ index, error, objectId, code });
+      if (body.atomic !== false) throw new ObjectLockedError(object);
+      return true;
+    };
     try {
       commands.forEach((command, index) => {
         const type = typeof command.type === 'string' ? command.type : '';
         if (type === 'graph.replace') {
           if (!Array.isArray(command.objects) || !Array.isArray(command.connections)) { reject(index, 'graph.replace requires objects and connections'); return; }
-          objects = command.objects as GraphObjectInput[];
-          connections = command.connections as GraphConnectionInput[];
+          const nextObjects = command.objects as GraphObjectInput[];
+          const nextConnections = command.connections as GraphConnectionInput[];
+          if (rejectHeld(index, lockConflict(held, nextObjects) ?? connectionLockConflict(held, {
+            stored: connections, incoming: nextConnections, objectIds: new Set(nextObjects.map((object) => object.id)),
+          }))) return;
+          objects = nextObjects;
+          connections = nextConnections;
+          deleted = { objects: [], connections: [] };
           personalViewport = command.viewport ?? null;
           accepted.push({ index, type }); return;
         }
@@ -2031,7 +2016,7 @@ export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: Ses
           const id = String(command.objectId || '');
           const object = objects.find((candidate) => candidate.id === id);
           if (!object) { reject(index, 'Object not found'); return; }
-          if (type === 'object.update' && activeForeignLocks.has(id)) { reject(index, 'Object is being edited by another collaborator'); return; }
+          if (type === 'object.update' && rejectHeld(index, heldById.get(id))) return;
           if (type === 'object.move' && command.geometry && typeof command.geometry === 'object') object.canvasData = { ...(object.canvasData as object), ...(command.geometry as object) };
           if (type === 'object.update' && command.content && typeof command.content === 'object') {
             object.content = { ...(object.content as object), ...(command.content as object) };
@@ -2042,9 +2027,12 @@ export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: Ses
         if (type === 'object.delete') {
           const id = String(command.objectId || '');
           if (!objects.some((object) => object.id === id)) { reject(index, 'Object not found'); return; }
-          if (activeForeignLocks.has(id)) { reject(index, 'Object is being edited by another collaborator'); return; }
+          if (rejectHeld(index, heldById.get(id))) return;
+          const goes = (edge: GraphConnectionInput) => edge.sourceObjectId === id || edge.targetObjectId === id;
+          deleted.objects.push(...objects.filter((object) => object.id === id));
+          deleted.connections.push(...connections.filter(goes));
           objects = objects.filter((object) => object.id !== id);
-          connections = connections.filter((edge) => edge.sourceObjectId !== id && edge.targetObjectId !== id);
+          connections = connections.filter((edge) => !goes(edge));
           accepted.push({ index, type, id }); return;
         }
         if (type === 'connection.add') {
@@ -2055,12 +2043,16 @@ export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: Ses
           const id = isUuid(command.id) ? command.id : crypto.randomUUID();
           const kind = command.kind == null ? 'reference' : command.kind;
           if (!isCreationConnectionKind(kind)) { reject(index, `Unsupported connection kind: ${String(kind)}`); return; }
-          connections.push({ id, sourceObjectId, targetObjectId, kind, label: typeof command.label === 'string' ? command.label : null });
+          const added: GraphConnectionInput = { id, sourceObjectId, targetObjectId, kind, label: typeof command.label === 'string' ? command.label : null };
+          if (rejectHeld(index, connectionLockConflict(held, { stored: [], incoming: [added] }))) return;
+          connections.push(added);
           accepted.push({ index, type, id }); return;
         }
         if (type === 'connection.delete') {
           const id = String(command.connectionId || '');
-          if (!connections.some((edge) => edge.id === id)) { reject(index, 'Connection not found'); return; }
+          const removed = connections.filter((edge) => edge.id === id);
+          if (!removed.length) { reject(index, 'Connection not found'); return; }
+          if (rejectHeld(index, connectionLockConflict(held, { stored: removed, incoming: [] }))) return;
           connections = connections.filter((edge) => edge.id !== id);
           accepted.push({ index, type, id }); return;
         }
@@ -2071,8 +2063,10 @@ export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: Ses
         reject(index, `Unsupported command: ${type || 'missing type'}`);
       });
     } catch (error) {
+      if (error instanceof ObjectLockedError) return c.json({ ...objectLockedAnswer(error.held), rejected }, 409);
       return c.json({ error: error instanceof Error ? error.message : 'Command batch rejected', rejected }, 400);
     }
+    objects = objectsKeepingSystemNames({ objects: [...deleted.objects, ...objects], connections: [...deleted.connections, ...connections] }, objects, new Set(heldById.keys()));
     const graphError = validCreationGraph(objects, connections);
     if (graphError) return c.json({ error: graphError, rejected }, 400);
     const resourceError = await validateResourceAccess(objects, access.session.tenantId, access.session.segmentId, c.get('userId') as string);

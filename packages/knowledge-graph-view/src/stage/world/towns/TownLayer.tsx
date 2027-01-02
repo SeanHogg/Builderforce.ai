@@ -1,6 +1,6 @@
 /**
  * The towns' world layer (`worldLayers.ts`, id `towns`): each town the host gave on its own ground, with a building for every place in
- * it (`townStands`, `townSolids`). A town is two draws, what is lit and what glows; a building's own group only carries its
+ * it (`townStands`, `townSolids`). A town is two draws, what is lit and what glows, and one more for the icons of all its installed apps; a building's own group only carries its
  * interaction tag and a box to point at, which is never drawn. The building open in the panel stands on a lit pad. The names are
  * the signs layer's plates (`placeAnchors`).
  */
@@ -17,7 +17,7 @@ import { useGroundClicks } from '../sessions/useGroundClicks';
 import { MergedSolids } from '../solids/MergedSolids';
 import type { WorldLayerProps } from '../worldLayers';
 import type { Shape } from '../worldShapes';
-import { AppFace } from './AppFace';
+import { AppFaces } from './AppFace';
 import { APP_MODEL } from './townBuildings';
 import { townSolids } from './townSolids';
 import { townAt, townSignAt, townStands, type TownBuilding, type TownStand } from './townStands';
@@ -46,9 +46,11 @@ function TownBody({ town, world, shadows }: { town: TownStand; world: WorldColor
     const key = [id, hue, x, z, scale, ...buildings.map(({ model }) => model)].join('|');
     // eslint-disable-next-line react-hooks/exhaustive-deps
     const solids = useMemo(() => townSolids(town), [key]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const apps = useMemo(() => buildings.filter(({ model }) => model === APP_MODEL), [key, buildings.map(({ row }) => row.town.icon).join('|')]);
     return <>
         <MergedSolids name={`world-town-${id}`} solids={solids} tones={world} shadow={shadows ? 'both' : 'receive'} />
-        {buildings.filter(({ model }) => model === APP_MODEL).map((building) => <AppFace key={building.row.id} building={building} color={world[hue]} />)}
+        {apps.length ? <AppFaces apps={apps} color={world[hue]} /> : null}
     </>;
 }
 

@@ -15,6 +15,7 @@ import { useWorldGround } from './useWorldGround';
 const node = (id: string, data: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) =>
   ({ id, type: 'creation', position: { x: 0, y: 0 }, width: 300, height: 200, data: { kind: 'note', title: id, ...data }, ...extra }) as unknown as CreationFlowNode;
 const NODES = [node('a', {}, { selected: true }), node('b'), node('locked', { placementLocked: true }), node('branch', { kind: 'flowStep', stepKind: 'branch' }), node('away', { placementHidden: true }, { hidden: true })];
+const DRAWING = node('ink', { kind: 'drawing', drawingWidth: 300, drawingHeight: 200, strokes: [{ id: 's', tool: 'pen', points: [{ x: 0, y: 0 }, { x: 300, y: 200 }], stroke: '#ff0000', strokeWidth: 10 }] });
 
 const setSelectedIds = vi.fn();
 const setSelectedId = vi.fn();
@@ -22,17 +23,18 @@ const onCanvasNodesChange = vi.fn();
 const onConnect = vi.fn();
 const deleteObjects = vi.fn();
 const expandFrame = vi.fn();
+const nameSystem = vi.fn();
 afterEach(() => vi.clearAllMocks());
 
-function open({ canEdit = true, actions = true } = {}) {
+function open({ canEdit = true, actions = true, nodes = NODES } = {}) {
   const wrapper = ({ children }: { children: ReactNode }) => <CanvasTestValues
-    board={{ nodes: NODES, selectedIds: ['a'], setSelectedIds, setSelectedId, worldCameraRef: { current: null } } as never}
+    board={{ nodes, selectedIds: ['a'], setSelectedIds, setSelectedId, worldCameraRef: { current: null } } as never}
     boardState={{ surface: 'room', drawing: null, canvasGesture: 'pan', t: (key: string) => key } as never}
     session={{ canEdit }}
     actions={(actions ? {
       interaction: { onCanvasNodesChange, onConnect }, intake: {},
-      editing: { copyObjects: vi.fn(), toggleObjectsLock: vi.fn(), toggleObjectsHidden: vi.fn(), duplicateObjects: vi.fn(), deleteObjects, expandFrame },
-      view: { framedBoard: { nodes: NODES, edges: [], memberIdsOf: () => [] } },
+      editing: { copyObjects: vi.fn(), toggleObjectsLock: vi.fn(), toggleObjectsHidden: vi.fn(), duplicateObjects: vi.fn(), deleteObjects, expandFrame, nameSystem },
+      view: { framedBoard: { nodes, edges: [], memberIdsOf: () => [] } },
     } : {}) as never}
   >{children}</CanvasTestValues>;
   return renderHook(() => { const ground = useWorldGround(); return { ...ground, editing: useWorldEditing(ground.nodes) }; }, { wrapper }).result;
@@ -84,6 +86,31 @@ it('regression: a size taken from the far left corner moves that corner in the s
   editing!.expand!('object:b');
   expect(expandFrame).toHaveBeenCalledWith('b');
   expect(open({ canEdit: false }).current.editing!.expand).toBeUndefined();
+});
+
+it('regression: a drawing given a size and a place takes both in the same change', () => {
+  const { editing } = open({ nodes: [DRAWING] }).current;
+  editing!.resize('object:ink', { width: 600 * GROUND_PER_PX, depth: 400 * GROUND_PER_PX, ...boardToGround({ x: 500, y: 400 }) });
+  expect(onCanvasNodesChange).toHaveBeenCalledTimes(1);
+  const changes = onCanvasNodesChange.mock.calls[0]![0];
+  expect(changes).toMatchObject([{ type: 'replace', id: 'ink', item: { style: { width: 600, height: 400 } } }]);
+  expect(changes[0].item.position.x).toBeCloseTo(200);
+  expect(changes[0].item.position.y).toBeCloseTo(200);
+  // Without a place its corner stays.
+  editing!.resize('object:ink', { width: 600 * GROUND_PER_PX, depth: 400 * GROUND_PER_PX });
+  expect(onCanvasNodesChange.mock.calls[1]![0]).toMatchObject([{ type: 'replace', item: { position: { x: 0, y: 0 } } }]);
+});
+
+it('regression: whether a System was given its name is answered as the board says it', () => {
+  nameSystem.mockReturnValueOnce(false).mockReturnValueOnce(true);
+  const { nameSystem: give } = open().current.editing!;
+  expect([give!('object:b', 'Launch'), give!('object:b', 'Launch'), give!('object:gone', 'Launch')]).toEqual([false, true, false]);
+});
+
+it('regression: the name of a System goes to the object that carries it, and who may not edit gives none', () => {
+  open().current.editing!.nameSystem!('object:b', 'Launch');
+  expect(nameSystem).toHaveBeenCalledExactlyOnceWith('b', 'Launch');
+  expect(open({ canEdit: false }).current.editing!.nameSystem).toBeUndefined();
 });
 
 it('regression: a connection keeps the way out it left by, and never joins an object to itself', () => {

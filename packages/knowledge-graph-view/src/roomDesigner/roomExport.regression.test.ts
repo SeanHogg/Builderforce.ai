@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { canvasRoomDesignFrom, roomLayoutDesign } from '@builderforce/creation-canvas-contract';
 import { MODEL_LIMITS, importModel } from '@builderforce/stage3d/models';
+import { GREY_PAINT } from '../stage/world/worldFile/worldFile.test-util';
 import { GREY_PALETTE, stlFile } from './railFixture';
 import { exportRoom, type RoomExportRequest } from './roomExport';
 
@@ -75,6 +76,41 @@ describe('an office with several models', () => {
         const { warnings } = await exportRoom(yardRequest(() => stlFile().arrayBuffer()), new AbortController().signal, () => undefined);
         expect(warnings).toContain('no-units');
         expect(new Set(warnings).size).toBe(warnings.length);
+    });
+});
+
+describe('a World whose creations are 3D files of their own', () => {
+    const creation = (title: string, url = URL_OF_MODEL) => ({ id: `object:${title}`, title, landmark: 'model' as const, model: { url, format: 'stl' as const, size: [0.25, 1, 0.5] as [number, number, number] } });
+    const worldRequest = (readModel: RoomExportRequest['readModel'], places: ReturnType<typeof creation>[]) => ({ ...request(readModel), around: { places, paint: GREY_PAINT } });
+
+    it('regression: one address that the office and several of them show is read and embedded once', async () => {
+        const readModel = vi.fn(() => stlFile().arrayBuffer());
+        const { data, bare } = await exportRoom(worldRequest(readModel, [creation('Drone'), creation('Kite')]), new AbortController().signal, () => undefined);
+        expect(readModel).toHaveBeenCalledTimes(1);
+        expect(bare).toEqual([]);
+        const { twin, dispose } = await importModel({ data });
+        dispose();
+        const own = twin!.pieces.filter(({ name }) => name === 'Drone' || name === 'Kite'), office = twin!.pieces.find(({ id }) => id === 'part-1')!;
+        expect(own).toHaveLength(2);
+        expect(new Set([office, ...own].map(({ mesh }) => mesh)).size).toBe(1);
+        expect(twin!.models.filter(({ id }) => id === office.mesh)).toHaveLength(1);
+    });
+
+    it('regression: one that cannot be read is asked for once, and each that shows it is named', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const gone = 'https://files.example/gone.stl', readModel = vi.fn(async (url: string) => { if (url === gone) throw new Error('not there'); return stlFile().arrayBuffer(); });
+        const { bare } = await exportRoom(worldRequest(readModel, [creation('Drone', gone), creation('Kite', gone)]), new AbortController().signal, () => undefined);
+        expect(bare).toEqual(['Drone', 'Kite']);
+        expect(readModel.mock.calls.map(([url]) => url)).toEqual([URL_OF_MODEL, gone]);
+    });
+
+    it('regression: their triangles are added to the office\'s, and the next one is not read once they are too many', async () => {
+        // Each has one.
+        Object.assign(MODEL_LIMITS, { triangles: 2 });
+        const readModel = vi.fn(() => stlFile().arrayBuffer()), urls = ['Drone', 'Kite', 'Glider'].map((title) => creation(title, `https://files.example/${title}.stl`));
+        await expect(exportRoom(worldRequest(readModel, urls), new AbortController().signal, () => undefined))
+            .rejects.toMatchObject({ code: 'too-many-file-triangles', detail: { actual: 3, limit: 2, subject: 'part-1, Drone, Kite' } });
+        expect(readModel).toHaveBeenCalledTimes(3);
     });
 });
 

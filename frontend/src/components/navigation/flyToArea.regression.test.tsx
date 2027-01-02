@@ -13,6 +13,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: state.push }),
 }));
 vi.mock('@/lib/destinations/useDestinations', () => ({ useNavGroups: () => NAV_GROUPS }));
+vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
 
 const { useWorldAreas, WorldAreasProvider } = await import('@/components/creation-canvas/worldBoard/worldAreas');
 const { useTownVisit, visitTown } = await import('@/lib/canvas/worldTown');

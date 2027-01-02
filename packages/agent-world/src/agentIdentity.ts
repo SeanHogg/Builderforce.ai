@@ -38,9 +38,11 @@ export const BUILTIN_AGENT_AREAS: readonly BuiltinAgent[] = [
   { kind: "cro", area: "run", lead: true, seat: "CRO", domain: "revenue" },
   { kind: "recruiter", area: "run", seat: "Recruiter", domain: "hiring" },
   { kind: "hr", area: "run", seat: "HR", domain: "people" },
+  { kind: "operations", area: "run", seat: "Operations", domain: "operations" },
   { kind: "cfo", area: "measure", lead: true, seat: "CFO", domain: "finance" },
   { kind: "security", area: "measure", seat: "Security", domain: "governance" },
   { kind: "compliance_auditor", area: "measure" },
+  { kind: "counsel", area: "measure", seat: "Counsel", domain: "legal" },
   { kind: "cmo", area: "reach", lead: true, seat: "CMO", domain: "growth" },
 ];
 

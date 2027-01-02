@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { AskDecision, ReplayLog, WorldState } from '@builderforce/agent-world';
 import { placesOfBoth, type AgentWorldSurfaceProps, type BoardBox, type BoardState, type BoardWorld, type HostWorldPorts, type WorldGround } from '@builderforce/knowledge-graph-view';
 import type { InitData } from '../bridge/vscodeBridge';
@@ -12,7 +12,7 @@ export type BoardSession = NonNullable<InitData['session']>;
 /** What the editor hands the session's board (`WorldPlacePorts.Board`), which hands its World back through `ports`. */
 export interface HostedBoardProps {
   init: InitData;
-  session: Pick<BoardSession, 'id' | 'durable' | 'focusId' | 'focusRequest'> | undefined;
+  session: Pick<BoardSession, 'id' | 'durable' | 'focusId' | 'focusRequest' | 'query'> | undefined;
   ports: HostWorldPorts;
   world: WorldState;
   log: ReplayLog;
@@ -30,19 +30,21 @@ export function useHostedBoard(session: HostedBoardProps['session']) {
   const [ground, setGround] = useState<WorldGround | null>(null);
   const [state, onState] = useState<BoardState>(NO_BOARD);
   const now = useRef(session);
-  useEffect(() => { now.current = session; }, [session]);
+  // Before the effects of the board, which may open its chat as soon as it stands.
+  useLayoutEffect(() => { now.current = session; }, [session]);
   const ports = useMemo<HostWorldPorts>(() => ({
     publish, setBox, setGround, office: hostOffice,
+    onGone: (sessionId) => post('session.gone', { sessionId }),
     // A board on this device alone has no session to open by its id: its conversations are the World's Chats.
     openChat: (focusId) => {
       const opened = now.current;
-      if (opened && opened.durable !== false) post('agentWorld.openRecord', { canvasOf: opened.id, focusId });
+      if (opened && opened.durable !== false) post('agentWorld.openRecord', { canvasOf: opened.id, ...(focusId === undefined ? { chat: true } : { focusId }) });
       else showChats();
     },
-    askBrain: (prompt, draft) => {
+    askBrain: (prompt, draft, agent) => {
       if (!prompt) { showChats(); return; }
       const asked = now.current;
-      post('agentWorld.ask', { text: prompt, send: !draft, ...(asked && asked.durable !== false ? { canvasOf: asked.id } : {}) });
+      post('agentWorld.ask', { text: prompt, send: !draft, ...(asked && asked.durable !== false ? { canvasOf: asked.id } : {}), ...(agent && { agent }) });
     },
   }), []);
   return { board, box, ground, state, onState, ports };

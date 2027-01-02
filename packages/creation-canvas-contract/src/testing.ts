@@ -1,6 +1,8 @@
 /** Test data the two sides of the board sync share (`@builderforce/creation-canvas-contract/testing`). Never imported by product code. */
 import { UNNAMED_SESSION } from './boardName.js';
 
+export { MOVED_TOWN_CASE } from './worldGround/movedTownCase.js';
+
 /** One write of a board's header, as a device sends it, and what the API answers. `base`: the version it is made over. */
 export interface BoardHeaderWrite {
   operation: 'create' | 'update';

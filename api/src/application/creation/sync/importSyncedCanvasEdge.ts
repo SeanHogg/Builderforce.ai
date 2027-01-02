@@ -20,9 +20,10 @@ import {
   connectionUpsertStatement,
   type GraphConnectionInput,
 } from '../creationGraphWriter';
-import { boardOfConnection, countBoardConnections, objectsOnBoard } from './canvasGraphReads';
+import { boardOfConnection, countBoardConnections } from './canvasGraphReads';
 import { canvasRowId, payloadRecord, readBoardId, type Parsed } from './canvasSyncPayload';
 import { createBoardChildImporter } from './boardChildImporter';
+import { lockConnectionEnds } from './syncedObjectLock';
 
 const SOURCE = 'importSyncedCanvasEdge.ts';
 const INVALID = 'canvas_edge_invalid';
@@ -85,14 +86,14 @@ export const importSyncedCanvasEdge = createBoardChildImporter<EdgeFields>({
   parse: readEdge,
   canonical,
   rowId: ({ edge }) => edge.id,
-  async read(db, { session, mapping }, { edge }) {
+  async read(db, { session, mapping, ctx }, { edge }) {
     if (mapping && await boardOfConnection(db, session.tenantId, edge.id) !== session.id) {
       return conflict(mapping, 'canvas_edge_deleted_remotely');
     }
-    const present = await objectsOnBoard(db, session.id, [edge.sourceObjectId, edge.targetObjectId]);
-    if (!present.has(edge.sourceObjectId) || !present.has(edge.targetObjectId)) return pending('canvas_edge_endpoint_pending');
+    const { ends, refusal } = await lockConnectionEnds(db, ctx, session.id, edge.id, edge);
+    if (!ends.has(edge.sourceObjectId) || !ends.has(edge.targetObjectId)) return pending('canvas_edge_endpoint_pending');
     if (!mapping && await countBoardConnections(db, session.id) >= MAX_CREATION_CONNECTIONS) return rejected('canvas_edge_limit');
-    return null;
+    return refusal;
   },
   upsert: {
     createdEvent: 'connection.created',
@@ -102,6 +103,7 @@ export const importSyncedCanvasEdge = createBoardChildImporter<EdgeFields>({
   },
   remove: {
     boardOf: boardOfConnection,
+    refuse: async (db, ctx, boardId, id) => (await lockConnectionEnds(db, ctx, boardId, id, null)).refusal,
     eventType: 'connection.deleted',
     eventPayload: (id) => ({ connectionId: id }),
     content: (editDb, session, id) => [connectionDeleteStatement(editDb, session.id, id)],

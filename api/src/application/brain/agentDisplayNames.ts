@@ -24,10 +24,11 @@
  * a blank there reads as "no agent" rather than "an agent that is gone".
  */
 
-import { isAgentArea, type AgentArea } from '@builderforce/agent-world/identity';
+import { builtinAgentOf, isAgentArea, type AgentArea } from '@builderforce/agent-world/identity';
 import { and, eq, inArray } from 'drizzle-orm';
 import { ideAgents } from '../../infrastructure/database/schema';
 import type { Db } from '../../infrastructure/database/connection';
+import { seatPersona } from '../canvas/agents/seatPersona';
 
 /** What a surface needs to name an agent and say what KIND of agent it is. */
 export interface AgentIdentity {
@@ -39,9 +40,16 @@ export interface AgentIdentity {
   area: AgentArea | null;
 }
 
+/** An agent with no row: a built-in seat nobody fills is named by the catalog, anything else by its ref. */
+function unlistedIdentity(ref: string): AgentIdentity {
+  const seat = seatPersona(ref);
+  const builtin = seat ? builtinAgentOf(ref) : undefined;
+  return { ref, name: seat?.name ?? ref, builtinKind: builtin?.kind ?? null, area: builtin?.area ?? null };
+}
+
 /**
  * Resolve every ref in one round trip. Refs that match no row come back as their own
- * name with a null kind, so the result always has an entry for every ref asked for and
+ * name with a null kind (a built-in seat: its catalog name), so the result always has an entry for every ref asked for and
  * a caller never has to handle a miss.
  *
  * Deliberately NOT read-through cached. It is a single primary-key `IN` lookup over a
@@ -58,7 +66,7 @@ export async function resolveAgentIdentities(
 ): Promise<Map<string, AgentIdentity>> {
   const wanted = [...new Set(refs.filter((r) => typeof r === 'string' && r.length > 0))];
   const out = new Map<string, AgentIdentity>(
-    wanted.map((ref) => [ref, { ref, name: ref, builtinKind: null, area: null }]),
+    wanted.map((ref) => [ref, unlistedIdentity(ref)]),
   );
   if (wanted.length === 0) return out;
   const rows = await db

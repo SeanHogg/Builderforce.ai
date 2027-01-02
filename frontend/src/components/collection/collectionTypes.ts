@@ -1,14 +1,12 @@
 import type React from 'react';
+import type { BulkSkipReason } from '@builderforce/interaction-contract';
 
 /**
  * Collection types — the shared Page/Bulk contract of PRD 47 §3.3.
  *
- * These mirror `packages/interaction-contract/src/api/collection.ts` exactly.
- * That package is NOT yet a dependency of this app (the W0 interaction-contract
- * slice lands in parallel), so this file is a LOCAL mirror. Replace this file
- * with `import … from '@builderforce/interaction-contract'` once the parallel
- * work has landed and the dependency is wired into package.json. Until then the
- * two copies must stay byte-identical with the PRD §3.3 block.
+ * `BulkSkipReason` is the contract's own (`@builderforce/interaction-contract`).
+ * The others mirror `packages/interaction-contract/src/api/collection.ts`, and the
+ * two copies must stay the same until these come from there too.
  */
 
 export const PAGE_SIZES = [50, 100, 250] as const;
@@ -43,11 +41,15 @@ export interface BulkRequest {
   dryRun?: boolean;
 }
 
-export type BulkSkipReason = 'not_found' | 'forbidden' | 'builtin' | 'conflict' | 'already';
+export type { BulkSkipReason };
 
 export interface BulkResult {
   action: BulkAction;
   succeeded: string[];
   skipped: { id: string; reason: BulkSkipReason }[];
   preview?: Record<string, number>;
+  /** A merge that can be taken back: names each one, in the order they were made. */
+  mergeIds?: string[];
+  /** A merge with `dryRun`: who will not see the merged record. */
+  leftOut?: { id: string; name: string | null }[];
 }

@@ -1,4 +1,5 @@
 import type { AgentWorldCopy } from './agentWorldTypes';
+import { BUILD_COPY_EN } from './build/buildCopy';
 import { INTERIOR_COPY_EN } from './interior/interiorCopy';
 import { SESSIONS_COPY_EN } from './sessions/sessionsCopy';
 import { GROUND_TOOLS_COPY_EN } from './systems/groundToolsCopy';
@@ -8,6 +9,7 @@ export const AGENT_WORLD_COPY_EN: AgentWorldCopy = {
     ...INTERIOR_COPY_EN,
     ...SESSIONS_COPY_EN,
     ...GROUND_TOOLS_COPY_EN,
+    ...BUILD_COPY_EN,
     aria: 'Agent World',
     openPanel: 'Open the panel',
     closePanel: 'Close the panel',
@@ -208,7 +210,7 @@ export const AGENT_WORLD_COPY_EN: AgentWorldCopy = {
     copiedMermaid: 'Copied as Mermaid.',
     focusedOn: 'Focused on {name}',
     clearFocus: 'Clear focus (Esc)',
-    home: 'The whole city',
+    home: 'The whole world',
     navGroup: 'Move around the world',
     navNorth: 'Compass: face north',
     navOut: 'Zoom out, towards the flat map',
@@ -379,6 +381,7 @@ export const AGENT_WORLD_COPY_EN: AgentWorldCopy = {
     offerControls: 'undo, sharing and the session menu',
     offerSessions: 'your sessions on the ground',
     offerTowns: 'the towns',
+    offerBuild: 'building on the ground',
     townsHeading: 'Towns',
     townSign: '{name} Town',
     townSignAccount: 'My account',

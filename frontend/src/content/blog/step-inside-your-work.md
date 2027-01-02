@@ -27,7 +27,7 @@ Press **Add object**, choose what you want, and click the ground where it should
     { "label": "The ground", "note": "Your objects stand where you put them, joined by the connections you drew", "x": 4, "y": 8, "w": 62, "h": 72, "hue": "make" },
     { "label": "Email campaign", "note": "Selected: move, resize, connect, or enter", "x": 22, "y": 42, "w": 28, "h": 24, "hue": "accent" },
     { "label": "Side panel", "note": "Agents, the office designer, or the inside of the object you entered", "x": 69, "y": 8, "w": 27, "h": 72, "hue": "idea" },
-    { "label": "Add object · Select several · Draw", "x": 4, "y": 86, "w": 62, "h": 9, "hue": "make" }
+    { "label": "Build · Add object · Systems · Map · Connect · Tools", "x": 4, "y": 86, "w": 62, "h": 9, "hue": "make" }
   ],
   "caption": "A drawing of the idea, not a screenshot. The place where you look at the work is the place where you change it."
 }
@@ -84,7 +84,7 @@ Two things to know first. The session has to be saved to your workspace, and it 
 
 Your World has an office, and you can make it look like yours. Set the height of any piece above its floor. Add levels above and below the ground. Put pieces on layers that you can hide or lock together. Place one piece inside another, then enter it.
 
-If you have a 3D model, bring it in. The designer reads GLB, glTF, OBJ, STL and STEP files of up to 50 MB, and shows you the real size before you place anything. On the web you can also take your office out as a **GLB** file, a standard format that other 3D tools can open. Open that file here later, and it becomes the office again. Before you save it, you see what is left out because it is private.
+If you have a 3D model, bring it in. The designer reads GLB, glTF, OBJ, STL and STEP files of up to 50 MB, and shows you the real size before you place anything. You can also take your office out as a **GLB** file, a standard format that other 3D tools can open. Open that file here later, and it becomes the office again. Before you save it, you see what is left out because it is private.
 
 Then give the desks to people. A piece can belong to a person, an agent, a meeting or a session, and that is where they stand when they have nowhere else to be.
 
@@ -119,7 +119,7 @@ The agent's "Done when" list does for a job what Prove does for an idea. You wri
 - **Put your own desk in the office**, and make it yours.
 - **Replay yesterday.**
 
-You arrange, edit and export on the web. In BuilderForce Desktop and in our editor extension, one icon now opens the World and the chat together. There you can enter the same objects and read them, and change them on the web canvas.
+You arrange, edit and export in the same World on the web, in BuilderForce Desktop and in our editor extension. A session saved to your workspace opens in all three, so what you change in one is there in the others. In BuilderForce Desktop and the extension, one icon opens the World and the chat together.
 
 ---
 

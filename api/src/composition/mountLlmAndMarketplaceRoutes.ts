@@ -18,7 +18,11 @@ import { createEarningsRoutes, createWithdrawalMethodRoutes } from '../presentat
 import { createSalesRoutes } from '../presentation/routes/salesRoutes';
 import { createMessageRoutes } from '../presentation/routes/messageRoutes';
 import { createActivityRoutes } from '../presentation/routes/activityRoutes';
+import { registerBulkEntityPort } from '../application/collections/bulkEntityPorts';
+import { createSessionBulkPort } from '../application/creation/sessionBulkPort';
 import { createCollectionBulkRoutes } from '../presentation/routes/collectionBulkRoutes';
+import { authMiddleware } from '../presentation/middleware/authMiddleware';
+import { sessionWorkFor } from './sessionWorkFor';
 import { SYNC_ROUTE_BASE, createSyncRoutes } from '../presentation/routes/syncRoutes';
 import { syncStoresFor } from '../application/sync/syncStoresFor';
 import { createLtiRoutes } from '../presentation/routes/ltiRoutes';
@@ -89,6 +93,8 @@ export function mountLlmAndMarketplaceRoutes(
   // PRD 47 — ONE bulk endpoint for every Collection surface:
   // POST /api/collections/:entity/bulk { action, ids, targetId?, dryRun? }.
   // Auth + tenant are the authenticated JWT context (D2); the body carries no tenant.
+  app.use('/api/collections/*', authMiddleware);
+  registerBulkEntityPort(createSessionBulkPort(sessionWorkFor));
   app.route('/api/collections', createCollectionBulkRoutes());
   // Offline-first batch sync (G15–G18): push receipts + cursor pulls. The Drizzle
   // adapter binds the named importers to each event's own transaction.

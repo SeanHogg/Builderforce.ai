@@ -4,6 +4,7 @@ import { BuilderForcePanel } from "../panels/builderforcePanel";
 import { revealChatView } from "../panels/chatView";
 import type { BrainIntent } from "./workspaceSurfaceTypes";
 import type { WorkspaceEntrySurface } from "./workspaceInit";
+import type { Opening } from "./openedAt";
 import type { WorkspaceCanvasSession } from "./workspaceSession";
 
 /**
@@ -18,7 +19,7 @@ import type { WorkspaceCanvasSession } from "./workspaceSession";
 export async function openWorkspace(
   ctx: vscode.ExtensionContext,
   intent?: BrainIntent,
-  opts?: { surface?: WorkspaceEntrySurface; sessionId?: string; session?: WorkspaceCanvasSession; focusId?: string },
+  opts?: { surface?: WorkspaceEntrySurface; sessionId?: string; session?: WorkspaceCanvasSession } & Opening,
 ): Promise<void> {
   const surface = opts?.surface ?? "chat";
   if (surface === "chat" && !opts?.sessionId && getSessionTabMode() === "reuse") {

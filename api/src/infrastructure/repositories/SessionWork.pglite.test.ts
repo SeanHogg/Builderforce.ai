@@ -5,13 +5,16 @@ import {
   DESIGN_LAYOUT, ISLAND, areasOverlap, fixedSites, isPlacedArea, refusalOn, sitesAsLaid, worldThingId, type FixedSite, type PlacedSessionArea, type SessionArea,
 } from '@builderforce/creation-canvas-contract';
 import { agentRefsFrom } from '../../application/canvas/agents/seatedAgents';
+import { shownEventColumns } from '../../application/creation/creationEventWriter';
+import { mergedSessionOf } from '../../application/creation/mergedSession';
 import { SESSION_MEMBER_KIND, SESSION_OBJECT_KIND } from '../../application/creation/sessionMembers';
 import type { Asker, MergeCommand } from '../../application/creation/sessionWorkPorts';
 import { openWorldGround } from '../../test/openWorldGround';
 import { fullSchemaDatabase } from '../../test/pgliteSchema';
 import type { Db } from '../database/connection';
 import {
-  agentAssignments, creationSessionConnections, creationSessionObjects, creationSessionTimeline, creationSessions, memberships, objects, runs, segments, tenants, users,
+  agentAssignments, annotations, creationSessionConnections, creationSessionEvents, creationSessionObjects, creationSessionProjectLinks, creationSessionTimeline, creationSessions, memberships, objects, projects,
+  runs, segments, tenants, users,
 } from '../database/schema';
 import { createSessionMergeStore } from './SessionMergeRepository';
 import { createSessionRemovalStore } from './SessionRemovalRepository';
@@ -66,11 +69,18 @@ async function session(title: string, { role = 'owner', place, said = [], cards 
   return { id, boardId: board!.id, cards: made.map((card) => card.id) };
 }
 
+/** A session as ann reads it. */
+const read = (id: string) => ({ id, tenantId, segmentId, userId: ann.userId });
 const row = async (id: string) => (await db.select().from(creationSessions).where(eq(creationSessions.id, id)))[0]!;
 const conversation = async (id: string) => (await db.select().from(creationSessionTimeline).where(eq(creationSessionTimeline.sessionId, id)).orderBy(asc(creationSessionTimeline.id))).map(({ body }) => body);
 const cardsOf = async (id: string) => db.select().from(creationSessionObjects).where(eq(creationSessionObjects.sessionId, id));
 const linksOf = async (id: string) => db.select().from(creationSessionConnections).where(eq(creationSessionConnections.sessionId, id));
 const agentsOf = async (id: string) => (await db.select().from(agentAssignments).where(eq(agentAssignments.scopeId, id))).sort((a, b) => a.agentRef.localeCompare(b.agentRef));
+/** A comment on a board, as said by ann. Answers its id. */
+const comment = async (boardId: string, body: string, anchor: unknown, parentId: number | null = null) =>
+  (await db.insert(annotations).values({ tenantId, objectId: boardId, kind: 'comment', authorRef: ann.userId, body, anchor, parentId }).returning({ id: annotations.id }))[0]!.id;
+const commentsOf = async (boardId: string) =>
+  (await db.select().from(annotations).where(eq(annotations.objectId, boardId)).orderBy(asc(annotations.id))).map(({ body, anchor }) => [body, anchor]);
 const access = (level: string) => ({ objects: {}, default: level, askFirst: [], acceptance: [] });
 const works = (boardId: string) => db.insert(runs).values({ tenantId, objectId: boardId, kind: 'session_agent', status: 'running', updatedAt: NOW, input: { agentRef: 'a' } });
 
@@ -100,6 +110,33 @@ describe('merging two sessions', () => {
     expect((await agentsOf(budget.id)).map(({ agentRef, taskTemplate }) => [agentRef, taskTemplate])).toEqual([['x', 'Budget: x'], ['y', 'Launch: y']]);
     expect(await row(budget.id)).toMatchObject({ title: 'Launch', worldArea: { ...area(0), w: 34 }, canvasRevision: 1 });
     expect((await row(launch.id)).status).toBe('archived');
+  });
+
+  it('regression: what was said before the other conversation began keeps its row id, also in a second merge', async () => {
+    const idsOf = async (id: string) => new Map((await db.select().from(creationSessionTimeline).where(eq(creationSessionTimeline.sessionId, id))).map((said) => [said.body, said.id]));
+    const budget = await session('Budget', { said: [[1, 'one'], [2, 'two'], [5, 'five']] });
+    const [launch, third, last] = [
+      await session('Launch', { said: [[3, 'three'], [6, 'six']] }), await session('Third', { said: [[4, 'four']] }), await session('Last', { said: [[7, 'seven']] }),
+    ];
+    const before = await idsOf(budget.id);
+    await merge(budget.id, launch.id);
+    const between = await idsOf(budget.id);
+    for (const body of ['one', 'two']) expect(between.get(body)).toBe(before.get(body));
+    await merge(budget.id, third.id);
+    const after = await idsOf(budget.id);
+    for (const body of ['one', 'two', 'three']) expect(after.get(body)).toBe(between.get(body));
+    await merge(budget.id, last.id);
+    expect(await conversation(budget.id)).toEqual(['one', 'two', 'three', 'four', 'five', 'six', 'seven']);
+    // All of it was said before the last one, so none of it is written again.
+    for (const [body, id] of after) expect((await idsOf(budget.id)).get(body)).toBe(id);
+  });
+
+  it('regression: members read the event of a merge without what taking it back needs', async () => {
+    const [budget, launch] = [await session('Budget'), await session('Launch', { cards: ['B'] })];
+    await merge(budget.id, launch.id);
+    const shown = await db.select(shownEventColumns()).from(creationSessionEvents).where(eq(creationSessionEvents.sessionId, budget.id));
+    expect(shown).toMatchObject([{ sessionId: budget.id, eventType: 'session.merged', revision: 1 }]);
+    expect(shown[0]!.payload).toEqual({ sourceSessionId: launch.id, importedObjects: 1 });
   });
 
   it('regression: an undo leaves both sessions as they were, and keeps what was said since', async () => {
@@ -146,11 +183,13 @@ describe('merging two sessions', () => {
 
   it('regression: a merge onto ground that is always taken, or that a town was moved to, is refused and changes nothing', async () => {
     const [budget, launch] = [await session('Budget', { place: area(0) }), await session('Launch', { place: area(20) })];
-    const refused = { kind: 'refused', refusal: 'session_area_overlap', blocking: null };
+    const refused = { kind: 'refused', refusal: 'session_area_ground' };
     const { rect } = fixedSites().find(({ id }) => id === 'hq')!;
-    expect(await merge(budget.id, launch.id, { area: { ...area(0), x: rect.x, y: rect.y } })).toEqual(refused);
+    expect(await merge(budget.id, launch.id, { area: { ...area(0), x: rect.x, y: rect.y } })).toMatchObject({ ...refused, ground: { reason: 'site' } });
     await moveTown(44);
-    expect(await merge(budget.id, launch.id, { area: area(44) })).toEqual(refused);
+    expect(await merge(budget.id, launch.id, { area: area(44) })).toEqual({ ...refused, ground: { reason: 'site', id: 'make', site: 'town' } });
+    const { bounds } = ISLAND.facts;
+    expect(await merge(budget.id, launch.id, { area: { ...area(0), x: bounds.x - 100 } })).toMatchObject({ ...refused, ground: { reason: expect.stringMatching(/water|edge/) } });
     expect((await row(launch.id)).status).toBe('active');
     expect((await row(budget.id)).worldArea).toEqual(area(0));
   });
@@ -162,6 +201,104 @@ describe('merging two sessions', () => {
     await db.update(creationSessions).set({ canvasRevision: 2 }).where(eq(creationSessions.id, budget.id));
     expect(await createSessionMergeStore(db).unmerge(ann, { targetSessionId: budget.id, mergeId, now: NOW })).toMatchObject({ kind: 'refused', refusal: 'session_changed' });
     expect(await cardsOf(budget.id)).toHaveLength(1);
+  });
+
+  it('regression: a project both are linked to keeps the link it had, and an undo takes only the links the merge added', async () => {
+    const [budget, launch] = [await session('Budget'), await session('Launch')];
+    const made = await db.insert(projects).values(['app', 'other'].map((name) => ({ tenantId, segmentId, name, key: `${name}-work-${n}` }))).returning({ id: projects.id });
+    const [app, other] = made.map(({ id }) => id) as [number, number];
+    await db.insert(creationSessionProjectLinks).values([
+      { sessionId: budget.id, projectId: app, linkKind: 'app' }, { sessionId: launch.id, projectId: app }, { sessionId: launch.id, projectId: other },
+    ]);
+    const links = async () => (await db.select().from(creationSessionProjectLinks).where(eq(creationSessionProjectLinks.sessionId, budget.id)))
+      .map(({ projectId, linkKind }) => [projectId, linkKind]).sort((a, b) => Number(a[0]) - Number(b[0]));
+    const mergeId = crypto.randomUUID();
+    expect(await merge(budget.id, launch.id, { mergeId })).toMatchObject({ kind: 'merged' });
+    expect(await links()).toEqual([[app, 'app'], [other, 'reference']]);
+    expect(await createSessionMergeStore(db).unmerge(ann, { targetSessionId: budget.id, mergeId, now: NOW })).toMatchObject({ kind: 'unmerged' });
+    expect(await links()).toEqual([[app, 'app']]);
+  });
+
+  it('regression: not taken apart while somebody else edits one of the objects that would go', async () => {
+    const [budget, launch] = [await session('Budget', { cards: ['A'] }), await session('Launch', { cards: ['B'] })];
+    const mergeId = crypto.randomUUID();
+    await merge(budget.id, launch.id, { mergeId });
+    const came = (await cardsOf(budget.id)).find(({ id }) => id !== budget.cards[0])!.id;
+    const hold = (id: string, lockedBy: string) => db.update(creationSessionObjects).set({ lockedBy, lockExpiresAt: new Date(NOW.getTime() + 60_000) }).where(eq(creationSessionObjects.id, id));
+    const undo = () => createSessionMergeStore(db).unmerge(ann, { targetSessionId: budget.id, mergeId, now: NOW });
+    await hold(budget.cards[0]!, `bob-work-${n}`);
+    await hold(came, `bob-work-${n}`);
+    expect(await undo()).toEqual({ kind: 'refused', refusal: 'session_object_held', sessionId: budget.id });
+    expect(await cardsOf(budget.id)).toHaveLength(2);
+    // What ann holds, and what stays, stops nothing.
+    await hold(came, ann.userId);
+    expect(await undo()).toMatchObject({ kind: 'unmerged' });
+  });
+
+  it('regression: comments go with the objects they are on, and back with them', async () => {
+    const [budget, launch] = [await session('Budget', { cards: ['A'] }), await session('Launch', { cards: ['B', 'C'] })];
+    const on = (card: string) => ({ canvasObjectId: card });
+    const onB = await comment(launch.boardId, 'on B', { ...on(launch.cards[0]!), x: 3 });
+    await comment(launch.boardId, 'a reply', null, onB);
+    await comment(launch.boardId, 'on the board', null);
+    await comment(budget.boardId, 'on A', on(budget.cards[0]!));
+    const mergeId = crypto.randomUUID();
+    await merge(budget.id, launch.id, { mergeId });
+    const b = (await cardsOf(budget.id)).find(({ content }) => (content as { title: string }).title === 'B')!.id;
+    expect(await commentsOf(budget.boardId)).toEqual([['on B', { ...on(b), x: 3 }], ['a reply', null], ['on A', on(budget.cards[0]!)]]);
+    expect(await commentsOf(launch.boardId)).toEqual([['on the board', null]]);
+    await comment(budget.boardId, 'said since', on(b));
+    await createSessionMergeStore(db).unmerge(ann, { targetSessionId: budget.id, mergeId, now: NOW });
+    expect(await commentsOf(budget.boardId)).toEqual([['on A', on(budget.cards[0]!)]]);
+    expect(await commentsOf(launch.boardId)).toEqual([
+      ['on B', { ...on(launch.cards[0]!), x: 3 }], ['a reply', null], ['on the board', null], ['said since', on(launch.cards[0]!)],
+    ]);
+  });
+
+  it('regression: several merges into one are taken back one by one, and not past another change', async () => {
+    const [budget, launch, third] = [await session('Budget'), await session('Launch', { cards: ['B'] }), await session('Third', { cards: ['C'] })];
+    const [first, second] = [crypto.randomUUID(), crypto.randomUUID()];
+    await merge(budget.id, launch.id, { mergeId: first });
+    await merge(budget.id, third.id, { mergeId: second });
+    const undo = (mergeId: string) => createSessionMergeStore(db).unmerge(ann, { targetSessionId: budget.id, mergeId, now: NOW });
+    expect(await undo(first)).toMatchObject({ kind: 'refused', refusal: 'session_changed' });
+    expect(await undo(second)).toMatchObject({ kind: 'unmerged', sourceSessionId: third.id });
+    expect(await undo(first)).toMatchObject({ kind: 'unmerged', sourceSessionId: launch.id });
+    expect(await cardsOf(budget.id)).toEqual([]);
+  });
+
+  it('regression: one that was itself merged away for a while can still be taken apart', async () => {
+    const [budget, launch, third] = [await session('Budget'), await session('Launch', { cards: ['B'] }), await session('Third')];
+    const [first, second] = [crypto.randomUUID(), crypto.randomUUID()];
+    await merge(budget.id, launch.id, { mergeId: first });
+    await merge(third.id, budget.id, { mergeId: second });
+    await createSessionMergeStore(db).unmerge(ann, { targetSessionId: third.id, mergeId: second, now: NOW });
+    expect(await createSessionMergeStore(db).unmerge(ann, { targetSessionId: budget.id, mergeId: first, now: NOW })).toMatchObject({ kind: 'unmerged' });
+  });
+
+  it('regression: an old link leads to the session it was merged into in the end, and after an undo to itself', async () => {
+    const [budget, launch, third] = [await session('Budget'), await session('Launch'), await session('Third')];
+    const went = (id: string, asker = ann) => mergedSessionOf(db, {} as never, asker, { id, tenantId });
+    const mergeId = crypto.randomUUID();
+    await merge(budget.id, launch.id);
+    await merge(third.id, budget.id, { mergeId });
+    expect(await went(launch.id)).toEqual({ id: third.id });
+    expect(await went(third.id)).toBeNull();
+    // Somebody who is not in the merged session.
+    expect(await went(launch.id, { tenantId, userId: `bob-work-${n}` })).toEqual({ id: null });
+    await createSessionMergeStore(db).unmerge(ann, { targetSessionId: third.id, mergeId, now: NOW });
+    expect(await went(budget.id)).toBeNull();
+    expect(await went(launch.id)).toEqual({ id: budget.id });
+  });
+
+  it('regression: one that was taken out of the archive by hand is itself again, also when it is archived later', async () => {
+    const [budget, launch] = [await session('Budget'), await session('Launch')];
+    const removals = createSessionRemovalStore(db), went = () => mergedSessionOf(db, {} as never, ann, { id: launch.id, tenantId });
+    await merge(budget.id, launch.id);
+    expect(await removals.setArchived(ann, launch.id, false, NOW)).toMatchObject({ kind: 'unarchived' });
+    expect(await went()).toBeNull();
+    expect(await removals.setArchived(ann, launch.id, true, minute(55))).toMatchObject({ kind: 'archived' });
+    expect(await went()).toBeNull();
   });
 
   it.each(['target', 'source'] as const)('regression: both must be the person\'s to edit (viewer of the %s)', async (which) => {
@@ -180,7 +317,7 @@ describe('merging two sessions', () => {
 
   it('regression: not when either has changed since it was read', async () => {
     const [budget, launch] = [await session('Budget'), await session('Launch')];
-    const contentsOf = async (id: string) => (await createSessionRemovalStore(db).contents({ tenantId, id }, NOW))!.stamp;
+    const contentsOf = async (id: string) => (await createSessionRemovalStore(db).contents(read(id), NOW))!.stamp;
     const stamps = { target: await contentsOf(budget.id), source: await contentsOf(launch.id) };
     await db.update(creationSessions).set({ updatedAt: minute(50) }).where(eq(creationSessions.id, launch.id));
     expect(await merge(budget.id, launch.id, { stamps })).toEqual({ kind: 'refused', refusal: 'session_changed', sessionId: launch.id });
@@ -199,11 +336,79 @@ describe('deleting a session', () => {
 
   it('tells what goes with it', async () => {
     const { id, cards } = await session('Budget', { cards: ['A', 'B'], said: [[1, 'one']], agents: { x: access('read') } });
-    expect(await removals().contents({ tenantId, id }, NOW)).toMatchObject({
+    expect(await removals().contents(read(id), NOW)).toMatchObject({
       id, title: 'Budget', messages: 1, links: 1, running: false, agents: [{ ref: 'x', name: null }],
       objects: expect.arrayContaining([{ id: cards[0], title: 'A', kind: 'note' }, { id: cards[1], title: 'B', kind: 'note' }]),
     });
-    expect(await removals().contents({ tenantId: tenantId + 1, id }, NOW)).toBeNull();
+    expect(await removals().contents({ ...read(id), tenantId: tenantId + 1 }, NOW)).toBeNull();
+  });
+
+  it('regression: an object that stands for something the reader may not open is listed without its title', async () => {
+    const { id } = await session('Budget', { cards: ['A'] });
+    await db.insert(creationSessionObjects).values({ sessionId: id, kind: 'project', resourceType: 'project', resourceId: '999999999', canvasData: {}, content: { title: 'Elsewhere' } });
+    const { objects: listed } = (await removals().contents(read(id), NOW))!;
+    expect(listed.map(({ kind, title }) => [kind, title]).sort()).toEqual([['note', 'A'], ['project', 'Access required']]);
+  });
+
+  it('regression: tells who is in it, by name, and of several only what the person may change', async () => {
+    const [budget, shared] = [await session('Budget'), await session('Shared', { role: 'viewer' })];
+    const bob = `bob-work-${n}`;
+    await db.update(users).set({ displayName: 'Bob' }).where(eq(users.id, bob));
+    await db.insert(memberships).values({ tenantId, objectId: budget.boardId, memberKind: SESSION_MEMBER_KIND, memberRef: bob, role: 'viewer', state: 'active' });
+    const people = expect.arrayContaining([{ id: bob, name: 'Bob' }, expect.objectContaining({ id: ann.userId })]);
+    expect((await removals().contents(read(budget.id), NOW))!.people).toEqual(people);
+    const found = await removals().peopleOf(tenantId, [budget.id, shared.id], ann.userId);
+    expect([...found]).toEqual([[budget.id, people]]);
+  });
+
+  it('regression: archiving is for an editor, frees its ground, and is done once', async () => {
+    const [budget, shared] = [await session('Budget', { place: area(0) }), await session('Shared', { role: 'viewer' })];
+    expect(await removals().setArchived(ann, budget.id, true, NOW)).toMatchObject({ kind: 'archived' });
+    expect(await removals().setArchived(ann, budget.id, true, NOW)).toMatchObject({ kind: 'already' });
+    expect(await removals().setArchived(ann, budget.id, false, NOW)).toMatchObject({ kind: 'unarchived' });
+    expect(await row(budget.id)).toMatchObject({ status: 'active', archivedAt: null, worldArea: area(0) });
+    expect(await removals().setArchived(ann, shared.id, true, NOW)).toEqual({ kind: 'missing' });
+  });
+
+  it('regression: one that comes out of the archive stands where it stood', async () => {
+    const { id } = await session('Budget', { place: area(0) });
+    await removals().setArchived(ann, id, true, NOW);
+    await session('Beside', { place: area(14) });
+    await removals().setArchived(ann, id, false, NOW);
+    expect((await row(id)).worldArea).toEqual(area(0));
+  });
+
+  it('regression: where another session stands on its ground by now, it goes to the nearest free ground', async () => {
+    const { id } = await session('Budget', { place: area(0) });
+    await removals().setArchived(ann, id, true, NOW);
+    const taken = await session('Taken', { place: area(5) });
+    await removals().setArchived(ann, id, false, NOW);
+    expectOpen((await row(id)).worldArea, [area(5)]);
+    expect((await row(taken.id)).worldArea).toEqual(area(5));
+  });
+
+  it('regression: a deleted one comes back only when the plan has room for it', async () => {
+    const { id } = await session('Budget');
+    const quota = { used: 1, limit: 1, allowed: false, currentPlan: 'free' as never };
+    const quotaOf = vi.fn(async (_handle: Db, _workspace: number) => quota);
+    expect(await removals().restore(ann, id, NOW, quotaOf)).toEqual({ kind: 'missing' });
+    expect(quotaOf).not.toHaveBeenCalled();
+    await removals().remove(ann, id, NOW);
+    expect(await removals().restore(ann, id, NOW, quotaOf)).toEqual({ kind: 'quota', quota });
+    // Counted by the transaction that brings it back, for the session's workspace.
+    expect(quotaOf.mock.calls.map(([handle, workspace]) => [handle === db, workspace])).toEqual([[false, tenantId]]);
+    expect((await row(id)).status).toBe('deleted');
+    expect(await removals().restore(ann, id, NOW, async () => ({ ...quota, allowed: true }))).toMatchObject({ kind: 'restored' });
+  });
+
+  it('regression: one from the archive comes back as it was there, and the link of a merged one still leads to the merged session', async () => {
+    const [budget, launch] = [await session('Budget'), await session('Launch')];
+    await merge(budget.id, launch.id);
+    const { archivedAt } = await row(launch.id);
+    expect(await removals().remove(ann, launch.id, minute(50))).toMatchObject({ kind: 'deleted' });
+    expect(await removals().restore(ann, launch.id, minute(55))).toMatchObject({ kind: 'restored' });
+    expect(await row(launch.id)).toMatchObject({ status: 'archived', archivedAt });
+    expect(await mergedSessionOf(db, {} as never, ann, { id: launch.id, tenantId })).toEqual({ id: budget.id });
   });
 
   it('regression: not while an agent works in it, and only by its owner', async () => {

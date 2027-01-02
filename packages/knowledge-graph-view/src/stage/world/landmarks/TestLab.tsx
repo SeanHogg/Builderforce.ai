@@ -5,12 +5,13 @@
 
 import { MergedSolids } from '../solids/MergedSolids';
 import { box, cyl, each, QUARTER, ring, slab, type LandmarkPart } from './landmarkKit';
-import { Part } from './parts';
+import type { FigurePart } from './figurePart';
+import { FigureParts } from './FigureParts';
 import type { LandmarkProps } from './types';
 
-const DOME_GLASS = { transparent: true, opacity: 0.4 } as const;
+export const DOME: readonly FigurePart[] = [{ shape: ['dome', 1.7, 40, 16], tone: 'green', at: [[0, 2.25, 0]], opacity: 0.4 }];
 
-const SOLIDS: readonly LandmarkPart[] = [
+export const SOLIDS: readonly LandmarkPart[] = [
     ...slab('green', 4.9, 4.9, 0.15),
     box('white', 0, 0.15, 0, 4.2, 2, 4.2, { r: 0.5 }), box('!green', 0, 1.78, 0, 4.24, 0.07, 4.24, { r: 0.52 }), box('pale', 0, 2.15, 0, 4.3, 0.1, 4.3, { r: 0.54 }),
     ring('steel', 0, 2.27, 0, 1.7, 0.07, { rx: QUARTER }),
@@ -25,6 +26,6 @@ const SOLIDS: readonly LandmarkPart[] = [
 export function TestLab({ tones: t }: LandmarkProps) {
     return <>
         <MergedSolids name="test-lab" solids={SOLIDS} tones={t} shadow="both" />
-        <Part shape={['dome', 1.7, 40, 16]} color={t.green} at={[0, 2.25, 0]} surface={DOME_GLASS} shadow="none" />
+        <FigureParts parts={DOME} tones={t} />
     </>;
 }

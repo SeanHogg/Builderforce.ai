@@ -17,7 +17,7 @@ Drücken Sie **Objekt hinzufügen**, wählen Sie aus, was Sie brauchen, und klic
     { "label": "Der Boden", "note": "Ihre Objekte stehen dort, wo Sie sie hingestellt haben, mit den Verbindungen, die Sie gezogen haben", "x": 4, "y": 8, "w": 62, "h": 72, "hue": "make" },
     { "label": "E-Mail-Kampagne", "note": "Ausgewählt: verschieben, Größe ändern, verbinden oder betreten", "x": 22, "y": 42, "w": 28, "h": 24, "hue": "accent" },
     { "label": "Seitenbereich", "note": "Agenten, die Bürogestaltung oder das Innere des Objekts, das Sie betreten haben", "x": 69, "y": 8, "w": 27, "h": 72, "hue": "idea" },
-    { "label": "Objekt hinzufügen · Mehrere auswählen · Zeichnen", "x": 4, "y": 86, "w": 62, "h": 9, "hue": "make" }
+    { "label": "Bauen · Hinzufügen · Systeme · Karte · Verbinden · Werkzeuge", "x": 4, "y": 86, "w": 62, "h": 9, "hue": "make" }
   ],
   "caption": "Eine Zeichnung der Idee, kein Screenshot. Wo Sie die Arbeit ansehen, dort ändern Sie sie auch."
 }
@@ -74,7 +74,7 @@ Zwei Dinge sollten Sie vorher wissen. Die Sitzung muss in Ihrem Workspace gespei
 
 Ihre World hat ein Büro, und Sie können es so gestalten, dass es wie Ihres aussieht. Legen Sie fest, wie hoch ein Stück über seinem Boden steht. Fügen Sie Etagen über und unter dem Erdgeschoss hinzu. Legen Sie Stücke auf Ebenen, die Sie gemeinsam ausblenden oder sperren können. Stellen Sie ein Stück in ein anderes, und betreten Sie es dann.
 
-Wenn Sie ein 3D-Modell haben, bringen Sie es mit. Die Raumgestaltung liest Dateien in GLB, glTF, OBJ, STL und STEP bis 50 MB und zeigt Ihnen die tatsächliche Größe, bevor Sie etwas platzieren. Im Web können Sie Ihr Büro auch als **GLB**-Datei mitnehmen, ein Standardformat, das andere 3D-Programme öffnen können. Öffnen Sie diese Datei später hier, wird sie wieder zum Büro. Vor dem Speichern sehen Sie, was ausgelassen wird, weil es privat ist.
+Wenn Sie ein 3D-Modell haben, bringen Sie es mit. Die Raumgestaltung liest Dateien in GLB, glTF, OBJ, STL und STEP bis 50 MB und zeigt Ihnen die tatsächliche Größe, bevor Sie etwas platzieren. Sie können Ihr Büro auch als **GLB**-Datei mitnehmen, ein Standardformat, das andere 3D-Programme öffnen können. Öffnen Sie diese Datei später hier, wird sie wieder zum Büro. Vor dem Speichern sehen Sie, was ausgelassen wird, weil es privat ist.
 
 Geben Sie dann die Schreibtische an Personen. Ein Stück kann einer Person, einem Agenten, einem Meeting oder einer Sitzung gehören, und dort stehen sie, wenn sie sonst nirgends sein müssen.
 
@@ -109,7 +109,7 @@ Die Liste „Fertig, wenn“ leistet für eine Aufgabe, was Prove für eine Idee
 - **Stellen Sie Ihren eigenen Schreibtisch ins Büro**, und machen Sie ihn zu Ihrem.
 - **Spielen Sie den gestrigen Tag ab.**
 
-Anordnen, bearbeiten und exportieren Sie im Web. In BuilderForce Desktop und in unserer Editor-Erweiterung öffnet jetzt ein Symbol die World und den Chat zusammen. Dort können Sie dieselben Objekte betreten und lesen. Ändern können Sie sie auf dem Canvas im Web.
+Sie ordnen an, bearbeiten und exportieren in derselben World: im Web, in BuilderForce Desktop und in unserer Editor-Erweiterung. Eine Sitzung, die in Ihrem Arbeitsbereich gespeichert ist, öffnet sich in allen dreien. Was Sie an einer Stelle ändern, ist also auch an den anderen da. In BuilderForce Desktop und in der Erweiterung öffnet ein Symbol die World und den Chat zusammen.
 
 ---
 

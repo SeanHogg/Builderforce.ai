@@ -71,6 +71,49 @@ describe('an object somebody else is editing', () => {
   });
 });
 
+describe('regression: a connection of an object somebody else is editing', () => {
+  const OTHER = uuid(3);
+  const EDGE = uuid(4);
+  const edge = (label: string | null = null) => ({ boardId: BOARD, source: OTHER, target: CARD, data: { label } });
+  const lock = (who: string, seconds: number) => sync.pg.query(
+    `UPDATE creation_session_objects SET locked_by = $1, lock_expires_at = $2 WHERE id = $3`,
+    [who, new Date(Date.now() + seconds * 1_000).toISOString(), CARD]);
+  const LOCKED = ['rejected:canvas_object_locked'];
+  beforeEach(async () => {
+    expect(await sync.push('olive', [['canvas-object', OTHER, 'create', card('other')]])).toEqual(['accepted']);
+  });
+
+  it('is not added, changed or removed by anybody else', async () => {
+    await lock('olive', 60);
+    expect(await sync.push('eddie', [['canvas-edge', EDGE, 'create', edge()]])).toEqual(LOCKED);
+    expect(await sync.push('olive', [['canvas-edge', EDGE, 'create', edge()]])).toEqual(['accepted']);
+    expect(await sync.push('eddie', [['canvas-edge', EDGE, 'update', edge('reads'), 1]])).toEqual(LOCKED);
+    expect(await sync.push('eddie', [['canvas-edge', EDGE, 'delete', null, 1]])).toEqual(LOCKED);
+    expect(await sync.record('canvas-edge', EDGE)).toMatchObject({ version: 1, deleted: false });
+  });
+
+  it('is not moved off that object by a change that names two others', async () => {
+    const THIRD = uuid(5);
+    expect(await sync.push('olive', [['canvas-object', THIRD, 'create', card('third')], ['canvas-edge', EDGE, 'create', edge()]])).toEqual(['accepted', 'accepted']);
+    await lock('olive', 60);
+    const away = { boardId: BOARD, source: OTHER, target: THIRD };
+    expect(await sync.push('eddie', [['canvas-edge', EDGE, 'update', away, 1]])).toEqual(LOCKED);
+    // Also where the board has the connection and the device does not know it does.
+    await sync.pg.exec(`DELETE FROM sync_entity_mappings WHERE entity_type = 'canvas-edge'; DELETE FROM sync_records WHERE entity_type = 'canvas-edge'`);
+    expect(await sync.push('eddie', [['canvas-edge', EDGE, 'create', away]])).toEqual(LOCKED);
+    await lock('olive', -1);
+    expect(await sync.push('eddie', [['canvas-edge', EDGE, 'create', away]])).toEqual(['accepted']);
+  });
+
+  it('is open to the person holding the lease, and to everybody once it has passed', async () => {
+    await lock('eddie', 60);
+    expect(await sync.push('eddie', [['canvas-edge', EDGE, 'create', edge()]])).toEqual(['accepted']);
+    await lock('olive', -1);
+    expect(await sync.push('eddie', [['canvas-edge', EDGE, 'update', edge('reads'), 1]])).toEqual(['accepted']);
+    expect(await sync.push('eddie', [['canvas-edge', EDGE, 'delete', null, 2]])).toEqual(['accepted']);
+  });
+});
+
 describe('a workspace at its storage cap', () => {
   const message = (id: string, extra: Record<string, unknown> = {}) => ({ boardId: BOARD, clientMessageId: id, role: 'user', body: id, ...extra });
   const count = async (table: string) => (await sync.pg.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`)).rows[0]!.n;

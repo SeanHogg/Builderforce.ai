@@ -9,59 +9,52 @@ import { Html } from '@react-three/drei';
 import type { CSSProperties } from 'react';
 import { U } from '../../../compute/tasks/placement/levelGeometry';
 import { AGENT_WORLD_COPY_EN } from '../../../viewSpec/agentWorldCopy';
-import { sessionTone, standsOnGround, type StandingSession, type WorldSessions } from '../../../viewSpec/sessions/worldSessions';
+import { canChoose, chooseSession, isManaged } from '../../../viewSpec/sessions/sessionActions';
+import { standsOnGround, type WorldSessions } from '../../../viewSpec/sessions/worldSessions';
 import { wholeGround } from '../../../viewSpec/worldTowns';
 import { StageBusContext, type StageBus } from '../../anchor/stageBus';
-import { toneOf, type Ribbons } from '../field/ribbons';
+import { GROUND_ORDER } from '../field/groundOrder';
 import { useRibbonMesh } from '../field/useRibbonMesh';
 import { useWholeView } from '../field/useWholeView';
 import { WorkspaceSiteContext } from '../hq/siteContext';
 import type { WorldLayerProps } from '../worldLayers';
+import { drawArea } from './areaRibbons';
 import { groundRectOfArea, sessionAt } from './sessionGround';
 import { SessionPlates } from './SessionPlates';
+import { SessionWork } from './SessionWork';
 import { useGroundClicks } from './useGroundClicks';
 
-/** Over the land, under what stands or is drawn on it. */
-const AREA_Y = 0.02;
-const AREA_ORDER = 1;
-/** The mockup's: an area lies faintly on the land, the entered one clearly. */
-const FILL = { entered: 0.24, other: 0.12 } as const;
-const EDGE = { entered: 0.14, other: 0.08 } as const;
-
-export function SessionAreas(_props: WorldLayerProps) {
+export function SessionAreas({ world }: WorldLayerProps) {
     const bus = useContext(StageBusContext);
     const sessions = useContext(WorkspaceSiteContext)?.sessions;
-    return bus && sessions ? <Areas bus={bus} sessions={sessions} /> : null;
-}
-
-/** One session's ground: filled, and its edge drawn round it. */
-function drawArea(ribbons: Ribbons, { stand: { area } }: StandingSession, entered: boolean): void {
-    const tone = sessionTone(area.hue), rect = groundRectOfArea(area), how = entered ? 'entered' : 'other';
-    ribbons.strip([{ x: rect.x, z: area.y }, { x: rect.x, z: area.y + area.h }], area.w / 2, AREA_Y, toneOf(tone, FILL[how]));
-    ribbons.outline(rect, EDGE[how], AREA_Y, toneOf(tone, entered ? 1 : 0.8));
+    return bus && sessions ? <Areas bus={bus} sessions={sessions} line={world?.sessionLine} /> : null;
 }
 
 /** drei `Html` holds the labels' box still over the whole canvas. */
 const fillCanvas = (_object: unknown, _camera: unknown, size: { width: number; height: number }) => [size.width / 2, size.height / 2];
 const CLICK_THROUGH: CSSProperties = { pointerEvents: 'none' };
 
-function Areas({ bus, sessions }: { bus: StageBus; sessions: WorldSessions }) {
+function Areas({ bus, sessions, line }: { bus: StageBus; sessions: WorldSessions; line: string | undefined }) {
     const site = useContext(WorkspaceSiteContext);
     const copy = site?.copy ?? AGENT_WORLD_COPY_EN;
     const { entered, list } = sessions;
     const standing = useMemo(() => list.filter(standsOnGround), [list]);
-    const mesh = useRibbonMesh((ribbons) => { for (const session of standing) drawArea(ribbons, session, session.id === entered); }, [standing, entered], AREA_ORDER);
+    const mesh = useRibbonMesh((ribbons) => {
+        for (const { id, stand: { area } } of standing) drawArea(ribbons, groundRectOfArea(area), area.hue, id === entered, line);
+    }, [standing, entered, line], GROUND_ORDER.area);
     const places = site?.places;
     useWholeView(bus, useMemo(() => wholeGround(places ?? [], list), [places, list]), entered, site?.panelShare);
+    const choose = (id: string) => chooseSession(sessions, id);
     useGroundClicks(bus, (point) => {
         const id = sessionAt(point, standing.map((session) => ({ id: session.id, area: session.stand.area })));
-        return id && id !== entered ? id : null;
-    }, sessions.enter);
+        return id && canChoose(sessions, id) ? id : null;
+    }, choose);
 
     return <>
         <group scale={U}><primitive object={mesh} /></group>
         <Html fullscreen calculatePosition={fillCanvas} style={CLICK_THROUGH} zIndexRange={[1, 0]}>
-            <SessionPlates bus={bus} sessions={standing} entered={entered} copy={copy} onEnter={sessions.enter} />
+            <SessionPlates bus={bus} sessions={standing} entered={entered} copy={copy} onEnter={choose} />
         </Html>
+        {isManaged(sessions) ? <SessionWork bus={bus} sessions={sessions} copy={copy} panelShare={site?.panelShare} /> : null}
     </>;
 }

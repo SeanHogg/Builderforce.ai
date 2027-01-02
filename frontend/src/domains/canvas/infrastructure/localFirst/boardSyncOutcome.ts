@@ -12,7 +12,7 @@
  */
 
 import type { EntityDestination, JournalEvent, LocalFirstStore } from '@builderforce/local-first';
-import { CANVAS_BOARD, boardCreateKey } from './boardRecords';
+import { CANVAS_BOARD, CANVAS_EDGE, CANVAS_OBJECT, boardCreateKey, type EdgePayload } from './boardRecords';
 import { readBoardHeader } from './boardHeader';
 import { countHeldBack } from './heldBackRows';
 
@@ -56,13 +56,13 @@ export async function countBoardOwed(store: LocalFirstStore, boardId: string, de
 }
 
 /** Whether a journal event is the board's own or one of its children's. */
-const isEventOfBoard = (boardId: string) => {
+export const isEventOfBoard = (boardId: string) => {
   const createKey = boardCreateKey(boardId);
   return (event: Readonly<JournalEvent>): boolean => event.clientEntityId === boardId || event.dependsOn.includes(createKey);
 };
 
 /** The answer to every write on a board that was deleted in the workspace. */
-const BOARD_DELETED_CODE = 'canvas_board_deleted';
+export const BOARD_DELETED_CODE = 'canvas_board_deleted';
 
 /** Why what this device shows of a board is not what the server has: the board was deleted there, or a change of it was refused. */
 export type BoardRefusal = 'deleted' | 'refusal';
@@ -102,6 +102,29 @@ export async function boardRefusal(store: LocalFirstStore, boardId: string, dest
 /** {@link boardRefusal}, whatever the reason. */
 export const isBoardChangeRefused = async (store: LocalFirstStore, boardId: string, destination: EntityDestination): Promise<boolean> =>
   (await boardRefusal(store, boardId, destination)) !== undefined;
+
+/** The answer to a change of an object somebody else is editing, or of a connection to one (`syncedObjectLock.ts`). */
+const OBJECT_LOCKED_CODE = 'canvas_object_locked';
+
+/**
+ * The changes of this board that wait because somebody else is editing the object, by event id. A connection taken away with its own
+ * object is left out: nobody asked for that one, and it goes when the object goes.
+ */
+export async function changesHeldByLock(store: LocalFirstStore, boardId: string, destination: EntityDestination): Promise<string[]> {
+  const ofBoard = isEventOfBoard(boardId);
+  return store.read(async (tx) => {
+    const held: Array<Pick<JournalEvent, 'eventId' | 'entityType' | 'clientEntityId' | 'operation'>> = [];
+    await tx.scanPending((event) => { if (!event.deadLetter && event.holdDetail === OBJECT_LOCKED_CODE && ofBoard(event)) held.push(event); }, destination);
+    const isGone = async (objectId: string): Promise<boolean> => { const row = await tx.get(CANVAS_OBJECT, objectId); return !row || Boolean(row.deletedAt); };
+    const asked: string[] = [];
+    for (const event of held) {
+      const edge = event.entityType === CANVAS_EDGE && event.operation === 'delete' ? await tx.get<EdgePayload>(CANVAS_EDGE, event.clientEntityId) : undefined;
+      if (edge && (await isGone(edge.payload.source) || await isGone(edge.payload.target))) continue;
+      asked.push(event.eventId);
+    }
+    return asked;
+  });
+}
 
 /** Whether the board's creation was refused for the workspace's plan, and not accepted since. */
 export async function isBoardPlanLimited(store: LocalFirstStore, boardId: string, destination: EntityDestination): Promise<boolean> {

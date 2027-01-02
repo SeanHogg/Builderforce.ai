@@ -3,7 +3,18 @@
 .hosted { display:flex; min-width:0; max-width:100%; }
 /* MORE THAN IS IN SIGHT: a row that scrolls is shaded at the edge it goes on past. The shades stay at the row's edges; the two covers in
    the row's own colour scroll with what is in it, and hide a shade once its end is reached. Whatever box scrolls paints it. */
-.look { --bar-more:linear-gradient(to right, var(--bf-surface) 40%, transparent) left / 40px 100% no-repeat local, linear-gradient(to left, var(--bf-surface) 40%, transparent) right / 40px 100% no-repeat local, linear-gradient(to right, color-mix(in srgb, var(--bf-text) 35%, transparent), transparent) left / 20px 100% no-repeat scroll, linear-gradient(to left, color-mix(in srgb, var(--bf-text) 35%, transparent), transparent) right / 20px 100% no-repeat scroll, var(--bf-surface); }
+.look { --bar-more:linear-gradient(to right, var(--stage-bar-bg, var(--bf-surface)) 40%, transparent) left / 40px 100% no-repeat local, linear-gradient(to left, var(--stage-bar-bg, var(--bf-surface)) 40%, transparent) right / 40px 100% no-repeat local, linear-gradient(to right, color-mix(in srgb, var(--bf-text) 35%, transparent), transparent) left / 20px 100% no-repeat scroll, linear-gradient(to left, color-mix(in srgb, var(--bf-text) 35%, transparent), transparent) right / 20px 100% no-repeat scroll, var(--stage-bar-bg, var(--bf-surface)); }
+/* The design's buttons (`#townbar`): each in its own line, in the bar's text. */
+.look :global(.bf-iconbar .bf-iconbar__item) { padding:0 10px; border-color:var(--stage-bar-line, var(--bf-border)); color:var(--stage-bar-text, var(--bf-text)); font-size:var(--bf-font-ui-sm); }
+.look :global(.bf-iconbar .bf-iconbar__item:hover) { border-color:var(--stage-focus, var(--bf-accent)); }
+.look :global(.bf-iconbar [data-iconbar-item='build']) { background:color-mix(in srgb, var(--bf-accent) 18%, transparent); }
+.look :global(.bf-iconbar [data-iconbar-item='build'][aria-pressed='true']) { background:var(--bf-accent); color:var(--bf-on-accent); }
+.look :global(.bf-iconbar [data-iconbar-item='build'][aria-pressed='true']:focus-visible) { outline-color:var(--bf-on-accent); }
+/* Tools opens a menu, and looks it; the caret is not read out. */
+.look :global(.bf-iconbar [data-iconbar-item='menu'] .bf-iconbar__label)::after { content:' ▾' / ''; }
+/* Words where the World leaves room for all of them beside its panel and a docked chat (`data-bar-words`, `usePanelWidth`), else the
+   icons alone. Undo and redo are icons at any width. */
+:global([data-bar-words]) .look :global(.bf-iconbar__item:not([data-iconbar-item='undo'], [data-iconbar-item='redo']) .bf-iconbar__label) { position:static; width:auto; height:auto; margin:0; overflow:visible; clip-path:none; }
 .look > :global(.bf-iconbar) { background:var(--bar-more); }
 /* On a phone's canvas the bar itself scrolls (`worldObjectBar.module.css`). */
 @media (max-width:767px) { .web > :global(.bf-iconbar) { background:none; } }

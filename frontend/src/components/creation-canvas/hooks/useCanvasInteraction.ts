@@ -3,7 +3,7 @@ import { useCallback, useEffect } from 'react';
 import { addEdge, sameEnds, type Connection } from '@/domains/canvas/domain/boardGraph';
 import { outletForHandle } from '@/domains/workflow/domain/stepOutlets';
 import { stepConfigOf, stepKindOf } from '@/domains/workflow/domain/flowStepObject';
-import { type ConnectionStyle, edgeVisuals } from '@/lib/canvasConnectionStyle';
+import { edgeVisuals } from '@/lib/canvasConnectionStyle';
 import { trackActivity } from '@/lib/activity/tracker';
 import { canvasSurface } from '@/lib/canvasHost';
 import { creationSessionsApi } from '@/lib/builderforceApi';
@@ -13,13 +13,14 @@ import { activeBoardSession } from '@/domains/canvas/infrastructure/localFirst/b
 import { writeBrainDockPreferences } from '../brainDockPreferences';
 import type { BoardViewport } from '../boardCamera';
 import { carriedNodesOf } from '../canvasCarriedNodes';
-import { useCanvasDrawingSlice, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasRefsSlice, useCanvasSelection, useCanvasTurnSlice } from '../canvasBoardSlices';
+import { useCanvasDrawingSlice, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasRefsSlice, useCanvasTurnSlice } from '../canvasBoardSlices';
 import { creationObjectName } from '../creationObjectRegistry';
 import { useCanvasRoom, useCanvasSync } from '../canvasRuntimeContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useHostWorldPorts } from '../hostWorld/hostWorldContext';
 import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
 import { useCanvasDrawingPointer } from './useCanvasDrawingPointer';
+import { useConnectionEdits } from './useConnectionEdits';
 
 /** A failed outcome record never blocks the connection, but it is reported. */
 const reportOutcomeFailure = recordedFailure('Recording the connection reuse outcome', undefined);
@@ -28,11 +29,10 @@ export function useCanvasInteraction() {
   const { nodes, onNodesChange, edges, setEdges } = useCanvasGraph();
   const { t } = useCanvasI18nSlice();
   const { setNotice } = useCanvasNoticeWriters();
-  const { selectedIds } = useCanvasSelection();
   const { sessionId, persistence } = useCanvasSessionFacts();
   const { persistSnapshot, presenceLive, sendPresence } = useCanvasRoom();
   const { currentSnapshot, framedBoardRef, lockBlocked: connectLocked, heldByOthers: connectHeld } = useCanvasSync();
-  const { connectionKind, connectionStyle, setConnectionStyleState } = useCanvasDrawingSlice();
+  const { connectionKind, connectionStyle } = useCanvasDrawingSlice();
   const { guestLimit, modelRefusal } = useCanvasTurnSlice();
   const { hydratedRef, viewportRef } = useCanvasRefsSlice();
   const { setBrainDock } = useSessionDockSlice();
@@ -64,23 +64,7 @@ export function useCanvasInteraction() {
     }
   }, [connectHeld, connectionKind, connectionStyle, edges, nodes, persistence, sessionId, setEdges, setNotice, t]);
 
-  const removeConnection = useCallback((id: string) => setEdges((current) => current.filter((edge) => edge.id !== id)), [setEdges]);
-
-  /**
-   * Choose the connector style — and RESTYLE the connections between the selected objects.
-   *
-   * A style control that only armed the next draw would be unusable on a diagram that already exists. So one press does both, and
-   * the same `edgeVisuals` translation runs for the new edge and the existing ones.
-   */
-  const setConnectionStyle = useCallback((patch: Partial<ConnectionStyle>) => {
-    const next = { ...connectionStyle, ...patch };
-    setConnectionStyleState(next);
-    const chosen = new Set(selectedIds);
-    const between = (edge: { source: string; target: string }) => chosen.has(edge.source) && chosen.has(edge.target);
-    setEdges((edges) => (edges.some(between)
-      ? edges.map((edge) => (between(edge) ? { ...edge, ...edgeVisuals(next), data: { ...edge.data, connectionStyle: next } } : edge))
-      : edges));
-  }, [connectionStyle, selectedIds, setConnectionStyleState, setEdges]);
+  const connectionEdits = useConnectionEdits();
 
   /** Selecting the Brain Object reveals the dock instead of a second transcript. */
   const revealBrainDock = useCallback(() => setBrainDock((current) => {
@@ -141,5 +125,5 @@ export function useCanvasInteraction() {
     persistSnapshot(snapshot);
   }, [currentSnapshot, hydratedRef, persistSnapshot, persistence, presenceLive, sendPresence, sessionId, viewportRef]);
   const pointer = useCanvasDrawingPointer();
-  return { openBrainDock, revealBrainDock, setConnectionStyle, removeConnection, ...pointer, onCanvasNodesChange, onConnect, connectLocked, connectHeld, onViewportChange };
+  return { openBrainDock, revealBrainDock, ...connectionEdits, ...pointer, onCanvasNodesChange, onConnect, connectLocked, connectHeld, onViewportChange };
 }

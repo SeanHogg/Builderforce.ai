@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AgentWorldSurfaceProps, WorldSessions } from '@builderforce/knowledge-graph-view';
+import { IN_PAGE_HEADER, notOffered, worldHostProps, type AgentWorldSurfaceProps, type WorldSessions } from '@builderforce/knowledge-graph-view';
 
 const seen = vi.hoisted(() => ({ mounted: 0, gone: 0, props: undefined as unknown }));
 
@@ -26,15 +26,20 @@ import { useWorldStage, WorldStageProvider } from './worldStage';
 const Board = createContext('none');
 const Composer = () => <p data-testid="composer">{useContext(Board)}</p>;
 const sessions = (entered: string | null): WorldSessions => ({ list: [], entered, taken: [], enter: () => {}, setArea: async () => ({ ok: true }) });
+const NONE = notOffered('noSession');
+const offers = (entered: string | null) => worldHostProps({
+  editing: entered === null ? NONE : { editable: true } as unknown as NonNullable<AgentWorldSurfaceProps['editing']>,
+  people: entered === null ? NONE : [],
+  interior: NONE, room: NONE, roomTab: NONE, recorded: NONE, sessionAgents: <></>, controls: IN_PAGE_HEADER,
+  sessions: sessions(entered), towns: NONE, build: NONE, notices: [],
+});
 const own = (entered: string | null): WorldShellProps => ({
   sitesSink: null,
   stage: <canvas data-testid="ground" />,
-  sessions: sessions(entered),
+  ...offers(entered),
   ...(entered !== null && {
     session: { name: entered },
-    editing: { editable: true } as unknown as NonNullable<AgentWorldSurfaceProps['editing']>,
     places: [{ id: `object:${entered}`, title: entered, landmark: 'card' as const }],
-    people: [],
     onPlace: () => {},
     prompt: <Composer />,
     objectView: { title: entered, running: false, onClose: () => {}, body: <p>opened in {entered}</p> },

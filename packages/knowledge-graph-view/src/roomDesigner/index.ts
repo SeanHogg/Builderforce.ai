@@ -11,6 +11,7 @@ export { useFurnitureDesigner, type FurnitureDesigner } from './useFurnitureDesi
 export { ROOM_DESIGNER_LABELS_EN, roomDesignerLabelsFrom } from './roomDesignerLabels';
 export { ROOM_STRUCTURE_LABELS_EN } from './roomStructureLabels';
 export { refusalText, roomPieceNames, UploadNeedsAccount } from './roomWords';
+export type { ArrangeAnswer, ArrangePlan, ArrangeStep, LeftOut, WorldArranger } from '../stage/world/worldFile/arrangement';
 export { useRoomView, type RoomLevelChoice, type RoomView } from './roomView';
 export type {
     RoomBindingChoice, RoomBindingLists, RoomDesignerLabels, RoomDesignerPorts, RoomDesignerRoom, RoomDesignerRooms, RoomOpened, RoomPieceSelection,

@@ -69,7 +69,8 @@ export function bindBoardToAccount(ctx: BoardWriteContext, boardId: string, dest
       outcome.events += 1;
     };
 
-    const movedHeader = await rebind(header);
+    // A draft that was put away comes back: it is the workspace's session now, and `putAway` is a draft's (`putAwayDrafts.ts`).
+    const movedHeader = await rebind(header.payload.putAway ? { ...header, payload: { ...header.payload, putAway: null } } : header);
     outcome.records += 1;
     // The board's creating write is v1 by rule, whatever local version it was edited up to while unbound:
     // it is the key every child waits on.

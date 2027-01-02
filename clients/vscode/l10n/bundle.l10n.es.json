@@ -2017,6 +2017,7 @@
   "Unreadable tool call — asking again ({attempt} of {max})": "Llamada a herramienta ilegible — volviendo a pedirla ({attempt} de {max})",
   "Show execution steps": "Mostrar los pasos de ejecución",
   "Could not save your rating: {reason}": "No se pudo guardar tu valoración: {reason}",
+  "The agent could not join this chat, so Brain would answer instead. Check that you are signed in and online, then give it the task again.": "El agente no pudo unirse a este chat, así que Brain respondería en su lugar. Comprueba que has iniciado sesión y tienes conexión, y vuelve a darle la tarea.",
   "The launcher environment \"{0}\" is no longer running.": "El entorno del lanzador «{0}» ya no se está ejecutando.",
   "The launcher environment \"{0}\" has no service \"{1}\".": "El entorno del lanzador «{0}» no tiene el servicio «{1}».",
   "\"{0}\" needs a service.": "«{0}» necesita un servicio.",

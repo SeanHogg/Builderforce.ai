@@ -23,7 +23,7 @@ import { readPublicBoardGraph } from '../publicApi/publicCanvasBoardService';
 import type { GraphObjectInput } from './creationGraphWriter';
 import { isUuid } from '../../domain/shared/uuid';
 import type { AgentAssignment } from '../agent/agentAssignmentModel';
-import { accessLevelFor, parseSessionAgentAccess } from '../canvas/agents/sessionAgentAccess';
+import { accessLevelFor, HIDDEN_OBJECTS_NOTE, parseSessionAgentAccess } from '../canvas/agents/sessionAgentAccess';
 import { findSessionAgents } from '../canvas/agents/sessionAgentAssignments';
 import { agentRefsOf } from '../canvas/agents/sessionAgentIdentity';
 import { resolveSessionAccess } from './sessionAccess';
@@ -80,10 +80,12 @@ function fieldText(value: unknown): string | null {
 /**
  * The board as prompt text: one entry per object with its kind, title, status, summary
  * and readable fields. Pure, so what an agent is told is testable without a database.
+ * `someHidden`: the board has objects that are not in `objects`. That is said, also when
+ * none are left to list, and the count is of the listed ones alone.
  */
-export function canvasBoardDigest(boardTitle: string | null | undefined, objects: readonly GraphObjectInput[]): string | null {
+export function canvasBoardDigest(boardTitle: string | null | undefined, objects: readonly GraphObjectInput[], someHidden = false): string | null {
   const work = objects.filter((object) => !SKIPPED_KINDS.has(object.kind));
-  if (!work.length) return null;
+  if (!work.length && !someHidden) return null;
   const entries: string[] = [];
   let used = 0;
   for (const object of work) {
@@ -108,7 +110,8 @@ export function canvasBoardDigest(boardTitle: string | null | undefined, objects
     `This conversation is taking place on the Creation Canvas board "${clipText(boardTitle || 'Untitled board', 120)}". `,
     'The board IS the team\'s current work: answer from it first, and never say something does not exist when it is listed below. ',
     'You cannot change the board from this reply — Brain on the canvas does that — so say what should be made and let it build.\n\n',
-    `Board objects (${work.length}${shown}):\n`,
+    ...(someHidden ? [`${HIDDEN_OBJECTS_NOTE}\n\n`] : []),
+    work.length ? `Board objects${someHidden ? ' you can see' : ''} (${work.length}${shown}):\n` : 'Board objects you can see: none.',
     entries.join('\n'),
   ].join('');
 }
@@ -127,11 +130,21 @@ export function objectsForReply<T extends { id: string }>(
   return access ? objects.filter((object) => accessLevelFor(access, object.id) !== 'none') : [];
 }
 
+/** The digest an agent with these assignments is given of a board: what `objectsForReply` leaves it, and whether that is all. */
+export function boardDigestForReply(
+  boardTitle: string | null | undefined,
+  objects: readonly GraphObjectInput[],
+  assignments: readonly Pick<AgentAssignment, 'session'>[],
+): string | null {
+  const readable = objectsForReply(objects, assignments);
+  return canvasBoardDigest(boardTitle, readable, readable.length < objects.length);
+}
+
 /**
  * The digest of the board a message came from, for the person asking — or null when
  * the message carries no board, or the asker is not a member of it (answered exactly
  * like "no board", so an id cannot be probed through an agent's reply). `agentRef`:
- * the agent that answers, whose digest follows `objectsForReply`.
+ * the agent that answers, whose digest is `boardDigestForReply`.
  */
 export async function loadCanvasBoardGrounding(
   db: Db,
@@ -149,5 +162,5 @@ export async function loadCanvasBoardGrounding(
     readPublicBoardGraph(db, env, access.session),
     findSessionAgents(db, env, { tenantId, sessionId: access.session.id }, agentRefsOf(agentRef)),
   ]);
-  return canvasBoardDigest(access.session.title, objectsForReply(graph.objects, assignments));
+  return boardDigestForReply(access.session.title, graph.objects, assignments);
 }

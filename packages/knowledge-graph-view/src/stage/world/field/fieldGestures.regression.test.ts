@@ -68,6 +68,21 @@ describe('the field’s gestures', () => {
     });
 });
 
+describe('a place for something that may also be drawn', () => {
+    it('regression: the pointer shows it, and a press is a mark of its own that never turns the camera', () => {
+        gesture = 'area';
+        send('pointermove', 20, 20);
+        expect(ports.onPlaceMove).toHaveBeenCalledWith({ x: 20, z: 20 });
+        send('pointerdown', 20, 20); send('pointermove', 60, 50); send('pointerup', 60, 50); send('click', 60, 50);
+        expect(ports.onMarkEnd).toHaveBeenCalledWith([{ x: 20, z: 20 }, { x: 60, z: 50 }]);
+        send('pointerdown', 30, 30); send('pointerup', 30, 30); send('click', 30, 30);
+        expect(ports.onMarkEnd).toHaveBeenLastCalledWith([{ x: 30, z: 30 }]);
+        expect(ports.onPlace).not.toHaveBeenCalled();
+        expect(stageDown).not.toHaveBeenCalled();
+        expect(stageClick).not.toHaveBeenCalled();
+    });
+});
+
 describe('with the stage’s own camera gestures on the same box', () => {
     let unbindCamera: () => void;
     const point = (type: string, id: number, x: number, y: number, pointerType = 'touch') =>

@@ -41,6 +41,19 @@ export type WorkspaceId = number | string | null | undefined;
 const ownBuiltinOf = (ref: string, workspaceId: WorkspaceId) =>
   (isSeat(ref) || workspaceId === null || workspaceId === undefined || ref.endsWith(`-t${workspaceId}`) ? builtinAgentOf(ref) : undefined);
 
+/**
+ * What an agent is compared by, whichever way a ref names it: two refs are one agent when this is equal. One of the workspace's
+ * built-in agents is its kind (`seat:finance` and `cfo-t12` are the CFO), a hired one is never ours, any other is its id.
+ */
+export function agentIdentities(members: readonly TeamRosterMember[], workspaceId?: WorkspaceId): (ref: string) => string {
+  const listed = new Map(members.flatMap((member) => (member.kind === 'agent' ? [[member.id, member] as const] : [])));
+  return (ref) => {
+    const member = listed.get(ref);
+    const builtin = member ? (member.hired ? undefined : builtinOf(member)) : ownBuiltinOf(ref, workspaceId);
+    return builtin?.kind ?? ref;
+  };
+}
+
 /** By area, its lead first, then by name; agents of no area last. */
 export function sessionAgentOptions(
   members: readonly TeamRosterMember[],
@@ -116,6 +129,13 @@ export function pickerGroups(options: readonly SessionAgentOption[]): { group: P
 /** What each of the workspace's agents is called now, by agent id: an assignment keeps the name it was saved with. */
 export const memberNames = (members: readonly TeamRosterMember[]): ReadonlyMap<string, string> =>
   new Map(members.flatMap(({ kind, id, name }) => (kind === 'agent' ? [[id, name] as const] : [])));
+
+/** What each assigned agent is called now, by the ref it is assigned under; the name it was saved with only when no list knows it any more. */
+export const assignedNames = (members: readonly TeamRosterMember[], assigned: readonly SessionAgent[], workspaceId?: WorkspaceId): ReadonlyMap<string, string> =>
+  new Map(sessionAgentOptions(members, [], assigned, workspaceId).map(({ ref, name }) => [ref, name]));
+
+/** The kinds that join a chat turn and answer it in their own name. */
+export const ANSWERS_TURN: ReadonlySet<SessionAgentKind> = new Set<SessionAgentKind>(['workforce', 'builtin']);
 
 /** The areas the workspace gave its own agents, by agent id: what the colour rule cannot know by itself. */
 export const memberAreas = (members: readonly TeamRosterMember[]): ReadonlyMap<string, AgentArea> =>

@@ -60,7 +60,7 @@ export const RAILS: readonly Rail[] = STAGES.slice(1).flatMap((to, i) => {
 /** The tallest point: the highest platform plus its server. */
 export const TOP_HEIGHT = Math.max(...STAGES.map((s) => s.height)) + SERVER.height;
 
-const SOLIDS: readonly LandmarkPart[] = [
+export const SOLIDS: readonly LandmarkPart[] = [
     ...slab('blue', PAD.width, PAD.depth, PAD.height),
     ...each(STAGES, ({ x, height, light }) => [
         box('dark', x, 0.04, 0, PLATFORM_SIDE - 0.06, height - 0.14, PLATFORM_SIDE - 0.06, { r: 0.14 }), box(`!${light}`, x, height - 0.1, 0, PLATFORM_SIDE - 0.02, 0.04, PLATFORM_SIDE - 0.02, { r: 0.15 }),

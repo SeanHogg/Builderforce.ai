@@ -7,6 +7,7 @@ import type {
   CanvasRoomDesign, DataClassification, RoomFurnitureKind, RoomLayer, RoomLevel, RoomPieceBinding,
 } from '@builderforce/creation-canvas-contract';
 import type { TwinModel } from './twinModel';
+import type { TwinWorld } from './twinWorld';
 
 /** How private each named field is. A `confidential` or `restricted` one is never written. Not listed: it may be shared. */
 export type TwinClassified<Field extends string> = Partial<Record<Field, DataClassification>>;
@@ -56,6 +57,8 @@ export interface TwinDocument {
   layers: TwinLayer[];
   pieces: TwinPiece[];
   models: TwinModel[];
+  /** How the World round the office was arranged. Absent for a level, an object or an office alone. */
+  world?: TwinWorld;
   fields?: TwinField[];
   classified?: TwinClassified<'name'>;
 }

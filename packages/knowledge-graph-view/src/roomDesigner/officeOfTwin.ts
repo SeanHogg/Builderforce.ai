@@ -1,14 +1,9 @@
+import { isAroundOffice } from '@builderforce/creation-canvas-contract';
 import type { TwinDocument } from '@builderforce/stage3d/models';
 
-/** The one piece (and its model) an export of the whole World puts around the office. A design's own pieces never have this id. */
-export const SURROUNDINGS_ID = 'world:surroundings';
-
-/** The arrangement a file of ours holds, or null for any other file. What stood around the office is the World's own to draw. */
+/** The office a file of ours holds, or null for any other file. What stood around it, and the arrangement of that, are the World's own. */
 export function officeOfTwin(twin: TwinDocument | null): TwinDocument | null {
     if (!twin) return null;
-    return {
-        ...twin,
-        pieces: twin.pieces.filter(({ id }) => id !== SURROUNDINGS_ID),
-        models: twin.models.filter(({ id }) => id !== SURROUNDINGS_ID),
-    };
+    const { world: _arrangement, pieces, models, ...office } = twin;
+    return { ...office, pieces: pieces.filter(({ id }) => !isAroundOffice(id)), models: models.filter(({ id }) => !isAroundOffice(id)) };
 }

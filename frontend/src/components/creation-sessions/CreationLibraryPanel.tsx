@@ -18,7 +18,9 @@ import { SessionActionBar, type SessionMenuAction } from './SessionActionBar';
 import { creationLibraryDescriptor } from './creationLibraryDescriptor';
 import { useCreateCanvas } from './useCreateCanvas';
 import { useCreationLibrary } from './useCreationLibrary';
-import { useCreationLibraryActions } from './useCreationLibraryActions';
+import { SessionMergeNote } from './SessionMergeNote';
+import { sessionsCameBack, unmergeSessions, useCreationLibraryActions } from './useCreationLibraryActions';
+import { useLibraryInWorld, useReloadWithWorld } from './libraryInWorld';
 import styles from './CreationLibrary.module.css';
 
 /**
@@ -47,16 +49,20 @@ import styles from './CreationLibrary.module.css';
  */
 export function CreationLibraryPanel() {
   const t = useTranslations('creationCanvas');
+  const tw = useTranslations('agentWorldShell');
   const fmt = useFormat();
   const searchParams = useSearchParams();
 
   const library = useCreationLibrary();
   const create = useCreateCanvas();
+  const world = useLibraryInWorld(library.reload);
   // Collection's bulk bar clears its own selection and refetches the source; the
-  // library reload below is what makes that refetch real.
+  // reload below is what makes that refetch real. What is done here shows on the
+  // ground of the World the library stands in too.
+  const reload = useReloadWithWorld(library.reload, world);
   const actions = useCreationLibraryActions({
     status: library.status,
-    reload: library.reload,
+    reload,
     reloadFolders: library.reloadFolders,
     clearSelection: () => undefined,
   });
@@ -89,6 +95,11 @@ export function CreationLibraryPanel() {
     headers: { title: t('libraryColTitle'), kind: t('libraryColKind'), folder: t('libraryColFolder'), updated: t('libraryColUpdated') },
     facetLabel: (item: CreationLibraryItem) => t(`facet.${item.facet}` as never),
     formatDate: (iso: string) => fmt.date(iso),
+    mergeTwo: world?.mergeTwo,
+    mergeNote: (targetId, sourceIds) => <SessionMergeNote targetId={targetId} sourceIds={sourceIds} />,
+    undoMerge: unmergeSessions,
+    refuseMerge: actions.refuseMerge,
+    cameBack: sessionsCameBack,
     onOpen: (item: CreationLibraryItem) => { void actions.open(item); },
     renderCard: (item: CreationLibraryItem) => (
       <CreationSessionTile
@@ -117,8 +128,10 @@ export function CreationLibraryPanel() {
             onRename={(title) => actions.rename(item.sessionId!, title)}
             onMove={(folder) => actions.move(item.sessionId!, folder)}
             onMerge={library.status === 'active' ? (sourceId) => actions.merge(item.sessionId!, [sourceId]) : undefined}
+            mergeNote={(sourceId) => <SessionMergeNote targetId={item.sessionId!} sourceIds={[sourceId]} />}
             onDelete={() => actions.remove([item.sessionId!])}
             extraActions={([
+              ...(world?.has(item.sessionId) ? [{ id: 'world-details', label: tw('sessionDetails'), icon: 'info' as const, run: () => world.details(item.sessionId!) }] : []),
               { id: 'pin', label: item.pinned ? t('unpinSession') : t('pinSession'), icon: 'pin', run: () => actions.pin(item) },
               { id: 'duplicate', label: t('duplicateSession'), icon: 'copy', run: () => actions.duplicate(item.sessionId!) },
               { id: 'share', label: t('shareSession'), icon: 'link', run: () => actions.share(item.sessionId!) },
@@ -128,7 +141,7 @@ export function CreationLibraryPanel() {
         )}
       </CreationSessionTile>
     ),
-  }), [t, fmt, actions, projectLabel, library.toggleFolderFilter, library.folderFilter, library.folderOptions, library.projects, library.sessions, library.status]);
+  }), [t, tw, fmt, actions, projectLabel, world, library.toggleFolderFilter, library.folderFilter, library.folderOptions, library.projects, library.sessions, library.status]);
 
   // Sorting and paging are the Collection's; a local source applies them over the
   // rows the hook has loaded. The Collection owns the sort/paging state, so the
@@ -139,7 +152,7 @@ export function CreationLibraryPanel() {
         <div className={styles.libraryIntro}><h2>{t('dashboardTitle')}</h2><p>{t('dashboardSubtitle')}</p></div>
         <div className={styles.libraryControls}>
           <button
-            onClick={() => void create.createBlank()}
+            onClick={() => (world ? world.start() : void create.createBlank())}
             disabled={create.creating || create.limitReached}
             title={create.limitReached ? t('sessionLimitHint') : undefined}
             className="btn btn-primary"
@@ -158,7 +171,7 @@ export function CreationLibraryPanel() {
         onArchivedChange={(next) => library.setStatus(next === 'only' ? 'archived' : 'active')}
         search={library.query}
         onSearchChange={library.setQuery}
-        reload={library.reload}
+        reload={reload}
         fetchAllIds={() => Promise.resolve(rows.filter((item) => item.sessionId).map((item) => item.sessionId!))}
       >
         <CreationFolderBar

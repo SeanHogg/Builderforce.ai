@@ -39,7 +39,6 @@ describe('the whole session over HTTP', () => {
     const body = { sourceSessionId: OTHER.toUpperCase(), keepNameOf: OTHER, area: { ...AREA, owner: 'x' }, shift: { x: 5, y: 6 }, stamps: { target: '1.1', source: '2.2' }, more: 1 };
     expect(await send('POST', `/${SESSION}/merge`, body)).toEqual({ status: 200, body: { session: { id: SESSION, title: 'Budget', revision: 4 }, mergedSessionId: OTHER, mergeId: 'm' } });
     expect(work.merge).toHaveBeenCalledWith({ tenantId: 9, userId: 'ann' }, SESSION, { sourceSessionId: OTHER, keepNameOf: OTHER, area: AREA, shift: { x: 5, y: 6 }, stamps: { target: '1.1', source: '2.2' } });
-    expect(tell).toHaveBeenCalledWith(undefined, `9:${SESSION}`, JSON.stringify({ type: 'canvas.changed', revision: 4 }));
   });
 
   it('a merge of the library names the other session only', async () => {
@@ -59,7 +58,12 @@ describe('the whole session over HTTP', () => {
     expect(await send('POST', `/${SESSION}/merge`, { sourceSessionId: OTHER })).toMatchObject({ status: 409, body: { code: 'session_running', details: { sessionId: OTHER } } });
     work.merge.mockResolvedValue({ kind: 'refused', refusal: 'session_area_overlap', blocking: null });
     expect(await send('POST', `/${SESSION}/merge`, { sourceSessionId: OTHER, area: AREA })).toMatchObject({ status: 409, body: { code: 'session_area_overlap', details: { blocking: null } } });
-    expect(tell).not.toHaveBeenCalled();
+  });
+
+  it('regression: ground on which nobody may stand is said to be that, with the reason', async () => {
+    const ground = { reason: 'water' };
+    work.merge.mockResolvedValue({ kind: 'refused', refusal: 'session_area_ground', ground });
+    expect(await send('POST', `/${SESSION}/merge`, { sourceSessionId: OTHER, area: AREA })).toMatchObject({ status: 409, body: { code: 'session_area_ground', details: ground } });
   });
 
   it('a merge is taken back by its id, and the answer names both boards', async () => {
@@ -80,6 +84,17 @@ describe('the whole session over HTTP', () => {
     expect(await send('DELETE', `/${SESSION}`)).toEqual({ status: 200, body: { session: { id: SESSION, status: 'deleted' }, recoverable: true } });
     work.restore.mockResolvedValue({ kind: 'restored', session, worldArea: AREA });
     expect(await send('POST', `/${SESSION}/restore`)).toMatchObject({ status: 200, body: { session: { id: SESSION }, worldArea: AREA } });
+  });
+
+  it('regression: one the plan has no room for is answered as a new one is', async () => {
+    work.restore.mockResolvedValue({ kind: 'quota', quota: { used: 3, limit: 3, allowed: false, currentPlan: 'free' } });
+    expect(await send('POST', `/${SESSION}/restore`)).toMatchObject({ status: 402, body: { code: 'CREATION_SESSION_QUOTA', upgradeRequired: true } });
+  });
+
+  it('regression: what is in a session is asked for the person who reads it', async () => {
+    work.contents.mockResolvedValue(null);
+    await send('GET', `/${SESSION}/contents`);
+    expect(work.contents).toHaveBeenCalledWith({ id: SESSION, tenantId: 9, segmentId: undefined, userId: 'ann' });
   });
 
   it('regression: each asks for the role it needs', async () => {

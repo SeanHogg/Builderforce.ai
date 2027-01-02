@@ -10,9 +10,11 @@ import { useUnlitMaterial, useWorldMaterial } from '../worldMaterial';
 import type { SolidsProps } from './InstancedSolids';
 import { mergeSolids, paintMerged } from './mergeSolids';
 
-const VERTEX_COLOURS = { vertexColors: true } as const;
+/** A material for merged solids takes its colours from their vertices. */
+export const VERTEX_COLOURS = { vertexColors: true } as const;
 
-function useMerged<Tone extends string>({ solids, tones }: Pick<SolidsProps<Tone>, 'solids' | 'tones'>) {
+/** One list as one painted geometry, for an owner that draws it several times; freed with that owner. */
+export function useMerged<Tone extends string>({ solids, tones }: Pick<SolidsProps<Tone>, 'solids' | 'tones'>) {
     const invalidate = useThree((state) => state.invalidate);
     const merged = useMemo(() => mergeSolids(solids), [solids]);
     useEffect(() => () => merged.geometry.dispose(), [merged]);

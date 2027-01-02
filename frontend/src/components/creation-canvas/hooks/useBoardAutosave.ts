@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { boardSignature } from '@/domains/canvas/application/PersistCanvas';
 import type { BoardState } from '@/domains/canvas/infrastructure/localFirst/boardSession';
 import { draftTouched, isUntouchedDraft, nothingOnBoard } from '@/domains/canvas/infrastructure/localFirst/hostDrafts';
+import { offerWaitingSave } from '@/domains/canvas/infrastructure/localFirst/waitingSaves';
 import { useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
 import { reportLocalFirstFailure } from '@/lib/localFirst/reportLocalFirstFailure';
 import { useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasRefsSlice } from '../canvasBoardSlices';
@@ -42,6 +43,10 @@ export function useBoardAutosave({ ensureBoardSession }: Pick<ReturnType<typeof 
   const savedTimelineRef = useRef<typeof timeline | null>(null);
   /** What the newest save under way is writing, until it is done. */
   const sending = useRef<{ graph: string; timeline: typeof timeline } | null>(null);
+  /** The newest save to end failed. It may have been written all the same, so nothing is known to be saved until one gets through. */
+  const unsure = useRef(false);
+  /** Whether the newest save got through, once it is done. */
+  const through = useRef<Promise<boolean>>(Promise.resolve(true));
   const waiting = useRef<PendingSave | null>(null);
   /** The save of what is on screen now, whether it waits, runs or is done. */
   const newest = useRef<PendingSave | null>(null);
@@ -69,28 +74,34 @@ export function useBoardAutosave({ ensureBoardSession }: Pick<ReturnType<typeof 
       const ended = () => { if (sending.current === sent) sending.current = null; };
       noteSaveState();
       const state: BoardState = { board: { nodes, edges }, timeline: timelineToLocal(timeline), viewport: viewportRef.current };
-      void ensureBoardSession(state)
+      through.current = ensureBoardSession(state)
         .then((session) => session.commit(state))
         .then((result) => {
           ended();
+          unsure.current = false;
           lastSavedGraphRef.current = sent.graph;
           savedTimelineRef.current = timeline;
           if (result.conflicts.length > 0) setNotice(t('noticeConflictsHeld', { count: result.conflicts.length }));
           noteSaveState();
           problems.saved(nodes.map(({ id }) => id));
+          return true;
         })
         .catch((error: unknown) => {
           ended();
+          unsure.current = true;
           reportLocalFirstFailure('canvasAutosave', error);
           // It waits again, for when the board goes, unless a later edit has taken its place.
           if (newest.current === pending) waiting.current = pending;
           const text = t('noticeSaveFailed');
           setNotice(text);
           problems.saveFailed({ text, retry });
+          return false;
         });
     };
-    // Against the save under way while there is one: an edit taken back meanwhile is an edit of what that save writes.
+    // Against the save under way while there is one: an edit taken back meanwhile is an edit of what that save writes. After a save that
+    // failed, an edit taken back is sent too: the session writes only what its store does not have, and the problem goes when that got through.
     const changed = () => {
+      if (!sending.current && unsure.current) return true;
       const last = sending.current ?? { graph: lastSavedGraphRef.current, timeline: savedTimelineRef.current };
       return signature() !== last.graph || timeline !== last.timeline;
     };
@@ -111,6 +122,8 @@ export function useBoardAutosave({ ensureBoardSession }: Pick<ReturnType<typeof 
       if (last?.changed()) last.save();
     };
     window.addEventListener('pagehide', flush);
-    return () => { window.removeEventListener('pagehide', flush); flush(); };
-  }, [ensureBoardSession, onScreen]);
+    // And when the board is put away: a save after that would bring it back (`updateLocalCreationSession`).
+    const stopOffering = offerWaitingSave(sessionId, () => { flush(); return through.current; });
+    return () => { window.removeEventListener('pagehide', flush); stopOffering(); flush(); };
+  }, [ensureBoardSession, onScreen, sessionId]);
 }

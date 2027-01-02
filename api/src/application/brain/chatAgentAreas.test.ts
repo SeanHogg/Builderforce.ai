@@ -20,3 +20,9 @@ it('regression: a chat names its agents with the area each was given, in the one
   ]);
   expect(where).toHaveBeenCalledTimes(1);
 });
+
+it('regression: a built-in seat nobody fills is listed by its own name and area', async () => {
+  const db = { select: () => ({ from: () => ({ where: async () => [] }) }) };
+  const list = async () => [{ id: 'a-1', agentRef: 'seat:finance' }];
+  expect(await listChatAgents({ db, assignments: { list } } as never, 3, 7, 'u-1')).toMatchObject([{ agentRef: 'seat:finance', name: 'CFO', builtinKind: 'cfo', area: 'measure' }]);
+});

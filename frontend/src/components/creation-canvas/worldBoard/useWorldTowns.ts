@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import type { AreaLead } from '@builderforce/agent-world/stage';
 import type { TownHue, TownId, WorldTown, WorldTownPlace } from '@builderforce/knowledge-graph-view';
 import { townNeeds, usePlaceNeeds, type PlaceNeeds } from '@/components/navigation/placeNeeds';
 import { useNewCanvas } from '@/components/navigation/useNewCanvas';
@@ -10,6 +11,8 @@ import type { Stage } from '@/lib/navGroups';
 import { appBuildingId, MOST_APP_BUILDINGS } from '@/lib/canvas/appBuilding';
 import { useInstalledCapabilityApps } from '@/lib/marketplace/useInstalledCapabilityApps';
 import { AREA_ICONS, besideSessions, firstReachable, groundRows, IDEA_ROWS, railRows, type Place, type PlaceView } from '@/lib/navPlaces';
+import { workspaceLeads } from '@/lib/sessionAgents/workspaceLeads';
+import { useTeamRoster } from '@/lib/team/useTeamRoster';
 import { useViewerSession } from '@/lib/viewerSession';
 
 interface TownDef { id: TownId; stage: Stage; hue: TownHue }
@@ -34,6 +37,8 @@ interface TownInputs {
   create(): void;
   /** The workspace's installed apps, each by the name a person reads. */
   apps?: readonly { id: string; name: string; icon: string; homePath: string }[];
+  /** Who leads each area. */
+  leads?: readonly AreaLead[];
 }
 
 interface Standing extends Pick<WorldTownPlace, 'ground'> { id: string; labelKey: string; icon: string; needs: number; open(): void }
@@ -62,9 +67,9 @@ const appsStanding = ({ apps = [], go }: TownInputs): WorldTownPlace[] => apps.s
 
 /** The towns of the World from the menu's own registry (`navPlaces`): a place this account does not have is not there. */
 export function townsOf(inputs: TownInputs): WorldTown[] {
-  const { places, needs, nameOf } = inputs;
+  const { places, needs, nameOf, leads } = inputs;
   return TOWNS.map(({ id, stage, hue }) => ({
-    id, hue, icon: stage === 'admin' ? 'person' : AREA_ICONS[stage], name: nameOf(`stage.${stage}`), needs: townNeeds(needs, places, stage),
+    id, hue, lead: leads?.find(({ area }) => area === id), icon: stage === 'admin' ? 'person' : AREA_ICONS[stage], name: nameOf(`stage.${stage}`), needs: townNeeds(needs, places, stage),
     places: [
       ...standingIn(stage, inputs).map(({ labelKey, ...row }): WorldTownPlace => ({ ...row, name: nameOf(labelKey) })),
       ...(stage === 'reach' ? appsStanding(inputs) : []),
@@ -77,7 +82,10 @@ export function useWorldTowns(): WorldTown[] {
   const router = useRouter();
   // Without the web's own sign-in (the editor), a workspace the host handed over is being signed in.
   const auth = useOptionalAuth();
-  const { hasTenant } = useViewerSession();
+  const { ready, hasTenant, tenantId } = useViewerSession();
+  // The roster every other reader of it shares. Signed out nothing is asked: the leads are the built-in ones.
+  const { members } = useTeamRoster(hasTenant);
+  const leads = useMemo(() => workspaceLeads(members, { ready, hasTenant, tenantId }), [members, ready, hasTenant, tenantId]);
   const isAuthenticated = auth ? auth.isAuthenticated : hasTenant;
   const { groups, places } = useNavPlaces();
   const needs = usePlaceNeeds(groups, places);
@@ -85,7 +93,7 @@ export function useWorldTowns(): WorldTown[] {
   const installed = useInstalledCapabilityApps(), named = useTranslations('apps');
   const apps = useMemo(() => installed.map(({ id, nameKey, homePath }) => ({ id, name: named(`${nameKey}.name` as never), icon: nameKey, homePath })), [installed, named]);
   return useMemo(() => townsOf({
-    places, needs, apps, nameOf: (key) => t(key as never), reachable: (href) => hrefReachable(href, isAuthenticated), go: (href) => router.push(href),
+    places, needs, apps, leads, nameOf: (key) => t(key as never), reachable: (href) => hrefReachable(href, isAuthenticated), go: (href) => router.push(href),
     create: () => { void newCanvas(); },
-  }), [places, needs, apps, t, isAuthenticated, router, newCanvas]);
+  }), [places, needs, apps, leads, t, isAuthenticated, router, newCanvas]);
 }

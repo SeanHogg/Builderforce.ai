@@ -64,7 +64,7 @@ function Field({ bus, site, colors, world, shadows }: WorldLayerProps & { bus: S
             {editing?.people && <PeopleSelections people={editing.people} objects={objects} preview={preview} />}
             {editing && <FieldOutlines editing={editing} objects={objects} preview={preview} focus={world?.worldFocus ?? colors.worldAccent} blocked={colors.errorText} />}
         </group>
-        {standing.length > 0 && <ObjectNames bus={bus} objects={standing} selected={editing?.selected ?? NONE_SELECTED} preview={preview} world={world} />}
+        {standing.length > 0 && <ObjectNames bus={bus} objects={standing} selected={editing?.selected ?? NONE_SELECTED} preview={preview} />}
         {waiting.length > 0 && <FieldWaiting bus={bus} waiting={waiting} preview={preview} open={openPlace} use={groundUse(editing)} />}
         {/* By the session: a gesture under way in one ends with it, and is never finished in another. */}
         {editing && <FieldEditing key={site.sessions?.entered ?? ''} bus={bus} editing={editing} objects={objects} preview={preview} />}

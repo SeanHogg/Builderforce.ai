@@ -7,7 +7,7 @@ import type { BoardState, HostWorldPorts } from '@builderforce/knowledge-graph-v
 import type { HostedBoardProps } from '../visualization/useHostedBoard';
 import { cleanup, fireEvent, render, screen } from '../visualization/reactHarness.test-util';
 
-const h = vi.hoisted(() => ({ post: vi.fn(), auth: { state: 'ready', retry: vi.fn(async () => undefined) }, broken: false }));
+const h = vi.hoisted(() => ({ post: vi.fn(), auth: { state: 'ready', retry: vi.fn(async () => undefined) }, broken: false, props: vi.fn() }));
 vi.mock('../bridge/vscodeBridge', () => ({ post: h.post }));
 vi.mock('./useBoardAuth', () => ({ useBoardAuth: () => h.auth }));
 vi.mock('./HostScopeProviders', () => ({
@@ -20,7 +20,7 @@ vi.mock('@/components/creation-canvas/hostWorld/HostedWorldGround', () => ({
     <div data-testid="ground" data-session={sessionId} data-readable={readable}>{children}</div>,
 }));
 vi.mock('@/components/creation-canvas/CreationCanvas', () => ({
-  CreationCanvas: ({ sessionId }: { sessionId: string }) => { if (h.broken) throw new Error('broken board'); return <p data-testid="board">{sessionId}</p>; },
+  CreationCanvas: (props: { sessionId: string }) => { const { sessionId } = props; h.props(props); if (h.broken) throw new Error('broken board'); return <p data-testid="board">{sessionId}</p>; },
 }));
 
 import { HostedWorldBoard } from './HostedWorldBoard';
@@ -36,6 +36,17 @@ const show = () => {
 
 beforeEach(() => { h.auth = { state: 'ready', retry: vi.fn(async () => undefined) }; h.broken = false; h.post.mockClear(); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+it('regression: the board opens as its address asks; what that says to Brain, and the chat, are the host\'s', () => {
+  const opened = (query: string) => {
+    render(<HostedWorldBoard init={init} session={{ id: 's1', query, focusId: 'mail', focusRequest: 3 }} ports={ports} world={world} log={log} onState={vi.fn()} />);
+    cleanup();
+    return h.props.mock.lastCall![0] as object;
+  };
+  expect(opened('focus=mail&share=1&surface=app&prompt=Go')).toMatchObject({ initialFocusId: 'mail', focusRequest: 3, initialShareOpen: true, initialSurface: 'app' });
+  expect(h.props.mock.lastCall![0]).not.toHaveProperty('initialPrompt');
+  expect(opened('surface=chat')).not.toHaveProperty('initialSurface');
+});
 
 it('regression: a board that cannot be reached comes with a way to try again', () => {
   h.auth.state = 'failed';

@@ -18,6 +18,7 @@ import type { Env, HonoEnv } from '../../../env';
 import { SESSION_ROLE_RANK, type SessionRole } from '../../../application/creation/sessionAccess';
 import type { SessionWork } from '../../../application/creation/sessionWork';
 import type { Asker, NotDone } from '../../../application/creation/sessionWorkPorts';
+import { creationSessionQuotaError } from '../../../domain/tenant/creationSessionQuota';
 import type { Db } from '../../../infrastructure/database/connection';
 import { parseBody, z } from '../requestBody';
 import { SESSION_NOT_EDITABLE, requireRouteSession } from '../sessionRouteAccess';
@@ -39,23 +40,28 @@ const WHY_NOT: Record<Extract<NotDone, { kind: 'refused' }>['refusal'], string> 
   session_running: 'An agent works in this session. Stop the run first',
   session_changed: 'The session has changed since it was read',
   session_area_overlap: 'Another session already stands there',
+  session_area_ground: 'No session may stand on this ground',
   session_too_large: 'The two sessions together are larger than one session may be',
   session_not_active: 'Only an active session can be merged',
+  session_object_held: 'Somebody is editing one of the objects',
 };
 
 function notDone(c: Context<HonoEnv>, result: NotDone): Response {
   switch (result.kind) {
     case 'missing': return c.json(SESSION_NOT_EDITABLE, 404);
+    case 'quota': return c.json(creationSessionQuotaError(result.quota), 402);
     case 'invalid': return c.json({ error: result.message }, 400);
     case 'refused': return c.json({
       error: WHY_NOT[result.refusal], code: result.refusal,
-      details: { ...(result.sessionId && { sessionId: result.sessionId }), ...(result.blocking !== undefined && { blocking: result.blocking }) },
+      details: result.ground ?? { ...(result.sessionId && { sessionId: result.sessionId }), ...(result.blocking !== undefined && { blocking: result.blocking }) },
     }, 409);
   }
 }
 
 /** The use case for one request. `composition/sessionWorkFor.ts` makes it. */
 export type SessionWorkFor = (env: Env) => Pick<SessionWork, 'contents' | 'merge' | 'unmerge' | 'remove' | 'restore'>;
+/** The same, with the archive, which `PATCH /:id` asks for. */
+export type WholeSessionWorkFor = (env: Env) => ReturnType<SessionWorkFor> & Pick<SessionWork, 'setArchived'>;
 
 export function mountSessionWorkRoutes(router: Hono<HonoEnv>, { db, workFor }: { db: Db; workFor: SessionWorkFor }): void {
   const work = (c: Context<HonoEnv>) => workFor(c.env);
@@ -64,7 +70,8 @@ export function mountSessionWorkRoutes(router: Hono<HonoEnv>, { db, workFor }: {
   router.get('/:id/contents', async (c) => {
     const access = await requireRouteSession(db, c, 'viewer');
     if (!access) return c.json(SESSION_NOT_EDITABLE, 404);
-    const contents = await work(c).contents({ tenantId: access.session.tenantId, id: access.session.id });
+    const { id, tenantId, segmentId } = access.session;
+    const contents = await work(c).contents({ id, tenantId, segmentId, userId: askerOf(c).userId });
     if (!contents) return c.json(SESSION_NOT_EDITABLE, 404);
     const rank = SESSION_ROLE_RANK[access.role as SessionRole];
     return c.json({ ...contents, canEdit: rank >= SESSION_ROLE_RANK.editor, canDelete: rank >= SESSION_ROLE_RANK.owner } satisfies SessionContents);

@@ -3,6 +3,7 @@ import { surfaceFixture } from '../testing';
 import { PLACEMENTS } from './tasks/placement';
 import { buildStageModel } from './tasks/stageModel';
 import { packPlacement, unpackPlacement } from './placementWire';
+import { overTheWire } from './testKit';
 
 it('regression: a city and its optional plane styles survive the worker transfer', () => {
     const graph = surfaceFixture();
@@ -35,7 +36,7 @@ it('regression: the ground of the city and the marks of a level come back whole,
             { id: 'building:repo/bills', name: 'Bills', x: -21, z: -11, w: 3.6, d: 3.6, district: 'district:repo/src' },
         ] };
     const packed = packPlacement(scene);
-    expect(unpackPlacement(structuredClone(packed))).toEqual(scene);
+    expect(unpackPlacement(overTheWire(packed))).toEqual(scene);
     expect(packed.cityGround!.ids).toEqual(['district:repo/src', 'building:repo/orders', 'bills']);
     expect(packed.cityGround!.names).toEqual(['src', null, 'Bills']);
     expect(packed.level!.numbers).toBeInstanceOf(Float64Array);

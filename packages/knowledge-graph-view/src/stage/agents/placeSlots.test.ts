@@ -65,6 +65,49 @@ describe('placeSlots (mockup M:1874-1882)', () => {
         expect(brief.x).not.toBe(spot.x);
     });
 
+    it('regression: an agent at work on an object somebody placed stands past that object\'s edge, not inside it', () => {
+        const placed: AgentWorldRow[] = [{ id: 'object:big', title: 'Big', landmark: 'card', object: { x: 40, z: 0, width: 12, depth: 6 } }];
+        const [slot] = placeSlots(placeSpots(placeAnchors(placed, unit), placed, unit), new Set(['object:big']), unit);
+        expect(slot!.x / unit).toBeLessThan(40 - 6);
+        expect(slot!.x / unit).toBeGreaterThan(40 - 8);
+        expect(slot!.look).toEqual({ x: 40 * unit, z: 0 });
+    });
+
+    /** Where the agent at work on an object placed like this stands, design units. */
+    const doorOf = (object: NonNullable<AgentWorldRow['object']>, centre?: { x: number; z: number }) => {
+        const placed: AgentWorldRow[] = [{ id: 'object:it', title: 'It', landmark: 'card', object }];
+        const [slot] = placeSlots(placeSpots(placeAnchors(placed, unit), placed, unit), new Set(['object:it']), unit, 0, centre);
+        return { x: slot!.x / unit, z: slot!.z / unit };
+    };
+
+    it('regression: on a diagonal the agent stands clear of the object\'s corner', () => {
+        const door = doorOf({ x: 30, z: 30, width: 10, depth: 10 });
+        expect(door.x).toBeCloseTo(24.3);
+        expect(door.z).toBeCloseTo(24.3);
+    });
+
+    it('regression: off either side of a long object the agent is one step from its edge', () => {
+        expect(doorOf({ x: 0, z: 40, width: 20, depth: 4 }).z).toBeCloseTo(40 - 2 - 0.7);
+        expect(doorOf({ x: 40, z: 0, width: 20, depth: 4 }).x).toBeCloseTo(40 - 10 - 0.7);
+    });
+
+    it('an object over the plaza\'s centre opens to +z, past its edge', () => {
+        for (const x of [0, 2]) {
+            const door = doorOf({ x, z: 0, width: 10, depth: 6 });
+            expect(door.x).toBeCloseTo(x);
+            expect(door.z).toBeCloseTo(3.7);
+        }
+    });
+
+    it('regression: doors face the HQ where it was moved to, and its own still opens to +z', () => {
+        const hq = { x: 60 * unit, z: 0 };
+        expect(doorOf({ x: 40, z: 0, width: 4, depth: 4 }, hq).x).toBeCloseTo(40 + 2 + 0.7);
+        expect(placeDoor({ x: 40, z: 0 }, 2, { x: 60, z: 0 })).toEqual({ x: 42, z: 0 });
+        const moved: AgentWorldRow[] = [{ id: 'canvas:chat', title: 'Chat', landmark: 'hq', laid: { x: 60, z: 0 } }];
+        const [own] = placeSlots(placeSpots(placeAnchors(moved, unit), moved, unit), new Set(['canvas:chat']), unit, 0, hq);
+        expect(own).toMatchObject({ x: hq.x, z: PLACE_DOOR_REACH.hq * unit });
+    });
+
     it('nothing focused ⇒ no slots', () => {
         expect(placeSlots(spots, new Set(), unit)).toEqual([]);
     });

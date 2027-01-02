@@ -5,13 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorldActivityState } from '@builderforce/agent-world/stage';
 import { AGENT_WORLD_COPY_EN as copy } from './agentWorldCopy';
 import type { RecordedReplay } from './recordedReplay';
-import { IN_PAGE_HEADER, WORLD_CAPABILITIES, notOffered, worldAbsences, worldHostProps, type WorldHostContract } from './worldHostContract';
+import { IN_PAGE_HEADER, WORLD_CAPABILITIES, heldHostProps, notOffered, worldAbsences, worldHostProps, type WorldHostContract } from './worldHostContract';
 import { AgentWorldSurface } from './worldSurface';
 
 const ROOM_TAB = <p>room tab</p>, AGENTS = <p>agents tab</p>, CONTROLS = <button type="button" data-header-part="share">Share</button>;
 /** Stand-ins: the contract hands these on, it never looks inside them. */
 const offered = {
-    editing: { editable: true }, people: [], interior: {}, room: {}, roomTab: ROOM_TAB, recorded: {}, sessionAgents: AGENTS, controls: CONTROLS, sessions: { list: [], entered: null, taken: [] }, towns: [], notices: [],
+    editing: { editable: true }, people: [], interior: {}, room: {}, roomTab: ROOM_TAB, recorded: {}, sessionAgents: AGENTS, controls: CONTROLS, sessions: { list: [], entered: null, taken: [] }, towns: [],
+    build: { layout: { things: {}, scenery: {}, decor: {} }, canLayout: false, tool: null }, notices: [],
 } as unknown as WorldHostContract;
 const nothing = (notices: WorldHostContract['notices'] = []) =>
     ({ ...Object.fromEntries(WORLD_CAPABILITIES.map(name => [name, notOffered('signedOut')])), notices }) as unknown as WorldHostContract;
@@ -28,6 +29,7 @@ describe('regression: the World\'s contract with its hosts', () => {
         expect(props.controls).toBe(CONTROLS);
         expect(props.sessions).toBe(offered.sessions);
         expect(props.towns).toBe(offered.towns);
+        expect(props.build).toBe(offered.build);
         expect(props.absent).toBeUndefined();
     });
 
@@ -42,7 +44,7 @@ describe('regression: the World\'s contract with its hosts', () => {
         const at = { room: props.placePanels?.room, agents: props.tabPanels?.agents, timeline: props.absent?.timeline, more: props.absent?.more };
         const words = {
             room: [copy.offerEditing, copy.offerRoom, copy.offerRoomTab], agents: [copy.offerPeople, copy.offerSessionAgents],
-            timeline: [copy.offerRecorded], more: [copy.offerInterior, copy.offerControls, copy.offerSessions, copy.offerTowns],
+            timeline: [copy.offerRecorded], more: [copy.offerInterior, copy.offerControls, copy.offerSessions, copy.offerTowns, copy.offerBuild],
         };
         for (const [place, names] of Object.entries(words)) {
             render(<>{at[place as keyof typeof at]}</>);
@@ -101,6 +103,15 @@ describe('regression: in the World itself', () => {
         render(<AgentWorldSurface {...worldHostProps(nothing())} />);
         expect(screen.queryByTestId('agent-world-notices')).toBeNull();
     });
+});
+
+it('regression: a World with no session on show keeps its ground as it is laid out, and nothing of the session or the tool', () => {
+    const layout = {}, build = { layout, canLayout: true, tool: { mode: 'object' } };
+    const held = heldHostProps(worldHostProps({ ...offered, build, recorded: notOffered('draft'), notices: [{ id: 'save', tone: 'problem', text: 'Not saved.', actions: [] }] } as unknown as WorldHostContract));
+    expect(held).toEqual(expect.objectContaining({ notices: [], sessions: offered.sessions, towns: offered.towns, build: { layout, canLayout: false, tool: null } }));
+    expect(held.build?.layout).toBe(layout);
+    expect(Object.keys(held).sort()).toEqual(['build', 'notices', 'sessions', 'towns']);
+    expect(Object.keys(heldHostProps(worldHostProps(nothing())))).toEqual(['notices']);
 });
 
 it('regression: recorded days that are offered are passed on as they are', () => {

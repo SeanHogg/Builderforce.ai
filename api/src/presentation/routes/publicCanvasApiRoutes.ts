@@ -51,6 +51,7 @@ import {
   commitPublicBoardGraph,
   findPublicBoard,
   listPublicBoards,
+  publicGraphWithoutItem,
   publicItemView,
   publicBoardView,
   publicWidgetRefsValid,
@@ -253,13 +254,7 @@ export function createPublicCanvasRoutes(db: Db): Hono<HonoEnv> {
     const item = graph.objects.find((o) => o.id.toLowerCase() === itemId.toLowerCase());
     if (!item) return c.json({ error: 'Item not found' }, 404);
 
-    const objects = graph.objects.filter((o) => o.id !== item.id);
-    // Edges pointing at a removed object are removed with it — the graph validator
-    // would reject the write otherwise, and the alternative (refusing to delete a
-    // connected item) makes an integration unable to clean up after itself.
-    const connections = graph.connections.filter(
-      (e) => e.sourceObjectId !== item.id && e.targetObjectId !== item.id,
-    );
+    const { objects, connections } = await publicGraphWithoutItem(db, board, graph, item);
 
     const revision = await commitPublicBoardGraph(
       db, c.env, (p) => c.executionCtx.waitUntil(p), board, auth, objects, connections,

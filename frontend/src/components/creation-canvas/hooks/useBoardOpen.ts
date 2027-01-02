@@ -29,6 +29,7 @@ import { reconcileBoard } from '@/domains/canvas/infrastructure/localFirst/board
 import { readBoardHeader, touchesHeader } from '@/domains/canvas/infrastructure/localFirst/boardHeader';
 import { readBoard } from '@/domains/canvas/infrastructure/localFirst/boardReplica';
 import { draftTouched, isHostDraft, isUntouchedDraft } from '@/domains/canvas/infrastructure/localFirst/hostDrafts';
+import { keepDraft } from '@/domains/canvas/infrastructure/localFirst/putAwayDrafts';
 import { boardSignature } from '@/domains/canvas/application/PersistCanvas';
 import { storedCameraOf } from '@/domains/canvas/infrastructure/localFirst/boardCamera';
 import type { BoardViewport } from '@/domains/canvas/infrastructure/localFirst/boardRecords';
@@ -168,6 +169,7 @@ export function useBoardOpen() {
   useEffect(() => {
     let cancelled = false;
     let stopWaiting: (() => void) | undefined;
+    let letGo: (() => void) | undefined;
     /** The device's store has the board: an open that fails now fails on this device, and asking the server again cannot mend it. */
     let onDevice = false;
     /** The server could not be asked for a board this device does not hold. */
@@ -194,6 +196,9 @@ export function useBoardOpen() {
         return;
       }
       await awaitBoardCreated(sessionId);
+      // Before it is read: a draft that was put away is not deleted under who has it open. Without the lock it opens all the same.
+      letGo = await keepDraft(sessionId).catch((error: unknown) => { reportLocalFirstFailure('useBoardOpen.keepDraft', error); return undefined; });
+      if (cancelled) { letGo?.(); return; }
       const replica = await readBoard(runtime.store, sessionId);
       if (cancelled) return;
       onDevice = replica !== undefined;
@@ -275,7 +280,7 @@ export function useBoardOpen() {
       } : openAgain);
       setLoadingSession(false);
     });
-    return () => { cancelled = true; stopWaiting?.(); boardSessionRef.current?.dispose(); boardSessionRef.current = null; };
+    return () => { cancelled = true; stopWaiting?.(); letGo?.(); boardSessionRef.current?.dispose(); boardSessionRef.current = null; };
   // The open runs once per board, and again with each `openAgain` (the person's "Try again", the server answering at last, an untouched
   // draft whose board is a workspace's now): its callbacks are read through refs or are stable setters.
   // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -24,6 +24,13 @@ export interface CreationLibraryDescriptorParts {
   onOpen: (item: CreationLibraryItem) => void;
   /** Already-translated copy for the item's kind facet. */
   facetLabel: (item: CreationLibraryItem) => string;
+  /** See `CollectionDescriptor.mergeTwo`. */
+  mergeTwo?: ((first: string, second: string) => boolean) | undefined;
+  /** See `CollectionDescriptor.mergeNote`, `undoMerge`, `refuseMerge` and `cameBack`. */
+  mergeNote?: CollectionDescriptor<CreationLibraryItem>['mergeNote'];
+  undoMerge?: CollectionDescriptor<CreationLibraryItem>['undoMerge'];
+  refuseMerge?: CollectionDescriptor<CreationLibraryItem>['refuseMerge'];
+  cameBack?: CollectionDescriptor<CreationLibraryItem>['cameBack'];
   /** Formats a date. */
   formatDate: (iso: string) => string;
 }
@@ -40,6 +47,11 @@ export function creationLibraryDescriptor(parts: CreationLibraryDescriptorParts)
     surfaceKey: 'create.library',
     rowId: creationLibraryRowId,
     label: (item) => item.title,
+    mergeTwo: parts.mergeTwo,
+    mergeNote: parts.mergeNote,
+    undoMerge: parts.undoMerge,
+    refuseMerge: parts.refuseMerge,
+    cameBack: parts.cameBack,
     defaultView: 'card',
     defaultSort: { key: 'library', dir: 'asc' },
     emptyKey: 'empty',

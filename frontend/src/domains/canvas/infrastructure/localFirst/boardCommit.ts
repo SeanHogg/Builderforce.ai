@@ -118,6 +118,14 @@ async function writeHeader(
   });
 }
 
+/** What a person sets on a board from its header. Its camera and its role are kept there too, and are no work on it. */
+const SET_BY_A_PERSON = ['title', 'folder', 'mode', 'worldArea'] as const satisfies readonly (keyof BoardPayload)[];
+
+/** Work on a draft that was put away brings it back, in the transaction that keeps the work (`putAwayDrafts.ts`). */
+async function bringBack(tx: LocalFirstTransaction, ctx: JournalContext, header: LocalRecord<BoardPayload>): Promise<void> {
+  if (header.payload.putAway) await writeHeader(tx, ctx, header, header.id, { ...header.payload, putAway: null }, header.destination);
+}
+
 /**
  * Whether SOMEONE ELSE changed the stored record since this tab last read it: its version is not the
  * one this tab holds (`baseVersion`), it was not written by this very tab (its own commit or echo
@@ -289,14 +297,20 @@ export function createBoard(ctx: BoardWriteContext, input: NewBoardInput): Promi
 
 /** The autosave: ONE transaction writing exactly what changed between `prev` and `next`. */
 export function commitBoardDiff(ctx: BoardWriteContext, boardId: string, prev: CanvasBoard, next: CanvasBoard, options: CommitOptions = {}): Promise<BoardCommitResult> {
-  return ctx.store.transact(async (tx) => writeGraphDiff(tx, withWriter(ctx), await liveHeader(tx, boardId), prev, next, options));
+  return ctx.store.transact(async (tx) => {
+    const writer = withWriter(ctx), header = await liveHeader(tx, boardId);
+    const result = await writeGraphDiff(tx, writer, header, prev, next, options);
+    if (result.written || result.deleted || result.conflicts.length) await bringBack(tx, writer, header);
+    return result;
+  });
 }
 
 /** Rename, file, or change the mode of a board — and carry this device's viewport, which is never journaled. */
 export function updateBoardHeader(ctx: BoardWriteContext, boardId: string, patch: Partial<BoardPayload>): Promise<LocalRecord<BoardPayload>> {
   return ctx.store.transact(async (tx) => {
-    const header = await liveHeader(tx, boardId);
-    return writeHeader(tx, withWriter(ctx), header, boardId, { ...header.payload, ...patch }, header.destination);
+    const header = await liveHeader(tx, boardId), { payload } = header;
+    const workedOn = SET_BY_A_PERSON.some((field) => field in patch && (patch[field] ?? null) !== (payload[field] ?? null));
+    return writeHeader(tx, withWriter(ctx), header, boardId, { ...payload, ...(payload.putAway && workedOn ? { putAway: null } : {}), ...patch }, header.destination);
   });
 }
 
@@ -305,17 +319,27 @@ export function updateBoardHeader(ctx: BoardWriteContext, boardId: string, patch
  * With `ownMedia`, one that is stored and not sent yet has that rewrite applied to its stored value.
  */
 export function appendTimelineMessage(ctx: BoardWriteContext, boardId: string, message: Omit<TimelinePayload, 'boardId'>, ownMedia?: MediaRewrite): Promise<boolean> {
-  return ctx.store.transact(async (tx) => writeTimelineMessage(tx, withWriter(ctx), await liveHeader(tx, boardId), message, ownMedia));
+  return ctx.store.transact(async (tx) => {
+    const writer = withWriter(ctx), header = await liveHeader(tx, boardId);
+    const written = await writeTimelineMessage(tx, writer, header, message, ownMedia);
+    if (written) await bringBack(tx, writer, header);
+    return written;
+  });
 }
 
-/** Delete a board: its header is tombstoned with an event; its children go with it locally. */
-export function deleteBoard(ctx: BoardWriteContext, boardId: string): Promise<void> {
+/**
+ * Delete a board: its header is tombstoned with an event; its children go with it locally. `still` is asked of the header in the same
+ * transaction. False: it said no, and the board is as it was.
+ */
+export function deleteBoard(ctx: BoardWriteContext, boardId: string, still?: (header: LocalRecord<BoardPayload>) => boolean): Promise<boolean> {
   return ctx.store.transact(async (tx) => {
     const header = await liveHeader(tx, boardId);
+    if (still && !still(header)) return false;
     const children = await childRecordsOf(tx, boardId);
     for (const row of [...children.edges, ...children.objects, ...children.timeline, ...children.media]) {
       await writeRecord(tx, ctx, row, { entityType: row.entityType, id: row.id, payload: row.payload, destination: row.destination, boardId, journal: false, deleted: true });
     }
     await writeRecord(tx, ctx, header, { entityType: CANVAS_BOARD, id: boardId, payload: header.payload, destination: header.destination, syncPayload: syncedBoardPayload(header.payload), deleted: true });
+    return true;
   });
 }

@@ -7,6 +7,7 @@ export * from './coastline.js';
 export * from './groundRule.js';
 export * from './islandGround.js';
 export * from './openGround.js';
+export * from './placedGround.js';
 export * from './townSites.js';
 
 /** The island, as the ground to lay areas on. */

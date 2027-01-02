@@ -23,6 +23,8 @@
 .aw-handle[data-m='dot'] > i { width: 10px; min-width: 10px; height: 10px; padding: 0; background: var(--stage-focus); box-shadow: none; }
 /* Far off, a badge is out of sight until it is pointed at, focused or picked: the ground is not strewn with dots. */
 .aw-handle[data-m='dot']:not(:hover, :focus-visible, [aria-pressed='true']) > i { opacity: 0; }
+/* In Build they show what can be taken hold of. */
+.aw-stage[data-build] .aw-handle[data-m='dot'] > i { opacity: 1; }
 .aw-handle:hover > i, .aw-handle:focus-visible > i, .aw-handle[aria-pressed='true'] > i { background: var(--stage-focus); color: var(--stage-bg); }
 /* The ring stands round what is drawn, not round the larger button. */
 .aw-handle:focus-visible { outline: none; }

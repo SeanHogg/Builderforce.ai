@@ -59,13 +59,27 @@ export function openTestBlobs(indexedDB: IDBFactory, dbName: string): BlobStore 
   return createBlobStore({ indexedDB, dbName, opfs: null, estimate: async () => undefined, hash: async (data) => `sha:${data.byteLength}` });
 }
 
-/** `navigator.locks` for the tabs of one browser (only `ifAvailable`): the names held now, and the request that takes one. */
+/** `navigator.locks` for the tabs of one browser (`ifAvailable` and `shared`): the names held now, and the request that takes one. */
 export function openTestLocks(): LeaseLockManager & { held: Set<string> } {
   const held = new Set<string>();
+  /** Who shares each name that is not held by one alone. */
+  const sharers = new Map<string, Set<symbol>>();
   return {
     held,
-    request: async (name, _options, whileHeld) => {
+    request: async (name, options, whileHeld) => {
+      if ('mode' in options) {
+        while (held.has(name) && !sharers.has(name)) await new Promise((next) => { setTimeout(next); });
+        if (!held.has(name)) sharers.set(name, new Set());
+        const mine = Symbol(name);
+        sharers.get(name)!.add(mine);
+        held.add(name);
+        return Promise.resolve(whileHeld({ name })).finally(() => {
+          const others = sharers.get(name);
+          if (others?.delete(mine) && !others.size) { sharers.delete(name); held.delete(name); }
+        });
+      }
       const free = !held.has(name);
+      if (free) sharers.delete(name);
       held.add(name);
       return Promise.resolve(whileHeld(free ? { name } : null)).finally(() => { if (free) held.delete(name); });
     },

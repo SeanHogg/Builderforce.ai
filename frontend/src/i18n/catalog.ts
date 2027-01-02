@@ -103,6 +103,7 @@ function loadManifest(origin: string): Promise<Record<string, string[]>> {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return (await response.json()) as Record<string, string[]>;
     },
+    { shared: true },
   );
 }
 
@@ -115,6 +116,7 @@ function loadChunk(locale: Locale, namespace: string, origin: string): Promise<M
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return (await response.json()) as Messages;
     },
+    { shared: true },
   );
 }
 
@@ -140,7 +142,7 @@ async function loadFlatCatalog(locale: Locale, origin: string): Promise<Messages
       const response = await fetchPublishedAsset(catalogUrl(locale), origin, signal);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return (await response.json()) as Messages;
-    });
+    }, { shared: true });
   } catch (error) {
     return catalogUnavailable(locale, error);
   }

@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/sessionAgentsApi', () => ({ sessionAgentsApi: { list: mocks.list } }));
+vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
 
 vi.mock('@/lib/localFirst/webRequestGate', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/lib/localFirst/webRequestGate')>(),

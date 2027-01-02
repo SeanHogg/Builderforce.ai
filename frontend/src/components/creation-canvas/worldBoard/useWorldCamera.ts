@@ -11,6 +11,11 @@ import { viewHoldsSomething, worldBoardCamera } from './worldBoardCamera';
 
 const sizeOf = (el: Element | null) => ({ width: el?.clientWidth ?? 0, height: el?.clientHeight ?? 0 });
 
+/** Looks over a session's ground as a person enters it. */
+function enter(world: WorldCamera | null, area: NonNullable<BoardPlace['area']>): void {
+  if (world?.enter) world.enter(groundRectOfArea(area)); else world?.focus(groundRectOfArea(area));
+}
+
 /**
  * Puts the World's camera behind the canvas's ONE camera (`useBoardCamera`) while its ground is on show, and opens the World where
  * the board says to: at the object somebody asked for before the ground was there, else where this person left it, else on its session's
@@ -41,13 +46,14 @@ export function useWorldCamera(nodes: readonly CreationFlowNode[]): (camera: Wor
     const asked = pendingFocusRef?.current, left = pendingViewportRef?.current;
     if (asked ? !shown.current.some((node) => node.id === asked) : !left || !shown.current.length) {
       // Nothing to open at, or not yet: the session's own ground, and there again when it was laid somewhere else.
-      if (area && (!was || (auto && !areaHolds(area, was)))) taken.current.world?.focus(groundRectOfArea(area));
+      if (area && (!was || (auto && !areaHolds(area, was)))) enter(taken.current.world, area);
       return;
     }
     if (pendingFocusRef) pendingFocusRef.current = null;
     if (pendingViewportRef) pendingViewportRef.current = null;
     if (asked) camera.focusObjects([asked]);
     else if (left && !phone.current && viewHoldsSomething(left, stageSize(), shown.current, worldSize(), place.current)) camera.show(left);
+    else if (area) enter(taken.current.world, area);
     else camera.fit();
   }, [pendingFocusRef, pendingViewportRef, phone, place, shown, stageSize, worldCameraRef, worldSize]);
 

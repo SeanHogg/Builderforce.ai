@@ -8,6 +8,7 @@ import { createContext } from 'react';
 import type { AgentWorldCopy } from '../../../viewSpec/agentWorldCopyTypes';
 import type { AgentWorldRow, ObjectViewModel, WorldRoom } from '../../../viewSpec/agentWorldTypes';
 import type { WorldEditing } from '../../../viewSpec/worldEditing';
+import type { WorldBuild } from '../../../viewSpec/build/worldBuild';
 import type { InteriorDoor } from '../../../viewSpec/interior/interiorSource';
 import type { WorldSessions } from '../../../viewSpec/sessions/worldSessions';
 import type { TownId, WorldTown } from '../../../viewSpec/worldTowns';
@@ -57,6 +58,8 @@ export interface WorkspaceSiteValue {
     interior?: InteriorDoor;
     /** The person's sessions, each an area on the ground. Absent ⇒ the World holds one session and draws no areas. */
     sessions?: WorldSessions;
+    /** Where the workspace has things on its ground, and Build while the person is at it. Absent ⇒ everything stands where it was designed. */
+    build?: WorldBuild;
     /** The towns, for what stands in for the ground (`TownsHere`). Absent ⇒ none stand. */
     towns?: TownsListed;
     /** The share of the stage an open panel covers now (0..1); a flight frames its ground beside it. Absent ⇒ none. */

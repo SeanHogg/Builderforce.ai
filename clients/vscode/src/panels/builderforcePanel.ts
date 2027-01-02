@@ -3,6 +3,7 @@ import { getSessionTabMode, type SessionTabMode } from "../gateway/gateway";
 import { editorChatState, sessionTabIcon, sessionTabPrefix } from "../diagnostics/attention";
 import { WebviewPanelBase } from "./webviewShared";
 import { workspaceCanvasSession, type WorkspaceCanvasSession } from "../workspace/workspaceSession";
+import { openedAt, type Opening } from "../workspace/openedAt";
 import { WorkspaceSurface } from "../workspace/workspaceSurface";
 import type { BrainInbound, BrainIntent } from "../workspace/workspaceSurfaceTypes";
 import type { WorkspaceEntrySurface } from "../workspace/workspaceInit";
@@ -22,8 +23,6 @@ export class BuilderForcePanel extends WebviewPanelBase<BrainInbound> {
   /** perSession panels for a chat that has no server id yet (a 'new'/'seed' intent);
    *  each re-keys itself into {@link byChat} once the webview reports its chat. */
   private static readonly unassigned = new Set<BuilderForcePanel>();
-  /** How many times an object was opened on its canvas; the kept panel tells a repeat by it. */
-  private static focusRequests = 0;
 
   /**
    * Reveal the workspace panel, at the surface the entry asked for.
@@ -41,12 +40,12 @@ export class BuilderForcePanel extends WebviewPanelBase<BrainInbound> {
   static async open(
     ctx: vscode.ExtensionContext,
     intent?: BrainIntent,
-    opts?: { surface?: WorkspaceEntrySurface; sessionId?: string; /** The board itself, where the caller resolved it. */ session?: WorkspaceCanvasSession; /** The object to select on the board. */ focusId?: string },
+    opts?: { surface?: WorkspaceEntrySurface; sessionId?: string; /** The board itself, where the caller resolved it. */ session?: WorkspaceCanvasSession } & Opening,
   ): Promise<void> {
     const mode = getSessionTabMode();
     const surface = opts?.surface ?? "chat";
     const board = opts?.session ?? await workspaceCanvasSession(ctx, opts?.sessionId);
-    const session = opts?.focusId ? { ...board, focusId: opts.focusId, focusRequest: ++BuilderForcePanel.focusRequests } : board;
+    const session = openedAt(board, opts ?? {});
 
     if (mode === "reuse") {
       if (BuilderForcePanel.reused) {
@@ -102,7 +101,11 @@ export class BuilderForcePanel extends WebviewPanelBase<BrainInbound> {
     surface: WorkspaceEntrySurface,
     session: WorkspaceCanvasSession,
   ) {
-    super(ctx, { viewType: "builderforce.workspace", title: "BuilderForce", htmlTitle: "BuilderForce" });
+    super(ctx, {
+      viewType: "builderforce.workspace", title: "BuilderForce", htmlTitle: "BuilderForce",
+      // A conversation asked for in the World stands beside it.
+      ...(session.chat ? { show: { viewColumn: vscode.ViewColumn.Beside } } : {}),
+    });
     // Messages cannot arrive before this runs: the webview loads asynchronously after
     // the constructor returns, so `onMessage` always finds the surface.
     this.surface = new WorkspaceSurface(

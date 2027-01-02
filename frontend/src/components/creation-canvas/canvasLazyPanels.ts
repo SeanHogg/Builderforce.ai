@@ -37,14 +37,18 @@ export const CanvasModel3dSurface = requiredSurface(() => dynamic(
   { ssr: false },
 ));
 
-/** The one place a session's World is imported: whoever loads it ahead (`useSessionWorldReady`) gets the very files the session opens with. */
-export const loadCanvasWorldSurface = () => import('./CanvasWorldSurface');
+/** The loader `CanvasWorldSurface` is made with. Not set where the compiler takes the loader out: on the server. */
+let worldLoader: (() => Promise<unknown>) | undefined;
 
-// The web host of the one Agent World shell. The graph stays lazy inside it.
+// The web host of the one Agent World shell. The graph stays lazy inside it. Its `import()` is written inside `dynamic()` and
+// nowhere else: the compiler leaves a World out of the server's bundle only there (`scripts/lib/serverGraph.mjs`).
 export const CanvasWorldSurface = requiredSurface(() => dynamic(
-  () => loadCanvasWorldSurface().then((module) => module.CanvasWorldSurface),
+  worldLoader = () => import('./CanvasWorldSurface').then((module) => module.CanvasWorldSurface),
   { ssr: false },
 ));
+
+/** Loads a session's World ahead (`useSessionWorldReady`), with the loader above, so the very files the session opens with. */
+export const loadCanvasWorldSurface = async (): Promise<unknown> => worldLoader?.();
 
 // The same board's World, handed to a host that draws it itself.
 export const HostedWorldSurface = requiredSurface(() => dynamic(

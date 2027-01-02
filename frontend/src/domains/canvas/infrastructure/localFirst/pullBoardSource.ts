@@ -16,6 +16,7 @@
  * ignores the field and answers with the whole destination.
  */
 
+import { readMergedInto } from '@builderforce/creation-canvas-contract';
 import { CANVAS_ENTITY_TYPES, type EntityDestination, type LocalRecord, type SyncTransport } from '@builderforce/local-first';
 import { creationSessionCollaborationApi, type CreationSessionCollaboration } from '@/lib/creationSessionCollaborationApi';
 import type { BoardReconcileSource } from './boardOpen';
@@ -26,6 +27,8 @@ export interface PullBoardSourceDeps {
   destination: EntityDestination;
   /** The session facts of each read: role, roster, personal viewport. */
   onDetail?: (detail: CreationSessionCollaboration, objectIds: Set<string>) => void;
+  /** The board was merged into this session. Told only with `onDetail`, whose answer says it; `read` throws `board_not_readable` all the same. */
+  onMerged?: (into: string) => void;
   /** The snapshot each read produced, before it is reconciled (the place held conflicts are captured). */
   onSnapshot?: (s: ServerBoardSnapshot) => Promise<unknown>;
 }
@@ -85,6 +88,11 @@ export function createPullBoardSource(deps: PullBoardSourceDeps): BoardReconcile
         pullBoardSnapshots(deps, [boardId]),
         onDetail ? creationSessionCollaborationApi.get(boardId) : Promise.resolve(undefined),
       ]);
+      const into = detail.status === 'rejected' ? readMergedInto(detail.reason ?? {}) : null;
+      if (into !== null) {
+        deps.onMerged?.(into);
+        throw new Error(BOARD_NOT_READABLE);
+      }
       if (snapshots.status === 'rejected') throw snapshots.reason;
       const snapshot = snapshots.value.find((candidate) => candidate.id.toLowerCase() === boardId.toLowerCase());
       if (!snapshot) throw new Error(BOARD_NOT_READABLE);

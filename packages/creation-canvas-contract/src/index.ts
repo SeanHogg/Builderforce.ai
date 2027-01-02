@@ -10,6 +10,7 @@ export * from './worldGround/index.js';
 // What people changed on that ground (the Build mode's layout of a workspace), and where a thing may be put.
 export * from './worldLayout.js';
 export * from './worldLayoutRule.js';
+export * from './worldRoads.js';
 export * from './sessionWork.js';
 export * from './roomDesign.js';
 export * from './roomDesignRead.js';
@@ -204,3 +205,5 @@ export * from './courseDocument.js';
 // How any board object is read once a person goes inside it: parts, flow and checks. See objectAnatomy/types.ts.
 export * from './objectAnatomy/index.js';
 export * from './brandColour.js';
+// Connected objects, and the name people give them: read by the World, the board's editing and the server's writers.
+export * from './systemNames.js';

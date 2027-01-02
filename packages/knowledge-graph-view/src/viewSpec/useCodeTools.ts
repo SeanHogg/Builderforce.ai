@@ -45,6 +45,8 @@ export function useCodeTools(mode: WorldModeValue, { places, sessions, spot, res
     const atCity = !offered || inCode || camera;
     // What a person asked for holds until they come to the city, or leave it.
     const [asked, setAsked] = useState<{ atCity: boolean; on: boolean } | null>(null);
+    // Forgotten then, so it is not back on the next visit.
+    if (asked && asked.atCity !== atCity) setAsked(null);
     const shown = asked?.atCity === atCity ? asked.on : atCity;
     return useMemo(() => ({ ...mode, code: { atCity, shown, offered, show: (on) => setAsked({ atCity, on }) } }), [mode, atCity, shown, offered]);
 }

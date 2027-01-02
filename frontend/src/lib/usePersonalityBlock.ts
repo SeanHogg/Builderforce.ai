@@ -12,7 +12,8 @@
  * Human personality shapes TONE only: the block is prompt directives (rendered by
  * the server's `buildPsychometricBlock`), never execution params.
  */
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import { useSessionState } from './useSessionState';
 import { getStoredWebToken } from './auth';
 import { profileApi } from './auth/session';
 import { fetchPersonalityBlock } from './personalityApi';
@@ -52,22 +53,24 @@ export async function getSessionPsychometric(): Promise<PsychometricProfile | nu
   return readClientCached<PersonalitySession>(CACHE_KEY)?.profile ?? null;
 }
 
+const heldBlock = (): string => readClientCached<PersonalitySession>(CACHE_KEY)?.block ?? '';
+
 /**
  * The signed-in user's personality directive block for the chat system prompt,
  * fetched once per session and cached. '' until it resolves and '' when the user
  * has no profile — safe to concatenate unconditionally.
  */
 export function usePersonalityBlock(): string {
-  const [block, setBlock] = useState<string>(readClientCached<PersonalitySession>(CACHE_KEY)?.block ?? '');
+  const [block, setBlock] = useSessionState(heldBlock);
   useEffect(() => {
     let live = true;
     void loadOnce().then((b) => {
-      if (live) setBlock(b);
+      if (live) setBlock(() => b);
     });
     return () => {
       live = false;
     };
-  }, []);
+  }, [setBlock]);
   return block;
 }
 

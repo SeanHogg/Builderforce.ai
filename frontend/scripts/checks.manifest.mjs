@@ -32,6 +32,11 @@ export default [
   ['check:canvas-kind-labels', 'check-canvas-kind-labels.mjs'],
   ['check:frontend-layering', 'check-layering.mjs'],
   ['check:root-closure', 'check-root-closure.mjs'],
+  // What of the app is in the server's bundle, as that guard reads it: no 3D package may be.
+  ['check:server-graph-rule', 'lib/serverGraph.test.mjs'],
+  ['check:server-graph-forms', 'lib/moduleText.test.mjs'],
+  // It reads text; oxc reads the same modules here and must find the same imports.
+  ['check:server-graph-parity', 'lib/serverGraph.parity.test.mjs'],
   ['check:primitives', 'check-primitive-duplication.mjs'],
   // A tab strip or toolbar is an <IconBar>: hand-made ones may only shrink, in the web, the packages and both clients.
   ['check:icon-bar', 'check-icon-bar.mjs'],

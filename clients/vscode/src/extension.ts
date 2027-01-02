@@ -11,6 +11,7 @@ import { promptSignInAgain, watchRejectedEditorKey } from "./auth/editorKeyGuard
 import { initActivity, trackVsix } from "./diagnostics/activity";
 import { BuilderForcePanel } from "./panels/builderforcePanel";
 import { openWorkspace } from "./workspace/openWorkspace";
+import type { Opening } from "./workspace/openedAt";
 import { sessionToEnter } from "./workspace/sessionToEnter";
 import { configureWorkspaceSurfaces, notifyChatDeleted, notifyComposerCommands, refreshWorkspaceSurfaces } from "./workspace/workspaceSurface";
 import { closeComposerLaunchers, composerCommandHost, RUN_COMPOSER_COMMAND, setLauncherReportSink } from "./composerCommands/host";
@@ -387,7 +388,7 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
       const value = record.kind === "chat" ? { ...record, runKey: await localChatOf(context, record.id) } : record;
       return VisualizationPanel.openPlace(context, { kind: "work", record: value });
     }),
-    vscode.commands.registerCommand("builderforce.openCreationSessionItem", (item: { id: string; focusId?: string }) => openSessionBoard(context, item)),
+    vscode.commands.registerCommand("builderforce.openCreationSessionItem", ({ id, focusId, chat }: { id: string } & Opening) => openSessionBoard(context, { id, focusId, chat })),
     attention.onDidChange(() => {
       // Live state moved: repaint the Sessions icons/"Running" from the held list at
       // once, and revalidate it (throttled — it repaints again only if the list moved).
@@ -457,7 +458,8 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
     onChatsChanged,
     onPlatformWrite,
     onSelectProject: (projectId) => void selectProjectById(context, projects, projectId),
-    openBoard: (sessionId, onDevice) => openSessionBoard(context, { id: sessionId, onDevice }),
+    openBoard: (sessionId, onDevice, opening) => openSessionBoard(context, { id: sessionId, onDevice, ...opening }),
+    openSessions: () => VisualizationPanel.openPlace(context, { kind: "sessions" }),
   });
   // The `/` menu's help model follows the workspace (folders, each folder's .builderforce/builderforce.json): re-pushed to every surface.
   await pause();
@@ -1474,9 +1476,9 @@ function refreshAuthBoundSurfaces(): void {
 }
 
 /** A session opened by its id, on its board. Signed out the person is asked to sign in first, unless this device has it. */
-async function openSessionBoard(context: vscode.ExtensionContext, { id, focusId, onDevice }: { id: string; focusId?: string; onDevice?: boolean }): Promise<void> {
+async function openSessionBoard(context: vscode.ExtensionContext, { id, onDevice, query, focusId, chat }: { id: string; onDevice?: boolean } & Opening): Promise<void> {
   const session = await sessionToEnter(context, id, onDevice);
-  if (session) await openWorkspace(context, undefined, { surface: "room", session, ...(focusId === undefined ? {} : { focusId }) });
+  if (session) await openWorkspace(context, undefined, { surface: "room", session, query, focusId, chat });
 }
 
 async function signIn(context: vscode.ExtensionContext, auth: BuilderForceAuthProvider): Promise<void> {

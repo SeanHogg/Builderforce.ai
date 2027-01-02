@@ -7,9 +7,12 @@
  */
 
 import { useCallback, useSyncExternalStore } from 'react';
-import type { PlacedSessionArea, SessionArea, SessionAreaRect, SessionRefusal } from '@builderforce/creation-canvas-contract';
+import type { PlacedSessionArea, SessionArea, SessionAreaRect } from '@builderforce/creation-canvas-contract';
 import type { GroundRefusal } from '../../stage/world/sessions/sessionGround';
+import type { DecorGround } from '../build/worldBuild';
+import type { SessionFailure, SessionOutcome } from './sessionManagement';
 import type { GroundReason } from './sessionWords';
+import type { WorldSessions } from './worldSessions';
 
 /** The parts of a session's details. */
 export type SessionSection = 'objects' | 'rename' | 'takeOff' | 'delete';
@@ -38,20 +41,32 @@ export const isGroundTask = (task: SessionTask | null): task is GroundTask => ta
 /** Something done that can be taken back while the World is open. */
 export type SessionStep =
     | { kind: 'moved' | 'resized' | 'takenOff'; id: string; title: string; before: SessionArea | null }
-    | { kind: 'edited'; id: string; title: string; name: string; before: SessionArea | null }
+    /** Only what was changed: the name it had (null: nobody had named it), and the area whose colour it had. */
+    | { kind: 'edited'; id: string; title: string; name?: string | null; before?: SessionArea | null }
     | { kind: 'merged'; id: string; title: string; mergeId: string }
-    | { kind: 'deleted'; id: string; title: string };
+    | { kind: 'archived' | 'deleted'; id: string; title: string }
+    /**
+     * The whole World was arranged like the file `title`, of which no session's id says anything. The host takes it back (`back`), and may
+     * be asked again. `boardStep`: the step of the board it ended on, whatever the board did while the rest was written.
+     */
+    | { kind: 'arranged'; id: string; title: string; boardStep?: number; back(sessions: Pick<WorldSessions, 'setArea'>): Promise<SessionOutcome> };
+
+/** Whether this session left the World by something that is done and not taken back: whoever is in it has to go elsewhere. */
+export const isSessionGone = (steps: readonly SessionStep[], id: string | undefined): boolean =>
+    steps.some((step) => (step.kind === 'archived' || step.kind === 'deleted') && step.id === id);
 
 export type SessionProblem =
     | { code: 'ground'; why: GroundReason }
     | { code: 'noRoom' }
-    | { code: SessionRefusal | 'failed' };
+    | { code: SessionFailure };
 
 /** Where the session in hand would stand. */
 export interface SessionAim {
     area: SessionAreaRect;
     /** Why it may not stand there. */
     refusal: GroundRefusal | null;
+    /** Why what people put on its ground may not come along to there, in the person's words (`decorAlong.ts`). */
+    along?: string | null;
     /** What a resize ran into. */
     stoppedBy?: GroundRefusal | null;
 }
@@ -80,6 +95,9 @@ export class SessionDesk {
     private readonly listeners = new Set<() => void>();
     private readonly aimListeners = new Set<() => void>();
     private aimed: SessionAim | null = null;
+    private readonly takenBack = new WeakSet<SessionStep>();
+    /** What people put on the ground, which goes along with a session that is moved. Set by the host; null ⇒ this person may not move it, and it stays. */
+    decorations: DecorGround | null = null;
 
     get state(): DeskState { return this.now; }
     get aim(): SessionAim | null { return this.aimed; }
@@ -117,7 +135,13 @@ export class SessionDesk {
     did(step: SessionStep): void { this.set({ steps: [...this.now.steps, step].slice(-MOST_STEPS), told: true }); }
 
     /** The step is taken back. The one before it is not told again. */
-    undone(step: SessionStep): void { this.set({ steps: this.now.steps.filter((one) => one !== step), told: false }); }
+    undone(step: SessionStep): void {
+        this.takenBack.add(step);
+        this.set({ steps: this.now.steps.filter((one) => one !== step), told: false });
+    }
+
+    /** Whether the step was taken back. One that is only too old to be in `steps` was not. */
+    isTakenBack(step: SessionStep): boolean { return this.takenBack.has(step); }
 
     hush(): void { this.set({ told: false, problem: null }); }
 

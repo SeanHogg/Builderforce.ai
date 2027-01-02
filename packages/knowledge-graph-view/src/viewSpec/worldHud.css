@@ -5,13 +5,20 @@
 .aw-hud-slot:empty { display:none; }
 /* The pending row (`WorldHudPending`) stands for the knowledge view's row: never both, even for the frame between the two. */
 .aw-hud-slot:not(:empty) ~ .aw-hud-slot[data-pending] { display:none; }
+/* The questions are the code city's: away from it they are put away until the Views menu brings them out (`useCodeTools`). */
+.aw-topbar[data-code=away] > .aw-hud-slot.hud { display:none; }
 .aw-hud, .aw-hud-slot { padding:4px 8px; background:var(--stage-glass,var(--bf-surface)); border:1px solid var(--bf-border); border-radius:8px; box-shadow:var(--stage-shadow,none); }
 .aw-hud-slot:not(:empty) { padding:4px; }
 .aw-hud-group { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
 .aw-replaybar { display:flex; align-items:center; gap:8px; margin:0; padding:4px 8px; color:var(--bf-text); background:var(--bf-surface); border:1px solid var(--bf-border); border-radius:var(--bf-radius-sm,4px); }
 
-/* Look / Walk / Design: the shared icon row on a card of its own; only the pressed one shows its label (mockup 76-82). */
-.aw-modes { background:var(--bf-surface-2); border:1px solid var(--bf-border); border-radius:8px; box-shadow:var(--stage-shadow,none); }
+/* Look / Walk / Design: the shared icon row as the design's segmented tabs (mockup 76-82), each with its word where there is room. */
+.aw-modes { gap:0; background:var(--stage-bar-bg,var(--bf-surface-2)); border:1px solid var(--stage-bar-border,var(--bf-border)); border-radius:8px; box-shadow:var(--stage-bar-shadow,none); }
+.aw-modes .bf-iconbar__item { border:0; border-radius:0; color:var(--stage-bar-text,var(--bf-text)); }
+.aw-modes .bf-iconbar__item + .bf-iconbar__item { border-inline-start:1px solid var(--stage-bar-line,var(--bf-border)); }
+.aw-modes .bf-iconbar__item:hover { background:color-mix(in srgb,var(--bf-accent) 10%,transparent); }
+.aw-modes .bf-iconbar__item[data-selected='true'] { background:color-mix(in srgb,var(--bf-accent) 18%,transparent); }
+@media (min-width:761px) { .aw-topbar .aw-modes .bf-iconbar__item .bf-iconbar__label { position:static; width:auto; height:auto; margin:0; overflow:visible; clip-path:none; } }
 .aw-stage[data-mode=walk] { cursor:grab; }
 .aw-iconbtn { display:inline-flex; align-items:center; justify-content:center; }
 
@@ -30,9 +37,9 @@
 .aw-viewcol { position:absolute; z-index:3; top:12px; right:12px; bottom:12px; display:flex; flex-direction:column; align-items:flex-end; gap:6px; pointer-events:none; }
 .aw-viewcol > * { pointer-events:auto; }
 .aw-viewcol > .aw-zoomrail { position:static; }
-.aw-viewtools { position:relative; flex:none; box-sizing:border-box; width:calc(var(--bf-ctl-size,32px) + 14px); display:flex; flex-direction:column; align-items:center; gap:2px; padding:6px; background:var(--stage-glass,var(--bf-surface)); border:1px solid var(--bf-border); border-radius:8px; box-shadow:var(--stage-shadow,none); }
-.aw-viewtools > .aw-pop > summary { box-sizing:border-box; width:var(--bf-ctl-size,32px); height:var(--bf-ctl-size,32px); justify-content:center; padding:0; border-radius:7px; }
-.aw-viewtools > .aw-pop > summary:hover, .aw-viewtools > .aw-pop[open] > summary { background:var(--bf-surface-2); }
+.aw-viewtools { position:relative; flex:none; box-sizing:border-box; width:calc(var(--bf-ctl-size,32px) + 14px); display:flex; flex-direction:column; align-items:center; gap:5px; padding:6px; background:var(--stage-bar-bg,var(--bf-surface)); border:1px solid var(--stage-bar-border,var(--bf-border)); border-radius:8px; box-shadow:var(--stage-bar-shadow,none); }
+.aw-viewtools > .aw-pop > summary { box-sizing:border-box; width:var(--bf-ctl-size,32px); height:var(--bf-ctl-size,32px); justify-content:center; padding:0; border:1px solid var(--stage-bar-line,var(--bf-border)); border-radius:8px; color:var(--stage-bar-text,var(--bf-text)); background:var(--bf-surface-2); }
+.aw-viewtools > .aw-pop > summary:hover, .aw-viewtools > .aw-pop[open] > summary { border-color:var(--stage-focus,var(--bf-accent)); }
 .aw-viewtools .aw-pop__menu { top:0; left:auto; right:calc(100% + 11px); max-width:min(36rem, calc(100vw - 96px)); }
 /* The session's tools at the stage's foot, where the host gives them to the World (`WorldSession.tools`). They stand down by
    themselves (the pen, a presentation): no empty box is left. */
@@ -42,12 +49,16 @@
 @media (max-width:1149px) { .aw-shell[data-open] .aw-tools.aw-tools { display:none; } }
 /* In any window too, where the panel leaves the bar no usable width (`usePanelWidth`). */
 .aw-shell[data-panel-fills] .aw-tools.aw-tools { display:none; }
-.aw-tools { position:absolute; z-index:4; left:calc(50% + var(--aw-panel,0px) / 2); bottom:12px; box-sizing:border-box; display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:4px; max-width:calc(100% - var(--aw-panel,0px) - 120px); padding:4px; transform:translateX(-50%); background:var(--stage-glass,var(--bf-surface)); border:1px solid var(--bf-border); border-radius:10px; box-shadow:var(--stage-shadow,none); }
+.aw-tools { position:absolute; z-index:4; left:calc(50% + var(--aw-panel,0px) / 2); bottom:12px; box-sizing:border-box; display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:4px; max-width:calc(100% - var(--aw-panel,0px) - 120px); padding:6px; transform:translateX(-50%); background:var(--stage-bar-bg,var(--bf-surface)); border:1px solid var(--stage-bar-border,var(--bf-border)); border-radius:12px; box-shadow:var(--stage-bar-shadow,none); }
+/* What a host stands at the stage's head, in the middle of what an open panel leaves (Build's row). How high, and its look, are the host's. */
+.aw-stage-head { position:absolute; left:calc(50% + var(--aw-panel,0px) / 2); box-sizing:border-box; width:max-content; max-width:calc(100% - var(--aw-panel,0px) - 16px); transform:translateX(-50%); }
 
 /* The control column, top right (mockup 252-257): compass, −, the zoom track, +, fit, Flat / 3D, full screen, ?. */
-.aw-zoomrail { position:absolute; z-index:3; right:12px; top:12px; box-sizing:border-box; width:calc(var(--bf-ctl-size,32px) + 14px); display:flex; flex-direction:column; align-items:center; gap:5px; padding:6px; font-size:11px; color:var(--bf-text-muted); background:var(--stage-glass,var(--bf-surface)); border:1px solid var(--bf-border); border-radius:8px; box-shadow:var(--stage-shadow,none); }
-/* The rail's icon rows stand in the column, each item squared to it, its text opening beside it. */
-.aw-zoomrail .bf-iconbar__item { width:var(--bf-ctl-size,32px); padding:0; }
+.aw-zoomrail { position:absolute; z-index:3; right:12px; top:12px; box-sizing:border-box; width:calc(var(--bf-ctl-size,32px) + 14px); display:flex; flex-direction:column; align-items:center; gap:5px; padding:6px; font-size:11px; color:var(--bf-text-muted); background:var(--stage-bar-bg,var(--bf-surface)); border:1px solid var(--stage-bar-border,var(--bf-border)); border-radius:8px; box-shadow:var(--stage-bar-shadow,none); }
+/* The rail's icon rows stand in the column, each item a bordered square as wide as it, its text opening beside it. Flat and ? are their words. */
+.aw-zoomrail .bf-iconbar { gap:5px; }
+.aw-zoomrail .bf-iconbar__item { width:var(--bf-ctl-size,32px); padding:0; font-size:11px; color:var(--stage-bar-text,var(--bf-text)); background:var(--bf-surface-2); border-color:var(--stage-bar-line,var(--bf-border)); }
+.aw-zoomrail .bf-iconbar__item:hover { border-color:var(--stage-focus,var(--bf-accent)); }
 .aw-zoomrail__compass { transition:transform .1s linear; }
 .aw-zoomrail__track { position:relative; flex:none; box-sizing:border-box; width:6px; height:120px; margin:4px 0; border-radius:3px; background:var(--bf-surface-2); border:1px solid var(--bf-border); cursor:pointer; touch-action:none; }
 .aw-zoomrail__track:focus-visible { outline:2px solid var(--stage-focus,var(--bf-accent)); outline-offset:4px; }

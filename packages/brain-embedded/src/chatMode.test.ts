@@ -231,6 +231,13 @@ describe('chatModeDirective', () => {
       ]);
     });
 
+    it('regression: a built-in seat in the chat is not named as an agent to give work to', () => {
+      expect(chatRosterFromParticipants([
+        { kind: 'agent', ref: 'seat:finance', name: 'CFO' },
+        { kind: 'agent', ref: 'a1', name: 'Bob' },
+      ])).toEqual([{ ref: 'a1', name: 'Bob' }]);
+    });
+
     it('falls back to the ref rather than rendering a nameless agent', () => {
       expect(chatRosterFromParticipants([{ kind: 'agent', ref: 'a1', name: '' }]))
         .toEqual([{ ref: 'a1', name: 'a1' }]);

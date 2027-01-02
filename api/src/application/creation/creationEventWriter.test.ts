@@ -4,9 +4,11 @@ import { storageCapReachedError } from '../../domain/tenant/planLimitError';
 const { assertAvailable } = vi.hoisted(() => ({ assertAvailable: vi.fn() }));
 vi.mock('../storage/tenantStorageCap', () => ({ assertTenantStorageAvailable: assertAvailable }));
 
+import { getTableColumns } from 'drizzle-orm';
 import { buildDatabase } from '../../infrastructure/database/connection';
+import { creationSessionEvents } from '../../infrastructure/database/schema';
 import * as writer from './creationGraphWriter';
-import { appendCreationEvent, creationEventStatement, eventWithoutRestore } from './creationEventWriter';
+import { appendCreationEvent, creationEventStatement, shownEventColumns } from './creationEventWriter';
 
 const realDb = buildDatabase({ NEON_DATABASE_URL: 'postgresql://user:pw@localhost/db' } as Parameters<typeof buildDatabase>[0]);
 const event = { sessionId: 's1', revision: 3, actorType: 'user', actorRef: '7', eventType: 'session.merged', payload: { a: 1 } };
@@ -26,10 +28,11 @@ describe('creationEventStatement', () => {
   });
 });
 
-describe('eventWithoutRestore', () => {
-  it('regression: members read an event without what taking it back needs', () => {
-    expect(eventWithoutRestore({ id: 1, payload: { a: 1, restore: { agents: [] } } })).toEqual({ id: 1, payload: { a: 1 } });
-    for (const payload of [null, 'text', { a: 1 }]) expect(eventWithoutRestore({ payload })).toEqual({ payload });
+describe('shownEventColumns', () => {
+  it('regression: the database leaves out of an event what taking it back needs, and every other column is read', () => {
+    const { sql } = (realDb.select(shownEventColumns()).from(creationSessionEvents) as unknown as { toSQL(): { sql: string } }).toSQL();
+    expect(sql).toMatch(/case when jsonb_typeof\("payload"\) = 'object' then "payload" - 'restore'::text else "payload" end as "payload"/i);
+    expect(Object.keys(shownEventColumns()).sort()).toEqual(Object.keys(getTableColumns(creationSessionEvents)).sort());
   });
 });
 

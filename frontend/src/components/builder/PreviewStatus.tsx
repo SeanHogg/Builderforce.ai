@@ -13,8 +13,8 @@ import type { RunStep } from '@/lib/runTarget/runProgress';
 import styles from './workspaceChrome.module.css';
 import type { WorkspaceId } from '@/lib/workspace/workspaceId';
 
-/** `elsewhere`: another app has the tab's one runtime. */
-export type PreviewStatusState = 'starting' | 'failed' | 'blocked' | 'empty' | 'noWebPreview' | 'elsewhere';
+/** `elsewhere`: another app has the tab's one runtime. `stopped`: this one ran and was stopped. */
+export type PreviewStatusState = 'starting' | 'failed' | 'blocked' | 'empty' | 'noWebPreview' | 'elsewhere' | 'stopped';
 
 const STEPS: readonly RunStep[] = ['preparing', 'installing', 'starting'];
 
@@ -24,8 +24,8 @@ const SUGGESTIONS = ['landing', 'portfolio', 'menu'] as const;
 /**
  * What the preview says when there is no app to show. The preview starts by itself, so this
  * shows that it is starting (and which step it is on), why it stopped and how to get it back, or
- * that there is nothing to show yet and where to start. Only an app that another one replaced
- * waits for a person: running it stops the other, which is theirs to decide.
+ * that there is nothing to show yet and where to start. Only an app that was stopped, or that another
+ * one replaced, waits for a person: running it again, or stopping the other for it, is theirs to decide.
  */
 export function PreviewStatus({ state, step, projectId, onRetry, onOpenVersions, onOpenAgents }: {
   state: PreviewStatusState;
@@ -68,8 +68,9 @@ export function PreviewStatus({ state, step, projectId, onRetry, onOpenVersions,
     </StatusCard>;
   }
 
-  if (state === 'elsewhere') {
-    return <StatusCard icon={<StatusGlyph name="eye" tone="accent" />} title={t('elsewhereTitle')} hint={t('elsewhereHint')}>
+  if (state === 'elsewhere' || state === 'stopped') {
+    const words = state === 'stopped' ? { title: t('statusStopped') } : { title: t('elsewhereTitle'), hint: t('elsewhereHint') };
+    return <StatusCard icon={<StatusGlyph name="eye" tone="accent" />} {...words}>
       <Button type="button" variant="primary" size="lg" block onClick={onRetry}>{t('runHere')}</Button>
     </StatusCard>;
   }

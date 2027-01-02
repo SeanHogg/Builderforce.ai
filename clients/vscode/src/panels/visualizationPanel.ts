@@ -1,8 +1,7 @@
 import * as vscode from "vscode";
 import { WebviewPanelBase } from "./webviewShared";
 import { workspaceCanvasSession, type WorkspaceCanvasSession } from "../workspace/workspaceSession";
-import { sessionToEnter } from "../workspace/sessionToEnter";
-import { sessionOfPath } from "./canvasPath";
+import { handOverFromWorld, worldSessionPart } from "./worldSessionPart";
 import { WorkspaceSurface } from "../workspace/workspaceSurface";
 import type { BrainInbound } from "../workspace/workspaceSurfaceTypes";
 import { asVisualizationFrame } from "./visualizationInitFrame";
@@ -17,7 +16,7 @@ import { releaseLauncherApproval } from "../composerCommands/launcherAgents/laun
 import { bindHubApprovals, runKeyOfAsk } from "../agentWorld/askPort";
 import { worldPlaceFrameLabels } from "./worldPlaceFrameLabels";
 import type { WorldPanelMessage, WorldPanelPart, WorldPanelParts } from "./worldPanelPart";
-import { askWorldChat, projectPlaceAction, type ProjectPlaceAction } from "./worldPlaceActions";
+import { projectPlaceAction, type ProjectPlaceAction } from "./worldPlaceActions";
 import { pickWorldWorkspace } from "./pickWorldWorkspace";
 import { projectBoard } from "./worldBoard";
 import { openAuditSource } from "../audit/openAuditSource";
@@ -124,10 +123,18 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
       },
     });
     this.worldLink = createAgentWorldLink({ hub: () => VisualizationPanel.world, post: (frame) => this.post(frame), log: (message) => console.warn(message) });
-    this.parts = VisualizationPanel.createParts?.({
-      post: (msg) => this.post(msg),
-      respond: (id, ok, result, error) => this.respond(id, ok, result, error),
-    }) ?? [];
+    this.parts = [
+      ...(VisualizationPanel.createParts?.({
+        post: (msg) => this.post(msg),
+        respond: (id, ok, result, error) => this.respond(id, ok, result, error),
+      }) ?? []),
+      worldSessionPart(ctx, {
+        place: () => this.place,
+        showPlace: (place) => this.showPlace(place),
+        clearPlace: () => this.clearPlace(),
+        enter: (entered) => this.surface.switchTo("room", entered),
+      }),
+    ];
     this.editorFeed = new KnowledgeEditorFeed(() => this.knowledge.loadedRoot(), (frame) => this.post({ type: KNOWLEDGE_EDITOR, ...frame }));
     this.editorFeed.follow(this.panel.visible);
     this.panel.onDidChangeViewState((e) => {
@@ -207,25 +214,6 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
     return VisualizationPanel.opening;
   }
 
-  /**
-   * An address of the canvas followed from inside the World: a session is entered here, and the whole canvas is the World's own list of
-   * sessions. False for every other address, which goes the way all of them do (`navigateFromCanvas`).
-   */
-  private async goInWorld(path: string, onDevice: boolean): Promise<boolean> {
-    const sessionId = sessionOfPath(path);
-    if (sessionId) {
-      const session = await sessionToEnter(this.ctx, sessionId, onDevice);
-      if (!session) return true;
-      // A session opened as a record is left: the World is in this one now.
-      if (this.place?.kind === "work" && this.place.record.kind === "session") this.clearPlace();
-      this.surface.switchTo("room", session);
-      return true;
-    }
-    if (!/^\/create\/?$/.test(path)) return false;
-    this.showPlace({ kind: "sessions" });
-    return true;
-  }
-
   protected async onMessage(msg: BrainInbound): Promise<void> {
     // The view applied a ViewSpec: the ask that sent it (`visualizer.view`) is answered.
     if (msg.type === KNOWLEDGE_VIEW_APPLIED) return viewBroker.applied(msg as unknown as KnowledgeViewAppliedFrame);
@@ -241,21 +229,12 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
     try {
       if (await this.onShellMessage(msg as unknown as WorldPanelMessage)) return;
       for (const part of this.parts) if (await part.handle(msg as unknown as WorldPanelMessage)) return;
-      if (msg.type === "canvas.navigate" && typeof msg.path === "string" && await this.goInWorld(msg.path, msg.onDevice === true)) return;
     } catch (error) {
       surfaceError(error, "webview:agentWorld", vscode.l10n.t("The Agent World could not complete that action."));
       return;
     }
     if (msg.type === "audit.source" && this.place?.kind === "audit") return openAuditSource(msg.location, msg.commit);
-    if (msg.type === "agentWorld.ask" && typeof msg.text === "string") {
-      return askWorldChat(this.ctx, { text: msg.text, send: msg.send === true, ...(typeof msg.canvasOf === "string" ? { sessionId: msg.canvasOf } : {}) });
-    }
-    // An object's own canvas, asked for from inside the World. The API decides whether this person may open that session.
-    if (msg.type === "agentWorld.openRecord" && typeof msg.canvasOf === "string") {
-      await vscode.commands.executeCommand("builderforce.openCreationSessionItem",
-        { id: msg.canvasOf, ...(typeof msg.focusId === "string" ? { focusId: msg.focusId } : {}) });
-      return;
-    }
+    if (await handOverFromWorld(this.ctx, msg)) return;
     if (msg.type === "agentWorld.openRecord" && this.place?.kind === "work") {
       const { record } = this.place;
       if (record.kind === "task") await vscode.commands.executeCommand("builderforce.startTaskSession", { kind: "task", task: record.task });

@@ -131,6 +131,7 @@ export function groundObjectOf(node: CreationFlowNode, colourOf: (colour: string
       : { resizable: { width: least.width * GROUND_PER_PX, depth: least.height * GROUND_PER_PX, ...(kind === 'frame' && { allSides: true }) } }),
     ...(removal && { waiting: askedToRemove(removal.name) }),
     ...(outlets && { outlets }),
+    ...(typeof node.data.systemName === 'string' && node.data.systemName && { systemName: node.data.systemName }),
     ...(ink.length > 0 && { ink }),
   };
   if (kind === 'frame') return { object, landmark: 'frame' };

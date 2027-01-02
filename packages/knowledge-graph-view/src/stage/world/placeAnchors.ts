@@ -36,6 +36,9 @@ export interface PlaceAnchor {
     readonly nearOnly?: true;
 }
 
+/** The anchor of the kiosk that stands for this row. */
+export const kioskAnchorId = (rowId: string): string => `kiosk:${rowId}`;
+
 /** A fenced area's name stands this high over the middle of its far fence, design units. */
 const FRAME_CAPTION_Y = 0.9;
 
@@ -76,7 +79,7 @@ export function placeAnchors(places: readonly AgentWorldRow[], unit: number = U,
     const slots = kioskStands(kiosks);
     kiosks.forEach((row, i) => {
         const { x, z } = slots[i]!;
-        anchors.push({ id: `kiosk:${row.id}`, group: 'kiosk', kind: row.landmark ?? null, rows: [row],
+        anchors.push({ id: kioskAnchorId(row.id), group: 'kiosk', kind: row.landmark ?? null, rows: [row],
             position: scaled([x, 0, z], unit), label: scaled([x, KIOSK.captionY, z], unit) });
     });
     for (const row of rowsIn(places, 'frame')) {

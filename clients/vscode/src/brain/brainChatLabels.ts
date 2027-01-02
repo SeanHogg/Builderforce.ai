@@ -308,6 +308,7 @@ export const brainChatLabels = webviewLabels({
   "app.dismiss": "Dismiss",
   // A thumb (rating) that could not be saved; `{reason}` is substituted by the webview.
   "app.ratingSaveFailed": "Could not save your rating: {reason}",
+  "app.agentNotJoined": "The agent could not join this chat, so Brain would answer instead. Check that you are signed in and online, then give it the task again.",
   "app.commandRunning": "Running…",
   "app.commandInterrupted": "Interrupted — no reply was recorded.",
   "app.commandNoChat": "There is no chat to record the command in.",

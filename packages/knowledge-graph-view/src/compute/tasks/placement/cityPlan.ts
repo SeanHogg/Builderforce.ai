@@ -1,7 +1,8 @@
 /**
  * Where the code city may stand, and where each of its districts does. The city keeps to its quarters whatever its size, so nothing of
  * it reaches the sea, a town or a session: the quarters are fixed ground (the contract's `worldGround/cityGround.ts`), and a city that
- * does not fit in two columns of districts wraps into wider ones, then into the north quarter, and last stands smaller. Design units. Pure.
+ * does not fit in two columns of districts wraps into wider ones, then stands a little smaller, then goes on into the north quarter,
+ * and last stands smaller still. Design units. Pure.
  */
 
 import { CITY_GEOMETRY, CITY_QUARTERS, DISTRICT_GRID, type SessionAreaRect } from '@builderforce/creation-canvas-contract';
@@ -78,12 +79,14 @@ class Filling {
     }
 }
 
-function lotsAt(scale: number, counts: readonly number[]): DistrictLot[] | null {
-    const west = new Filling(CITY_QUARTERS.west, scale), east = new Filling(CITY_QUARTERS.east, scale), north = new Filling(CITY_QUARTERS.north, scale);
+/** `beside`: in the two quarters beside the HQ alone. */
+function lotsAt(scale: number, counts: readonly number[], beside = false): DistrictLot[] | null {
+    const west = new Filling(CITY_QUARTERS.west, scale), east = new Filling(CITY_QUARTERS.east, scale);
+    const north = beside ? null : new Filling(CITY_QUARTERS.north, scale);
     const lots: DistrictLot[] = [];
     for (const count of counts) {
         const sides = west.filled <= east.filled ? [west, east] : [east, west];
-        const lot = sides[0]!.take(count) ?? sides[1]!.take(count) ?? north.take(count);
+        const lot = sides[0]!.take(count) ?? sides[1]!.take(count) ?? north?.take(count);
         if (!lot) return null;
         lots.push(lot);
     }
@@ -92,11 +95,17 @@ function lotsAt(scale: number, counts: readonly number[]): DistrictLot[] | null 
 
 /** Each try is this much smaller than the last. */
 const SMALLER = 0.92;
+/** A city stands this small at the least to stay beside the HQ as one; a larger one also goes behind it, at its full size again. */
+const LEAST_BESIDE = 0.6;
 
 /** Where each district stands, by how many buildings it has. Everything lies inside `CITY_QUARTERS`. */
 export function planCity(counts: readonly number[]): CityPlan {
     const paired = pairedLots(counts);
     if (staysInside(paired, counts)) return { scale: 1, lots: paired };
+    for (let scale = 1; scale >= LEAST_BESIDE; scale *= SMALLER) {
+        const lots = lotsAt(scale, counts, true);
+        if (lots) return { scale, lots };
+    }
     for (let scale = 1; ; scale *= SMALLER) {
         const lots = lotsAt(scale, counts);
         if (lots) return { scale, lots };

@@ -7,7 +7,7 @@
  * tenant's board resolves to "nothing here", never to somebody else's board.
  */
 
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { Db } from '../../../infrastructure/database/connection';
 import {
   creationSessionConnections,
@@ -15,6 +15,7 @@ import {
   creationSessions,
   users,
 } from '../../../infrastructure/database/schema';
+import { lockObjects, type LockedObject } from '../objectLocks';
 
 /** Look up an object or connection within the board's tenant. */
 async function boardOfItem(db: Db, table: typeof creationSessionObjects | typeof creationSessionConnections, tenantId: number, itemId: string): Promise<string | null> {
@@ -36,14 +37,12 @@ export async function boardOfConnection(db: Db, tenantId: number, connectionId: 
   return boardOfItem(db, creationSessionConnections, tenantId, connectionId);
 }
 
-/** Which of `objectIds` are objects of this board. */
-export async function objectsOnBoard(db: Db, boardId: string, objectIds: readonly string[]): Promise<Set<string>> {
-  if (objectIds.length === 0) return new Set();
-  const rows = await db
-    .select({ id: creationSessionObjects.id })
-    .from(creationSessionObjects)
-    .where(and(eq(creationSessionObjects.sessionId, boardId), inArray(creationSessionObjects.id, [...objectIds])));
-  return new Set(rows.map((row) => row.id));
+/**
+ * Which of `objectIds`, and of the objects at the stored ends of `connectionId`, are on this board: each by its id, with its lease.
+ * Their rows stay locked until the push's transaction ends.
+ */
+export async function objectsOnBoard(db: Db, boardId: string, objectIds: readonly string[], connectionId?: string): Promise<Map<string, LockedObject>> {
+  return new Map((await lockObjects(db, boardId, objectIds, connectionId)).map((object) => [object.id, object]));
 }
 
 /** The stored content of one object of this board; undefined when it is not there. */

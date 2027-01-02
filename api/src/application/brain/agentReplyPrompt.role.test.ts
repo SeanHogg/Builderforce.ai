@@ -17,6 +17,13 @@ describe('agentReplyToolset role filter', () => {
     expect(mutating(agentReplyToolset(null))).toEqual([]);
   });
 
+  it('regression: one with no runtime behind it is not offered handing work to its own runtime, and keeps the rest', () => {
+    const idsOf = (toolset: ReturnType<typeof agentReplyToolset>) => [...toolset.nameToTool.values()];
+    const all = idsOf(agentReplyToolset(TenantRole.DEVELOPER));
+    expect(all).toContain('chats.execute_as_agent');
+    expect(idsOf(agentReplyToolset(TenantRole.DEVELOPER, false))).toEqual(all.filter((id) => id !== 'chats.execute_as_agent'));
+  });
+
   it('keeps the whole curated toolset for a developer, and ask_user for everyone', () => {
     const dev = agentReplyToolset(TenantRole.DEVELOPER);
     const viewer = agentReplyToolset(TenantRole.VIEWER);

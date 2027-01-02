@@ -26,6 +26,7 @@ import type { AgentWorldCopy, AgentWorldRow } from '../../../viewSpec/agentWorld
 import type { WorldLayerProps } from '../worldLayers';
 import { cameraDistance, DRAWER_STRIP_PX, keepOnStage, PHONE_STAGE_PX, pinOnStage, ZOOM_BANDS, type KeepOptions, type PlacedSign } from './keepOnStage';
 import { ChromeRectCache, measureChrome } from '../../agents/chromeRects';
+import { worldPointedOf } from '../../interaction/worldPointed';
 import { setPlateHeights } from './plateHeights';
 import { setPlacedSigns } from './placedSigns';
 import { agentsOnLot, lotAnchors, lotFiles, type LotState, type WorldPoint } from './lotAnchors';
@@ -64,6 +65,10 @@ const gatePoint = (anchors: readonly PlaceAnchor[]): WorldPoint => pointOf(gateA
 /** Every sign keeps clear of the World drawer's collapsed strip over the stage's left edge (`DRAWER_STRIP_PX`). */
 const CLEAR_DRAWER: KeepOptions = { left: DRAWER_STRIP_PX };
 const NOT_BUSY: ReadonlySet<string> = new Set();
+
+/** The pointer or the keyboard is on the place, or on its sign once that shows: a far place is named for as long as it is. */
+const askedFor = (place: PlaceAnchor, plate: HTMLElement, pointed: string | null): boolean =>
+    (pointed !== null && place.rows.some(({ id }) => id === pointed)) || (!plate.hidden && (plate.contains(document.activeElement) || plate.matches(':hover')));
 
 /** A wrapped switch is an obstacle for captions, measured in the same coordinates as their anchors. */
 function reserveModes(placed: PlacedSign[], cache: ChromeRectCache, root: HTMLElement | null, view: { width: number; key: string }) {
@@ -116,13 +121,13 @@ export function SignsOverlay({ bus, places, anchors: given, busy = NOT_BUSY, lot
         }
         reserveModes(placed, modes, root.current, projector);
         // A plate stands on its object: pinned at its label anchor, hidden while that is off the free stage (never edge-clamped).
-        const phone = projector.width < PHONE_STAGE_PX, near = distance < (phone ? ZOOM_BANDS.buildingPhone : ZOOM_BANDS.building);
+        const phone = projector.width < PHONE_STAGE_PX, near = distance < (phone ? ZOOM_BANDS.buildingPhone : ZOOM_BANDS.building), pointed = worldPointedOf(bus);
         for (const place of anchors) {
             const plate = found.plates.get(place.id);
             if (!plate) continue;
             const size = sizes.get(plate);
             if (size.height > 0) heights.set(place.id, size.height);
-            const at = place.nearOnly && !near ? null : pinOnStage(project(pointOf(place.label)), size, projector, placed, CLEAR_DRAWER);
+            const at = place.nearOnly && !near && !askedFor(place, plate, pointed) ? null : pinOnStage(project(pointOf(place.label)), size, projector, placed, CLEAR_DRAWER);
             writes.push({ el: plate, hidden: !at, at });
         }
         const readable = distance < (phone ? ZOOM_BANDS.lotSignPhone : ZOOM_BANDS.lotSign);
@@ -153,7 +158,9 @@ export function SignsOverlay({ bus, places, anchors: given, busy = NOT_BUSY, lot
         if (resized || taller || moved) bus.invalidate();
     }, [bus, anchor, lots, anchors, sizes, modes]);
     useLayoutEffect(() => { move(); return bus.onFrame(move); }, [move, bus]);
-    return <div ref={root} className="aw-world-signs">
+    // A far place's sign goes once the pointer and the keyboard have left it (`askedFor`), on a frame that is asked for.
+    const left = () => bus.invalidate();
+    return <div ref={root} className="aw-world-signs" onPointerOut={left} onBlur={left}>
         <div ref={setAnchor} className="aw-sign-anchor" data-testid="agent-world-sign-anchor" />
         {anchors.map(place => <PlacePlate key={place.id} anchor={place} busy={busy.has(place.id)} copy={copy} {...panel} {...(openPlace ? { onOpen: openPlace } : {})} />)}
         {lots.map(({ row, folders }) => {

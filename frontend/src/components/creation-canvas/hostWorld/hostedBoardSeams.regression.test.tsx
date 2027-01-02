@@ -6,6 +6,7 @@ import { emptyReplayLog, initialWorld } from '@builderforce/agent-world';
 import type { CanvasWorldSurfaceProps } from '../CanvasWorldSurface';
 import { BoardAgentWorld } from '../stage/BoardAgentWorld';
 import { CanvasBoardStage } from '../stage/CanvasBoardStage';
+import { askForSessionChat } from '@/lib/canvas/sessionChatAsked';
 import { CanvasTestValues } from '../testing/CanvasTestValues';
 import { hostWorldPorts } from '../testing/hostWorldPorts';
 import { HostWorldProvider } from './hostWorldContext';
@@ -42,6 +43,19 @@ it('regression: the World goes to the host, and a Brain object opens its convers
   fireEvent.click(screen.getByTestId('close'));
   expect(setOpenCardId).toHaveBeenCalledWith(null);
   expect(setDockPanel).toHaveBeenCalledWith(null);
+});
+
+it('regression: a session\'s chat asked for in the World opens where the host keeps conversations', () => {
+  const ports = hostWorldPorts(), openBrainDock = vi.fn();
+  askForSessionChat('s1');
+  render(<HostWorldProvider ports={ports} world={world} log={log}><CanvasTestValues
+    board={{ nodes: [] } as never} boardState={{ setSurface: vi.fn() }}
+    sessionState={{ dockPanel: null, setDockPanel: vi.fn(), openCardId: null, setOpenCardId: vi.fn() } as never}
+    actions={{ handlers: {}, interaction: { openBrainDock } } as never} controls={{ connectedAccountGate: vi.fn(() => true) }}
+    runtime={{ sessionApp: { apps: [], selectApp: vi.fn(), startNewApp: vi.fn() } } as never}
+  ><BoardAgentWorld reading="knowledge" projectId={35} sessionId="s1" /></CanvasTestValues></HostWorldProvider>);
+  expect(ports.openChat).toHaveBeenCalledExactlyOnceWith();
+  expect(openBrainDock).not.toHaveBeenCalled();
 });
 
 it('regression: the host\'s element is the board\'s box: it gets the pointer and what is dropped, until the board goes', () => {

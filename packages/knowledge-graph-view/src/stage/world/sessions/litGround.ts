@@ -41,6 +41,18 @@ export function dryRows(): readonly Row[] {
     return rows;
 }
 
+let shore: readonly (readonly GroundPoint[])[] | null = null;
+
+/** The dashes along the shore. Worked out once, as the land is. */
+function shoreDashes(): readonly (readonly GroundPoint[])[] {
+    if (shore) return shore;
+    const ring = coastRing(WET_SAND, SHORE_POINTS), dashes: GroundPoint[][] = [];
+    const at = (point: number): GroundPoint => ({ x: ring[(point % SHORE_POINTS) * 2]!, z: ring[(point % SHORE_POINTS) * 2 + 1]! });
+    for (let point = 0; point < SHORE_POINTS; point += DASH_AND_GAP) dashes.push(Array.from({ length: DASH + 1 }, (_, i) => at(point + i)));
+    shore = dashes;
+    return dashes;
+}
+
 /** What is left of some stretches without others. */
 export function without(runs: readonly Run[], cuts: readonly Run[]): Run[] {
     let left = [...runs];
@@ -95,8 +107,5 @@ export function drawLitGround(ribbons: Ribbons, obstacles: readonly GroundObstac
         for (const line of hatchOf(rect)) ribbons.strip(line, HALF.hatch, y, tones.hatch);
         ribbons.outline({ x: middle, z: rect.y + rect.h / 2, width: rect.w, depth: rect.h }, HALF.edge, y, tones.edge);
     }
-    const shore = coastRing(WET_SAND, SHORE_POINTS), at = (point: number): GroundPoint => ({ x: shore[(point % SHORE_POINTS) * 2]!, z: shore[(point % SHORE_POINTS) * 2 + 1]! });
-    for (let point = 0; point < SHORE_POINTS; point += DASH_AND_GAP) {
-        ribbons.strip(Array.from({ length: DASH + 1 }, (_, i) => at(point + i)), HALF.shore, y, tones.shore);
-    }
+    for (const dash of shoreDashes()) ribbons.strip(dash, HALF.shore, y, tones.shore);
 }

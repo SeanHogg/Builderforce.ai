@@ -1,12 +1,12 @@
 // No 'use client' directive: rendered only inside the `CreationCanvas` and World page client boundaries.
 import { useCallback, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { AgentWorldSurface, WorldProjectSitesContext, type AgentWorldSurfaceProps, type WorldNotice, type WorldProjectSitesSink } from '@builderforce/knowledge-graph-view';
+import { AgentWorldSurface, heldHostProps, WorldProjectSitesContext, type HostedSurfaceProps, type WorldNotice, type WorldProjectSitesSink } from '@builderforce/knowledge-graph-view';
 import { useOpenPlaceView } from '@/lib/canvas/placeOverWorld';
 import { useLatestRef } from '../hooks/useLatestRef';
 import { useCarriedNodes, useCarriedView } from '../hostWorld/carriedNodes';
 import type { WorldStage } from './worldStage';
 
-export interface WorldShellProps extends AgentWorldSurfaceProps {
+export interface WorldShellProps extends HostedSurfaceProps {
   /** Where the World's sites go; null ⇒ its own project menu has them. */
   sitesSink: WorldProjectSitesSink | null;
 }
@@ -21,14 +21,14 @@ function StageShell(props: WorldShellProps) {
   return <WorldShell {...props} place={useOpenPlaceView()} />;
 }
 
-const NO_HEADER: AgentWorldSurfaceProps['header'] = { tools: null };
+const NO_HEADER: HostedSurfaceProps['header'] = { tools: null };
 
 /**
  * The World between two sessions: the ground, the towns, every session where it is and the camera over the one that was left. Nothing
  * of that session's own is in it: no objects, people, agents, panel, prompt, or a way to change any of them.
  */
-function heldWorld({ copy, stageLabels, site, siteName, sessions, towns, stages, spot, replayHistory, replay, initialTab, initiallyOpen }: WorldShellProps, stage: ReactNode): WorldShellProps {
-  return { sitesSink: null, stage, copy, stageLabels, site, siteName, sessions, towns, stages, spot, replayHistory, replay, initialTab, initiallyOpen, header: NO_HEADER, interactive: false };
+function heldWorld({ copy, stageLabels, site, siteName, stages, spot, replayHistory, replay, initialTab, initiallyOpen, ...own }: WorldShellProps, stage: ReactNode): WorldShellProps {
+  return { ...heldHostProps(own), sitesSink: null, stage, copy, stageLabels, site, siteName, stages, spot, replayHistory, replay, initialTab, initiallyOpen, header: NO_HEADER, interactive: false };
 }
 
 const reviewName = ({ id }: WorldNotice) => `review:${id}`;
@@ -52,7 +52,7 @@ export function StagedWorld({ on, world, resting }: { on: WorldStage; world: Wor
     agents: tabPanels?.agents,
     sessions: tabPanels?.sessions,
     room: placePanels?.room,
-    ...Object.fromEntries((notices ?? []).flatMap((notice) => (notice.review ? [[reviewName(notice), notice.review.body] as const] : []))),
+    ...Object.fromEntries(notices.flatMap((notice) => (notice.review ? [[reviewName(notice), notice.review.body] as const] : []))),
   }, null);
   const view = useCarriedView(world.objectView, null);
   const drawn = (
@@ -62,7 +62,7 @@ export function StagedWorld({ on, world, resting }: { on: WorldStage; world: Wor
       {...(session && { session: { ...session, details: at.sessionDetails, tools: at.sessionTools, share: at.sessionShare } })}
       tabPanels={{ ...tabPanels, agents: at.agents, ...(at.sessions && { sessions: at.sessions }) }}
       placePanels={{ ...placePanels, room: at.room }}
-      notices={(notices ?? []).map((notice) => (notice.review ? { ...notice, review: { ...notice.review, body: at[reviewName(notice)] ?? notice.review.body } } : notice))}
+      notices={notices.map((notice) => (notice.review ? { ...notice, review: { ...notice.review, body: at[reviewName(notice)] ?? notice.review.body } } : notice))}
       objectView={view.view}
     />
   );

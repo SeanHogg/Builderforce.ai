@@ -12,7 +12,7 @@
  *                    'run.autoApprove'{chatId,on} (the host-owned agent loop — see
  *                    hostRunDriver.ts; every verb names its CHAT, because several run at once),
  *                    'open.artifact'{kind,ref,projectId},
- *                    'changes.open'{changePath,changeStatus}, 'changes.review'
+ *                    'changes.open'{changePath,changeStatus}, 'changes.openDiff'{changePath}, 'changes.review'
  *   host → webview : 'init'{…}, 'token'{token}, 'response'{id,ok,result|error}, 'intent'{intent},
  *                    'editorContext'{editorContext}, 'pendingChanges'{pendingChanges}, 'refresh',
  *                    'composer.commands'{composerCommands} (the `/` menu's recomputed help model),

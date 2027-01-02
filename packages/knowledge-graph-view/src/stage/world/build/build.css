@@ -1,0 +1,2 @@
+/* While Build is on, a press takes hold of the thing itself: the handles of a selected object lie over it and leave the press alone. */
+.aw-stage[data-build] .aw-handle { pointer-events: none; }

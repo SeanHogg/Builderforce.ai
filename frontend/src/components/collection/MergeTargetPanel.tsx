@@ -10,7 +10,8 @@ import type { CollectionDescriptor } from './descriptor';
  * SessionEditorPanel's merge usage). Picks the record to KEEP from a Select of
  * the selected records, shows a dryRun preview built from the preview counts
  * (e.g. "moves 34 tasks, 3 PRDs; 2 projects archived"), then an Apply button
- * commits the merge.
+ * commits the merge. A descriptor with a `mergeNote` says it in its own words
+ * instead of the counts.
  */
 export interface MergeTargetPanelProps<Row> {
   descriptor: CollectionDescriptor<Row>;
@@ -49,10 +50,11 @@ export function MergeTargetPanel<Row>({
   const t = useTranslations('common.collection');
   const [target, setTarget] = useState(selectedIds[0] ?? '');
   const [preview, setPreview] = useState<Record<string, number> | null>(null);
+  const { mergeNote } = descriptor, counted = mergeNote === undefined;
 
   useEffect(() => {
     let cancelled = false;
-    if (target) {
+    if (target && counted) {
       onPreview(target).then((counts) => {
         if (!cancelled) setPreview(counts);
       });
@@ -60,7 +62,7 @@ export function MergeTargetPanel<Row>({
     return () => {
       cancelled = true;
     };
-  }, [target, onPreview]);
+  }, [target, counted, onPreview]);
 
   const labelFor = (id: string): string => {
     const row = rows.find((r) => descriptor.rowId(r) === id);
@@ -84,6 +86,8 @@ export function MergeTargetPanel<Row>({
           ))}
         </Select>
       </div>
+
+      {mergeNote && target && <div style={previewStyle}>{mergeNote(target, selectedIds.filter((id) => id !== target))}</div>}
 
       {preview && (
         <div style={previewStyle} data-testid="merge-preview">

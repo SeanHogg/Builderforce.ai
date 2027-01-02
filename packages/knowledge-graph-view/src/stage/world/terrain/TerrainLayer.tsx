@@ -4,7 +4,7 @@
  * ground shows its colours as they are and a tree carries its own patch of shade: neither takes part in the sun's shadow. The ground
  * lies a hair below y = 0 and is drawn before the backdrop planes, so the districts' bands and roads always paint over it. In Design
  * mode a dashed line marks where dry land ends. A weak device gets less scenery or none, and looking straight down hides it: from
- * there a tree is a dot that only covers what is under it.
+ * there a tree is a dot that only covers what is under it. What people put down themselves is drawn on every device and in every view.
  */
 
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
@@ -14,13 +14,14 @@ import type { WorldColors } from '../../../scene/themeColors';
 import { WorldModeContext } from '../../../viewSpec/worldMode';
 import { StageBusContext, type StageBus } from '../../anchor/stageBus';
 import { useLineSet } from '../construction/dashed';
+import { WorkspaceSiteContext } from '../hq/siteContext';
 import { InstancedSolids } from '../solids/InstancedSolids';
 import type { WorldLayerProps } from '../worldLayers';
 import { useUnlitMaterial } from '../worldMaterial';
 import { readWorldDevice } from '../worldQuality';
 import { groundGeometry, shorelineSegments } from './groundMesh';
-import { sceneryLayout, sceneryLevel } from './sceneryLayout';
-import { useSceneryGround } from './useSceneryGround';
+import { sceneryLevel } from './sceneryLayout';
+import { useDecorations, useScenery } from './useSceneryGround';
 import { WET_SAND } from './worldTerrain';
 
 /** How far below y = 0 the ground lies: under the roads and plates, never fighting them. */
@@ -48,24 +49,32 @@ function Shoreline({ color }: { color: string }) {
 /** Below this share of their height, things on the stage are drawn flat (`StageBus.extrudeScale`). */
 const FLAT_BELOW = 0.3;
 
-/** A group that is drawn only while the view has height. It is read as the stage draws, so a tilt never renders React again. */
-function useUprightOnly(bus: StageBus | null) {
+/** A group that is drawn only while the view has height, or `always`. It is read as the stage draws, so a tilt never renders React again. */
+function useUprightOnly(bus: StageBus | null, always: boolean) {
     const group = useRef<Group>(null);
     useLayoutEffect(() => {
         if (!bus) return undefined;
-        const show = () => { if (group.current) group.current.visible = bus.extrudeScale() >= FLAT_BELOW; };
+        const show = () => { if (group.current) group.current.visible = always || bus.extrudeScale() >= FLAT_BELOW; };
         show();
+        bus.invalidate();
         return bus.onFrame(show);
-    }, [bus]);
+    }, [always, bus]);
     return group;
 }
 
+/** The island's own scenery. Nobody moves what they do not see, so while Build is on it is drawn from above as well. */
 function Scenery({ tones }: { tones: WorldColors }) {
-    const upright = useUprightOnly(useContext(StageBusContext));
+    const building = useContext(WorkspaceSiteContext)?.build?.tool != null;
+    const upright = useUprightOnly(useContext(StageBusContext), building);
     const level = useMemo(() => sceneryLevel(readWorldDevice(false)), []);
-    const { taken, ground } = useSceneryGround();
-    const solids = useMemo(() => sceneryLayout(level, taken, ground), [level, taken, ground]);
+    const solids = useScenery(level);
     return <group ref={upright}><InstancedSolids name="world-scenery" solids={solids} tones={tones} shadow="none" /></group>;
+}
+
+/** What people put down is drawn in every view: one mesh for each shape of it, and none where there is nothing. */
+function Decorations({ tones }: { tones: WorldColors }) {
+    const solids = useDecorations();
+    return <InstancedSolids name="world-decorations" solids={solids} tones={tones} shadow="none" />;
 }
 
 export function TerrainLayer({ world }: WorldLayerProps) {
@@ -75,5 +84,6 @@ export function TerrainLayer({ world }: WorldLayerProps) {
         <Ground tones={world} />
         {mode === 'design' ? <Shoreline color={world.foam} /> : null}
         <Scenery tones={world} />
+        <Decorations tones={world} />
     </group>;
 }

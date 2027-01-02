@@ -62,7 +62,7 @@ export type AreaPlacementResult =
 export interface WorldSessionStore {
   /** The person's active sessions, oldest first (past the limit the oldest are left out), each with its waiting requests and whether an agent works in it at `now`. */
   sessionsOf(ground: WorldGround, userId: string, now: Date): Promise<StoredWorldSession[]>;
-  /** The ground under active sessions the person is not in. */
+  /** The ground active sessions the person is not in are shown on (`standPlaced`). */
   takenByOthers(ground: WorldGround, userId: string): Promise<SessionAreaRect[]>;
   /**
    * Check and write as one step, the workspace's layout read in it too: of two placements that overlap, or of a placement and a town

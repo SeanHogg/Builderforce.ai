@@ -24,6 +24,7 @@ import type { BoardSession } from '@/domains/canvas/infrastructure/localFirst/bo
 import { BOARD_NOT_READABLE, createPullBoardSource } from '@/domains/canvas/infrastructure/localFirst/pullBoardSource';
 import { storedTimelineOf } from '@/domains/canvas/infrastructure/localFirst/studioBoards';
 import { boardSignature } from '@/domains/canvas/application/PersistCanvas';
+import { noteSessionMerged } from '@/lib/canvas/mergedSession';
 import { withoutBrainMirror } from '@/lib/canvasBrainMirror';
 import { updateLocalCreationSession } from '@/lib/pendingWork';
 import type { CanvasBoard } from '@/domains/canvas/domain/canvasBoard';
@@ -32,7 +33,7 @@ import type { CreationSessionCollaboration } from '@/lib/creationSessionCollabor
 import type { CanvasTimelineMessage } from '../canvasBoardTypes';
 import { rejectedObjectKinds } from '../canvasBoardLoad';
 import { timelineFromLocal } from '../localTimeline';
-import { mergeTimelineTail } from './canvasTimelineTail';
+import { timelineOfStore } from './canvasTimelineTail';
 import { createRefreshGate, isScreenIdle, REFRESH_REFUSED, type RefreshResult } from './refreshGate';
 import { useLatestRef } from './useLatestRef';
 import { useBoardProblemWriters } from '../worldBoard/boardProblems';
@@ -132,6 +133,7 @@ export function useBoardReadIn({
         transport: runtime.transport,
         destination,
         onDetail: (detail, ids) => applyServerDetailRef.current(detail, ids, placeViewport),
+        onMerged: (into) => noteSessionMerged(sessionId, into),
         onSnapshot: (snapshot) => captureBoardConflicts(runtime.store, snapshot),
       }) } : {}),
       isOnline: () => typeof navigator === 'undefined' || navigator.onLine !== false,
@@ -180,7 +182,7 @@ export function useBoardReadIn({
     showHeader(replica.header, true);
     setNodes(board.nodes);
     setEdges(board.edges);
-    setTimeline((current) => mergeTimelineTail(current, timelineFromLocal(storedTimelineOf(replica))));
+    setTimeline((current) => timelineOfStore(current, timelineFromLocal(storedTimelineOf(replica))));
     if (header.role) setSessionRole(header.role);
     if (header.branchParentId !== undefined) setBranchParentId(header.branchParentId);
     const rejected = replica.rejected.length ? t('objectsRejected', { count: replica.rejected.length, kinds: rejectedObjectKinds(replica.rejected) }) : null;

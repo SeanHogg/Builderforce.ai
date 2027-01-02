@@ -21,7 +21,7 @@ export type { PreviewFraming };
  * `PreviewToolbar`, drawn above the preview by default, or by the host (the object panel's header) when it passes
  * `hostedToolbar` and the `chrome` it drew it from — never both.
  */
-export function PreviewPane({ projectId, projectName, url, phase, step, runnable, elsewhere = false, onRestart, onOpenVersions, versions, edit, framing, onOpenDevicePanel, hasAgents, onOpenAgents, chrome: lifted, hostedToolbar = false }: {
+export function PreviewPane({ projectId, projectName, url, phase, step, runnable, elsewhere = false, stopped = false, onRestart, onOpenVersions, versions, edit, framing, onOpenDevicePanel, hasAgents, onOpenAgents, chrome: lifted, hostedToolbar = false }: {
   projectId: WorkspaceId;
   /** Names the preview's address (`<project>-preview.builderforce.ai`). */
   projectName: string;
@@ -32,6 +32,8 @@ export function PreviewPane({ projectId, projectName, url, phase, step, runnable
   runnable: boolean;
   /** Another app has the tab's one runtime (`useRuntimeElsewhere`): while this one is not running, that is why. */
   elsewhere?: boolean;
+  /** It ran here and was stopped: a person starts it again. */
+  stopped?: boolean;
   onRestart: () => void;
   /** Opens the project's versions, when it has them (a durable project). */
   onOpenVersions?: () => void;
@@ -54,7 +56,7 @@ export function PreviewPane({ projectId, projectName, url, phase, step, runnable
   const width = PREVIEW_SIZES.find((s) => s.id === size)?.width ?? '100%';
   const desktop = size === 'desktop';
 
-  const status = previewStatusFor({ url, phase, runnable, elsewhere });
+  const status = previewStatusFor({ url, phase, runnable, elsewhere, stopped });
 
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
@@ -87,11 +89,11 @@ export function PreviewPane({ projectId, projectName, url, phase, step, runnable
 }
 
 /** Which status (if any) covers the preview. */
-function previewStatusFor({ url, phase, runnable, elsewhere }: { url: string | undefined; phase: PreviewPhase; runnable: boolean; elsewhere: boolean }): PreviewStatusState | null {
+function previewStatusFor({ url, phase, runnable, elsewhere, stopped }: { url: string | undefined; phase: PreviewPhase; runnable: boolean; elsewhere: boolean; stopped: boolean }): PreviewStatusState | null {
   if (phase === 'failed' || phase === 'blocked' || phase === 'noWebPreview') return phase;
   if (url) return null;
   if (phase === 'starting') return 'starting';
   if (!runnable) return 'empty';
-  // Idle with something to run: another app has the runtime, or the auto-runner is about to start this one.
-  return elsewhere ? 'elsewhere' : 'starting';
+  // Idle with something to run: another app has the runtime, this one was stopped, or the auto-runner is about to start it.
+  return elsewhere ? 'elsewhere' : stopped ? 'stopped' : 'starting';
 }

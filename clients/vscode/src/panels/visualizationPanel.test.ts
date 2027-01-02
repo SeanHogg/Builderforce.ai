@@ -83,7 +83,9 @@ vi.mock("vscode", () => ({
 }));
 vi.mock("./worldBoard", () => ({ projectBoard: vi.fn() }));
 vi.mock("../agentWorld/worldRoomHost", () => ({ handleWorldRoomMessage: async () => false }));
-vi.mock("./worldPlaceActions", () => ({ projectPlaceAction: vi.fn() }));
+const asked = vi.hoisted(() => vi.fn(async () => undefined));
+vi.mock("./worldPlaceActions", () => ({ projectPlaceAction: vi.fn(), askWorldChat: asked }));
+const gone = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock("../audit/openAuditSource", () => ({ openAuditSource: vi.fn() }));
 vi.mock("../gateway/gateway", () => ({ getBaseUrl: () => "https://api.example", SECRET_KEY: "key" }));
 vi.mock("../diagnostics/errorReporter", () => ({ logLine: vi.fn(), reportExtensionError: vi.fn(async () => undefined), surfaceError: vi.fn() }));
@@ -97,14 +99,17 @@ vi.mock("./webviewHostBridge", () => ({
     if (id) void webview?.postMessage({ type: "response", id, ok, result, ...(error ? { error } : {}) });
   },
 }));
-const surface = vi.hoisted(() => ({ switchTo: vi.fn(), handle: vi.fn(async (_msg: unknown) => undefined) }));
+const surface = vi.hoisted(() => ({ leave: vi.fn(), switchTo: vi.fn(), handle: vi.fn(async (_msg: unknown) => undefined) }));
 vi.mock("../workspace/workspaceSession", () => ({
   workspaceCanvasSession: async () => ({}), enterSession: async (_ctx: unknown, id: string, signedIn: boolean) => ({ id, durable: signedIn }), isFolderDraft: () => false,
 }));
 vi.mock("../workspace/workspaceSurface", () => ({
+  // It leaves the session on every live surface, this panel's too (`workspaceSurface.leave.regression.test.ts`).
+  leaveSessionEverywhere: async (...args: [unknown, string]) => { surface.leave(args[1]); await (gone as (...of: unknown[]) => Promise<undefined>)(...args); },
   WorkspaceSurface: class {
     handle = surface.handle;
     switchTo = surface.switchTo;
+    leave = surface.leave;
     dispose = () => undefined;
   },
 }));
@@ -227,6 +232,41 @@ describe("World command and message destinations", () => {
     expect(surface.switchTo).toHaveBeenCalledExactlyOnceWith("room", { id: "s-2", durable });
     // The record it stood on is left, or it would stay in front.
     expect(host.state.posted.at(-1)).toMatchObject({ type: "agentWorld.place", place: null });
+  });
+
+  it("regression: what the address asks for goes with the session, and what it says to Brain goes to the host's chat", async () => {
+    host.state.disposed = false;
+    surface.switchTo.mockClear();
+    asked.mockClear();
+    const signed = { extensionUri: "ext", secrets: { get: async () => "k" } } as never;
+    await VisualizationPanel.open(signed);
+    host.state.onMessage?.({ type: "canvas.navigate", path: "/create/s-2?focus=mail&share=1" });
+    await flush();
+    expect(surface.switchTo).toHaveBeenLastCalledWith("room", expect.objectContaining({ id: "s-2", query: "focus=mail&share=1", focusId: "mail" }));
+    expect(asked).not.toHaveBeenCalled();
+    host.state.onMessage?.({ type: "canvas.navigate", path: "/create/s-2?prompt=Fix%20it" });
+    await flush();
+    expect(asked).toHaveBeenCalledExactlyOnceWith(signed, { text: "Fix it", send: true, sessionId: "s-2" });
+  });
+
+  it("regression: a deleted session is left, also where it was opened as a record", async () => {
+    host.state.disposed = false;
+    await VisualizationPanel.openPlace(ctx, { kind: "work", record: { kind: "session", id: "s-1", title: "One" } });
+    host.state.posted = [];
+    host.state.onMessage?.({ type: "session.gone", sessionId: "s-1" });
+    await flush();
+    expect(host.state.posted.at(-1)).toMatchObject({ type: "agentWorld.place", place: null });
+    expect(gone).toHaveBeenCalledWith(ctx, "s-1");
+    expect(surface.leave).toHaveBeenCalledExactlyOnceWith("s-1");
+  });
+
+  it("regression: a session's chat opens with its session", async () => {
+    host.state.disposed = false;
+    await VisualizationPanel.open(ctx);
+    host.state.onMessage?.({ type: "agentWorld.openRecord", canvasOf: "s-9", chat: true });
+    await flush();
+    const vscode = await import("vscode");
+    expect(vscode.commands.executeCommand).toHaveBeenLastCalledWith("builderforce.openCreationSessionItem", { id: "s-9", chat: true });
   });
 
   it("regression: signed out, a link to a session of the workspace asks the person to sign in, and the World stays where it is", async () => {

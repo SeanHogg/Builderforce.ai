@@ -4,6 +4,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
@@ -110,23 +111,34 @@ export function ProjectScopeProvider({ children, host }: { children: React.React
   const hostSelect = host?.select;
   const hostProject = host?.project ?? null;
 
+  // The newest request for the list: the answer of an earlier one, which may be another workspace's, is not shown.
+  const newest = useRef(0);
   const reload = useCallback(() => {
+    const asked = ++newest.current;
     if (!hasTenant) {
       setProjects([]);
+      setLoading(false);
       return;
     }
+    const land = (list: Project[]) => { if (newest.current === asked) setProjects(list); };
     setLoading(true);
     fetchProjects()
-      .then((p) => setProjects(p))
-      .catch(() => setProjects([]))
-      .finally(() => setLoading(false));
+      .then(land)
+      .catch(() => land([]))
+      .finally(() => { if (newest.current === asked) setLoading(false); });
   }, [hasTenant]);
 
-  // Load the project list whenever the active tenant changes.
+  /** Read the list with nothing of the one before left to show. */
+  const readAfresh = useCallback(() => {
+    setProjects((held) => (held.length > 0 ? [] : held));
+    reload();
+  }, [reload]);
+
+  // Load the project list whenever the active tenant changes; the list of the one before goes at once.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    reload();
-  }, [reload, tenantId]);
+    readAfresh();
+  }, [readAfresh, tenantId]);
 
   // Seed the page's pick when the tenant changes, from the URL deep-link and the
   // per-tenant persisted choice — ranked by `resolveProjectId`, not here. Skipped

@@ -42,13 +42,14 @@ import {
 } from '../../infrastructure/database/schema';
 import { newBoardOwnerStatements } from './sessionMembers';
 import { creationEventStatement } from './creationEventWriter';
+import { lockedSessionId } from './lockedSessionSql';
 import { newBoardPreview, previewKeepingFrontier, type BoardCopySource } from './boardFrontier';
 import { errorMessageOf } from '../../domain/shared/errors';
 import { isUuid } from '../../domain/shared/uuid';
 
 // ONE event insert for every writer: the planners below build it through `creationEventStatement`, and
 // the standalone appenders (cap-guarded) are re-exported so callers import event writes from here.
-export { appendCreationEvent, creationEventStatement, eventWithoutRestore, type CreationEventInput } from './creationEventWriter';
+export { appendCreationEvent, creationEventStatement, shownEventColumns, type CreationEventInput } from './creationEventWriter';
 /**
  * Only user-visible labels are searchable. Never serialize arbitrary content.
  *
@@ -350,7 +351,7 @@ export function creationGraphStatements(db: Db, write: CreationGraphWrite): unkn
   const now = new Date();
 
   const statements: unknown[] = [
-    db.delete(creationSessionConnections).where(eq(creationSessionConnections.sessionId, sessionId)),
+    db.delete(creationSessionConnections).where(eq(creationSessionConnections.sessionId, lockedSessionId(sessionId))),
     db.delete(creationSessionObjects).where(eq(creationSessionObjects.sessionId, sessionId)),
     unpinRemovedObjectComments(db, tenantId, sessionId, now),
   ];

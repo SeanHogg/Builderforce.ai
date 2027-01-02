@@ -11,6 +11,8 @@ vi.mock('@/lib/canvasHost', async (importOriginal) => ({ ...(await importOrigina
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations'))
   .realCatalogIntlMock((await import('@/i18n/messages/en.json')).default as Record<string, unknown>));
 
+vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
+
 const { METHOD_STAGES } = await import('@/lib/methodology');
 const { NAV_GROUPS } = await import('@/lib/navGroups');
 const { railRows, resolvePlaces } = await import('@/lib/navPlaces');

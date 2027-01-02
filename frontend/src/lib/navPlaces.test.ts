@@ -12,8 +12,10 @@ import {
   AREA_ICONS,
   NAV_PLACES,
   accountSection,
+  buildingOf,
   findActivePlace,
   firstReachable,
+  groundRows,
   isActiveRow,
   placeLabelKeyOf,
   railRows,
@@ -150,6 +152,21 @@ describe('findActivePlace', () => {
 it('regression: Idea is a bulb, and every town has an icon of its own', () => {
   expect(AREA_ICONS.idea).toBe('bulb');
   expect(new Set(Object.values(AREA_ICONS).map((icon) => iconName(icon))).size).toBe(5);
+});
+
+describe('buildingOf', () => {
+  it('regression: a page\'s building is the row its town lists it by: the place, or its section where those are listed', () => {
+    const at = (path: string, tab = '') => buildingOf(findActivePlace(path, tab, NAV_GROUPS, ALL));
+    expect([at('/projects'), at('/projects', 'rfp'), at('/insights/delivery'), at('/settings'), at('/soc2')])
+      .toEqual(['projects', 'customers', 'insights.delivery', 'account.settings', undefined]);
+  });
+
+  it('regression: City & HQ is a row of Make Town and no page\'s building', () => {
+    expect(groundRows('make').map(({ id, ground }) => [id, ground])).toEqual([['city', 'city']]);
+    expect(STAGES.filter((stage) => groundRows(stage).length > 0)).toEqual(['make']);
+    expect(ALL.some(({ id }) => id === 'city')).toBe(false);
+    for (const catalog of [en, de, es, fr, zh]) expect(catalog.nav.place.city).toBeTruthy();
+  });
 });
 
 describe('railRows', () => {

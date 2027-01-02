@@ -5,7 +5,7 @@
  */
 
 import {
-    AISLE, FIRST_SPOT, SESSION_AREA_MAX, SESSION_AREA_MIN, SESSION_AREA_SIZE, areaHolds, areasOverlap, groundSettled, isPlacedArea, nearestSpotOn, refusalOn, wholeCells,
+    AISLE, FIRST_SPOT, SESSION_AREA_MAX, SESSION_AREA_MIN, SESSION_AREA_SIZE, areaHolds, areasOverlap, groundSettled, isPlacedArea, nearestSpotOn, olderFirst, refusalOn, standPlaced, wholeCells,
     type BoardExtent, type FixedSite, type GroundObstacle, type GroundRefusal, type PlacedSessionArea, type SessionArea,
 } from '@builderforce/creation-canvas-contract';
 import { GROUND_PER_PX } from '../field/boardGround';
@@ -25,6 +25,8 @@ export interface SessionToLay {
     createdAt: string;
     /** Null: nobody placed it yet. */
     worldArea: SessionArea | null;
+    /** Only this device has it, so the API does not know where it stands (`standPlaced`). */
+    onDevice?: boolean;
     objectCount: number;
     extent: BoardExtent | null;
     /** What the list told of it when the ground was first laid: the others stay as they were laid by that, however it grew since. */
@@ -306,23 +308,28 @@ function layWaiting(waiting: readonly SessionToLay[], obstacles: readonly Ground
 
 const NOBODY: ReadonlySet<string> = new Set();
 
+/** The sessions people placed, by the rule the API answers by as well. */
+const layPlaced = (sessions: readonly SessionToLay[], taken: readonly GroundRect[], sites: readonly FixedSite[]): Areas =>
+    standPlaced(WORLD_GROUND, sessions.flatMap(({ id, createdAt, worldArea, onDevice }) =>
+        (isPlacedArea(worldArea) ? [{ id, createdAt, area: worldArea, onDevice }] : [])), sites, taken);
+
 /**
- * Where every session stands. A stored area is kept as it is. The sessions nobody placed each have a seat of their own (`layOnSeats`):
- * the same list gives the same ground in every browser. A host that hands back the `held` of each answer with the next question keeps
- * everybody where they are. `entered`: the open boards, which need room for all their objects or stand off the ground. `sites`: see
+ * Where every session stands. A stored area is kept as it is while its ground is open (`standPlaced`). The sessions nobody placed each
+ * have a seat of their own (`layOnSeats`): the same list gives the same ground in every browser. A host that hands back the `held` of
+ * each answer with the next question keeps everybody where they are. `entered`: the open boards, which need room for all their objects or stand off the ground. `sites`: see
  * `sessionObstacles`; the seats do not depend on them, so a town that is moved moves only the sessions it is put on.
  */
 export function laySessions<Row extends SessionToLay>(
     sessions: readonly Row[], taken: readonly GroundRect[] = [], entered: ReadonlySet<string> = NOBODY, sites: readonly FixedSite[] = fixedSites(),
 ): (Row & { stand: SessionStand; held?: HeldGround })[] {
-    const placed = sessions.flatMap(({ id, title, worldArea }) => (isPlacedArea(worldArea) ? [{ id, title, area: worldArea }] : []));
-    const waiting = sessions.filter(({ worldArea }) => worldArea === null)
-        .sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : 1));
+    const own = layPlaced(sessions, taken, sites);
+    const placed = sessions.flatMap(({ id, title }) => { const area = own.get(id); return area ? [{ id, title, area }] : []; });
+    const waiting = sessions.filter(({ worldArea }) => worldArea === null).sort(olderFirst);
     const areas = waiting.length ? layWaiting(waiting, sessionObstacles(placed, taken, sites), entered) : new Map<string, PlacedSessionArea>();
     return sessions.map((row) => {
-        const area = areas.get(row.id);
-        const stand: SessionStand = isPlacedArea(row.worldArea) ? { on: 'ground', auto: false, area: row.worldArea }
-            : area ? { on: 'ground', auto: true, area } : { on: row.worldArea === null ? 'full' : 'off' };
+        const area = areas.get(row.id), placedAt = own.get(row.id);
+        const stand: SessionStand = placedAt ? { on: 'ground', auto: false, area: placedAt }
+            : area ? { on: 'ground', auto: true, area } : { on: row.worldArea === null || isPlacedArea(row.worldArea) ? 'full' : 'off' };
         if (!area) return { ...row, stand };
         const { x, y, w, h } = area;
         return { ...row, stand, held: { x, y, w, h, asked: sizeOf(row) } };

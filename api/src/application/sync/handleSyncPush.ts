@@ -63,6 +63,7 @@ import {
   lazyChunk,
   type SyncChunkUnit,
 } from './syncChunking';
+import { boardsOfChunk } from './chunkBoards';
 import { retryTransient } from '../../infrastructure/shared/retryTransient';
 
 export interface SyncPushDeps {
@@ -286,7 +287,7 @@ async function commitChunk(
   return retryTransient(async () => {
     attempt += 1;
     ownedChatsByPush.delete(deps);
-    const unit = lazyChunk(deps.stores);
+    const unit = lazyChunk(deps.stores, boardsOfChunk(deps.auth.tenantId, chunk));
     const accepted = new Set(acceptedBefore);
     const receipts = new Map<string, SyncReceipt>();
     const effects: BatchEffects = [];

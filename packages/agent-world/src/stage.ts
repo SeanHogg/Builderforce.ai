@@ -6,4 +6,5 @@ export * from './agentIdentity.js';
 export { focusText, isPiecePlace, roomBindings, worldPiecePlace } from './piecePlace.js';
 export { reviewCrewAgents, reviewCrewId, withReviewCrew } from './reviewCrew.js';
 export type { ReviewCrewLane, ReviewCrewRun } from './reviewCrew.js';
+export { withLeads, type AreaLead } from './rosterLeads.js';
 export type { WorldPause } from './agentPause.js';

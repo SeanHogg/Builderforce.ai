@@ -10,6 +10,9 @@ import type { HostedBoardProps } from '../visualization/useHostedBoard';
 import { OTHER_WORKSPACE } from './BoardAuthNotice';
 import { HostProjectScope, HostRoomProviders } from './HostScopeProviders';
 import { useBoardAuth } from './useBoardAuth';
+import { useSessionEntry } from './useSessionEntry';
+
+const NOT_OPENED = {};
 
 /** Stands in for a board that failed: the World then says so for everything the board would have given it. */
 function BoardCrashed({ onCrashed }: { onCrashed: (crashed: boolean) => void }) {
@@ -40,6 +43,8 @@ export const HostedWorldBoard = memo(function HostedWorldBoard({ init, session, 
   }, [phase, crashed, again, elsewhere, retry, signIn]);
   useEffect(() => { onState(state); }, [onState, state]);
   const drawn = phase === 'ready' ? session : undefined;
+  // What its address says to Brain, and its chat, are the host's: it has them outside the World.
+  const { surface, asked } = useSessionEntry(session ?? NOT_OPENED);
   // With the workspace on its way or out of reach the World says so. Signed out there are this device's own sessions.
   const readable = phase === 'ready' || phase === 'none' || phase === 'signedOut';
   return <HostProjectScope project={init.project}><HostedWorldGround ports={ports} sessionId={drawn?.id} readable={readable}>{drawn && <CanvasBoundary fallback={<BoardCrashed onCrashed={setCrashed} />} resetKey={drawn.id}
@@ -47,7 +52,7 @@ export const HostedWorldBoard = memo(function HostedWorldBoard({ init, session, 
     <HostRoomProviders>
       <HostWorldProvider ports={ports} world={world} log={log}>
         <CreationCanvas key={drawn.id} sessionId={drawn.id} persistence={drawn.durable === false ? 'local' : 'server'}
-          initialFocusId={drawn.focusId} focusRequest={drawn.focusRequest} />
+          {...asked} {...(surface !== null && surface !== 'chat' && { initialSurface: surface })} />
       </HostWorldProvider>
     </HostRoomProviders>
   </CanvasBoundary>}</HostedWorldGround></HostProjectScope>;

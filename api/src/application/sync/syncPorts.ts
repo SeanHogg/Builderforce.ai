@@ -409,9 +409,12 @@ export interface SyncBatchUnit extends SyncUnitOfWork {
 export interface SyncStores
   extends SyncPullStore, CanvasPullProjector, Pick<SyncStoreSet, 'findEvent' | 'acceptedEventIds' | 'findMapping'> {
   references: SyncReferenceReader;
-  /** One transaction around the whole batch; a throw out of `work` rolls the batch back. */
-  transact<R>(work: (batch: SyncBatchUnit) => Promise<R>): Promise<R>;
+  /** One transaction around the whole batch; a throw out of `work` rolls the batch back. `boards`: locked before `work` runs, in the order of their ids. */
+  transact<R>(work: (batch: SyncBatchUnit) => Promise<R>, boards?: ChunkBoards | null): Promise<R>;
 }
+
+/** The canvas boards a transaction changes: by id, and by records of which only the id is known (`chunkBoards.ts`). */
+export interface ChunkBoards { tenantId: number; boardIds: readonly string[]; recordIds: readonly string[] }
 
 /** What the persistence adapter itself provides: everything but the projector the composition adds. */
 export type SyncRepositoryStores = Omit<SyncStores, keyof CanvasPullProjector>;

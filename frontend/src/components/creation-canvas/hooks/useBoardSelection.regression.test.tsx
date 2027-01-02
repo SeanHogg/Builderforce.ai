@@ -111,14 +111,28 @@ describe('the selection holds only what the board holds', () => {
   });
 });
 
-it('regression: a proposal that deletes one of the selected objects leaves the others selected', async () => {
+/** A board of these objects whose one proposal, already accepted, deletes `a`. */
+function proposedDelete(sessionId: string) {
   const sessionState = { proposedChanges: [{ id: 'p1', type: 'object.delete', objectId: 'a' }], acceptedProposalIds: new Set(['p1']) };
   const reviewRuntime = { ...runtime, stage: { reset: vi.fn() }, entryApp: { pending: false }, setAutoApplyMode: vi.fn() };
   const { result } = renderHook(() => ({ review: useCanvasProposalReview({ evaluateCanvas: vi.fn() }), board: useMergedBoard() }), {
     wrapper: ({ children }: { children: ReactNode }) => <CanvasHostValueProvider value={{} as never}>
-      <CanvasTestProviders sessionId="s-proposal" boardState={boardState} sessionState={sessionState} runtime={reviewRuntime}>{children}</CanvasTestProviders>
+      <CanvasTestProviders sessionId={sessionId} boardState={boardState} sessionState={sessionState} runtime={reviewRuntime}>{children}</CanvasTestProviders>
     </CanvasHostValueProvider>,
   });
+  return result;
+}
+
+it('regression: a proposal that deletes the object a System\'s name is on leaves the name with the System', async () => {
+  const result = proposedDelete('s-proposal-name');
+  const named = { ...note('a'), data: { ...note('a').data, systemName: 'Launch' } } as CreationFlowNode;
+  act(() => { result.current.board.setNodes([named, note('b')]); result.current.board.setEdges([{ id: 'ab', source: 'a', target: 'b' }]); });
+  await act(async () => { await result.current.review.applyProposedChanges(); });
+  expect(result.current.board.nodes.map(({ id, data }) => [id, data.systemName])).toEqual([['b', 'Launch']]);
+});
+
+it('regression: a proposal that deletes one of the selected objects leaves the others selected', async () => {
+  const result = proposedDelete('s-proposal');
   act(() => { result.current.board.setNodes(['a', 'b'].map(note)); result.current.board.setEdges([]); });
   act(() => { result.current.board.setSelectedId('a'); result.current.board.setSelectedIds(['a', 'b']); });
   await act(async () => { await result.current.review.applyProposedChanges(); });

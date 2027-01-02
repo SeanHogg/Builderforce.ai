@@ -13,5 +13,5 @@ type TeamRosterModule = typeof import('@/lib/team/useTeamRoster');
 export function emptyTeamRosterMock(): TeamRosterModule {
   // One answer for every render, as the real hook holds its members: a new list each time would rebuild what is memoised on it.
   const roster: ReturnType<TeamRosterModule['useTeamRoster']> = { members: [], loading: false, failed: false };
-  return { useTeamRoster: () => roster, invalidateTeamRoster: () => undefined };
+  return { useTeamRoster: () => roster, readTeamRoster: async () => roster.members, invalidateTeamRoster: () => undefined };
 }

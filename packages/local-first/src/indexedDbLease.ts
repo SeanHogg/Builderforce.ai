@@ -45,7 +45,7 @@ export interface LeaseRow {
 export interface LeaseLockManager {
   request(
     name: string,
-    options: { ifAvailable: true },
+    options: { ifAvailable: true } | { mode: 'shared' },
     callback: (lock: unknown) => Promise<void> | void,
   ): Promise<unknown>;
 }
@@ -87,12 +87,19 @@ export function leaseRowLiveness(
 }
 
 /** Ask for the lock without waiting. Resolves to its release, or undefined when another context holds it. */
-export function tryWebLock(locks: LeaseLockManager, name: string): Promise<(() => void) | undefined> {
+export const tryWebLock = (locks: LeaseLockManager, name: string): Promise<(() => void) | undefined> =>
+  holdWebLock(locks, name, { ifAvailable: true });
+
+/** Hold the lock together with any other context that shares it, once nobody has it alone: `tryWebLock` gets it from none of them. Resolves to its release. */
+export const shareWebLock = (locks: LeaseLockManager, name: string): Promise<(() => void) | undefined> =>
+  holdWebLock(locks, name, { mode: 'shared' });
+
+function holdWebLock(locks: LeaseLockManager, name: string, options: Parameters<LeaseLockManager['request']>[1]): Promise<(() => void) | undefined> {
   return new Promise((resolve, reject) => {
     let release!: () => void;
     const held = new Promise<void>((done) => { release = done; });
     locks
-      .request(name, { ifAvailable: true }, async (lock) => {
+      .request(name, options, async (lock) => {
         if (!lock) {
           resolve(undefined);
           return;

@@ -5,9 +5,14 @@
  * (storing a file, saving a download, selling) is a port the host implements in its own way.
  */
 
-import type { CanvasRoomDesign, RoomBindingKind, RoomFurnitureKind, RoomLayoutId } from '@builderforce/creation-canvas-contract';
+import type { CanvasRoomDesign, RoomBindingKind, RoomFurnitureKind, RoomLayoutId, WorldLayout } from '@builderforce/creation-canvas-contract';
 import type { ReadModelFile } from '@builderforce/stage3d';
+import type { WorldArranger } from '../stage/world/worldFile/arrangement';
+import type { AgentWorldCopy } from '../viewSpec/agentWorldCopyTypes';
 import type { AgentWorldRow } from '../viewSpec/agentWorldTypes';
+import type { WorldSessions } from '../viewSpec/sessions/worldSessions';
+import type { WorldEditing } from '../viewSpec/worldEditing';
+import type { WorldTown } from '../viewSpec/worldTowns';
 import type { RoomStructureLabels } from './roomStructureLabels';
 import type { RoomView } from './roomView';
 
@@ -77,16 +82,27 @@ export interface RoomBindingLists {
     incomplete?: boolean;
 }
 
-/** What stands around the office, for an export of the whole World: the same rows the World draws. */
+/** What stands around the office, for an export of the whole World and for the arrangement of one from a file: what the World draws. */
 export interface RoomSurroundings {
+    /** The host's rows, without the towns and without where people moved them. */
     places: readonly AgentWorldRow[];
-    /** Rows whose title is confidential or restricted: their box goes into the file without a name. */
+    /** Rows whose title is confidential or restricted: they go into the file without a name. */
     privateIds?: ReadonlySet<string> | undefined;
+    towns?: readonly WorldTown[] | undefined;
+    /** Where people moved things. Absent ⇒ everything stands where it was designed. */
+    layout?: WorldLayout | undefined;
+    sessions?: WorldSessions | undefined;
+    /** What may be done to the open session's objects. Absent ⇒ nothing. */
+    editing?: Pick<WorldEditing, 'editable' | 'carried'> | undefined;
+    /** Writes the arrangement of a file. Absent ⇒ the page says what the file holds, and changes nothing. */
+    arrange?: WorldArranger | undefined;
+    /** The World's words, for why something may not stand somewhere. Absent ⇒ English. */
+    copy?: AgentWorldCopy | undefined;
 }
 
 /** What leaves the page: each host does it its own way (the web's storage and browser download; VS Code's dialogs and account). */
 export interface RoomDesignerPorts {
-    /** An uploaded model's bytes, for the export. Absent ⇒ uploaded models are exported as plain boxes, and listed. */
+    /** An uploaded model's bytes, for the export. Absent ⇒ the office's uploaded models are exported as plain boxes, and listed. */
     readModel?: ReadModelFile;
     /** Save an exported 3D model as `fileName` (a `.glb`). Absent ⇒ no export. */
     saveFile?(data: ArrayBuffer, fileName: string): void;

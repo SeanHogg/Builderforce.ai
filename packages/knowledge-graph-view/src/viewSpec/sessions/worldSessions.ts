@@ -12,6 +12,8 @@ import type { SessionManagement } from './sessionManagement';
 export interface WorldSessionEntry {
     id: string;
     title: string;
+    /** Nobody named it: `title` is only the host's word for that. */
+    unnamed?: boolean;
     /** Its area with its colour; `auto` while nobody placed it. Off the ground, or no spot left: it is in the list only. */
     stand: SessionStand;
     objectCount: number;
@@ -57,6 +59,10 @@ export interface WorldSessions {
 export type StandingSession = WorldSessionEntry & { stand: Extract<SessionStand, { on: 'ground' }> };
 
 export const standsOnGround = (session: WorldSessionEntry): session is StandingSession => session.stand.on === 'ground';
+
+/** All the ground that is under a session, whether this person is in it or not. */
+export const takenGround = (sessions: Pick<WorldSessions, 'list' | 'taken'> | undefined): SessionAreaRect[] =>
+    (sessions ? [...sessions.list.filter(standsOnGround).map(({ stand }) => stand.area), ...sessions.taken] : []);
 
 /** A session's colour. The hue is the person's choice; it marks (a dot, a line, the ground) and never carries text. */
 export const sessionTone = (hue: number): string => `hsl(${hue}, 70%, 52%)`;

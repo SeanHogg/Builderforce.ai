@@ -4,12 +4,15 @@
  */
 
 import { useContext, useMemo } from 'react';
+import { DESIGN_LAYOUT, fixedSites, sitesAsLaid, spotRect } from '@builderforce/creation-canvas-contract';
 import { U } from '../../../compute/tasks/placement/levelGeometry';
 import type { AgentWorldRow } from '../../../viewSpec/agentWorldTypes';
-import { standsOnGround } from '../../../viewSpec/sessions/worldSessions';
+import { takenGround } from '../../../viewSpec/sessions/worldSessions';
 import { WorkspaceSiteContext } from '../hq/siteContext';
 import { usePlaceAnchors, type PlaceAnchor } from '../placeAnchors';
-import type { SceneryGround, TownSites } from './sceneryLayout';
+import { decorSolids, detailSolids, islandSolids, roadSolids, type SceneryGround, type SceneryLevel } from './sceneryLayout';
+import type { ScenerySolid } from './sceneryPieces';
+import type { TownSites } from './sceneryRoads';
 import { TOWN_SITES } from './townSites';
 import type { GroundRect } from './worldTerrain';
 
@@ -27,18 +30,40 @@ export const townsAsLaid = (places: readonly Pick<AgentWorldRow, 'town' | 'laid'
     ...Object.fromEntries(places.flatMap(({ town, laid }) => (town && !town.place && laid ? [[town.town, { ...TOWN_SITES[town.town], x: laid.x, z: laid.z }]] : []))),
 });
 
-/** The same object for as long as it says the same. */
+/** The same object for as long as it says the same. It is read only when it is another one, so keep `value` between renders. */
 function useSettled<T>(value: T): T {
-    const key = JSON.stringify(value);
+    const key = useMemo(() => JSON.stringify(value), [value]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     return useMemo(() => value, [key]);
 }
 
 export function useSceneryGround(): { readonly taken: readonly GroundRect[]; readonly ground: SceneryGround } {
     const site = useContext(WorkspaceSiteContext), anchors = usePlaceAnchors();
-    const sessions = site?.sessions, list = sessions?.list, others = sessions?.taken, rows = site?.places;
-    const taken = useSettled(useMemo(() => [...(list ?? []).filter(standsOnGround).map(({ stand: { area } }) => area), ...(others ?? [])]
-        .map(({ x, y, w, h }): GroundRect => ({ x, y, w, h })), [list, others]));
-    const ground = useSettled(useMemo((): SceneryGround => ({ places: placeRooms(anchors), towns: townsAsLaid(rows ?? []) }), [anchors, rows]));
+    const sessions = site?.sessions, rows = site?.places;
+    const taken = useSettled(useMemo(() => takenGround(sessions).map(({ x, y, w, h }): GroundRect => ({ x, y, w, h })), [sessions]));
+    const { things, scenery, decor } = site?.build?.layout ?? DESIGN_LAYOUT;
+    // Each by itself: a tree that is moved leaves the towns, and so the roads, as they were.
+    // A moved HQ or district takes its ground along, and nothing grows through it there.
+    const places = useSettled(useMemo(() => [...placeRooms(anchors), ...Object.values(things).map(spotRect)], [anchors, things]));
+    const towns = useSettled(useMemo(() => townsAsLaid(rows ?? []), [rows]));
+    const sites = useSettled(useMemo(() => sitesAsLaid(fixedSites(), { things }), [things]));
+    const layout = useSettled(useMemo(() => ({ scenery, decor }), [scenery, decor]));
+    const ground = useMemo((): SceneryGround => ({ places, towns, sites, layout }), [places, towns, sites, layout]);
     return { taken, ground };
+}
+
+/** What people put down themselves. */
+export function useDecorations(): readonly ScenerySolid[] {
+    const decor = useSettled((useContext(WorkspaceSiteContext)?.build?.layout ?? DESIGN_LAYOUT).decor);
+    return useMemo(() => decorSolids(decor), [decor]);
+}
+
+/** All the island's own scenery that is drawn now. Only the part that changed is laid out again. */
+export function useScenery(level: SceneryLevel): readonly ScenerySolid[] {
+    const { taken, ground: { places, towns, sites, layout } } = useSceneryGround();
+    const scenery = useSettled(layout?.scenery);
+    const roads = useMemo(() => roadSolids(level, taken, { towns, sites }), [level, taken, towns, sites]);
+    const island = useMemo(() => islandSolids(level, taken, { places, towns, layout: { ...DESIGN_LAYOUT, scenery: scenery ?? {} } }), [level, taken, places, towns, scenery]);
+    const details = useMemo(() => detailSolids(level, taken, places), [level, taken, places]);
+    return useMemo(() => [...roads, ...island, ...details], [roads, island, details]);
 }

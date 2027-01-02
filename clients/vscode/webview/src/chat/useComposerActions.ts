@@ -18,7 +18,7 @@ import { useComposerCommands } from './useComposerCommands';
 import { useHostIntents } from './useHostIntents';
 
 export function useComposerActions({
-  init, draftStore, persistence, t, openChat, reloadChats, linkTicket, submit, queueAfter, replayMessage, seed, ensureChatId, reloadMessages, messages, activeChatId, pageCommands,
+  init, draftStore, persistence, t, openChat, reloadChats, inviteAgent, linkTicket, submit, queueAfter, replayMessage, seed, ensureChatId, reloadMessages, messages, activeChatId, pageCommands,
 }: {
   init: InitData;
   pageCommands: PageCommandPort;
@@ -28,6 +28,7 @@ export function useComposerActions({
   /** A host intent switches chat the way a history row does: History closes onto it. */
   openChat: (id: number | null) => void;
   reloadChats: () => void;
+  inviteAgent: (chatId: number, agent: { ref: string; kind: string }) => Promise<void>;
   linkTicket: (chatId: number, ticket: { kind: string; ref: string }) => Promise<void>;
   /** The turn door (`useChatSend`): send what the box holds, hold it for after the run, and send one message again. */
   submit: () => void;
@@ -43,7 +44,13 @@ export function useComposerActions({
   // A seed with `send` bumps this; the effect below submits once the seeded chat + draft have rendered.
   const [seedSendToken, setSeedSendToken] = useState(0);
   const requestSeedSend = useCallback(() => setSeedSendToken((n) => n + 1), []);
-  useHostIntents({ persistence, projectId: init.project?.id ?? null, setChatId: openChat, setInput: draftStore.set, reloadChats, linkTicket, requestSend: requestSeedSend, t });
+  // The chat an agent could not join: told in that chat alone, until dismissed.
+  const [notJoinedIn, setNotJoinedIn] = useState<number | null>(null);
+  const dismissAgentNotice = useCallback(() => setNotJoinedIn(null), []);
+  const agentNotice = notJoinedIn !== null && notJoinedIn === activeChatId
+    ? t('app.agentNotJoined', 'The agent could not join this chat, so Brain would answer instead. Check that you are signed in and online, then give it the task again.')
+    : '';
+  useHostIntents({ persistence, projectId: init.project?.id ?? null, setChatId: openChat, setInput: draftStore.set, reloadChats, inviteAgent, onInviteFailed: setNotJoinedIn, linkTicket, requestSend: requestSeedSend, t });
 
   const commands = useComposerCommands({ init, draftStore, submit, seed, persistence, ensureChatId, reloadMessages, messages, activeChatId, pageCommands });
   const sessionAgents = pageCommands.useSessionAgents(init, commands.run);
@@ -64,5 +71,5 @@ export function useComposerActions({
   }, [seedSendToken]);
   const queueOrCommand = useMemo(() => queueOr(queueAfter), [queueOr, queueAfter]);
 
-  return { commands, sessionAgents, replayAny, queueOrCommand };
+  return { commands, sessionAgents, replayAny, queueOrCommand, agentNotice, dismissAgentNotice };
 }

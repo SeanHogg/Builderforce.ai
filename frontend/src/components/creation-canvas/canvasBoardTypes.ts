@@ -15,5 +15,7 @@ export type BrowserSpeechRecognition = { lang: string; interimResults: boolean; 
 
 /** Connect in hand, by object id. `to`: both ends are chosen, and the World's bar asks which way out of `from` it leaves by. */
 export type ConnectingState = { from: string | null; to?: string };
+/** The two objects, by id, whose connection shows its details at the World's bar. */
+export type OpenStreet = { one: string; other: string };
 
 export type AccountGate ={ title: string; description: string; action: string };

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { canvasBoardDigest, creationSessionIdFromMetadata, objectsForReply, CANVAS_DIGEST_MAX_CHARS } from './canvasBoardGrounding';
+import { HIDDEN_OBJECTS_NOTE } from '../canvas/agents/sessionAgentAccess';
+import { boardDigestForReply, canvasBoardDigest, creationSessionIdFromMetadata, objectsForReply, CANVAS_DIGEST_MAX_CHARS } from './canvasBoardGrounding';
 
 const BOARD = 'bf886fc1-50e4-49db-8832-1d77343776a5';
 
@@ -34,6 +35,37 @@ describe('objectsForReply', () => {
 
   it('an agent nobody assigned is grounded on the whole board', () => {
     expect(objectsForReply([open, closed], [])).toEqual([open, closed]);
+  });
+});
+
+describe('boardDigestForReply', () => {
+  const note = (n: number, title: string) => ({ id: `aaaaaaaa-0000-4000-8000-00000000000${n}`, kind: 'note', content: { title } });
+  const [open, closed, secret] = [note(1, 'Plan'), note(2, 'Payroll'), note(3, 'Layoffs')] as const;
+  const seeing = (objects: Record<string, string>, fallback: string) =>
+    [{ session: { access: { objects, default: fallback, askFirst: [], acceptance: [] } } }] as unknown as Parameters<typeof boardDigestForReply>[2];
+
+  it('regression: an agent that may not read every object is told that some are hidden, never which ones or how many', () => {
+    const access = seeing({ [open.id]: 'read' }, 'none');
+    const digest = boardDigestForReply('Plan', [open, closed, secret], access)!;
+    expect(digest).toContain(HIDDEN_OBJECTS_NOTE);
+    expect(digest).toContain('Board objects you can see (1):\n- [note] Plan');
+    expect(digest).not.toMatch(/Payroll|Layoffs/);
+    // The same words whatever is hidden.
+    expect(boardDigestForReply('Plan', [open, closed], access)).toBe(digest);
+  });
+
+  it('regression: with every object hidden the agent is still told of the board, and that it sees none of it', () => {
+    const digest = boardDigestForReply('Plan', [closed, secret], seeing({}, 'none'))!;
+    expect(digest).toContain('the Creation Canvas board "Plan"');
+    expect(digest).toContain(HIDDEN_OBJECTS_NOTE);
+    expect(digest).toContain('Board objects you can see: none.');
+    expect(boardDigestForReply('Plan', [closed], seeing({}, 'none'))).toBe(digest);
+  });
+
+  it('with nothing hidden it says nothing of it, and an empty board is no board', () => {
+    expect(boardDigestForReply('Plan', [open, closed], [])).toBe(canvasBoardDigest('Plan', [open, closed]));
+    expect(boardDigestForReply('Plan', [open], seeing({}, 'read'))).not.toContain(HIDDEN_OBJECTS_NOTE);
+    expect(boardDigestForReply('Plan', [], seeing({}, 'none'))).toBeNull();
   });
 });
 

@@ -16,6 +16,13 @@ export type SessionRow = SessionAccess['session'];
 /** The application's readers take a `Db`; a transaction has the same query builder. */
 export const asDb = (tx: Tx): Db => tx as unknown as Db;
 
+/** Rows of one statement: under the number of values one may carry. */
+const CHUNK = 500;
+
+export async function inChunks<T>(rows: readonly T[], write: (chunk: T[]) => PromiseLike<unknown>): Promise<void> {
+  for (let from = 0; from < rows.length; from += CHUNK) await write(rows.slice(from, from + CHUNK));
+}
+
 /** The session, locked, when the person may do this to it NOW: the role is never read from a cache. */
 export async function openSession(tx: Tx, { tenantId, userId }: Asker, sessionId: string, minimum: SessionRole): Promise<SessionRow | null> {
   const access = await resolveSessionAccess(asDb(tx), sessionId, tenantId, userId, undefined, { fresh: true, lockBoard: true });

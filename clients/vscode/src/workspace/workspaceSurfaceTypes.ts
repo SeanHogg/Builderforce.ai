@@ -4,6 +4,7 @@ import type { BrainRunHost, WebviewRunStart } from "../brain/brainRunHost";
 import type { ModelFileServer } from "../hostBfi/modelFileServer";
 import type { WebviewInbound, WebviewOwner } from "../panels/webviewHostBridge";
 import type { LocalAgentRuns } from "../agents/localAgentWebviewRun";
+import type { Opening } from "./openedAt";
 
 /** Inbound messages unique to the workspace surface (the shared cases live in the bridge). */
 export interface BrainInbound extends WebviewInbound {
@@ -11,8 +12,14 @@ export interface BrainInbound extends WebviewInbound {
   canvasOf?: string;
   /** For `agentWorld.ask`: send `text` as the chat's message, not only leave it in the composer. */
   send?: boolean;
+  /** For `agentWorld.ask`: the agent `text` names (`{ ref, kind }`), checked where it is used. */
+  agent?: unknown;
   /** With `canvasOf`: the object to select on that canvas. */
   focusId?: string;
+  /** With `canvasOf`, and for `canvas.navigate` to a session: open the session's conversation too. */
+  chat?: boolean;
+  /** For `session.gone`: the session that was deleted. */
+  sessionId?: string;
   name?: string;
   text?: string;
   prompt?: string;
@@ -60,7 +67,7 @@ export interface BrainInbound extends WebviewInbound {
   path?: string;
   /** For `canvas.navigate`: the session it names is a draft this device has. */
   onDevice?: boolean;
-  /** For `changes.open`: the ABSOLUTE path of the uncommitted file whose diff to
+  /** For `changes.open` and `changes.openDiff`: the ABSOLUTE path of the uncommitted file whose diff to
    *  open. The webview only echoes back a path the host itself sent it. */
   changePath?: string;
   /** For `changes.open`: that file's git status, so an untracked file opens as a
@@ -110,6 +117,8 @@ export interface BrainIntent {
   text?: string;
   /** For 'seed': submit the text as the first message instead of only pre-filling it. */
   send?: boolean;
+  /** For 'seed': the agent the text names, who joins the chat to answer it. */
+  agent?: { ref: string; kind: string };
   task?: { id: number; key?: string; title: string; taskType?: "task" | "epic" | "gap"; projectId?: number; dispatched?: boolean };
   /** Auto-link this work item to the chat once it's created (task/roadmap/etc.). For
    *  a 'seed' intent this also forces the chat to be created eagerly so the link
@@ -141,8 +150,10 @@ export interface WorkspaceSurfaceHooks {
   modelFiles?: ModelFileServer;
   /** Only a false reply permits the webview to prepare its own GPU worker. */
   prewarmModel?: () => Promise<boolean>;
-  /** Open a board in the editor (a canvas link followed from any surface). */
-  openBoard?: (sessionId: string, onDevice: boolean) => Promise<void>;
+  /** Open a board in the editor (a canvas link followed from any surface). `opening`: what the link, and the way it was followed, ask of it. */
+  openBoard?: (sessionId: string, onDevice: boolean, opening: Opening) => Promise<void>;
+  /** Show all the person's sessions, in the World. */
+  openSessions?: () => Promise<void>;
 }
 
 /**

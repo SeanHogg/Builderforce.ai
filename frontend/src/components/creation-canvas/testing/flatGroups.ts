@@ -21,7 +21,7 @@ export const BOARD_STATE_GROUPS = {
   panels: ['openObjectPicker', 'setNodePanel', 'openNodeInspector', 'openNodePanel', 'setObjectPicker', 'openInsertPicker', 'nodePanel', 'anchorFrom', 'objectPicker', 'objectPickerOpen', 'inspectorFocus', 'setInspectorFocus'],
   focus: ['frameFocus', 'setFrameFocus', 'trainingFocus', 'setTrainingFocus', 'gameShipFocus', 'setGameShipFocus', 'publishFocus', 'setPublishFocus', 'releaseFocus', 'setReleaseFocus', 'talktrackOpen', 'setTalktrackOpen', 'stopTalktrack', 'setStopTalktrack'],
   live: ['liveSession', 'presentMode', 'presentModeRef', 'setPresentMode', 'followingUserId', 'setFollowingUserId', 'liveRoom'],
-  drawing: ['drawing', 'setDrawing', 'drawingMode', 'canvasGesture', 'setCanvasGesture', 'connecting', 'setConnecting', 'connectionKind', 'setConnectionKind', 'connectionStyle', 'setConnectionStyleState'],
+  drawing: ['drawing', 'setDrawing', 'drawingMode', 'canvasGesture', 'setCanvasGesture', 'connecting', 'setConnecting', 'street', 'setStreet', 'connectionKind', 'setConnectionKind', 'connectionStyle', 'setConnectionStyleState'],
   view: ['cameraStored', 'setCameraStored', 'showHidden', 'setShowHidden', 'phoneViewport', 'runnableApp', 'title', 'setTitle', 'scopeMode', 'setScopeMode', 'evermindLiveByNodeId', 'setEvermindLiveByNodeId'],
   branching: ['branchParentId', 'setBranchParentId', 'mergeReview', 'setMergeReview', 'creatingBuild', 'setCreatingBuild'],
   i18n: ['fmt', 'locale', 't', 'canvasText', 'canvasTextRef', 'canvasNotices', 'templateText', 'tMiro', 'tSocial', 'tStep', 'tPoll', 'importLabel', 'errorText', 'router', 'toast'],

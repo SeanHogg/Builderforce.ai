@@ -68,7 +68,7 @@ export function VsCodeChatSurface({ init, pageCommands }: { init: InitData; page
     setChatVisibility, chatIsOwner, associatedProjectId, persona, setPersona, personaAgents, setAutoApproveMode, models, composerModels,
     ticketAdapter, linkTicket, participants, liveChildren, mentionable, recipient, chooseRecipient, queued, stop, answerQuestion,
     sendSteers, pendingQuestion, askLabels, reveal, revealQuestion, composerCommands, sessionAgents, replayAny, queueOrCommand,
-    modeControl, memoryControl, autoModeControl, onNewChat, menuActions, historyControl, focusToken,
+    agentNotice, dismissAgentNotice, modeControl, memoryControl, autoModeControl, onNewChat, menuActions, historyControl, focusToken,
   } = useVsCodeChatSurface({ init, pageCommands });
 
   const surface = (
@@ -152,7 +152,7 @@ export function VsCodeChatSurface({ init, pageCommands }: { init: InitData; page
           {composerCommands.failure && (
             <ComposerCommandReply reply={composerCommands.failure} labels={composerCommands.labels} menuLabels={composerCommands.menuLabels} commands={composerCommands.commands} onRun={composerCommands.run} onDismiss={composerCommands.dismissFailure} />
           )}
-          <VsCodeChatNotices conv={conv} chatsError={vsChats.error} onDismissChatsError={vsChats.clearError} bundle={init.labels} init={init} composerId={composerId} />
+          <VsCodeChatNotices conv={conv} chatsError={vsChats.error} onDismissChatsError={vsChats.clearError} agentNotice={agentNotice} onDismissAgentNotice={dismissAgentNotice} bundle={init.labels} init={init} composerId={composerId} />
         </>
       )}
       footer={(

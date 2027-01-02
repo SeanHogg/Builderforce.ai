@@ -13,8 +13,11 @@ vi.mock('next/navigation', () => ({ usePathname: () => state.pathname }));
 vi.mock('next/dynamic', () => ({
   default: (load: () => unknown) => {
     const from = String(load);
-    if (from.includes('TeamBar')) return () => <div data-testid="team-band" />;
-    return from.includes('CanvasWorldClient') ? () => <div data-testid="whole-world" /> : () => null;
+    function TeamBand() { return <div data-testid="team-band" />; }
+    function WholeWorld() { return <div data-testid="whole-world" />; }
+    function Nothing() { return null; }
+    if (from.includes('TeamBar')) return TeamBand;
+    return from.includes('CanvasWorldClient') ? WholeWorld : Nothing;
   },
 }));
 vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: state.signedIn, user: { accountType: state.accountType } }) }));

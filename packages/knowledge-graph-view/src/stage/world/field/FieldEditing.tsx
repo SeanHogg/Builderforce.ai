@@ -21,6 +21,7 @@ import { useOverlayRoot } from '../../interaction/overlayRoot';
 import { stageBoxOf } from '../../interaction/stageBox';
 import { claimPicks, stagePickOf } from '../../interaction/stagePick';
 import { centreOf } from '../../interaction/targets';
+import { WorkspaceSiteContext } from '../hq/siteContext';
 import { EdgeLabels } from './EdgeLabels';
 import { fieldDrags } from './fieldDrags';
 import { bindFieldGestures, type ClientBox, type FieldGesturePorts } from './fieldGestures';
@@ -47,7 +48,10 @@ export function FieldEditing({ bus, editing, objects, preview }: { bus: StageBus
     const copy = useContext(WorldGraphContext)?.copy ?? AGENT_WORLD_COPY_EN;
     const [armed, setArmed] = useState<Armed>(null);
     const walking = mode === 'walk';
-    const camera = useMemo(() => worldCameraOf(bus), [bus]);
+    // Read when an area is entered: the host keeps one camera for as long as the ground is on show.
+    const panelShare = useRef<(() => number) | undefined>(undefined);
+    panelShare.current = useContext(WorkspaceSiteContext)?.panelShare;
+    const camera = useMemo(() => worldCameraOf(bus, () => panelShare.current?.() ?? 0), [bus]);
     const live = useRef({ editing, objects, walking });
     live.current = { editing, objects, walking };
 

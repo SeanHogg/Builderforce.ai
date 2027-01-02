@@ -17,7 +17,7 @@ Appuyez sur **Ajouter un objet**, choisissez ce qu’il vous faut et cliquez à 
     { "label": "Le sol", "note": "Vos objets se trouvent là où vous les avez mis, reliés par les connexions que vous avez tracées", "x": 4, "y": 8, "w": 62, "h": 72, "hue": "make" },
     { "label": "Campagne e-mail", "note": "Sélectionnée : déplacer, redimensionner, relier ou entrer", "x": 22, "y": 42, "w": 28, "h": 24, "hue": "accent" },
     { "label": "Panneau latéral", "note": "Les agents, l’aménagement du bureau ou l’intérieur de l’objet où vous êtes entré", "x": 69, "y": 8, "w": 27, "h": 72, "hue": "idea" },
-    { "label": "Ajouter un objet · En sélectionner plusieurs · Dessiner", "x": 4, "y": 86, "w": 62, "h": 9, "hue": "make" }
+    { "label": "Construire · Ajouter · Systèmes · Carte · Relier · Outils", "x": 4, "y": 86, "w": 62, "h": 9, "hue": "make" }
   ],
   "caption": "Un dessin de l’idée, pas une capture d’écran. L’endroit où vous regardez le travail est celui où vous le modifiez."
 }
@@ -74,7 +74,7 @@ Deux choses à savoir avant de commencer. La session doit être enregistrée dan
 
 Votre World a un bureau, et vous pouvez le faire ressembler au vôtre. Réglez la hauteur de n’importe quel élément au-dessus de son sol. Ajoutez des étages au-dessus et au-dessous du rez-de-chaussée. Placez des éléments sur des calques que vous pouvez masquer ou verrouiller ensemble. Mettez un élément dans un autre, puis entrez-y.
 
-Si vous avez un modèle 3D, apportez-le. L’outil d’aménagement lit les fichiers GLB, glTF, OBJ, STL et STEP jusqu’à 50 Mo, et vous montre la taille réelle avant que vous placiez quoi que ce soit. Sur le web, vous pouvez aussi emporter votre bureau dans un fichier **GLB**, un format standard que d’autres outils 3D savent ouvrir. Rouvrez ce fichier ici plus tard, et il redevient le bureau. Avant de l’enregistrer, vous voyez ce qui est laissé de côté parce que c’est privé.
+Si vous avez un modèle 3D, apportez-le. L’outil d’aménagement lit les fichiers GLB, glTF, OBJ, STL et STEP jusqu’à 50 Mo, et vous montre la taille réelle avant que vous placiez quoi que ce soit. Vous pouvez aussi emporter votre bureau dans un fichier **GLB**, un format standard que d’autres outils 3D savent ouvrir. Rouvrez ce fichier ici plus tard, et il redevient le bureau. Avant de l’enregistrer, vous voyez ce qui est laissé de côté parce que c’est privé.
 
 Attribuez ensuite les postes. Un élément peut appartenir à une personne, à un agent, à une réunion ou à une session, et c’est là qu’ils se tiennent quand ils n’ont pas à être ailleurs.
 
@@ -109,7 +109,7 @@ La liste « Terminé quand » fait pour une tâche ce que Prove fait pour une id
 - **Placez votre propre poste dans le bureau**, et attribuez-le-vous.
 - **Rejouez la journée d’hier.**
 
-Vous disposez, modifiez et exportez sur le web. Dans BuilderForce Desktop et dans notre extension pour éditeur, une seule icône ouvre maintenant le World et le chat ensemble. Vous pouvez y entrer dans les mêmes objets et les lire, puis les modifier sur le canevas web.
+Vous disposez, modifiez et exportez dans le même World : sur le web, dans BuilderForce Desktop et dans notre extension pour éditeur. Une session enregistrée dans votre espace de travail s’ouvre dans les trois, et ce que vous changez à un endroit se retrouve donc aux autres. Dans BuilderForce Desktop et dans l’extension, une seule icône ouvre le World et le chat ensemble.
 
 ---
 

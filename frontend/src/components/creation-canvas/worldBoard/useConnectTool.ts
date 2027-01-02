@@ -7,6 +7,7 @@ import { nodeIdOfPlace, objectPlaceId } from '@/lib/canvas/worldPlaceIds';
 import { useCanvasActionGroup, type CanvasActions } from '../canvasActionsContext';
 import { useCanvasDrawingSlice, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters } from '../canvasBoardSlices';
 import { useLatestRef } from '../hooks/useLatestRef';
+import { streetBetween } from './streets';
 import { useObjectConnection } from './useObjectConnection';
 import { stepOutletsOf } from './worldObjects';
 
@@ -34,16 +35,16 @@ export function useConnectPress(): ConnectPress {
 
 /**
  * Connect as the World's port: the first pick is where the connection starts, the second where it goes. An object that cannot be an
- * end leaves the tool in hand, and one somebody else holds says so. Made through the ONE connection rule (`useObjectConnection`).
+ * end leaves the tool in hand, and one somebody else holds says so. The details of the connection then open (`WorldStreetMenu`). Made through the ONE connection rule (`useObjectConnection`).
  */
 export function useConnectTool(select: WorldEditing['select']): WorldConnecting | null {
-  const { connecting, setConnecting, drawing, canvasGesture } = useCanvasDrawingSlice();
+  const { connecting, setConnecting, setStreet, drawing, canvasGesture } = useCanvasDrawingSlice();
   const placing = (useCanvasActionGroup('intake') as CanvasActions['intake'] | undefined)?.placing;
-  const { nodes } = useCanvasGraph();
+  const { nodes, edges } = useCanvasGraph();
   const { setNotice } = useCanvasNoticeWriters();
   const { t } = useCanvasI18nSlice();
   const connection = useObjectConnection();
-  const latest = useLatestRef(nodes);
+  const latest = useLatestRef(nodes), latestEdges = useLatestRef(edges);
   const on = Boolean(connecting);
   const other = Boolean(drawing || placing) || canvasGesture === 'select' || !connection.offered;
   // One tool in hand at a time, and none once the World is left.
@@ -64,9 +65,11 @@ export function useConnectTool(select: WorldEditing['select']): WorldConnecting 
       if (!connection.can(from, id)) return;
       const start = nodeOf(from);
       if (start && stepOutletsOf(start)) { select([objectPlaceId(from), place], 'only'); setConnecting({ from, to: id }); return; }
-      connection.connect(from, id);
+      // Two that are connected already are not connected again: the street that is there shows what it is.
+      if (!streetBetween(latestEdges.current, from, id)) connection.connect(from, id);
+      setStreet({ one: from, other: id });
       select([place], 'only');
       setConnecting(null);
     },
-  } : null), [connection, from, latest, select, setConnecting, setNotice, t, waits]);
+  } : null), [connection, from, latest, latestEdges, select, setConnecting, setNotice, setStreet, t, waits]);
 }

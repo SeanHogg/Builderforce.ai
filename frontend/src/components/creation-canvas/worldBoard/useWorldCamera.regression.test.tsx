@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { boardOriginIn, groundRectOfArea, type WorldCamera } from '@builderforce/knowledge-graph-view';
+import { boardOriginIn, groundRectOfArea, groundToBoard, type WorldCamera } from '@builderforce/knowledge-graph-view';
 import type { SessionAreaRect } from '@builderforce/creation-canvas-contract';
 import { CanvasTestValues } from '../testing/CanvasTestValues';
 import type { CreationFlowNode } from '../CreationNode';
@@ -47,6 +47,22 @@ it('regression: on a cold load the saved view waits for the board\'s place, and 
   stand(standIn(AREA));
   expect(world.look).toHaveBeenCalledTimes(1);
   expect(pending.current).toBeNull();
+});
+
+it('regression: a session is entered as the World enters it, also where the view that was left shows nothing of it', () => {
+  world.enter = vi.fn();
+  pending.current = null;
+  h.place = standIn(AREA);
+  open();
+  expect(vi.mocked(world.enter).mock.calls).toEqual([[groundRectOfArea(AREA)]]);
+  expect(world.focus).not.toHaveBeenCalled();
+  // Over the HQ: of this session nothing is in view there.
+  vi.mocked(world.enter).mockClear();
+  const at = groundToBoard({ x: 0, z: 0 }, boardOriginIn(AREA, null));
+  pending.current = { x: 600 - at.x * 4, y: 400 - at.y * 4, zoom: 4 };
+  open();
+  expect(world.enter).toHaveBeenCalledWith(groundRectOfArea(AREA));
+  expect(world.look).not.toHaveBeenCalled();
 });
 
 it('regression: with no view left the session\'s ground is shown, again when it is laid elsewhere, and not when it only grew', () => {

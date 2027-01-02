@@ -1,5 +1,5 @@
 /**
- * The board's objects as the design's models (`objectModels.ts`), each on its platform in the rectangle a person gave it, with its
+ * The board's objects as the design's models (`modelParts.ts`), each on its platform in the rectangle a person gave it, with its
  * rim and the glow under it in the colour of its kind. A selected object's rim is thicker and its glow wider. Every copy of a part is
  * one draw (`ObjectCopies`); what a person points at is a box of its own (`PlaceTarget`).
  */
@@ -18,9 +18,9 @@ import type { FieldObject } from '../fieldObjects';
 import type { FieldPreview } from '../fieldPreview';
 import { GROUND_ORDER } from '../groundOrder';
 import { glowGeometry, modelLayers } from './modelGeometry';
-import { glowRadii, MODEL_TURN, objectHeight, objectScale } from './objectFootprint';
+import { glowRadii, MODEL_TURN, objectBoxes, objectScale } from './objectFootprint';
 import { lookOf } from './objectLooks';
-import { modelTones, OBJECT_MODELS, PLATFORM, PLATFORM_PARTS, RIM, RIM_PARTS, type ModelPart, type ObjectModelName } from './objectModels';
+import { modelTones, OBJECT_MODELS, PLATFORM, PLATFORM_PARTS, RIM, RIM_PARTS, type ModelPart, type ObjectModelName } from './modelParts';
 import { ObjectCopies, type PlaceCopy } from './ObjectCopies';
 
 const PAINTED = { vertexColors: true } as const;
@@ -85,6 +85,8 @@ export interface ObjectModelsProps {
 
 export function ObjectModels({ bus, objects, selected, preview, world, shadows }: ObjectModelsProps) {
     const models = useMemo(() => byModel(objects), [objects]);
+    // A hidden object on show is faint (`faint.ts`): its veil does not reach as far as a glow, so it has none.
+    const lit = useMemo(() => objects.filter(({ at }) => !at.hidden), [objects]);
     const { placeRim, placeGlow } = useMemo((): Record<'placeRim' | 'placeGlow', PlaceCopy> => {
         const picked = new Set(selected);
         return {
@@ -98,10 +100,10 @@ export function ObjectModels({ bus, objects, selected, preview, world, shadows }
     const shared = useMemo((): Shared => ({ world, preview, shadows, tint: ({ at }) => world[lookOf(at.kind).tone] }), [world, preview, shadows]);
     if (!objects.length) return null;
     return <>
-        <Glows objects={objects} preview={preview} tint={shared.tint} place={placeGlow} />
+        {lit.length > 0 && <Glows objects={lit} preview={preview} tint={shared.tint} place={placeGlow} />}
         <ModelCopies name="world-objects-platform" bus={bus} parts={PLATFORM_PARTS} objects={objects} place={placePlatform} {...shared} />
         <ModelCopies name="world-objects-rim" bus={bus} parts={RIM_PARTS} objects={objects} place={placeRim} {...shared} />
         {[...models].map(([model, own]) => <ModelCopies key={model} name={`world-objects-${model}`} bus={bus} parts={OBJECT_MODELS[model]} objects={own} place={placeModel} {...shared} />)}
-        {objects.map(({ row, at }) => <PlaceTarget key={row.id} row={row} x={at.x} z={at.z} w={at.width} h={objectHeight(at)} d={at.depth} />)}
+        {objects.map(({ row, at }) => <PlaceTarget key={row.id} row={row} x={at.x} z={at.z} {...objectBoxes(at)} />)}
     </>;
 }

@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getOrSetClientCached, invalidateClientCache, readClientCached } from './readThrough';
+import {
+  clientCacheEpoch, getOrSetClientCached, invalidateClientCache, readClientCached, startClientCacheSession, subscribeClientCacheEpoch,
+} from './readThrough';
 
 describe('client read-through cache', () => {
   beforeEach(() => invalidateClientCache('test:'));
@@ -32,5 +34,50 @@ describe('client read-through cache', () => {
     expect(await getOrSetClientCached('test:group:a', load)).toBe('ok');
     invalidateClientCache('test:group:');
     expect(readClientCached('test:group:a')).toBeUndefined();
+  });
+
+  it('regression: what was read in one session is read afresh in the next', async () => {
+    expect(await getOrSetClientCached('test:own', async () => 'A')).toBe('A');
+    startClientCacheSession();
+    expect(readClientCached('test:own')).toBeUndefined();
+    expect(await getOrSetClientCached('test:own', async () => 'B')).toBe('B');
+    expect(readClientCached('test:own')).toBe('B');
+  });
+
+  it('regression: an answer on its way when another session starts reaches who asked, and is never stored', async () => {
+    let answer: (value: string) => void = () => undefined;
+    let aborted = true;
+    const late = getOrSetClientCached('test:late', (signal) => new Promise<string>((resolve) => {
+      answer = (value) => { aborted = signal.aborted; resolve(value); };
+    }));
+    startClientCacheSession();
+    answer('A');
+    expect(await late).toBe('A');
+    expect(aborted).toBe(false);
+    expect(readClientCached('test:late')).toBeUndefined();
+
+    const own = getOrSetClientCached('test:late', async () => 'B');
+    expect(await own).toBe('B');
+  });
+
+  it('keeps what is the same for everybody', async () => {
+    await getOrSetClientCached('test:public', async () => 'catalog', { shared: true });
+    startClientCacheSession();
+    expect(readClientCached('test:public')).toBe('catalog');
+  });
+
+  it('tells who follows it that another session started, once whoever started it is done', async () => {
+    const heard = vi.fn();
+    const off = subscribeClientCacheEpoch(heard);
+    const before = clientCacheEpoch();
+    startClientCacheSession();
+    expect(clientCacheEpoch()).not.toBe(before);
+    expect(heard).not.toHaveBeenCalled();
+    await Promise.resolve();
+    expect(heard).toHaveBeenCalledOnce();
+    off();
+    startClientCacheSession();
+    await Promise.resolve();
+    expect(heard).toHaveBeenCalledOnce();
   });
 });

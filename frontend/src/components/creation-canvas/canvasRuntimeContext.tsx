@@ -20,6 +20,7 @@ import { useCanvasSessionModes } from './hooks/useCanvasSessionModes';
 import { useCanvasMemorySwitch } from './hooks/useCanvasMemorySwitch';
 import { useCanvasSession } from './hooks/useCanvasSession';
 import { useAwaitingServer } from './hooks/useAwaitingServer';
+import { useLockedChangeNotice } from './hooks/useLockedChangeNotice';
 import { useCanvasSessionSync } from './hooks/useCanvasSessionSync';
 import { useCanvasPresence } from './hooks/useCanvasPresence';
 import { useHeldByOthers } from './hooks/useHeldByOthers';
@@ -89,6 +90,7 @@ function useBuildCanvasRuntime() {
   } : account;
   const { currentSnapshot, refreshFromServer, ensureBoardSession, serverHold, serverReady, boardLoaded, boardSettled, serverRoleResolved } = useCanvasSession();
   const awaitingServer = useAwaitingServer(serverHold);
+  useLockedChangeNotice();
   const { setAutoApplyMode, setSessionMode } = useCanvasSessionModes(awaitingServer === null);
   // HOW THIS BOARD IS PRESENTED (`lib/canvasLens.ts`) — every lens decision reads this def, never the id.
   const lensState = useCanvasLens({ boardLoaded, updateBrainDock });

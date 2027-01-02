@@ -12,8 +12,12 @@ import { StageBus } from '../anchor/stageBus';
 import { placeAnchors } from '../world/placeAnchors';
 import { hqSeats } from '../world/hq/hqSeats';
 import { cardSlots } from '../world/board/boardLayout';
+import { townStands } from '../world/towns/townStands';
+import { townRows } from '../../viewSpec/worldTowns';
 import { agentLayout } from './AgentLayer';
+import type { AgentPlaces } from './agentPlaces';
 import { PLACE_DOOR_REACH, placeDoor, placeSpots } from './placeSlots';
+import { townLeadSlots } from './townLeads';
 
 const agent = (id: string, extra: Partial<WorldAgent> = {}): WorldAgent => ({
     id, role: id, state: 'idle', lead: false, executive: false, runs: 0, tokens: 0, spentMc: 0, actions: 0, ...extra,
@@ -24,7 +28,7 @@ const places: AgentWorldRow[] = [
     { id: 'canvas:terminal', title: 'Terminal', landmark: 'terminal' },
 ];
 const room = roomLayoutDesign('boardroom');
-const worldPlaces = { spots: placeSpots(placeAnchors(places, U), places, U), seats: hqSeats(room, U) };
+const worldPlaces: AgentPlaces = { spots: placeSpots(placeAnchors(places, U), places, U), seats: hqSeats(room, U) };
 
 /** The empty lot's World placement (`EmptyAgentLot`): the city with no code districts, where the places still stand. */
 function lotLayout(agents: WorldAgent[], withPlaces: boolean | typeof worldPlaces = true) {
@@ -68,6 +72,31 @@ describe('agentLayout on the city (mockup targetFor, M:1860-1890)', () => {
         const layout = lotLayout([agent('chat:1')]);
         const pose = layout.frame.poses[0]!, seat = worldPlaces.seats[0]!;
         expect(pose).toMatchObject({ x: seat.x, z: seat.z, yaw: seat.yaw, seated: true });
+    });
+
+    it('regression: a lead that works on nothing stands beside its town, and its plate says nothing of it', () => {
+        const rows = townRows([{ id: 'make', name: 'Make', hue: 'areaMake', places: [] }]);
+        const leads = townLeadSlots(townStands(rows), U);
+        const layout = lotLayout([agent('cto-t12', { source: 'roster' }), agent('chat:1')], { ...worldPlaces, leads });
+        const pose = layout.frame.poses.find(({ agentId }) => agentId === 'cto-t12')!;
+        expect(pose.x).toBeCloseTo(leads[0]!.x);
+        expect(pose.z).toBeCloseTo(leads[0]!.z);
+        expect(pose.seated).toBeUndefined();
+        expect(layout.shown.find(({ id }) => id === 'cto-t12')!.focus).toBeUndefined();
+        expect(layout.frame.poses.find(({ agentId }) => agentId === 'chat:1')).toMatchObject({ seated: true });
+    });
+
+    it('regression: after the HQ is moved the crowd gathers where it stands, and doors face it', () => {
+        const hq = { x: 80 * U, z: 30 * U };
+        const agents = [agent('chat:1'), agent('chat:2'), agent('chat:3', { state: 'executing', focus: 'object:app-1' })];
+        const layout = lotLayout(agents, { ...worldPlaces, seats: [], hq });
+        const [first, second, working] = layout.frame.poses;
+        expect((first!.x + second!.x) / 2).toBeCloseTo(hq.x);
+        expect([first!.z, second!.z]).toEqual([hq.z, hq.z]);
+        const kiosk = worldPlaces.spots.find((spot) => spot.rows.includes('object:app-1'))!;
+        const door = placeDoor(kiosk, PLACE_DOOR_REACH.kiosk * U, hq);
+        expect(working!.x).toBeCloseTo(door.x);
+        expect(working!.z).toBeCloseTo(door.z);
     });
 
     it('without the host\'s places an agent on a place stays in the crowd (as before)', () => {

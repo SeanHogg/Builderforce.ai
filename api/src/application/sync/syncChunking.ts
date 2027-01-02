@@ -12,7 +12,7 @@
  */
 
 import { chainText, pgErrorOf } from '../../infrastructure/database/uniqueViolation';
-import { SyncRecordChanged, type SyncBatchUnit, type SyncStores } from './syncPorts';
+import { SyncRecordChanged, type ChunkBoards, type SyncBatchUnit, type SyncStores } from './syncPorts';
 
 /** Events per transaction. Bounds lock/xmin hold time and redo cost; chunks keep the dependency order. */
 export const PUSH_CHUNK_EVENTS = 25;
@@ -34,8 +34,8 @@ export interface LazyChunk extends SyncChunkUnit {
   settle(error?: unknown): Promise<void>;
 }
 
-/** A chunk whose transaction opens on first use and stays open until {@link LazyChunk.settle}. */
-export function lazyChunk(stores: SyncStores): LazyChunk {
+/** A chunk whose transaction opens on first use, with `boards` locked, and stays open until {@link LazyChunk.settle}. */
+export function lazyChunk(stores: SyncStores, boards: ChunkBoards | null = null): LazyChunk {
   let ready: Promise<SyncBatchUnit> | undefined;
   let finish: { commit(): void; fail(error: unknown): void } | undefined;
   let done: Promise<unknown> | undefined;
@@ -47,7 +47,7 @@ export function lazyChunk(stores: SyncStores): LazyChunk {
           finish = { commit, fail };
           resolve(unit);
         });
-      });
+      }, boards);
       // A failure to OPEN reaches the first caller; a later one is thrown by `settle`.
       done.catch(reject);
     });

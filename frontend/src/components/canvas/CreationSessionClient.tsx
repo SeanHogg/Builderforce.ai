@@ -13,26 +13,12 @@ import { useBoardMediaIssues } from './useBoardMediaIssues';
 import { useBoardSyncOutcome } from './useBoardSyncOutcome';
 import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
 import { CANVAS_ROUTE } from '@/lib/canvas/canvasHost';
-import { readModelComparison } from '@/lib/modelComparisonRequest';
+import { readBoardEntry } from '@/lib/canvas/boardEntry';
 import { PlanLimitError } from '@/lib/planLimitError';
 import { usePlanLimitWall } from '@/components/usePlanLimitWall';
 import { faultMessage } from '@/lib/apiClient';
-import { isWorkspaceReading, workspaceViewDefinition } from '@/lib/workspaceViews';
+import { workspaceViewDefinition } from '@/lib/workspaceViews';
 import { canvasLensDefinition, canvasLensSessionPath, type CanvasLens } from '@/lib/canvasLens';
-import { canvasSurfaceDefinition, isCanvasSurfaceId, type CanvasSurfaceId } from '@/lib/canvasSurfaces';
-
-/**
- * A board surface, or the timeline of a video identified by `focus`.
- * `?build=1` is the legacy spelling of `surface=app`, kept because published deep links
- * still carry it. Anything else, the retired `graph` board and a focus-only bookmark included, opens the lens's own view:
- * the World, which reveals the object on its ground.
- */
-function entrySurface(params: { get: (name: string) => string | null }): CanvasSurfaceId | null {
-  const asked = params.get('surface');
-  if (asked === 'timeline' && params.get('focus')) return asked;
-  if (isCanvasSurfaceId(asked) && canvasSurfaceDefinition(asked).scope === 'board') return asked;
-  return params.get('build') === '1' ? 'app' : null;
-}
 
 /** How many times this route was opened: the shell keeps the board, so a second visit to one object looks the same but for this. */
 let openings = 0;
@@ -56,17 +42,10 @@ export default function CreationSessionClient({ sessionId, lens = 'canvas' }: { 
   const inWorkspace = isAuthenticated && hasTenant;
   const persistence = inWorkspace ? 'server' : 'local';
   const canvas = useOptionalActiveCanvas();
-  const focusId = searchParams.get('focus');
+  const entry = useMemo(() => readBoardEntry(searchParams, workspaceViewDefinition(canvasLensDefinition(lens).initialView).surface), [lens, searchParams]);
+  const { focusId, surface, starter, reading, prompt, present, shareOpen, modelComparisonIds } = entry;
   const [opening] = useState(nextOpening);
   const focusRequest = focusId ? opening : undefined;
-  const shareOpen = searchParams.get('share') === '1';
-  const surface = entrySurface(searchParams) ?? workspaceViewDefinition(canvasLensDefinition(lens).initialView).surface;
-  const starter = searchParams.get('surface') === 'app' && searchParams.get('starter') === 'designer' ? 'designer' : undefined;
-  const requestedReading = searchParams.get('reading');
-  const reading = surface === 'app' && isWorkspaceReading(requestedReading) ? requestedReading : undefined;
-  const prompt = searchParams.get('prompt');
-  const present = searchParams.get('present') === '1';
-  const modelComparisonIds = useMemo(() => readModelComparison(searchParams), [searchParams]);
 
   useEffect(() => {
     if (legacy) router.replace(canvasLensSessionPath(lens, legacyBoardId(sessionId), new URLSearchParams(searchParams)));

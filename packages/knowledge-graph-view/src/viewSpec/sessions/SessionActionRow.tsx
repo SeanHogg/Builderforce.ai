@@ -3,7 +3,7 @@
 import { IconBar, type IconBarItem } from '@builderforce/design-system/react';
 import { fillTemplate } from '../../template';
 import type { AgentWorldCopy } from '../agentWorldCopyTypes';
-import type { ManagedSessions } from './sessionActions';
+import { archiveSession, type ManagedSessions } from './sessionActions';
 import type { SessionTask } from './sessionDesk';
 import { canMerge } from './sessionMoves';
 import { standsOnGround, type WorldSessionEntry } from './worldSessions';
@@ -11,7 +11,7 @@ import { standsOnGround, type WorldSessionEntry } from './worldSessions';
 /** Which of them is open now: a section of the details, or a task. */
 export type SessionActionId = 'objects' | 'agents' | 'chat' | 'enter' | 'rename' | 'resize' | 'move' | 'pickMerge';
 
-/** The actions for this session and person, in the design's order. */
+/** The actions for this session and person, in the design's order; Archive, which the library has too, comes after them. */
 export function sessionActionItems(sessions: ManagedSessions, entry: WorldSessionEntry, copy: AgentWorldCopy): IconBarItem[] {
     const { manage } = sessions, { desk } = manage, { id } = entry;
     const begin = (task: SessionTask) => () => desk.start(task);
@@ -28,6 +28,9 @@ export function sessionActionItems(sessions: ManagedSessions, entry: WorldSessio
         { id: 'move', label: copy.sessionActMove, icon: 'move', disabled: fixed, run: begin({ kind: 'move', id }) },
         ...(canMerge(entry) && sessions.list.some((other) => other.id !== id && canMerge(other))
             ? [{ id: 'pickMerge', label: copy.sessionActMerge, icon: 'branch', run: begin({ kind: 'pickMerge', id }) }] : []),
+        // A session of this device alone has no library to be archived in.
+        ...(entry.canEdit && !entry.onDevice
+            ? [{ id: 'archive', label: copy.sessionActArchive, icon: 'archive', run: () => void archiveSession(sessions, entry) }] : []),
     ];
 }
 

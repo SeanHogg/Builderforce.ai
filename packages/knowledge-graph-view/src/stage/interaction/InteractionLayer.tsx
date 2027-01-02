@@ -41,7 +41,8 @@ import { bindStagePointer, type StagePointerPorts } from './stagePointer';
 import { bindInteriorDoor } from '../interior/interiorDoor';
 import { usePlaceAnchors } from '../world/placeAnchors';
 import { frameBeside } from './frameBeside';
-import { pickClaimed, publishStagePick } from './stagePick';
+import { markAt, pickClaimed, publishStagePick } from './stagePick';
+import { setWorldPointed } from './worldPointed';
 import { setWorldSelected, watchWorldSelected } from './worldSelection';
 import { followTargetOf } from './followTarget';
 import { figureWalkers } from '../agents/figureMotion';
@@ -196,9 +197,8 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
         objectAt: (x, y) => { const ray = rayAt(x, y); return ray ? hoverTargetOn(ray, live.current) : null; },
         stageHit: (x, y) => bus.pick(x, y)?.kind ?? null,
         pressAt: (x, y) => {
-            const hit = bus.pick(x, y);
-            if (hit?.kind !== 'mark') return nearestTo(live.current, bus, x, y);
-            return live.current.find((c) => c.key === bus.keys[hit.slot]) ?? null;
+            const mark = markAt(bus, x, y);
+            return mark ? live.current.find((c) => c.key === mark.key) ?? null : nearestTo(live.current, bus, x, y);
         },
         walking: () => mode === 'walk',
         onPoint: (at) => { pointer.current = at; },
@@ -235,6 +235,8 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
     // The stage's hovered mark first (its own picker), else the place object or agent under the pointer.
     const hovered = markHover ?? objectHover;
     const hover = rimTarget(roster, over, focus, hovered);
+    const pointed = hover?.key ?? null;
+    useEffect(() => { setWorldPointed(bus, pointed); return () => setWorldPointed(bus, null); }, [bus, pointed]);
     useOverlayRoot(host, <InteractionDom bus={bus} copy={copy} ports={ports} roster={roster} live={() => live.current} picked={picked}
         hover={hover} over={over} focus={focus} mode={mode} use={groundUse(editing)} pointer={() => pointer.current} groundAt={groundAt}
         onPick={pick} onOver={setOver} onFocusKey={setFocus} onClear={() => setPicked(null)} />);

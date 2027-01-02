@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { easeInOut } from '../tween';
 import type { OrbitState } from './rigPose';
 import { TEST_MODEL } from './cameraModel.fixture';
-import { approach, blendOrbit, coupledPitch, FLY_DECAY, flyEase, followSettled, followStep, WALK_PITCH } from './rigMath';
+import { approach, blendOrbit, coupledPitch, FLAT_PITCH, flightRange, FLY_DECAY, flyEase, followSettled, followStep, groundPanned, orbitHomeOf, WALK_PITCH } from './rigMath';
 
 const ORBIT: OrbitState = { tx: 0, ty: 0, tz: 0, yaw: 0, pitch: 40, distance: 100, fov: 40 };
 
@@ -52,6 +52,44 @@ describe('the camera model (zoom drives tilt)', () => {
     it('the walk\'s pitch is the mockup\'s third-person 1.1 rad polar angle', () => {
         expect(WALK_PITCH).toBeCloseTo(90 - (1.1 * 180) / Math.PI, 12);
         expect(WALK_PITCH).toBeCloseTo(26.97, 2);
+    });
+});
+
+describe('an orbit placement\'s home', () => {
+    const VIEW = { yaw: 30, pitch: 40, distance: 100, fov: 40 }, NO_HOLD = { bounds: undefined, model: null };
+    const homeOf = (hold: Partial<Parameters<typeof orbitHomeOf>[4]> = {}) => orbitHomeOf([1, 2, 3], VIEW, 800, 600, { ...NO_HOLD, resting: 40, flat: false, ...hold });
+
+    it('regression: looks at its target from its own distance, as far as the room allows', () => {
+        expect(homeOf()).toEqual({ tx: 1, ty: 2, tz: 3, yaw: 30, pitch: 40, distance: 100, fov: 40 });
+        expect(homeOf({ bounds: [10, 60] }).distance).toBe(60);
+    });
+
+    it('regression: lies flat by its pitch, and with a camera model by its distance', () => {
+        expect(homeOf({ flat: true })).toMatchObject({ pitch: FLAT_PITCH, distance: 100 });
+        expect(homeOf({ flat: true, model: TEST_MODEL })).toMatchObject({ pitch: TEST_MODEL.pitchAt(TEST_MODEL.flat), distance: TEST_MODEL.flat });
+        expect(homeOf({ model: { ...TEST_MODEL, distance: [10, 80] }, bounds: [10, 60] }).distance).toBe(80);
+    });
+
+    it('flies as near and far as the camera model, else the room, else its own home allows', () => {
+        expect(flightRange(100, { bounds: [5, 50], model: TEST_MODEL })).toEqual(TEST_MODEL.distance);
+        expect(flightRange(100, { bounds: [5, 50], model: null })).toEqual([5, 50]);
+        expect(flightRange(100, NO_HOLD)[1]).toBe(600);
+    });
+});
+
+describe('a pan along the ground', () => {
+    const home = { tx: 0, tz: 0 };
+
+    it('regression: slides the target along the camera\'s own right and forward', () => {
+        expect(groundPanned(ORBIT, 5, 3, home, 100, null)).toEqual({ ...ORBIT, tx: -5, tz: -3 });
+        const turned = groundPanned({ ...ORBIT, yaw: 90 }, 5, 3, home, 100, null);
+        expect(turned.tx).toBeCloseTo(-3, 12);
+        expect(turned.tz).toBeCloseTo(5, 12);
+    });
+
+    it('regression: stops at the fitted view, or where the content ends beyond it', () => {
+        expect(groundPanned(ORBIT, -1000, 1000, home, 100, null)).toMatchObject({ tx: 100, tz: -100 });
+        expect(groundPanned(ORBIT, -1000, 1000, home, 100, { minX: 0, maxX: 250, minZ: -40, maxZ: 0 })).toMatchObject({ tx: 250, tz: -100 });
     });
 });
 

@@ -1,12 +1,12 @@
 /**
- * What a board object looks like in the World: for every kind a board can hold, the model it stands as (`objectModels.ts`) and the
+ * What a board object looks like in the World: for every kind a board can hold, the model it stands as (`modelParts.ts`) and the
  * colour it wears. The design draws seven models; a kind it does not name takes the closest one. A new kind without an entry here
  * does not compile. Pure data.
  */
 
 import type { CreationObjectKind } from '@builderforce/creation-canvas-contract';
 import type { WorldTone } from '../../../../scene/themeTokens';
-import type { ObjectModelName } from './objectModels';
+import type { ObjectModelName } from './modelParts';
 
 export interface ObjectLook { readonly model: ObjectModelName; readonly tone: WorldTone }
 

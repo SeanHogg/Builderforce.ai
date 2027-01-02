@@ -128,7 +128,7 @@ function Danger({ sessions, entry, copy }: PartProps) {
     const { desk } = sessions.manage, { id } = entry;
     if (!entry.canEdit) return null;
     const ground = standsOnGround(entry);
-    return <IconBarDanger block label={copy.sessionDanger}
+    return <IconBarDanger block label={copy.dangerZone}
         note={<>{ground ? <>{copy.sessionTakeOffHint} </> : null}{entry.running ? copy.sessionDeleteBusy : copy.sessionDeleteHint}</>}
         items={[
             ...(ground ? [{ id: 'takeOff', label: copy.sessionTakeOff, icon: 'layer-guides', run: () => desk.start({ kind: 'details', id, section: 'takeOff' }) }] : []),

@@ -23,12 +23,12 @@ const nodes = [
 afterEach(() => { vi.clearAllMocks(); });
 
 /** The interaction of a board with these objects selected, and what its next connection write makes of some connections. */
-function interaction(selectedIds: string[] = [], edges: Edge[] = []) {
+function interaction(selectedIds: string[] = [], edges: Edge[] = [], runtime: { heldByOthers?: ReadonlySet<string> } = {}) {
   const setEdges = vi.fn(), setConnectionStyleState = vi.fn(), setNotice = vi.fn();
   const wrapper = ({ children }: { children: ReactNode }) => <CanvasTestValues
     board={{ nodes, edges, setEdges, selectedIds, setNotice } as never}
     boardState={{ t: (key: string, values?: object) => `${key} ${JSON.stringify(values)}`, connectionKind: 'reference', connectionStyle: DEFAULT_CONNECTION_STYLE, setConnectionStyleState, canvasGesture: 'pan', drawing: null, drawingMode: false } as never}
-    sessionState={{}} runtime={{}}
+    sessionState={{}} runtime={runtime as never}
   >{children}</CanvasTestValues>;
   const { result } = renderHook(useCanvasInteraction, { wrapper });
   return { act: result.current, setEdges, setNotice, setConnectionStyleState, written: (edges: Edge[]) => (setEdges.mock.calls[0]![0] as (edges: Edge[]) => Edge[])(edges) };
@@ -57,6 +57,14 @@ it('regression: two objects already connected say so, and nothing is recorded; b
   expect(trackActivity).not.toHaveBeenCalled();
   act.onConnect({ source: 'branch', target: 'note', sourceHandle: 'outlet:false', targetHandle: null });
   expect(setEdges).toHaveBeenCalledTimes(1);
+});
+
+it.each([['branch', 'note'], ['note', 'branch']])('regression: from %s to %s, with an end another person holds, nothing is connected and it says why', (source, target) => {
+  const { act, setEdges, setNotice } = interaction([], [], { heldByOthers: new Set(['note']) });
+  act.onConnect({ source, target, sourceHandle: null, targetHandle: null });
+  expect(setNotice).toHaveBeenCalledExactlyOnceWith('noticeObjectLocked undefined');
+  expect(setEdges).not.toHaveBeenCalled();
+  expect(trackActivity).not.toHaveBeenCalled();
 });
 
 it('regression: a style restyles the connections between the selected objects, and keeps what they mean', () => {

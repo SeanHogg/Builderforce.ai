@@ -130,8 +130,32 @@ describe('seat personas · seed ⇄ migration 0436 parity', () => {
     for (const { kind, seat } of BUILTIN_AGENT_AREAS.filter((agent) => agent.seat)) {
       expect(seeded, `seat '${seat}' maps to unseeded kind '${kind}'`).toContain(kind);
     }
-    // Seats nobody has a built-in agent for.
-    expect(seatRoster().map(({ seat }) => seat).filter((seat) => !builtinAgentInSeat(seat)).sort()).toEqual(['Counsel', 'Operations']);
+  });
+
+  it('regression: every seat of the team has a built-in agent with a persona of its own', () => {
+    const personas = new Map(BUILTIN_AGENTS.map((seed) => [seed.kind, seed]));
+    for (const { seat, domain } of seatRoster()) {
+      const agent = builtinAgentInSeat(seat);
+      expect(agent?.domain, `seat '${seat}' has no built-in agent in BUILTIN_AGENT_AREAS`).toBe(domain);
+      const seed = personas.get(agent!.kind);
+      expect(seed, `seat '${seat}' has no persona in BUILTIN_AGENTS`).toBeDefined();
+      expect(seed!.bio.length, `seat '${seat}' needs a whole persona`).toBeGreaterThan(200);
+      expect(seed!.title).not.toBe('');
+      expect(seed!.skills.length).toBeGreaterThan(2);
+    }
+  });
+});
+
+describe('Counsel and Operations · seed ⇄ migration 1441 parity', () => {
+  const sql = readFileSync(
+    fileURLToPath(new URL('../../../migrations/1441_counsel_and_operations_agents.sql', import.meta.url).href),
+    'utf8',
+  );
+
+  it.each(['counsel', 'operations'])('1441 backfills exactly the %s persona the code seeds', (kind) => {
+    const seed = BUILTIN_AGENTS.find((a) => a.kind === kind)!;
+    for (const text of [seed.bio, seed.title, JSON.stringify(seed.skills)]) expect(sql).toContain(text.replace(/'/g, "''"));
+    expect(sql).toContain(`'${seed.idPrefix}' || t.id`);
   });
 });
 

@@ -94,6 +94,13 @@ describe('mentionRecipient', () => {
     expect(mentionRecipient('@nobody hi', pool)).toBeNull();
     expect(mentionRecipient('mid @Bob mention', pool)).toBeNull();
   });
+  it('regression: a name of several words written as one names its agent, before another whose name only starts like it', () => {
+    const adaPrice: DirectedRecipient = { kind: 'agent', ref: 'w-1', name: 'Ada Price' };
+    expect(mentionRecipient('@AdaPrice check the budget', [ada, adaPrice])).toEqual(adaPrice);
+    const cfoDeputy: DirectedRecipient = { kind: 'agent', ref: 'w-2', name: 'CFO Deputy' };
+    const cfo: DirectedRecipient = { kind: 'agent', ref: 'seat:finance', name: 'CFO' };
+    expect(mentionRecipient('@CFO check the budget', [cfoDeputy, cfo])).toEqual(cfo);
+  });
 });
 
 describe('activeMentionToken', () => {

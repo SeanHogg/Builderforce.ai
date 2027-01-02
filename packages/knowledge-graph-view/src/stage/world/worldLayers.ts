@@ -28,6 +28,7 @@ import { ConstructionLayer } from './construction/ConstructionLayer';
 import { BlueprintSheet } from './blueprint/BlueprintSheet';
 import { ObjectField } from './field/ObjectField';
 import { SessionAreas } from './sessions/SessionAreas';
+import { BuildLayer } from './build/BuildLayer';
 
 export interface WorldLayerProps {
     /** The resolved theme tones (`ThemeColors`): every colour a layer paints comes from here. */
@@ -65,6 +66,7 @@ export const WORLD_LAYERS: readonly WorldLayer[] = [
     { id: 'blueprint', scope: 'world', Component: BlueprintSheet },
     { id: 'session-areas', scope: 'world', Component: SessionAreas },
     { id: 'object-field', scope: 'world', Component: ObjectField },
+    { id: 'build', scope: 'world', Component: BuildLayer },
     { id: 'agent-figures', scope: 'stage', Component: AgentFigures },
     { id: 'agent-effects', scope: 'stage', Component: AgentEffects },
     { id: 'signs', scope: 'world', Component: WorldSigns },

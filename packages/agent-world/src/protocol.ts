@@ -7,8 +7,8 @@ import type { AgentRunState } from "./activityModel.js";
 
 export const PROTOCOL_VERSION = 1 as const;
 
-/** Where an agent comes from: which source reported it. */
-export type AgentSource = "chat" | "acp" | "child" | "workforce";
+/** Where an agent comes from: which source reported it. `roster`: the workspace has it, and nothing else here speaks of it (`rosterLeads.ts`). */
+export type AgentSource = "chat" | "acp" | "child" | "workforce" | "roster";
 
 /** What an ask wants: a yes/no on a paused tool call, or an answer to a question the agent put. */
 export type AskKind = "approval" | "question";

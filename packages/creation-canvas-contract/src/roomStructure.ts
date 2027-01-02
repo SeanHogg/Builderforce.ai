@@ -41,6 +41,11 @@ export const MAX_ROOM_LAYERS = 64;
 /** How many pieces deep a nested piece may be: a root is 0. */
 export const MAX_ROOM_NESTING_DEPTH = 8;
 
+const AROUND_OFFICE = 'world:';
+/** The id of a piece or a model that an exported World puts around the office. No piece of a design has such an id. */
+export const aroundOfficeId = (part: string): string => `${AROUND_OFFICE}${part}`;
+export const isAroundOffice = (id: string): boolean => id.startsWith(AROUND_OFFICE);
+
 /** Whether a stored version is newer than this code. Such a design may be shown, never written back: its new fields were not read. */
 export function isNewerRoomDesign(schemaVersion: unknown): boolean {
   return typeof schemaVersion === 'number' && schemaVersion > ROOM_DESIGN_MAX_SCHEMA_VERSION;

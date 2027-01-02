@@ -17,7 +17,7 @@
  * D4: a merged-away source is archived or tombstoned, never hard-deleted, so a
  * merge can be revisited.
  */
-import type { BulkAction } from '@builderforce/interaction-contract';
+import type { BulkAction, BulkResult, BulkSkipped } from '@builderforce/interaction-contract';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import type { Permission } from '../../domain/permissions/permissionRegistry';
@@ -26,7 +26,7 @@ import type { Permission } from '../../domain/permissions/permissionRegistry';
 export type BulkEntityKey =
   | 'project'
   | 'task'
-  | 'creationSession'
+  | 'creation-session'
   | 'spec'
   | 'workflow'
   | 'workflowDefinition'
@@ -50,6 +50,8 @@ export interface BulkPortContext {
   actor: string;
   db: Db;
   env: Env;
+  /** Only asked about: the port writes nothing, whatever the action. */
+  dryRun?: boolean;
 }
 
 /**
@@ -60,7 +62,10 @@ export interface BulkPortContext {
  */
 export interface BulkOutcome {
   succeeded: string[];
-  skipped: Array<{ id: string; reason: 'not_found' | 'forbidden' | 'builtin' | 'conflict' | 'already' }>;
+  skipped: BulkSkipped[];
+  /** See `BulkResult`. */
+  mergeIds?: string[];
+  leftOut?: NonNullable<BulkResult['leftOut']>;
 }
 
 /**
@@ -80,6 +85,10 @@ export interface BulkEntityPort {
   entity: BulkEntityKey;
   capabilities: BulkAction[];
   permissions: Partial<Record<BulkAction, Permission>>;
+  /** The most ids one request takes, where that is fewer than `BULK_MAX`. */
+  bulkMax?: number;
+  /** The most ids one merge takes, the target among them, where that is fewer still. */
+  mergeMax?: number;
   delete?(ctx: BulkPortContext, ids: string[]): Promise<BulkOutcome>;
   /** `archived: true` archives, `false` restores. One port answers both. */
   archive?(ctx: BulkPortContext, ids: string[], archived: boolean): Promise<BulkOutcome>;

@@ -147,6 +147,26 @@ it('regression: a save that failed is said until the board is saved, and the ret
   expect(result.current.save).toBeNull();
 });
 
+it('regression: an edit taken back after its save failed is sent as well, the retry sends it again, and then nothing is wrong any more', async () => {
+  const { move, result, unmount } = await openBoard();
+  commit.mockRejectedValueOnce(new Error('disk full')).mockRejectedValueOnce(new Error('disk full'));
+  move(40);
+  await act(() => vi.advanceTimersByTimeAsync(300));
+  // The failed save may have been written all the same, so the board as it was is written too.
+  move(0);
+  await act(() => vi.advanceTimersByTimeAsync(300));
+  expect(savedAt()).toEqual([40, 0]);
+  expect(result.current.save?.text).toBe('noticeSaveFailed');
+  act(() => result.current.save!.retry());
+  await act(() => vi.advanceTimersByTimeAsync(300));
+  expect(savedAt()).toEqual([40, 0, 0]);
+  expect(result.current.save).toBeNull();
+  // Saved now, so nothing waits for the closing.
+  unmount();
+  await vi.advanceTimersByTimeAsync(600);
+  expect(savedAt()).toEqual([40, 0, 0]);
+});
+
 it('regression: an edit whose save failed is saved when its board closes', async () => {
   const { move, unmount } = await openBoard();
   commit.mockRejectedValueOnce(new Error('disk full'));

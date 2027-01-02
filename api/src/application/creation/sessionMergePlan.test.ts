@@ -2,11 +2,37 @@ import { describe, expect, it } from 'vitest';
 import type { AgentAssignment } from '../agent/AgentAssignmentService';
 import { agentRefsFrom } from '../canvas/agents/seatedAgents';
 import type { SessionAgentAccess } from '../canvas/agents/sessionAgentAccess';
-import { accessWithout, planAgentMerge, planGraphMerge, withNewIds } from './sessionMergePlan';
+import { accessWithout, planAgentMerge, planCommentMerge, planCommentReturn, planGraphMerge, withNewIds } from './sessionMergePlan';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const numbered = (from: number) => () => id(from++);
 const refs = agentRefsFrom(7, []);
+
+describe('the comments of a second session', () => {
+  const ids = new Map([[id(10), id(20)], [id(11), id(2)]]);
+  const pin = (n: number) => ({ canvasObjectId: id(n) });
+  const said = [
+    { id: 1, parentId: null, anchor: { ...pin(10), x: 4 } }, { id: 2, parentId: 1, anchor: null }, { id: 3, parentId: null, anchor: null },
+    { id: 4, parentId: null, anchor: pin(11) }, { id: 6, parentId: 5, anchor: pin(10) },
+  ];
+  const moved = [{ id: 1, anchor: { ...pin(20), x: 4 } }, { id: 2, anchor: null }, { id: 4, anchor: pin(2) }, { id: 6, anchor: pin(20) }];
+
+  it('regression: go with the objects they are on, whole threads, and one about the board stays', () => {
+    expect(planCommentMerge(said, ids)).toEqual(moved);
+  });
+
+  it('regression: go back as they were, with what was said since in their threads and on those objects', () => {
+    const here = [
+      ...moved.map((comment, at) => ({ ...comment, parentId: [null, 1, null, 5][at]! })),
+      { id: 7, parentId: null, anchor: pin(2) }, { id: 8, parentId: 1, anchor: null }, { id: 9, parentId: null, anchor: pin(20) },
+      { id: 12, parentId: 7, anchor: pin(20) }, { id: 13, parentId: 4, anchor: pin(2) },
+    ];
+    const came = said.filter(({ id: comment }) => comment !== 3).map(({ id: comment, anchor }) => ({ id: comment, anchor }));
+    expect(planCommentReturn(here, { came, ids, addedIds: new Set([id(20)]) })).toEqual([
+      ...came, { id: 8, anchor: null }, { id: 9, anchor: pin(10) }, { id: 13, anchor: pin(11) },
+    ]);
+  });
+});
 
 describe('what a second session adds', () => {
   const target = {

@@ -17,8 +17,8 @@ import styles from '../styles/sessionHeader.module.css';
 
 /** Faces on the button before the count takes over. */
 const FACES = 3;
-/** A face's diameter, people and agents alike (`.faces`). */
-const FACE_SIZE = 24;
+/** An agent's head beside the people's faces (`.faces`), px. */
+const HEAD_SIZE = 20;
 const AVATAR_CLASSES = { pink: chromeStyles.avatarPink, orange: chromeStyles.avatarOrange, green: chromeStyles.avatarGreen };
 
 /**
@@ -59,7 +59,7 @@ export function HeaderPeople() {
     label={[t('rosterChip', { count: members.length }), ...seatedAgents.map((agent) => agent.name)].join(' · ')}
     trigger={members.length + seatedAgents.length === 0 ? <Icon name="users" size={15} /> : <span className={styles.faces} aria-hidden="true">
       {members.slice(0, peopleFaces).map((member, index) => <i key={member.userId} className={memberAvatarClass(index, AVATAR_CLASSES)}>{memberInitials(member.displayName)}</i>)}
-      {seatedAgents.slice(0, agentFaces).map((agent) => <Avatar key={agent.objectId} kind="agent" name={agent.name} agentRef={agent.ref ?? undefined} size={FACE_SIZE} />)}
+      {seatedAgents.slice(0, agentFaces).map((agent) => <Avatar key={agent.objectId} kind="agent" name={agent.name} agentRef={agent.ref ?? undefined} size={HEAD_SIZE} head />)}
       {more > 0 && <b>{`+${more}`}</b>}
     </span>}
   >

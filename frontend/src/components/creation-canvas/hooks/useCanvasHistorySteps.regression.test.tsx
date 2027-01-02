@@ -86,6 +86,15 @@ describe('a step in the history stores the change that still waits first', () =>
     expect(canvas.notice()).toBe('noticeNothingToRedo');
   });
 
+  it('the last step\'s number counts the change that still waits, and the steps the stack let go of', () => {
+    const canvas = open();
+    const { droppedStepsRef, lastStep } = canvas.history(), before = lastStep();
+    canvas.add('a');
+    expect(lastStep()).toBe(before + 1);
+    droppedStepsRef.current += 5;
+    expect(lastStep()).toBe(before + 6);
+  });
+
   it('regression: a report read right after an edit holds that edit', () => {
     const canvas = open();
     const depth = canvas.history().readHistory().undoDepth;

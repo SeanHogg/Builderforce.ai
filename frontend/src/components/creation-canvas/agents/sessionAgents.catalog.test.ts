@@ -35,3 +35,8 @@ it.each(LOCALES)('%s words every step, action, tool, area and end', (locale) => 
   const sentence = (key: string) => key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], CATALOGS[locale]!.sessionAgents);
   expect(KEYS.filter((key) => typeof sentence(key) !== 'string')).toEqual([]);
 });
+
+it.each(LOCALES)('regression: %s counts what an agent changes and what it reads each with its own plural', (locale) => {
+  const { picker } = CATALOGS[locale]!.sessionAgents as { picker: { seat: { both: string } } };
+  expect(picker.seat.both).toMatch(/\{changes, plural, .*\{reads, plural, /);
+});

@@ -15,6 +15,8 @@ export interface WorldGraph {
     replay: ReplaySelection;
     tab: AgentWorldTab | 'object';
     placeTab: PlaceTab | null;
+    /** The place tab a panel in front of it covers, and the slot it goes on being drawn in, so what is typed there is kept. */
+    covered?: { tab: PlaceTab; panel: HTMLDivElement } | null;
     open: boolean;
     views: HTMLDivElement | null;
     /** The Views menu's Diagrams section: the stage portals its diagram tools (a run's report, import) here. */

@@ -16,6 +16,7 @@ import { layersFor, type WorldLayerProps } from './worldLayers';
 import type { WorldQuality } from './worldQuality';
 import { StageBusContext } from '../anchor/stageBus';
 import { useWorldSelected } from '../interaction/worldSelection';
+import { useCityOnShow } from './worldFile/cityOnShow';
 
 export interface WorldSceneProps {
     /** The placement is the world level (the city top, not a drill or another view). */
@@ -34,6 +35,7 @@ export function WorldScene({ world, colors, crowd, reducedMotion, quality }: Wor
     const shadows = world && quality.shadows;
     // The interaction layer's pick, for every layer (the figures ring the selected agent).
     const selected = useWorldSelected(useContext(StageBusContext));
+    useCityOnShow(world);
     const layer: WorldLayerProps = { colors, world: tones, crowd, reducedMotion, shadows, selected };
     // One object per tone change: the lights re-apply (and ask for a frame) only when a tone does, not on every render.
     const sky = tones?.lightSky, skyGround = tones?.lightGround;

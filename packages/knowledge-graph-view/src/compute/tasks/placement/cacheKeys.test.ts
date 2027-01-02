@@ -9,7 +9,7 @@ import { ComputeClient } from '../../client';
 import { FakeWorker, flush } from '../../testKit';
 import { buildStageModel } from '../stageModel';
 import { PLACEMENTS } from './index';
-import { placementCacheKey, type PlacementReq } from './request';
+import { placementCacheKey, viewKeyOf, type CityMoves, type PlacementReq } from './request';
 
 const graph = withSymbols(surfaceFixture());
 const model = buildStageModel(graph);
@@ -23,6 +23,27 @@ describe('every camera stamps the ONE cache key (B1a rule 6)', () => {
         const p = t.result();
         expect(p.cacheKey).toBe(placementCacheKey(String(r.generation), r));
         expect(homeKeyOf(p).split('|')[0]).toBe(camera);
+    });
+});
+
+describe('what people moved of the city, in its key', () => {
+    const moved = (x: number): CityMoves => ({ districts: [], buildings: [['src/a.ts', [x, 0]]] });
+    const key = (over: Partial<PlacementReq>) => placementCacheKey('7', { ...req('world'), ...over });
+
+    it('regression: the city laid out otherwise is still the same view, and every other change is another one', () => {
+        const still = key({});
+        expect(key({ moved: moved(1) })).not.toBe(still);
+        for (const x of [1, 2]) expect(viewKeyOf(key({ moved: moved(x) }))).toBe(still);
+        expect(viewKeyOf(`${key({ moved: moved(1) })}|unfold:3`)).toBe(`${still}|unfold:3`);
+        expect(viewKeyOf(key({ moved: moved(1), drill: 'system:src' }))).toBe(key({ drill: 'system:src' }));
+        expect(viewKeyOf(key({ moved: moved(1), changes: [['src/a.ts', 1, 0]] }))).toBe(key({ changes: [['src/a.ts', 1, 0]] }));
+    });
+
+    it('regression: inside a building the moves stay in it, as its floors go where it is put', () => {
+        for (const drill of ['package:src/a.ts', 'layer:src/a.ts']) {
+            const inside = key({ moved: moved(1), drill });
+            expect(viewKeyOf(inside)).toBe(inside);
+        }
     });
 });
 

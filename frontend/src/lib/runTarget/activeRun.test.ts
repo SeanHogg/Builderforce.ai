@@ -49,6 +49,17 @@ describe('the runs this tab holds', () => {
     expect(activeRuns().map((run) => run.session)).toEqual([next]);
   });
 
+  it('regression: a run published again under its card is one run, and is never gone in between', () => {
+    const run = publish('7');
+    const held: unknown[] = [];
+    const off = subscribeActiveRuns(() => held.push(activeRunFor('7', 'a')?.session));
+    publishActiveRun({ projectId: '7', siteId: 'a', session: run, declined: [], blueprint: null });
+    off();
+    expect(held).toEqual([run]);
+    expect(activeRuns().map(({ siteId }) => siteId)).toEqual(['a']);
+    expect(activeRunFor('7', 'b')).toBeUndefined();
+  });
+
   it('regression: each card\'s run is an environment of its own', () => {
     publish('7', 'a');
     publish('7', 'b');

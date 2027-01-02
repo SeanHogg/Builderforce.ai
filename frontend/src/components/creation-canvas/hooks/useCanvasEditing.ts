@@ -13,17 +13,22 @@ import { newNode } from '../canvasNodeHelpers';
 import { moveNodesIntoFrame } from '../canvasIntoFrame';
 import { creationObjectName } from '../creationObjectRegistry';
 import { canvasPlacementFlags } from '@/domains/canvas/domain/canvasObject';
+import { withoutDeletedNodes } from '@/domains/canvas/domain/canvasSystemNames';
+import { useLatestRef } from './useLatestRef';
 import { useCanvasFocusSlice, useCanvasI18nSlice, useCanvasPanelsSlice, useCanvasViewSlice } from '../canvasBoardSlices';
 import { useCanvasSync } from '../canvasRuntimeContext';
+import { useOneHistory } from '../worldBuild/useOneHistory';
 import { useCanvasHistorySteps } from './useCanvasHistoryCheckpoint';
 
 export function useCanvasEditing() {
-  const { cardsEditable, nodesRef, framedBoardRef, updateNodeData } = useCanvasSync();
+  const { cardsEditable, nodesRef, framedBoardRef, updateNodeData, heldByOthers } = useCanvasSync();
   const { setFrameFocus } = useCanvasFocusSlice();
   const { setNodePanel } = useCanvasPanelsSlice();
   const { setScopeMode } = useCanvasViewSlice();
   const { t } = useCanvasI18nSlice();
   const { nodes, setNodes, edges, setEdges } = useCanvasGraph();
+  /** By ref, for the delete every open card holds (`deleteObjects`). */
+  const latestEdges = useLatestRef(edges), latestHeld = useLatestRef(heldByOthers);
   const { selectedId, setSelectedId, selectedIds, setSelectedIds } = useCanvasSelection();
   const { setNotice } = useCanvasNoticeWriters();
   const { placeAppendedRef } = useCanvasFlowRefs();
@@ -33,14 +38,15 @@ export function useCanvasEditing() {
   const { canEdit } = useCanvasSessionFacts();
   /** The copied objects live here alone: only copy and paste ever touch them. */
   const canvasClipboardRef = useRef<{ nodes: CreationFlowNode[]; edges: Edge[] } | null>(null);
-  const undo = useCallback(() => {
+  const undoBoard = useCallback(() => {
     if (!stepBack()) { journalRef.current.record({ kind: 'user', label: 'undo', ok: false, detail: 'nothing to undo' }); setNotice(t('noticeNothingToUndo')); return; }
     journalRef.current.record({ kind: 'user', label: 'undo' }); setNotice(t('noticeChangeUndone'));
   }, [journalRef, setNotice, stepBack, t]);
-  const redo = useCallback(() => {
+  const redoBoard = useCallback(() => {
     if (!stepForward()) { journalRef.current.record({ kind: 'user', label: 'redo', ok: false, detail: 'nothing to redo' }); setNotice(t('noticeNothingToRedo')); return; }
     journalRef.current.record({ kind: 'user', label: 'redo' }); setNotice(t('noticeChangeRedone'));
   }, [journalRef, setNotice, stepForward, t]);
+  const { undo, redo } = useOneHistory({ undo: undoBoard, redo: redoBoard });
 
   // Operator decision 2026-09-12: anything placed into a COLLAPSED frame — dropped,
   // dragged, pasted, imported, applied from Brain, adopted from a collaborator — opens
@@ -74,11 +80,12 @@ export function useCanvasEditing() {
       setNotice(requested.size ? t('noticeDeleteLocked') : t('noticeSelectToDelete'));
       return;
     }
-    setNodes((current) => current.filter((node) => !removable.has(node.id)));
+    const before = latestEdges.current, held = latestHeld.current;
+    setNodes((current) => withoutDeletedNodes(current, before, removable, held));
     setEdges((current) => current.filter((edge) => !removable.has(edge.source) && !removable.has(edge.target)));
     // The selection lets go of what went, and only of that, by itself (`useBoardSelection`).
     setNotice(t('noticeObjectsDeleted', { count: removable.size }));
-  }, [canEdit, nodesRef, setEdges, setNodes, setNotice, t]);
+  }, [canEdit, latestEdges, latestHeld, nodesRef, setEdges, setNodes, setNotice, t]);
   /** Stable across renders — see above. */
   const deleteNodeFromCard = useCallback((nodeId: string) => deleteObjects([nodeId]), [deleteObjects]);
   const deleteSelection = useCallback(() => deleteObjects(selectionIds()), [deleteObjects, selectionIds]);
@@ -90,7 +97,7 @@ export function useCanvasEditing() {
     const idMap = new Map<string, string>();
     const copies = nodes.filter((node) => ids.has(node.id)).map((node) => {
       const id = crypto.randomUUID(); idMap.set(node.id, id);
-      return { ...node, id, position: { x: node.position.x + 36, y: node.position.y + 36 }, selected: true, data: { ...node.data, title: `${node.data.title} copy`, resourceId: undefined } };
+      return { ...node, id, position: { x: node.position.x + 36, y: node.position.y + 36 }, selected: true, data: { ...node.data, title: `${node.data.title} copy`, resourceId: undefined, systemName: undefined } };
     });
     const copiedEdges = edges.filter((edge) => ids.has(edge.source) && ids.has(edge.target)).map((edge) => ({ ...edge, id: crypto.randomUUID(), source: idMap.get(edge.source)!, target: idMap.get(edge.target)! }));
     setNodes((current) => { const base = current.map((node) => ({ ...node, selected: false })); return [...base, ...placeAppendedRef.current(base, copies)]; });
@@ -116,7 +123,7 @@ export function useCanvasEditing() {
     const idMap = new Map<string, string>();
     const pasted = canvasClipboardRef.current.nodes.map((node) => {
       const id = crypto.randomUUID(); idMap.set(node.id, id);
-      return { ...node, id, position: { x: node.position.x + 48, y: node.position.y + 48 }, selected: true, data: { ...node.data, resourceId: undefined } };
+      return { ...node, id, position: { x: node.position.x + 48, y: node.position.y + 48 }, selected: true, data: { ...node.data, resourceId: undefined, systemName: undefined } };
     });
     const pastedEdges = canvasClipboardRef.current.edges.map((edge) => ({ ...edge, id: crypto.randomUUID(), source: idMap.get(edge.source)!, target: idMap.get(edge.target)! }));
     setNodes((current) => { const base = current.map((node) => ({ ...node, selected: false })); return [...base, ...placeAppendedRef.current(base, pasted)]; }); setEdges((current) => [...current, ...pastedEdges]);
@@ -188,6 +195,14 @@ export function useCanvasEditing() {
   }, [canEdit, nodes, setNodes, setNotice, setSelectedId, setSelectedIds, t]);
   const toggleHidden = useCallback(() => toggleObjectsHidden(selectionIds()), [selectionIds, toggleObjectsHidden]);
 
+  /** Keeps the name of a System on one object of it (`systemNameOf` says which one's counts). It is that object's content, so nobody else may be editing it: false when it was refused. */
+  const nameSystem = useCallback((carrierId: string, name: string): boolean => {
+    if (!canEdit) return false;
+    if (heldByOthers?.has(carrierId)) { setNotice(t('noticeObjectLocked')); return false; }
+    setNodes((current) => current.map((node) => node.id === carrierId ? { ...node, data: { ...node.data, systemName: name } } : node));
+    return true;
+  }, [canEdit, heldByOthers, setNodes, setNotice, t]);
+
   const moveIntoFrame = useCallback((ids: readonly string[], frameId: string) => {
     if (!canEdit) return;
     const into = moveNodesIntoFrame(nodes, ids, frameId, framedBoardRef.current.memberIdsOf);
@@ -195,5 +210,5 @@ export function useCanvasEditing() {
     setNodes(into.nodes);
     setNotice(t('noticeMovedIntoFrame', { count: into.moved.length, title: creationObjectName(nodes.find((node) => node.id === frameId)!.data) }));
   }, [canEdit, framedBoardRef, nodes, setNodes, setNotice, t]);
-  return { selectionIds, duplicateObjects, copyObjects, toggleObjectsLock, toggleObjectsHidden, moveIntoFrame, redo, undo, deleteObjects, duplicateSelection, copySelection, pasteSelection, openFrame, expandFrame, deleteNodeFromCard, alignSelection, frameSelection, togglePlacementLock, toggleHidden, deleteSelection, exitFrame };
+  return { selectionIds, duplicateObjects, copyObjects, toggleObjectsLock, toggleObjectsHidden, nameSystem, moveIntoFrame, redo, undo, deleteObjects, duplicateSelection, copySelection, pasteSelection, openFrame, expandFrame, deleteNodeFromCard, alignSelection, frameSelection, togglePlacementLock, toggleHidden, deleteSelection, exitFrame };
 }

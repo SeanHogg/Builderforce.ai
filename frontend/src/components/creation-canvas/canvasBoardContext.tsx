@@ -23,7 +23,7 @@ import type { CanvasSurfaceNodes } from './CanvasSurfaceRouter';
 import { canvasRunKey } from './brainTurn/canvasRunKey';
 import type { BoardCamera } from './boardCamera';
 import { CanvasBoardValueProvider } from './canvasBoardSlices';
-import type { ConnectingState, FramePreset, MergeReview } from './canvasBoardTypes';
+import type { ConnectingState, FramePreset, MergeReview, OpenStreet } from './canvasBoardTypes';
 import { initialEdges, initialNodes } from './canvasSeed';
 import { placeAppendedCanvasNodes } from './creationCanvasLayout';
 import type { DrawingPreferences } from './drawingPreferences';
@@ -158,6 +158,7 @@ function useBoardState({ sessionId, persistence, initialShareOpen, initialPresen
   const [canvasGesture, setCanvasGesture] = useState<'pan' | 'select'>('pan');
   /** Connect in hand: the next picks on the ground are its two ends (`useConnectTool`). */
   const [connecting, setConnecting] = useState<ConnectingState | null>(null);
+  const [street, setStreet] = useState<OpenStreet | null>(null);
   const [showHidden, setShowHidden] = useState(false);
   const [branchParentId, setBranchParentId] = useState<string | null>(null);
   const [mergeReview, setMergeReview] = useState<MergeReview | null>(null);
@@ -188,7 +189,7 @@ function useBoardState({ sessionId, persistence, initialShareOpen, initialPresen
     panels: { ...nodePanels, inspectorFocus, setInspectorFocus },
     focus: focusState,
     live: { ...liveControls, liveRoom },
-    drawing: { drawing, setDrawing, drawingMode: drawing !== null, canvasGesture, setCanvasGesture, connecting, setConnecting, connectionKind, setConnectionKind, connectionStyle, setConnectionStyleState },
+    drawing: { drawing, setDrawing, drawingMode: drawing !== null, canvasGesture, setCanvasGesture, connecting, setConnecting, street, setStreet, connectionKind, setConnectionKind, connectionStyle, setConnectionStyleState },
     view: { cameraStored, setCameraStored, showHidden, setShowHidden, phoneViewport, runnableApp, title, setTitle, scopeMode, setScopeMode, evermindLiveByNodeId, setEvermindLiveByNodeId },
     branching: { branchParentId, setBranchParentId, mergeReview, setMergeReview, creatingBuild, setCreatingBuild },
     i18n: { fmt, locale, ...translators, errorText, router, toast },

@@ -9,12 +9,13 @@
  * never access.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import {
   PERSONA_LENSES, lensesFor, homeLensFor, isHighlighted,
   type Persona, type Lens,
 } from './lensPersona';
 import { memberPersonasApi } from './personaCadenceApi';
+import { useSessionState } from './useSessionState';
 import { getOrSetClientCached, readClientCached } from '@/infrastructure/http/readThrough';
 
 export interface LensPersonaState {
@@ -42,22 +43,19 @@ async function loadPersona(): Promise<Persona> {
     .catch(() => 'ic' as Persona));
 }
 
+/** The persona read for this session; null until it is. */
+const held = (): Persona | null => readClientCached<Persona>(CACHE_KEY) ?? null;
+
 export function useLensPersona(): LensPersonaState {
-  const cached = readClientCached<Persona>(CACHE_KEY);
-  const [persona, setPersona] = useState<Persona>(cached ?? 'ic');
-  const [loading, setLoading] = useState(!cached);
-  const [loaded, setLoaded] = useState(!!cached);
+  const [read, setRead] = useSessionState(held);
+  const persona = read ?? 'ic';
+  const loaded = read !== null;
 
   useEffect(() => {
     let alive = true;
-    const current = readClientCached<Persona>(CACHE_KEY);
-    if (current) { setPersona(current); setLoading(false); setLoaded(true); return; }
-    void loadPersona().then((p) => {
-      if (!alive) return;
-      setPersona(p); setLoading(false); setLoaded(true);
-    });
+    void loadPersona().then((p) => { if (alive) setRead(() => p); });
     return () => { alive = false; };
-  }, []);
+  }, [setRead]);
 
   const highlighted = PERSONA_LENSES[persona] ?? [];
   const rank = (l: Lens) => {
@@ -69,7 +67,7 @@ export function useLensPersona(): LensPersonaState {
     persona,
     lenses: lensesFor(persona),
     homeLens: homeLensFor(persona),
-    loading,
+    loading: !loaded,
     loaded,
     highlights: (lens) => isHighlighted(persona, lens),
     order: (a, b) => rank(a) - rank(b),

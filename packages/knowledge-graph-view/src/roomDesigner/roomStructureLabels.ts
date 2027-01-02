@@ -7,6 +7,7 @@
 
 import type { RoomBindingKind, RoomNestingProblem } from '@builderforce/creation-canvas-contract';
 import type { ModelRefusal, ModelWarning, TwinPiecePrivate } from '@builderforce/stage3d/models';
+import type { ArrangePart, LeftWhy } from '../stage/world/worldFile/arrangement';
 
 const REFUSAL = {
     'too-large': 'This file is {actual} MB. A model may be at most {limit} MB.',
@@ -42,7 +43,29 @@ const WARNING = {
     'primitive-skipped': 'Loose points and lines are not drawn.',
     'material-simplified': 'Some surfaces look simpler than in the tool that made them.',
     'newer-twin': 'A newer version exported this file, so its levels and pieces cannot be read. It can be placed as one piece.',
+    'newer-world': 'A newer version arranged this World, so where its things stand cannot be read. Update to bring that back.',
+    'damaged-world': 'Some of where things stand in this World cannot be read, and is left out.',
 } as const satisfies Record<ModelWarning, string>;
+
+const ARRANGE_CHANGE = {
+    thing: 'Towns, kiosks, landmarks and buildings: {n}', landscape: 'Pieces of the landscape: {n}', session: 'Sessions: {n}', object: 'Objects: {n}',
+} as const satisfies Record<ArrangePart, string>;
+
+const ARRANGE_NAMELESS = {
+    thing: 'Things without a name here ({n})', landscape: 'Pieces of the landscape ({n})', session: 'Sessions without a name here ({n})', object: 'Objects without a name here ({n})',
+} as const satisfies Record<ArrangePart, string>;
+
+const ARRANGE_WHY = {
+    gone: 'not in this World any more',
+    goneSession: 'not here any more, or you cannot see it',
+    notOnBoard: 'not in the session that is open',
+    locked: 'locked',
+    notYours: 'you may not move it',
+    boardReadOnly: 'you can only look at this session',
+    noGround: 'its session has no place on the ground here or in the file',
+    city: 'this part of the code city is not on show',
+    refused: 'somebody changed it meanwhile, or it could not be saved',
+} as const satisfies Record<LeftWhy, string>;
 
 const NESTING = {
     'unknown-parent': 'The piece to put it inside is gone.',
@@ -88,12 +111,31 @@ export const ROOM_STRUCTURE_LABELS_EN = {
     refusal: REFUSAL,
     warning: WARNING,
 
+    arrangeTitle: 'The arrangement of the World',
+    arrangeHolds: 'This file says where things stand. Towns, kiosks and landmarks: {things}. Sessions: {sessions}. Objects: {objects}. Changes to the landscape: {landscape}.',
+    arrangeChanges: 'What will change',
+    arrangeChange: ARRANGE_CHANGE,
+    arrangeTakesAway: 'Decorations that are here and not in the file, and go: {n}',
+    arrangeSame: 'Nothing more can change: what may stand as in the file does.',
+    arrangeLeft: 'What stays as it is',
+    arrangeLeftLine: '{names}: {why}',
+    arrangeMore: '{names} and {n} more',
+    arrangeNameless: ARRANGE_NAMELESS,
+    arrangeWhy: ARRANGE_WHY,
+    arrangeRefused: 'Your role in this workspace cannot change where things stand, so nothing is changed.',
+    arrangeApply: 'Arrange this World like the file',
+    arranging: 'Arranging the World…',
+    arrangeDone: 'The World is arranged like the file. One Undo takes all of it back.',
+    arrangeFailed: 'That did not work, and nothing was changed. Try again.',
+
     exportModel: 'Export a 3D model',
     exportHint: 'You get a GLB file. Other 3D tools can show it, and it opens here again as it is now.',
     exportWhat: 'What to export',
     exportOffice: 'The whole office',
     exportWorld: 'The whole World',
-    exportWorldHint: 'The office, and the objects and buildings around it as simple boxes with their names.',
+    exportWorldHint: 'The office and the World around it in their real shapes: the towns, the landmarks, your sessions, the objects and the landscape. The code city and the lines between objects are not in it. Opened here again, it can put everything back where it stood.',
+    exportCityHint: 'Buildings and districts of the code city were moved. The file keeps their places by ids that contain their paths in the repository.',
+    exportWithoutCity: 'Leave their places out',
     exportLevel: 'One level',
     exportPiece: 'One piece',
     exportWhich: 'Which one',
@@ -109,6 +151,11 @@ export const ROOM_STRUCTURE_LABELS_EN = {
     exportOmittedField: '{name}: {field}, because it is private',
     exportOmittedModel: '{name}: its 3D model could not be read, so it is a plain box',
     exportOmittedNames: 'Names of private objects around the office: {n}',
+    exportOmittedFiles: '3D files of private objects around the office: {n}',
+    exportOmittedTitles: 'Titles of sessions you cannot change: {n}',
+    exportOmittedSessions: 'Sessions you are not in: {n}',
+    exportOmittedCity: 'Places of moved code buildings and districts: {n}',
+    exportOmittedCreation: '{name}: its 3D file could not be read, so its plinth is empty',
     twinField: TWIN_FIELD,
 
     levels: 'Levels',

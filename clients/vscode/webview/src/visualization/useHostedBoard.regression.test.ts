@@ -72,6 +72,16 @@ describe('useHostedBoard', () => {
     expect(post).toHaveBeenLastCalledWith('agentWorld.place', { kind: 'chats' });
   });
 
+  it('regression: the session\'s own chat opens with its session; a deleted session is told to the host', () => {
+    renderHook(() => useHostedBoard({ id: 's1' })).result.current.ports.openChat();
+    expect(post).toHaveBeenLastCalledWith('agentWorld.openRecord', { canvasOf: 's1', chat: true });
+    const { ports } = renderHook(() => useHostedBoard({ id: 'd1', durable: false })).result.current;
+    ports.openChat();
+    expect(post).toHaveBeenLastCalledWith('agentWorld.place', { kind: 'chats' });
+    ports.onGone('d1');
+    expect(post).toHaveBeenLastCalledWith('session.gone', { sessionId: 'd1' });
+  });
+
   it('regression: what is asked of Brain in the World goes to the editor\'s chat, sent or as a draft', () => {
     const { ports } = renderHook(() => useHostedBoard({ id: 's1' })).result.current;
     ports.askBrain('Fix it');
@@ -83,6 +93,12 @@ describe('useHostedBoard', () => {
     // A draft of this device is no session the host can open.
     renderHook(() => useHostedBoard({ id: 'd1', durable: false })).result.current.ports.askBrain('Fix it');
     expect(post).toHaveBeenLastCalledWith('agentWorld.ask', { text: 'Fix it', send: true });
+  });
+
+  it('regression: a draft that names an agent says which one, so it can join the chat', () => {
+    const agent = { ref: 'seat:finance', kind: 'builtin' };
+    renderHook(() => useHostedBoard({ id: 's1' })).result.current.ports.askBrain('@CFO ', true, agent);
+    expect(post).toHaveBeenLastCalledWith('agentWorld.ask', { text: '@CFO ', send: false, canvasOf: 's1', agent });
   });
 
   it('holds what the board published until it goes', () => {

@@ -6,7 +6,7 @@
  */
 
 import type { SessionAreaRect } from '../sessionArea.js';
-import { CITY_GEOMETRY, CITY_QUARTERS, FAR_COLUMN, LOT_ROW } from './cityGround.js';
+import { CITY_GEOMETRY, CITY_QUARTERS, CITY_YARD, FAR_COLUMN, LOT_ROW } from './cityGround.js';
 import { coastRing, shoreDistance } from './coastline.js';
 import type { FixedSite } from './groundRule.js';
 import { TOWN_IDS, TOWN_SITES, townSize, type TownId } from './townSites.js';
@@ -67,6 +67,7 @@ const FIXED_SITES: readonly FixedSite[] = [
   { id: 'yard-west', name: 'West yard', site: 'yard', rect: between(-SIDE_YARD.far, CITY_NORTH, -CITY_FAR, SIDE_YARD.westSouth) },
   { id: 'yard-east', name: 'East yard', site: 'yard', rect: between(CITY_FAR, CITY_NORTH, SIDE_YARD.far, SIDE_YARD.eastSouth) },
   { id: 'yard-north', name: 'North yard', site: 'yard', rect: between(NORTH_YARD.west, NORTH_YARD.north, NORTH_YARD.east, CITY_NORTH) },
+  { id: 'yard-south', name: 'South yard', site: 'yard', rect: CITY_YARD },
   { id: 'far-districts', name: 'Districts not on the map', site: 'city', rect: FAR_COLUMN },
   { id: 'lots-west', name: 'Lots for what is missing', site: 'city', rect: LOT_ROW.west },
   { id: 'lots-east', name: 'Lots for what is missing', site: 'city', rect: LOT_ROW.east },

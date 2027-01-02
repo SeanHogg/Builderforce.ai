@@ -13,14 +13,17 @@ import type { AgentWorldCopy } from '../../../viewSpec/agentWorldTypes';
 import { settleHere, startSessionMerge, type ManagedSessions } from '../../../viewSpec/sessions/sessionActions';
 import { isGroundTask, useDeskState, type GroundTask, type SessionAim, type SessionTask } from '../../../viewSpec/sessions/sessionDesk';
 import { DRAG_SNAP, FIRST_REACH, aimAt, aimDrawn, inHand, inTheWayOf, middleOf, planSessionMerge, selvesOf, standingOf } from '../../../viewSpec/sessions/sessionMoves';
-import { reasonOf } from '../../../viewSpec/sessions/sessionWords';
+import { withDecorations } from '../../../viewSpec/sessions/decorAlong';
+import { whyNotThere } from '../../../viewSpec/sessions/sessionWords';
 import { sessionTone, standsOnGround } from '../../../viewSpec/sessions/worldSessions';
 import type { StageBus } from '../../anchor/stageBus';
 import { holdGround } from '../../interaction/groundHold';
 import { useOverlayRoot } from '../../interaction/overlayRoot';
 import { stageBoxOf } from '../../interaction/stageBox';
 import { claimPicks } from '../../interaction/stagePick';
+import { arrowSteps } from '../field/arrowSteps';
 import { bindFieldGestures, type FieldGesturePorts } from '../field/fieldGestures';
+import { GROUND_ORDER } from '../field/groundOrder';
 import { toneOf, type GroundPoint, type Ribbons } from '../field/ribbons';
 import { useRibbonMesh } from '../field/useRibbonMesh';
 import { focusGround, worldCameraOf } from '../field/worldCamera';
@@ -31,15 +34,13 @@ import { MergeBar, SessionTag, WorkBar } from './SessionWorkBar';
 import './sessionWork.css';
 
 /** Over the sessions' areas, the lit ground under the outline. */
-const LIT = { y: 0.03, order: 2 } as const;
-const OUTLINE = { y: 0.05, order: 3, fill: 0.3, half: 0.16 } as const;
+const LIT = { y: 0.03, order: GROUND_ORDER.glow } as const;
+const OUTLINE = { y: 0.05, order: GROUND_ORDER.outline, fill: 0.3, half: 0.16 } as const;
 /** A press that went less far than this, design units, is a click and not a drawing. */
 const DRAWN_FROM = 1;
 /** So much ground is in view while a person looks for a place, and so much round a session they resize. */
 const PLACING_VIEW = { width: 76, depth: 60 } as const;
 const RESIZE_ROOM = 2;
-const ARROWS: Readonly<Record<string, GroundPoint>> = { ArrowLeft: { x: -1, z: 0 }, ArrowRight: { x: 1, z: 0 }, ArrowUp: { x: 0, z: -1 }, ArrowDown: { x: 0, z: 1 } };
-const BIG_STEP = 4;
 
 export interface SessionWorkProps { bus: StageBus; sessions: ManagedSessions; copy: AgentWorldCopy; panelShare?: (() => number) | undefined }
 
@@ -86,7 +87,6 @@ function LitGround({ obstacles, tones }: { obstacles: readonly GroundObstacle[];
     return <group scale={U}><primitive object={mesh} /></group>;
 }
 
-const typing = (target: EventTarget | null): boolean => target instanceof HTMLElement && (target.isContentEditable || /^(input|textarea|select)$/i.test(target.tagName));
 const contains = (area: SessionAim['area'], at: GroundPoint): boolean => sessionAt(at, [{ id: 'it', area }]) !== null;
 
 function GroundWork({ bus, sessions, copy, panelShare, task }: SessionWorkProps & { task: GroundTask }) {
@@ -95,20 +95,23 @@ function GroundWork({ bus, sessions, copy, panelShare, task }: SessionWorkProps 
     const { list, taken, sites } = sessions;
     const obstacles = useMemo(() => inTheWayOf({ list, taken, sites }, selvesOf(task)), [list, taken, sites, task]);
     const hand = useMemo(() => inHand(task, { list }), [list, task]);
-    const now = useLatest({ sessions, task, hand, obstacles });
+    const now = useLatest({ sessions, task, hand, obstacles, copy });
     /** Where the person points, before it goes to the nearest free ground. */
     const spot = useRef<GroundPoint | null>(null);
+    /** What people put on its ground goes along, so that is asked too. */
+    const judged = useCallback((aim: SessionAim) => withDecorations(aim, now.current.hand?.area ?? null, desk, now.current.copy), [desk, now]);
 
     const point = useCallback((at: GroundPoint, reach?: number) => {
         const { hand: held, obstacles: inTheWay } = now.current;
         if (!held) return;
         spot.current = at;
-        desk.point(aimAt(at, held.size, inTheWay, reach));
-    }, [desk, now]);
+        desk.point(judged(aimAt(at, held.size, inTheWay, reach)));
+    }, [desk, judged, now]);
     /** The outline is where it goes. On ground it may not have, the reason is said and it stays in hand. */
     const settle = useCallback((aim: SessionAim | null) => {
         if (!aim || desk.state.busy) return;
-        if (aim.refusal) desk.report({ code: 'ground', why: reasonOf(aim.refusal) });
+        const why = whyNotThere(aim);
+        if (why) desk.report({ code: 'ground', why });
         else void settleHere(now.current.sessions, now.current.task, aim);
     }, [desk, now]);
 
@@ -139,16 +142,11 @@ function GroundWork({ bus, sessions, copy, panelShare, task }: SessionWorkProps 
 
     useEffect(() => {
         if (task.kind === 'resize') return undefined;
-        const key = (e: KeyboardEvent) => {
-            const arrow = ARROWS[e.key], from = spot.current;
-            if (!arrow || !from || e.defaultPrevented || typing(e.target)) return;
-            e.preventDefault();
-            e.stopPropagation();
-            const step = e.shiftKey ? BIG_STEP : 1;
-            point({ x: from.x + arrow.x * step, z: from.z + arrow.z * step });
-        };
-        window.addEventListener('keydown', key, true);
-        return () => window.removeEventListener('keydown', key, true);
+        return arrowSteps((dx, dz) => {
+            const from = spot.current;
+            if (from) point({ x: from.x + dx, z: from.z + dz });
+            return from !== null;
+        });
     }, [point, task]);
 
     useEffect(() => {
@@ -162,7 +160,7 @@ function GroundWork({ bus, sessions, copy, panelShare, task }: SessionWorkProps 
             if (doing.kind === 'place') return far ? aimDrawn(from, to, inTheWay) : aimAt(to, held.size, inTheWay);
             if (!far || !held.area) return null;
             const middle = middleOf(held.area);
-            return aimAt({ x: middle.x + to.x - from.x, z: middle.z + to.z - from.z }, held.size, inTheWay, DRAG_SNAP);
+            return judged(aimAt({ x: middle.x + to.x - from.x, z: middle.z + to.z - from.z }, held.size, inTheWay, DRAG_SNAP));
         };
         const ports: FieldGesturePorts = {
             gesture: (shift, e) => {
@@ -192,13 +190,13 @@ function GroundWork({ bus, sessions, copy, panelShare, task }: SessionWorkProps 
             onCancel: () => { if (now.current.task.kind === 'resize') desk.point(null); },
         };
         return bindFieldGestures(box, gl.domElement, () => ports);
-    }, [bus, gl, camera, desk, now, point, settle]);
+    }, [bus, gl, camera, desk, judged, now, point, settle]);
 
     const tones = useTones(), hue = hand?.hue ?? 0, refused = tones?.refused;
     const follow = useMemo(() => ({ subscribe: desk.subscribeAim }), [desk]);
     const outline = useRibbonMesh((ribbons) => {
         const { aim } = desk;
-        if (aim && refused) drawOutline(ribbons, aim.area, aim.refusal ? refused : sessionTone(hue));
+        if (aim && refused) drawOutline(ribbons, aim.area, whyNotThere(aim) ? refused : sessionTone(hue));
     }, [hue, refused], OUTLINE.order, follow);
 
     useOverlayRoot(useStageHost(), hand ? <>

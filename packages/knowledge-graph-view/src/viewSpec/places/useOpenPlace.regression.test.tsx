@@ -77,6 +77,17 @@ describe('useOpenPlace', () => {
         expect(result.current.full).toBe(false);
     });
 
+    it.each([
+        ['all of it, when everything is to close', false, undefined, [1, 1]],
+        ['nothing beside the ground, when only what covers it is', false, true, [0, 0]],
+        ['the place alone at full width, when only what covers it is', true, true, [1, 0]],
+    ] as const)('regression: closes %s', (_what, on, covering, closed) => {
+        const placeClosed = vi.fn(), objectClosed = vi.fn();
+        const { result } = mount({ place: place({ full: { on, toggle: vi.fn() }, onClose: placeClosed }) });
+        act(() => result.current.close({ onClose: objectClosed }, covering));
+        expect([placeClosed.mock.calls.length, objectClosed.mock.calls.length]).toEqual(closed);
+    });
+
     it('uncovers what it stands over', () => {
         const { result } = mount({ others: ['App'] });
         expect(result.current.view?.title).toBe('Quality');

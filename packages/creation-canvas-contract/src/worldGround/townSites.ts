@@ -22,14 +22,17 @@ export interface TownSite {
 export const TOWN_LOT = 5.4;
 const TOWN_EDGE = 1;
 
-/** Idea Town stands on the beach; Make Town is the city's neighbour; the rest have open ground round them. */
+/**
+ * The design's map (mockup `SITES`, `LOOSE`): Idea Town stands on the beach beside the open meadow where sessions begin; the other
+ * towns stand close round the city. Reach Town and My account are moved by less than a unit, to lie wholly on dry, free ground.
+ */
 export const TOWN_SITES: Readonly<Record<TownId, TownSite>> = {
-  idea: { x: 6, z: 51, columns: 3, rows: 1, scale: 1 },
+  idea: { x: 14.5, z: 49.8, columns: 3, rows: 1, scale: 1 },
   make: { x: -47, z: 10, columns: 3, rows: 2, scale: 1 },
-  run: { x: -46.2, z: 35, columns: 4, rows: 2, scale: 1 },
-  measure: { x: 46.2, z: 31, columns: 4, rows: 2, scale: 1 },
-  reach: { x: -42, z: 51.5, columns: 2, rows: 2, scale: 1 },
-  account: { x: 43, z: 14.2, columns: 3, rows: 2, scale: 0.85 },
+  run: { x: -41.5, z: 35, columns: 4, rows: 2, scale: 1 },
+  measure: { x: 43, z: 31, columns: 4, rows: 2, scale: 1 },
+  reach: { x: -35, z: 52.2, columns: 2, rows: 2, scale: 1 },
+  account: { x: 42, z: 14.2, columns: 3, rows: 2, scale: 0.85 },
 };
 
 /** The towns a road joins. */

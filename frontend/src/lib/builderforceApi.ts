@@ -24,7 +24,7 @@ import { AMBIENT_REQUEST_ERRORS } from './errors/transportFailure';
 import { whenSessionHeld } from './activeCanvasSyncStatus';
 import type { SessionApp } from './embeddedApps';
 import type { CanvasPhase } from './canvasPhases';
-import type { SessionArea, SessionContents, SessionMergeRequest, SessionMergeResponse, WorldSessionsResponse } from '@builderforce/creation-canvas-contract';
+import type { SessionArea, SessionContents, SessionMergeRequest, SessionMergeResponse, WorldLayoutChange, WorldLayoutResponse, WorldSessionsResponse } from '@builderforce/creation-canvas-contract';
 import type { CreationSessionConnection, CreationSessionObject, CreationSessionSummary } from './creationSessionTypes';
 import type { TenantModel, TenantModelInput } from './tenantModelTypes';
 import type { OutcomeMetric, OutcomeMetricFamilyRef } from './outcomeMetrics';
@@ -8285,6 +8285,10 @@ export const canvasJoinApi = {
 export const creationSessionsApi = {
   /** Every session of the person as the World's ground needs it, and the ground other people's stand on. */
   world: () => request<WorldSessionsResponse>('/api/creation-sessions/world'),
+  /** Where the workspace has the things of its World, and whether the person may move them. */
+  worldLayout: () => request<WorldLayoutResponse>('/api/creation-sessions/world-layout'),
+  /** One step of it, put on what is stored at that moment. 409: the ground is not free (`readLayoutRefusal(details)`). */
+  changeWorldLayout: (change: WorldLayoutChange) => request<WorldLayoutResponse>('/api/creation-sessions/world-layout', { method: 'PATCH', body: JSON.stringify(change), expectedErrors: [409] }),
   /**
    * Puts a session somewhere on the ground. 409: another one stands there (`details.blocking`), or it is no open ground
    * (`readAreaGroundRefusal(details)`). `carried`: the area came along with a draft, so the nearest free ground does too.
@@ -8319,7 +8323,8 @@ export const creationSessionsApi = {
   /** Part of the session's history: one written before the server holds the session waits for it. */
   recordOutcome: (id: string, body: { correlationId: string; action: string; phase: 'started' | 'succeeded' | 'failed' | 'validated' | 'reused'; actorType?: 'user' | 'agent' | 'brain' | 'system'; actorRef?: string; projectId?: number; metricKey?: string; metricValue?: number; unit?: string; artifactId?: string; durationMs?: number; costUsdMillicents?: number; metadata?: unknown }) =>
     whenSessionHeld(id, () => request<{ recorded: boolean; duplicate: boolean; projectAttributed?: boolean }>(`/api/creation-sessions/${encodeURIComponent(id)}/outcomes`, { method: 'POST', body: JSON.stringify(body) })),
-  update: (id: string, body: { title?: string; description?: string | null; folderId?: string | null; status?: 'active' | 'archived'; mode?: string }, init?: Pick<RequestInit, 'signal'>) =>
+  /** `title` null: it has no name any more. */
+  update: (id: string, body: { title?: string | null; description?: string | null; folderId?: string | null; status?: 'active' | 'archived'; mode?: string }, init?: Pick<RequestInit, 'signal'>) =>
     request<CreationSessionSummary>(`/api/creation-sessions/${encodeURIComponent(id)}`, { ...init, method: 'PATCH', body: JSON.stringify(body) }),
   /** Report the board's arc stage (`boardFrontier` of its objects): display-only, never versioned, editor or above. */
   setFrontier: (id: string, frontier: CanvasPhase) =>
@@ -8327,8 +8332,8 @@ export const creationSessionsApi = {
   /** 409: an agent works in it. */
   remove: (id: string, init?: Pick<RequestOptions, 'expectedErrors'>) =>
     request<{ session: { id: string; status: 'deleted' }; recoverable: true }>(`/api/creation-sessions/${encodeURIComponent(id)}`, { ...init, method: 'DELETE' }),
-  /** Brings a deleted one back, with its agents and its place. */
-  restore: (id: string) => request<{ session: { id: string } }>(`/api/creation-sessions/${encodeURIComponent(id)}/restore`, { method: 'POST', body: '{}', expectedErrors: [409] }),
+  /** Brings a deleted one back, with its agents and its place. 404: it is not deleted, or not this person's to bring back. */
+  restore: (id: string) => request<{ session: { id: string } }>(`/api/creation-sessions/${encodeURIComponent(id)}/restore`, { method: 'POST', body: '{}', expectedErrors: [404, 409] }),
   linkProject: (id: string, projectId: number) =>
     request<{ sessionId: string; projectId: number }>(`/api/creation-sessions/${encodeURIComponent(id)}/projects`, { method: 'POST', body: JSON.stringify({ projectId }) }),
   unlinkProject: (id: string, projectId: number) =>

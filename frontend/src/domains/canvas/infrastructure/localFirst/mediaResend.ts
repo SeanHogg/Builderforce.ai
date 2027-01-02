@@ -106,7 +106,7 @@ async function resendable(tx: LocalFirstTransaction, rules: readonly ResendRule[
 }
 
 /** What a row's event carries: its payload without this device's own fields, and the board it waits on. */
-function eventOptionsOf(row: LocalRecord): { boardId?: string; syncPayload?: unknown } {
+export function eventOptionsOf(row: LocalRecord): { boardId?: string; syncPayload?: unknown } {
   if (row.entityType === CANVAS_BOARD) return { syncPayload: createdBoardPayload(row.payload as BoardPayload) };
   const boardId = field(row, 'boardId') as string;
   return row.entityType === CANVAS_MEDIA ? { boardId, syncPayload: syncedMediaPayload(row.payload as MediaPayload) } : { boardId };

@@ -27,9 +27,11 @@ function replace(next: readonly ActiveRun[]): void {
   runListeners.forEach((listener) => listener());
 }
 
+/** Publish a run, or publish it again under the card it turned out to be: a session is one entry of its project, never two. */
 export function publishActiveRun(run: ActiveRun): void {
   const key = cardKey(run);
-  replace([...runs.filter((held) => cardKey(held) !== key), run]);
+  const same = (held: ActiveRun) => cardKey(held) === key || (held.projectId === run.projectId && held.session === run.session);
+  replace([...runs.filter((held) => !same(held)), run]);
 }
 
 /** Withdraw `session` for its project — only if it is still one that is published. */

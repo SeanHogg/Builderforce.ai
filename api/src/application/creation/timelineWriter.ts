@@ -8,7 +8,7 @@
  */
 
 import { and, desc, eq, sql } from 'drizzle-orm';
-import type { Db } from '../../infrastructure/database/connection';
+import { inTransaction, type Db, type Tx } from '../../infrastructure/database/connection';
 import { creationSessionTimeline, creationSessions } from '../../infrastructure/database/schema';
 
 export interface TimelineAppend {
@@ -44,12 +44,14 @@ function afterLastMessage(db: Db, sessionId: string, claimed: Date) {
  * Append one message, or answer the one already held under its `clientMessageId`. `differs` says the held
  * message is not this one (another role or body): nothing was written, and the caller decides what to answer.
  */
-export async function appendTimelineMessage(db: Db, input: TimelineAppend) {
-  if (input.createdAt) {
-    await db.select({ id: creationSessions.id }).from(creationSessions)
-      .where(and(eq(creationSessions.id, input.sessionId), eq(creationSessions.tenantId, input.tenantId)))
-      .for('update');
-  }
+export const appendTimelineMessage = (db: Db, input: TimelineAppend) => inTransaction(db, (tx) => appendIn(tx, input));
+
+/** The session's row is locked first: a message takes its place, which is its id, after whatever changes the transcript now. */
+async function appendIn(tx: Tx, input: TimelineAppend) {
+  const db = tx as unknown as Db;
+  await db.select({ id: creationSessions.id }).from(creationSessions)
+    .where(and(eq(creationSessions.id, input.sessionId), eq(creationSessions.tenantId, input.tenantId)))
+    .for('update');
   const [inserted] = await db.insert(creationSessionTimeline).values({
     sessionId: input.sessionId,
     clientMessageId: input.clientMessageId,
@@ -75,17 +77,20 @@ export async function appendTimelineMessage(db: Db, input: TimelineAppend) {
 export const TIMELINE_BATCH_MAX = 50;
 
 /**
- * Append several messages in order — each through {@link appendTimelineMessage}, so each is idempotent on its
+ * Append several messages in order, all or none — each as {@link appendTimelineMessage} does, so each is idempotent on its
  * `clientMessageId` and a retried batch answers the rows already there. Returns the highest timeline id written or found
  * (what ONE room broadcast announces) and how many rows were new.
  */
 export async function appendTimelineBatch(db: Db, inputs: readonly TimelineAppend[]): Promise<{ lastId: number; inserted: number; messages: number }> {
-  let lastId = 0;
-  let inserted = 0;
-  for (const input of inputs.slice(0, TIMELINE_BATCH_MAX)) {
-    const result = await appendTimelineMessage(db, input);
-    if (result.inserted) inserted += 1;
-    lastId = Math.max(lastId, result.message?.id ?? 0);
-  }
-  return { lastId, inserted, messages: Math.min(inputs.length, TIMELINE_BATCH_MAX) };
+  if (inputs.length === 0) return { lastId: 0, inserted: 0, messages: 0 };
+  return inTransaction(db, async (tx) => {
+    let lastId = 0;
+    let inserted = 0;
+    for (const input of inputs.slice(0, TIMELINE_BATCH_MAX)) {
+      const result = await appendIn(tx, input);
+      if (result.inserted) inserted += 1;
+      lastId = Math.max(lastId, result.message?.id ?? 0);
+    }
+    return { lastId, inserted, messages: Math.min(inputs.length, TIMELINE_BATCH_MAX) };
+  });
 }

@@ -6,7 +6,7 @@ import type { RunStep } from '@/lib/runTarget/runProgress';
 
 /**
  * Where the preview is in its life:
- * - `idle`     nothing has been started yet (or the project has nothing to run)
+ * - `idle`     nothing is running: not started yet, nothing to run, or stopped (`stopped` tells which)
  * - `starting` a run is in flight (see {@link RunStep})
  * - `live`     a preview URL is being served
  * - `failed`   the last run failed; the terminal and the Problems tab say why
@@ -31,5 +31,9 @@ export function usePreviewState() {
   const [previewUrl, setPreviewUrl] = useState<string | undefined>();
   const [manifestPreview, setManifestPreview] = useState<ApplicationPreviewPhase | null>(null);
   const [hasAgents, setHasAgents] = useState(false);
-  return { phase, step, previewUrl, manifestPreview, hasAgents, setPhase, setStep, setPreviewUrl, setManifestPreview, setHasAgents };
+  const [ran, setRan] = useState(false);
+  if (phase !== 'idle' && !ran) setRan(true);
+  /** It ran and was stopped: nothing starts it by itself until its files change. */
+  const stopped = ran && phase === 'idle';
+  return { stopped, phase, step, previewUrl, manifestPreview, hasAgents, setPhase, setStep, setPreviewUrl, setManifestPreview, setHasAgents };
 }

@@ -24,10 +24,11 @@ import type { ChatMode } from './chatMode';
  * `chats.link_ticket`) — names that appear nowhere in the model's tool list — and the
  * measured result was an agent narrating the calls it could not make instead of making
  * them. `nameFor` returns null for a tool that is not advertised on this turn, so a
- * prompt clause referencing it is DROPPED rather than pointing at nothing.
+ * prompt clause referencing it is DROPPED rather than pointing at nothing. One without a
+ * runtime of its own (`hasRuntime` false) is not offered the tool that hands work to it.
  */
-export function agentReplyToolset(role: TenantRole | null | undefined) {
-  const agentToolIds = [...CLOUD_AGENT_PLATFORM_TOOLS, ...CHAT_SCOPED_AGENT_TOOLS];
+export function agentReplyToolset(role: TenantRole | null | undefined, hasRuntime = true) {
+  const agentToolIds = [...CLOUD_AGENT_PLATFORM_TOOLS, ...CHAT_SCOPED_AGENT_TOOLS].filter((tool) => hasRuntime || tool !== 'chats.execute_as_agent');
   // The ONE advertisement filter (`roleFilterBuiltinTools`): a viewer or role-less reply is
   // never shown a mutating tool that dispatch would refuse it.
   const toolEntries = roleFilterBuiltinTools(role, listBuiltinTools().filter((t) => agentToolIds.includes(t.tool)));

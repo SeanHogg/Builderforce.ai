@@ -5,8 +5,8 @@ import {
 } from "./agentIdentity";
 
 describe("the built-in agents' areas", () => {
-  it("gives all 17 an area, and every area one lead that stands first", () => {
-    expect(new Set(BUILTIN_AGENT_AREAS.map(({ kind }) => kind)).size).toBe(17);
+  it("gives all 19 an area, and every area one lead that stands first", () => {
+    expect(new Set(BUILTIN_AGENT_AREAS.map(({ kind }) => kind)).size).toBe(19);
     for (const area of AGENT_AREAS) {
       const agents = BUILTIN_AGENT_AREAS.filter((agent) => agent.area === area);
       expect(agents.map(({ lead }) => lead === true)).toEqual(agents.map((_, index) => index === 0));

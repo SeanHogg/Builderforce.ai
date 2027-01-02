@@ -6,6 +6,7 @@ import type { BoardFit } from '@builderforce/knowledge-graph-view';
 import type { SessionArea, WorldSessionRow, WorldSessionsResponse } from '@builderforce/creation-canvas-contract';
 import { creationSessionsApi } from '@/lib/builderforceApi';
 import { recordedFailure } from '@/lib/reportError';
+import { readOnReturn } from './readOnReturn';
 import { readWorldSeats, seatsAsLaid, writeWorldSeats, type WorldSeats } from './worldSeats';
 
 export interface WorldSessionsState {
@@ -18,13 +19,15 @@ export interface WorldSessionsState {
   listed: ReadonlyMap<string, Listing>;
   /** Where the sessions nobody placed stood last, and whose record of it this is. Null until one is opened. */
   seats: { whose: string | null; at: WorldSeats } | null;
+  /** How many answers the page's own list asked for (`readShownWorld`). It moves together with such an answer, whatever that says. */
+  listReads: number;
 }
 type Listing = Pick<WorldSessionRow, 'objectCount' | 'extent'>;
 
 /** The ground of somebody with no workspace, and of a list that could not be read: the boards that are open still stand. */
 export const NO_SESSIONS: WorldSessionsResponse = { sessions: [], taken: [] };
 
-let state: WorldSessionsState = { whose: null, answer: null, fits: new Map(), listed: new Map(), seats: null };
+let state: WorldSessionsState = { whose: null, answer: null, fits: new Map(), listed: new Map(), seats: null, listReads: 0 };
 const listeners = new Set<() => void>();
 function set(patch: Partial<WorldSessionsState>): void {
   state = { ...state, ...patch };
@@ -35,10 +38,9 @@ function set(patch: Partial<WorldSessionsState>): void {
 let asked = 0;
 let newest = 0;
 
-/** Going to and fro between windows reads the ground at most this often. */
-const FOCUS_APART_MS = 10_000;
-let readAt = 0;
-let followers = 0;
+/** Something was done to a session outside the World: the ground that is shown is read again. `byList`: the page's own list did it, and is read again itself. */
+export const readShownWorld = (byList = false): void => { if (state.whose !== null) void readWorldSessions(state.whose, byList); };
+const returning = readOnReturn(() => readShownWorld());
 
 export const subscribeWorldSessions = (listener: () => void): (() => void) => {
   listeners.add(listener);
@@ -47,17 +49,17 @@ export const subscribeWorldSessions = (listener: () => void): (() => void) => {
 export const worldSessionsState = (): WorldSessionsState => state;
 
 /** Reads the ground again. An answer for somebody who is not the one here any more is not kept. */
-export async function readWorldSessions(whose: string): Promise<void> {
+export async function readWorldSessions(whose: string, byList = false): Promise<void> {
   if (state.whose !== whose) set({ whose, answer: null, fits: new Map(), listed: new Map() });
   const turn = ++asked;
-  readAt = Date.now();
+  returning.begun();
   const fresh = await creationSessionsApi.world().catch(recordedFailure('Reading the sessions on the ground', null));
   if (state.whose !== whose || turn < newest) return;
   if (fresh) {
     newest = turn;
     // Only what the last answer still had: a board the workspace never listed is a draft, or not accepted yet.
     const still = new Set(fresh.sessions.map(({ id }) => id)), gone = state.answer?.sessions.filter(({ id }) => !still.has(id)) ?? [];
-    set({ answer: fresh, fits: without(state.fits, gone), listed: without(state.listed, gone) });
+    set({ answer: fresh, fits: without(state.fits, gone), listed: without(state.listed, gone), listReads: state.listReads + (byList ? 1 : 0) });
   } else if (!state.answer) set({ answer: NO_SESSIONS });
 }
 
@@ -68,13 +70,10 @@ function without<Value>(of: ReadonlyMap<string, Value>, gone: readonly { id: str
   return left;
 }
 
-const backAtWindow = (): void => { if (state.whose !== null && Date.now() - readAt >= FOCUS_APART_MS) void readWorldSessions(state.whose); };
-
 /** Reads the ground now, and again when the window is back, once for all the Worlds on the page. Returns the stop. */
 export function followWorldSessions(whose: string): () => void {
   void readWorldSessions(whose);
-  if (followers++ === 0) window.addEventListener('focus', backAtWindow);
-  return () => { if (--followers === 0) window.removeEventListener('focus', backAtWindow); };
+  return returning.follow();
 }
 
 /** The sessions as they are laid now; one that was noted before keeps what was told of it then. */

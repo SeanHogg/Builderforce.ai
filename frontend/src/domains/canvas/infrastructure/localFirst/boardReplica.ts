@@ -13,7 +13,7 @@
  * without an event).
  */
 
-import { givenBoardName } from '@builderforce/creation-canvas-contract';
+import { givenBoardName, isMergedMessageId } from '@builderforce/creation-canvas-contract';
 import {
   destinationKey,
   scanPendingOfRow,
@@ -49,7 +49,7 @@ import {
   type TimelinePayload,
 } from './boardRecords';
 import type { RecordAuthor } from './boardAuthors';
-import { childRecordsOf } from './boardChildren';
+import { childRecordsOf, type BoardChildren } from './boardChildren';
 import { closeSupersededRefusals, refusedWriteOffers } from './boardConflicts';
 import { liveHeaderOf } from './boardHeader';
 import { heldBackRowsOf } from './heldBackRows';
@@ -181,16 +181,20 @@ export interface IngestResult {
 
 const key = (entityType: string, id: string): string => `${entityType}\u0000${id}`;
 
+type RemovablePayload = ObjectPayload | EdgePayload | TimelinePayload;
+/** The rows the server can take off a board: objects, connections, and of the transcript only what a merge copied in. */
+const removableRowsOf = ({ objects, edges, timeline }: BoardChildren): LocalRecord<RemovablePayload>[] =>
+  [...objects, ...edges, ...timeline.filter((row) => isMergedMessageId(row.payload.clientMessageId))];
+
 /**
- * The board's rows (objects and connections) the server ALREADY held when this is read. Taken BEFORE
+ * The board's rows (`removableRowsOf`) the server ALREADY held when this is read. Taken BEFORE
  * a snapshot is requested and handed to `ingestFromServer`, so a row whose create was accepted while
  * the snapshot was in flight is never mistaken for one the server deleted.
  */
 export function mappedKeysOf(store: LocalFirstStore, boardId: string, destination: EntityDestination): Promise<Set<string>> {
   return store.read(async (tx) => {
-    const children = await childRecordsOf(tx, boardId);
     const mapped = new Set<string>();
-    for (const row of [...children.objects, ...children.edges]) {
+    for (const row of removableRowsOf(await childRecordsOf(tx, boardId))) {
       if (await tx.mapping(row.entityType, row.id, destination)) mapped.add(key(row.entityType, row.id));
     }
     return mapped;
@@ -307,8 +311,7 @@ export async function ingestFromServer(
     }
 
     if (options.replaceMissing) {
-      const children = await childRecordsOf(tx, boardId);
-      for (const row of [...children.objects, ...children.edges]) {
+      for (const row of removableRowsOf(await childRecordsOf(tx, boardId))) {
         const listed = live.has(key(row.entityType, row.id));
         if (listed || unsynced.has(key(row.entityType, row.id))) continue;
         // Never held by the server (an unsynced local row) is not a server deletion.
@@ -316,8 +319,8 @@ export async function ingestFromServer(
         // A row the server only accepted AFTER this snapshot was read is missing from it because the
         // snapshot is older, not because the server deleted it.
         if (options.mappedBefore && !options.mappedBefore.has(key(row.entityType, row.id))) continue;
-        if (refused.has(key(row.entityType, row.id)) && (await offerRefused(row))) continue;
-        await tx.put<ObjectPayload | EdgePayload>({ ...row, version: row.version + 1, baseVersion: row.version, updatedAt: stamp, deletedAt: stamp, provenance: serverProvenance() }, row.version);
+        if (row.entityType !== CANVAS_TIMELINE && refused.has(key(row.entityType, row.id)) && (await offerRefused(row))) continue;
+        await tx.put<RemovablePayload>({ ...row, version: row.version + 1, baseVersion: row.version, updatedAt: stamp, deletedAt: stamp, provenance: serverProvenance() }, row.version);
         await settleRefusedWrites(tx, row);
         result.removed += 1;
       }

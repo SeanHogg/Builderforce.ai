@@ -17,7 +17,7 @@ Pulsa **Añadir objeto**, elige lo que quieras y haz clic en el punto del suelo 
     { "label": "El suelo", "note": "Tus objetos están donde los pusiste, unidos por las conexiones que trazaste", "x": 4, "y": 8, "w": 62, "h": 72, "hue": "make" },
     { "label": "Campaña de correo", "note": "Seleccionada: mover, cambiar el tamaño, conectar o entrar", "x": 22, "y": 42, "w": 28, "h": 24, "hue": "accent" },
     { "label": "Panel lateral", "note": "Los agentes, el diseño de la oficina o el interior del objeto en el que entraste", "x": 69, "y": 8, "w": 27, "h": 72, "hue": "idea" },
-    { "label": "Añadir objeto · Seleccionar varios · Dibujar", "x": 4, "y": 86, "w": 62, "h": 9, "hue": "make" }
+    { "label": "Construir · Añadir · Sistemas · Mapa · Conectar · Herramientas", "x": 4, "y": 86, "w": 62, "h": 9, "hue": "make" }
   ],
   "caption": "Un dibujo de la idea, no una captura. El lugar donde miras el trabajo es el lugar donde lo cambias."
 }
@@ -74,7 +74,7 @@ Dos cosas que conviene saber antes. La sesión tiene que estar guardada en tu es
 
 Tu World tiene una oficina, y puedes hacer que se parezca a la tuya. Define la altura de cualquier pieza sobre su suelo. Añade plantas por encima y por debajo de la planta baja. Pon piezas en capas que puedes ocultar o bloquear juntas. Coloca una pieza dentro de otra y luego entra en ella.
 
-Si tienes un modelo 3D, tráelo. El diseñador lee archivos GLB, glTF, OBJ, STL y STEP de hasta 50 MB y te muestra el tamaño real antes de colocar nada. En la web también puedes llevarte tu oficina como archivo **GLB**, un formato estándar que otras herramientas 3D pueden abrir. Abre ese archivo aquí más adelante y volverá a ser la oficina. Antes de guardarlo, ves lo que se deja fuera por ser privado.
+Si tienes un modelo 3D, tráelo. El diseñador lee archivos GLB, glTF, OBJ, STL y STEP de hasta 50 MB y te muestra el tamaño real antes de colocar nada. También puedes llevarte tu oficina como archivo **GLB**, un formato estándar que otras herramientas 3D pueden abrir. Abre ese archivo aquí más adelante y volverá a ser la oficina. Antes de guardarlo, ves lo que se deja fuera por ser privado.
 
 Después, asigna los escritorios. Una pieza puede pertenecer a una persona, un agente, una reunión o una sesión, y ahí es donde están cuando no tienen otro sitio en el que estar.
 
@@ -109,7 +109,7 @@ La lista «Terminado cuando» hace por una tarea lo que Prove hace por una idea.
 - **Pon tu propio escritorio en la oficina** y asígnatelo.
 - **Reproduce el día de ayer.**
 
-Organizas, editas y exportas en la web. En BuilderForce Desktop y en nuestra extensión para editores, un solo icono abre ahora el World y el chat juntos. Ahí puedes entrar en los mismos objetos y leerlos, y cambiarlos en el lienzo de la web.
+Organizas, editas y exportas en el mismo World: en la web, en BuilderForce Desktop y en nuestra extensión para editores. Una sesión guardada en tu espacio de trabajo se abre en los tres, así que lo que cambias en uno está también en los otros. En BuilderForce Desktop y en la extensión, un solo icono abre el World y el chat juntos.
 
 ---
 

@@ -5,6 +5,9 @@
  * panel is where the person is, whatever the camera shows: going to its town, or to the World, closes it.
  */
 import { useCallback, useMemo, useRef } from 'react';
+import type { AreaLead } from '@builderforce/agent-world/stage';
+import type { WorldLayout } from '@builderforce/creation-canvas-contract';
+import { rowsAsLaid } from '../stage/world/build/layoutRows';
 import type { AgentWorldRow } from './agentWorldTypes';
 import type { WorldSpot } from './useWorldVisit';
 import type { WorldCrumb } from './worldGraph';
@@ -13,8 +16,10 @@ import { townRows, type TownId, type WorldTown } from './worldTowns';
 const NO_TOWNS: readonly WorldTown[] = [];
 
 export interface WorldTownsView {
-    /** The host's places, then the towns and theirs. */
+    /** The host's places, then the towns and theirs, each with where the workspace put it. */
     places: readonly AgentWorldRow[];
+    /** Who leads the towns. */
+    leads: readonly AreaLead[];
     /** Opens a town's row or a building's; false when the row is neither. */
     go(rowId: string): boolean;
     /** The town a spot is in, where it stands here. */
@@ -41,11 +46,15 @@ export interface WorldTownsInputs {
     spot: WorldSpot | null | undefined;
     onVisit: ((target: string | null) => void) | undefined;
     opened?: OpenTownPlace | undefined;
+    /** Where the workspace put things (`WorldBuild.layout`). Absent ⇒ every place stands as designed. */
+    layout?: WorldLayout | undefined;
 }
 
-export function useWorldTowns({ towns = NO_TOWNS, places: hostPlaces, worldName, spot, onVisit, opened }: WorldTownsInputs): WorldTownsView {
+export function useWorldTowns({ towns = NO_TOWNS, places: hostPlaces, worldName, spot, onVisit, opened, layout }: WorldTownsInputs): WorldTownsView {
     const rows = useMemo(() => townRows(towns), [towns]);
-    const places = useMemo(() => (rows.length ? [...hostPlaces, ...rows] : hostPlaces), [hostPlaces, rows]);
+    const leads = useMemo(() => towns.flatMap(({ lead }) => lead ?? []), [towns]);
+    const all = useMemo(() => (rows.length ? [...hostPlaces, ...rows] : hostPlaces), [hostPlaces, rows]);
+    const places = useMemo(() => rowsAsLaid(all, layout), [all, layout]);
     const panel = useRef(opened);
     panel.current = opened;
     const go = useCallback((rowId: string) => {
@@ -71,5 +80,5 @@ export function useWorldTowns({ towns = NO_TOWNS, places: hostPlaces, worldName,
         opened?.close();
         onVisit?.(depth === 0 ? null : town?.town?.town ?? null);
     };
-    return { places, go, townOf, trail, climb };
+    return { places, leads, go, townOf, trail, climb };
 }

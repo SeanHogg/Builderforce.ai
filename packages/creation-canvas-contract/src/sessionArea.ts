@@ -31,6 +31,9 @@ export const AREA_SLACK = 0.01;
 export const areasOverlap = (a: SessionAreaRect, b: SessionAreaRect): boolean =>
   a.x < b.x + b.w - AREA_SLACK && b.x < a.x + a.w - AREA_SLACK && a.y < b.y + b.h - AREA_SLACK && b.y < a.y + a.h - AREA_SLACK;
 
+/** The middle of an area. */
+export const middleOf = ({ x, y, w, h }: SessionAreaRect): { x: number; z: number } => ({ x: x + w / 2, z: y + h / 2 });
+
 const between = (value: unknown, least: number, most: number): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= least && value <= most;
 /** To a hundredth, as areas are stored: an area read back is the one that was written. */

@@ -6,6 +6,7 @@ import { markWorldBrainPlace } from '@/lib/brain/worldBrainPlace';
 import { WorldSessionsProvider } from '@/lib/canvas/WorldSessionsContext';
 import { CanvasWorldSurface } from '../CanvasWorldSurface';
 import { WorldHeaderToolsProvider } from '../chrome/worldHeaderTools';
+import { LibraryInWorldProvider } from './LibraryInWorldProvider';
 import { WholeWorldHeader } from './WholeWorldHeader';
 import { WorldAreasProvider } from './worldAreas';
 import styles from './wholeWorld.module.css';
@@ -16,8 +17,8 @@ const NO_BOARDS: readonly string[] = [];
 export function WholeWorld({ projectId, library }: { projectId: number | null; library: ReactNode }) {
   return <WorldHeaderToolsProvider><WorldAreasProvider><WorldSessionsProvider here={NO_BOARDS} showing="world">
     <WholeWorldHeader />
-    <div className={styles.world}>
-      <CanvasWorldSurface projectId={projectId} library={library} />
+    <div className={styles.world} data-whole-world="">
+      <CanvasWorldSurface projectId={projectId} library={<LibraryInWorldProvider>{library}</LibraryInWorldProvider>} />
       <div ref={markWorldBrainPlace} className={styles.place} data-testid="whole-world-brain" />
     </div>
   </WorldSessionsProvider></WorldAreasProvider></WorldHeaderToolsProvider>;

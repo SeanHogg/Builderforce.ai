@@ -121,26 +121,35 @@ describe('SectionTour — a non-modal card', () => {
     vi.unstubAllGlobals();
   });
 
-  it('regression: stands above the control it is to keep clear of, and goes back to the corner when that is gone', () => {
+  it('regression: stands above the control it is to keep clear of, and follows it as it appears, is dragged and goes', async () => {
     vi.useFakeTimers();
+    let promptTop = window.innerHeight - 120;
+    /** Lets what watches the page speak, and a frame pass. */
+    const settle = () => act(async () => { await Promise.resolve(); await vi.advanceTimersByTimeAsync(50); });
     const rects = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       const box = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height }) as DOMRect;
-      if (this.id === 'prompt') return box(200, window.innerHeight - 120, 600, 110);
+      if (this.id === 'prompt') return box(200, promptTop, 600, 110);
       if (this.getAttribute('role') === 'region') return box(0, 0, 360, 180);
       return box(0, 0, window.innerWidth, window.innerHeight);
     });
     const shown = vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockReturnValue(document.body);
     const prompt = document.createElement('div');
     prompt.id = 'prompt';
-    document.body.appendChild(prompt);
     try {
       renderTour({ keepClearOf: '#prompt' });
       const card = screen.getByRole('region', { name: 'Tour' });
+      expect(card.style.bottom).toBe('16px');
+      screen.getByRole('button', { name: 'behind' }).parentElement!.appendChild(prompt);
+      await settle();
       expect(card.style.bottom).toBe('136px');
       // What a phone's rule stands it by.
       expect(card.style.getPropertyValue('--tour-bottom')).toBe('136px');
+      promptTop -= 40;
+      prompt.style.top = '-40px';
+      await settle();
+      expect(card.style.bottom).toBe('176px');
       prompt.remove();
-      act(() => { vi.advanceTimersByTime(500); });
+      await settle();
       expect(card.style.bottom).toBe('16px');
     } finally {
       prompt.remove();

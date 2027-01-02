@@ -70,6 +70,7 @@ export interface WorldHostCopy {
     offerControls: string;
     offerSessions: string;
     offerTowns: string;
+    offerBuild: string;
     /** The towns as a list, where the World cannot be drawn in 3D. */
     townsHeading: string;
     /** What stands on a town's sign: {name} is its area's ("Make Town"), and My account's own words. */

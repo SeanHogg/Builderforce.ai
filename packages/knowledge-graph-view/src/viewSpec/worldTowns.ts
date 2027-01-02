@@ -4,9 +4,11 @@
  * layers, the plates, the search and the camera treat them like any other place. The package knows no town's places itself: with no
  * towns given, none stand, and a town is the ground round the landmark its stage opens. Pure.
  */
+import type { AreaLead } from '@builderforce/agent-world/stage';
 import type { WorldTone } from '../scene/themeTokens';
 import { hqAt } from '../stage/world/build/hqAt';
 import { HQ_YARD } from '../stage/world/field/groundOnShow';
+import type { WholeGround } from '../stage/world/field/overview';
 import { boundsOf } from '../stage/world/field/placedSlots';
 import type { HqRoomSize } from '../stage/world/hq/hqLayout';
 import { placeAnchors } from '../stage/world/placeAnchors';
@@ -43,6 +45,8 @@ export interface WorldTown {
     icon?: string;
     needs?: number;
     places: readonly WorldTownPlace[];
+    /** Who leads it: in the World wherever its work is, and beside the town while it has none. */
+    lead?: AreaLead | undefined;
 }
 
 /** What a town's or a place's row carries beside its name. */
@@ -88,12 +92,23 @@ const PLACE_LOTS = 2.6;
 const CITY_SPAN = 58;
 export const cityGround = (places: readonly AgentWorldRow[]): GroundRect => ({ ...hqAt(places), width: CITY_SPAN, depth: CITY_SPAN });
 
+/** The yard of the HQ, where the HQ stands now. */
+export const hqYard = (places: readonly AgentWorldRow[]): GroundRect => ({ ...HQ_YARD, ...hqAt(places) });
+
+/** The ground a town covers, where it stands now; null for a row that is no town. */
+export function townStretch({ town, laid }: AgentWorldRow): GroundRect | null {
+    if (!town || town.place) return null;
+    const site = { ...TOWN_SITES[town.town], ...laid };
+    return { x: site.x, z: site.z, ...townSize(site) };
+}
+
 /** All the ground the whole World shows: the HQ, every town that stands and every session on the ground. Null with the HQ alone. */
-export function wholeGround(places: readonly AgentWorldRow[], sessions: readonly WorldSessionEntry[] = []): GroundRect | null {
-    const towns = places.flatMap(({ town, laid }) => (town && !town.place ? [{ ...TOWN_SITES[town.town], ...laid }] : []));
+export function wholeGround(places: readonly AgentWorldRow[], sessions: readonly WorldSessionEntry[] = []): WholeGround | null {
+    const towns = places.flatMap((row) => townStretch(row) ?? []);
     const areas = sessions.filter(standsOnGround).map(({ stand }) => groundRectOfArea(stand.area));
     if (!towns.length && !areas.length) return null;
-    return boundsOf([{ ...HQ_YARD, ...hqAt(places) }, ...areas, ...towns.map((site) => ({ x: site.x, z: site.z, ...townSize(site) }))]);
+    const parts = [hqYard(places), ...areas, ...towns];
+    return { ...boundsOf(parts)!, parts };
 }
 
 /** The ground the camera shows of a town or, by the host's id, of a place in one; null when it does not stand in this World. */

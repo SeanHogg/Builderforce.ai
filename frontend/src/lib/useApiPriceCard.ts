@@ -16,7 +16,7 @@ export function useApiPriceCard(enabled = true): { card: ApiPriceCard | null; er
   useEffect(() => {
     if (!enabled) return undefined;
     let live = true;
-    getOrSetClientCached(CACHE_KEY, () => apiPricingApi.card())
+    getOrSetClientCached(CACHE_KEY, () => apiPricingApi.card(), { shared: true })
       .then((value) => { if (live) setCard(value); })
       .catch((cause: unknown) => { if (live) setError(faultMessage(cause, '')); });
     return () => { live = false; };

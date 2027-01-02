@@ -60,8 +60,9 @@ export async function runBulkAction(
 ): Promise<BulkResult> {
   const port = getBulkEntityPort(input.entity);
   if (!port) throw new NotFoundError('collection entity', input.entity);
-  if (input.ids.length < 1 || input.ids.length > BULK_MAX) {
-    throw new ValidationError(`Bulk request must carry 1 to ${BULK_MAX} ids; got ${input.ids.length}`);
+  const max = (input.action === 'merge' ? port.mergeMax : undefined) ?? port.bulkMax ?? BULK_MAX;
+  if (input.ids.length < 1 || input.ids.length > max) {
+    throw new ValidationError(`Bulk request must carry 1 to ${max} ids; got ${input.ids.length}`);
   }
   if (!port.capabilities.includes(input.action)) {
     throw new ValidationError(`Entity '${input.entity}' does not support bulk '${input.action}'`);
@@ -82,7 +83,7 @@ export async function runBulkAction(
     if (!allowed) throw new ForbiddenError(`Requires the '${permission}' permission`);
   }
 
-  const ctx: BulkPortContext = { tenantId, actor: userId, db, env: c.env };
+  const ctx: BulkPortContext = { tenantId, actor: userId, db, env: c.env, ...(input.dryRun && { dryRun: true }) };
   const actor = await resolveActorFromContext(c.env, db, c).catch(() => SYSTEM_ACTOR);
 
   const outcome = input.action === 'merge'
@@ -95,6 +96,8 @@ export async function runBulkAction(
     action: input.action,
     succeeded: outcome.succeeded,
     skipped: outcome.skipped,
+    ...(outcome.mergeIds && { mergeIds: outcome.mergeIds }),
+    ...(outcome.leftOut && { leftOut: outcome.leftOut }),
   };
 
   // dryRun previews nothing and writes nothing — skip the activity ledger and

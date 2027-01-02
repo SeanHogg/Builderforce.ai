@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { areasOverlap, type SessionAreaRect } from '../sessionArea';
-import { readAreaGroundRefusal, refusalOn, type GroundFacts } from './groundRule';
+import { isDryArea, readAreaGroundRefusal, refusalOn, type GroundFacts } from './groundRule';
 import { ISLAND } from './index';
 import { fixedSites } from './islandGround';
 import { AISLE, FIRST_SPOT, GroundGrid, OpenGround, nearestSpotOn, wholeCells } from './openGround';
+import { TOWN_IDS } from './townSites';
 
 /** A small island of its own: a lake in one corner and one town. */
 const TOWN = { id: 'town', name: 'Town', site: 'town' as const, rect: { x: -20, y: -20, w: 40, h: 40 } };
@@ -39,6 +40,42 @@ describe('the island', () => {
       const { x, y } = ISLAND.rectOf(cell);
       expect(refusalOn(ISLAND.facts, at(x + AISLE / 2, y + AISLE / 2), fixedSites())).toBeNull();
     }
+  });
+});
+
+describe('the design\'s map', () => {
+  const rectOf = (id: string) => fixedSites().find((one) => one.id === id)!.rect;
+
+  it('regression: every town and all else that is fixed stands dry and apart from the others', () => {
+    const sites = fixedSites();
+    for (const { id, rect } of sites) expect(isDryArea(ISLAND.facts, rect), id).toBe(true);
+    expect(sites.flatMap((a, i) => sites.slice(i + 1).filter((b) => areasOverlap(a.rect, b.rect)).map((b) => `${a.id} / ${b.id}`))).toEqual([]);
+  });
+
+  it('regression: the towns stand close round the city, within the view the World opens on', () => {
+    for (const id of TOWN_IDS) {
+      const { x, y, w, h } = rectOf(id);
+      expect(x, id).toBeGreaterThan(-56);
+      expect(x + w, id).toBeLessThan(56);
+      expect(y + h, id).toBeLessThan(60);
+    }
+  });
+
+  it('regression: sessions nobody placed have their first seats in the meadow between the towns', () => {
+    const [meadow, beyond] = ISLAND.seatRings;
+    expect(meadow!.length).toBeGreaterThan(2);
+    expect([...meadow!, ...beyond!]).toEqual(ISLAND.seats);
+    const run = rectOf('run'), measure = rectOf('measure'), seat = wholeCells(14, 10);
+    for (const cell of meadow!) {
+      const { x, y } = ISLAND.rectOf(cell);
+      expect(x).toBeGreaterThan(run.x + run.w);
+      expect(x + seat.w).toBeLessThan(measure.x);
+      expect(y).toBeGreaterThan(rectOf('kiosks').y + rectOf('kiosks').h);
+    }
+    // Once the meadow is full they go on beyond it.
+    const open = new OpenGround(ISLAND, [...fixedSites().map(({ rect }) => rect), ...meadow!.map((cell) => ({ ...ISLAND.rectOf(cell), w: 16, h: 12 }))]);
+    const next = open.seat(5, seat.w, seat.h)!;
+    expect(beyond!.map((cell) => ISLAND.rectOf(cell)).some(({ x, y }) => Math.abs(x + AISLE / 2 - next.x) < 0.01 && Math.abs(y + AISLE / 2 - next.y) < 0.01)).toBe(true);
   });
 });
 

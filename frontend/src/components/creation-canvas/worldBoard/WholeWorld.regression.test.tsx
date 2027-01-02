@@ -4,14 +4,15 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { boardRectToGround, groundRefusal, type AgentWorldSurfaceProps, type WorldSessions, type WorldTown } from '@builderforce/knowledge-graph-view';
 import {
-  WORLD_BOUNDS, areasOverlap, fixedSites, sitesAsLaid, worldThingId,
-  type BoardExtent, type SessionArea, type SessionAreaRect, type WorldLayout, type WorldSessionRow,
+  DESIGN_LAYOUT, WORLD_BOUNDS, areasOverlap, fixedSites, readWorldLayout, sitesAsLaid, worldThingId,
+  type BoardExtent, type SessionArea, type SessionAreaRect, type WorldSessionRow,
 } from '@builderforce/creation-canvas-contract';
+import { readLayoutAgain } from '@/lib/canvas/worldLayoutStore';
 import { WorldSessionsProvider, useWorldSessions } from '@/lib/canvas/WorldSessionsContext';
 
 const seen = vi.hoisted(() => ({
   props: undefined as unknown, push: vi.fn(), world: vi.fn(), setWorldArea: vi.fn(), signedIn: true,
-  drafts: vi.fn(), objects: vi.fn(), store: vi.fn(), reread: () => undefined as unknown,
+  layout: vi.fn(), drafts: vi.fn(), objects: vi.fn(), store: vi.fn(), reread: () => undefined as unknown,
 }));
 
 vi.mock('next/navigation', () => {
@@ -25,7 +26,7 @@ vi.mock('@/lib/AuthContext', () => {
 });
 vi.mock('@/lib/builderforceApi', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/lib/builderforceApi')>();
-  return { ...real, creationSessionsApi: { ...real.creationSessionsApi, world: seen.world, setWorldArea: seen.setWorldArea } };
+  return { ...real, creationSessionsApi: { ...real.creationSessionsApi, world: seen.world, setWorldArea: seen.setWorldArea, worldLayout: seen.layout } };
 });
 vi.mock('@/lib/pendingWork', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/pendingWork')>()),
@@ -79,6 +80,7 @@ function expectHeld({ origin, area }: Awaited<ReturnType<typeof placeOf>>, { min
 beforeEach(() => {
   seen.props = undefined;
   seen.signedIn = true;
+  seen.layout.mockReset().mockResolvedValue({ layout: DESIGN_LAYOUT, canEdit: true });
   for (const mock of [seen.push, seen.world, seen.setWorldArea, seen.drafts, seen.objects, seen.store]) mock.mockReset();
   seen.world.mockResolvedValue({ sessions: [], taken: [] });
   seen.drafts.mockResolvedValue([]);
@@ -217,11 +219,12 @@ it('regression: a town the workspace moved is in the way where it stands now, an
   const Probe = () => { ground = useWorldSessions(null); return null; };
   const here: string[] = [], sessions = () => ground!;
   const standsAt = (id: string) => { const stand = sessions().list.find((session) => session.id === id)?.stand; return stand?.on === 'ground' ? stand.area : null; };
-  const within = (layout?: Pick<WorldLayout, 'things'>) => <WorldSessionsProvider here={here} showing="world" layout={layout}><Probe /></WorldSessionsProvider>;
-  const { rerender } = await act(async () => render(within()));
+  /** The workspace answers this layout from now on, and it is read. */
+  const laid = (layout: unknown) => act(async () => { seen.layout.mockResolvedValue({ layout, canEdit: true }); await readLayoutAgain('u:t'); });
+  await act(async () => { render(<WorldSessionsProvider here={here} showing="world"><Probe /></WorldSessionsProvider>); });
   const one = standsAt('one')!, two = standsAt('two')!, { rect } = fixedSites().find(({ id }) => id === 'make')!;
-  const moved = { things: { [worldThingId('town', 'make')]: { x: one.x + one.w / 2, z: one.y + one.h / 2, w: rect.w, d: rect.h } } };
-  await act(async () => { rerender(within(moved)); });
+  const moved = readWorldLayout({ things: { [worldThingId('town', 'make')]: { x: one.x + one.w / 2, z: one.y + one.h / 2, w: rect.w, d: rect.h } } });
+  await laid(moved);
   const sites = sitesAsLaid(fixedSites(), moved), make = sites.find(({ id }) => id === 'make')!;
   expect(sessions().sites).toEqual(sites);
   expect(areasOverlap(standsAt('one')!, make.rect)).toBe(false);
@@ -232,6 +235,8 @@ it('regression: a town the workspace moved is in the way where it stands now, an
   const old = { x: rect.x, y: rect.y, ...small };
   seen.setWorldArea.mockResolvedValue({ worldArea: old });
   await act(async () => { expect(await sessions().setArea('one', old)).toEqual({ ok: true }); });
+  await laid(DESIGN_LAYOUT);
+  expect(sessions().sites).toEqual(fixedSites());
 });
 
 it('regression: a draft is not put over a session of the workspace, and is told which one is in the way', async () => {

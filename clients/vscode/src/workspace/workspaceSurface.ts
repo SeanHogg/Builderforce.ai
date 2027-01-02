@@ -5,6 +5,7 @@ import { detectPendingChanges, watchPendingChanges } from "../git/gitChanges";
 import { hostPageEngines } from "../panels/pageEngineBridge";
 import type { WorkspaceCanvasSession } from "./workspaceSession";
 import { onOpenSession, sessionNote } from "./openSession";
+import { sessionGone } from "./sessionGone";
 import { WorkspaceDraft } from "./workspaceDraft";
 import { postToWebview, respondToWebview, type WebviewOwner } from "../panels/webviewHostBridge";
 import { buildWorkspaceInit, type WorkspaceEntrySurface } from "./workspaceInit";
@@ -42,6 +43,13 @@ export function configureWorkspaceSurfaces(next: WorkspaceSurfaceHooks): void {
 /** Re-push init (token/grounding/model/labels) to every live surface — e.g. after sign-in. */
 export function refreshWorkspaceSurfaces(): void {
   for (const surface of live) surface.refresh();
+}
+
+/** A session was deleted or archived in one panel: every panel that is in it leaves it, and the window does not go back to it. */
+export async function leaveSessionEverywhere(ctx: vscode.ExtensionContext, sessionId: string): Promise<void> {
+  // The panels first: an `init` on its way would make it the open session again.
+  for (const surface of live) surface.leave(sessionId);
+  await sessionGone(ctx, sessionId);
 }
 
 /** A chat deleted from the Sessions tree: a surface leaves it only if it is the one open. */
@@ -91,7 +99,7 @@ export class WorkspaceSurface implements vscode.Disposable {
   private readonly localFetch: LocalFetchProxy;
   /** The local draft, while the session is one. */
   private readonly draft: WorkspaceDraft;
-  private readonly noteSession = sessionNote();
+  private noteSession = sessionNote();
   /** Intents received before the webview can receive them. */
   private readonly pendingIntents: BrainIntent[] = [];
   private ready = false;
@@ -153,6 +161,15 @@ export class WorkspaceSurface implements vscode.Disposable {
   switchTo(surface: WorkspaceEntrySurface, session: WorkspaceCanvasSession): void {
     this.surfaceRequest = surface;
     this.session = session;
+    // The person went to it, also where it is the one shown already: the window is in it again.
+    this.noteSession = sessionNote();
+    this.refresh();
+  }
+
+  /** The session was deleted or archived: a surface that is in it is in none from now on. */
+  leave(sessionId: string): void {
+    if (this.session?.id !== sessionId) return;
+    this.session = undefined;
     this.refresh();
   }
 
@@ -212,6 +229,9 @@ export class WorkspaceSurface implements vscode.Disposable {
         break;
       case "project.select":
         hooks.onSelectProject?.(typeof msg.projectId === "number" ? msg.projectId : null);
+        break;
+      case "session.gone":
+        if (typeof msg.sessionId === "string") await leaveSessionEverywhere(this.ctx, msg.sessionId);
         break;
       case "chats.changed":
         hooks.onChatsChanged?.();

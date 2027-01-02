@@ -34,15 +34,25 @@ describe('hostedWorldContract', () => {
 
     it('regression: the sessions and the towns stand without a board too; sessions that cannot be read name the reason', () => {
         const towns: WorldGround['towns'] = [], sessions = { list: [], entered: null } as unknown as WorldSessions;
-        const contract = hostedWorldContract(null, stateOf('signedOut'), {}, { towns, sessions, flight: {} });
+        const build: WorldGround['build'] = { layout: { things: {}, scenery: {}, decor: {} }, canLayout: false, tool: null };
+        const contract = hostedWorldContract(null, stateOf('signedOut'), {}, { towns, sessions, build, flight: {} });
         expect(contract.towns).toBe(towns);
+        // So does what the workspace laid out.
+        expect(contract.build).toBe(build);
         expect(contract.sessions).toBe(sessions);
-        expect([...worldAbsences(contract)]).toEqual([['signedOut', WORLD_CAPABILITIES.filter(name => name !== 'sessions' && name !== 'towns')]]);
-        expect(hostedWorldContract(null, stateOf('failed'), {}, { towns, sessions: null, flight: {} }).sessions).toEqual({ notOffered: 'unreachable' });
+        expect([...worldAbsences(contract)]).toEqual([['signedOut', WORLD_CAPABILITIES.filter(name => name !== 'sessions' && name !== 'towns' && name !== 'build')]]);
+        expect(hostedWorldContract(null, stateOf('failed'), {}, { towns, sessions: null, build, flight: {} }).sessions).toEqual({ notOffered: 'unreachable' });
+    });
+
+    it('regression: what the header has of the whole World\'s own stands there while there is no board', () => {
+        const controls = 'build button' as unknown as NonNullable<WorldGround['controls']>;
+        const ground = { towns: [], sessions: null, build: { layout: { things: {}, scenery: {}, decor: {} }, canLayout: true, tool: null }, flight: {} };
+        expect(hostedWorldContract(null, stateOf('none'), {}, { ...ground, controls }).controls).toBe(controls);
+        expect(hostedWorldContract(null, stateOf('none'), {}, ground).controls).toEqual({ notOffered: 'noSession' });
     });
 
     it('regression: with the board every capability is the board\'s, its office and what it has to tell too', () => {
-        const offered = { editing: { editable: true }, people: [], interior: {}, room: {}, roomTab: 'tab', recorded: {}, sessionAgents: 'agents', controls: 'controls', notices: [] };
+        const offered = { editing: { editable: true }, people: [], interior: {}, room: {}, roomTab: 'tab', recorded: {}, sessionAgents: 'agents', controls: 'controls', build: {}, notices: [] };
         const contract = hostedWorldContract({ contract: offered } as unknown as BoardWorld, { phase: 'ready' });
         expect(contract).toBe(offered);
         expect(worldAbsences(contract).size).toBe(0);

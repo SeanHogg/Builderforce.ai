@@ -147,6 +147,14 @@ export function useTicketRail({ init, apiReq, serverChatId, chatClientId, chats,
   const chatFiles = useChatChangedFiles(apiReq, ticketAdapter, railChatId, serverChatId == null, ticketRefresh);
   const pendingChangesExtension = usePendingChangesExtension(init.labels, chatFiles);
 
+  // An agent joins a chat as a participant, which is kept on the platform: the chat is bound to its server chat first. Rejects
+  // when it cannot be bound (signed out, or working on this device alone) or the agent cannot be added.
+  const inviteAgent = useCallback(async (localChatId: number, agent: { ref: string; kind: string }) => {
+    const serverId = await persistence.bindChat?.(localChatId);
+    if (serverId == null) throw new Error('An agent joins a chat of the account only, and this chat is on this device.');
+    await ticketAdapter.inviteAgent(serverId, { agentRef: agent.ref, agentKind: agent.kind });
+  }, [persistence, ticketAdapter]);
+
   // Link a work item to a chat — the work item that opened it (a task/epic/gap from the tree or
   // board, a roadmap/spec row from a project page) or one `#`-tagged in the composer. The link is a
   // LOCAL record on the chat (its server id when bound, else its client id), never a bind first:
@@ -166,6 +174,6 @@ export function useTicketRail({ init, apiReq, serverChatId, chatClientId, chats,
 
   return {
     ticketAdapter, ticketLabels, spendLabels, ticketChatList, onTicketsChanged,
-    ticketRefresh, pendingChangesExtension, linkTicket, typeaheadTickets, localRail, railChatId, liveTickets,
+    ticketRefresh, pendingChangesExtension, inviteAgent, linkTicket, typeaheadTickets, localRail, railChatId, liveTickets,
   };
 }

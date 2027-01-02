@@ -12,6 +12,7 @@ import type { AgentWorldRow } from '../../../viewSpec/agentWorldTypes';
 import { AFFORD } from '../../interaction/affordances';
 import type { WorldLayerProps } from '../worldLayers';
 import { usePlaceLayer } from '../usePlaceLayer';
+import { kioskAnchorId, useBusyPlaceIds, usePlaceAnchors } from '../placeAnchors';
 import { placeHandle } from '../placeHandle';
 import { kindOfPlace } from '../placeRegistry';
 import { placeActions, type WorkspaceSiteValue } from '../hq/siteContext';
@@ -31,9 +32,10 @@ const NO_ROWS: readonly AgentWorldRow[] = [];
 
 export function KioskLayer({ colors, world, reducedMotion }: WorldLayerProps) {
     const layer = usePlaceLayer();
-    const body = useMemo(() => kioskTones(colors, world), [colors, world]);
-    const parts = useKioskParts(body);
     const tones = useMemo(() => screenTones(colors, world), [colors, world]);
+    const parts = useKioskParts(useMemo(() => ({ ...kioskTones(colors, world), light: colors.accent }), [colors, world]));
+    // The one busy source the kiosks' plates read too, so a kiosk and its plate never disagree.
+    const busy = useBusyPlaceIds(usePlaceAnchors());
     const rows = layer?.places.kiosks ?? NO_ROWS;
     const slots = useMemo(() => kioskStands(rows), [rows]);
     if (!layer) return null;
@@ -42,7 +44,7 @@ export function KioskLayer({ colors, world, reducedMotion }: WorldLayerProps) {
     return <group scale={U}>
         {rows.map((row, i) => <group key={row.id} userData={kioskTag(row, site)}>
             <Kiosk slot={slots[i]!} screen={screenInput(row, site.run?.[row.id], agents, words)} tones={tones}
-                reducedMotion={reducedMotion} parts={parts} />
+                reducedMotion={reducedMotion} parts={parts} busy={busy.has(kioskAnchorId(row.id))} />
         </group>)}
     </group>;
 }

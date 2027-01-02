@@ -24,6 +24,16 @@ describe('where the code city stands', () => {
         expect([lots[0]!.z, lots[2]!.z]).toEqual([DISTRICT_GRID.firstZ, DISTRICT_GRID.firstZ + DISTRICT_GRID.pitch]);
     });
 
+    it('regression: a city a little too deep for its two quarters stands smaller beside the HQ, not behind it', () => {
+        const counts = [6, 6, 6, 6], { scale, lots } = planCity(counts);
+        expect(scale).toBeLessThan(1);
+        expect(scale).toBeGreaterThanOrEqual(0.6);
+        const { west, east } = CITY_QUARTERS;
+        for (const { z } of lots) expect(z).toBeGreaterThan(west.y);
+        expect(lots.filter(({ x }) => x < 0)).toHaveLength(2);
+        expect(lots.filter(({ x }) => x > east.x)).toHaveLength(2);
+    });
+
     it.each([7, 12, 30, 80])('regression: with %i districts nothing leaves the quarters, and no two share ground', (many) => {
         const counts = Array.from({ length: many }, (_, i) => 3 + ((i * 7) % 20)), rects = districts(counts);
         expect(rects).toHaveLength(many);
