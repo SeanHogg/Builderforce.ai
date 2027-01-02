@@ -5,7 +5,7 @@
  *   ONE `SiteSign` into it; null on unmount puts the sign back in the stage's corner. Far away it is one line (`data-far`).
  * - Each place's `PlacePlate` (its rows' buttons) pinned at its label anchor (`PlaceAnchor.label`): every landmark, the HQ
  *   room, the board's pad and each kiosk (`usePlaceAnchors`), hidden while its object is off the stage (`pinOnStage`).
- *   The site sign stands on the city gate's.
+ *   The site sign stands on the city gate's. On a phone the towns are named first, and any other name without room hides.
  * - Each website lot's `LotSign`, kept on the stage and off the other signs (`keepOnStage`); on a phone only when close,
  *   its files / agents line only when closer (`data-near`). Its folders' storey labels when close.
  * - A running lot's `RunningBadge` where its sign is too far to read.
@@ -66,6 +66,10 @@ const gatePoint = (anchors: readonly PlaceAnchor[]): WorldPoint => pointOf(gateA
 const CLEAR_DRAWER: KeepOptions = { left: DRAWER_STRIP_PX };
 const NOT_BUSY: ReadonlySet<string> = new Set();
 
+/** On a phone there is no room for every name: the towns' are placed first, so they are the ones that show. */
+const townsFirst = (anchors: readonly PlaceAnchor[]): PlaceAnchor[] =>
+    [...anchors.filter(({ group }) => group === 'town'), ...anchors.filter(({ group }) => group !== 'town')];
+
 /** The pointer or the keyboard is on the place, or on its sign once that shows: a far place is named for as long as it is. */
 const askedFor = (place: PlaceAnchor, plate: HTMLElement, pointed: string | null): boolean =>
     (pointed !== null && place.rows.some(({ id }) => id === pointed)) || (!plate.hidden && (plate.contains(document.activeElement) || plate.matches(':hover')));
@@ -81,6 +85,7 @@ function reserveModes(placed: PlacedSign[], cache: ChromeRectCache, root: HTMLEl
 /** The signs' DOM: the gate anchor, a plate per place, then a sign, storey labels and a badge per website lot, placed every stage frame. */
 export function SignsOverlay({ bus, places, anchors: given, busy = NOT_BUSY, lots: state, copy, agents, openPlace, runPlace, openId, focusPanel, publishSiteSign }: SignsOverlayProps) {
     const anchors = useMemo(() => given ?? placeAnchors(places), [given, places]);
+    const phoneOrder = useMemo(() => townsFirst(anchors), [anchors]);
     const panel = { ...(openId ? { openId } : {}), ...(focusPanel ? { onFocus: focusPanel } : {}) };
     const root = useRef<HTMLDivElement>(null);
     const [anchor, setAnchor] = useState<HTMLDivElement | null>(null);
@@ -122,14 +127,15 @@ export function SignsOverlay({ bus, places, anchors: given, busy = NOT_BUSY, lot
         reserveModes(placed, modes, root.current, projector);
         // A plate stands on its object: pinned at its label anchor, hidden while that is off the free stage (never edge-clamped).
         const phone = projector.width < PHONE_STAGE_PX, near = distance < (phone ? ZOOM_BANDS.buildingPhone : ZOOM_BANDS.building), pointed = worldPointedOf(bus);
-        for (const place of anchors) {
+        for (const place of phone ? phoneOrder : anchors) {
             const plate = found.plates.get(place.id);
             if (!plate) continue;
             const size = sizes.get(plate);
             if (size.height > 0) heights.set(place.id, size.height);
-            // A town's building is named at its own front or not at all, unless it is asked for.
-            const still = !!place.nearOnly && !askedFor(place, plate, pointed);
-            const at = still && !near ? null : pinOnStage(project(pointOf(place.label)), size, projector, placed, { ...CLEAR_DRAWER, still });
+            // A town's building, and on a phone every place but a town, is named on its own spot or not at all, unless it is asked for.
+            const slide = phone && place.group === 'town';
+            const still = !slide && (phone || !!place.nearOnly) && !askedFor(place, plate, pointed);
+            const at = still && place.nearOnly && !near ? null : pinOnStage(project(pointOf(place.label)), size, projector, placed, { ...CLEAR_DRAWER, still, slide });
             writes.push({ el: plate, hidden: !at, at });
         }
         const readable = distance < (phone ? ZOOM_BANDS.lotSignPhone : ZOOM_BANDS.lotSign);
@@ -158,7 +164,7 @@ export function SignsOverlay({ bus, places, anchors: given, busy = NOT_BUSY, lot
         // The sessions' signs keep off these (`placedSigns`).
         const moved = setPlacedSigns(bus, placed);
         if (resized || taller || moved) bus.invalidate();
-    }, [bus, anchor, lots, anchors, sizes, modes]);
+    }, [bus, anchor, lots, anchors, phoneOrder, sizes, modes]);
     useLayoutEffect(() => { move(); return bus.onFrame(move); }, [move, bus]);
     // A far place's sign goes once the pointer and the keyboard have left it (`askedFor`), on a frame that is asked for.
     const left = () => bus.invalidate();
