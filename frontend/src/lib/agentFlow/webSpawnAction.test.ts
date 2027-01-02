@@ -7,6 +7,11 @@ import { webSpawnAction, type WebCloneChild, type WebSpawnDeps } from './webSpaw
 const recorded = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/reportError', () => ({ recordedFailure: (what: string) => (error: unknown) => { recorded(what, error); } }));
 
+/** How long a reviewer waits for a writer here: far over what a busy machine can stall a test for. No test waits it out. */
+const MAX_WAIT_MS = 3_000;
+/** A reviewer that took less did not wait for a writer. */
+const NO_WAIT_MS = MAX_WAIT_MS / 2;
+
 const TASK = 'implement the parser module and add tests for it';
 
 /** Models that served each child run key: what the run store would answer (`servedModelsOf`). */
@@ -23,7 +28,7 @@ function deps(over: Partial<WebSpawnDeps> = {}, served: Record<string, string[]>
       notifySameModel: notified,
       report: vi.fn(),
       pollMs: 2,
-      maxWaitMs: 50,
+      maxWaitMs: MAX_WAIT_MS,
     }),
     nextChild: () => { n += 1; return { key: `w:${n}`, n }; },
     ownerKey: 'canvas:spawn-test',
@@ -97,7 +102,7 @@ describe('webSpawnAction', () => {
     const calls = [{ id: 'rev', args: { task: TASK, role: 'review' } }, { id: 'wr', args: { task: TASK, role: 'code', label: 'parser' } }];
     // The order the kernel hands the surface WITHOUT its spawn reordering: the writer's keyless claim is ordered after the reviewer.
     await loopBatch(action, calls);
-    expect(waited).toBeLessThan(40);
+    expect(waited).toBeLessThan(NO_WAIT_MS);
     expect(d.runClone.mock.calls.map((call) => (call[0] as WebCloneChild).role)).toEqual(['review', 'code']);
   });
 
@@ -109,7 +114,7 @@ describe('webSpawnAction', () => {
     expect(refused.ok).toBe(false);
     const started = Date.now();
     await action.run({ task: TASK, role: 'review' });
-    expect(Date.now() - started).toBeLessThan(40);
+    expect(Date.now() - started).toBeLessThan(NO_WAIT_MS);
     expect(d.runClone).toHaveBeenCalledTimes(1);
   });
 
@@ -268,7 +273,7 @@ describe('webSpawnAction', () => {
       // The model listed the reviewer first. The kernel orders the batch writer-first, requests it, then dispatches ONE call at a time
       // (the web runs the clone inside its call): the reviewer must never wait on a writer that cannot start until it returns.
       await loopBatch(action, [{ id: 'rev', args: { task: TASK, role: 'review' } }, { id: 'wr', args: { task: TASK, role: 'code', label: 'parser' } }], true);
-      expect(waited).toBeLessThan(40);
+      expect(waited).toBeLessThan(NO_WAIT_MS);
       expect(d.runClone.mock.calls.map((call) => (call[0] as WebCloneChild).role)).toEqual(['code', 'review']);
       expect(picked(d, 1).excludeModels).toEqual(expect.arrayContaining(['m/owner', 'm/writer']));
       expect(picked(d, 1).excludeModelsBinding).toBe(true);
@@ -283,7 +288,7 @@ describe('webSpawnAction', () => {
       // The claim was TAKEN (not left behind and made a second time): nothing is left for a reviewer to wait on, with no step end to settle it.
       const started = Date.now();
       await action.run({ task: TASK, role: 'review' });
-      expect(Date.now() - started).toBeLessThan(40);
+      expect(Date.now() - started).toBeLessThan(NO_WAIT_MS);
     });
 
     it('regression: a writer call the step skipped (never ran) is settled by the step, so a later reviewer does not wait', async () => {
@@ -293,7 +298,7 @@ describe('webSpawnAction', () => {
       action.onSettled?.(['wr']);
       const started = Date.now();
       await action.run({ task: TASK, role: 'review' });
-      expect(Date.now() - started).toBeLessThan(40);
+      expect(Date.now() - started).toBeLessThan(NO_WAIT_MS);
     });
 
     it('regression: a declined writer settles its claim, so a reviewer does not wait for it', async () => {
@@ -304,7 +309,7 @@ describe('webSpawnAction', () => {
       action.onAbandoned?.(writerArgs);
       const started = Date.now();
       await action.run({ task: TASK, role: 'review' });
-      expect(Date.now() - started).toBeLessThan(40);
+      expect(Date.now() - started).toBeLessThan(NO_WAIT_MS);
     });
 
     it('a non-editing role or a named agent claims nothing ahead', async () => {
@@ -314,7 +319,7 @@ describe('webSpawnAction', () => {
       action.onRequested?.({ task: TASK, role: 'code', as_agent: 'dev' });
       const started = Date.now();
       await action.run({ task: TASK, role: 'review' });
-      expect(Date.now() - started).toBeLessThan(40);
+      expect(Date.now() - started).toBeLessThan(NO_WAIT_MS);
     });
 
     it('regression: a spawn the web refuses uses no child ordinal (allocated only once validation passes)', async () => {
@@ -334,7 +339,7 @@ describe('webSpawnAction', () => {
       d.flow.dispose();
       const started = Date.now();
       await action.run({ task: TASK, role: 'review' });
-      expect(Date.now() - started).toBeLessThan(40);
+      expect(Date.now() - started).toBeLessThan(NO_WAIT_MS);
     });
   });
 
