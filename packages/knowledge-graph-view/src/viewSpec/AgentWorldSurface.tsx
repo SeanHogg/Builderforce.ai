@@ -81,6 +81,8 @@ const POP_MENUS: Readonly<Record<string, string>> = {
     proj: '[data-testid="agent-world-project"]', views: '[data-testid="agent-world-views"]', more: '[data-testid="agent-world-more"]', q: '.aw-hud-slot button[aria-haspopup="menu"]',
 };
 const NO_PLACES: readonly AgentWorldRow[] = [];
+/** The project has no city to draw, whatever the reason: the lot is the ground. */
+const NO_CITY: ReadonlySet<SiteSignState['status']> = new Set(['idle', 'empty', 'not-here', 'error', 'load-failed'] as const);
 const PINPOINT_TYPES = 'image/png,image/jpeg,image/webp';
 
 export function AgentWorldSurface({
@@ -174,8 +176,9 @@ export function AgentWorldSurface({
         [copy, tab, graphReview, tabVisible, shownPlace, behind, placePanel, panel, views, diagrams, hudSlot, elevator, editorMount, choose, setPlaceTab, replay, panelShare, showDiagram]);
     const watchdog = useStageWatchdog({ hasStage: stage != null, published: graph != null });
     const effectiveSite: SiteSignState = graph?.site ?? site ?? watchdog;
-    // A published stage that is loading keeps the world visible (a run is live); only an unpublished stage is veiled while loading.
-    const veilSite: SiteSignState = graph && effectiveSite.status === 'loading' ? { status: 'ready' } : effectiveSite;
+    // Once the stage has published, what its city is at is the site sign's to say: the ground, the towns and the sessions stay in view.
+    // A card covers the World only before that, and where the stage itself fell.
+    const veilSite: SiteSignState = graph && effectiveSite.status !== 'view-crashed' ? { status: 'ready' } : effectiveSite;
     const actOnSite = graph ? graph.act : onSiteAction;
     const replaying = replay.mode !== 'live';
     // A new replay source starts from its own head.
@@ -311,7 +314,7 @@ export function AgentWorldSurface({
         <div className="aw-edpane">{tabPanels?.editor ?? (stageCode ? <div ref={setEditorMount} data-world-editor="" /> : <p className="aw-empty">{copy.emptyEditor}</p>)}</div></div> : undefined;
     // The empty lot publishes its rig to the ONE control column, which stands for a stage before and after it publishes;
     // the List view has no world to move around in (mockup: `body[data-view="list"] #zoomrail { display: none }`).
-    const lotShown = stageRegistry.needsLot && (!stage || effectiveSite.status === 'empty' || effectiveSite.status === 'idle');
+    const lotShown = stageRegistry.needsLot && (!stage || NO_CITY.has(effectiveSite.status));
     const railShown = (!!graph || stage != null || lotShown) && graph?.view !== 'list';
     const siteSign = <SiteSign siteName={siteName} site={effectiveSite} plan={graph?.plan} diagnostics={graph?.diagnostics} copy={copy} onAction={actOnSite} />;
     const labels = stageLabels ?? DEFAULT_KNOWLEDGE_GRAPH_LABELS;

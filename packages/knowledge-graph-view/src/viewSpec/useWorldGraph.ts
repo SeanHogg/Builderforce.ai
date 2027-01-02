@@ -79,7 +79,9 @@ export function useWorldGraph(input: Input) {
     }, [!!shell, loading, kg.rootId]);
     const site = useMemo<SiteSignState>(() => {
         const status = fallen ? 'view-crashed' : state.status === 'error' ? 'error' : loading ? 'loading' :
-            kg.refreshFailed ? 'refreshFailed' : kg.stale ? 'stale' : pending && kg.status === 'ready' ? 'layout-pending' : kg.status;
+            kg.refreshFailed ? 'refreshFailed' : kg.stale ? 'stale' : pending && kg.status === 'ready' ? 'layout-pending' :
+            // The list of what was reviewed could not be read: to the sign, the city could not be loaded.
+            kg.status === 'error' ? 'load-failed' : kg.status;
         const progress = 'progress' in state ? state.progress : undefined;
         const step = progress?.phase ?? (liveRun && activePhase(liveRun));
         const counting = progress?.phase === 'plan' && progress.done > 0;

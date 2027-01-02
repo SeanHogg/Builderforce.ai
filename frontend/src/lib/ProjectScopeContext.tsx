@@ -85,30 +85,54 @@ export interface ProjectScopeHost {
 
 const ProjectScopeContext = createContext<ProjectScopeValue | null>(null);
 
-function storageKey(tenantId: string | null | undefined): string {
-  return `bf-project:${tenantId ?? 'none'}`;
-}
+const STORE = 'bf-project:';
+/** Kept by earlier versions for no workspace at all. */
+const NO_WORKSPACE = 'none';
 
-/** The per-tenant persisted pick (client only). */
+/** The per-tenant persisted pick (client only). A project is a workspace's: with no workspace, none is remembered. */
 function readStoredProject(tenantId: string | null): number | null {
+  if (tenantId === null) return null;
   try {
-    return toProjectId(localStorage.getItem(storageKey(tenantId)));
+    return toProjectId(localStorage.getItem(STORE + tenantId));
   } catch {
     return null;
   }
 }
+
+function storeProject(tenantId: string | null, id: number | null): void {
+  if (tenantId === null) return;
+  try {
+    if (id == null) localStorage.removeItem(STORE + tenantId);
+    else localStorage.setItem(STORE + tenantId, String(id));
+  } catch {
+    /* storage unavailable — context state still holds the choice */
+  }
+}
+
+/** `read`: the workspace answered, so a project that is not in `rows` is not there. Not so before that, or where the read failed. */
+const NO_LIST: { of: string | null; rows: Project[]; read: boolean } = { of: null, rows: [], read: false };
 
 export function ProjectScopeProvider({ children, host }: { children: React.ReactNode; host?: ProjectScopeHost }) {
   const { hasTenant, tenantId } = useViewerSession();
   const router = useRouter();
   const pathname = usePathname();
 
-  const [projects, setProjects] = useState<Project[]>([]);
+  // Kept with the workspace it is the list of, so another's is never shown, nor taken for the one a pick is checked against.
+  const [list, setList] = useState(NO_LIST);
+  const { rows: projects, read: listRead } = hasTenant && list.of === tenantId ? list : NO_LIST;
   const [loading, setLoading] = useState(false);
-  // The pick made in THIS page; a host-owned selection outranks it in `currentProjectId`.
-  const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
-  const currentProjectId = resolveProjectId({ host: host?.projectId, selected: selectedProjectId });
   const hostSelect = host?.select;
+  // What a workspace opens on: the URL deep-link, else its persisted choice. Derived, not synced, so the project is there in the
+  // very render that the session is, and gone in the one that it ends. Not read when a host owns the selection.
+  const readsOwn = hasTenant && !hostSelect;
+  const opensOn = useMemo(
+    () => (readsOwn ? resolveProjectId({ location: readLocationProject(), selected: readStoredProject(tenantId) }) : null),
+    [readsOwn, tenantId],
+  );
+  // The pick made in THIS page, for the workspace it was made in; a host-owned selection outranks it in `currentProjectId`.
+  const [picked, setPicked] = useState<{ tenantId: string | null; id: number | null } | null>(null);
+  const own = picked && picked.tenantId === tenantId ? picked.id : opensOn;
+  const currentProjectId = resolveProjectId({ host: host?.projectId, selected: readsOwn ? own : null });
   const hostProject = host?.project ?? null;
 
   // The newest request for the list: the answer of an earlier one, which may be another workspace's, is not shown.
@@ -116,40 +140,25 @@ export function ProjectScopeProvider({ children, host }: { children: React.React
   const reload = useCallback(() => {
     const asked = ++newest.current;
     if (!hasTenant) {
-      setProjects([]);
+      setList(NO_LIST);
       setLoading(false);
       return;
     }
-    const land = (list: Project[]) => { if (newest.current === asked) setProjects(list); };
+    const land = (rows: Project[], read = true) => { if (newest.current === asked) setList({ of: tenantId, rows, read }); };
     setLoading(true);
     fetchProjects()
-      .then(land)
-      .catch(() => land([]))
+      .then((rows) => land(rows))
+      .catch(() => land([], false))
       .finally(() => { if (newest.current === asked) setLoading(false); });
-  }, [hasTenant]);
+  }, [hasTenant, tenantId]);
 
-  /** Read the list with nothing of the one before left to show. */
-  const readAfresh = useCallback(() => {
-    setProjects((held) => (held.length > 0 ? [] : held));
+  // Load the project list whenever the active tenant changes (`reload` is a new one for each).
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     reload();
   }, [reload]);
 
-  // Load the project list whenever the active tenant changes; the list of the one before goes at once.
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    readAfresh();
-  }, [readAfresh, tenantId]);
-
-  // Seed the page's pick when the tenant changes, from the URL deep-link and the
-  // per-tenant persisted choice — ranked by `resolveProjectId`, not here. Skipped
-  // when a host owns the selection: there is nothing of the page's own to seed.
-  useEffect(() => {
-    if (hostSelect) return;
-    // Sync from external sources (URL deep-link / persisted choice) on tenant
-    // change — an intentional state sync, not a derived-state cascade.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSelectedProjectId(resolveProjectId({ location: readLocationProject(), selected: readStoredProject(tenantId) }));
-  }, [tenantId, hostSelect]);
+  useEffect(() => { storeProject(NO_WORKSPACE, null); }, []);
 
   // Adopt an explicit `?project=` deep-link when navigating between pages
   // (e.g. a "View workflows" / "Open Builder" button on a project). We only ever
@@ -157,22 +166,18 @@ export function ProjectScopeProvider({ children, host }: { children: React.React
   // keeps the current selection rather than resetting to all-projects. Keyed on
   // pathname so it fires on cross-page navigation; same-page changes are driven
   // by setProject (router.replace below), which does not change the pathname.
+  // A link opened signed out waits in the URL: it is adopted once there is a workspace.
   useEffect(() => {
-    if (hostSelect) return;
+    if (!readsOwn) return;
     const fromUrl = readLocationProject();
     if (fromUrl == null) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSelectedProjectId(fromUrl);
-    try {
-      localStorage.setItem(storageKey(tenantId), String(fromUrl));
-    } catch {
-      /* storage unavailable — context state still holds the choice */
-    }
-  }, [pathname, tenantId, hostSelect]);
+    setPicked({ tenantId, id: fromUrl });
+    storeProject(tenantId, fromUrl);
+  }, [pathname, tenantId, readsOwn]);
 
   const setProject = useCallback(
     (id: number | null, effect: ScopeChangeEffect = scopeChangeEffect('project', false)) => {
-      setSelectedProjectId(id);
       // The host owns the selection: hand the pick back and let its answer return
       // through `host.projectId`. Neither localStorage nor the URL is this page's to
       // write — in the editor a router navigation would reveal another panel.
@@ -180,12 +185,10 @@ export function ProjectScopeProvider({ children, host }: { children: React.React
         hostSelect(id);
         return;
       }
-      try {
-        if (id == null) localStorage.removeItem(storageKey(tenantId));
-        else localStorage.setItem(storageKey(tenantId), String(id));
-      } catch {
-        /* storage unavailable — context state still holds the choice */
-      }
+      // With no workspace there is no project to pick, and a link's project stays in the URL.
+      if (!hasTenant) return;
+      setPicked({ tenantId, id });
+      storeProject(tenantId, id);
       // The workbench half of the scope policy. `refetch` keeps the selected tab —
       // every other param survives and only `?project=` changes, so the docked page
       // re-reads in the new scope where it stood and the URL stays shareable. `reopen`
@@ -199,16 +202,19 @@ export function ProjectScopeProvider({ children, host }: { children: React.React
       const qs = params.toString();
       router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
     },
-    [tenantId, router, pathname, hostSelect],
+    [hasTenant, tenantId, router, pathname, hostSelect],
   );
 
   const adoptProject = useCallback(
     (project: Project) => {
-      setProjects((prev) => (prev.some((p) => p.id === project.id) ? prev : [...prev, project]));
+      setList((was) => {
+        const { rows, read } = was.of === tenantId ? was : NO_LIST;
+        return { of: tenantId, rows: rows.some((p) => p.id === project.id) ? rows : [...rows, project], read };
+      });
       setProject(project.id);
       reload();
     },
-    [setProject, reload],
+    [tenantId, setProject, reload],
   );
 
   // Drop a stale selection (e.g. project deleted or belongs to another tenant)
@@ -216,11 +222,11 @@ export function ProjectScopeProvider({ children, host }: { children: React.React
   // A host-owned selection is the host's to correct, never this page's.
   useEffect(() => {
     if (hostSelect) return;
-    if (currentProjectId != null && projects.length > 0 && !projects.some((p) => p.id === currentProjectId)) {
+    if (currentProjectId != null && listRead && !projects.some((p) => p.id === currentProjectId)) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setProject(null);
     }
-  }, [projects, currentProjectId, setProject, hostSelect]);
+  }, [projects, listRead, currentProjectId, setProject, hostSelect]);
 
   const currentProject = useMemo(
     () => projects.find((p) => p.id === currentProjectId) ?? null,

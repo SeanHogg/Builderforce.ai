@@ -2,6 +2,10 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.369]
+
+- The Agent World keeps its ground, towns and sessions in view when a project cannot be read. The project's sign says what is wrong and offers **Retry**.
+
 ## [2026.11.368]
 
 - **Place here** starts a session again when the place the form suggests is not a whole number.
