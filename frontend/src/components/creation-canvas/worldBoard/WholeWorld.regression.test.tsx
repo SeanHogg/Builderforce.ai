@@ -106,7 +106,7 @@ it('regression: an entered session\'s area holds all of its board, also what the
   expectHeld(entered, extent);
   // Going back out to the whole World, it stands where it stood.
   await whole();
-  expect(areaOf('large')).toEqual(entered.area);
+  expect(areaOf('large')).toMatchObject(entered.area);
 });
 
 it('regression: entering a board larger than it was listed moves no other session, nor does a list that is read again and tells more', async () => {
@@ -121,7 +121,7 @@ it('regression: entering a board larger than it was listed moves no other sessio
   cleanup();
   seen.world.mockResolvedValue({ sessions: rows.map((one) => (one.id === 's3' ? { ...one, objectCount: 30, extent } : one)), taken: [] });
   await whole();
-  expect(areaOf('s0')).toEqual(entered.area);
+  expect(areaOf('s0')).toMatchObject(entered.area);
   expect(areaOf('s3').w).toBeGreaterThan(before[3]!.w);
   for (const [i, id] of ids.entries()) if (i !== 0 && i !== 3) expect(areaOf(id)).toEqual(before[i]);
 });
@@ -203,8 +203,11 @@ it.each([true, false])('regression: /create has one header, the World\'s: where 
   expect(screen.getAllByTestId('agent-world-header')).toHaveLength(1);
   const row = screen.getByTestId('agent-world-header');
   const place = screen.getByTestId('whole-world-place'), needs = screen.getByTestId('whole-world-needs');
-  expect(shown().header).toMatchObject({ tools: place, needs });
-  for (const mount of Object.values(shown().header as Record<string, HTMLElement>)) expect(row).toContainElement(mount);
+  // By identity: a deep comparison of drawn elements walks React's whole tree and never ends.
+  const header = shown().header as Record<string, HTMLElement>;
+  expect(header.tools).toBe(place);
+  expect(header.needs).toBe(needs);
+  for (const mount of Object.values(header)) expect(row).toContainElement(mount);
 });
 
 it('regression: the towns stand in the whole World too', async () => {

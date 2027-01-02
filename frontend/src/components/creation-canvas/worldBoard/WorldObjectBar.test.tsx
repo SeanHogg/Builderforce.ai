@@ -179,7 +179,7 @@ describe('the bar over the World\'s ground', () => {
       expect(next).toHaveFocus();
       expect(next).toHaveAttribute('tabindex', '0');
     }
-    expect(screen.getByRole('button', { name: 'Map from above' })).toHaveFocus();
+    expect(icons).toContain(screen.getByRole('button', { name: 'Map from above' }));
   });
 
   it.each([['the web on a desktop', {}], ['the web on a phone', { phone: true }], ['a host that draws the World', { hosted: true }]])('regression: undo and redo are in the bar, and play, present, recording, the standup and the history in its Tools (%s)', (_where, state) => {

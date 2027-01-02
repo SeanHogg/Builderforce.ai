@@ -68,7 +68,7 @@ beforeEach(() => {
   held.server = createSessionAgentServer();
   held.app = APP;
   held.showApp = vi.fn();
-  roster.members = [member('seat:finance', 'CFO', 'CFO'), member('cto-id', 'CTO', null), member('w-1', 'Ada', null)];
+  roster.members = [member('seat:finance', 'CFO', 'CFO'), member('cto-t12', 'CTO', null), member('w-1', 'Ada', null)];
   app = fakeAppSession();
   draft.hasAccount = true;
   draft.requireAccount.mockClear();
