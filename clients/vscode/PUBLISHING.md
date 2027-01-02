@@ -36,7 +36,7 @@ Every push to `main` runs `.github/workflows/release.yml`, whose `publish-extens
 packages the extension once, launches it in a real VS Code, and publishes the same `.vsix`
 to both registries. There is no tag step; bump `version` in `package.json` and push.
 
-Marketplace publishing fails if trusted authentication or upload fails. An existing universal package at the same version is a no-op. Open VSX uses `OVSX_PAT` and checks that the universal VSIX for the packaged version is publicly downloadable. A version that already exists in Open VSX, even if inactive or pending review, is a no-op with a workflow warning, not a failure. A missing `OVSX_PAT`, an unreachable registry or a failed upload still fails.
+Marketplace publishing fails if trusted authentication or upload fails. An existing universal package at the same version is a no-op. Open VSX uses `OVSX_PAT` and checks that the universal VSIX for the packaged version is publicly downloadable. A version that already exists in Open VSX, even if inactive or pending review, is a no-op with a workflow warning, not a failure. A missing `OVSX_PAT`, an unreachable registry or a refused upload is a workflow warning with the reason too: Open VSX never fails the release.
 
 If an Open VSX upload stays inactive, check **My Extensions** in Open VSX publisher settings for its review status or a namespace ownership prompt. If the settings give no reason, ask the registry operators to check the extension ID and version. [Open VSX registry support](https://github.com/EclipseFdn/open-vsx.org/issues)
 
