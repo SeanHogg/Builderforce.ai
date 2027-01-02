@@ -21,7 +21,7 @@ const read = (file: string) => readFileSync(join(dirname(fileURLToPath(import.me
 afterEach(cleanup);
 
 const rows = townRows([
-    { id: 'make', name: 'Make', hue: 'areaMake', icon: 'tools', needs: 3, places: [{ id: 'apps', name: 'Apps', icon: 'apps', open: vi.fn() }] },
+    { id: 'make', name: 'Make', hue: 'areaMake', icon: 'tools', needs: 3, places: [{ id: 'apps', name: 'Apps', icon: 'apps', needs: 2, open: vi.fn() }] },
     { id: 'account', name: 'Account', hue: 'account', icon: 'person', places: [{ id: 'plan', name: 'Plan', icon: 'card', open: vi.fn() }] },
 ]);
 const row = (id: string) => rows.find((each) => each.id === id)!;
@@ -33,14 +33,36 @@ it('a town\'s sign says it is a town, My account says so, and everything else it
     expect(signWords({ title: 'Insights' }, copy)).toBe('Insights');
 });
 
-it('regression: a town\'s sign has its icon, its name and the count that needs the person; a building\'s has no icon', () => {
+it('regression: a town\'s sign has its icon, its name and the count that needs the person, and so has a building\'s', () => {
     const anchors = placeAnchors(rows);
     const plate = (id: string) => render(<PlacePlate anchor={anchors.find((anchor) => anchor.rows[0]?.id === id)!} busy={false} copy={copy} onOpen={vi.fn()} />).container;
     const town = plate('town:make');
     expect(town.querySelector('.aw-place-plate__icon')).toBeTruthy();
     expect(within(town).getByText('Make Town')).toBeTruthy();
     expect(town.querySelector('.aw-place-plate__needs')!.textContent).toBe('3');
-    expect(plate('town-place:apps').querySelector('.aw-place-plate__icon')).toBeNull();
+    const place = plate('town-place:apps');
+    expect(place.querySelector('.aw-place-plate__row .aw-place-plate__icon')).toBeTruthy();
+    expect(place.querySelector('.aw-place-plate__row')!.textContent).toBe('Apps 2');
+});
+
+it('regression: by day an agent\'s tag is light, and the signs of places, towns and sessions stay dark', () => {
+    const css = read('../worldOverlays.css'), sessions = read('../sessions/sessionPlates.css');
+    const day = baseDeclarations(css, "html[data-theme='light'] .aw-plate");
+    for (const [token, value] of [['', 'surface'], ['-text', 'text'], ['-muted', 'text-muted'], ['-rule', 'border']]) expect(day).toContain(`--stage-sign${token}:var(--bf-${value});`);
+    expect(`${css}${sessions}`.match(/data-theme/g)).toHaveLength(1);
+});
+
+it('regression: near, a building is named at its own front or not at all: its sign never drops onto its neighbour', () => {
+    // Near: every sign would land on one spot, which Make Town's takes first.
+    const projector: Projector = { width: 800, height: 600, pxPerWorld: 1, key: 'k', project(_x, _y, _z, out) { out[0] = 400; out[1] = 300; return true; } };
+    const bus = new StageBus();
+    bus.frame(projector);
+    render(<SignsOverlay bus={bus} places={rows} copy={copy} agents={[]} openPlace={vi.fn()} />);
+    const sign = (id: string) => document.querySelector<HTMLElement>(`[data-place="${id}"]`)!;
+    expect([sign('town:make').hidden, sign('town-place:apps').hidden]).toEqual([false, true]);
+    setWorldPointed(bus, 'town-place:apps');
+    bus.frame(projector);
+    expect(sign('town-place:apps').hidden, 'asked for, it is named wherever there is room').toBe(false);
 });
 
 it('regression: the signs are the dark plates, with a pointer, and their count wears the one "needs you" colour', () => {
@@ -57,6 +79,12 @@ it('regression: a far badge is out of sight until it is pointed at, focused or p
     const css = read('../../interaction/interaction.css');
     expect(baseDeclarations(css, ".aw-handle[data-m='dot']:not(:hover, :focus-visible, [aria-pressed='true']) > i")).toBe('opacity:0;');
     expect(baseDeclarations(css, ".aw-stage[data-build] .aw-handle[data-m='dot'] > i")).toBe('opacity:1;');
+});
+
+it('regression: so is a near one, and the object under the pointer brings its badge into sight', () => {
+    const css = read('../../interaction/interaction.css');
+    expect(baseDeclarations(css, ".aw-handle:not([data-m='dot'], [data-asked], :hover, :focus-visible, [aria-pressed='true']) > i")).toBe('opacity:0;');
+    expect(baseDeclarations(css, ".aw-handle[data-m='dot'][data-asked] > i")).toBe('opacity:1;');
 });
 
 it('regression: a far place is named, by its own sign, while the pointer or the keyboard is on it or on that sign', () => {

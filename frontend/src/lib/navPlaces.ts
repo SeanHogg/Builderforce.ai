@@ -13,7 +13,7 @@
  */
 
 import { ADMIN_GROUP_META } from './adminGroups';
-import { CANVAS_ROUTE } from './canvas/canvasHost';
+import { CANVAS_LIBRARY_PATH } from './canvas/canvasHost';
 import { NAV_GROUPS, activeRouteTabId, findActiveGroup, tabHref, type ArcStage, type NavGroup, type NavTab, type Stage } from './navGroups';
 import { isWorldRoute } from './workbenchPolicy';
 
@@ -53,7 +53,7 @@ export interface IdeaRow {
 /** Idea Town's places before the person's own sessions: the ONE list the menu shows and the town on the ground is built of. */
 export const IDEA_ROWS: readonly IdeaRow[] = [
   { id: 'create', labelKey: 'group.create', icon: AREA_ICONS.idea, href: null },
-  { id: 'sessions', labelKey: 'rail.allSessions', icon: 'folder', href: CANVAS_ROUTE },
+  { id: 'sessions', labelKey: 'rail.allSessions', icon: 'folder', href: CANVAS_LIBRARY_PATH },
 ];
 
 export interface GroundRow {

@@ -12,6 +12,8 @@ import { worldThemeOf } from '@builderforce/agent-world/placement';
 import { useWorldColors, type ThemeColors } from '../../scene/themeColors';
 import type { ActivityLayout } from '../agents/AgentLayer';
 import { WorldFog, WorldLighting } from './WorldLighting';
+import { stepOf } from './buildSteps';
+import { BuildPart, BuildStands } from './StagedBuildProvider';
 import { layersFor, type WorldLayerProps } from './worldLayers';
 import type { WorldQuality } from './worldQuality';
 import { StageBusContext } from '../anchor/stageBus';
@@ -44,6 +46,8 @@ export function WorldScene({ world, colors, crowd, reducedMotion, quality }: Wor
         {tones && lights && <WorldLighting colors={lights}
             theme={worldThemeOf(tones.worldBg)} shadowMapSize={shadows ? quality.shadowMapSize : 0} />}
         {tones && world && <WorldFog color={tones.fog} lift={lift} reducedMotion={reducedMotion} />}
-        {layersFor(world).map(({ id, Component }) => <Component key={id} {...layer} />)}
+        {layersFor(world).map(({ id, scope, Component }) => (scope === 'stage' ? <Component key={id} {...layer} />
+            : <BuildPart key={id} step={stepOf({ id })}><Component {...layer} /></BuildPart>))}
+        {tones && world && <BuildStands />}
     </>;
 }

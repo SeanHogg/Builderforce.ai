@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { useEscapeLayer } from '@/lib/escapeLayers';
 import { ACCOUNT_KEY } from '@/lib/shellKeys';
-import { focusLeft, inMenuLayer } from '@/components/navigation/useOpenMenu';
+import { focusLeft, inMenuLayer, useOneOpen } from '@/components/navigation/useOpenMenu';
 import { Icon } from '@/components/ui/Icon';
 import { useMenuFocus } from '@/components/ui/useMenuFocus';
 import type { AccountMenuRow } from './useAccountMenu';
+
+/** Nothing but a press opens this menu. */
+const pressedFor = () => true;
 
 /** What a row of the menu says: its icon and name, then a hint and how many wait behind it. */
 export function AccountMenuRowBody({ row }: { row: Pick<AccountMenuRow, 'icon' | 'label' | 'hint' | 'count'> }) {
@@ -45,8 +48,9 @@ export function AccountMenuShell({ variant, label, title = label, current = fals
   const rootRef = useRef<HTMLDivElement | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const popoverRef = useRef<HTMLDivElement | null>(null);
-  const close = () => setOpen(false);
+  const close = useCallback(() => setOpen(false), []);
 
+  useOneOpen(open, close, pressedFor);
   useEscapeLayer(open, close);
   useMenuFocus(open, popoverRef, buttonRef, 'a[href], button:not(:disabled)', close);
   useEffect(() => {

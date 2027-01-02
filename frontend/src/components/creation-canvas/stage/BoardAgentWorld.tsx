@@ -4,16 +4,15 @@ import { CanvasWorldSurface, HostedWorldSurface, WorldRoomDesignTab } from '../c
 import { useHostWorldPorts } from '../hostWorld/hostWorldContext';
 import type { CanvasWorldSurfaceProps } from '../CanvasWorldSurface';
 import { useTranslations } from 'next-intl';
-import { boardCanvasSurfaces } from '@/lib/canvasSurfaces';
-import { useCanvasGraph, useCanvasSurfaceSlice } from '../canvasBoardSlices';
+import { useCanvasGraph, useCanvasRevisionSlice, useCanvasSurfaceSlice } from '../canvasBoardSlices';
 import { useShownBoardName } from '../useShownBoardName';
 import { useCanvasLensScope, useCanvasSync } from '../canvasRuntimeContext';
 import { useCanvasActionGroup, type CanvasActions } from '../canvasActionsContext';
 import { creationObjectSurface } from '../creationObjectSurfaces';
-import { useCanvasSessionControls } from '../chrome/canvasSessionContext';
+import { useCanvasSessionControls, useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
 import { useCanvasHandlers } from '../chrome/useCanvasSessionActionHandlers';
-import { CANVAS_DOCKS, openCanvasDock, useCanvasDockTitle } from '../canvasDocks';
+import { openCanvasDock, useCanvasDockTitle } from '../canvasDocks';
 import { notOffered, SURFACE_LANDMARKS, TOUR_LANDMARK, type AgentWorldLandmark, type AgentWorldRow } from '@builderforce/knowledge-graph-view';
 import { BoardWorldRoomProvider, privatePlaceIds, useBoardWorldRoom } from '../room/boardWorldRoom';
 import { useWorldAround } from '../room/useWorldAround';
@@ -22,7 +21,7 @@ import { openAppPanel } from '../chrome/openAppPanel';
 import { CanvasTwilioNotice } from '../chrome/CanvasTwilioNotice';
 import { SessionDetails } from '../chrome/SessionDetails';
 import { SessionShare } from '../chrome/SessionHeaderParts';
-import { BoardPlaceProvider, useBoardExtent } from '../worldBoard/boardPlace';
+import { BoardPlaceProvider, useBoardExtent, useBoardMarks } from '../worldBoard/boardPlace';
 import { useWorldEditing } from '../worldBoard/useWorldEditing';
 import { useWorldGround } from '../worldBoard/useWorldGround';
 import { createPeopleStore, WorldPeopleFeed } from '../worldBoard/WorldPeopleFeed';
@@ -35,6 +34,8 @@ import { useCanvasThemedView } from './useCanvasThemedView';
 import { useDockPanelView } from './useDockPanelView';
 import { useObjectRename } from './useObjectRename';
 import { useWorldPresentationPanel } from './useWorldPresentationPanel';
+import { useEveryWorldPlaces } from './everyWorldPlaces';
+import { useBoardPlaceAsked } from '@/lib/canvas/boardPlaceAsked';
 import { useSessionChatAsked } from '@/lib/canvas/sessionChatAsked';
 import { boardModelFile } from '@/lib/canvas/boardModelFile';
 import { TERMINAL_PLACE_ID, objectPlaceId } from '@/lib/canvas/worldPlaceIds';
@@ -68,9 +69,15 @@ type BoardAgentWorldProps = CanvasWorldSurfaceProps & { reading: 'room' | 'knowl
 
 /** The board in the World, its objects inside its session's area. */
 export function BoardAgentWorld(props: BoardAgentWorldProps) {
-  const extent = useBoardExtent(useCanvasGraph().nodes);
+  const { nodes } = useCanvasGraph();
+  const extent = useBoardExtent(nodes), marks = useBoardMarks(nodes);
   const loaded = useCanvasSync().boardLoaded === true;
-  return <BoardPlaceProvider sessionId={props.sessionId} extent={extent} loaded={loaded}><PlacedBoardWorld {...props} /></BoardPlaceProvider>;
+  const { revision } = useCanvasRevisionSlice(), { persistence } = useCanvasSessionFacts();
+  return (
+    <BoardPlaceProvider sessionId={props.sessionId} extent={extent} marks={marks} loaded={loaded} {...(persistence === 'server' && { revision })}>
+      <PlacedBoardWorld {...props} />
+    </BoardPlaceProvider>
+  );
 }
 
 /** Resolve doors against the currently open board and the same action handlers as its menus. */
@@ -123,22 +130,15 @@ function PlacedBoardWorld(props: BoardAgentWorldProps) {
   // ONCE here and provided below, so the Room designer the World hosts (`roomDesigner`) shares this reading.
   const worldRoom = useBoardWorldRoom();
   const around = useWorldAround(props.sessionId, editing);
+  const every = useEveryWorldPlaces(props.reading, openChat !== undefined);
   const destinations = useMemo(() => {
-    const destinations: Destination[] = boardCanvasSurfaces()
-      // A host that draws the World keeps its conversations beside it, as its own place.
-      .filter(({ id }) => id !== props.reading && !(openChat && id === 'chat'))
-      .map(({ id }) => (id === 'app' && apps.length > 0 ? {
+    const destinations: Destination[] = every.surfaces
+      .map(({ surface, ...place }) => (surface === 'app' && apps.length > 0 ? {
         // Apps made: each stands as its own kiosk (below); this one makes another, straight from the choice of what to make.
-        id: 'canvas:' + id,
+        ...place,
         title: t('surface.app.newApp'),
-        landmark: SURFACE_LANDMARKS[id],
-        open: () => { startNewApp(); setSurface(id, null, props.reading); },
-      } : {
-        id: 'canvas:' + id,
-        title: t(`surface.${id}.label` as 'surface.chat.label'),
-        landmark: SURFACE_LANDMARKS[id],
-        open: () => setSurface(id, null, props.reading),
-      }));
+        open: () => { startNewApp(); setSurface(surface, null, props.reading); },
+      } : { ...place, open: () => setSurface(surface, null, props.reading) }));
     // One place id names one place: an app's node stands as its kiosk (below), never as a second place under the same id.
     const appNodeIds = new Set(apps.map(app => app.nodeId));
     for (const node of nodes) {
@@ -178,18 +178,13 @@ function PlacedBoardWorld(props: BoardAgentWorldProps) {
       id: TERMINAL_PLACE_ID, title: tApp('terminal'), landmark: TERMINAL_LANDMARK,
       open: () => openAppPanel(appWorkspaceId, showApp, 'terminal'),
     });
-    // Each connector dock: its own landmark in the world (a dock's id IS its landmark, `CANVAS_DOCK_IDS`), opening its panel
-    // in the object panel (`dockView`).
-    for (const { id } of CANVAS_DOCKS) {
-      const dockName = dockTitle(id);
-      destinations.push({
-        id: 'dock:' + id, title: dockName, panel: 'dock', landmark: id,
-        open: () => { openCanvasDock(id, dockName, connectedAccountGate, setDockPanel); },
-      });
+    // Each connector dock opens its panel in the object panel (`dockView`).
+    for (const { dock, ...place } of every.docks) {
+      destinations.push({ ...place, panel: 'dock', open: () => { openCanvasDock(dock, place.title, connectedAccountGate, setDockPanel); } });
     }
     if (handlers.present) destinations.push({ id: 'tour', title: t('presentSequence'), landmark: TOUR_LANDMARK, open: handlers.present.run });
     return destinations;
-  }, [appWorkspaceId, connectedAccountGate, dockTitle, handlers.present, nodes, openBrainDock, openChat, apps, props.reading, selectApp, setDockPanel, setOpenCardId, setSurface, showApp, startNewApp, t, tApp]);
+  }, [appWorkspaceId, connectedAccountGate, every, handlers.present, nodes, openBrainDock, openChat, apps, props.reading, selectApp, setDockPanel, setOpenCardId, setSurface, showApp, startNewApp, t, tApp]);
   const places = useMemo(() => standOnGround(destinations), [destinations, standOnGround]);
   // THE ONE open of a place, whoever asks: a click in the world, its plate, its Open chip, or the presentation's step. Opening a
   // place closes the card or dock the panel showed unless it is that same kind of place (which replaces it).
@@ -200,6 +195,8 @@ function PlacedBoardWorld(props: BoardAgentWorldProps) {
     place?.open();
   };
   useWorldPresentationPanel(openPlace);
+  // A place pressed in the whole World, which this session was entered to open.
+  useBoardPlaceAsked(props.sessionId, openPlace);
   /** Puts away whatever the board has open: a card, a dock, or a surface in the object panel. */
   const closePlace = () => {
     closeCard();

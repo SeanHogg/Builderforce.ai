@@ -1,24 +1,17 @@
 // No 'use client': rendered only inside its callers' own client boundaries
-// (`CanvasObjectPicker.tsx`, itself inside `CreationCanvas`'s; `WorkflowNodePicker.tsx`).
-import { useEffect, useMemo, useRef, useState } from 'react';
+// (`CanvasObjectPicker.tsx`, itself inside `CreationCanvas`'s).
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Icon } from './Icon';
 
 /**
- * ONE searchable, anchored, categorized picker — the interaction shared by
- * "add something to the canvas" and "add a step to this workflow". Both are
- * the same question (pick one thing from a catalog grouped into families,
- * searchable across the whole catalog regardless of which family is open),
- * so the search/filter/keyboard-close/outside-click behavior lives here once.
+ * ONE searchable, anchored, categorized picker: pick one thing from a catalog grouped into families, searchable across the whole
+ * catalog regardless of which family is open. The search/filter/keyboard-close/outside-click behaviour and the placement live here.
  *
- * Presentation is NOT shared: the canvas and the workflow builder each carry
- * their own theme (the canvas deliberately owns its own palette, distinct
- * from the app shell). Callers supply `classNames` for the handful of slots
- * this renders and keep their own CSS module.
+ * Presentation is NOT shared: callers supply `classNames` for the handful of slots this renders and keep their own CSS module.
  */
 
 export interface SearchPickerItem<K extends string> {
   kind: K;
-  icon: string;
   label: string;
   description: string;
   /**
@@ -36,7 +29,7 @@ export interface SearchPickerItem<K extends string> {
 }
 
 export interface SearchPickerSection<K extends string> {
-  /** Stable identity for the rail button and the "found in Y" tag on a search hit. */
+  /** Stable identity for the category's chip and the "found in Y" tag on a search hit. */
   key: string;
   label: string;
   items: SearchPickerItem<K>[];
@@ -44,22 +37,31 @@ export interface SearchPickerSection<K extends string> {
 
 export interface SearchPickerClassNames {
   root: string;
-  search: string;
+  head: string;
   close: string;
-  rows: string;
-  rail: string;
+  search: string;
+  groups: string;
   list: string;
-  icon: string;
   empty: string;
+  hint: string;
 }
 
 export interface SearchPickerProps<K extends string> {
+  /** Where it opens, in screen px. With no room under it, it stands on `y` instead of hanging from it. */
   anchor: { x: number; y: number };
   sections: SearchPickerSection<K>[];
-  /** Section the rail opens on. Undefined = every section. */
+  /** A shortlist of what `sections` already holds: the first chip, and the one it opens on. Its items are listed once, in it or in their own. */
+  featured?: { label: string; kinds: readonly K[] };
+  /** Section it opens on. Undefined = the shortlist, or with none every section. */
   initialGroupKey?: string;
   classNames: SearchPickerClassNames;
+  /** What the panel is headed. */
+  heading: string;
+  /** What happens after a choice, under the list. */
+  hint?: string;
   ariaLabel: string;
+  /** The search field's name, and what stands in it while it is empty. */
+  searchLabel: string;
   searchPlaceholder: string;
   categoriesLabel: string;
   allGroupsLabel: string;
@@ -83,12 +85,30 @@ export interface SearchPickerProps<K extends string> {
   onClose: () => void;
 }
 
+/** The chip of the shortlist; no section has this key. */
+const FEATURED = 'featured';
+/** Less than this under the anchor is no room for the panel, when there is more above. */
+const ROOM = 320;
+const GAP = 8;
+
+/** Under `y`, or standing on it. `--picker-room` is how tall it may get there. */
+export function pickerPlace({ x, y }: { x: number; y: number }, viewport: number): CSSProperties {
+  const below = viewport - y;
+  return below < ROOM && y > below
+    ? { left: `${x}px`, bottom: `${below + GAP}px`, '--picker-room': `${y - 2 * GAP}px` } as CSSProperties
+    : { left: `${x}px`, top: `${y}px`, '--picker-room': `${below - GAP}px` } as CSSProperties;
+}
+
 export function SearchPicker<K extends string>({
   anchor,
   sections,
+  featured,
   initialGroupKey,
   classNames,
+  heading,
+  hint,
   ariaLabel,
+  searchLabel,
   searchPlaceholder,
   categoriesLabel,
   allGroupsLabel,
@@ -101,7 +121,7 @@ export function SearchPicker<K extends string>({
   onClose,
 }: SearchPickerProps<K>) {
   const [query, setQuery] = useState('');
-  const [activeGroup, setActiveGroup] = useState<string | null>(initialGroupKey ?? null);
+  const [activeGroup, setActiveGroup] = useState<string | null>(initialGroupKey ?? (featured ? FEATURED : null));
   const ref = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -123,17 +143,30 @@ export function SearchPicker<K extends string>({
   }, [onClose]);
 
   const searching = query.trim().length > 0;
+  const shortlist = useMemo<SearchPickerSection<K> | null>(() => {
+    if (!featured) return null;
+    const all = new Map(sections.flatMap((section) => section.items.map((item) => [item.kind, item] as const)));
+    return { key: FEATURED, label: featured.label, items: featured.kinds.flatMap((kind) => all.get(kind) ?? []) };
+  }, [featured, sections]);
   const items = useMemo(() => {
     const needle = query.trim().toLowerCase();
     // Searching ignores the open section on purpose: narrowing to "everything
     // matching X" beats answering "no results" while holding the thing asked for.
     const source = searching || activeGroup === null
       ? sections
-      : sections.filter((section) => section.key === activeGroup);
+      : activeGroup === FEATURED ? shortlist ? [shortlist] : [] : sections.filter((section) => section.key === activeGroup);
     return source.flatMap((section) => section.items
       .filter((item) => !needle || `${item.kind} ${item.label} ${section.label}`.toLowerCase().includes(needle))
       .map((item) => ({ ...item, sectionKey: section.key, sectionLabel: section.label })));
-  }, [activeGroup, query, searching, sections]);
+  }, [activeGroup, query, searching, sections, shortlist]);
+  const choose = (group: string | null) => { setQuery(''); setActiveGroup(group); };
+  const chip = (group: string | null, label: string) => <button
+    key={group ?? 'all'}
+    type="button"
+    data-testid={`${testIdPrefix}-group-${group ?? 'all'}`}
+    aria-pressed={!searching && activeGroup === group}
+    onClick={() => choose(group)}
+  >{label}</button>;
 
   return (
     <div
@@ -142,58 +175,45 @@ export function SearchPicker<K extends string>({
       data-testid={dialogTestId}
       role="dialog"
       aria-label={ariaLabel}
-      style={{ left: `${anchor.x}px`, top: `${anchor.y}px` }}
+      style={pickerPlace(anchor, typeof window === 'undefined' ? 0 : window.innerHeight)}
     >
-      <div className={classNames.search}>
-        <input
-          ref={searchRef}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={searchPlaceholder}
-          aria-label={searchPlaceholder}
-        />
+      <div className={classNames.head}>
+        <strong>{heading}</strong>
         <button type="button" className={classNames.close} aria-label={closeLabel} title={closeLabel} onClick={onClose}>
           <Icon name="close" size={15} />
         </button>
       </div>
-      <div className={classNames.rows}>
-        <div className={classNames.rail} role="group" aria-label={categoriesLabel}>
-          <button type="button" aria-pressed={activeGroup === null} onClick={() => setActiveGroup(null)}>{allGroupsLabel}</button>
-          {sections.map((section) => (
-            <button
-              key={section.key}
-              type="button"
-              aria-pressed={activeGroup === section.key}
-              onClick={() => setActiveGroup(section.key)}
-            >{section.label}</button>
-          ))}
-        </div>
-        <div className={classNames.list}>
-          {items.length === 0 && <p className={classNames.empty}>{noMatches(query.trim())}</p>}
-          {items.map((item) => (
-            <button
-              key={`${item.sectionKey}-${item.kind}`}
-              type="button"
-              data-testid={`${testIdPrefix}-${item.kind}`}
-              data-locked={item.locked ? 'true' : undefined}
-              disabled={item.locked}
-              {...(item.locked && item.lockedReason ? { title: item.lockedReason } : {})}
-              draggable={!!onDragStart && !item.locked}
-              {...(onDragStart && !item.locked ? { onDragStart: (event: React.DragEvent<HTMLButtonElement>) => onDragStart(item.kind, event) } : {})}
-              onClick={() => onPick(item.kind)}
-            >
-              <span className={classNames.icon} aria-hidden><Icon source={item.icon} size={18} /></span>
-              <span>
-                <b>{item.label}</b>
-                <small>
-                  {item.description}
-                  {searching && <> · {item.sectionLabel}</>}
-                </small>
-              </span>
-            </button>
-          ))}
-        </div>
+      <input
+        ref={searchRef}
+        className={classNames.search}
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder={searchPlaceholder}
+        aria-label={searchLabel}
+      />
+      <div className={classNames.groups} role="group" aria-label={categoriesLabel}>
+        {shortlist && chip(FEATURED, shortlist.label)}
+        {chip(null, allGroupsLabel)}
+        {sections.map((section) => chip(section.key, section.label))}
       </div>
+      <div className={classNames.list}>
+        {items.length === 0 && <p className={classNames.empty}>{noMatches(query.trim())}</p>}
+        {items.map((item) => (
+          <button
+            key={`${item.sectionKey}-${item.kind}`}
+            type="button"
+            data-testid={`${testIdPrefix}-${item.kind}`}
+            data-locked={item.locked ? 'true' : undefined}
+            disabled={item.locked}
+            // The tooltip, and for a screen reader the button's description.
+            title={item.locked && item.lockedReason ? item.lockedReason : searching ? `${item.description} · ${item.sectionLabel}` : item.description}
+            draggable={!!onDragStart && !item.locked}
+            {...(onDragStart && !item.locked ? { onDragStart: (event: React.DragEvent<HTMLButtonElement>) => onDragStart(item.kind, event) } : {})}
+            onClick={() => onPick(item.kind)}
+          ><span aria-hidden="true">＋</span>{item.label}</button>
+        ))}
+      </div>
+      {hint && <p className={classNames.hint}>{hint}</p>}
     </div>
   );
 }

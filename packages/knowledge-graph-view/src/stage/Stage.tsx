@@ -23,7 +23,8 @@ import { useAgentPlaces } from './agents/agentPlaces';
 import { WorldFiguresContext, releaseFigures, shareFigures } from './agents/figureMotion';
 import { WorldScene } from './world/WorldScene';
 import { useWorldRig } from './world/useWorldRig';
-import { STAGE_GL, isWorldLevel, readWorldDevice, worldCanvasProps, worldQuality } from './world/worldQuality';
+import { StagedBuildProvider, useStagedBuild } from './world/StagedBuildProvider';
+import { isWorldLevel, readWorldDevice, stageCanvas, worldCanvasProps, worldQuality } from './world/worldQuality';
 import { useFrame, useThree, type RootState } from '@react-three/fiber';
 import { StageViewport, useFlatTilt, useRigFrame, useRigWalk } from '@builderforce/stage3d/stage';
 import type { ThemeColors } from '../scene/themeColors';
@@ -200,16 +201,11 @@ function StageScene({ renderer, rig, inputs, captions, canvasLabel, onContextLos
     useFrame(pageFrameCost.begin, FIRST_IN_FRAME);
     const failures = useMemo(frameFailures, []);
     const painted = useRef<Placement | null>(null);
-    const warmed = useRef(false);
+    const build = useStagedBuild();
     useFrame((state) => {
         if (failures.failed || gl.getContext().isContextLost()) return;
         try {
-            if (inputs.placement && !warmed.current) {
-                warmed.current = true;
-                void gl.compileAsync(state.scene, state.camera).catch((error: unknown) => {
-                    trace('WebGL shader warmup failed', undefined, error instanceof Error ? error : new Error(String(error)));
-                });
-            }
+            if (inputs.placement && !build.mayDraw()) return;
             draw(state);
             onFrameDrawn(failures);
             if (inputs.placement && painted.current !== inputs.placement) {
@@ -217,6 +213,7 @@ function StageScene({ renderer, rig, inputs, captions, canvasLabel, onContextLos
                 gl.domElement.dataset.stagePaintedAt = String(performance.now());
                 trace('frame drawn', `generation=${inputs.marks.generation} size=${width}x${height} dpr=${gl.getPixelRatio()} calls=${gl.info.render.calls} scale=${rig.pxPerWorld.toPrecision(4)} ${fogProbe(state.scene.fog as { near: number; far: number } | null)} ${coverProbe(gl.domElement, (x, y) => document.elementFromPoint?.(x, y) ?? null)}`);
             }
+            if (inputs.placement) build.drawn();
         } catch (error) {
             // Reported in every host; a host with a fallback takes it, a stage with none draws again on the next frame.
             onFrameFailure(failures, error, (e) => trace('frame failed', undefined, e), onRenderError);
@@ -296,7 +293,7 @@ export function Stage(p: StageProps) {
     const isWorld = isWorldLevel(placement);
     const walking = mode === 'walk';
     // What the device affords the lit world (shadows, their map size), decided once per motion preference.
-    const quality = useMemo(() => worldQuality(readWorldDevice(p.reducedMotion)), [p.reducedMotion]);
+    const device = useMemo(() => readWorldDevice(p.reducedMotion), [p.reducedMotion]), quality = useMemo(() => worldQuality(device), [device]);
     useRigWalk(rig, { active: walking && !!isWorld, speed: WALK_SPEED, distance: WALK_DISTANCE, reducedMotion: !!p.reducedMotion, onExit: () => setMode('look'), invalidate: () => bus.invalidate() });
     // Walking is the world's: a drill into a building (or a flat view) is not walkable, so the mode returns to Look.
     useEffect(() => { if (walking && placement && !isWorld) setMode('look'); }, [walking, placement, isWorld, setMode]);
@@ -358,9 +355,12 @@ export function Stage(p: StageProps) {
             <div ref={box} style={{ position: 'relative', display: 'flow-root', width, height, overflow: 'clip', touchAction: touchActionFor(frame) }} data-stage={renderer.kind} data-stage-frame={frame} data-stage-ready={placement ? 'true' : 'false'}>
                 {renderer.kind === 'webgl'
                     ? (
-                        <StageViewport orthographic view={{ mode: 'ground', controller: rig }} gl={STAGE_GL} {...worldCanvasProps(!!isWorld, quality)} style={{ position: 'absolute', inset: 0, touchAction: 'none' }}>
-                            <StageScene {...scene} canvasLabel={p.description ?? ''} width={width} height={height} bus={bus} />
-                            {p.colors && <WorldScene world={!!isWorld} colors={p.colors} crowd={crowd} reducedMotion={p.reducedMotion} quality={quality} />}
+                        <StageViewport orthographic view={{ mode: 'ground', controller: rig }} {...stageCanvas(device)} {...worldCanvasProps(!!isWorld, quality)} style={{ position: 'absolute', inset: 0, touchAction: 'none' }}>
+                            {/* Where a frame costs the page seconds, the whole World in one is the quickest. */}
+                            <StagedBuildProvider world={!!isWorld} steps={!device.software}>
+                                <StageScene {...scene} canvasLabel={p.description ?? ''} width={width} height={height} bus={bus} />
+                                {p.colors && <WorldScene world={!!isWorld} colors={p.colors} crowd={crowd} reducedMotion={p.reducedMotion} quality={quality} />}
+                            </StagedBuildProvider>
                         </StageViewport>
                     )
                     : <NoCanvas {...scene} bus={bus} />}

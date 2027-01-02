@@ -10,16 +10,19 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type { Group } from 'three';
 import { U } from '../../../compute/tasks/placement/levelGeometry';
-import type { WorldColors } from '../../../scene/themeColors';
+import type { ThemeColors, WorldColors } from '../../../scene/themeColors';
 import { WorldModeContext } from '../../../viewSpec/worldMode';
 import { StageBusContext, type StageBus } from '../../anchor/stageBus';
+import { SCENERY_STEP } from '../buildSteps';
 import { useLineSet } from '../construction/dashed';
 import { WorkspaceSiteContext } from '../hq/siteContext';
 import { InstancedSolids } from '../solids/InstancedSolids';
+import { BuildPart } from '../StagedBuildProvider';
 import type { WorldLayerProps } from '../worldLayers';
 import { useUnlitMaterial } from '../worldMaterial';
 import { readWorldDevice } from '../worldQuality';
 import { groundGeometry, shorelineSegments } from './groundMesh';
+import { CityScenery } from './CityScenery';
 import { sceneryLevel } from './sceneryLayout';
 import { useDecorations, useScenery } from './useSceneryGround';
 import { WET_SAND } from './worldTerrain';
@@ -63,12 +66,15 @@ function useUprightOnly(bus: StageBus | null, always: boolean) {
 }
 
 /** The island's own scenery. Nobody moves what they do not see, so while Build is on it is drawn from above as well. */
-function Scenery({ tones }: { tones: WorldColors }) {
+function Scenery({ colors, tones }: { colors: ThemeColors; tones: WorldColors }) {
     const building = useContext(WorkspaceSiteContext)?.build?.tool != null;
     const upright = useUprightOnly(useContext(StageBusContext), building);
     const level = useMemo(() => sceneryLevel(readWorldDevice(false)), []);
     const solids = useScenery(level);
-    return <group ref={upright}><InstancedSolids name="world-scenery" solids={solids} tones={tones} shadow="none" /></group>;
+    return <group ref={upright}>
+        <InstancedSolids name="world-scenery" solids={solids} tones={tones} shadow="none" />
+        {level === 'off' ? null : <CityScenery colors={colors} world={tones} />}
+    </group>;
 }
 
 /** What people put down is drawn in every view: one mesh for each shape of it, and none where there is nothing. */
@@ -77,13 +83,15 @@ function Decorations({ tones }: { tones: WorldColors }) {
     return <InstancedSolids name="world-decorations" solids={solids} tones={tones} shadow="none" />;
 }
 
-export function TerrainLayer({ world }: WorldLayerProps) {
+export function TerrainLayer({ colors, world }: WorldLayerProps) {
     const { mode } = useContext(WorldModeContext);
     if (!world) return null;
     return <group scale={U}>
         <Ground tones={world} />
         {mode === 'design' ? <Shoreline color={world.foam} /> : null}
-        <Scenery tones={world} />
-        <Decorations tones={world} />
+        <BuildPart step={SCENERY_STEP}>
+            <Scenery colors={colors} tones={world} />
+            <Decorations tones={world} />
+        </BuildPart>
     </group>;
 }

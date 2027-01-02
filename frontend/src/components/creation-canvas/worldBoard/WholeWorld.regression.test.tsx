@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
 /** regression: /create is the one World with every session's area, whatever the project, and a board's objects stand inside its session's area. */
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { boardRectToGround, groundRefusal, type AgentWorldSurfaceProps, type WorldSessions, type WorldTown } from '@builderforce/knowledge-graph-view';
 import {
   DESIGN_LAYOUT, WORLD_BOUNDS, areasOverlap, fixedSites, readWorldLayout, sitesAsLaid, worldThingId,
   type BoardExtent, type SessionArea, type SessionAreaRect, type WorldSessionRow,
 } from '@builderforce/creation-canvas-contract';
+import { useBoardPlaceAsked } from '@/lib/canvas/boardPlaceAsked';
 import { readLayoutAgain } from '@/lib/canvas/worldLayoutStore';
 import { WorldSessionsProvider, useWorldSessions } from '@/lib/canvas/WorldSessionsContext';
+import { readWorldSessions } from '@/lib/canvas/worldSessionsStore';
 
 const seen = vi.hoisted(() => ({
   props: undefined as unknown, push: vi.fn(), world: vi.fn(), setWorldArea: vi.fn(), signedIn: true,
@@ -46,6 +48,7 @@ vi.mock('@builderforce/knowledge-graph-view', async (importOriginal) => ({
 }));
 
 import { BoardPlaceProvider, useBoardPlace, type BoardPlace } from './boardPlace';
+import { everyWorldPlaceIds } from '../testing/everyWorldPlaceIds';
 import { WholeWorld } from './WholeWorld';
 
 const row = (id: string, extent: WorldSessionRow['extent'] = null, worldArea: SessionArea | null = null): WorldSessionRow => ({
@@ -262,6 +265,71 @@ it.each([true, false])('regression: /create has one header, the World\'s: where 
   expect(header.tools).toBe(place);
   expect(header.needs).toBe(needs);
   for (const mount of Object.values(header)) expect(row).toContainElement(mount);
+});
+
+it('regression: signed out, the objects of every draft come with it for its ground, and no draft is opened or changed for that', async () => {
+  seen.signedIn = false;
+  seen.drafts.mockResolvedValue([draft('d1'), draft('d2')]);
+  const note = (id: string, x: number, y: number) => ({ id, position: { x, y }, data: { kind: 'note', title: id } });
+  seen.objects.mockResolvedValue({ nodes: new Map([['d1', [note('n1', 0, 0)]], ['d2', [note('n2', 0, 0), note('n3', 500, 300)]]]), failed: [] });
+  await whole();
+  expect(shown().sessions?.list.map(({ id, marks }) => [id, marks?.map(([kind, x, y]) => [kind, x, y])])).toEqual([
+    ['d1', [['note', 0, 0]]], ['d2', [['note', 0, 0], ['note', 500, 300]]],
+  ]);
+  expect(seen.store).not.toHaveBeenCalled();
+  expect(seen.push).not.toHaveBeenCalled();
+});
+
+it('regression: a signed-in person\'s sessions come with their objects too', async () => {
+  seen.world.mockResolvedValue({ sessions: [{ ...row('a'), marks: [['note', 0, 0, 200, 150]] }], taken: [] });
+  await whole();
+  expect(shown().sessions?.list[0]?.marks).toEqual([['note', 0, 0, 200, 150]]);
+});
+
+// The same list is asked of a board's World in `BoardAgentWorld.docks.regression.test.tsx`.
+it('regression: every surface and every dock a board\'s World has stands in the whole World too', async () => {
+  await whole();
+  expect(shown().places?.map(({ id, landmark }) => [id, landmark])).toEqual(everyWorldPlaceIds('room'));
+});
+
+it('regression: a place pressed in the whole World opens in the session made last', async () => {
+  seen.world.mockResolvedValue({ sessions: [row('old'), { ...row('new'), createdAt: '2027-01-05' }, row('older')], taken: [] });
+  await whole();
+  act(() => shown().onPlace?.('canvas:insights'));
+  expect(seen.push).toHaveBeenLastCalledWith('/create/new');
+  const other = vi.fn(), open = vi.fn();
+  renderHook(() => useBoardPlaceAsked('old', other));
+  renderHook(() => useBoardPlaceAsked('new', open));
+  expect(open.mock.calls).toEqual([['canvas:insights']]);
+  expect(other).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['not read yet', () => new Promise(() => undefined)],
+  ['not to be read', () => Promise.reject(new Error('down'))],
+])('regression: a place pressed while the sessions are %s says so in a panel titled with the place, and opens nothing', async (_, answer) => {
+  // Nobody's ground is kept from the test before: an answer that was there stays.
+  await readWorldSessions('nobody:else');
+  seen.world.mockImplementation(answer);
+  await whole();
+  const place = shown().places!.find(({ id }) => id === 'canvas:insights')!;
+  act(() => shown().onPlace?.(place.id));
+  expect(shown().objectView?.title).toBe(place.title);
+  const { container } = render(<>{shown().objectView?.body}</>);
+  expect(container.querySelector('[role="status"]')?.textContent).toBeTruthy();
+  expect(seen.push).not.toHaveBeenCalled();
+  act(() => shown().objectView?.onClose());
+  expect(shown().objectView).toBeUndefined();
+});
+
+it('regression: a walk into another session leaves a place that was pressed before unopened', async () => {
+  seen.world.mockResolvedValue({ sessions: [row('a'), row('b')], taken: [] });
+  await whole();
+  act(() => shown().onPlace?.('dock:files'));
+  act(() => shown().sessions?.enter('b'));
+  const open = vi.fn();
+  for (const id of ['a', 'b']) renderHook(() => useBoardPlaceAsked(id, open));
+  expect(open).not.toHaveBeenCalled();
 });
 
 it('regression: the towns stand in the whole World too', async () => {

@@ -21,6 +21,8 @@ export interface KeepOptions {
     left?: number;
     /** The stage's height: a sign that must always show (the site sign) stops at the bottom edge instead of leaving it. */
     bottom?: number;
+    /** A sign with others in its way hides instead of dropping below them, where it would name its neighbour. */
+    still?: boolean;
 }
 
 /** The HUD row's depth at the stage's top, its gap included. */
@@ -75,16 +77,16 @@ export function keepOnStage(at: { x: number; y: number; ok: boolean }, size: { w
  * `declutterCaptions`, M:3554, M:2984-2999) stand ON their object's projected point and show only while they are whole inside
  * the free stage — never clamped to an edge, which left "Launch" or "Knowledge" floating at the stage's border with nothing
  * under it. A plate that lands on one already placed this frame drops below it (as `keepOnStage` does), and hides when that
- * takes it off the stage. Pushes the result onto `placed`. Pure.
+ * takes it off the stage, or at once when it may not move (`still`). Pushes the result onto `placed`. Pure.
  */
 export function pinOnStage(at: { x: number; y: number; ok: boolean }, size: { width: number; height: number }, stage: { width: number; height: number },
-    placed: PlacedSign[], options: Pick<KeepOptions, 'hud' | 'rail' | 'left'> = {}): { x: number; y: number } | null {
+    placed: PlacedSign[], options: Pick<KeepOptions, 'hud' | 'rail' | 'left' | 'still'> = {}): { x: number; y: number } | null {
     if (!at.ok) return null;
     const half = size.width / 2, h = size.height, x = at.x;
     const left = options.left ?? 0, right = stage.width - (options.rail ?? RAIL_PX), top = options.hud ?? HUD_PX;
     if (x - half < left || x + half > right) return null;
     const y = belowOthers(placed, x, at.y, half + MARGIN, h);
-    if (y - h < top || y > stage.height) return null;
+    if (y - h < top || y > stage.height || (options.still && y !== at.y)) return null;
     placed.push({ x, y, h, half: half + MARGIN });
     return { x, y };
 }

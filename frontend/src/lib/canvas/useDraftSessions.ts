@@ -2,7 +2,7 @@
  * No `'use client'`: a hook, imported only by `WorldSessionsContext.tsx`.
  */
 import { useEffect, useState } from 'react';
-import { boardExtentOf, readSessionArea, storedObjectBox, type WorldSessionRow } from '@builderforce/creation-canvas-contract';
+import { boardExtentOf, readSessionArea, sessionMarksOf, storedObjectBox, type WorldSessionRow } from '@builderforce/creation-canvas-contract';
 import { persistedGraphFromBoard } from '@/domains/canvas/domain/canvasBoard';
 import { followDeviceRead, keepEqual } from '@/lib/localFirst/followDeviceRead';
 import { clearPutAwayDrafts, listPendingDrafts, readHeldBoardNodes, reportStudioFailure } from '@/lib/pendingWork';
@@ -15,10 +15,10 @@ async function readDrafts(): Promise<WorldSessionRow[]> {
   const [first] = failed;
   if (first) void reportStudioFailure('useDraftSessions.objects', first.error);
   return drafts.map(({ sessionId, title, createdAt, updatedAt, worldArea }) => {
-    const objects = nodes.get(sessionId) ?? [];
+    const { objects } = persistedGraphFromBoard({ nodes: nodes.get(sessionId) ?? [], edges: [] }), marks = sessionMarksOf(objects);
     return {
       id: sessionId, title, createdAt: createdAt ?? updatedAt, worldArea: readSessionArea(worldArea),
-      objectCount: objects.length, extent: boardExtentOf(persistedGraphFromBoard({ nodes: objects, edges: [] }).objects.map(storedObjectBox)),
+      objectCount: objects.length, extent: boardExtentOf(objects.map(storedObjectBox)), ...(marks.length > 0 && { marks }),
       needsYou: 0, running: false, canEdit: true,
     };
   });

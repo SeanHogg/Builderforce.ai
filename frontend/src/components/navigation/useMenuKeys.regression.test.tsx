@@ -15,6 +15,7 @@ vi.mock('@/components/account/useAccountMenu', () => ({
   useAccountMenu: () => ({ name: 'Dana', email: 'dana@example.com', workspace: 'Acme', imageUrl: null, totalCount: 0, sections: [], appearance: { label: 'appearance', value: 'dark', options: [], onSelect: () => {} } }),
 }));
 vi.mock('@/components/account/AccountPlaces', () => ({ AccountPlaces: () => null, PlanName: () => null }));
+vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
 vi.mock('@/components/UsageMeter', () => ({ default: () => null }));
 vi.mock('@/components/legal/useLegalDocs', () => ({ useLegalDocs: () => ({ appVersion: null, apiVersion: null, legal: null }) }));
 vi.mock('@/components/workspace/CommandPalette', () => ({ CommandPalette: () => null }));
@@ -50,6 +51,36 @@ describe('the menu\'s keys', () => {
     press('6');
     expect(account()).toHaveAttribute('aria-expanded', 'true');
     expect(account()).toHaveFocus();
+  });
+
+  it.each(['0', '6'])('regression: %s puts the town\'s list away', (key) => {
+    press('2');
+    expect(screen.getByRole('group', { name: 'nav.stage.make' })).toBeInTheDocument();
+    press(key);
+    expect(screen.queryByRole('group', { name: 'nav.stage.make' })).toBeNull();
+  });
+
+  it('regression: a town\'s key puts the account menu away and lists the town, and 0 puts it away too', () => {
+    press('6');
+    press('2');
+    expect(account()).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('dialog', { name: 'accountMenu.menuLabel' })).toBeNull();
+    expect(screen.getByRole('group', { name: 'nav.stage.make' })).toBeInTheDocument();
+    press('6');
+    press('0');
+    expect(account()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('regression: where the rail is not drawn a town\'s key flies there and lists nothing', () => {
+    // jsdom has no layout, and so no `checkVisibility`.
+    Object.defineProperty(Element.prototype, 'checkVisibility', { configurable: true, value: () => false });
+    try {
+      press('2');
+      expect(here()).toBe('nav.stage.make');
+      expect(screen.queryByRole('group', { name: 'nav.stage.make' })).toBeNull();
+    } finally {
+      Reflect.deleteProperty(Element.prototype, 'checkVisibility');
+    }
   });
 
   it.each(['<input />', '<textarea></textarea>', '<select></select>', '<div role="listbox" tabindex="0"></div>'])('regression: a key pressed in %s is its own', (html) => {

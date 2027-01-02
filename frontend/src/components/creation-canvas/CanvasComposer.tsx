@@ -9,6 +9,7 @@ import { PreviewPickChips } from '@/components/builder/PreviewPickChip';
 import { Icon } from '@/components/ui/Icon';
 import { mergeRefs } from '@/lib/mergeRefs';
 import { canvasComposerIntent, type CanvasComposerClarifierOutcome } from '@/lib/canvasComposerIntents';
+import { canvasWorldReading } from '@/lib/canvasSurfaces';
 import { REPLAY_MASK } from '@/lib/replaySensitive';
 import { useCanvasActionGroup } from './canvasActionsContext';
 import { useCanvasMenusSlice, useCanvasPromptSlice, useCanvasSelection, useCanvasSurfaceSlice, useCanvasTurnSlice, useCanvasViewSlice } from './canvasBoardSlices';
@@ -24,7 +25,10 @@ import { canvasRunKey } from './brainTurn/canvasRunKey';
 import { CanvasScopeChip } from './chrome/CanvasScopeChip';
 import { useCanvasSessionFacts } from './chrome/canvasSessionContext';
 import { useCanvasNextSteps, useCanvasStarters } from './chrome/useCanvasComposerOffers';
+import { PromptBrain } from './worldBoard/PromptBrain';
+import slim from './worldBoard/slimPrompt.module.css';
 import styles from './styles/composer.module.css';
+import { useShownBoardName } from './useShownBoardName';
 import { WorldAutoRouting } from './WorldAutoRouting';
 import { useWorldPrewarm } from './useWorldPrewarm';
 
@@ -97,13 +101,17 @@ export interface CanvasComposerProps {
 export function CanvasComposer({ docked, preferAsk, onAsk, onCaptureIdea, appAgents, hostRef, brainDockDrawn, input }: CanvasComposerProps) {
   const t = useTranslations('creationCanvas');
   const { persistence, sessionId } = useCanvasSessionFacts();
-  const { surface, surfaceDef, promptPlacement, setPromptPlacement } = useCanvasSurfaceSlice();
+  const { surface, surfaceOrigin, surfaceDef, promptPlacement, setPromptPlacement } = useCanvasSurfaceSlice();
   const { brainIsSurface } = surfaceDef;
+  // Over the World it is the slim row above the timeline (`slimPrompt.module.css`): always in its middle, so it has no handle there.
+  const overWorld = !docked && !brainIsSurface && canvasWorldReading(surface, surfaceOrigin) !== null;
+  const tw = useTranslations('creationCanvas.wholeWorld');
+  const name = useShownBoardName();
   const { cardsEditable: editable } = useCanvasSync();
   const { brainRunStartedAt: runStartedAt } = useCanvasTurnSlice();
   // Pause / Resume beside Stop: the session's run (and the children it delegated) held at its next step boundary.
   const pause = useRunPause(canvasRunKey(sessionId));
-  const { scopeMode, setScopeMode } = useCanvasViewSlice();
+  const { scopeMode, setScopeMode, phoneViewport } = useCanvasViewSlice();
   const { scopeLabel, effectiveSelectedIds, evermindProjectId: memoryProjectId } = useCanvasLensScope();
   const { selectedNode } = useCanvasSelection();
   const { setTwilioPromptSelected: onTwilioJourney } = useCanvasPromptSlice();
@@ -121,7 +129,7 @@ export function CanvasComposer({ docked, preferAsk, onAsk, onCaptureIdea, appAge
   const resize = usePromptResize();
   // One of the floating cards a reader can pull clear of the board with its own handle.
   // Only meaningful while it floats: docked, it is a row in the Brain panel's column.
-  const drag = usePanelDragOffset('composer');
+  const drag = usePanelDragOffset('composer', !docked && !overWorld && !phoneViewport);
   // ONE callback ref for the life of its parts: a merged ref rebuilt every render is detached (null) and re-attached on every
   // commit, and `hostRef` keeps state (`useChromeSpace`), so each commit scheduled another update.
   const dockRef = useMemo(() => mergeRefs(hostRef, drag.elementRef), [hostRef, drag.elementRef]);
@@ -163,6 +171,8 @@ export function CanvasComposer({ docked, preferAsk, onAsk, onCaptureIdea, appAge
     if (next === 'docked' && !brainDockDrawn) updateBrainDock({ open: true });
   };
   const dockedPreference = promptPlacement === 'docked';
+  // The active verb names the box AND its button — two strings from one registry row.
+  const boxName = t(activeDef.placeholderKey as 'share');
 
   // What a person types to the Brain is masked in session replay wherever the prompt
   // sits — floating on the board as well as docked in a masked surface footer.
@@ -171,7 +181,9 @@ export function CanvasComposer({ docked, preferAsk, onAsk, onCaptureIdea, appAge
       onFocusCapture={onFocusCapture}
       ref={docked ? undefined : dockRef}
       data-testid="canvas-composer"
-      className={styles.composerDock}
+      className={overWorld ? slim.dock : styles.composerDock}
+      data-slim={overWorld || undefined}
+      data-running={input.running || undefined}
       data-placement={docked ? 'docked' : 'float'}
       data-intent={active}
       data-tour="creation-brain-dock"
@@ -179,8 +191,8 @@ export function CanvasComposer({ docked, preferAsk, onAsk, onCaptureIdea, appAge
     >
       {/* The prompt's own header, and the only place the dock decision is made. Neither
           control means anything once Brain IS the surface. */}
-      {!docked && <div className={styles.promptChrome}>
-        <PanelDragHandle isMoved={drag.isMoved} {...drag.handleProps} />
+      {!docked && <div className={styles.promptChrome} data-slim-extra="">
+        {!overWorld && <PanelDragHandle isMoved={drag.isMoved} {...drag.handleProps} />}
         <span className={styles.promptChromeName}>{t('promptName')}</span>
         {!brainIsSurface && <>
           <button
@@ -204,11 +216,12 @@ export function CanvasComposer({ docked, preferAsk, onAsk, onCaptureIdea, appAge
       {!docked && input.running && <div className={styles.composerUtilities}>
         <CanvasRunActivity runKey={canvasRunKey(sessionId)} running startedAt={runStartedAt} variant="composer" />
       </div>}
-      <div className={styles.composerCard} style={{ '--canvas-prompt-height': `${resize.height}px` } as CSSProperties}>
+      <div className={overWorld ? `${styles.composerCard} ${slim.card}` : styles.composerCard} style={{ '--canvas-prompt-height': `${resize.height}px` } as CSSProperties}>
         {/* The grip is a strip along the card's top edge rather than a knob ON the border. */}
         <div
           role="separator"
           tabIndex={0}
+          data-slim-extra=""
           className={styles.promptResizeHandle}
           aria-label={t('resizePrompt')}
           aria-orientation="horizontal"
@@ -217,22 +230,24 @@ export function CanvasComposer({ docked, preferAsk, onAsk, onCaptureIdea, appAge
           aria-valuenow={resize.height}
           {...resize.handleProps}
         />
+        {overWorld && <PromptBrain onOpen={() => updateBrainDock({ open: true })} />}
         <ChatInput
           {...input}
-          above={<>
+          above={<div className={slim.above}>
             <CanvasComposerIntent intents={offered} value={active} onChange={choose} />
             <WorldAutoRouting signedIn={signedIn} projectId={memoryProjectId}
               auto={input.modelSelection?.mode === 'auto'} running={!!input.running} />
             {clarifier && choice && <CanvasComposerClarifier clarifier={clarifier} value={choice.id} onChange={chooseClarifier} />}
-          </>}
+          </div>}
           {...(pause ? { pause } : {})}
           className={styles.composer}
           onSubmit={commands.submit}
           // The `/` typeahead and the menu's Actions tab: the same commands the editor offers.
           commands={commands.commands}
           historyEntries={historyEntries}
-          // The active verb names the box AND its button — two strings from one registry row.
-          placeholder={t(activeDef.placeholderKey as 'share')}
+          // Over the World's ground the slim row says which session it asks about.
+          placeholder={overWorld && active === 'ask' && surfaceDef.worldReading ? tw('askIn', { name }) : boxName}
+          ariaLabel={boxName}
           submitLabel={t(activeDef.submitLabelKey as 'share')}
           rows={2}
           submitOnEnter

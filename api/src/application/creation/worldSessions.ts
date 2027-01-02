@@ -6,14 +6,17 @@
  * What an area is, and when two overlap, is the contract's (`sessionArea.ts`).
  */
 import {
-  boardExtentOf, readBoardExtent, readSessionArea,
-  type AreaGroundRefusal, type SessionArea, type SessionAreaRect, type WorldSessionRow, type WorldSessionsResponse,
+  MOST_WORLD_MARKS, boardExtentOf, readBoardExtent, readSessionArea, readSessionMarkRefs, readSessionMarks, shareOut,
+  type AreaGroundRefusal, type SessionArea, type SessionAreaRect, type SessionMark, type SessionMarkRef, type WorldSessionRow,
+  type WorldSessionsResponse,
 } from '@builderforce/creation-canvas-contract';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { versionToken } from '../../infrastructure/cache/versionToken';
 import { createWorldSessionStore } from '../../infrastructure/repositories/WorldSessionRepository';
+import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { closedResources, type IsClosed, type ResourceReader, type ResourceRef } from './resourceAccess';
 import { SESSION_ROLE_RANK, isSessionRole } from './sessionRoles';
 import { worldSessionsChanged, worldSessionsVersionKey } from './worldSessionsVersion';
 
@@ -30,6 +33,8 @@ export interface StoredWorldSession {
   createdAt: Date;
   worldArea: unknown;
   preview: unknown;
+  /** Of the board that the preview was made from. */
+  revision?: number;
   role: string;
   needsYou: number;
   running: boolean;
@@ -75,7 +80,7 @@ export interface WorldSessionStore {
 const CACHE_TTL = { kvTtlSeconds: 60, l1TtlMs: 5_000 } as const;
 
 export const worldSessionsCacheKey = ({ tenantId, segmentId }: WorldGround, userId: string, version: string): string =>
-  `world-sessions:t:${tenantId}:s:${segmentId ?? 'none'}:u:${userId}:v:${version}`;
+  `world-sessions:refs:t:${tenantId}:s:${segmentId ?? 'none'}:u:${userId}:v:${version}`;
 
 const isPoint = (value: unknown): value is { x: number; y: number } => {
   const point = value as { x?: unknown; y?: unknown } | null;
@@ -94,27 +99,66 @@ function boardSizeOf(preview: unknown): Pick<WorldSessionRow, 'objectCount' | 'e
   };
 }
 
-function toRow({ id, title, createdAt, worldArea, preview, role, needsYou, running }: StoredWorldSession): WorldSessionRow {
+function toRow({ id, title, createdAt, worldArea, preview, revision, role, needsYou, running }: StoredWorldSession, marks: readonly SessionMark[]): WorldSessionRow {
   return {
     id, title, createdAt: createdAt.toISOString(),
     worldArea: readSessionArea(worldArea),
     ...boardSizeOf(preview),
+    ...(marks.length > 0 && { marks: [...marks] }),
+    ...(revision !== undefined && { revision }),
     needsYou, running,
     canEdit: isSessionRole(role) && SESSION_ROLE_RANK[role] >= SESSION_ROLE_RANK.editor,
   };
 }
 
-export class WorldSessions {
-  constructor(private readonly store: WorldSessionStore, private readonly env: Env, private readonly now: () => Date = () => new Date()) {}
+/** Which of these resources are closed to a reader (`closedResources`). One question, however many sessions they come from. */
+export type ClosedTo = (refs: readonly ResourceRef[], reader: ResourceReader) => Promise<IsClosed>;
 
+const withheld = ({ marks: _marks, ...row }: WorldSessionRow): WorldSessionRow => ({ ...row, marksWithheld: true });
+const refOf = ([resourceType, resourceId]: SessionMarkRef): ResourceRef => ({ resourceType, resourceId });
+
+/** A person's list as it is cached. `refs`: the resources behind the marks of each session, by its id; null where its preview does not say them. */
+interface StoredList extends WorldSessionsResponse { refs: Record<string, readonly SessionMarkRef[] | null> }
+
+export class WorldSessions {
+  constructor(
+    private readonly store: WorldSessionStore, private readonly closedTo: ClosedTo,
+    private readonly env: Env, private readonly now: () => Date = () => new Date(),
+  ) {}
+
+  /** A viewer receives marks only for what they may read, and that is asked at every read: no cached list says it. */
   async list(ground: WorldGround, userId: string): Promise<WorldSessionsResponse> {
+    const { refs, ...listed } = await this.stored(ground, userId);
+    if (!listed.sessions.some(({ marks }) => marks)) return listed;
+    const open = await this.openTo({ ...ground, userId }, refs);
+    return { ...listed, sessions: listed.sessions.map((row) => (row.marks && !open(row.id) ? withheld(row) : row)) };
+  }
+
+  /**
+   * Of which sessions a reader may see the marks. A mark does not say which object it is of, so a session tells of all of them or of
+   * none. Where it cannot be asked the list still comes, without any.
+   */
+  private async openTo(reader: ResourceReader, refs: StoredList['refs']): Promise<(sessionId: string) => boolean> {
+    try {
+      const closed = await this.closedTo(Object.values(refs).flatMap((behind) => behind ?? []).map(refOf), reader);
+      return (id) => refs[id]?.every((ref) => !closed(refOf(ref))) ?? false;
+    } catch (error) {
+      reportCaughtError(error, { source: 'application/creation/worldSessions.ts', operation: 'openTo', context: { tenantId: reader.tenantId } });
+      return () => false;
+    }
+  }
+
+  private async stored(ground: WorldGround, userId: string): Promise<StoredList> {
     const version = await versionToken(this.env, worldSessionsVersionKey(ground.tenantId));
     return getOrSetCached(this.env, worldSessionsCacheKey(ground, userId, version), async () => {
       const [sessions, taken] = await Promise.all([
         this.store.sessionsOf(ground, userId, this.now()),
         this.store.takenByOthers(ground, userId),
       ]);
-      return { sessions: sessions.map(toRow), taken };
+      const marks = shareOut(sessions.map(({ preview }) => readSessionMarks(preview)), MOST_WORLD_MARKS);
+      const rows = sessions.map((session, at) => toRow(session, marks[at] ?? []));
+      const refs = Object.fromEntries(sessions.flatMap(({ id, preview }, at) => (rows[at]?.marks ? [[id, readSessionMarkRefs(preview)]] : [])));
+      return { sessions: rows, taken, refs };
     }, CACHE_TTL);
   }
 
@@ -125,4 +169,5 @@ export class WorldSessions {
   }
 }
 
-export const worldSessionsFor = (db: Db, env: Env): WorldSessions => new WorldSessions(createWorldSessionStore(db), env);
+export const worldSessionsFor = (db: Db, env: Env): WorldSessions =>
+  new WorldSessions(createWorldSessionStore(db), (refs, reader) => closedResources(db, refs, reader), env);

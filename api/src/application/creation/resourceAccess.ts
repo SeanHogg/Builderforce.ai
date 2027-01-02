@@ -4,7 +4,8 @@
  * A session permission never grants access to the resources placed inside it. Every
  * authoritative reference (`resourceType` + `resourceId`) on a graph object is validated
  * against the active tenant and segment before the object is written. Canvas-native
- * drafts have no resource ref and pass.
+ * drafts have no resource ref and pass. What each type of resource is checked by is
+ * `resourceAvailability.ts`.
  *
  * It moved here from a closure inside `creationSessionRoutes` when the sync importer for
  * a canvas object (`creation/sync/importSyncedCanvasObject.ts`) became the second caller:
@@ -12,44 +13,55 @@
  * the original learns to refuse. The route keeps a one-line wrapper over its own `db`.
  */
 
-import { and, eq, inArray } from 'drizzle-orm';
+import { inArray } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
-import {
-  agentRegistrations,
-  ceremonySessions,
-  creationSessions,
-  ideAgents,
-  projects,
-  tasks,
-  tenantMembers,
-  workflowDefinitions,
-  workflows,
-} from '../../infrastructure/database/schema';
+import { creationSessions } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
-import { resolveChatAccess } from '../brain/chatAccess';
-import { partitionAgentRefs } from './agentRefPartition';
+import type { ChatReader } from '../brain/chatAccess';
 import type { GraphObjectInput } from './creationGraphWriter';
+import { RESOURCE_CHECKS } from './resourceAvailability';
 import { isUuid } from '../../domain/shared/uuid';
 
 export const restrictedResourceContent = (kind: string) => ({
   kind, title: 'Access required', status: 'Permission missing', redacted: true, canRequestAccess: true,
 });
 
-/** Who reads a board, and in which workspace and segment it is. */
-export interface ResourceReader { tenantId: number; segmentId: string | null; userId: string }
+/** Who reads a board, and in which workspace and segment it is. Several who read the same thing receive what `EVERY_TEAMMATE` may. */
+export interface ResourceReader { tenantId: number; segmentId: string | null; userId: ChatReader }
+
+/** What an object says it stands for. */
+export type ResourceRef = { resourceType?: string | null; resourceId?: string | null };
+
+/** Each resource once, by its type. */
+function idsByType(refs: readonly ResourceRef[]): Map<string, Set<string>> {
+  const ids = new Map<string, Set<string>>();
+  for (const { resourceType, resourceId } of refs) {
+    if (resourceType && resourceId) ids.set(resourceType, (ids.get(resourceType) ?? new Set()).add(resourceId));
+  }
+  return ids;
+}
+
+/** Whether something that stands for this resource is closed to the reader it was asked for. What stands for none is open. */
+export type IsClosed = (ref: ResourceRef) => boolean;
+
+/**
+ * Which of the resources behind `refs` this reader may not open: THE rule of what a viewer receives of a board, its preview and its
+ * marks. Every resource is asked about once, in a question for each type, however many boards the refs come from.
+ */
+export async function closedResources(db: Db, refs: readonly ResourceRef[], { tenantId, segmentId, userId }: ResourceReader): Promise<IsClosed> {
+  if (!segmentId) return ({ resourceType, resourceId }) => Boolean(resourceType && resourceId);
+  const ids = idsByType(refs);
+  const refused = new Map(await Promise.all(Object.entries(RESOURCE_CHECKS).map(async ([type, check]) => {
+    const asked = ids.get(type);
+    return [type, asked ? await check({ db, tenantId, segmentId, userId }, [...asked]) : null] as const;
+  })));
+  return ({ resourceType, resourceId }) => Boolean(resourceType && resourceId && refused.get(resourceType)?.has(resourceId));
+}
 
 /** The ids of those objects that stand for something this reader may not open. To them such an object reads as `restrictedResourceContent`. */
-export async function unreadableObjects(
-  db: Db,
-  objects: readonly { id: string; kind: string; resourceType: string | null; resourceId: string | null }[],
-  { tenantId, segmentId, userId }: ResourceReader,
-): Promise<Set<string>> {
-  const referenced = objects.filter(({ resourceType, resourceId }) => resourceType && resourceId)
-    .map(({ id, kind, resourceType, resourceId }): GraphObjectInput => ({ id, kind, resourceType, resourceId }));
-  // One question for all of them: nearly always every one is theirs to open.
-  if (referenced.length === 0 || !await validateResourceAccess(db, referenced, tenantId, segmentId, userId)) return new Set();
-  const denied = await Promise.all(referenced.map((object) => validateResourceAccess(db, [object], tenantId, segmentId, userId)));
-  return new Set(referenced.flatMap(({ id }, at) => (denied[at] && id ? [id] : [])));
+export async function unreadableObjects(db: Db, objects: readonly (ResourceRef & { id: string })[], reader: ResourceReader): Promise<Set<string>> {
+  const closed = await closedResources(db, objects, reader);
+  return new Set(objects.filter(closed).map(({ id }) => id));
 }
 
 /** Pull records are stored once for all readers. Apply the current reader's resource gate at delivery. */
@@ -103,98 +115,11 @@ export async function validateResourceAccess(
   userId: string,
 ): Promise<string | null> {
   if (!segmentId) return 'This session is missing its workspace segment';
-  const refs = objects.filter((object) => object.resourceType && object.resourceId);
-  const ids = (type: string) => [...new Set(refs.filter((object) => object.resourceType === type).map((object) => object.resourceId as string))];
-  const numericIds = (type: string) => ids(type).map(Number).filter((id) => Number.isInteger(id) && id > 0);
-
-  const projectIds = numericIds('project');
-  if (projectIds.length !== ids('project').length) return 'A Project reference is invalid';
-  if (projectIds.length) {
-    const found = await db.select({ id: projects.id }).from(projects).where(and(
-      eq(projects.tenantId, tenantId), eq(projects.segmentId, segmentId), inArray(projects.id, projectIds),
-    ));
-    if (found.length !== projectIds.length) return 'A Project is unavailable or belongs to another workspace';
-  }
-
-  const taskIds = numericIds('task');
-  if (taskIds.length !== ids('task').length) return 'A Task reference is invalid';
-  if (taskIds.length) {
-    const found = await db.select({ id: tasks.id }).from(tasks)
-      .innerJoin(projects, eq(projects.id, tasks.projectId))
-      .where(and(eq(projects.tenantId, tenantId), eq(tasks.segmentId, segmentId), inArray(tasks.id, taskIds)));
-    if (found.length !== taskIds.length) return 'A Task is unavailable or belongs to another workspace';
-  }
-
-  const workflowIds = ids('workflow');
-  if (workflowIds.length) {
-    if (workflowIds.some((id) => !isUuid(id))) return 'A Workflow reference is invalid';
-    const [definitions, executions] = await Promise.all([
-      db.select({ id: workflowDefinitions.id }).from(workflowDefinitions).where(and(
-        eq(workflowDefinitions.tenantId, tenantId), eq(workflowDefinitions.segmentId, segmentId), inArray(workflowDefinitions.id, workflowIds),
-      )),
-      db.select({ id: workflows.id }).from(workflows).where(and(
-        eq(workflows.tenantId, tenantId), eq(workflows.segmentId, segmentId), inArray(workflows.id, workflowIds),
-      )),
-    ]);
-    if (new Set([...definitions, ...executions].map((row) => row.id)).size !== workflowIds.length) return 'A Workflow is unavailable or belongs to another workspace';
-  }
-
-  for (const chatId of ids('chat')) {
-    const numeric = Number(chatId);
-    if (!Number.isInteger(numeric) || !(await resolveChatAccess(db, { chatId: numeric, userId, tenantId }))) {
-      return 'A Chat is unavailable or belongs to another workspace';
-    }
-  }
-
-  const agentIds = ids('agent');
-  if (agentIds.length) {
-    // Numeric refs → `legacy_agent_id`; text refs → `ide_agents.id` (workforce and
-    // built-in agents); only UUID-shaped text refs may reach the uuid column
-    // `agent_registrations.id`. A ref neither finds is reported unavailable.
-    const partition = partitionAgentRefs(agentIds);
-    if (!partition) return 'An Agent is unavailable or belongs to another workspace';
-    const { numeric, text, uuid: uuidRefs } = partition;
-    const [byLegacy, workforce, byUuid] = await Promise.all([
-      numeric.length
-        ? db.select({ id: agentRegistrations.legacyAgentId }).from(agentRegistrations).where(and(
-            eq(agentRegistrations.tenantId, tenantId),
-            eq(agentRegistrations.segmentId, segmentId),
-            inArray(agentRegistrations.legacyAgentId, numeric),
-          ))
-        : Promise.resolve([]),
-      text.length
-        ? db.select({ id: ideAgents.id }).from(ideAgents).where(and(eq(ideAgents.tenantId, tenantId), inArray(ideAgents.id, text)))
-        : Promise.resolve([]),
-      uuidRefs.length
-        ? db.select({ id: agentRegistrations.id }).from(agentRegistrations).where(and(
-            eq(agentRegistrations.tenantId, tenantId),
-            eq(agentRegistrations.segmentId, segmentId),
-            inArray(agentRegistrations.id, uuidRefs),
-          ))
-        : Promise.resolve([]),
-    ]);
-    const found = new Set<string>();
-    for (const row of byLegacy) if (row.id != null) found.add(String(row.id));
-    for (const row of workforce) found.add(row.id);
-    for (const row of byUuid) found.add(row.id);
-    if (agentIds.some((id) => !found.has(id))) return 'An Agent is unavailable or belongs to another workspace';
-  }
-
-  const ceremonyIds = ids('ceremony');
-  if (ceremonyIds.length) {
-    if (ceremonyIds.some((id) => !isUuid(id))) return 'A ceremony reference is invalid';
-    const found = await db.select({ id: ceremonySessions.id }).from(ceremonySessions).where(and(
-      eq(ceremonySessions.tenantId, tenantId), eq(ceremonySessions.segmentId, segmentId), inArray(ceremonySessions.id, ceremonyIds),
-    ));
-    if (found.length !== ceremonyIds.length) return 'A ceremony is unavailable or belongs to another workspace';
-  }
-
-  const staffIds = ids('staff');
-  if (staffIds.length) {
-    const found = await db.select({ userId: tenantMembers.userId }).from(tenantMembers).where(and(
-      eq(tenantMembers.tenantId, tenantId), inArray(tenantMembers.userId, staffIds),
-    ));
-    if (found.length !== staffIds.length) return 'A staff member is unavailable or belongs to another workspace';
+  const ids = idsByType(objects);
+  for (const [type, check] of Object.entries(RESOURCE_CHECKS)) {
+    const asked = ids.get(type);
+    const [why] = asked ? (await check({ db, tenantId, segmentId, userId }, [...asked])).values() : [];
+    if (why) return why;
   }
   return null;
 }

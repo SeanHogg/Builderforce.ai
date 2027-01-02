@@ -6,12 +6,28 @@
 
 import { useEffect, useState, type RefObject } from 'react';
 
+/** The names of the drawers that have no graphics card behind them: the processor paints every pixel. */
+const SOFTWARE_DRAWER = /swiftshader|llvmpipe|softpipe|software|basic render/i;
+let software = false;
+
+function drawerName(context: WebGL2RenderingContext): string {
+    const own = context.getExtension?.('WEBGL_debug_renderer_info');
+    return String(context.getParameter?.(own ? own.UNMASKED_RENDERER_WEBGL : context.RENDERER) ?? '');
+}
+
+/**
+ * Whether 3D is drawn without a graphics card here, as `hasWebGL` last found it (it is asked before any stage is made; false until
+ * then). Every frame then takes the page's own time, so the World takes its weak-device path: see `prefersReducedMotion` and `devicePower`.
+ */
+export const drawsInSoftware = (): boolean => software;
+
 export function hasWebGL(): boolean {
     if (typeof document === 'undefined') return false;
     try {
         const canvas = document.createElement('canvas');
         const context = canvas.getContext('webgl2', { failIfMajorPerformanceCaveat: true });
         if (!context) return false;
+        software = SOFTWARE_DRAWER.test(drawerName(context));
         // A context that cannot hand out extensions (a stub, a partial implementation) is still a drawing context.
         context.getExtension?.('WEBGL_lose_context')?.loseContext();
         return true;
@@ -20,8 +36,9 @@ export function hasWebGL(): boolean {
     }
 }
 
+/** The person asked for less motion, or every frame of it would keep the page busy (`drawsInSoftware`): then a still World draws nothing. */
 export function prefersReducedMotion(): boolean {
-    return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return software || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
 
 export interface RenderEnvironment {

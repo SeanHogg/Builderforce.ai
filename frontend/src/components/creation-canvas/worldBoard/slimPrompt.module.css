@@ -1,0 +1,47 @@
+/* THE PROMPT OVER THE WORLD: one slim row over the stage, above the timeline, with the World's bar over it. It is the one composer,
+   in the room a World has for it. Alone it is Brain, the line to type in and Send; what else the composer has comes out while a person
+   is in it, while it holds text or a menu of it is open, and while Brain works (`--slim-extra`). In the middle of what the docked chat
+   and the World's open panel leave, as the bar. */
+.dock {
+  --slim-extra:none; --slim-direction:row; --slim-height:30px;
+  position:absolute; z-index:21; bottom:0;
+  left:calc(50% + (var(--brain-dock-left, 0px) - var(--brain-dock-right, 0px) + var(--aw-panel, 0px)) / 2);
+  box-sizing:border-box; display:flex; flex-direction:column;
+  width:min(560px, calc(100% - var(--brain-dock-left, 0px) - var(--brain-dock-right, 0px) - var(--aw-panel, 0px) - 24px));
+  color:var(--stage-bar-text, var(--bf-text)); transform:translateX(-50%); pointer-events:none;
+}
+.dock > * { pointer-events:auto; }
+/* What it stands on: the timeline's row (`--world-foot`, measured) and a gap. Part of its box, so that the room it takes is measured anew when the timeline grows. */
+.dock::after { content:''; flex:none; height:calc(var(--world-foot, 64px) + 12px); pointer-events:none; }
+.dock:is(:focus-within, :active, :has([aria-expanded='true']), :has(textarea:not(:placeholder-shown)), :has(:global(.bf-cmp-attachments)), [data-running]) { --slim-extra:initial; --slim-direction:column; --slim-height:var(--canvas-prompt-height, 52px); }
+.dock [data-slim-extra] { display:var(--slim-extra, flex); }
+/* What the canvas puts over the line lays itself out in the composer's own row. */
+.above { display:contents; }
+.dock .above { display:var(--slim-extra, contents); }
+
+.card {
+  position:relative; box-sizing:border-box; display:flex; align-items:center; gap:6px; width:100%; min-width:0; padding:6px;
+  border:1px solid var(--stage-bar-border, var(--bf-border)); border-radius:12px; background:var(--stage-bar-bg, var(--bf-surface)); box-shadow:var(--stage-bar-shadow, none);
+  --prompt-panel-bg:transparent; --prompt-panel-border:transparent; --prompt-panel-active-border:transparent; --prompt-panel-active-ring:none; --prompt-panel-shadow:none;
+  --prompt-panel-pad-x:2px; --prompt-panel-pad-y:0px;
+}
+.card:focus-within { border-color:var(--stage-focus, var(--bf-accent)); }
+.card > :global(.bf-cmp) { flex:1 1 auto; min-width:0; }
+/* The panel lays itself out inline, as a column. */
+.card :global(.bf-prompt-panel) { flex-direction:var(--slim-direction) !important; }
+.card :global(.bf-prompt-panel__input) { flex:1 1 auto; align-items:center; }
+.card :global(.bf-prompt-panel__actions) { flex:none; }
+.card :global(.bf-prompt-panel__actions-lead), .card :global(.bf-suggest) { display:var(--slim-extra, flex) !important; }
+.card.card textarea { height:max(var(--slim-height), var(--bf-touch-min, 0px)); min-height:0; }
+.card textarea::placeholder { white-space:nowrap; }
+/* Brain, and what its conversation has: the way to all of it. At the foot of the card, as Send: pressed, neither moves as the row grows. */
+.who { display:inline-flex; flex:none; align-self:flex-end; align-items:center; gap:5px; min-height:max(30px, var(--bf-touch-min, 0px)); padding:0 6px; border:0; border-radius:8px; background:transparent; color:inherit; font:inherit; font-size:var(--bf-font-ui-sm); cursor:pointer; }
+.who > i { width:8px; height:8px; background:var(--bf-accent); }
+.who:hover { background:color-mix(in srgb, var(--bf-accent) 18%, transparent); }
+.who:focus-visible { outline:2px solid var(--stage-focus, var(--bf-accent)); outline-offset:1px; }
+
+/* As the bar: put away for an open panel that leaves it little room, but not with a line in it, unless there is no room at all.
+   Its text is kept, and is back with the room. */
+@media (max-width:1149px) { :global([data-canvas-shell]:has(.aw-shell[data-open])) .dock:not(:has(textarea:not(:placeholder-shown))) { visibility:hidden; } }
+@media (max-width:767px) { :global([data-canvas-shell]:has(.aw-shell[data-open])) .dock { visibility:hidden; } }
+:global([data-canvas-shell][data-panel-fills]) .dock { visibility:hidden; }

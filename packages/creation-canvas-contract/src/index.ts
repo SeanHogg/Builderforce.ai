@@ -5,6 +5,7 @@ export * from './talktrack.js';
 export * from './world.js';
 export * from './objectFootprint.js';
 export * from './sessionArea.js';
+export * from './sessionMarks.js';
 // The World's ground as facts and the one rule for what may stand on it: the World lays by it, the API refuses by it.
 export * from './worldGround/index.js';
 // What people changed on that ground (the Build mode's layout of a workspace), and where a thing may be put.

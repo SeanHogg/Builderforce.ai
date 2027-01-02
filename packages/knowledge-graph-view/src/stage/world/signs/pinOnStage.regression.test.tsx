@@ -39,6 +39,13 @@ describe('pinOnStage', () => {
         pinOnStage({ x: 400, y: 590, ok: true }, SIZE, STAGE, low);
         expect(pinOnStage({ x: 400, y: 590, ok: true }, SIZE, STAGE, low)).toBeNull();
     });
+
+    it('regression: a plate that may not move hides where another stands, and takes no room', () => {
+        const placed: PlacedSign[] = [];
+        expect(pinOnStage({ x: 400, y: 300, ok: true }, SIZE, STAGE, placed, { still: true })).toEqual({ x: 400, y: 300 });
+        expect(pinOnStage({ x: 410, y: 300, ok: true }, SIZE, STAGE, placed, { still: true })).toBeNull();
+        expect(placed).toHaveLength(1);
+    });
 });
 
 describe('the place plates on the stage', () => {

@@ -2,6 +2,7 @@ import { useTranslations } from 'next-intl';
 import { ActivePlace } from '@/components/shell/ActivePlace';
 import type { ActivePlace as ActivePlaceModel } from '@/lib/navPlaces';
 import { TownRow, VisitRow } from './TownRow';
+import { putOpenMenuAway } from './useOpenMenu';
 import { useTowns } from './useTowns';
 
 interface NavAreasProps {
@@ -35,7 +36,7 @@ function Towns({ active, narrow, onNavigate }: { active: ActivePlaceModel; narro
           label={t('rail.world')}
           here={current === null}
           isPage={wholeWorld}
-          door={{ href: worldDoor.href, choose: (town) => { worldDoor.choose(town); onNavigate?.(); } }}
+          door={{ href: worldDoor.href, choose: (town) => { putOpenMenuAway();worldDoor.choose(town); onNavigate?.(); } }}
         />
       )}
       {towns.map(({ stage, rows }) => (

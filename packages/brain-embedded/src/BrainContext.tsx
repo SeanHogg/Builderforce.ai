@@ -63,6 +63,9 @@ export interface BrainPageContext {
    *  `?prompt=` seed). Distinct from a pending-prompt handoff — this is published
    *  by a page effect, not read from storage. */
   initialPrompt?: string;
+  /** Text for the composer, not to be sent: typed on the page before the drawer opened, or
+   *  handed back by a panel that closed without sending it. */
+  initialDraft?: string;
   /** Deep-link: one-shot work item to auto-link the opened chat to (the IDE
    *  `?ticket=<kind>:<ref>` seed). The docked Brain gets this as a direct prop; the
    *  floating drawer reads it here. */
@@ -126,6 +129,7 @@ export function BrainContextProvider({ children }: { children: React.ReactNode }
         next.extraSystem === prev.extraSystem &&
         next.initialChatId === prev.initialChatId &&
         next.initialPrompt === prev.initialPrompt &&
+        next.initialDraft === prev.initialDraft &&
         next.initialTicket === prev.initialTicket
       ) {
         return prev;

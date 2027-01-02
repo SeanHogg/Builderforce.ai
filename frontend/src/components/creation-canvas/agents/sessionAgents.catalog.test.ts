@@ -36,6 +36,14 @@ it.each(LOCALES)('%s words every step, action, tool, area and end', (locale) => 
   expect(KEYS.filter((key) => typeof sentence(key) !== 'string')).toEqual([]);
 });
 
+it.each(LOCALES)('regression: %s calls an area what the menu calls its town, and its lead by the same name', (locale) => {
+  const { nav, sessionAgents } = CATALOGS[locale] as unknown as { nav: { stage: Record<string, string> }; sessionAgents: { picker: Record<'section' | 'area', Record<string, string>> } };
+  for (const area of AGENT_AREAS) {
+    expect(sessionAgents.picker.section[area]).toBe(nav.stage[area]);
+    expect(sessionAgents.picker.area[area]).toContain(nav.stage[area]);
+  }
+});
+
 it.each(LOCALES)('regression: %s counts what an agent changes and what it reads each with its own plural', (locale) => {
   const { picker } = CATALOGS[locale]!.sessionAgents as { picker: { seat: { both: string } } };
   expect(picker.seat.both).toMatch(/\{changes, plural, .*\{reads, plural, /);

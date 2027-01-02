@@ -18,13 +18,9 @@ export interface BuildRowProps {
   stageOf: () => Element | null;
   /** The button the keyboard goes back to when the row goes. Keep it between renders. */
   backTo: () => HTMLElement | null;
-  /** What the row holds besides, before Done. */
-  more?: readonly IconBarItem[];
 }
 
-const NOTHING_MORE: readonly IconBarItem[] = [];
-
-function Row({ session, backTo, more = NOTHING_MORE }: Omit<BuildRowProps, 'stageOf'>) {
+function Row({ session, backTo }: Omit<BuildRowProps, 'stageOf'>) {
   const t = useTranslations('creationCanvas.worldBuild');
   const { mode } = useBuildState();
   const { canEdit: canLayout } = useLayoutState();
@@ -57,7 +53,6 @@ function Row({ session, backTo, more = NOTHING_MORE }: Omit<BuildRowProps, 'stag
       ...(one === 'landscape' && { expands: true, buttonRef: landscape }),
     })),
     { id: 'move', label: t('move'), title: t('moveTitle'), expands: true, buttonRef: move, run: () => toggle('move') },
-    ...more,
     { id: 'done', label: t('done'), run: leaveBuild },
   ];
   return <div ref={row} className={`aw-stage-head ${styles.place}`} data-testid="world-build-row">

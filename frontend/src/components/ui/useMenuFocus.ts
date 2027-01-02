@@ -6,10 +6,13 @@ import { useEffect, useRef, type RefObject } from 'react';
 const TABBABLE = 'a[href], button, input, select, textarea, summary, [tabindex]';
 
 /** The controls Tab stops at in `layer`, in order. */
-function tabStops(layer: HTMLElement): HTMLElement[] {
+export function tabStops(layer: HTMLElement): HTMLElement[] {
   return [...layer.querySelectorAll<HTMLElement>(TABBABLE)]
     .filter((control) => control.tabIndex >= 0 && !control.matches(':disabled') && control.checkVisibility?.() !== false);
 }
+
+/** How many frames a menu is given to have something that takes the keyboard: about half a second. */
+const TRIES = 30;
 
 /**
  * The keyboard for a menu that is drawn at the end of the page: it is taken to the menu's first control, and back to the button that
@@ -23,7 +26,15 @@ export function useMenuFocus(open: boolean, layer: RefObject<HTMLElement | null>
   useEffect(() => { leave.current = onLeave; });
   useEffect(() => {
     if (!open) return undefined;
-    const frame = requestAnimationFrame(() => layer.current?.querySelector<HTMLElement>(first)?.focus());
+    let frame = 0;
+    const take = (tries: number) => {
+      layer.current?.querySelector<HTMLElement>(first)?.focus();
+      const at = document.activeElement;
+      if (tries === 0 || layer.current?.contains(at)) return;
+      // Not taken yet: what the menu holds is still to be placed or to come. Once the person has gone elsewhere it is left there.
+      frame = requestAnimationFrame(() => { if (document.activeElement === at) take(tries - 1); });
+    };
+    frame = requestAnimationFrame(() => take(TRIES));
     return () => cancelAnimationFrame(frame);
   }, [open, view, layer, first]);
   useEffect(() => {

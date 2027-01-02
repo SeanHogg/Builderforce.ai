@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
 /** regression: the whole World has the World's own header, signed in or not, with nothing in it that acts on a board hidden behind the page. */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { BoardHeaderAttention, BoardHeaderSlot } from '@/components/shell/BoardHeaderSlot';
 
-const seen = vi.hoisted(() => ({ signedIn: true, open: false, setOpen: vi.fn(), members: [] as unknown[] }));
+const seen = vi.hoisted(() => ({ signedIn: true, workspace: true, wall: vi.fn(), open: false, setOpen: vi.fn(), members: [] as unknown[] }));
 
 vi.mock('@/lib/AuthContext', () => {
-  const member = { isAuthenticated: true, tenant: { id: 't' } }, guest = { isAuthenticated: false, tenant: null };
-  const auth = () => (seen.signedIn ? member : guest);
+  const member = { isAuthenticated: true, tenant: { id: 't' } }, guest = { isAuthenticated: false, tenant: null }, unplaced = { isAuthenticated: true, tenant: null };
+  const auth = () => (!seen.signedIn ? guest : seen.workspace ? member : unplaced);
   return { useAuth: auth, useOptionalAuth: auth };
 });
 vi.mock('@/lib/brain', () => ({ useOptionalBrainContext: () => ({ open: seen.open, setOpen: seen.setOpen }) }));
@@ -19,12 +19,16 @@ vi.mock('@/lib/knowledge/useAgentWorldCopy', () => ({ useAgentWorldCopy: () => (
 vi.mock('@/components/TenantProjectSwitcher', () => ({ TenantProjectSwitcher: () => <div data-testid="workspace" /> }));
 vi.mock('@/components/navigation/useRecentBoards', () => ({ useRecentBoards: () => ({ entries: [{ id: 'a', title: 'App A' }], loading: false, failed: false }) }));
 vi.mock('@/components/navigation/useNewCanvas', () => ({ useNewCanvas: () => ({ newCanvas: () => true }) }));
-vi.mock('@/components/apps/CanvasAppPanel', () => ({ CanvasAppPanel: () => null }));
+vi.mock('@/lib/localFirst/useStudioSyncStatus', () => ({ useStudioSyncStatus: () => ({ state: 'idle', pending: 0 }) }));
+vi.mock('@/components/RoleGate', () => ({ RoleGate: ({ children }: { children: ReactNode }) => children }));
+vi.mock('@/components/usePlanLimitWall', () => ({ usePlanLimitWall: () => ({ show: seen.wall }) }));
+vi.mock('@/components/InviteTeamMembers', () => ({
+  InviteTeamMembers: ({ tenantId, onPlanLimit }: { tenantId: string; onPlanLimit?: (error: unknown) => void }) => <p data-testid="invite" onClick={() => onPlanLimit?.('full')}>{tenantId}</p>,
+}));
+vi.mock('@/components/apps/CanvasAppPanel',() => ({ CanvasAppPanel: () => null }));
 
 import { installPhoneViewport } from '@/test/phoneViewport';
-import { openWorldLayout } from '@/lib/canvas/worldLayoutStore';
 import { WorldHeaderToolsProvider } from '../chrome/worldHeaderTools';
-import { buildState, leaveBuild } from '../worldBuild/worldBuildStore';
 import { WholeWorldHeader } from './WholeWorldHeader';
 
 const teammate = (id: string, name: string, role: string | null = null) => ({
@@ -43,38 +47,89 @@ const parts = () => [...screen.getByTestId('agent-world-header').querySelectorAl
 const people = () => screen.getByRole('button', { name: 'team.barLabel' });
 
 beforeEach(() => {
-  Object.assign(seen, { signedIn: true, open: false, members: [] });
+  Object.assign(seen, { signedIn: true, workspace: true, open: false, members: [] });
   seen.setOpen.mockReset();
+  seen.wall.mockReset();
 });
+function openShare() {
+  render(<Shell />);
+  fireEvent.click(screen.getByRole('button', { name: 'creationCanvas.workspaceViews.topBar.share' }));
+  return within(screen.getByTestId('whole-world-share'));
+}
 
-it.each([true, false])('regression: project, Build, a phone\'s New, people and Brain stand in it, and neither Saved nor Share (signed in: %s)', (signedIn) => {
+it.each([true, false])('regression: project, a phone\'s New, saved, people, Share and Brain stand in it, and Build is in the bar over the ground (signed in: %s)', (signedIn) => {
   seen.signedIn = signedIn;
   render(<Shell />);
-  expect(parts()).toEqual(['project', 'build', 'new', 'people', 'brain']);
+  expect(parts()).toEqual(expect.arrayContaining(['project', 'new', 'saved', 'people', 'share', 'brain']));
+  expect(parts()).toHaveLength(6);
+  const order = parts();
+  expect(order.indexOf('people')).toBeGreaterThan(order.indexOf('saved'));
+  expect(order.indexOf('share')).toBeGreaterThan(order.indexOf('people'));
+  expect(order.at(-1)).toBe('brain');
 });
 
-it('regression: on a phone Build stands in the project menu, which closes once Build is on', () => {
-  openWorldLayout(null);
+it('regression: signed out it says that this is a local preview, and signed in how the work stands with the server', () => {
+  seen.signedIn = false;
+  const { unmount } = render(<Shell />);
+  expect(screen.getByText('creationCanvas.wholeWorld.localPreview')).toBeInTheDocument();
+  unmount();
+  seen.signedIn = true;
+  render(<Shell />);
+  expect(screen.queryByText('creationCanvas.wholeWorld.localPreview')).toBeNull();
+  expect(screen.getByRole('status', { name: 'creationCanvas.sync.state.idle' })).toBeInTheDocument();
+});
+
+it('regression: Share copies the link of the World and invites to the workspace', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+  try {
+    const panel = openShare();
+    expect(panel.getByTestId('invite')).toHaveTextContent('t');
+    await act(async () => { fireEvent.click(panel.getByRole('button', { name: 'common.copyLink' })); });
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/create`);
+    expect(panel.getByRole('button', { name: 'common.copied' })).toBeInTheDocument();
+  } finally { Reflect.deleteProperty(navigator, 'clipboard'); }
+});
+
+it('regression: where the link cannot be copied it stands there to be selected, and does not go away', async () => {
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn().mockRejectedValue(new Error('no')) } });
+  vi.useFakeTimers();
+  try {
+    const panel = openShare();
+    await act(async () => { fireEvent.click(panel.getByRole('button', { name: 'common.copyLink' })); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+    const link = panel.getByRole('textbox', { name: 'creationCanvas.wholeWorld.linkLabel' });
+    expect(link).toHaveValue(`${window.location.origin}/create`);
+    expect(link).toHaveAttribute('readonly');
+  } finally { vi.useRealTimers(); Reflect.deleteProperty(navigator, 'clipboard'); }
+});
+
+it('regression: an invitation past the plan\'s seats shows what the plan allows', () => {
+  fireEvent.click(openShare().getByTestId('invite'));
+  expect(seen.wall).toHaveBeenCalledWith('full');
+});
+
+it('regression: signed in without a workspace, Share offers to choose one, not to sign in', () => {
+  seen.workspace = false;
+  const panel = openShare();
+  expect(panel.queryByTestId('invite')).toBeNull();
+  expect(panel.queryByRole('button', { name: 'creationCanvas.wholeWorld.signIn' })).toBeNull();
+  expect(panel.getByRole('link', { name: 'creationCanvas.wholeWorld.chooseWorkspace' })).toHaveAttribute('href', '/tenants');
+});
+
+it('regression: its project menu opens with no session marked as the one on screen, and has Share, which a phone\'s header has no room for', () => {
+  seen.signedIn = false;
   const phone = installPhoneViewport(360);
   try {
     render(<Shell />);
-    expect(screen.queryByTestId('whole-world-build')).toBeNull();
     fireEvent.click(within(screen.getByTestId('project-menu')).getByRole('button'));
-    fireEvent.click(within(screen.getByTestId('agent-world-header-fold')).getByTestId('whole-world-build'));
-    expect(buildState().on).toBe(true);
-    expect(screen.queryByTestId('agent-world-header-fold')).toBeNull();
-  } finally {
-    act(() => leaveBuild());
-    phone.restore();
-  }
-});
-
-it('regression: its project menu opens with no session marked as the one on screen, and offers no Share', () => {
-  render(<Shell />);
-  fireEvent.click(within(screen.getByTestId('project-menu')).getByRole('button'));
-  expect(screen.getByTestId('workspace')).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'App A' })).not.toHaveAttribute('aria-current');
-  expect(screen.queryByTestId('project-switcher-share')).toBeNull();
+    expect(screen.getByRole('link', { name: 'App A' })).not.toHaveAttribute('aria-current');
+    fireEvent.click(screen.getByTestId('project-switcher-share'));
+    // Signed out, an invitation needs an account first.
+    const panel = within(screen.getByTestId('whole-world-share'));
+    expect(panel.queryByTestId('invite')).toBeNull();
+    expect(panel.getByRole('button', { name: 'creationCanvas.wholeWorld.signIn' })).toBeInTheDocument();
+  } finally { phone.restore(); }
 });
 
 it('regression: a guest has no workspace to choose in it', () => {

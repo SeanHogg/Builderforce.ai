@@ -188,11 +188,17 @@ export class SessionWork {
 
   private boardChanged(board: WorkedSession, ...others: readonly WorkedSession[]): Promise<void> {
     const { id: sessionId, tenantId } = board;
+    const written = Promise.resolve().then(() => writeBoardSnapshot(this.db, tenantId, sessionId));
     return this.follow([board, ...others], {
       ...this.listSteps(tenantId),
       ...this.deviceStep([board, ...others]),
+      // The World's list tells what stands on the board as the snapshot leaves it, so it is read again after that.
+      world: async () => {
+        await Promise.allSettled([written]);
+        await worldSessionsChanged(this.env, tenantId);
+      },
       snapshot: async () => {
-        await writeBoardSnapshot(this.db, tenantId, sessionId);
+        await written;
         await pruneBoardHistory(this.db, this.env, { tenantId, sessionId });
       },
     });

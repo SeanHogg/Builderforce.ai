@@ -7,10 +7,13 @@ const seen = vi.hoisted(() => ({ signedIn: true }));
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations'))
   .realCatalogIntlMock((await import('@/i18n/messages/en.json')).default as Record<string, unknown>));
 vi.mock('@/lib/AuthContext', () => ({ useOptionalAuth: () => ({ isAuthenticated: seen.signedIn }) }));
+vi.mock('@/components/navigation/useNewCanvas', () => ({ useNewCanvas: () => ({ newCanvas: vi.fn() }) }));
+vi.mock('@/lib/canvas/WorldSessionsContext', () => ({ sessionsOnGround: () => null, useWorldSessions: () => null }));
 
 import { openWorldLayout, worldLayoutState } from '@/lib/canvas/worldLayoutStore';
+import { WholeWorldBar } from '../worldBoard/WholeWorldBar';
+import { WorldViewsSlotProvider } from '../worldBoard/worldViewsSlot';
 import { changeLayout, forgetBuildHistory } from './buildHistory';
-import { WholeWorldBuild } from './WholeWorldBuild';
 import { buildState, leaveBuild } from './worldBuildStore';
 
 const asked = vi.fn();
@@ -24,9 +27,11 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); leaveBuild(); forgetBuildHistory(); vi.unstubAllGlobals(); });
 
-const open = () => render(<><header><WholeWorldBuild /></header><div data-whole-world=""><div className="aw-stage" /></div></>);
-const button = () => screen.getByTestId('whole-world-build');
+const open = () => render(<div data-canvas-shell=""><div className="aw-stage" /><WorldViewsSlotProvider><WholeWorldBar openTab={vi.fn()} /></WorldViewsSlotProvider></div>);
+const bar = () => within(screen.getByRole('toolbar', { name: 'Arrange and view the ground' }));
+const button = () => screen.getByTestId('world-build');
 const row = () => within(screen.getByRole('toolbar', { name: 'Build: what to move' }));
+const step = (id: 'undo' | 'redo') => bar().getAllByRole('button').find((one) => one.getAttribute('data-iconbar-item') === id)!;
 const lamps = () => Object.keys(worldLayoutState().layout.decor);
 
 it('regression: with no session open Build has the same row on the World\'s stage, and says what needs a session', () => {
@@ -34,7 +39,8 @@ it('regression: with no session open Build has the same row on the World\'s stag
   fireEvent.click(button());
   expect(button()).toHaveAttribute('aria-pressed', 'true');
   expect(container.querySelector('.aw-stage')).toContainElement(screen.getByTestId('world-build-row'));
-  expect(row().getAllByRole('button').map((one) => one.textContent)).toEqual(['Object', 'System', 'Session', 'Landscape', 'Move here…', 'Undo', 'Redo', 'Done']);
+  // The steps back and forward are the bar's, once.
+  expect(row().getAllByRole('button').map((one) => one.textContent)).toEqual(['Object', 'System', 'Session', 'Landscape', 'Move here…', 'Done']);
   expect(screen.getByRole('status')).toHaveTextContent('Drag a building, town, kiosk or HQ. Drag empty ground to pan.');
   const system = row().getByRole('button', { name: 'System' });
   expect(system).toHaveAttribute('aria-disabled', 'true');
@@ -46,16 +52,16 @@ it('regression: with no session open Build has the same row on the World\'s stag
   expect(button()).toHaveFocus();
 });
 
-it('regression: its steps are taken back and done again from the row and with the keys, as on a board', async () => {
+it('regression: its steps are taken back and done again from the bar and with the keys, as on a board', async () => {
   open();
   fireEvent.click(button());
-  expect(row().getByRole('button', { name: 'Undo' })).toHaveAttribute('aria-disabled', 'true');
+  expect(step('undo')).toHaveAttribute('aria-disabled', 'true');
   await act(async () => { await changeLayout({ decor: { 'd-1': { kind: 'lamp', x: 1, z: 2 } } }); });
-  fireEvent.click(row().getByRole('button', { name: 'Undo' }));
-  await waitFor(() => expect(row().getByRole('button', { name: 'Redo' })).not.toHaveAttribute('aria-disabled'));
+  fireEvent.click(step('undo'));
+  await waitFor(() => expect(step('redo')).not.toHaveAttribute('aria-disabled'));
   expect(lamps()).toEqual([]);
-  fireEvent.click(row().getByRole('button', { name: 'Redo' }));
-  await waitFor(() => expect(row().getByRole('button', { name: 'Undo' })).not.toHaveAttribute('aria-disabled'));
+  fireEvent.click(step('redo'));
+  await waitFor(() => expect(step('undo')).not.toHaveAttribute('aria-disabled'));
   expect(lamps()).toEqual(['d-1']);
   await act(async () => { fireEvent.keyDown(window, { key: 'z', ctrlKey: true }); });
   expect(lamps()).toEqual([]);

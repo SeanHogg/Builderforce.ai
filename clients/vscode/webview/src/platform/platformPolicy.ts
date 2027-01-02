@@ -9,6 +9,7 @@ import {
   platformApiPath,
   platformHttpUrl,
   platformRequestMethod,
+  platformRequestNeedsAccount,
   platformRequestRefusal,
   type InferenceMode,
   type PlatformCapability,
@@ -23,6 +24,9 @@ import { onInit } from '../bridge/bridgeState';
  * (`webviewHostBridge`) pushes its snapshot AND its mode, and a request is decided by the
  * SAME shared gate (`platformRequestRefusal`) as the host's global fetch, the web app and
  * Rovr — so a signed-in Hybrid run's writes are not refused here and let through there.
+ *
+ * The host sends nothing of an account's while nobody is signed in (`allowsBackgroundPlatformRequests`), and neither does this
+ * page: such a request is answered "signed out" here, before the network, and goes out again once an init frame names a session.
  */
 const policy = createPlatformPolicy();
 /** Refused (`local-only`) until the host names the mode. */
@@ -32,8 +36,8 @@ const origins = new Set<string>(BUILDERFORCE_PLATFORM_ORIGINS);
 const defaultGateway = new URL(EDITOR_GATEWAY_BASE);
 let gateway = defaultGateway;
 let installed = false;
-/** Whether the host says a session exists; refused until the init frame names it. */
-let signedIn = false;
+/** Whether the host says a session exists. Undefined until an init frame names it: no capability, and nothing answered for it. */
+let signedIn: boolean | undefined;
 
 export const webviewPlatformPolicy = () => policy;
 
@@ -47,7 +51,7 @@ export function webviewCapabilityInputs(): CapabilityInputs {
   const snapshot = policy.snapshot();
   const reachable = mode !== 'local-only';
   return {
-    signedIn,
+    signedIn: signedIn === true,
     synchronize: reachable && snapshot.synchronize,
     gatewayInference: reachable && snapshot.gatewayInference,
     connectedFeatures: reachable && snapshot.connectedFeatures,
@@ -105,6 +109,21 @@ function refusalFor(url: URL, method: string): PlatformCapability | null {
   return platformRequestRefusal({ pathname: platformApiPath(url, gateway, defaultGateway), method }, { mode, snapshot: policy.snapshot() });
 }
 
+/** The host says nobody is signed in, and only an account gets an answer to this platform request. */
+function wantsSession(url: URL, method: string): boolean {
+  return signedIn === false && platformRequestNeedsAccount({ pathname: platformApiPath(url, gateway, defaultGateway), method });
+}
+
+/** The request names its own caller: a guest's or an invitation's token, or one the host minted before its frame came. */
+function carriesCredential(input: string | URL | Request, init?: RequestInit): boolean {
+  const headers = init?.headers ?? (typeof Request !== 'undefined' && input instanceof Request ? input.headers : undefined);
+  return new Headers(headers).has('Authorization');
+}
+
+/** What the platform says to an account's request without one. Every client of this page already reads it as "signed out", not as a fault. */
+const signedOutAnswer = (): Response =>
+  new Response(JSON.stringify({ error: 'signed_out', code: 'signed_out' }), { status: 401, headers: { 'Content-Type': 'application/json' } });
+
 export function installWebviewPlatformPolicy(): void {
   if (installed) return;
   installed = true;
@@ -123,7 +142,13 @@ export function installWebviewPlatformPolicy(): void {
     if (!parsed) return nativeFetch(input, init);
     if (!origins.has(parsed.origin)) return nativeFetch(input, init);
     const method = platformRequestMethod(input, init);
-    return guarded(input, init, classifyPlatformRequest(platformApiPath(parsed, gateway, defaultGateway), method));
+    const capability = classifyPlatformRequest(platformApiPath(parsed, gateway, defaultGateway), method);
+    // What the mode refuses is refused as ever, by the guard.
+    if (!refusalFor(parsed, method) && wantsSession(parsed, method) && !carriesCredential(input, init)) {
+      requests.record({ capability, url: parsed.href, outcome: 'blocked', at: new Date().toISOString() });
+      return Promise.resolve(signedOutAnswer());
+    }
+    return guarded(input, init, capability);
   }) as typeof fetch;
 
   const NativeWebSocket = globalThis.WebSocket;
@@ -132,7 +157,7 @@ export function installWebviewPlatformPolicy(): void {
       constructor(url: string | URL, protocols?: string | string[]) {
         const parsed = platformHttpUrl(url, globalThis.location?.href);
         if (parsed && origins.has(parsed.origin)) {
-          const refused = refusalFor(parsed, 'GET');
+          const refused = refusalFor(parsed, 'GET') ?? (wantsSession(parsed, 'GET') ? 'connected-feature' : null);
           requests.record({
             capability: refused ?? classifyPlatformRequest(platformApiPath(parsed, gateway, defaultGateway)),
             url: parsed.href,

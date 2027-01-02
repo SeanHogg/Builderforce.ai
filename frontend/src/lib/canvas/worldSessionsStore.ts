@@ -3,7 +3,7 @@
  * areas. ONE copy: the stage's World and the whole World stand on the same ground, so a session moved in one has moved in the other.
  */
 import type { BoardFit } from '@builderforce/knowledge-graph-view';
-import type { SessionArea, WorldSessionRow, WorldSessionsResponse } from '@builderforce/creation-canvas-contract';
+import type { SessionArea, SessionMark, WorldSessionRow, WorldSessionsResponse } from '@builderforce/creation-canvas-contract';
 import { creationSessionsApi } from '@/lib/builderforceApi';
 import { recordedFailure } from '@/lib/reportError';
 import { readOnReturn } from './readOnReturn';
@@ -14,20 +14,41 @@ export interface WorldSessionsState {
   whose: string | null;
   /** Null until it is read. */
   answer: WorldSessionsResponse | null;
+  /** It could not be read, and no answer was there before: `answer` stands in for one. */
+  unreadable: boolean;
   fits: ReadonlyMap<string, BoardFit>;
+  /** What stands on the boards that were opened here, which the list learns of only later (`marksNow`). */
+  boards: ReadonlyMap<string, BoardMarks>;
   /** What was first told of each session: the ground stays laid by it, so nobody moves because somebody's board grew. */
   listed: ReadonlyMap<string, Listing>;
   /** Where the sessions nobody placed stood last, and whose record of it this is. Null until one is opened. */
   seats: { whose: string | null; at: WorldSeats } | null;
   /** How many answers the page's own list asked for (`readShownWorld`). It moves together with such an answer, whatever that says. */
   listReads: number;
+  /** How many answers there were, whoever asked. */
+  answers: number;
 }
 type Listing = Pick<WorldSessionRow, 'objectCount' | 'extent'>;
+type Marks = WorldSessionRow['marks'];
+/** `revision`: the one the board showed; absent when it is not known. `from`: the answer that the list told of the session by then. */
+interface BoardMarks { marks: readonly SessionMark[]; revision?: number; from: unknown }
+type ListedMarks = Pick<WorldSessionRow, 'marks' | 'marksWithheld' | 'revision'>;
+
+const sameMarks = (a: Marks, b: Marks): boolean => a === b || JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+/**
+ * What stands in a session now: as its board was last seen here, unless the list has seen a later revision of it. Where either of them
+ * does not say its revision, the board holds only until the list is answered again. What is withheld from the viewer stays so.
+ */
+export function marksNow(board: BoardMarks | undefined, listed: ListedMarks, from: unknown): Marks {
+  if (!board || listed.marksWithheld) return listed.marks;
+  const holds = board.revision !== undefined && listed.revision !== undefined ? board.revision >= listed.revision : board.from === from;
+  return holds ? board.marks : listed.marks;
+}
 
 /** The ground of somebody with no workspace, and of a list that could not be read: the boards that are open still stand. */
 export const NO_SESSIONS: WorldSessionsResponse = { sessions: [], taken: [] };
 
-let state: WorldSessionsState = { whose: null, answer: null, fits: new Map(), listed: new Map(), seats: null, listReads: 0 };
+let state: WorldSessionsState = { whose: null, answer: null, unreadable: false, fits: new Map(), boards: new Map(), listed: new Map(), seats: null, listReads: 0, answers: 0 };
 const listeners = new Set<() => void>();
 function set(patch: Partial<WorldSessionsState>): void {
   state = { ...state, ...patch };
@@ -50,7 +71,7 @@ export const worldSessionsState = (): WorldSessionsState => state;
 
 /** Reads the ground again. An answer for somebody who is not the one here any more is not kept. */
 export async function readWorldSessions(whose: string, byList = false): Promise<void> {
-  if (state.whose !== whose) set({ whose, answer: null, fits: new Map(), listed: new Map() });
+  if (state.whose !== whose) set({ whose, answer: null, unreadable: false, fits: new Map(), boards: new Map(), listed: new Map() });
   const turn = ++asked;
   returning.begun();
   const fresh = await creationSessionsApi.world().catch(recordedFailure('Reading the sessions on the ground', null));
@@ -59,8 +80,11 @@ export async function readWorldSessions(whose: string, byList = false): Promise<
     newest = turn;
     // Only what the last answer still had: a board the workspace never listed is a draft, or not accepted yet.
     const still = new Set(fresh.sessions.map(({ id }) => id)), gone = state.answer?.sessions.filter(({ id }) => !still.has(id)) ?? [];
-    set({ answer: fresh, fits: without(state.fits, gone), listed: without(state.listed, gone), listReads: state.listReads + (byList ? 1 : 0) });
-  } else if (!state.answer) set({ answer: NO_SESSIONS });
+    set({
+      answer: fresh, unreadable: false, fits: without(state.fits, gone), boards: without(state.boards, gone), listed: without(state.listed, gone),
+      listReads: state.listReads + (byList ? 1 : 0), answers: state.answers + 1,
+    });
+  } else if (!state.answer) set({ answer: NO_SESSIONS, unreadable: true });
 }
 
 function without<Value>(of: ReadonlyMap<string, Value>, gone: readonly { id: string }[]): ReadonlyMap<string, Value> {
@@ -107,4 +131,11 @@ export const noteWorldTitle = (whose: string, id: string, title: string): void =
 
 export function noteBoardFit(id: string, fit: BoardFit): void {
   set({ fits: new Map(state.fits).set(id, fit) });
+}
+
+/** What stands on a board that is open here, at this revision of it, and the answer that lists it now (`marksNow`). The same again changes nothing. */
+export function noteBoardMarks(id: string, board: BoardMarks): void {
+  const before = state.boards.get(id);
+  if (before && before.revision === board.revision && sameMarks(before.marks, board.marks)) return;
+  set({ boards: new Map(state.boards).set(id, board) });
 }

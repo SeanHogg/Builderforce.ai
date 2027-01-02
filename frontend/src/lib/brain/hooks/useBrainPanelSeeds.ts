@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import type { ComposerDraftStore } from '@seanhogg/builderforce-brain-embedded';
 import type { useBrainChats, useBrainConversation } from '@/lib/brain';
 import { brain, type TicketKind } from '@/lib/builderforceApi';
 import { dispatchBrainDataChanged } from '@/lib/brain/brainDataEvent';
 import { nextSeedPromptStep } from '@/lib/brain/seedPrompt';
+import { recordedFailure } from '@/lib/reportError';
+import { useSeededDraft, type BrainSeed } from './useSeededDraft';
 
 /**
  * The panel's one-shot entry seeds: a deep-linked chat (`?chat=`), a work item to
@@ -20,6 +23,9 @@ export function useBrainPanelSeeds({
   viewingProjectId,
   showChatTab,
   requestTurn,
+  draftStore,
+  initialDraft,
+  onSeed,
 }: {
   chats: ReturnType<typeof useBrainChats>;
   conv: ReturnType<typeof useBrainConversation>;
@@ -34,7 +40,15 @@ export function useBrainPanelSeeds({
   /** THE first-run gate (`useWebTurnGate`): the seed prompt is a turn like a typed one —
    *  held behind the question until the person chose where models run. */
   requestTurn: (send: () => void) => boolean;
+  /** The composer's text: where a handed-over draft lands, and an unsent seed comes back to. */
+  draftStore: ComposerDraftStore;
+  initialDraft: string | undefined;
+  onSeed: ((seed: BrainSeed) => void) | undefined;
 }) {
+  const { sendSeed } = useSeededDraft({ initialDraft, onSeed, ready: true, read: draftStore.get, write: draftStore.set });
+  /** Whether a prompt was handed to this panel: it owns the selection, sent or not. */
+  const [seeded, setSeeded] = useState(false);
+  if (!seeded && initialPrompt?.trim()) setSeeded(true);
   // Apply ?chat= deep link once chats are available.
   useEffect(() => {
     if (initialChatId == null || chats.loading) return;
@@ -64,7 +78,10 @@ export function useBrainPanelSeeds({
         if (chatId == null) return;
         await brain.linkChatTicket(chatId, { kind: initialTicket.kind as TicketKind, ref: initialTicket.ref, linkType: 'linked' });
         dispatchBrainDataChanged({ domain: 'brain', method: 'link' });
-      } catch { /* best-effort auto-link — a failure never blocks the chat */ }
+      } catch (error) {
+        // A failed link never blocks the chat: it is reported, and the seed prompt goes on.
+        recordedFailure('Linking the work item Brain was opened with', undefined)(error);
+      }
       finally { setTicketReady(true); }
     })();
   }, [initialTicket, initialChatId, chats, pinnedProjectId, viewingProjectId]);
@@ -80,6 +97,8 @@ export function useBrainPanelSeeds({
   const initialPromptClearedRef = useRef(false);
   useEffect(() => {
     const text = initialPrompt?.trim() ?? '';
+    // Consumed: the next one, if any, is a new seed.
+    if (!text) initialPromptSentRef.current = initialPromptClearedRef.current = false;
     const step = nextSeedPromptStep({
       prompt: text,
       ready: ticketReady && !chats.loading,
@@ -99,6 +118,7 @@ export function useBrainPanelSeeds({
     if (!isPage) showChatTab();
     // Through THE first-run gate, the same one the composer's Send passes: never chosen ⇒
     // the question shows in this panel's composer and the seed is sent once they answer.
-    requestTurn(() => { void conv.send(text); });
-  }, [initialPrompt, conv, ticketReady, initialChatId, initialTicket, isPage, chats, showChatTab, requestTurn]);
+    requestTurn(() => sendSeed(text, conv.send));
+  }, [initialPrompt, conv, ticketReady, initialChatId, initialTicket, isPage, chats, showChatTab, requestTurn, sendSeed]);
+  return { seeded };
 }

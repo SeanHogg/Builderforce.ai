@@ -9,6 +9,8 @@ import type { CreationObjectKind } from '../types';
 /** Adds one object from the bar over the ground. */
 export async function addWorldObject(kind: CreationObjectKind): Promise<void> {
   fireEvent.click(await screen.findByTestId('canvas-quick-add'));
+  // It opens on the popular ones; Everything lists each object once.
+  fireEvent.click(screen.getByTestId('canvas-picker-group-all'));
   fireEvent.click(screen.getByTestId(`canvas-picker-${kind}`));
 }
 

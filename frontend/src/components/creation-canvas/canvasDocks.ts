@@ -22,7 +22,7 @@ export interface CanvasDockDef {
 
 /**
  * THE one frontend table of the canvas's connector docks, keyed by the shared dock list (`CANVAS_DOCK_IDS`, whose order is
- * `CANVAS_DOCKS`'s order). The World (`BoardAgentWorld`) and the board menu (`CanvasBoardMenuBody`) both read it.
+ * `CANVAS_DOCKS`'s order). The World (`everyWorldPlaces`) and the board menu (`CanvasBoardMenuBody`) both read it.
  */
 export const CANVAS_DOCK_DEFS: Readonly<Record<CanvasDockKey, CanvasDockDef>> = {
   files: { titleKey: 'creationCanvas.files.title', icon: { name: 'canvas-files' }, menu: 'view', needsAccount: false },

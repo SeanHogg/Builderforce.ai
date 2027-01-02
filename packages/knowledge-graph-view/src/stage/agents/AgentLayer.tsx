@@ -5,6 +5,7 @@ import type { WorldActivity } from '../../viewSpec/worldActivity';
 import type { AgentWorldCopy } from '../../viewSpec/agentWorldTypes';
 import { WorldAskCard } from '../../viewSpec/WorldAskCard';
 import { agentSwatch } from '../../viewSpec/agentColours';
+import { prefersReducedMotion } from '../../environment';
 import { pathOf } from '../../graphModel';
 import type { Placement } from '../types';
 import type { StageBus } from '../anchor/stageBus';
@@ -197,7 +198,7 @@ export function AgentPlates({ activity, layout, bus }: { activity: WorldActivity
         const far = cameraDistance(projector) > ZOOM_BANDS.far;
         const now = performance.now(), dt = Math.min(.1, last.current ? (now - last.current) / 1000 : 1);
         last.current = now;
-        const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const reduced = prefersReducedMotion();
         const occupied: ScreenBox[] = [...chrome.get(root, projector.key)], items: PackItem[] = [];
         const { head, foot } = points, walkers = figureWalkers(bus);
         layout.frame.poses.forEach(pose => {

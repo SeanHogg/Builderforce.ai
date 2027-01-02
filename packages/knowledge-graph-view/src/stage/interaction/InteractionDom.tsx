@@ -60,8 +60,8 @@ export function InteractionDom(p: InteractionDomProps) {
     const walking = p.mode === 'walk', gripping = p.mode === 'design' && !use;
     const picked = usePicked(p, use);
     const { barTarget } = picked;
-    // While its bar steps aside for a tool, the picked object's badge comes first: it is where the keyboard goes.
-    const asked = new Set([p.over, p.focus, use && picked.key].filter((k): k is string => !!k));
+    // The object under the pointer shows its badge. While its bar steps aside for a tool, the picked object's comes first: it is where the keyboard goes.
+    const asked = new Set([p.over, p.focus, p.hover?.key, use && picked.key].filter((k): k is string => !!k));
     const kept = useFocusKept(root, !!use);
 
     // Esc on the bar lets go, and focus returns to the object's badge.

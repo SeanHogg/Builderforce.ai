@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GuestAccountPrompt } from './GuestAccountPrompt';
-import { noteSignedOutRead, resetGuestWall } from '@/domains/guest/application/guestWall';
+import { askForAccount, noteSignedOutRead, resetGuestWall } from '@/domains/guest/application/guestWall';
 import en from '@/i18n/messages/en.json';
 
 const mocks = vi.hoisted(() => ({ signedIn: false, ready: true }));
@@ -86,6 +86,18 @@ describe('GuestAccountPrompt', () => {
 
     render(<GuestAccountPrompt placement="shell" />);
     expect(document.querySelectorAll('[data-guest-wall="shell"]').length).toBe(1);
+  });
+
+  it('regression: a press that asks for an account is answered also beside an invitation in the page, until it is closed', () => {
+    meetWallOn('/');
+    render(<><GuestAccountPrompt placement="shell" /><GuestAccountPrompt /></>);
+    const shell = () => document.querySelector('[data-guest-wall="shell"]');
+    expect(shell()).toBeNull();
+    act(() => askForAccount());
+    expect(shell()).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'common.close' }));
+    expect(shell()).toBeNull();
+    expect(document.querySelector('[data-guest-wall="inline"]')).toBeTruthy();
   });
 
   it('stands the catch-all in the CENTRE, not in whatever corner a full-screen surface left free', () => {

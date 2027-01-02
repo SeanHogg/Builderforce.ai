@@ -44,7 +44,7 @@ export interface LocalCreationSnapshot {
   timeline?: Array<{ clientMessageId: string; role: 'user' | 'assistant' | 'system'; body: string; metadata?: { scope?: string; objectIds?: string[]; model?: string; error?: boolean; authoredBy?: { kind: 'agent' | 'brain' | 'human'; ref: string; name: string } }; createdAt: string }>;
   nodes: CanvasObject[];
   edges: Edge[];
-  viewport?: { x: number; y: number; zoom: number };
+  viewport?: { x: number; y: number; zoom: number; own?: true };
   updatedAt: string;
 }
 

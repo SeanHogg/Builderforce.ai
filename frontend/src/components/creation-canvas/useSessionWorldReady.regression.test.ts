@@ -57,6 +57,27 @@ it('regression: leaving the page is safe in a browser that cannot take an idle r
   expect(spies.load).not.toHaveBeenCalled();
 });
 
+it('regression: what the page itself shows comes first, then the session\'s World and its board', async () => {
+  let shown: () => void = () => {};
+  const after = new Promise<void>((done) => { shown = done; }), board = vi.fn(async () => undefined);
+  renderHook(() => useSessionWorldReady(after, board));
+  await Promise.resolve();
+  expect(idle).toBeNull();
+  shown();
+  await vi.waitFor(() => expect(idle).not.toBeNull());
+  expect(board).not.toHaveBeenCalled();
+  idle!();
+  expect([spies.load.mock.calls.length, board.mock.calls.length]).toEqual([1, 1]);
+});
+
+it('regression: a page left before its own World has come loads nothing more', async () => {
+  const after = Promise.resolve();
+  renderHook(() => useSessionWorldReady(after)).unmount();
+  await after;
+  await Promise.resolve();
+  expect(idle).toBeNull();
+});
+
 it('records a load that failed', async () => {
   const lost = new Error('no connection');
   spies.load.mockRejectedValue(lost);

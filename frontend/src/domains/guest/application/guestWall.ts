@@ -47,9 +47,11 @@ export interface GuestWallState {
   inline: number;
   /** The route on which the visitor closed the shell's modal invitation. */
   dismissed: string | null;
+  /** The visitor's own press raised it: the shell's invitation answers that press, whatever stands in the page. */
+  asked: boolean;
 }
 
-const IDLE: GuestWallState = { pathname: null, inline: 0, dismissed: null };
+const IDLE: GuestWallState = { pathname: null, inline: 0, dismissed: null, asked: false };
 
 let state: GuestWallState = IDLE;
 const listeners = new Set<() => void>();
@@ -69,13 +71,19 @@ export function noteSignedOutRead(): void {
   const pathname = currentPathname();
   if (!pathname || state.pathname === pathname) return;
   // A new route is a new invitation: whatever was closed on the last one is spent.
-  emit({ ...state, pathname, dismissed: null });
+  emit({ ...state, pathname, dismissed: null, asked: false });
+}
+
+/** The visitor chose something only an account opens: the invitation shows on this route, also after it was closed here or beside one in the page. */
+export function askForAccount(): void {
+  const pathname = currentPathname();
+  if (pathname) emit({ ...state, pathname, dismissed: null, asked: true });
 }
 
 /** The visitor closed the shell's invitation; it stays closed on this route. */
 export function dismissGuestWall(): void {
   if (!state.pathname || state.dismissed === state.pathname) return;
-  emit({ ...state, dismissed: state.pathname });
+  emit({ ...state, dismissed: state.pathname, asked: false });
 }
 
 /** An inline prompt has mounted (or unmounted); the shell's catch-all follows. */

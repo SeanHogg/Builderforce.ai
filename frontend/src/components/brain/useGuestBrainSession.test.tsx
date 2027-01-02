@@ -6,6 +6,7 @@
  */
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { GuestBrainSeeds } from './useGuestBrainSession';
 
 const mocks = vi.hoisted(() => ({
   conversation: vi.fn(),
@@ -139,5 +140,51 @@ describe('useGuestBrainSession — anonymous first', () => {
     await waitFor(() => expect(mocks.send).toHaveBeenCalledWith('plan my launch'));
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(mocks.ensureGuestToken).not.toHaveBeenCalled();
+  });
+});
+
+describe('useGuestBrainSession — the line it was opened with', () => {
+  /** The page, which owns the line: what the panel says of it is kept for the next panel. */
+  function page(seeds: GuestBrainSeeds) {
+    const held: GuestBrainSeeds = { ...seeds, onSeed: (seed) => { Object.assign(held, seed); } };
+    return { held, open: (inviteCode?: string) => renderHook(() => useGuestBrainSession({ ...held, inviteCode })) };
+  }
+
+  it('regression: it is sent once, also when the panel is opened again', async () => {
+    window.localStorage.setItem('bf_inference_mode_v1', 'local-only');
+    const { held, open } = page({ initialPrompt: 'plan my launch' });
+    const first = open();
+    await waitFor(() => expect(mocks.send).toHaveBeenCalledTimes(1));
+    expect(held.initialPrompt).toBeUndefined();
+    first.unmount();
+    open();
+    await act(async () => undefined);
+    expect(mocks.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('regression: closed with the first-run question unanswered, or with an invitation to answer, it is still the page\'s', async () => {
+    const asked = page({ initialPrompt: 'plan my launch' });
+    const panel = asked.open();
+    await waitFor(() => expect(panel.result.current.modeGate.asking).toBe(true));
+    panel.unmount();
+    expect(asked.held.initialPrompt).toBe('plan my launch');
+    window.localStorage.setItem('bf_inference_mode_v1', 'local-only');
+    const invited = page({ initialPrompt: 'plan my launch', initialDraft: 'and this' });
+    invited.open('ROOM1').unmount();
+    expect(invited.held).toMatchObject({ initialPrompt: 'plan my launch', initialDraft: 'and this' });
+    expect(mocks.send).not.toHaveBeenCalled();
+  });
+
+  it('regression: where it could not be sent it is the composer\'s, and unsent text goes back to the page', async () => {
+    window.localStorage.setItem('bf_inference_mode_v1', 'local-only');
+    mocks.send.mockResolvedValueOnce(false);
+    const { held, open } = page({ initialPrompt: 'plan my launch' });
+    const panel = open();
+    await waitFor(() => expect(held.initialDraft).toBe('plan my launch'));
+    panel.rerender();
+    await waitFor(() => expect(panel.result.current.input).toBe('plan my launch'));
+    expect(held.initialDraft).toBeUndefined();
+    panel.unmount();
+    expect(held).toMatchObject({ initialPrompt: undefined, initialDraft: 'plan my launch' });
   });
 });

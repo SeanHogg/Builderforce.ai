@@ -128,6 +128,8 @@ export interface WorldCamera {
     focus(rect: GroundRect & { y?: number }): void;
     /** Flies to look over an area as a person enters it: from its front, leaning, from as far out as it needs. Absent ⇒ `focus` does. */
     enter?(rect: GroundRect): void;
+    /** The person came to this session in the World, from all of it or from another one: it is entered, not reopened as it was left. */
+    readonly arriving?: boolean;
     /** What is in view: the centre and the ground width across the middle of the stage. */
     view(): { x: number; z: number; width: number };
     /** Flies to a centre and a ground width. */

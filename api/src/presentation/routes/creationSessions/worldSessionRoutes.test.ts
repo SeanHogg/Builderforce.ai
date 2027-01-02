@@ -114,6 +114,17 @@ describe('GET /world', () => {
     expect(body).toMatchObject({ sessions: [{ objectCount: 20, extent: { minX: 0, minY: 0, maxX: 2200, maxY: 200 } }] });
   });
 
+  it('regression: a session is listed with what stands on its board, and no words of it', async () => {
+    const objects = [
+      { id: 'a', kind: 'note', content: { title: 'Private plan' }, canvasData: { x: 10, y: 20, w: 300, h: 200 } },
+      { id: 'b', kind: 'frame', canvasData: { x: 0, y: 0, w: 900, h: 900 } },
+    ];
+    store.sessionsOf.mockResolvedValue([stored({ preview: buildPreview(objects) })]);
+    const { body } = await send('GET', '/world');
+    expect(body.sessions[0].marks).toEqual([['note', 10, 20, 300, 200]]);
+    expect(JSON.stringify(body)).not.toContain('Private plan');
+  });
+
   it('is cached for the person, and for nobody else', async () => {
     await send('GET', '/world');
     await send('GET', '/world');

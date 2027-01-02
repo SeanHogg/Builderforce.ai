@@ -10,6 +10,7 @@
  *
  * Null when a numeric ref is outside int4 — it cannot name any row.
  */
+import { INT4_MAX } from '../../domain/shared/int4';
 import { isUuid } from '../../domain/shared/uuid';
 
 export interface AgentRefPartition {
@@ -24,7 +25,7 @@ export function partitionAgentRefs(agentIds: readonly string[]): AgentRefPartiti
   for (const id of agentIds) {
     if (/^\d+$/.test(id)) {
       const n = Number(id);
-      if (!Number.isInteger(n) || n < 1 || n > 2_147_483_647) return null;
+      if (!Number.isInteger(n) || n < 1 || n > INT4_MAX) return null;
       numeric.push(n);
     } else {
       text.push(id);

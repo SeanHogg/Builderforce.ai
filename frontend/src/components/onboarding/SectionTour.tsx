@@ -18,7 +18,7 @@ interface SectionTourProps {
   phase: SectionTourPhase;
   step: number;
   steps: SectionTourStep[];
-  /** A control of the host the card never stands over (a selector): it goes above it instead. */
+  /** The controls of the host the card never stands over (a selector): it goes above each instead. */
   keepClearOf?: string;
   label: string;
   offerTitle: string;
@@ -44,12 +44,13 @@ const SETTLE_LIMIT_MS = 900;
 /** One frame at 60Hz, as the settling budget counts them. */
 const FRAME_MS = 16;
 
-function findVisibleTarget(selector: string, within: ParentNode = document): HTMLElement | null {
-  return Array.from(within.querySelectorAll<HTMLElement>(selector)).find((element) => {
-    const rect = element.getBoundingClientRect();
-    return element.offsetParent !== null && rect.width > 0 && rect.height > 0;
-  }) ?? null;
-}
+const isVisible = (element: HTMLElement): boolean => {
+  const rect = element.getBoundingClientRect();
+  return element.offsetParent !== null && rect.width > 0 && rect.height > 0;
+};
+
+const findVisibleTarget = (selector: string): HTMLElement | null =>
+  Array.from(document.querySelectorAll<HTMLElement>(selector)).find(isVisible) ?? null;
 
 const findStop = ({ target, fallback }: SectionTourStep) => findVisibleTarget(target) ?? (fallback ? findVisibleTarget(fallback) : null);
 
@@ -84,8 +85,8 @@ export function SectionTour(props: SectionTourProps) {
     const shown = card.current?.getBoundingClientRect();
     // Its height with all it says on show, also while it scrolls: the room it is given must not decide where it stands.
     const size = { width:shown?.width ?? 0, height:Math.max(shown?.height ?? 0,card.current?.scrollHeight ?? 0) };
-    const clear = keepClearOf ? findVisibleTarget(keepClearOf,host)?.getBoundingClientRect() ?? null : null;
-    const next = tourAnchor(rect,size,window.innerHeight,clear);
+    const controls = keepClearOf ? Array.from(host.querySelectorAll<HTMLElement>(keepClearOf)).filter(isVisible) : [];
+    const next = tourAnchor(rect,size,window.innerHeight,...controls.map((control) => control.getBoundingClientRect()));
     setAnchor((previous) => previous.left === next.left && previous.bottom === next.bottom ? previous : next);
   },[keepClearOf]);
   // The card's own height counts too: it is there once mounted, and each step has its own.

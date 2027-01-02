@@ -11,12 +11,11 @@ import {
   NODE_GROUPS, NODE_GROUP_KEYS, NODE_KINDS, nodeKindBlurb, nodeKindLabel, type NodeGroup,
 } from '@/domains/workflow/domain/stepCatalog';
 import {
-  INTEGRATIONS, INTEGRATION_CATEGORIES, INTEGRATION_CATEGORY_KEYS, integrationIcon,
+  INTEGRATIONS, INTEGRATION_CATEGORIES, INTEGRATION_CATEGORY_KEYS,
 } from '@/domains/workflow/domain/stepIntegrations';
 import { integrationDescription } from '@/domains/workflow/domain/stepCatalogI18n';
 import { integrationStepChoice, stepChoice } from '@/domains/workflow/domain/flowStepObject';
-import styles from './styles/panels.module.css';
-import inspectorStyles from './styles/inspector.module.css';
+import styles from './styles/objectPicker.module.css';
 
 /**
  * ONE picker, two doors.
@@ -68,7 +67,7 @@ import inspectorStyles from './styles/inspector.module.css';
 export interface CanvasObjectPickerProps {
   /** Where it opens, in screen px. */
   anchor: { x: number; y: number };
-  /** The group it opens on. Absent = every group, which is the bar's "all" circle. */
+  /** The group it opens on. Absent = the popular ones. */
   group?: CreationObjectGroup;
   /**
    * The node this insert hangs off. Present when the node's `+` opened it: the chosen
@@ -83,15 +82,18 @@ export interface CanvasObjectPickerProps {
 }
 
 const PICKER_CLASS_NAMES = {
-  root: styles.objectPicker,
-  search: styles.objectPickerSearch,
-  close: styles.objectPickerClose,
-  rows: styles.objectPickerRows,
-  rail: styles.objectPickerRail,
-  list: styles.objectPickerList,
-  icon: styles.objectPickerIcon,
-  empty: inspectorStyles.anchoredPanelEmpty,
+  root: styles.picker,
+  head: styles.head,
+  close: styles.close,
+  search: styles.search,
+  groups: styles.groups,
+  list: styles.list,
+  empty: styles.empty,
+  hint: styles.hint,
 };
+
+/** What people reach for first: the picker opens on these. */
+const POPULAR: readonly CreationObjectKind[] = ['chat', 'dataset', 'chart', 'document', 'website', 'agent', 'note', 'task'];
 
 export function CanvasObjectPicker({ anchor, group, fromNodeId, onPick, onDragStart, onClose }: CanvasObjectPickerProps) {
   const t = useTranslations('creationCanvas');
@@ -124,7 +126,6 @@ export function CanvasObjectPicker({ anchor, group, fromNodeId, onPick, onDragSt
         label: t(`group.${entry.group}` as 'group.Build'),
         items: entry.items.map((item) => ({
           kind: item.kind as PaletteChoice,
-          icon: item.icon,
           label: t(`object.${item.kind}` as 'object.note'),
           description: t(`objectDescription.${item.kind}` as 'objectDescription.note'),
           // Shown and refused rather than dropped — see `SearchPickerItem.locked`.
@@ -141,7 +142,6 @@ export function CanvasObjectPicker({ anchor, group, fromNodeId, onPick, onDragSt
         label: tPack(pack.labelKey as 'flowchart'),
         items: pack.stencils.map((stencil) => ({
           kind: stencilChoice(pack.key, stencil.key),
-          icon: pack.icon,
           label: tStencil(stencil.labelKey as 'process'),
           description: tPack(`${pack.labelKey}Description` as 'flowchartDescription'),
         })),
@@ -151,7 +151,6 @@ export function CanvasObjectPicker({ anchor, group, fromNodeId, onPick, onDragSt
         label: tStep(`nodeGroup.${NODE_GROUP_KEYS[group]}` as 'nodeGroup.trigger'),
         items: NODE_KINDS.filter((meta) => meta.group === group).map((meta) => ({
           kind: stepChoice(meta.kind) as PaletteChoice,
-          icon: meta.icon,
           label: nodeKindLabel(meta, tStep),
           description: nodeKindBlurb(meta, tStep),
         })),
@@ -164,7 +163,6 @@ export function CanvasObjectPicker({ anchor, group, fromNodeId, onPick, onDragSt
           label: tStep(`integrationCategory.${INTEGRATION_CATEGORY_KEYS[category.id]}`),
           items: INTEGRATIONS.filter((integ) => integ.category === category.id).map((integ) => ({
             kind: integrationStepChoice(integ.id) as PaletteChoice,
-            icon: integrationIcon(integ),
             label: integ.label,
             description: integrationDescription(tWorkflow, integ.description),
           })),
@@ -174,14 +172,22 @@ export function CanvasObjectPicker({ anchor, group, fromNodeId, onPick, onDragSt
     [t, tPack, tStencil, tStep, tWorkflow, signedIn, capabilities],
   );
 
+  const popular = tPicker('popular');
+  const featured = useMemo(() => ({ label: popular, kinds: POPULAR as readonly PaletteChoice[] }), [popular]);
+
   return (
     <SearchPicker
       anchor={anchor}
       sections={sections}
+      featured={featured}
+      heading={fromNodeId ? tPicker('insertLabel') : t('worldBar.add')}
+      // What a node's `+` adds lands beside that node, so there is no ground to click.
+      {...(fromNodeId ? {} : { hint: tPicker('hint') })}
       initialGroupKey={group}
       classNames={PICKER_CLASS_NAMES}
       ariaLabel={fromNodeId ? tPicker('insertLabel') : tPicker('addLabel')}
-      searchPlaceholder={tPicker('search')}
+      searchLabel={tPicker('search')}
+      searchPlaceholder={tPicker('placeholder')}
       categoriesLabel={tPicker('categories')}
       allGroupsLabel={tPicker('allGroups')}
       closeLabel={tPicker('close')}

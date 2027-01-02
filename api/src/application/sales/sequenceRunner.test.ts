@@ -10,8 +10,14 @@ vi.mock('../marketing/suppression', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../marketing/suppression')>()),
   suppressedEmails: vi.fn(async () => new Set<string>()),
 }));
+// What follows a written board has its own test, on a real database (`boardWrittenDirectly.pglite.test.ts`).
+vi.mock('../creation/boardWrittenDirectly', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../creation/boardWrittenDirectly')>()),
+  boardWrittenDirectly: vi.fn(async () => undefined),
+}));
 
 import { runSequenceSweep } from './sequenceRunner';
+import { boardWrittenDirectly } from '../creation/boardWrittenDirectly';
 import { sendFromMailbox } from '../mailbox/mailboxService';
 import { publishSocialPost } from '../social/socialService';
 import { suppressedEmails } from '../marketing/suppression';
@@ -164,6 +170,18 @@ describe('runSequenceSweep — do-not-contact', () => {
     const r = await runSequenceSweep({} as Env, NOW, db);
     expect(r).toMatchObject({ sent: 1, stopped: 0 });
     expect(inserts).toHaveLength(1);
+  });
+
+  it('regression: a cadence that fails leaves the boards written before it refreshed, each once', async () => {
+    vi.mocked(boardWrittenDirectly).mockClear();
+    vi.mocked(suppressedEmails).mockReset().mockResolvedValue(new Set());
+    vi.mocked(recordActivity).mockReset().mockResolvedValueOnce(undefined).mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('stopped'));
+    const on = (id: string, sessionId: string) => ({ ...stepOf('call'), id, sessionId });
+    const { db } = fakeDb([on('seq-1', 'one'), on('seq-2', 'one'), on('seq-3', 'two'), on('seq-4', 'three')], [{ tenantId: 1, id: 5 }]);
+    await expect(runSequenceSweep({} as Env, NOW, db)).rejects.toThrow('stopped');
+    expect(vi.mocked(boardWrittenDirectly).mock.calls.map(([, , board]) => board)).toEqual([
+      { tenantId: 1, sessionId: 'one' }, { tenantId: 1, sessionId: 'two' },
+    ]);
   });
 
   it('matches and sends on the PARSED address: `Name <a@x.test>` is on the list as a@x.test', async () => {

@@ -14,6 +14,7 @@
 import { readFile } from 'node:fs/promises';
 import { test as base } from '@playwright/test';
 import { baseUrl, login, projectId, renewSession, type BfSession } from './bf';
+import { describeOpenPages } from './failureState';
 import { storageStateFor, TENANT_TOKEN_KEY, WEB_TOKEN_KEY, type BfStorageState } from './storageState';
 
 interface WorkerSession {
@@ -30,7 +31,7 @@ async function renewOrSignIn(session: BfSession): Promise<BfSession> {
   }
 }
 
-export const test = base.extend<{ adoptRotatedSession: void }, { bfSession: WorkerSession }>({
+export const test = base.extend<{ adoptRotatedSession: void; sayFailureState: void }, { bfSession: WorkerSession }>({
   bfSession: [async ({}, use, workerInfo) => {
     let current: BfSession | null = null;
     const initial = process.env.BF_QA_INITIAL_STATE;
@@ -67,6 +68,14 @@ export const test = base.extend<{ adoptRotatedSession: void }, { bfSession: Work
     if (webToken && webToken !== bfSession.current.webToken) {
       bfSession.current = { ...bfSession.current, webToken, tenantToken: tenantToken ?? bfSession.current.tenantToken };
     }
+  }, { auto: true }],
+
+  // It needs the test's own context so that it runs before that context closes.
+  sayFailureState: [async ({ context }, use, testInfo) => {
+    await use();
+    if (testInfo.status === testInfo.expectedStatus) return;
+    const body = await describeOpenPages(context.browser()?.contexts() ?? [context]);
+    if (body) await testInfo.attach('page state', { body, contentType: 'text/plain' });
   }, { auto: true }],
 });
 

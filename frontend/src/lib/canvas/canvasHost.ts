@@ -30,14 +30,18 @@ export function isCanvasRoute(pathname: string | null | undefined): boolean {
   return pathname === CANVAS_ROUTE || (pathname ?? '').startsWith(`${CANVAS_ROUTE}/`);
 }
 
-/** The library's kind-filter query parameter, and its value for apps (durable builds). */
+/** The library's kind-filter query parameter, its value for apps (durable builds), and the one for every kind. */
 export const CANVAS_LIBRARY_FILTER_PARAM = 'filter';
 export const CANVAS_APPS_FILTER = 'build';
+export const CANVAS_ALL_FILTER = 'all';
 
 /** The canvas library, optionally filtered: `/create?filter=build`. */
 export function canvasLibraryPath(query?: RouteQuery): string {
   return routeWithQuery(CANVAS_ROUTE, query);
 }
+
+/** All sessions, open: where a link that promises the library leads. `CANVAS_ROUTE` alone is the World, with the library closed. */
+export const CANVAS_LIBRARY_PATH = canvasLibraryPath({ [CANVAS_LIBRARY_FILTER_PARAM]: CANVAS_ALL_FILTER });
 
 /** The library narrowed to apps — where "open the builder" links land. */
 export const CANVAS_APPS_LIBRARY_PATH = canvasLibraryPath({ [CANVAS_LIBRARY_FILTER_PARAM]: CANVAS_APPS_FILTER });

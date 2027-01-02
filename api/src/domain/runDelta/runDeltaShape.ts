@@ -7,6 +7,7 @@
  */
 
 import type { DeltaFinding, DimensionResult, Evidence, RunDelta } from '@builderforce/agent-tools/run-delta';
+import { INT4_MAX } from '../shared/int4';
 
 type Rec = Record<string, unknown>;
 export const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -31,7 +32,6 @@ export const CAPS = {
 } as const;
 
 const INT4_MIN = -2_147_483_648;
-const INT4_MAX = 2_147_483_647;
 export const isInt4 = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= INT4_MIN && (v as number) <= INT4_MAX;
 
 export const hasNul = (s: string): boolean => s.includes('\u0000');

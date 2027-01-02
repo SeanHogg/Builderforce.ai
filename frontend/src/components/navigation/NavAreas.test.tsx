@@ -9,7 +9,10 @@ vi.mock('next/navigation', () => ({
   usePathname: () => state.pathname,
   useSearchParams: () => new URLSearchParams(state.search),
 }));
-vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: state.signedIn }) }));
+vi.mock('@/lib/AuthContext', () => {
+  const auth = () => ({ isAuthenticated: state.signedIn });
+  return { useAuth: auth, useOptionalAuth: auth };
+});
 vi.mock('@/lib/destinations/useDestinations', () => ({ useNavGroups: () => NAV_GROUPS.filter((group) => !group.superadminOnly) }));
 // What a guest may open is the routing's to decide (`destinationReachable`): here only the marketplace is open to them.
 vi.mock('@/lib/destinations/useNavPlaces', async (importOriginal) => ({

@@ -31,7 +31,14 @@ vi.mock('@/lib/brain/inlineBrainHost',() => ({ useInlineBrainMounted: () => stat
 vi.mock('./BrainPanel', () => ({ BrainPanel: () => <div data-testid="brain-panel" /> }));
 vi.mock('./GuestBrainPanel', () => ({ GuestBrainPanel: () => <div data-testid="guest-brain-panel" /> }));
 
+const reported = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/reportError', async (original) => ({
+  ...await original<typeof import('@/lib/reportError')>(),
+  recordedFailure: (what: string, fallback: unknown) => (caught: unknown) => { reported(what, caught); return fallback; },
+}));
+
 import { markWorldBrainPlace } from '@/lib/brain/worldBrainPlace';
+import { pendingPromptsApi } from '@/lib/builderforceApi';
 import { FloatingBrain } from './FloatingBrain';
 
 /** The World's page, with its place for Brain under the header. */
@@ -50,6 +57,7 @@ describe('FloatingBrain visibility + auth gating', () => {
     state.open = true;
     state.inlineBrain = false;
     setOpen.mockClear();
+    reported.mockClear();
     takePendingPrompt.mockClear();
     takePendingPrompt.mockReturnValue(null);
   });
@@ -152,6 +160,20 @@ describe('FloatingBrain visibility + auth gating', () => {
       const { container } = render(<FloatingBrain />);
       expect(container.firstChild).toBeNull();
       cleanup();
+    }
+  });
+
+  it('regression: a visitor id of a sign-in link that could not be adopted is reported, and Brain is there all the same', () => {
+    const failure = new Error('refused');
+    const adopt = vi.spyOn(pendingPromptsApi, 'setAnonId').mockImplementation(() => { throw failure; });
+    window.history.replaceState(null, '', '/?aid=first-device');
+    try {
+      expect(render(<FloatingBrain />).getByTestId('guest-brain-panel')).toBeTruthy();
+      expect(adopt).toHaveBeenCalledWith('first-device');
+      expect(reported.mock.calls).toEqual([[expect.any(String), failure]]);
+    } finally {
+      window.history.replaceState(null, '', '/');
+      adopt.mockRestore();
     }
   });
 

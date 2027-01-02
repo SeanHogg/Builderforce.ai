@@ -25,7 +25,7 @@ const NO_HEADER: HostedSurfaceProps['header'] = { tools: null };
 
 /**
  * The World between two sessions: the ground, the towns, every session where it is and the camera over the one that was left. Nothing
- * of that session's own is in it: no objects, people, agents, panel, prompt, or a way to change any of them.
+ * of that session's own is in it: no objects, people, agents, panel, or a way to change any of them.
  */
 function heldWorld({ copy, stageLabels, site, siteName, stages, spot, replayHistory, replay, initialTab, initiallyOpen, ...own }: WorldShellProps, stage: ReactNode): WorldShellProps {
   return { ...heldHostProps(own), sitesSink: null, stage, copy, stageLabels, site, siteName, stages, spot, replayHistory, replay, initialTab, initiallyOpen, header: NO_HEADER, interactive: false };
@@ -35,17 +35,16 @@ const reviewName = ({ id }: WorldNotice) => `review:${id}`;
 
 /**
  * The World of the page or board on show, drawn on the shell's ONE stage (`worldStage.tsx`) instead of here, so the 3D stage goes on
- * when another is shown. Only its place stands here. What in it is the board's own (the composer, an opened object, the details) is
+ * when another is shown. Only its place stands here. What in it is the board's own (its bar, an opened object, the details) is
  * drawn from here into the World's panels, as for a host that draws the World itself (`HostedWorldSurface`), and keeps the board's state.
  * `resting`: the 3D stage without anything of the board's, for when the board goes.
  */
 export function StagedWorld({ on, world, resting }: { on: WorldStage; world: WorldShellProps; resting: ReactNode }): ReactElement {
   const [owner] = useState(() => ({}));
   const place = useRef<HTMLDivElement>(null);
-  const { prompt, session, tabPanels, placePanels, notices } = world;
+  const { session, tabPanels, placePanels, notices } = world;
   // The World stands in the board's own element, so what is carried into it has the board's colours already.
   const { places: at, portals } = useCarriedNodes<string>({
-    prompt,
     sessionDetails: session?.details,
     sessionTools: session?.tools,
     sessionShare: session?.share,
@@ -58,7 +57,6 @@ export function StagedWorld({ on, world, resting }: { on: WorldStage; world: Wor
   const drawn = (
     <StageShell
       {...world}
-      prompt={at.prompt}
       {...(session && { session: { ...session, details: at.sessionDetails, tools: at.sessionTools, share: at.sessionShare } })}
       tabPanels={{ ...tabPanels, agents: at.agents, ...(at.sessions && { sessions: at.sessions }) }}
       placePanels={{ ...placePanels, room: at.room }}

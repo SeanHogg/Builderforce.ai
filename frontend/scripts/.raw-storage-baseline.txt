@@ -10,8 +10,6 @@
 ["guard","check:raw-storage","frontend/src/components/creation-canvas/hooks/useCanvasMemorySwitch.ts",16]
 ["guard","check:raw-storage","frontend/src/components/creation-canvas/hooks/useCanvasSessionModes.ts",46]
 ["guard","check:raw-storage","frontend/src/components/creation-canvas/hooks/useCanvasTemplates.ts",95]
-["guard","check:raw-storage","frontend/src/components/creation-canvas/usePanelDragOffset.ts",16]
-["guard","check:raw-storage","frontend/src/components/creation-canvas/usePanelDragOffset.ts",29]
 ["guard","check:raw-storage","frontend/src/components/insights/DevexResultsLens.tsx",23]
 ["guard","check:raw-storage","frontend/src/components/insights/DevexResultsLens.tsx",51]
 ["guard","check:raw-storage","frontend/src/components/marketing/ExitIntentPrompt.tsx",16]

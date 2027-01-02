@@ -1,4 +1,3 @@
-import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { BoardHeaderAttention, BoardHeaderSlot } from './shell/BoardHeaderSlot';
 import MascotIcon from './MascotIcon';
@@ -6,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { optionalSurface, requiredSurface } from './recoverableSurface';
 import { LazyGuestAccountPrompt } from './guest/LazyGuestAccountPrompt';
+import { CanvasStage } from './canvas/LazyCanvasStage';
 import Sidebar from './Sidebar';
 import TopBar from './TopBar';
 import MarketingHeader from './MarketingHeader';
@@ -22,7 +22,7 @@ import { ShellIndex } from './shell/ShellIndex';
 import { PlaceInWorld } from './shell/PlaceInWorld';
 import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
 import { PlaceOverWorldProvider } from '@/lib/canvas/placeOverWorld';
-import { useRememberWorld, useShownRoute, useWorldAddress } from '@/lib/canvas/worldAddress';
+import { useRememberWorld, useWorldAddress } from '@/lib/canvas/worldAddress';
 // A reference page whose title is DATA (a diagnostic, named by the API catalog)
 // tells the panel what to call it; the provider is the wire between them and has
 // to sit above BOTH the panel's view and the page it frames.
@@ -32,20 +32,6 @@ import { WorldStageProvider } from './creation-canvas/stage/worldStage';
 import { WorldStageHost } from './creation-canvas/stage/WorldStageHost';
 import { hasWorldHeader, isBoardRoute, isStageRoute, isWorldRoute } from '@/lib/workbenchPolicy';
 import { lensChromeForRoute, lensForRoute } from '@/lib/canvasLens';
-
-function CanvasLoading() {
-  const t = useTranslations('creationCanvas');
-  // Over the whole World the board waits hidden: it neither says it is loading nor takes half the World's width.
-  if (isWorldRoute(useShownRoute())) return null;
-  // `relative`: its word stands over a World that is held.
-  return <div role="status" style={{ position: 'relative', flex: 1, display: 'grid', placeItems: 'center' }}>{t('loading')}</div>;
-}
-
-/** The board itself: a chunk that cannot be loaded says so on the stage and leaves the shell around it alone. */
-const CanvasStage = requiredSurface(() => dynamic(
-  () => import('./canvas/CanvasStage').then((module) => module.CanvasStage),
-  { ssr: false, loading: CanvasLoading },
-));
 
 /** The whole World as its own page draws it, for a page that is open over it. */
 const WholeWorldPage = requiredSurface(() => dynamic(() => import('@/app/create/CanvasWorldClient'), { ssr: false }));
@@ -201,7 +187,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               <div className="stage-split">
                 {/* The ONE World of the whole World's page and of every board: first and always here, so it goes on between them. */}
                 <WorldStageHost shown={onStage || world !== null} whose={tenant ? String(tenant.id) : null} />
-                <CanvasStage />
+                {/* Loaded once there is a board to show: the whole World without one draws first (`useSessionWorldReady` loads it after). */}
+                {(onStage || canvas?.active != null) && <CanvasStage />}
                 {placed ? <>
                   {/* Over the whole World, whose own page is not on screen: the same one. */}
                   {wholeWorld && <div className="stage-split__full" data-edge="bleed"><WholeWorldPage /></div>}

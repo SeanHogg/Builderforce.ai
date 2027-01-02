@@ -28,6 +28,8 @@ const WORKSPACE_PATH = /\/create\/[a-f0-9-]{36}$/i;
 const GUEST = { storageState: undefined };
 
 test('anonymous homepage prompt opens an unrestricted local Creation Session', async ({ browser, baseURL }) => {
+  // Two starts of the World: too long for the default 45 seconds under software rendering.
+  test.setTimeout(120_000);
   const context = await browser.newContext({ baseURL, ...GUEST });
   const page = await context.newPage();
   await prepareCanvasPage(page);
@@ -46,6 +48,8 @@ test('anonymous homepage prompt opens an unrestricted local Creation Session', a
 });
 
 test('signed-in user can create and reopen a durable Canvas Session', async ({ page }) => {
+  // Three starts of the World, under software rendering.
+  test.setTimeout(120_000);
   await page.goto('/create/new');
   await expect(page).toHaveURL(/\/create\/(?!local-)[a-f0-9-]+/);
   await expectOpenSession(page);
@@ -59,6 +63,8 @@ test('signed-in user can create and reopen a durable Canvas Session', async ({ p
 });
 
 test('the QA objects are in the object picker and land in the World', async ({ page }) => {
+  // The World starts, then an object is placed and opened in it, under software rendering.
+  test.setTimeout(120_000);
   await page.goto('/create/new');
   await expectOpenSession(page);
 

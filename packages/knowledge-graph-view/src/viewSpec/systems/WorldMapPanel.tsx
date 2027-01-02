@@ -11,7 +11,7 @@ import type { GroundRect } from '../worldEditing';
 import type { RigChrome } from '../worldGraph';
 import { townGround } from '../worldTowns';
 import type { Flight } from './useFlight';
-import { mapBoxOf, namesOnMap, worldMapOf, type MapBox } from './worldMap';
+import { mapBoxOf, placeNames, worldMapOf, type MapBox } from './worldMap';
 import './groundTools.css';
 
 export interface WorldMapPanelProps {
@@ -25,11 +25,11 @@ export interface WorldMapPanelProps {
 }
 
 const placed = ({ left, top, width, height }: MapBox): CSSProperties => ({ left: `${left}%`, top: `${top}%`, width: `${width}%`, height: `${height}%` });
-const centred = ({ left, top, width, height }: MapBox): CSSProperties => ({ left: `${left + width / 2}%`, top: `${top + height / 2}%` });
+const centred = ({ left, top, width, height }: MapBox, shift = 0): CSSProperties => ({ left: `${left + width / 2}%`, top: `${top + height / 2 + shift}%` });
 
 export function WorldMapPanel({ copy, places, sessions, rest, fly }: WorldMapPanelProps) {
     const map = useMemo(() => worldMapOf(places, sessions), [places, sessions]);
-    const written = useMemo(() => namesOnMap(map), [map]);
+    const { written, shifts } = useMemo(() => placeNames(map), [map]);
     /** Its name would lie over another one: it is a dot until it is pointed at or has the keyboard. */
     const dot = (id: string) => (written.has(id) ? undefined : '');
     const last = useRef(rest);
@@ -47,7 +47,7 @@ export function WorldMapPanel({ copy, places, sessions, rest, fly }: WorldMapPan
             {map.objects.map(({ id, name, ground }) => <button key={id} {...aim(name, () => ground)} className="aw-map__dot" data-map-object={id} tabIndex={-1} aria-hidden="true" style={centred(box(ground))} />)}
             {at ? <span className="aw-map__here" role="img" aria-label={copy.mapHere} title={copy.mapHere} data-testid="agent-world-map-here"
                 style={{ ...centred(box({ x: at.x, z: at.z, width: 0, depth: 0 })), width: `${Math.min(100, (at.width / map.ground.width) * 100)}%` }} /> : null}
-            {map.towns.map(({ id, name, town, ground }) => <button key={id} {...aim(name, () => townGround(town, places) ?? ground)} className="aw-map__chip" data-map-town={town} data-dot={dot(id)} style={centred(box(ground))}><span>{name}</span></button>)}
+            {map.towns.map(({ id, name, town, ground }) => <button key={id} {...aim(name, () => townGround(town, places) ?? ground)} className="aw-map__chip" data-map-town={town} style={centred(box(ground), shifts.get(id))}><span>{name}</span></button>)}
             {map.sessions.map(({ id, name, ground, hue, here }) => <button key={id} {...aim(name, () => ground)} className="aw-map__chip" data-map-session={id} data-dot={dot(id)} aria-current={here ? 'true' : undefined}
                 style={{ ...centred(box(ground)), '--session-tone': sessionTone(hue) } as CSSProperties}><i aria-hidden="true" /><span>{name}</span></button>)}
         </div>

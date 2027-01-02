@@ -24230,9 +24230,9 @@
       "search": "Agenten suchen",
       "section": {
         "idea": "Idee",
-        "make": "Umsetzung",
-        "run": "Betrieb",
-        "measure": "Messung",
+        "make": "Bauen",
+        "run": "Betreiben",
+        "measure": "Messen",
         "reach": "Reichweite"
       },
       "group": {
@@ -24242,8 +24242,8 @@
       },
       "noArea": "Noch ohne Bereich",
       "duty": {
-        "own": "Deiner, in {area}",
-        "builtin": "Arbeitet in {area}"
+        "own": "Deiner, im Bereich {area}",
+        "builtin": "Arbeitet im Bereich {area}"
       },
       "seat": {
         "unreadable": "Der Zugriff ist nicht lesbar. Speichere ihn erneut.",
@@ -24265,11 +24265,11 @@
         "cancelled": "Gestoppt"
       },
       "area": {
-        "idea": "Leitet Idee",
-        "make": "Leitet Umsetzung",
-        "run": "Leitet Betrieb",
-        "measure": "Leitet Messung",
-        "reach": "Leitet Reichweite"
+        "idea": "Leitet den Bereich Idee",
+        "make": "Leitet den Bereich Bauen",
+        "run": "Leitet den Bereich Betreiben",
+        "measure": "Leitet den Bereich Messen",
+        "reach": "Leitet den Bereich Reichweite"
       }
     },
     "panel": {
@@ -31499,6 +31499,25 @@
       "restored": "Die Liste enthält wieder die Standardeinträge.",
       "moved": "{title} an Position {position} von {count} verschoben"
     },
+    "wholeWorld": {
+      "whichAdd": "Objekte stehen in einer Sitzung. In welcher?",
+      "whichConnect": "Verbinden verknüpft zwei Objekte einer Sitzung. In welcher?",
+      "newSession": "Neue Sitzung",
+      "needsSession": "Öffne dafür eine Sitzung",
+      "inSession": "In einer Sitzung",
+      "openBrain": "Brain öffnen",
+      "askPlaceholder": "Frag Brain zu deiner Welt…",
+      "askIn": "Frag Brain in {name}…",
+      "localPreview": "Lokale Vorschau",
+      "localPreviewTitle": "Du bist nicht angemeldet. Was du erstellst, bleibt nur in diesem Browser.",
+      "shareTitle": "Die Welt teilen",
+      "shareHint": "Der Link öffnet die Welt. Jede Person sieht die Sitzungen, auf die sie Zugriff hat.",
+      "linkLabel": "Link zur Welt",
+      "workspaceHint": "Personen werden in einen Arbeitsbereich eingeladen. Wähle oder erstelle zuerst einen.",
+      "chooseWorkspace": "Arbeitsbereich wählen",
+      "signInHint": "Melde dich an, um Personen in einen Arbeitsbereich einzuladen.",
+      "signIn": "Anmelden"
+    },
     "worldBar": {
       "label": "Boden anordnen und ansehen",
       "add": "Objekt hinzufügen",
@@ -31658,6 +31677,9 @@
       "categories": "Kategorien",
       "allGroups": "Alles",
       "noMatches": "Nichts passt zu {query}.",
+      "popular": "Beliebt",
+      "placeholder": "Objekte, Vorlagenformen und Schritte suchen…",
+      "hint": "Wähle ein Objekt und klicke dann auf den Boden, um es zu platzieren.",
       "insertLabel": "Waehle, was als Naechstes kommt",
       "addLabel": "Zur Sitzung hinzufügen"
     },

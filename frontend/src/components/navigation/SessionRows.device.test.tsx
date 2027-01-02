@@ -113,7 +113,7 @@ describe('the sessions of the device and of the server', () => {
     world.project = { currentProjectId: 12 };
     const onNavigate = vi.fn();
     const { container } = render(<SessionRows onNavigate={onNavigate} />);
-    expect(await screen.findByRole('link', { name: 'nav.rail.allSessions' })).toHaveAttribute('href', '/create');
+    expect(await screen.findByRole('link', { name: 'nav.rail.allSessions' })).toHaveAttribute('href', '/create?filter=all');
     expect([...container.querySelectorAll('.nav-item')].map((row) => row.getAttribute('data-label'))).toEqual(['nav.group.create', 'nav.rail.allSessions']);
     expect(screen.getAllByRole('button')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'nav.group.create' }));
@@ -135,7 +135,7 @@ describe('the sessions of the device and of the server', () => {
     world.workspace = [entry('other', 'Other'), { ...entry('offline-tied', 'Offline tied'), projectIds: [12] }];
     render(<SessionRows />);
     await screen.findByRole('link', { name: /Offline tied/ });
-    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/create', '/create/offline-tied', '/create/other']);
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/create?filter=all', '/create/offline-tied', '/create/other']);
   });
 });
 
@@ -180,7 +180,7 @@ describe('the open session\'s row', () => {
     world.stage = { closeBoard, works: () => false };
     const row = await open();
     fireEvent.click(within(row).getByRole('button', { name: 'sessions.closeAria' }));
-    expect(world.push).toHaveBeenCalledWith('/create');
+    expect(world.push).toHaveBeenCalledWith('/create?filter=all');
     expect(closeBoard).toHaveBeenCalledWith({ sessionId: 'held', persistence });
     expect(world.confirm).not.toHaveBeenCalled();
   });

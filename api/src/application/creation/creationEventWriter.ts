@@ -8,7 +8,7 @@
  * the storage cap, so an append-only history table grew past a plan's allowance through them.
  *
  * {@link creationEventStatement} is the UNEXECUTED insert, for a caller that batches it with the
- * rest of its write (the planners, `merge`, `templates/apply`, the LTI launch).
+ * rest of its write (the planners, `merge`, the LTI launch).
  * {@link appendCreationEvent} is the standalone append: it runs the tenant storage cap first and
  * answers 402 at the cap, unless the caller names a {@link StorageExemption}. A delete's
  * bookkeeping event passes `cleanup`, so a capped workspace can still delete.

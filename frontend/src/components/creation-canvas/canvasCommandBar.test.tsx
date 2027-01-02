@@ -80,7 +80,9 @@ describe('the floating command bar', () => {
     fireEvent.click(await screen.findByTestId('canvas-quick-add'));
     const picker = screen.getByTestId('canvas-object-picker');
 
-    // No pre-filter: the one button always opens on every group.
+    // No group is chosen for the person: the one button always opens on the popular ones, and Everything is beside them.
+    expect(within(picker).getByRole('button', { name: 'Popular' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(within(picker).getByRole('button', { name: 'Everything' }));
     expect(within(picker).getByRole('button', { name: 'Everything' })).toHaveAttribute('aria-pressed', 'true');
 
     // The rail is where narrowing still happens — the shortlist's circles pointed here,

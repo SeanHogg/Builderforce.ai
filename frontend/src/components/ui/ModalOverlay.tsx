@@ -24,9 +24,10 @@
  * everything else is a `SlideOutPanel`.
  */
 
-import React from 'react';
+import React, { useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useEscapeLayer } from '@/lib/escapeLayers';
+import { useModalFocus } from './useModalFocus';
 
 export interface ModalOverlayProps {
   /** Defaults to `true`, so a caller that only mounts it when open need not say so. */
@@ -49,8 +50,12 @@ export interface ModalOverlayProps {
   children: React.ReactNode;
 }
 
-export function ModalOverlay({
-  open = true,
+export function ModalOverlay({ open = true, ...modal }: ModalOverlayProps) {
+  return open ? <OpenModal {...modal} /> : null;
+}
+
+/** Mounted while it is open, so the keyboard is taken when it opens and given back when it closes (`useModalFocus`). */
+function OpenModal({
   onDismiss,
   labelledBy,
   describedBy,
@@ -59,14 +64,16 @@ export function ModalOverlay({
   style,
   overlayProps,
   children,
-}: ModalOverlayProps) {
+}: Omit<ModalOverlayProps, 'open'>) {
+  const layer = useRef<HTMLDivElement | null>(null);
   // A modal is the topmost layer over whatever opened it: Escape closes IT, not the panel under it.
-  useEscapeLayer(open && !!onDismiss, () => onDismiss?.());
-
-  if (!open) return null;
+  useEscapeLayer(!!onDismiss, () => onDismiss?.());
+  useModalFocus(layer);
 
   const overlay = (
     <div
+      ref={layer}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-labelledby={labelledBy}

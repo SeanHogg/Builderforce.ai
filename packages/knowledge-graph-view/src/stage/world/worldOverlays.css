@@ -10,6 +10,8 @@
 
 /* ---- the agent tag ---- */
 .aw-plate { --c:var(--bf-accent); position:absolute; transform:translate(-50%,-100%); pointer-events:auto; cursor:pointer; display:block; margin:0; text-align:left; font:inherit; font-size:12px; line-height:1.3; color:var(--stage-sign-text,var(--bf-text)); background:var(--stage-sign,var(--bf-surface)); border:1px solid var(--stage-sign-rule,var(--bf-border)); border-left:3px solid var(--c); border-radius:7px; padding:3px 8px 4px; box-shadow:var(--stage-sign-shadow,none); white-space:nowrap; }
+/* By day an agent's tag is light; the signs of the places, the towns and the sessions stay dark in both themes. */
+html[data-theme='light'] .aw-plate { --stage-sign:var(--bf-surface); --stage-sign-text:var(--bf-text); --stage-sign-muted:var(--bf-text-muted); --stage-sign-rule:var(--bf-border); }
 .aw-plate::after { content:""; position:absolute; left:50%; top:100%; width:1px; height:var(--lead,0px); background:var(--c); opacity:.55; pointer-events:none; }
 .aw-plate[data-flip]::after { top:auto; bottom:100%; }
 /* A finger's height (`--bf-touch-min`; nothing for a mouse), upwards: under the tag stands its figure. A tag packed to a dot keeps its own size. */

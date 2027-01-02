@@ -13,7 +13,8 @@
  * snapshot per board.
  */
 
-import { and, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
+import type { StoredSessionMarks } from '@builderforce/creation-canvas-contract';
 import type { Db } from '../../infrastructure/database/connection';
 import {
   creationSessionConnections,
@@ -41,16 +42,20 @@ export async function previousBoardObjects(db: Db, sessionId: string): Promise<A
   return Array.isArray(objects) ? objects.filter((entry): entry is { id: string; content: unknown } => !!entry && typeof (entry as { id?: unknown }).id === 'string') : [];
 }
 
+/** What stands on a board was written: `before` is the preview that was stored, `now` what the new one tells. It must not throw. */
+export type MarksWritten = (tenantId: number, before: unknown, now: StoredSessionMarks) => Promise<void>;
+
 /** Writes the snapshot and answers the board's objects it was built from (so a post-commit effect can read them without a second query). */
-export async function writeBoardSnapshot(db: Db, tenantId: number, sessionId: string): Promise<GraphObjectInput[]> {
+export async function writeBoardSnapshot(db: Db, tenantId: number, sessionId: string, marksWritten?: MarksWritten): Promise<GraphObjectInput[]> {
   const [session] = await db
-    .select({ revision: creationSessions.canvasRevision, viewport: creationSessions.viewport })
+    .select({ revision: creationSessions.canvasRevision, viewport: creationSessions.viewport, preview: creationSessions.preview })
     .from(creationSessions)
     .where(and(eq(creationSessions.id, sessionId), eq(creationSessions.tenantId, tenantId)))
     .limit(1);
   if (!session) return [];
   const [objectRows, connectionRows] = await Promise.all([
-    db.select().from(creationSessionObjects).where(eq(creationSessionObjects.sessionId, sessionId)),
+    db.select().from(creationSessionObjects).where(eq(creationSessionObjects.sessionId, sessionId))
+      .orderBy(asc(creationSessionObjects.createdAt), asc(creationSessionObjects.id)),
     db.select().from(creationSessionConnections).where(eq(creationSessionConnections.sessionId, sessionId)),
   ]);
   const objects: GraphObjectInput[] = objectRows.map((row) => ({
@@ -77,9 +82,11 @@ export async function writeBoardSnapshot(db: Db, tenantId: number, sessionId: st
     viewport: session.viewport,
     createdBy: null,
   }).onConflictDoNothing();
+  const preview = buildPreview(objects);
   await db.update(creationSessions)
-    .set({ preview: previewKeepingFrontier(buildPreview(objects)) })
+    .set({ preview: previewKeepingFrontier(preview) })
     .where(and(eq(creationSessions.id, sessionId), eq(creationSessions.tenantId, tenantId)));
+  await marksWritten?.(tenantId, session.preview, preview);
   return objects;
 }
 
@@ -110,6 +117,7 @@ export function boardSnapshotScheduler(
   afterWrite?: (sessionId: string, objects: GraphObjectInput[], saver?: BoardSaver) => Promise<void>,
   /** Applies the plan's history cap to the board, once per snapshot (`pruneBoardHistory`). It must not throw. */
   trimHistory?: (board: { tenantId: number; sessionId: string }) => Promise<void>,
+  marksWritten?: MarksWritten,
 ): (tenantId: number, sessionId: string, saverUserId?: string) => BoardSnapshotEffect {
   // Board → every person whose edit joined the snapshot in flight: a coalesced edit is not lost, so its author counts too.
   const inFlight = new Map<string, Set<string>>();
@@ -129,7 +137,7 @@ export function boardSnapshotScheduler(
     inFlight.set(key, savers);
     let handed = new Set<string>();
     try {
-      const objects = await writeBoardSnapshot(db, tenantId, sessionId);
+      const objects = await writeBoardSnapshot(db, tenantId, sessionId, marksWritten);
       handed = new Set(savers);
       const [first, ...rest] = [...handed];
       await afterWrite?.(sessionId, objects, first ? { tenantId, userId: first, alsoUserIds: rest } : undefined);

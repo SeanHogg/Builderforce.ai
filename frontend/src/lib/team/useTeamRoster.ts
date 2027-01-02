@@ -1,3 +1,4 @@
+import { isSignedOutFailure } from '@/lib/apiClient';
 import { recordedFailure } from '@/lib/reportError';
 import { useEffect } from 'react';
 import { getTeamRoster, type TeamRosterMember } from '@/lib/kernel/kernelApi';
@@ -77,7 +78,9 @@ export function useTeamRoster(read = true): TeamRosterReading {
     // the shell must not fail because one panel's data did not arrive.
     readTeamRoster().catch((error: unknown) => {
       recordedFailure('Reading the team roster', undefined)(error);
-      if (live) setAnswer((was) => ({ members: was.members, failed: true }));
+      if (!live) return;
+      // Nobody is signed in where the host answers for the platform (the editor): an empty team, not one that could not be read.
+      setAnswer((was) => (isSignedOutFailure(error) ? { members: NOBODY, failed: false } : { members: was.members, failed: true }));
     });
     return () => { live = false; subscribers.delete(notify); };
   }, [read, setAnswer]);

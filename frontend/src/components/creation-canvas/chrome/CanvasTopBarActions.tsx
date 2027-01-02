@@ -38,14 +38,16 @@ export function CanvasTopBarActions() {
   );
 }
 
-export function BoardActionButtons({ share, run }: {
+export function BoardActionButtons({ share, run, title }: {
   run?: React.ReactNode;
+  /** What is shared, where that is not the session. */
+  title?: string;
   share: BoardTopBarAction | null;
 }) {
   const t = useTranslations('creationCanvas.workspaceViews.topBar');
   return <>
       {share && share.available !== false && (
-        <button type="button" className={`ui-text-small ${styles.share}`} disabled={share.disabled} aria-haspopup="dialog" aria-expanded={share.active ?? false} data-tour="creation-share" title={t('shareTitle')} onClick={share.run}>
+        <button type="button" className={`ui-text-small ${styles.share}`} disabled={share.disabled} aria-haspopup="dialog" aria-expanded={share.active ?? false} data-tour="creation-share" title={title ?? t('shareTitle')} onClick={share.run}>
           <Icon name="share-canvas" size={null} />{t('share')}
         </button>
       )}

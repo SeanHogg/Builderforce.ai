@@ -5,6 +5,7 @@ import type { InitData } from '../bridge/vscodeBridge';
 import { post } from '../bridge/bridgeTransport';
 import { hostOffice } from './hostOffice';
 import { inPanelScope } from './useAgentWorld';
+import { useGroundPlaces, type GroundHalf } from './useGroundPlaces';
 import type { WorldPlaceRow } from './worldPlaceRows';
 
 export type BoardSession = NonNullable<InitData['session']>;
@@ -76,20 +77,28 @@ interface HostHalf {
   answer: (decision: AskDecision) => Promise<boolean>;
 }
 
-/** The editor's World with the session's board in it. One thing is open at a time: opening a place of one closes what the other has open. */
-export function useWorldOfBoth(board: BoardWorld | null, host: HostHalf) {
+const NO_GROUND: GroundHalf = { ground: null, state: NO_BOARD, copy: {} };
+
+/**
+ * The editor's World with the session's board in it, or (`under`) the places every World has while there is none. One thing is open at a
+ * time: opening a place of one closes what the other has open.
+ */
+export function useWorldOfBoth(board: BoardWorld | null, host: HostHalf, under: GroundHalf = NO_GROUND) {
   const { pages, places: read, onPlace: openPage, closeObject, objectView, answer } = host;
-  const places = useMemo<readonly WorldPlaceRow[]>(() => (board ? placesOfBoth(pages, board) : read), [board, pages, read]);
+  const without = useGroundPlaces(pages, read, under);
+  const { open: openOnGround } = without;
+  const places = useMemo<readonly WorldPlaceRow[]>(() => (board ? placesOfBoth(pages, board) : without.places), [board, pages, without.places]);
   const onPlace = useCallback((id: string) => {
     if (board && !pages.some((page) => page.id === id)) { closeObject(); board.onPlace(id); return; }
+    if (!board && openOnGround(id)) { closeObject(); return; }
     board?.close();
     openPage(id);
-  }, [board, pages, closeObject, openPage]);
+  }, [board, pages, closeObject, openOnGround, openPage]);
   const onAnswer = useCallback(async (decision: AskDecision) => { if (!await answer(decision)) await board?.onAnswer(decision); }, [answer, board]);
   return {
     places, onPlace, onAnswer,
     worldState: board?.worldState ?? host.worldState,
     rewind: board?.rewind ?? host.rewind,
-    objectView: objectView ?? board?.objectView,
+    objectView: objectView ?? (board ? board.objectView : without.objectView),
   };
 }

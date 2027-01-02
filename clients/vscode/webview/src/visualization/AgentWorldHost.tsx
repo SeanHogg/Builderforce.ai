@@ -16,7 +16,7 @@ import { useChatChangedFiles } from '../changes/useChatChangedFiles';
 import { canPause, chatFileReader, onConnect, onGo, onLibrary, onPause, onProject, useHostPendingChanges, useWorldProjects } from './worldHostFrames';
 
 import { replayWorldHistory, rewindReplay, worldBudgetMeter, type AskDecision, type WorldState } from '@builderforce/agent-world';
-import { AgentWorldSurface, focusFromViewSpec, hostedWorldContract, worldHostProps, type AgentWorldTab, type AgentWorldCopy, type FocusTab, type ReplaySelection, type WorldBudget } from '@builderforce/knowledge-graph-view';
+import { AgentWorldSurface, focusFromViewSpec, hostedWorldContract, nextAsk, worldHostProps, type AgentWorldTab, type AgentWorldCopy, type FocusTab, type ReplaySelection, type WorldBudget } from '@builderforce/knowledge-graph-view';
 import { BrainMark } from '@seanhogg/builderforce-brain-ui';
 import { hostWorldCopy } from './hostWorldCopy';
 import './visualization.css';
@@ -45,9 +45,8 @@ export function AgentWorldHost({init, ports, copy: sharedCopy, stageLabels, stag
   const copy = useMemo(() => hostWorldCopy(sharedCopy), [sharedCopy]);
   const pendingChanges = init.pendingChanges;
   const [focusTab, setFocusTab] = useState<FocusTab>();
-  const nonce = useRef(0);
   // Quiet: what this host opens beside the tab (a place, an object) stays in front. What a person asks for by name comes before it.
-  const focus = useCallback((tab: AgentWorldTab, asked = false) => setFocusTab({ tab, nonce: ++nonce.current, quiet: !asked }), []);
+  const focus = useCallback((tab: AgentWorldTab, asked = false) => setFocusTab({ tab, nonce: nextAsk(), quiet: !asked }), []);
   const destinations = useWorldPlaces(init, focus, ports);
   const requested = useMemo(() => focusFromViewSpec(spec), [spec]);
   useEffect(() => { if (spec?.chat || spec?.agents || spec?.replay) focus(requested.initialTab); }, [requested, spec, focus]);
@@ -93,10 +92,10 @@ export function AgentWorldHost({init, ports, copy: sharedCopy, stageLabels, stag
   useEffect(() => restPlaces(boardUp), [restPlaces, boardUp]);
   const boardHostWorld = useMemo<WorldState>(() => ({ ...world, ...activity }), [world, activity]);
   const both = useWorldOfBoth(board, { pages: destinations.pages, places: destinations.places, onPlace: destinations.onPlace, closeObject: destinations.closeObject,
-    objectView: destinations.objectView, worldState: activity, rewind: rewindActivity, answer });
+    objectView: destinations.objectView, worldState: activity, rewind: rewindActivity, answer }, { ground, state: boardState, copy });
   const { rewind: rewindBoth } = both;
   const rewindWorld = useCallback((at: number) => (board ? nameChatAgents(scopedRewind(rewindBoth(at), chatId), titleOf) : rewindBoth(at)), [board, rewindBoth, chatId, titleOf]);
-  const { nonce: agentsAsked, tab: askedTab = 'agents' } = board?.agentsRequest ?? {};
+  const { nonce: agentsAsked, tab: askedTab = 'agents' } = (board ?? ground)?.agentsRequest ?? {};
   useEffect(() => { if (agentsAsked !== undefined) focus(askedTab, true); }, [agentsAsked, askedTab, focus]);
   const contract = useMemo(() => hostedWorldContract(board, boardState, copy, ground), [board, boardState, copy, ground]);
   const toolCalls = useMemo(() => writtenCalls(world, chatId), [world, chatId]);
@@ -170,7 +169,7 @@ export function AgentWorldHost({init, ports, copy: sharedCopy, stageLabels, stag
     <div className="bf-agent-world__stage" {...(box ?? {})}>
     <ports.Board init={init} session={destinations.session} ports={boardPorts} world={boardHostWorld} log={log} onState={onState} />
     <AgentWorldSurface {...(stageLabels && { stageLabels })} copy={copy} worldState={both.worldState} onAnswer={both.onAnswer} stage={stage(destinations.audit)}
-      logo={<BrainMark size={22} />} brain={chat} {...(board?.session && { session: board.session })} {...ground?.flight}
+      logo={<BrainMark size={22} />} brain={chat} {...(board?.session && { session: board.session })} {...(!board && ground?.bar)} {...ground?.flight}
       replayHistory={replayWorldHistory} replay={requested.replay} agents={requested.agents}
       chats={chats} focusTab={focusTab} onTab={pinTab} hostNeedsCount={needs?.count ?? 0}
       selected={destinations.work?.kind === 'local' ? { id: destinations.work.node.key, title: destinations.work.node.label } :

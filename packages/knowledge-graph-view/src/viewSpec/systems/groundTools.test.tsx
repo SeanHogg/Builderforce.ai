@@ -186,6 +186,15 @@ describe('useGroundTools', () => {
         expect(tools({ editing: undefined })).toEqual({});
     });
 
+    it('regression: over the whole World the map is there, and Systems says that it needs a session', () => {
+        const sessions = { entered: null, list: [], taken: [] } as unknown as WorldSessions;
+        const { map } = tools({ tab: 'map', editing: undefined, sessions });
+        const { systems } = tools({ editing: undefined, sessions });
+        expect(map).toBeTruthy();
+        render(<>{systems}</>);
+        expect(screen.getByText(copy.absentNoSession)).toBeTruthy();
+    });
+
     it('regression: the search and a half-typed System name are still there after another tab was shown', () => {
         const nameSystem = vi.fn(), port = editing({ nameSystem });
         const Panel = ({ tab }: Pick<GroundToolsInputs, 'tab'>) => {

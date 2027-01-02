@@ -38,7 +38,7 @@ export function CanvasPhoneActions() {
           const rect = event.currentTarget.getBoundingClientRect();
           onClose();
           setNodePanel(null);
-          setObjectPicker({ anchor: { x: Math.max(12, Math.min(rect.left, window.innerWidth - 412)), y: Math.max(12, rect.top - 330) } });
+          setObjectPicker({ anchor: { x: Math.max(12, Math.min(rect.left, window.innerWidth - 412)), y: rect.top } });
         }}
       ><span aria-hidden><Icon name="add-object" size={null} /></span>{t('quickAdd')}</button> : undefined,
     },

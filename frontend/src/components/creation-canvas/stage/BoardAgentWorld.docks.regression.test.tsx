@@ -4,6 +4,8 @@ import { expect, it, vi } from 'vitest';
 import { CanvasTestValues } from '../testing/CanvasTestValues';
 import type { CanvasWorldSurfaceProps } from '../CanvasWorldSurface';
 import { CANVAS_DOCK_IDS } from '@builderforce/knowledge-graph-view';
+import { askForBoardPlace } from '@/lib/canvas/boardPlaceAsked';
+import { everyWorldPlaceIds } from '../testing/everyWorldPlaceIds';
 import { BoardAgentWorld } from './BoardAgentWorld';
 
 vi.mock('./CanvasDockContent', () => ({ CanvasDockContent: () => <p>dock tool</p> }));
@@ -26,7 +28,7 @@ vi.mock('../canvasLazyPanels', () => ({
 
 const NOTE = { id: 'n1', type: 'creation', position: { x: 0, y: 0 }, data: { kind: 'note', title: 'Launch checklist' } };
 
-function world(dockPanel: string | null, setDockPanel = vi.fn()) {
+function world(dockPanel: string | null, setDockPanel = vi.fn(), sessionId?: string) {
   render(<CanvasTestValues
     board={{ nodes: [NOTE] } as never}
     boardState={{ setSurface: vi.fn() }}
@@ -35,7 +37,7 @@ function world(dockPanel: string | null, setDockPanel = vi.fn()) {
     actions={{ handlers: {} as never, view: { renderThreeDCard: () => <p>face</p> } as never }}
     runtime={{ sessionApp: { apps: [], selectApp: vi.fn(), startNewApp: vi.fn() } } as never}
   >
-    <BoardAgentWorld reading="knowledge" background={false} projectId={35} />
+    <BoardAgentWorld reading="knowledge" background={false} projectId={35} {...(sessionId && { sessionId })} />
   </CanvasTestValues>);
   return setDockPanel;
 }
@@ -63,6 +65,20 @@ it('regression: every dock is a place in the world, standing as its own landmark
   }
   expect(setDockPanel.mock.calls).toEqual([['files'], ['outline'], ['environments'], ['miro'], ['social'], ['ads']]);
   expect(screen.queryByRole('region')).toBeNull();
+});
+
+// The same list is asked of the whole World in `WholeWorld.regression.test.tsx`.
+it('regression: a board\'s World has every surface and every dock the whole World has', () => {
+  world(null);
+  const drawn = screen.getAllByRole('button').filter(({ dataset }) => /^(canvas|dock):/.test(dataset.testid ?? '')).map(({ dataset }) => [dataset.testid, dataset.landmark]);
+  const byId = (a: (string | undefined)[], b: (string | undefined)[]) => String(a[0]).localeCompare(String(b[0]));
+  expect(drawn.sort(byId)).toEqual(everyWorldPlaceIds('knowledge').sort(byId));
+});
+
+it('regression: a place pressed in the whole World is opened by the board of its session, once', () => {
+  askForBoardPlace('mine', 'dock:files');
+  const setDockPanel = world(null, vi.fn(), 'mine');
+  expect(setDockPanel.mock.calls).toEqual([['files']]);
 });
 
 it('regression: opening any other place closes the open dock; opening another dock replaces it', () => {

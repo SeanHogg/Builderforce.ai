@@ -25,6 +25,7 @@
  * assignments already compiled keep the fields they resolved to.
  */
 import { and, eq, sql } from 'drizzle-orm';
+import { INT4_MAX } from '../../domain/shared/int4';
 import { agentRegistrations } from '../../infrastructure/database/schema';
 import type { Db } from '../../infrastructure/database/connection';
 import type { LaneAgentRuntime } from './laneAutoRun';
@@ -52,9 +53,6 @@ export class AssignedAgentNotFoundError extends Error {
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** Postgres `integer` (int4). Digit strings outside this overflow the bind. */
-const INT4_MAX = 2_147_483_647;
 
 function parseInt4Id(ref: string): number | null {
   if (!/^\d+$/.test(ref)) return null;

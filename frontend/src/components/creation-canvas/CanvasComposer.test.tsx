@@ -322,6 +322,18 @@ describe('the one composer, read from context (AE-G089)', () => {
     expect(updateBrainDock).toHaveBeenCalledWith({ open: true });
   });
 
+  it('regression: over the World it is the slim row, which is not dragged and whose Brain opens the conversation', () => {
+    const { rerender, updateBrainDock } = renderComposer({ surface: 'room' });
+    expect(screen.getByTestId('canvas-composer')).toHaveAttribute('data-slim', 'true');
+    expect(screen.queryByTestId('canvas-panel-drag-handle')).toBeNull();
+    fireEvent.click(screen.getByTestId('world-prompt-brain'));
+    expect(updateBrainDock).toHaveBeenCalledWith({ open: true });
+    // In the Brain panel it is that panel's own full box.
+    rerender({ docked: true });
+    expect(screen.getByTestId('canvas-composer')).not.toHaveAttribute('data-slim');
+    expect(screen.queryByTestId('world-prompt-brain')).toBeNull();
+  });
+
   /** PRD 51 D3: the Canvas Agents tab carries the SAME failover control the web chat does. */
   const modelListInput = (failover?: Props['input']['failover']): Props['input'] => ({
     value: 'x', onChange: vi.fn(),

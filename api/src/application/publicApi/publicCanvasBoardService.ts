@@ -241,7 +241,7 @@ export async function commitPublicBoardGraph(
     // A public caller that retries the same request must not be handed a 500 by
     // its own retry; the revision conflict below is what tells it to re-read.
     snapshotOnConflictDoNothing: true,
-  }, { kept });
+  }, { kept, previewBefore: board });
 
   waitUntil(Promise.all([
     broadcastRoom(

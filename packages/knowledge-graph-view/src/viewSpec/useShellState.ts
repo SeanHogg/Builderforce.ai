@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AGENT_WORLD_TABS, type AgentWorldTab, type FullView, type PlaceTab } from './agentWorldTypes';
 import { readRaw, readStored, remember, SHELL_KEYS } from './shellStorage';
-import type { FocusTab } from './usePanelFront';
+import { askedAfter, type FocusTab } from './usePanelFront';
 import { WORLD_MODES, type WorldMode, type WorldModeValue } from './worldMode';
 
 interface Inputs {
@@ -38,8 +38,11 @@ export function useShellState({ initialTab, initiallyOpen, focusTab, selectedId,
         choose(initialTab);
     }, [initialTab, choose]);
 
+    const answered = useRef<FocusTab>(undefined);
     useEffect(() => {
-        if (!focusTab) return;
+        // Each request once: an older one that is given again, after the one that replaced it went, is not a new one.
+        if (!focusTab || !askedAfter(focusTab, answered.current)) return;
+        answered.current = focusTab;
         setPickedPlace(undefined);
         choose(focusTab.tab);
     }, [focusTab, choose]);

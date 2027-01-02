@@ -1,6 +1,6 @@
 'use client';
 
-import { CANVAS_NEW_ROUTE, CANVAS_ROUTE } from '@/lib/canvas/canvasHost';
+import { CANVAS_LIBRARY_PATH, CANVAS_NEW_ROUTE } from '@/lib/canvas/canvasHost';
 import { useCallback, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/AuthContext';
@@ -21,7 +21,7 @@ export function BrainstormCanvasRedirect() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { authReady, isAuthenticated, hasTenant } = useAuth();
-  const libraryHref = legacyCreationHref(CANVAS_ROUTE, '/brainstorm');
+  const libraryHref = legacyCreationHref(CANVAS_LIBRARY_PATH,'/brainstorm');
   const leaveForLibrary = useCallback(() => router.replace(libraryHref), [libraryHref, router]);
   const { report } = usePlanLimitWall({ onClose: leaveForLibrary });
   const started = useRef(false);
@@ -45,7 +45,7 @@ export function BrainstormCanvasRedirect() {
 
     // A plan limit is the one failure worth a stop: say why, with the way up, as
     // `/create/new` and the dashboard do. Anything else lands in the library.
-    const opened = open().catch((error: unknown) => (report(error) ? null : CANVAS_ROUTE));
+    const opened = open().catch((error: unknown) => (report(error) ? null : CANVAS_LIBRARY_PATH));
     // Not cancelled on unmount or re-run: `leaveForBoard` leaves alone someone who has gone elsewhere.
     void leaveForBoard(opened, (href) => { if (href) router.replace(legacyCreationHref(href, '/brainstorm')); });
   }, [authReady, hasTenant, isAuthenticated, report, router, searchParams]);

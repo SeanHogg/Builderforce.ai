@@ -14,7 +14,7 @@ import { BrainSurfaceProvider } from '../brainSurfaceContext';
 import { useCanvasHost } from '../canvasHostContext';
 import { useCanvasLensScope, useCanvasSync } from '../canvasRuntimeContext';
 import { useCanvasActionGroup } from '../canvasActionsContext';
-import { useCanvasChatComposer, useCanvasChatPlacement } from '../canvasChatContext';
+import { useCanvasChatPlacement } from '../canvasChatContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useObjectChrome } from '../objectTools/useObjectChrome';
 import { useExitToBoard } from '../regions/useExitToBoard';
@@ -50,8 +50,7 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLEl
   const { evermindProjectId: projectId, roomSessionApp, sessionApp } = useCanvasLensScope();
   const title = useShownBoardName();
   const brain = useCanvasActionGroup('brain');
-  const { composer } = useCanvasChatComposer();
-  const { promptInBrainPanel, effectivePromptPlacement } = useCanvasChatPlacement();
+  const { effectivePromptPlacement } = useCanvasChatPlacement();
   // What the viewer last sent: the world shows it as a brief bubble over their own figure.
   const userSaid = useMemo(() => lastUserSaid(brain.brainMessages), [brain.brainMessages]);
   const exitToBoard = useExitToBoard();
@@ -89,7 +88,6 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLEl
       reading={worldReading}
       objectView={objectView ?? panelView}
       roomDesigner={<WorldRoomDesignTab />}
-      prompt={surface === 'knowledge' && !promptInBrainPanel ? composer : undefined}
       sessionId={sessionId}
       projectId={projectId}
       workforceKey={roomSessionApp?.id}

@@ -1,5 +1,6 @@
 /** Keeping the session in sync — saving, realtime, polled members and invitations. */
 import { useEffect, useMemo, useRef } from 'react';
+import { storedCameraOf } from '@/domains/canvas/infrastructure/localFirst/boardCamera';
 import type { BoardState } from '@/domains/canvas/infrastructure/localFirst/boardSession';
 import { reportLocalFirstFailure } from '@/lib/localFirst/reportLocalFirstFailure';
 import { isPlanLimitError } from '@/lib/planLimitError';
@@ -129,8 +130,9 @@ export function useCanvasSessionSync({ ensureBoardSession, refreshFromServer, se
         setMembers(presence.members);
         // Following is driven by the relay when it is up (see the follow effect);
         // this is the same move at poll speed for a client with no socket.
-        const followed = relayed ? undefined : presence.members.find((member) => member.userId === followingUserId && member.viewport && typeof member.viewport.x === 'number' && typeof member.viewport.y === 'number' && typeof member.viewport.zoom === 'number');
-        if (followed?.viewport) camera()?.show({ x: Number(followed.viewport.x), y: Number(followed.viewport.y), zoom: Number(followed.viewport.zoom) });
+        // A member who has no view of their own yet is not followed anywhere.
+        const followed = relayed ? undefined : storedCameraOf(presence.members.find((member) => member.userId === followingUserId)?.viewport);
+        if (followed) camera()?.show({ x: followed.x, y: followed.y, zoom: followed.zoom });
         if (presence.currentUserId) setCurrentUserId(presence.currentUserId);
         // The poll's own revision is the cheap probe; whether the board may
         // actually be replaced — and what happens to the objects this build

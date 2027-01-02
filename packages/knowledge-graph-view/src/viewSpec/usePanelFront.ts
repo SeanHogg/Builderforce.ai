@@ -6,8 +6,16 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { AgentWorldTab } from './agentWorldTypes';
 
+let asks = 0;
+/** The number of a new request for a tab. Everybody who asks takes it here, so the later of two requests is known whoever made them. */
+export const nextAsk = (): number => ++asks;
+
+/** Whether `next` was asked for after `last`. */
+export const askedAfter = (next: FocusTab, last: FocusTab | undefined): boolean => !last || next.nonce > last.nonce;
+
 export interface FocusTab {
     tab: AgentWorldTab;
+    /** From `nextAsk`. */
     nonce: number;
     /** The World shows this tab by itself (a run's changes): it does not come in front of what a person has open. */
     quiet?: boolean;
@@ -64,8 +72,7 @@ export function usePanelFront({ focusTab, open, opened, choose, surface }: Panel
     // After the two above: what is asked for together with opening something is in front of it. An old request a World mounts with is not new.
     const seen = useRef(focusTab);
     useEffect(() => {
-        const last = seen.current;
-        if (!focusTab || (last?.nonce === focusTab.nonce && last.tab === focusTab.tab)) return;
+        if (!focusTab || !askedAfter(focusTab, seen.current)) return;
         seen.current = focusTab;
         if (!focusTab.quiet) bring();
     }, [focusTab, bring]);

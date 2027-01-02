@@ -12,8 +12,6 @@ interface WorldHeaderToolsSlot {
   setNeeds: Mount;
   search: HTMLElement | null;
   setSearch: Mount;
-  /** The World's sites, published by its view tools while the page's top bar is its header. */
-  sites: WorldProjectSites | null;
   setSites: WorldProjectSitesSink;
   /** The top bar's project picker registers how to open it; the World's `pop:proj` asks through `openProjectMenu`. */
   registerProjectMenu: (open: (() => void) | null) => void;
@@ -21,6 +19,11 @@ interface WorldHeaderToolsSlot {
 }
 
 const WorldHeaderToolsContext = createContext<WorldHeaderToolsSlot | null>(null);
+/**
+ * The World's sites, published by its view tools while the page's top bar is its header. Apart from the rest: the World reads the
+ * rest to draw itself, and must not be drawn again for what it has just said.
+ */
+const WorldProjectSitesValue = createContext<WorldProjectSites | null>(null);
 
 /**
  * ONE header on the canvas page: the page's top bar owns it, and the World shell's own header row stands down. The top bar marks
@@ -40,8 +43,10 @@ export function WorldHeaderToolsProvider({ children }: { children: ReactNode }) 
     opener.current();
     return true;
   }, []);
-  const value = useMemo(() => ({ slot, setSlot, needs, setNeeds, search, setSearch, sites, setSites, registerProjectMenu, openProjectMenu }), [slot, needs, search, sites, registerProjectMenu, openProjectMenu]);
-  return <WorldHeaderToolsContext.Provider value={value}>{children}</WorldHeaderToolsContext.Provider>;
+  const value = useMemo(() => ({ slot, setSlot, needs, setNeeds, search, setSearch, setSites, registerProjectMenu, openProjectMenu }), [slot, needs, search, registerProjectMenu, openProjectMenu]);
+  return <WorldHeaderToolsContext.Provider value={value}>
+    <WorldProjectSitesValue.Provider value={sites}>{children}</WorldProjectSitesValue.Provider>
+  </WorldHeaderToolsContext.Provider>;
 }
 
 /** The ref the top bar puts on its mount for the World's location (and what needs you, where that has no mount of its own). Undefined outside the provider. */
@@ -72,7 +77,7 @@ export function useWorldProjectSitesSink(): WorldProjectSitesSink | null {
 
 /** The World's sites, for the top bar's project picker; null when the World is not on screen or has none. */
 export function useWorldProjectSites(): WorldProjectSites | null {
-  return useContext(WorldHeaderToolsContext)?.sites ?? null;
+  return useContext(WorldProjectSitesValue);
 }
 
 /** Opens the top bar's project picker (the World's `pop:proj`); false when no picker is drawn (no session). */

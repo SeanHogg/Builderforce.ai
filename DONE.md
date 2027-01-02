@@ -1,3 +1,15 @@
+## 2027-01-02  ✅ RESOLVED Internet sharing in BuilderForce Desktop: Rust helper reviewed and corrected
+
+An independent review of the .NET to Rust port in builderforce-inference. The [report](https://github.com/SeanHogg/builderforce-inference/blob/main/docs/reviews/internet-sharing-rust-migration.md) has the parity matrix, findings and measurements. Its verdict is a conditional pass: nobody has run live sharing with the Rust helper yet.
+
+- **Protection.** The packet guard opens before the hotspot and closes after it. It also covers late starts, lost VPNs, false source addresses and DNS.
+- **Elevation.** The elevated helper no longer opens the browser or Windows Settings through the user's own file associations.
+- **Lifecycle.** Stop, sleep, sign-out, hanging Windows calls and crashes have defined results. Hotspots that the user started are left alone.
+- **Dashboard.** `app.js` is split into modules. Wi-Fi name, password, band and security can be changed.
+- **Packaging.** About 5 MB instead of 242 MB, without .NET and without the Visual C++ redistributable. Setup stops sharing before it changes files.
+- **Checks.** Duplicate implementations 0 → 0. Rust tests 18 → 389, Node tests 81 → 159.
+- **Still open.** INF-G032, INF-G033, INF-G034 and INF-G036. Nothing was released, and the .NET code is still in the repository.
+
 ## 2027-01-01  ✅ RESOLVED bfi model management and structured output do what they say
 
 A review of the P0 work in the [BFI capability assessment](https://github.com/SeanHogg/builderforce-inference/blob/main/docs/bfi-capability-assessment-2026-12-31.md) found faults in pull, show and delete, and the three defects of OWN-G062. All are fixed in builderforce-inference, each with a regression test. No release carries them yet.

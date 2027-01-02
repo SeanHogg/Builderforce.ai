@@ -34,7 +34,7 @@ import { focusGround, worldCameraOf } from '../field/worldCamera';
 import { WorkspaceSiteContext, type WorkspaceSiteValue } from '../hq/siteContext';
 import { sessionAt } from '../sessions/sessionGround';
 import { clearGround, islandPieces, sceneryLevel } from '../terrain/sceneryLayout';
-import { useSceneryGround } from '../terrain/useSceneryGround';
+import { usePieceGround } from '../terrain/useSceneryGround';
 import type { WorldLayerProps } from '../worldLayers';
 import { readWorldDevice } from '../worldQuality';
 import { withAdvice } from './buildCheck';
@@ -70,7 +70,7 @@ function AtBuild({ bus, site, tool, layout, canLayout, colors }: AtBuildProps) {
     const camera = useMemo(() => worldCameraOf(bus), [bus]), ghost = useMemo(() => new BuildGhost(), []), preview = fieldPreviewOf(bus);
     const objects = useMemo(() => fieldObjects(places), [places]);
 
-    const level = useMemo(() => sceneryLevel(readWorldDevice(false)), []), { taken, ground } = useSceneryGround();
+    const level = useMemo(() => sceneryLevel(readWorldDevice(false)), []), { taken, ground } = usePieceGround();
     const pieces = useMemo(() => islandPieces(level, taken, ground), [level, taken, ground]);
     const clear = useMemo(() => clearGround(taken, ground), [taken, ground]);
 

@@ -22,7 +22,7 @@ import { useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
 import { useWorldQuery } from '@/lib/canvas/placeOverWorld';
 import { leftTown, townVisited, useTownVisit, useWorldSpot, visitFromWorld } from '@/lib/canvas/worldTown';
 import { useWorldSessions } from '@/lib/canvas/WorldSessionsContext';
-import { usePhoneViewport } from '@/lib/usePhoneViewport';
+import { offerWorldSearch } from '@/lib/canvas/worldAsked';
 import styles from './styles/surfaces.module.css';
 
 import { useAgentWorldCopy } from '@/lib/knowledge/useAgentWorldCopy';
@@ -71,7 +71,6 @@ export interface CanvasWorldSurfaceProps {
   privatePlaces?: ReadonlySet<string> | undefined;
   /** What the board's objects are made of, so a person can go inside one (`useCanvasInterior`). */
   interior?: AgentWorldSurfaceProps['interior'];
-  prompt?: ReactNode;
   /** The board's app kiosks and Terminal: where a build tool's call stands the agent. Absent ⇒ agents go by file only. */
   toolPlaces?: WorldToolPlaces;
   /** The open session: its name in the header, and its details behind it. */
@@ -79,9 +78,10 @@ export interface CanvasWorldSurfaceProps {
   fullScreen?: AgentWorldSurfaceProps['fullScreen'];
   /** At the level of the whole World: the page's list of sessions, shown in the World's left panel (`WholeWorld`). */
   library?: ReactNode;
+  /** Where the page's bar holds the World's views, with no session to hand it over. */
+  viewsPlace?: AgentWorldSurfaceProps['viewsPlace'];
 }
 
-const LIBRARY_TAB = { tab: 'sessions', nonce: 0 } as const;
 const LIVE_REPLAY = { mode: 'live' } as const;
 /** This surface also stands away from any board (the app preview's workforce), which then gives it none of these. */
 const NO_SESSION = notOffered('noSession');
@@ -89,8 +89,8 @@ const NO_SESSION = notOffered('noSession');
 const ON_WEB = notOffered('onWeb');
 
 /** The board and preview supply project ports to the same World used by the editor. */
-export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId, siteName, reading = 'knowledge', interactive, canRun, roomDesigner, objectView, room, agentsRequest, workforceKey, workforceCard, occupants, selfId, userSaid, places, editing, onPlace, interior, prompt, toolPlaces, library, session, fullScreen }: CanvasWorldSurfaceProps) {
-  const roomRequest = reading === 'room' ? agentsRequest : undefined;
+export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId, siteName, reading = 'knowledge', interactive, canRun, roomDesigner, objectView, room, agentsRequest, workforceKey, workforceCard, occupants, selfId, userSaid, places, editing, onPlace, interior, toolPlaces, library, session, fullScreen, viewsPlace }: CanvasWorldSurfaceProps) {
+  const roomRequest = reading === 'room' || library !== undefined ? agentsRequest : undefined;
   const { agentId } = roomRequest ?? {};
   const stationTab = useMemo(() => roomRequest ? { tab: roomRequest.tab ?? 'agents' as const, nonce: roomRequest.nonce } : undefined, [roomRequest]);
   const workforce = useWorldWorkforce(workforceKey, sessionId, agentId, canRun, workforceCard);
@@ -117,7 +117,6 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
   // The menu's choice of a town flies the board's World that is being looked at, and no other that is mounted.
   const visit = useTownVisit(shownHere);
   const spot = useWorldSpot(shownHere);
-  const phone = usePhoneViewport();
   // With no project there is no stage: the World draws its empty lot, and its ONE site sign says what to do first.
   const t = useTranslations('creationCanvas.surface.knowledge');
   const noProject = ground === null;
@@ -141,7 +140,6 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
     stage: stageOf({ onExit, composeDraft }),
     ...(site && { site }),
     ...worldHostProps(contract, { copy, tabPanels: { agents: workforce.controls, ...(library !== undefined && { sessions: library }) } }),
-    prompt,
     siteName,
     replayHistory: replayWorldHistory,
     places,
@@ -150,6 +148,9 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
     onPlace,
     ...(session && { session }),
     ...(fullScreen && { fullScreen }),
+    ...(viewsPlace && { viewsPlace }),
+    // The menu's Search opens the World's own, where there is no workspace to search.
+    ...(shownHere && { onSearchReady: offerWorldSearch }),
     ...activity,
     // Pause / Resume of an agent's run from the world (its chip beside Follow), through the run store's ONE verb.
     onPause: runs.onPause, canPause: runs.canPause,
@@ -164,8 +165,7 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
     initialTab: focus.initialTab,
     // As in the mockup, the World opens uncovered; only a link that names a chat or an agent opens the panel on it.
     initiallyOpen: focus.chats.length > 0 || focus.agents.length > 0,
-    // The whole World opens on All sessions; on a phone the panel would cover the ground, so there it waits for a tap.
-    focusTab: library !== undefined && !phone ? LIBRARY_TAB : stationTab,
+    focusTab: stationTab,
     interactive,
     ...(visit && { visit }),
     onVisited: townVisited,

@@ -1,6 +1,6 @@
 import React from 'react';
 import { agentColourCss, type AgentArea } from '@builderforce/agent-world/identity';
-import { avatarColor, initialsOf } from '@builderforce/design-system/avatar';
+import { agentHeadPaint, avatarColor, initialsOf } from '@builderforce/design-system/avatar';
 import type { DirectedRecipient } from '@seanhogg/builderforce-brain-embedded';
 export { avatarColor, initialsOf } from '@builderforce/design-system/avatar';
 
@@ -44,17 +44,6 @@ function agentPaint(id: string, area: AgentArea | null | undefined): React.CSSPr
   };
 }
 
-const EYE = 'linear-gradient(var(--stage-object-ink, var(--bf-surface)), var(--stage-object-ink, var(--bf-surface)))';
-
-/** The head of an agent's figure: two eyes on its area's colour. */
-function headPaint(id: string, area: AgentArea | null | undefined, size: number): React.CSSProperties {
-  const eye = `${size * 0.175}px ${size * 0.3}px no-repeat`;
-  return {
-    height: size * 0.9, borderRadius: size * 0.25, fontSize: 0,
-    background: `${EYE} 26% 48% / ${eye}, ${EYE} 74% 48% / ${eye}, ${agentColourCss({ id, area })}`,
-  };
-}
-
 /** A single participant avatar: initials on a coloured disc (a person) or tile (an agent), or an agent's head. */
 export function Avatar({ name, kind = 'agent', agentRef, area, size = 18, title, style, head = false }: AvatarProps) {
   const areas = React.useContext(AgentAreasContext);
@@ -70,7 +59,7 @@ export function Avatar({ name, kind = 'agent', agentRef, area, size = 18, title,
         borderRadius: kind === 'human' ? '50%' : Math.round(size * 0.3),
         ...paint,
         fontSize: Math.max(8, Math.round(size * 0.44)), fontWeight: 700, lineHeight: 1,
-        letterSpacing: '-0.02em', userSelect: 'none', ...(head && kind !== 'human' && headPaint(id, area ?? areas.get(id), size)), ...style,
+        letterSpacing: '-0.02em', userSelect: 'none', ...(head && kind !== 'human' && agentHeadPaint(agentColourCss({ id, area: area ?? areas.get(id) }), size)), ...style,
       }}
     >
       {initialsOf(name)}

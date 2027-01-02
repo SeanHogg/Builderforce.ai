@@ -52,12 +52,19 @@ async function paintedAfter(page: Page, time: number): Promise<number> {
   return await handle.jsonValue() as number;
 }
 
+/** Since when everything is drawn: a World is painted first, and then built in steps. */
+async function whole(page: Page): Promise<number> {
+  const handle = await page.waitForFunction((selector) => Number(document.querySelector<HTMLElement>(selector)?.dataset.stageBuiltAt) || false, canvas, { timeout: 30_000 });
+  return await handle.jsonValue() as number;
+}
+
 test('synthetic workspace startup, camera switches and gestures', async ({ page }, info) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await instrument(page);
   await page.goto(`${harness.href}?fixture=performance`);
   await paintedAfter(page, 0);
-  const load = await page.evaluate(() => {
+  const builtAt = await whole(page);
+  const load = await page.evaluate((built) => {
     const firstPaint = window.knowledgeHarness.firstPaint!;
     const arrival = performance.getEntriesByName('knowledge-graph:arrived')[0]!.startTime;
     const parseMs = performance.getEntriesByName('knowledge-graph:parse')[0]!.duration;
@@ -68,9 +75,10 @@ test('synthetic workspace startup, camera switches and gestures', async ({ page 
       cloneMaxMs: Math.max(0, ...cloneSlices),
       cloneSlices: cloneSlices.length,
       completedLoads,
-      longTasks: longTasks.filter(({ start, end, duration }) => duration > 50 && end >= arrival && start <= firstPaint),
+      builtMs: built - arrival,
+      longTasks: longTasks.filter(({ start, end, duration }) => duration > 50 && end >= arrival && start <= built),
     };
-  });
+  }, builtAt);
   await info.attach('graph load', { body: JSON.stringify(load), contentType: 'application/json' });
   console.info('Knowledge graph load', load);
   expect.soft(load.firstFrameMs).toBeLessThanOrEqual(1_000);
@@ -135,6 +143,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       try {
         await page.goto(harness.href);
         await paintedAfter(page, 0);
+        await whole(page);
         await page.evaluate(() => document.fonts.ready.then(() => undefined));
         await page.screenshot({ path: info.outputPath('visualizer.png'), fullPage: true });
       } finally {

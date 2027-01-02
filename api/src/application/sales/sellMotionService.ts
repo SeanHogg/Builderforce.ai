@@ -26,7 +26,7 @@
  * register to drift from the page that renders it.
  */
 
-import { and, desc, eq, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, ne } from 'drizzle-orm';
 import { readTrustAnswers, type TrustAnswer } from '@builderforce/creation-canvas-contract';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
@@ -38,7 +38,7 @@ import {
 } from '../../infrastructure/database/schema';
 import { appendCreationEvent } from '../creation/creationGraphWriter';
 import { requireSessionRole, type SessionAccess } from '../creation/sessionAccess';
-import { newBoardOwnerBatch } from '../creation/sessionMembers';
+import { boardRevisionBump, boardWrittenDirectly, createBoardDirectly } from '../creation/boardWrittenDirectly';
 import { computeControlCoverage } from '../finops/socControls';
 import { condenseTranscript } from '../llm/condense';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
@@ -108,6 +108,7 @@ export async function resolveSellMotionCard(
  */
 export async function applySellMotionResult(
   db: Db,
+  env: Env,
   input: {
     access: SessionAccess;
     card: SellMotionCard;
@@ -120,15 +121,11 @@ export async function applySellMotionResult(
   await db.update(creationSessionObjects)
     .set({ content: { ...input.card.content, ...input.patch }, updatedAt: new Date(), updatedBy: input.userId })
     .where(eq(creationSessionObjects.id, input.card.id));
-  await db.update(creationSessions)
-    .set({ canvasRevision: sql`${creationSessions.canvasRevision} + 1`, lastActivityAt: new Date(), updatedAt: new Date() })
-    .where(scopedToTenant(creationSessions, input.access.session.tenantId, eq(creationSessions.id, input.access.session.id)));
-  const [session] = await db.select({ revision: creationSessions.canvasRevision })
-    .from(creationSessions)
-    .where(scopedToTenant(creationSessions, input.access.session.tenantId, eq(creationSessions.id, input.access.session.id)))
-    .limit(1);
-  await appendCreationEvent(db, input.access.session.tenantId, {
-    sessionId: input.access.session.id,
+  const board = { tenantId: input.access.session.tenantId, sessionId: input.access.session.id };
+  const [session] = await boardRevisionBump(db, board).returning({ revision: creationSessions.canvasRevision });
+  await boardWrittenDirectly(db, env, board);
+  await appendCreationEvent(db, board.tenantId, {
+    sessionId: board.sessionId,
     revision: session?.revision ?? 0,
     actorType: 'user',
     actorRef: input.userId,
@@ -430,6 +427,7 @@ export async function assembleTrustPacket(
  */
 export async function handoffSession(
   db: Db,
+  env: Env,
   input: { sourceSessionId: string; tenantId: number; title: string; createdBy: string },
 ): Promise<{ sessionId: string; objects: number; connections: number } | { error: string }> {
   const [source] = await db.select({ id: creationSessions.id, segmentId: creationSessions.segmentId })
@@ -444,7 +442,6 @@ export async function handoffSession(
       kind: creationSessionObjects.kind,
       canvasData: creationSessionObjects.canvasData,
       content: creationSessionObjects.content,
-      searchText: creationSessionObjects.searchText,
     }).from(creationSessionObjects)
       .where(eq(creationSessionObjects.sessionId, source.id))
       .limit(1_000),
@@ -459,47 +456,32 @@ export async function handoffSession(
   ]);
 
   const sessionId = crypto.randomUUID();
-  // The board, its registry object and its owner (the person handing it off) in ONE
-  // batch — "no members" above means none COPIED, not that the new board has nobody.
-  await db.batch([
-    db.insert(creationSessions).values({
-      id: sessionId,
-      tenantId: input.tenantId,
-      segmentId: source.segmentId,
-      title: input.title,
-      createdBy: input.createdBy,
-      updatedBy: input.createdBy,
-      canvasRevision: 1,
-    }),
-    ...newBoardOwnerBatch(db, { sessionId, tenantId: input.tenantId, title: input.title, ownerUserId: input.createdBy }),
-  ] as unknown as Parameters<typeof db.batch>[0]);
-
   // New ids, mapped from the old ones — the edges are re-pointed through this map. A copy
   // that reused the source ids would collide on the primary key; a copy that dropped the
   // edges would hand the customer a pile of loose cards and call it their board.
   const idMap = new Map(rows.map((row) => [row.id, crypto.randomUUID()]));
 
-  if (rows.length > 0) {
-    await db.insert(creationSessionObjects).values(rows.map((row) => ({
-      id: idMap.get(row.id)!,
-      sessionId,
-      kind: row.kind,
-      canvasData: row.canvasData,
-      content: row.content,
-      searchText: row.searchText,
-      createdBy: input.createdBy,
-      updatedBy: input.createdBy,
-    })));
-  }
-
   const carried = edges.flatMap((edge) => {
     const from = idMap.get(edge.sourceObjectId);
     const to = idMap.get(edge.targetObjectId);
     return from && to
-      ? [{ id: crypto.randomUUID(), sessionId, sourceObjectId: from, targetObjectId: to, kind: edge.kind, label: edge.label, createdBy: input.createdBy }]
+      ? [{ id: crypto.randomUUID(), sourceObjectId: from, targetObjectId: to, kind: edge.kind, label: edge.label }]
       : [];
   });
-  if (carried.length > 0) await db.insert(creationSessionConnections).values(carried);
+
+  // In ONE batch, with its owner (the person handing it off): "no members" above means none
+  // COPIED, not that the new board has nobody.
+  await createBoardDirectly(db, env, {
+    sessionId,
+    tenantId: input.tenantId,
+    segmentId: source.segmentId,
+    title: input.title,
+    objects: rows.map((row) => ({ id: idMap.get(row.id)!, kind: row.kind, canvasData: row.canvasData, content: row.content })),
+    connections: carried,
+    authorUserId: input.createdBy,
+    eventType: 'session.created',
+    eventPayload: { objects: rows.length, connections: carried.length },
+  });
 
   return { sessionId, objects: rows.length, connections: carried.length };
 }
@@ -530,10 +512,11 @@ export async function handoffSession(
  */
 export async function provisionTrial(
   db: Db,
+  env: Env,
   input: { sourceSessionId: string; tenantId: number; prospect: string; days: number; createdBy: string },
 ): Promise<{ sessionId: string; objects: number; startsAt: string; expiresAt: string } | { error: string }> {
   const days = Math.min(180, Math.max(1, Math.round(input.days)));
-  const copied = await handoffSession(db, {
+  const copied = await handoffSession(db, env, {
     sourceSessionId: input.sourceSessionId,
     tenantId: input.tenantId,
     title: `Trial — ${input.prospect || 'prospect'}`,

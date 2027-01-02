@@ -277,13 +277,15 @@ test.describe('Creation Canvas deployed product matrix', () => {
 
     // The first arrival at the dashboard in a tab goes to the board last worked on (LastBoardBridge, PRD 21 §6.8).
     await page.goto('/dashboard');
-    await expect(page).toHaveURL(new RegExp(`/create/${boardId}`));
+    // It proves where the tab goes, not how fast: the page has to start first.
+    await expect(page).toHaveURL(new RegExp(`/create/${boardId}`), { timeout: 30_000 });
     await expectOpenSession(page, title);
 
     // From then on it is the dashboard, and its library is the server's own list. The rail also lists this device's boards,
     // which would prove nothing about the server.
     await page.goto('/dashboard');
-    const listed = page.getByRole('dialog').getByRole('article').filter({ hasText: title });
+    // The dashboard is a place in the World, in the World's own panel.
+    const listed = page.getByRole('region', { name: 'Dashboard', exact: true }).getByRole('article').filter({ hasText: title });
     await expect(listed).toBeVisible({ timeout: 20_000 });
     await expect(page).toHaveURL(/\/dashboard$/);
     await listed.getByText(title).click();

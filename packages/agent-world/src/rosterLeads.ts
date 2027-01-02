@@ -10,6 +10,8 @@ export interface AreaLead {
   id: string;
   name: string;
   area: AgentArea;
+  /** What it does here, in the host's words, for where it is listed under its name. */
+  duty?: string;
   /** Whether an id names it: its own, its seat's, or one it had before. */
   is(ref: string): boolean;
 }

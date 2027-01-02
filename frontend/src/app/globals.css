@@ -3519,6 +3519,9 @@ select.input option {
   -webkit-backdrop-filter: blur(10px);
 }
 
+/* It holds the keyboard until a control in it does (`useModalFocus`): the whole page is no control to draw a ring round. */
+.modal-overlay:focus { outline: none; }
+
 /* Modal content: fully solid (same as slide-out drawer) so the background is not visible through the modal */
 .modal-overlay > div {
   background: var(--panel-drawer-bg) !important;
@@ -4828,6 +4831,8 @@ select.input option {
   font-weight: 650;
 }
 .nav-flyout__head > small { color: var(--text-muted); font-size: var(--font-size-field-label); font-weight: 400; }
+/* One line from the start, whoever leads arriving later: the places under it do not move. */
+.nav-flyout__lead { overflow: hidden; margin: 0 0 8px; padding: 0 10px; height: 1.4em; color: var(--text-muted); font-size: var(--font-size-small); line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
 
 :is(.nav-stage__rows, .nav-flyout) .nav-item {
   gap: 10px;

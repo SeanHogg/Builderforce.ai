@@ -94,8 +94,12 @@ describe('regression: the town in the location', () => {
         expect(crumbs.map(({ name }) => name)).toEqual(['World', 'Make', 'Studio']);
         crumbs[1]!.go!();
         expect(climb).toHaveBeenCalledWith(1);
-        expect(worldCrumbs({ ...at, trail: trail.slice(0, 2), climb, session: { name: 'Landing page' } }).map(({ name }) => name)).toEqual(['World', 'Make', 'Landing page']);
+        expect(worldCrumbs({ ...at, trail: trail.slice(0, 2), climb, session: { name: 'Landing page' } }).map(({ name }) => name)).toEqual(['World', 'Make']);
         expect(worldCrumbs({ ...at, trail, climb, session: undefined }).map(({ name }) => name)).toEqual(['World', 'Make', 'Studio']);
         expect(worldCrumbs({ ...at, trail: [], climb, session: undefined }).map(({ name }) => name)).toEqual(['World']);
+    });
+
+    it('regression: in a session with no town it is World and the session\'s name', () => {
+        expect(worldCrumbs({ ...at, trail: [], climb: vi.fn(), session: { name: 'Landing page' } }).map(({ name }) => name)).toEqual(['World', 'Landing page']);
     });
 });

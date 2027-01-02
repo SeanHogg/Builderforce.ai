@@ -5,6 +5,7 @@ vi.mock('../../infrastructure/relay/broadcastRoom', () => ({ broadcastRoom: asyn
 vi.mock('../seams/webhookService', () => ({ emitWebhookEvent: async () => undefined }));
 vi.mock('../../infrastructure/cache/readThroughCache', () => ({
   bumpPublicCanvasVersion: async () => undefined,
+  bumpCacheVersionSafe: async () => undefined,
   getCacheVersion: async () => 0,
   getOrSetCached: async (_k: unknown, _t: unknown, load: () => unknown) => load(),
   publicCanvasVersionKey: () => 'k',

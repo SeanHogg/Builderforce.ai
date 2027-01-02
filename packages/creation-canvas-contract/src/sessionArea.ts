@@ -5,6 +5,7 @@
  */
 
 import type { BoardExtent } from './objectFootprint.js';
+import type { SessionMark } from './sessionMarks.js';
 
 /** A rectangle on the World's ground, in its units: `x`, `y` is the corner nearest the far west, `w` runs east and `h` towards the viewer. */
 export interface SessionAreaRect { x: number; y: number; w: number; h: number }
@@ -62,6 +63,12 @@ export interface WorldSessionRow {
   objectCount: number;
   /** The box round its objects on the board, px (`boardExtentOf`); null for an empty board. */
   extent: BoardExtent | null;
+  /** What stands in it, drawn on its ground while nobody is in it. Absent: nothing that can be drawn. */
+  marks?: readonly SessionMark[];
+  /** What stands in it is not for this viewer: nothing is drawn, whatever else the client knows of it. */
+  marksWithheld?: true;
+  /** The board's revision when this was read. Absent from an older API, and from a draft that only a device has. */
+  revision?: number;
   /** Its runs that wait for an answer. */
   needsYou: number;
   running: boolean;

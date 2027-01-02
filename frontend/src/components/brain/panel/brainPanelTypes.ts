@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { BrainCapabilitySurface, BrainModality } from '@/lib/brain';
+import type { BrainSeed } from '@/lib/brain/hooks/useSeededDraft';
 
 export interface BrainPanelProps {
   variant: 'page' | 'docked';
@@ -22,6 +23,10 @@ export interface BrainPanelProps {
    * after auth). Sent exactly once; `conv.send` creates+selects a chat on demand.
    */
   initialPrompt?: string;
+  /** Text for the composer, not to be sent: what the person typed before the panel opened. */
+  initialDraft?: string;
+  /** Told when the prompt was sent or the draft taken, and given back what was not sent. */
+  onSeed?: (seed: BrainSeed) => void;
   /**
    * One-shot work item to auto-link the opened chat to (`?ticket=<kind>:<ref>`), so
    * clicking an item opens a chat already tied to it — parity with the VS Code "open

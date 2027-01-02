@@ -52,3 +52,53 @@
 .world > * {
   flex: 1 1 auto;
 }
+
+/* The app's Brain stands beside the World: what is over the ground keeps clear of it, as of a board's docked chat. On a phone it covers the page. */
+@media (min-width: 641px) {
+  .world[data-brain='open'] { --brain-dock-right: min(440px, 96vw); }
+}
+
+/* The World itself ends where Brain begins, as on a board, so its own width is what is left of it for the bar's words and the panel. */
+.ground {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  margin-right: var(--brain-dock-right, 0px);
+}
+
+/* Nothing inside steps clear of Brain again. */
+.ground > * {
+  --brain-dock-left: 0px;
+  --brain-dock-right: 0px;
+
+  flex: 1 1 auto;
+}
+
+/* "Which session?": as tall as it needs, and the list scrolls past that. */
+.which {
+  max-height: min(50vh, 420px);
+  overflow-y: auto;
+}
+
+/* A session's own colour, as on its area. */
+.tone {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: var(--radius-full);
+}
+
+.share {
+  display: grid;
+  gap: 14px;
+}
+
+.share p {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.share > :is(button, a) {
+  justify-self: start;
+}

@@ -12,7 +12,7 @@ import type { InteriorSource } from './interior/interiorSource';
 import type { WorldNotice } from './worldNotices';
 import type { WorldSessions } from './sessions/worldSessions';
 import type { FocusTab } from './usePanelFront';
-import type { WorldSession } from './useSessionDetails';
+import type { WorldSession, WorldViewsPlace } from './useSessionDetails';
 import type { WorldBrain } from './HeaderBrain';
 import type { WorldFullScreen } from './WorldNavRail';
 import type { WorldSpot, WorldVisit } from './useWorldVisit';
@@ -222,8 +222,8 @@ export interface AgentWorldSurfaceProps {
     onMore?: (id: string) => void;
     /** World HUD bits the host already knows. The shell does not invent them. */
     hud?: { breadcrumb?: string; question?: string; colourBy?: string; height?: string };
-    /** Web only: the prompt at the bottom centre. */
-    prompt?: ReactNode;
+    /** The bar at the bottom centre where no session is entered; with one it is the session's (`WorldSession.tools`). */
+    tools?: ReactNode;
     notInView?: number;
     /** The host can replace the default five methodology stages (§13) What's where goes to. No header lists them: the menu's towns do. */
     stages?: readonly WorldStage[];
@@ -281,6 +281,10 @@ export interface AgentWorldSurfaceProps {
     controls?: ReactNode;
     /** The session this World is of: its name in the location, its details in the left panel, its tools at the bottom centre. */
     session?: WorldSession;
+    /** Where a bar over the whole World takes the Views menu; with a session it is the session's (`WorldSession.views`). Absent ⇒ on the right edge. */
+    viewsPlace?: WorldViewsPlace | undefined;
+    /** Told what opens the World's own search while it is on show, and null when it goes: for a Search outside it. Keep it between renders. */
+    onSearchReady?: ((open: (() => void) | null) => void) | undefined;
     /** The header's Brain button (the shell's own header only). */
     brain?: WorldBrain;
     /** The page's full screen, in the view controls. */

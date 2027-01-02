@@ -8,7 +8,7 @@ import { AGENT_WORLD_COPY_EN as copy } from './agentWorldCopy';
 import { AgentWorldSurface } from './AgentWorldSurface';
 import { campaignSource } from './interior/interiorFixture';
 import { SHELL_KEYS } from './shellStorage';
-import { drawnPlace } from './usePanelFront';
+import { drawnPlace, nextAsk } from './usePanelFront';
 
 afterEach(() => { cleanup(); sessionStorage.clear(); localStorage.clear(); });
 
@@ -53,6 +53,18 @@ describe('regression: Agents comes in front of what is open', () => {
         closePanel();
         expect(screen.getByLabelText('desk name')).toBe(field);
         expect(field.value).toBe('half typed');
+    });
+
+    it('regression: the same tab asked for by another owner opens again, and an older request given again does not', () => {
+        const first = { tab: 'agents', nonce: nextAsk() } as const, second = { tab: 'agents', nonce: nextAsk() } as const;
+        expect(second.nonce).toBeGreaterThan(first.nonce);
+        const { rerender } = render(surface({ focusTab: first }));
+        closePanel();
+        rerender(surface({ focusTab: second }));
+        expect(shown(screen.getByText('the crew'))).toBe(true);
+        closePanel();
+        rerender(surface({ focusTab: first }));
+        expect(screen.getByTestId('agent-world-surface').hasAttribute('data-open')).toBe(false);
     });
 
     it('regression: a tab nobody asked for stays behind what is open, and what is opened next comes in front of the agents', () => {

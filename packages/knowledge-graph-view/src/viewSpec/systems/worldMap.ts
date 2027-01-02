@@ -50,6 +50,8 @@ export function worldMapOf(places: readonly AgentWorldRow[], all: WorldSessions 
 const LEAST_MAP = { width: 280, height: 220, tallest: 440 };
 /** A name on the map, px: a letter's width (a wide script's letter counts as two), what stands round the letters, its height, and its widest. */
 const CHIP = { letter: 6.5, round: 34, height: 26, widest: 0.45 * LEAST_MAP.width };
+/** How far a town's name may stand from its place, px, the nearest first. */
+const SHIFTS = Array.from({ length: 12 }, (_, i) => (i % 2 ? -1 : 1) * (Math.floor(i / 2) + 1) * (CHIP.height / 2));
 const WIDE_LETTER = /[\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7af\uff00-\uff60]/;
 
 const chipWidth = (name: string): number =>
@@ -57,25 +59,35 @@ const chipWidth = (name: string): number =>
 
 /**
  * The towns and sessions whose name is written out on the map. Where names would lie over each other the first of these keeps its own: the
- * session the person is in, the towns, then the other sessions in the order of their list. One without its name is a dot, and says it while
- * it is pointed at or has the keyboard. Each name is held against the ones near it only.
+ * session the person is in, the towns, then the other sessions in the order of their list. A town always has its name: where it would lie
+ * over another it stands just above or under its place (`shifts`, a share of the map's height, per cent). A session without its name is a
+ * dot, and says it while it is pointed at or has the keyboard. Each name is held against the ones near it only.
  */
-export function namesOnMap({ ground, sessions, towns }: Pick<WorldMap, 'ground' | 'sessions' | 'towns'>): ReadonlySet<string> {
+export function placeNames({ ground, sessions, towns }: Pick<WorldMap, 'ground' | 'sessions' | 'towns'>): { written: ReadonlySet<string>; shifts: ReadonlyMap<string, number> } {
     const tall = Math.min(LEAST_MAP.tallest, Math.max(LEAST_MAP.height, (LEAST_MAP.width * ground.depth) / ground.width));
-    const written = new Set<string>();
+    const written = new Set<string>(), shifts = new Map<string, number>(), always = new Set(towns.map(({ id }) => id));
     // By squares as large as the largest name, so what a name could touch is in its own square or one beside it.
     const near = new Map<string, { x: number; y: number; width: number }[]>();
     for (const { id, name, ground: at } of [...sessions.filter(({ here }) => here), ...towns, ...sessions.filter(({ here }) => !here)]) {
         const box = mapBoxOf(at, ground);
-        const x = ((box.left + box.width / 2) / 100) * LEAST_MAP.width, y = ((box.top + box.height / 2) / 100) * tall, width = chipWidth(name);
-        const column = Math.floor(x / CHIP.widest), row = Math.floor(y / CHIP.height);
-        const beside = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].flatMap((dy) => near.get(`${column + dx}:${row + dy}`) ?? []));
-        if (beside.some((other) => Math.abs(other.x - x) < (other.width + width) / 2 && Math.abs(other.y - y) < CHIP.height)) continue;
+        const x = ((box.left + box.width / 2) / 100) * LEAST_MAP.width, own = ((box.top + box.height / 2) / 100) * tall, width = chipWidth(name);
+        const column = Math.floor(x / CHIP.widest), rowOf = (y: number) => Math.floor(y / CHIP.height);
+        const free = (y: number) => ![-1, 0, 1].flatMap((dx) => [-1, 0, 1].flatMap((dy) => near.get(`${column + dx}:${rowOf(y) + dy}`) ?? []))
+            .some((other) => Math.abs(other.x - x) < (other.width + width) / 2 && Math.abs(other.y - y) < CHIP.height);
+        const room = (y: number) => y >= CHIP.height / 2 && y <= tall - CHIP.height / 2 && free(y);
+        let y = own;
+        if (!free(own)) {
+            const beside = always.has(id) ? SHIFTS.map((shift) => own + shift).find(room) : undefined;
+            // So many names round a town that no place near it is free: its own is where it is looked for.
+            if (beside === undefined && !always.has(id)) continue;
+            y = beside ?? own;
+            if (y !== own) shifts.set(id, ((y - own) / tall) * 100);
+        }
         written.add(id);
-        const square = `${column}:${row}`, there = near.get(square);
+        const square = `${column}:${rowOf(y)}`, there = near.get(square);
         if (there) there.push({ x, y, width }); else near.set(square, [{ x, y, width }]);
     }
-    return written;
+    return { written, shifts };
 }
 
 /** Where a stretch of ground is on a map of `ground`. */

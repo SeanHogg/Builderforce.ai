@@ -9,15 +9,17 @@
  */
 
 import { isWorldRoute } from '@/lib/workbenchPolicy';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { BrainPanel } from './BrainPanel';
 import { GuestBrainPanel } from './GuestBrainPanel';
 import { MigrationPanelHost } from '@/components/integrations/MigrationPanelHost';
 import { useBrainContext, takePendingPrompt } from '@/lib/brain';
+import type { BrainSeed } from '@/lib/brain/hooks/useSeededDraft';
 import { useInlineBrainMounted } from '@/lib/brain/inlineBrainHost';
 import { pendingPromptsApi } from '@/lib/builderforceApi';
+import { recordedFailure } from '@/lib/reportError';
 import { useAttention } from '@/lib/useAttention';
 import { useAuth } from '@/lib/AuthContext';
 import { BrainDrawer } from './BrainDrawer';
@@ -31,7 +33,7 @@ export function FloatingBrain() {
   const tAttn = useTranslations('attention');
   const tLauncher = useTranslations('brainLauncher');
   const { hasTenant } = useAuth();
-  const { open, setOpen, projectId, viewingProjectId, modality, extraSystem, initialChatId, initialPrompt: ctxInitialPrompt, initialTicket } = useBrainContext();
+  const { open, setOpen, projectId, viewingProjectId, modality, extraSystem, initialChatId, initialPrompt: ctxInitialPrompt, initialDraft, initialTicket, setContext } = useBrainContext();
   // Tenant-wide "needs you" signal for the launcher badge — only while the drawer
   // is closed (when open, BrainPanel's own useAttention drives the chat-row dots,
   // so we never run two pollers at once).
@@ -44,6 +46,12 @@ export function FloatingBrain() {
   const inlineBrainMounted = useInlineBrainMounted();
   // A page-published seed (e.g. the IDE `?prompt=`) wins over the sign-in handoff.
   const initialPrompt = ctxInitialPrompt ?? pendingPrompt;
+  // A seed is used once, where it is sent; until then it stays here, whatever panel comes and goes.
+  const onSeed = useCallback((seed: BrainSeed) => {
+    setContext(seed);
+    if ('initialPrompt' in seed) setPendingPrompt(undefined);
+  }, [setContext]);
+  const seeds = { initialPrompt, initialDraft, onSeed };
 
   // Cross-device handoff: a signup/verify link carries the FIRST device's anon id
   // as `?aid=` (appended by the auth emails). Adopt it into this browser's storage
@@ -54,7 +62,9 @@ export function FloatingBrain() {
     try {
       const aid = new URLSearchParams(window.location.search).get('aid');
       if (aid) pendingPromptsApi.setAnonId(aid);
-    } catch { /* no-op if URL/storage is unavailable */ }
+    } catch (error) {
+      recordedFailure('Adopting the visitor id of a sign-in link', undefined)(error);
+    }
   }, []);
 
   // A page that publishes an initialPrompt OR an auto-link ticket into the Brain
@@ -183,14 +193,14 @@ export function FloatingBrain() {
               modality={modality}
               extraSystem={extraSystem}
               initialChatId={initialChatId}
-              initialPrompt={initialPrompt}
+              {...seeds}
               initialTicket={initialTicket}
               onClose={() => setOpen(false)}
             />
           ) : (
             // Logged-out: a real, metered guest chat (not a dead-end sign-in
             // wall) so a visitor can try the Brain before creating an account.
-            <GuestBrainPanel variant="docked" initialPrompt={initialPrompt} onClose={() => setOpen(false)} />
+            <GuestBrainPanel variant="docked" {...seeds} onClose={() => setOpen(false)} />
           )}
         </BrainDrawer>
       )}

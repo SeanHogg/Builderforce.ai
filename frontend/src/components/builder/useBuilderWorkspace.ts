@@ -1,6 +1,7 @@
 // No `'use client'`: this module exports a hook, not a component, so a directive marks no boundary (the `domainExtras.tsx` rule).
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLatestRef } from '@/components/creation-canvas/hooks/useLatestRef';
 import { useLeaveBoardGuard } from '@/components/navigation/useLeaveBoardGuard';
 import { useCollaboration } from '@/hooks/useCollaboration';
 import { useLazyShell } from '@/hooks/useLazyShell';
@@ -139,24 +140,21 @@ export function useBuilderWorkspace({ store, name, modality: requestedModality, 
     log: logs.log, ...(siteId !== undefined && { siteId }),
   });
   const mayStop = useLeaveBoardGuard();
-  const mayStopRef = useRef(mayStop);
-  useEffect(() => { mayStopRef.current = mayStop; }, [mayStop]);
+  const mayStopRef = useLatestRef(mayStop);
+  const startApplication = useLatestRef(appRun.run);
   const { stop: stopApplication } = appRun.application;
-  // Stable: the canvas publishes its controls again whenever this changes.
+  // Asked for by a person: where that ends an agent's work in the one runtime of the page, they say whether it may.
+  // Both are kept between renders: the canvas publishes its controls again whenever one changes, and that renders this again.
   const stop = useCallback(async () => {
     if (await mayStopRef.current(sharedRuntimeInUse())) await stopApplication();
-  }, [stopApplication]);
-  /** Asked for by a person: where that ends an agent's work in the one runtime of the page, they say whether it may. */
-  const runner = {
-    ...appRun,
-    stop,
-    run: async () => {
-      const inUse = sharedRuntimeInUse();
-      if (!(await mayStop(inUse))) return;
-      if (inUse) await yieldSharedPreviewRuntime();
-      await appRun.run();
-    },
-  };
+  }, [mayStopRef, stopApplication]);
+  const run = useCallback(async () => {
+    const inUse = sharedRuntimeInUse();
+    if (!(await mayStopRef.current(inUse))) return;
+    if (inUse) await yieldSharedPreviewRuntime();
+    await startApplication.current();
+  }, [mayStopRef, startApplication]);
+  const runner = { ...appRun, stop, run };
   const runnable = hasRunnableEntry(files);
   // Another app (a copy of this card too) has the page's one runtime. Said only while this one is not running, so it holds no run.
   const elsewhere = useRuntimeElsewhere({ projectId: String(store.id), ...(siteId !== undefined && { siteId }), session: null });

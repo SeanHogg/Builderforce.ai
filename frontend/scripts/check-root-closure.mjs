@@ -49,6 +49,10 @@
  * got easier; only the noise around it went away.
  *
  * Deliberate raises, so a name in the baseline always has an argument:
+ *   +3 files (2027-01-02, small hooks of what the shell already draws; none imports anything that was not here) —
+ *     `components/ui/useModalFocus.ts` (39 lines), the keyboard of `ModalOverlay`, which a modal needs as it opens;
+ *     `lib/canvas/worldAsked.ts` (57 lines, React only), by which the menu's Search opens the World's own search on the click; and
+ *     `lib/usePhoneViewport.ts` (36 lines, over `useMediaQuery`), the one phone width, which the menu's town row asks for.
  *   +1 file (2027-01-02, one state that is a workspace's own) — `lib/useSessionState.ts`, which `lib/useSharedResource.ts` (already
  *     here) now uses in place of its own copy; 20 lines and no imports but React and `useClientCacheEpoch.ts`.
  *   +2 files (2027-01-02, one way to name a session) — `lib/canvas/renameBoard.ts`, the one rename the session rows in the shell share

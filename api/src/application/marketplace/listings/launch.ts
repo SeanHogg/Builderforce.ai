@@ -16,14 +16,11 @@ import type { Db } from '../../../infrastructure/database/connection';
 import type { Env } from '../../../env';
 import {
   catalogItems,
-  creationSessionObjects,
-  creationSessions,
   snapshots,
 } from '../../../infrastructure/database/schema';
 import { getOrSetCached } from '../../../infrastructure/cache/readThroughCache';
 import { acrossTenants } from '../../../infrastructure/database/tenantScope';
-import { creationObjectSearchText } from '../../creation/creationSessionModel';
-import { newBoardOwnerBatch } from '../../creation/sessionMembers';
+import { createBoardDirectly } from '../../creation/boardWrittenDirectly';
 import { liveUrl, runnableDocument, type StageObject } from '../stageChecks';
 import { hostedListingStatus, isHostedListing, type HostedListingStatus } from '../creationListings.hosted';
 import { SNAPSHOT_TTL_SECONDS, invalidateListingCaches, snapshotCacheKey } from './cache';
@@ -271,10 +268,8 @@ export async function installListingIntoCanvas(
   if (!payload?.objects.length) throw new ListingError('This listing has nothing to install', 400);
 
   const sessionId = crypto.randomUUID();
-  const now = new Date();
-  const objectRows = payload.objects.map((object, index) => ({
+  const objects = payload.objects.map((object, index) => ({
     id: crypto.randomUUID(),
-    sessionId,
     kind: object.kind,
     // Laid out in a readable grid rather than at the seller's coordinates: their
     // board may put a card at x=9000, and a buyer opening an empty canvas scrolled
@@ -285,30 +280,20 @@ export async function installListingIntoCanvas(
       y: 100 + Math.floor(index / 3) * 320,
     },
     content: object.content,
-    searchText: creationObjectSearchText(object.content),
-    createdBy: input.userId,
-    updatedBy: input.userId,
   }));
 
-  await db.batch([
-    db.insert(creationSessions).values({
-      id: sessionId,
-      tenantId: input.tenantId,
-      title: listing.name.slice(0, 255),
-      description: listing.summary,
-      createdBy: input.userId,
-      updatedBy: input.userId,
-      canvasRevision: 1,
-      lastActivityAt: now,
-    }),
-    // The board's registry object and the owner's kernel membership on it, in the
-    // same batch (1264) — a board with no member is unreachable, so the two cannot
-    // be a second round trip that might not happen.
-    ...newBoardOwnerBatch(db, { sessionId, tenantId: input.tenantId, title: listing.name, ownerUserId: input.userId }),
-    db.insert(creationSessionObjects).values(objectRows),
-  ] as unknown as Parameters<typeof db.batch>[0]);
+  await createBoardDirectly(db, env, {
+    sessionId,
+    tenantId: input.tenantId,
+    segmentId: null,
+    title: listing.name,
+    objects,
+    authorUserId: input.userId,
+    eventType: 'session.created',
+    columns: { description: listing.summary },
+  });
 
-  return { sessionId, title: listing.name, objectCount: objectRows.length };
+  return { sessionId, title: listing.name, objectCount: objects.length };
 }
 
 /**

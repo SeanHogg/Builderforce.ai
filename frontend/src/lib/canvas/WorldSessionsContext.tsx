@@ -9,7 +9,7 @@ import {
 } from '@builderforce/knowledge-graph-view';
 import {
   fixedSites, givenBoardName, isPlacedArea, sitesAsLaid,
-  type BoardExtent, type FixedSite, type SessionArea, type WorldSessionRow, type WorldSessionsResponse,
+  type BoardExtent, type FixedSite, type SessionArea, type SessionMark, type WorldSessionRow, type WorldSessionsResponse,
 } from '@builderforce/creation-canvas-contract';
 import { useBrowserOnline } from '@/hooks/useBrowserOnline';
 import { useOptionalAuth } from '@/lib/AuthContext';
@@ -19,18 +19,20 @@ import { recordedFailure } from '@/lib/reportError';
 import { useSessionName } from '@/lib/useSessionName';
 import { useViewerSession } from '@/lib/viewerSession';
 import { openedBoardHref } from '@/lib/openedBoardHref';
+import { forgetBoardPlace } from './boardPlaceAsked';
 import { CANVAS_ROUTE, canvasBoardHref } from './canvasHost';
 import { groundAnswer } from './groundAnswer';
 import { askForSessionChat, forgetSessionChat } from './sessionChatAsked';
 import { useDraftSessions } from './useDraftSessions';
 import { useWorldLayout } from './useWorldLayout';
+import { forgetSessionTool } from './worldAsked';
 import { manageSessions } from './worldSessionManagement';
 import {
-  NO_SESSIONS, followWorldSessions, noteBoardFit, noteListed, noteSeats, noteWorldArea, openSeats, readWorldSessions, subscribeWorldSessions, worldSessionsState,
+  NO_SESSIONS, followWorldSessions, marksNow, noteBoardFit, noteBoardMarks, noteListed, noteSeats, noteWorldArea, openSeats, readWorldSessions, subscribeWorldSessions, worldSessionsState,
 } from './worldSessionsStore';
 
 /** A session of the ground. */
-export type GroundSession = WorldSessionEntry & {
+export type GroundSession = WorldSessionEntry & Pick<WorldSessionRow, 'createdAt'> & {
   /** Where the placement rule put it, for the next time it is asked. */
   held?: HeldGround;
   /** What of the board stands at its area's first corner. */
@@ -46,10 +48,15 @@ export type GroundSession = WorldSessionEntry & {
  */
 export interface SessionsOnGround extends Omit<WorldSessions, 'entered' | 'list'> {
   list: readonly GroundSession[];
-  /** An open board says how large it really is, so that its area holds all of it. `loaded`: it has all its objects now, so none means none. */
-  measure(id: string, extent: BoardExtent | null, loaded: boolean): void;
+  /**
+   * An open board says how large it really is, so that its area holds all of it, and what stands on it (`marks`), which the list has
+   * only later. `loaded`: it has all its objects now, so none means none. `revision`: of the board that is shown, where it is known.
+   */
+  measure(id: string, extent: BoardExtent | null, loaded: boolean, marks?: readonly SessionMark[], revision?: number): void;
   /** Another number: this is the answer the page's own list asked for (`WorldSessionsState`). */
   listReads: number;
+  /** The workspace's could not be read: what is here is this device's own. */
+  unreadable?: boolean;
 }
 
 /** Undefined: this World has no sessions. Null: they are not read yet. */
@@ -106,8 +113,9 @@ export function WorldSessionsProvider({ here, showing, children }: {
   const layout = useWorldLayout(whose, showing !== null);
   const sites = useMemo(() => layout && sitesAsLaid(fixedSites(), layout), [layout]);
   const ground = useSyncExternalStore(subscribeWorldSessions, worldSessionsState, worldSessionsState);
-  const { fits, listed: firstListed, listReads } = ground;
+  const { fits, boards, listed: firstListed, listReads, answers } = ground;
   const answer = whose === null ? NO_SESSIONS : ground.whose === whose ? ground.answer : null;
+  const unreadable = whose !== null && ground.whose === whose && ground.unreadable;
   const seats = ground.seats?.whose === whose ? ground.seats : null;
 
   useEffect(() => openSeats(whose), [whose]);
@@ -124,7 +132,7 @@ export function WorldSessionsProvider({ here, showing, children }: {
   }, [answer, drafts]);
   const rows = useMemo(() => answer && kept && [...answer.sessions, ...kept], [answer, kept]);
   useEffect(() => { if (rows) noteListed(rows); }, [rows]);
-  const list = useMemo<SessionsOnGround['list'] | null>(() => {
+  const laid = useMemo<SessionsOnGround['list'] | null>(() => {
     if (!answer || !rows || !seats || !sites) return null;
     const listed = new Set(rows.map(({ id }) => id));
     const all = [...rows, ...here.filter((id) => !listed.has(id)).map(unlisted)].map((row) => {
@@ -136,22 +144,30 @@ export function WorldSessionsProvider({ here, showing, children }: {
     });
     return laySessions(all, answer.taken, new Set(here), sites);
   }, [answer, firstListed, fits, here, nameOf, rows, seats, sites]);
-  useEffect(() => { if (list && seats) noteSeats(seats, list); }, [list, seats]);
+  useEffect(() => { if (laid && seats) noteSeats(seats, laid); }, [laid, seats]);
+  // The answer a session is listed by: a draft's is this device's own.
+  const listedBy = useCallback(({ onDevice }: Pick<GroundSession, 'onDevice'>): unknown => (onDevice ? drafts : answers), [answers, drafts]);
+  // By itself: what changes on a board lays nothing out again.
+  const list = useMemo(() => laid?.map((session) => {
+    const marks = marksNow(boards.get(session.id), session, listedBy(session));
+    return !marks || marks === session.marks ? session : { ...session, marks };
+  }) ?? null, [boards, laid, listedBy]);
 
-  const measure = useCallback((id: string, extent: BoardExtent | null, loaded: boolean) => {
-    const row = list?.find((session) => session.id === id), held = fits.get(id);
+  const measure = useCallback<SessionsOnGround['measure']>((id, extent, loaded, marks, revision) => {
+    const row = laid?.find((session) => session.id === id), held = fits.get(id);
+    if (row && marks && loaded) noteBoardMarks(id, { marks, revision, from: listedBy(row) });
     // A board that is listed with objects and shows none is still being opened, until it says it has loaded: then it was emptied.
-    if (!list || !sites || !row || (!held && !extent && !loaded && row.objectCount > 0)) return;
-    const others = list.flatMap((session) => (session.id !== id && standsOnGround(session) ? [{ id: session.id, title: session.title, area: session.stand.area }] : []));
+    if (!laid || !sites || !row || (!held && !extent && !loaded && row.objectCount > 0)) return;
+    const others = laid.flatMap((session) => (session.id !== id && standsOnGround(session) ? [{ id: session.id, title: session.title, area: session.stand.area }] : []));
     const fit = fitBoard({
       stand: row.stand, corner: row.corner, extent, held,
       mayStand: (area) => groundRefusal(area, sessionObstacles(others, answer?.taken, sites)) === null,
     });
     if (!sameFit(held, fit)) noteBoardFit(id, fit);
-  }, [answer, fits, list, sites]);
+  }, [answer, fits, laid, listedBy, sites]);
 
   const goTo = useCallback((id: string) => { router.push(canvasBoardHref(id, online)); }, [online, router]);
-  const enter = useCallback((id: string) => { forgetSessionChat(); goTo(id); }, [goTo]);
+  const enter = useCallback((id: string) => { forgetSessionChat(); forgetBoardPlace(); forgetSessionTool(); goTo(id); }, [goTo]);
   const setArea = useCallback<WorldSessions['setArea']>(async (id, area): Promise<SetAreaOutcome> => {
     if (!sites) return { ok: false, reason: 'failed' };
     const draft = kept?.some((row) => row.id === id);
@@ -185,7 +201,7 @@ export function WorldSessionsProvider({ here, showing, children }: {
     openObject: (sessionId, objectId) => { forgetSessionChat(); router.push(openedBoardHref({ sessionId, objectId })); },
   }), [draftIds, goTo, router, showing, whose]);
 
-  const value = useMemo<SessionsOnGround | null>(() => list && sites && { list, taken: answer?.taken ?? [], sites, enter, setArea, measure, manage, listReads }, [answer, enter, list, listReads, manage, measure, setArea, sites]);
+  const value = useMemo<SessionsOnGround | null>(() => list && sites && { list, taken: answer?.taken ?? [], sites, enter, setArea, measure, manage, listReads, ...(unreadable && { unreadable }) }, [answer, enter, list, listReads, manage, measure, setArea, sites, unreadable]);
   const looked = showing === null ? null : value;
   useLayoutEffect(() => {
     if (!looked) return undefined;
@@ -202,13 +218,15 @@ export function useWorldSessions(entered: string | null): (SessionsOnGround & Pi
 }
 
 /**
- * The session of an open board whose objects lie in `extent` (keep it between renders), which it tells how large it is. `known`: where
- * the board stands will not change by itself any more. Without sessions there is nothing to wait for.
+ * The session of an open board whose objects lie in `extent` and stand as `marks` at `revision` (keep them between renders), which it
+ * tells of them. `known`: where the board stands will not change by itself any more. Without sessions there is nothing to wait for.
  */
-export function useOpenSession(id: string | undefined, extent: BoardExtent | null, loaded: boolean): { session: GroundSession | undefined; known: boolean } {
+export function useOpenSession(
+  id: string | undefined, extent: BoardExtent | null, loaded: boolean, marks?: readonly SessionMark[], revision?: number,
+): { session: GroundSession | undefined; known: boolean } {
   const sessions = useContext(Context);
   const measure = sessions?.measure;
-  useEffect(() => { if (id !== undefined) measure?.(id, extent, loaded); }, [extent, id, loaded, measure]);
+  useEffect(() => { if (id !== undefined) measure?.(id, extent, loaded, marks, revision); }, [extent, id, loaded, marks, measure, revision]);
   const session = sessions?.list.find((entry) => entry.id === id);
   return { session, known: sessions === undefined || id === undefined || (sessions !== null && (!session || session.size !== undefined)) };
 }

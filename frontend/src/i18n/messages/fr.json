@@ -24230,10 +24230,10 @@
       "search": "Trouver un agent",
       "section": {
         "idea": "Idée",
-        "make": "Création",
-        "run": "Exploitation",
-        "measure": "Mesure",
-        "reach": "Diffusion"
+        "make": "Créer",
+        "run": "Piloter",
+        "measure": "Mesurer",
+        "reach": "Portée"
       },
       "group": {
         "leads": "Responsables, un par domaine",
@@ -24242,8 +24242,8 @@
       },
       "noArea": "Pas encore de domaine",
       "duty": {
-        "own": "À vous, dans {area}",
-        "builtin": "Travaille dans {area}"
+        "own": "À vous, dans le domaine {area}",
+        "builtin": "Travaille dans le domaine {area}"
       },
       "seat": {
         "unreadable": "Son accès est illisible. Enregistrez-le à nouveau.",
@@ -24265,11 +24265,11 @@
         "cancelled": "Arrêté"
       },
       "area": {
-        "idea": "Dirige Idée",
-        "make": "Dirige Création",
-        "run": "Dirige Exploitation",
-        "measure": "Dirige Mesure",
-        "reach": "Dirige Diffusion"
+        "idea": "Dirige le domaine Idée",
+        "make": "Dirige le domaine Créer",
+        "run": "Dirige le domaine Piloter",
+        "measure": "Dirige le domaine Mesurer",
+        "reach": "Dirige le domaine Portée"
       }
     },
     "panel": {
@@ -31499,6 +31499,25 @@
       "restored": "La liste a retrouvé ses valeurs par défaut.",
       "moved": "{title} : maintenant en position {position} sur {count}"
     },
+    "wholeWorld": {
+      "whichAdd": "Les objets se trouvent dans une session. Laquelle ?",
+      "whichConnect": "Relier joint deux objets d’une même session. Laquelle ?",
+      "newSession": "Nouvelle session",
+      "needsSession": "Ouvrez une session pour utiliser ceci",
+      "inSession": "Dans une session",
+      "openBrain": "Ouvrir Brain",
+      "askPlaceholder": "Interrogez Brain sur votre monde…",
+      "askIn": "Interrogez Brain dans {name}…",
+      "localPreview": "Aperçu local",
+      "localPreviewTitle": "Vous n’êtes pas connecté. Ce que vous créez reste uniquement dans ce navigateur.",
+      "shareTitle": "Partager le monde",
+      "shareHint": "Le lien ouvre le monde. Chaque personne voit les sessions auxquelles elle a accès.",
+      "linkLabel": "Lien vers le monde",
+      "workspaceHint": "Les personnes sont invitées dans un espace de travail. Choisissez-en ou créez-en un d’abord.",
+      "chooseWorkspace": "Choisir un espace de travail",
+      "signInHint": "Connectez-vous pour inviter des personnes dans un espace de travail.",
+      "signIn": "Se connecter"
+    },
     "worldBar": {
       "label": "Organiser et voir le sol",
       "add": "Ajouter un objet",
@@ -31658,6 +31677,9 @@
       "categories": "Categories",
       "allGroups": "Tout",
       "noMatches": "Rien ne correspond a {query}.",
+      "popular": "Populaires",
+      "placeholder": "Rechercher des objets, des formes et des étapes…",
+      "hint": "Choisissez un objet, puis cliquez sur le sol pour le placer.",
       "insertLabel": "Choisissez la suite",
       "addLabel": "Ajouter à la session"
     },

@@ -1,8 +1,8 @@
 /**
  * The handle badges (mockup `.ds-plate.handle`, M:269-273, M:2948-2958): ONE real button per interactive object, projected
  * over it, showing how to use it — its kind's icon and its primary verb (a dot far away, an icon in the middle distance,
- * icon + verb near; decluttered by `fitHandles`). A click or Enter picks the object (its action bar opens); on the picked
- * object it runs the verb. Tab moves between badges, Esc lets go.
+ * icon + verb near; decluttered by `fitHandles`). It is in sight only while its object is asked for (`asked`). A click or Enter
+ * picks the object (its action bar opens); on the picked object it runs the verb. Tab moves between badges, Esc lets go.
  */
 
 import { useRef, type KeyboardEvent } from 'react';
@@ -30,7 +30,7 @@ export interface HandlesProps {
     /** The same targets where they stand this frame (agents walk). */
     live(): readonly Target[];
     picked: string | null;
-    /** Hovered or focused keys: their verb shows whenever it fits. */
+    /** Hovered or focused keys: only these badges are in sight, and their verb shows whenever it fits. */
     asked: ReadonlySet<string>;
     hidden: boolean;
     /** A tool is in hand: the badges let the pointer through, and the picked object keeps its badge because it has no bar. */
@@ -89,7 +89,7 @@ export function Handles({ bus, copy, ports, targets, live, picked, asked, hidden
 
     return <div className="aw-handles" data-testid="aw-handles" data-ground-use={use ?? undefined}>{targets.map((t) => {
         const label = handleLabel(t, ports, copy);
-        return <button key={t.key} type="button" className="aw-handle" data-handle={t.key} data-kind={t.kind} data-m="icon" hidden
+        return <button key={t.key} type="button" className="aw-handle" data-handle={t.key} data-kind={t.kind} data-m="icon" data-asked={asked.has(t.key) ? '' : undefined} hidden
             aria-label={label} title={label} aria-pressed={picked === t.key}
             ref={(el) => { if (el) els.current.set(t.key, el); else els.current.delete(t.key); }}
             onClick={(e) => onPick(t, e.shiftKey ? 'toggle' : 'pointer')} onKeyDown={(e) => onKey(e, t)}

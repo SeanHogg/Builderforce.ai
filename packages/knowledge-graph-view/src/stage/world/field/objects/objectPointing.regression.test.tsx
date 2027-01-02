@@ -4,6 +4,8 @@ import { render } from '@testing-library/react';
 import { BoxGeometry, Group, Mesh, Ray, Vector3 } from 'three';
 import { expect, it, vi } from 'vitest';
 import { WORLD_TOKENS, type WorldColors } from '../../../../scene/themeTokens';
+import type { Projector } from '@builderforce/stage3d/kit';
+import { U } from '../../../../compute/tasks/placement/levelGeometry';
 import type { StageBus } from '../../../anchor/stageBus';
 import { hoverTargetOn } from '../../../interaction/hoverPick';
 import { tagTargets } from '../../../interaction/targets';
@@ -40,6 +42,30 @@ it('regression: a hidden object on show has no glow, and keeps its platform', ()
     expect([...drawn.copies].some(([name, ids]) => name.startsWith('world-objects-platform') && ids.includes('hidden'))).toBe(true);
     draw([row('hidden', { hidden: true })]);
     expect(drawn.copies.has('world-objects-glow')).toBe(false);
+});
+
+it('regression: objects that are only looked at are drawn whole and have nothing to point at', () => {
+    drawn.copies.clear();
+    drawn.targets.clear();
+    render(<ObjectModels bus={bus} objects={[...fieldObjects([row('there')]).values()]} selected={[]} preview={new FieldPreview(() => undefined)} world={world} shadows={false} pointable={false} />);
+    expect(drawn.copies.get('world-objects-glow')).toEqual(['there']);
+    expect(drawn.targets.size).toBe(0);
+});
+
+it('regression: in the background none glows, and from afar each is its platform and its rim alone, with its model again from nearer', () => {
+    drawn.copies.clear();
+    const frames = new Set<(projector: Projector) => void>();
+    const far = { ...bus, onFrame: (fn: (projector: Projector) => void) => { frames.add(fn); return () => frames.delete(fn); } } as unknown as StageBus;
+    const { container } = render(<ObjectModels bus={far} objects={[...fieldObjects([row('there')]).values()]} selected={[]} preview={new FieldPreview(() => undefined)} world={world} shadows={false} pointable={false} plain />);
+    // An element stands in for each group. The models' own is the only one with another inside it.
+    const models = container.querySelector('group group')!.parentElement as unknown as Group;
+    const seenAt = (px: number) => { for (const fn of frames) fn({ pxPerWorld: px / U } as Projector); return models.visible; };
+    expect(drawn.copies.has('world-objects-glow')).toBe(false);
+    expect([...drawn.copies.keys()].some((name) => name.startsWith('world-objects-platform'))).toBe(true);
+    expect(seenAt(3)).toBe(false);
+    // The World's overview, on a small stage and on a large one.
+    expect(seenAt(6.5)).toBe(true);
+    expect(seenAt(11)).toBe(true);
 });
 
 it('regression: an object is pointed at by its platform and its model, not by the air over the platform\'s ends', () => {

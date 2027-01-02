@@ -38,7 +38,7 @@ it('regression: a page still showing whose address moved on goes to the library,
   render(<NewCreationSessionPage />);
   window.history.replaceState(null, '', '/create/new?prompt=another');
   written();
-  await waitFor(() => expect(world.router.replace).toHaveBeenCalledWith('/create'));
+  await waitFor(() => expect(world.router.replace).toHaveBeenCalledWith('/create?filter=all'));
   expect(world.router.replace).toHaveBeenCalledTimes(1);
 });
 

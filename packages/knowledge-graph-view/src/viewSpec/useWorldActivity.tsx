@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { IconBar } from '@builderforce/design-system/react';
-import { askCards, chatEyes, focusText, setChatVisible, type AskDecision, type WorldActivityState } from '@builderforce/agent-world/stage';
+import { askCards, chatEyes, setChatVisible, type AreaLead, type AskDecision, type WorldActivityState } from '@builderforce/agent-world/stage';
 import { activityAgents, agentPausePort, chatTitles, type WorldActivity } from './worldActivity';
 import type { AgentWorldCopy, AgentWorldRow, AgentWorldTab } from './agentWorldTypes';
+import { AgentRows } from './AgentRows';
 import { WorldAskCard } from './WorldAskCard';
 import { agentSwatch } from './agentColours';
 import { readRaw, remember, SHELL_KEYS } from './shellStorage';
@@ -25,12 +26,14 @@ interface Inputs {
     live: boolean; choose(tab: AgentWorldTab): void; onAnswer: ((decision: AskDecision) => Promise<void>) | undefined;
     chats: readonly (AgentWorldRow & { watching?: boolean })[];
     listed: readonly string[] | undefined;
+    /** Who leads the towns: what each does is said under its name. */
+    leads?: readonly AreaLead[] | undefined;
     /** The host's Pause / Resume of an agent's run; absent ⇒ the world offers no Pause. */
     onPause?: ((agentId: string, paused: boolean) => void) | undefined;
     canPause?: ((agentId: string) => boolean) | undefined;
 }
 
-export function useWorldActivity({ world, copy, tab, open, live, choose, onAnswer, chats, listed, onPause, canPause }: Inputs) {
+export function useWorldActivity({ world, copy, tab, open, live, choose, onAnswer, chats, listed, leads, onPause, canPause }: Inputs) {
     const [hidden, setHidden] = useState<ReadonlySet<string>>(readHidden);
     useEffect(() => remember(SHELL_KEYS.hiddenChats, JSON.stringify([...hidden])), [hidden]);
     const [focus, setFocus] = useState<string>();
@@ -89,10 +92,7 @@ export function useWorldActivity({ world, copy, tab, open, live, choose, onAnswe
                 ]} />
             </div>;
         })}{focus && <button type="button" className="aw-btn" onClick={() => setFocus(undefined)}>{copy.backToAllChats}</button>}</div> } : {}),
-        ...(roster.length ? { agents: <ul className="aw-rows">{roster.map(agent => <li key={agent.id}>
-            <button type="button" className="aw-btn" aria-pressed={selected === agent.id} onClick={() => setSelected(agent.id)}>{agent.name ?? agent.role}</button>
-            {selected === agent.id && <small>{[agent.task, agent.tool, focusText(agent.focus)].filter(Boolean).join(' · ')}</small>}
-        </li>)}</ul> } : {}),
+        ...(roster.length ? { agents: <AgentRows agents={roster} leads={leads} selected={selected} onSelect={setSelected} /> } : {}),
     } : {};
     const overlay = cards.find(card => card.presentation === 'overlay');
     const clearFocus = useCallback(() => setFocus(undefined), []);

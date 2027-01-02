@@ -27,7 +27,7 @@
  */
 import type { InferenceMode } from './inferenceMode.js';
 import { createPlatformPolicy, type PlatformCapability, type PlatformPolicySnapshot } from './policy.js';
-import { classifyPlatformRequest, isContentRequest } from './platformRoutes.js';
+import { classifyPlatformRequest, isContentRequest, isOpenRequest } from './platformRoutes.js';
 
 /** Where the person stands: the mode in force and the snapshot it derived. */
 export interface PlatformRequestStance {
@@ -56,5 +56,16 @@ export function platformRequestRefusal(request: PlatformRequestShape, stance: Pl
   // NAMES as sync (a GET there is still sync) is the sync transport the switch governs.
   if (capability === 'synchronize' && classifyPlatformRequest(request.pathname, 'GET') !== 'synchronize') return null;
   return createPlatformPolicy(stance.snapshot).allows(capability) ? null : capability;
+}
+
+/**
+ * Whether only an account gets an answer to this request, so a host that knows nobody is signed in answers it itself instead
+ * of sending it. Signing in is an act (a write under `authenticate`); reading the session it makes is the account's.
+ */
+export function platformRequestNeedsAccount(request: PlatformRequestShape): boolean {
+  const method = (request.method ?? 'GET').toUpperCase();
+  const reads = method === 'GET' || method === 'HEAD';
+  if (!reads && classifyPlatformRequest(request.pathname, method) === 'authenticate') return false;
+  return !isOpenRequest(request.pathname);
 }
 

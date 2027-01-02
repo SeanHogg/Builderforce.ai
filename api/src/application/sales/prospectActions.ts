@@ -24,7 +24,7 @@
  * row written beside it, which is what an audit store is for.
  */
 
-import { and, eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import {
   quoteAcceptability, quoteCheckoutIntent, readQuoteLines,
   type QuoteCheckoutIntent,
@@ -34,6 +34,7 @@ import type { Env } from '../../env';
 import {
   creationSessionObjects, creationSessions, objects,
 } from '../../infrastructure/database/schema';
+import { boardRevisionBump, boardWrittenDirectly } from '../creation/boardWrittenDirectly';
 import { appendCreationEvent } from '../creation/creationGraphWriter';
 import { resolveShareToken } from '../kernel/ObjectRegistry';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
@@ -85,6 +86,7 @@ async function resolveTarget(db: Db, token: string, canvasObjectId: string) {
  */
 async function patchCard(
   db: Db,
+  env: Env,
   target: { tenantId: number; sessionId: string; id: string; content: unknown },
   patch: Record<string, unknown>,
   event: { type: string; payload: Record<string, unknown> },
@@ -92,18 +94,12 @@ async function patchCard(
   const content = target.content && typeof target.content === 'object' && !Array.isArray(target.content)
     ? target.content as Record<string, unknown>
     : {};
-  const nextRevision = sql`${creationSessions.canvasRevision} + 1`;
   await db.update(creationSessionObjects)
     // A system action's patch: not attributed to whoever last edited the card.
     .set({ content: { ...content, ...patch }, updatedAt: new Date(), updatedBy: null })
     .where(eq(creationSessionObjects.id, target.id));
-  await db.update(creationSessions)
-    .set({ canvasRevision: nextRevision, lastActivityAt: new Date(), updatedAt: new Date() })
-    .where(scopedToTenant(creationSessions, target.tenantId, eq(creationSessions.id, target.sessionId)));
-  const [session] = await db.select({ revision: creationSessions.canvasRevision })
-    .from(creationSessions)
-    .where(scopedToTenant(creationSessions, target.tenantId, eq(creationSessions.id, target.sessionId)))
-    .limit(1);
+  const [session] = await boardRevisionBump(db, target).returning({ revision: creationSessions.canvasRevision });
+  await boardWrittenDirectly(db, env, target);
   await appendCreationEvent(db, target.tenantId, {
     sessionId: target.sessionId,
     revision: session?.revision ?? 0,
@@ -181,7 +177,7 @@ export async function acceptQuote(
   const acceptedBy = [text(input.acceptedByName, 160), text(input.acceptedByEmail, 320)]
     .filter(Boolean).join(' · ');
 
-  await patchCard(db, { tenantId: target.grant.tenantId, sessionId: target.row.sessionId, id: target.row.id, content: target.row.content }, {
+  await patchCard(db, env, { tenantId: target.grant.tenantId, sessionId: target.row.sessionId, id: target.row.id, content: target.row.content }, {
     quoteState: 'accepted',
     acceptedAt: acceptedAt.toISOString(),
     acceptedBy,
@@ -218,7 +214,7 @@ export async function declineQuote(
   const target = await resolveTarget(db, input.token, input.quoteObjectId);
   if (!target || target.row.kind !== 'quote') return false;
   const reason = text(input.reason, 600);
-  await patchCard(db, { tenantId: target.grant.tenantId, sessionId: target.row.sessionId, id: target.row.id, content: target.row.content }, {
+  await patchCard(db, env, { tenantId: target.grant.tenantId, sessionId: target.row.sessionId, id: target.row.id, content: target.row.content }, {
     quoteState: 'declined',
     status: 'Declined',
   }, { type: 'quote.declined', payload: { reason } });

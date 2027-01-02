@@ -105,8 +105,8 @@ const references: SyncReferenceReader = {
   chatOwnedBy: async () => false,
 };
 
-async function schemaStatements(): Promise<string[]> {
-  const generated = await generateMigration(generateDrizzleJson({}), generateDrizzleJson(TABLES));
+async function schemaStatements(more: Record<string, unknown>): Promise<string[]> {
+  const generated = await generateMigration(generateDrizzleJson({}), generateDrizzleJson({ ...TABLES, ...more }));
   return generated.filter((statement) => !statement.includes('FOREIGN KEY')).map(pgliteCompatibleSql);
 }
 
@@ -126,9 +126,10 @@ export interface CanvasSyncDatabase {
   join(who: string, boardId: string, role: string): Promise<void>;
 }
 
-export async function canvasSyncDatabase(): Promise<CanvasSyncDatabase> {
+/** `more`: tables (and their enums) a test needs beside the canvas's own. */
+export async function canvasSyncDatabase(more: Record<string, unknown> = {}): Promise<CanvasSyncDatabase> {
   const pg = new PGlite();
-  await applyStatements(pg, await schemaStatements());
+  await applyStatements(pg, await schemaStatements(more));
   let statements = 0;
   const logger = { logQuery: (query: string) => { if (/^\s*(select|insert|update|delete|with)\b/i.test(query)) statements += 1; } };
   const db = drizzle(pg, { logger }) as unknown as Db;

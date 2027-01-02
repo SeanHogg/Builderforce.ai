@@ -121,6 +121,21 @@ describe('the action bar', () => {
         expect(queryByTestId('aw-actbar')).toBeNull();
         expect(queryByTestId('aw-tip')).toBeNull();
     });
+
+    it('regression: only the badge of the object that is pointed at or focused is asked for', () => {
+        const [a, b] = EVERY_KIND as [Target, Target];
+        const props: InteractionDomProps = {
+            bus: fakeBus(), copy, ports: {}, roster: EVERY_KIND, live: () => EVERY_KIND, picked: null, hover: null, over: null, focus: null, mode: 'look',
+            pointer: () => null, groundAt: () => null, onPick: vi.fn(), onOver: vi.fn(), onFocusKey: vi.fn(), onClear: vi.fn(),
+        };
+        const { container, rerender } = render(<InteractionDom {...props} />);
+        const asked = () => [...container.querySelectorAll('[data-asked]')].map((el) => el.getAttribute('data-handle'));
+        expect(asked()).toEqual([]);
+        rerender(<InteractionDom {...props} hover={a} />);
+        expect(asked()).toEqual([a.key]);
+        rerender(<InteractionDom {...props} focus={b.key} />);
+        expect(asked()).toEqual([b.key]);
+    });
 });
 
 describe('Design grips', () => {

@@ -12,6 +12,7 @@
  */
 import { Hono } from 'hono';
 import { requireRole } from '../middleware/authMiddleware';
+import { INT4_MAX } from '../../domain/shared/int4';
 import { TenantRole } from '../../domain/shared/types';
 import type { HonoEnv } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
@@ -38,8 +39,6 @@ const StartBody = z.object({
   agentRunId: z.string().max(64).nullish(),
 });
 
-const PG_INT_MAX = 2_147_483_647;
-
 /**
  * A `ruleId` that is not a uuid cannot name a `governance_rules` row (an in-repo override rule,
  * §3, has none), so it is DROPPED like another tenant's id — never a 400 that would lose the whole
@@ -59,7 +58,7 @@ const FindingBody = z.object({
   title: z.string().min(1).max(255),
   detail: z.string().min(1).max(10_000),
   filePath: z.string().max(1000).nullish(),
-  line: z.number().int().min(0).max(PG_INT_MAX).nullish(),
+  line: z.number().int().min(0).max(INT4_MAX).nullish(),
   evidence: z.string().max(4_000).nullish(),
   remediation: z.string().max(10_000).nullish(),
   source: z.enum(GOVERNANCE_FINDING_SOURCES),
@@ -68,7 +67,7 @@ const FindingBody = z.object({
 
 const FinalizeBody = z.object({
   findings: z.array(FindingBody).max(5000),
-  summary: z.record(z.string().max(40), z.number().int().nonnegative().max(PG_INT_MAX))
+  summary: z.record(z.string().max(40), z.number().int().nonnegative().max(INT4_MAX))
     .refine((s) => Object.keys(s).length <= 32, { message: 'summary has at most 32 keys' }),
   gateResult: z.enum(GOVERNANCE_GATE_RESULTS).nullish(),
   rulesetHash: z.string().max(64).nullish(),

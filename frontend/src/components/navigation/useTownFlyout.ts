@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FocusEvent, type PointerEvent, type RefObject } from 'react';
+import { useEscapeLayer } from '@/lib/escapeLayers';
+import { focusLeft, mayPreview, useOneOpen, useOutsidePress } from './useOpenMenu';
 
 /** A pointer passing over the rail opens nothing; one that rests does. */
 const OPEN_MS = 160;
@@ -7,64 +9,85 @@ const CLOSE_MS = 260;
 
 export interface TownFlyout {
   open: boolean;
+  /** Closes the list; the keyboard, when it was in the list, is on the town again. */
   close(): void;
-  /** For a town that is pressed to see its places. */
+  /** The town was pressed: its list stays until it is put away, wherever the pointer goes. */
+  show(): void;
+  /** For a town that is pressed only to see its places. */
   toggle(): void;
   /** For the box that holds both the town and its list: leaving either for the other keeps the list open. */
   holder: {
+    ref: RefObject<HTMLDivElement | null>;
     onPointerEnter(event: PointerEvent<HTMLElement>): void;
-    onPointerLeave(event: PointerEvent<HTMLElement>): void;
+    onPointerLeave(): void;
     onPointerDown(): void;
     onFocus(event: FocusEvent<HTMLElement>): void;
     onBlur(event: FocusEvent<HTMLElement>): void;
-    onKeyDown(event: KeyboardEvent<HTMLElement>): void;
   };
 }
 
 /**
- * When a town's places stand beside the narrow rail: while a mouse rests on the town or the keyboard is on it. A tap never opens
- * them (a tap flies), and nothing in the list is only there: the open menu lists the same places. Where it stands is `TownList`'s.
+ * When a town's places stand beside the narrow rail: while a mouse rests on the town or the keyboard is on it, and from a press of
+ * the town until Escape, a press elsewhere, a place or another town's press. Where it stands is `TownList`'s. Not `enabled` (the
+ * menu is wide, or the window a phone's), it shows nothing and remembers nothing.
  */
 export function useTownFlyout(enabled: boolean): TownFlyout {
-  const [open, setOpen] = useState(false);
+  const [asked, setAsked] = useState(false);
+  if (!enabled && asked) setAsked(false);
+  const open = enabled && asked;
+  const holder = useRef<HTMLDivElement | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** The list was asked for by a press. */
+  const stays = useRef(false);
   /** The keyboard is being handed back to the town, which must not open its list again. */
   const returning = useRef(false);
   /** A press that began in the list, on something that takes no focus, is not the keyboard leaving it. */
   const pressed = useRef(false);
 
-  const close = useCallback(() => { clearTimeout(timer.current); setOpen(false); }, []);
-  const toggle = useCallback(() => { clearTimeout(timer.current); setOpen((shown) => !shown); }, []);
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  /** Closes the list; the keyboard, when it was in the list, is on the town again. */
-  const closeFrom = (holder: HTMLElement) => {
-    const town = holder.querySelector<HTMLElement>(':scope > .nav-item');
+  const keeps = useCallback(() => stays.current || !!holder.current?.querySelector('input:focus'), []);
+  const hide = useCallback(() => { clearTimeout(timer.current); stays.current = false; setAsked(false); }, []);
+  const show = useCallback(() => {
+    // Where the page draws no rail, its list would not be drawn either: the town's key only flies there.
+    if (!enabled || holder.current?.checkVisibility?.() === false) return;
+    clearTimeout(timer.current);
+    stays.current = true;
+    setAsked(true);
+  }, [enabled]);
+  const close = useCallback(() => {
+    const town = holder.current?.querySelector<HTMLElement>(':scope > .nav-item');
     const focused = document.activeElement;
-    if (town && focused !== town && holder.contains(focused)) {
+    if (town && focused !== town && holder.current?.contains(focused)) {
       returning.current = true;
       town.focus({ preventScroll: true });
       returning.current = false;
     }
-    close();
-  };
+    hide();
+  }, [hide]);
+  /** The pointer rests here, or the keyboard came: the list shows, unless it would replace one that keeps its place. */
+  const preview = () => { if (mayPreview(close)) setAsked(true); };
+  useEffect(() => () => { clearTimeout(timer.current); stays.current = false; }, [enabled]);
+  useEscapeLayer(open, close);
+  // Each by `close`: a name being typed in the list is given to its session before the list goes.
+  useOutsidePress(holder, open, close);
+  useOneOpen(open, close, keeps);
 
   return {
-    open: enabled && open,
+    open,
     close,
-    toggle,
+    show,
+    // A list that only the pointer opened is not put away by the press: the press makes it stay.
+    toggle: () => { if (open && stays.current) close(); else show(); },
     holder: {
+      ref: holder,
       onPointerEnter: (event) => {
         if (event.pointerType !== 'mouse') return;
         clearTimeout(timer.current);
-        timer.current = setTimeout(() => setOpen(true), OPEN_MS);
+        timer.current = setTimeout(preview, OPEN_MS);
       },
-      onPointerLeave: (event) => {
-        const holder = event.currentTarget;
-        // A name being typed in the list keeps it: it closes when the keyboard leaves.
-        if (holder.querySelector('input:focus')) return;
+      onPointerLeave: () => {
         clearTimeout(timer.current);
-        timer.current = setTimeout(() => closeFrom(holder), CLOSE_MS);
+        // A name being typed in the list keeps it: it closes when the keyboard leaves.
+        if (!keeps()) timer.current = setTimeout(close, CLOSE_MS);
       },
       onPointerDown: () => {
         pressed.current = true;
@@ -79,13 +102,12 @@ export function useTownFlyout(enabled: boolean): TownFlyout {
       onFocus: (event) => {
         if (returning.current || !event.target.matches(':focus-visible')) return;
         clearTimeout(timer.current);
-        setOpen(true);
+        preview();
       },
-      onBlur: (event) => { if (!pressed.current && !event.currentTarget.contains(event.relatedTarget)) close(); },
-      onKeyDown: (event) => {
-        if (event.key !== 'Escape' || !open) return;
-        event.stopPropagation();
-        closeFrom(event.currentTarget);
+      onBlur: (event) => {
+        // The focus going nowhere (the window is left) does not put away a list that was pressed for.
+        if (pressed.current || (stays.current ? !focusLeft(event) : event.currentTarget.contains(event.relatedTarget))) return;
+        hide();
       },
     },
   };

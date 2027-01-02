@@ -3,6 +3,7 @@ import { canvasSurface } from '@/lib/canvasHost';
 import { CANVAS_LANDING_SURFACE, canvasSurfaceDefinition } from '@/lib/canvasSurfaces';
 import { canvasLensDefinition } from '@/lib/canvasLens';
 import { useSectionTour } from '@/components/onboarding/useSectionTour';
+import { useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
 import { usePublishBoardToShell } from '@/lib/canvas/usePublishBoardToShell';
 import { useGuestComposer } from '@/lib/brain/hooks/useGuestComposer';
 import { useBrainAccountPreferences } from '@/lib/brain/hooks/useBrainAccountPreferences';
@@ -65,6 +66,7 @@ function useBuildCanvasRuntime() {
     audienceId: currentUserId || (persistence === 'local' ? 'guest' : null),
     activity: { sessionId, clientSurface: canvasSurface() },
     enabled: canvasLensDefinition(lens).tours, // no tour of chrome the lens does not draw
+    onScreen: useBoardOnScreen(), // nor over a page that the board waits behind
   });
   const prepareTourStep = useCallback((step: number) => {
     setMoreOpen(false);

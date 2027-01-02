@@ -23,6 +23,7 @@ import { useInferenceModeGate } from '@seanhogg/builderforce-brain-ui';
 import { usePolledResource } from '@/hooks/usePolledResource';
 import { useLatestRef } from '@/components/creation-canvas/hooks/useLatestRef';
 import { useRatingFailureLabel } from '@/lib/brain/hooks/useRatingFailureLabel';
+import { useSeededDraft, type BrainSeed } from '@/lib/brain/hooks/useSeededDraft';
 import { useWebInferenceMode } from '@/lib/localFirst/useWebInferenceMode';
 import { webPlatformMode } from '@/lib/localFirst/webInferenceMode';
 import { useBrainChats, useBrainConversation, isStepMessage, getBrainCapability, GUEST_ROOM_CHAT_ID, type BrainCapabilityId } from '@/lib/brain';
@@ -49,7 +50,16 @@ async function runResearch(name: string, args: unknown) {
 
 const prepareGuestRun = async () => ({ runId: newBrainRunRef() });
 
-export function useGuestBrainSession({ initialPrompt, inviteCode }: { initialPrompt?: string; inviteCode?: string | null }) {
+export interface GuestBrainSeeds {
+  /** A one-shot prompt (e.g. from the homepage hero) auto-sent once ready. */
+  initialPrompt?: string;
+  /** Text for the composer, not to be sent: what the visitor typed before the panel opened. */
+  initialDraft?: string;
+  /** Told when the prompt was sent or the draft taken, and given back what was not sent. */
+  onSeed?: (seed: BrainSeed) => void;
+}
+
+export function useGuestBrainSession({ initialPrompt, initialDraft, onSeed, inviteCode }: GuestBrainSeeds & { inviteCode?: string | null }) {
   const t = useTranslations('guestBrain');
   const tRoom = useTranslations('guestRoom');
 
@@ -221,13 +231,17 @@ export function useGuestBrainSession({ initialPrompt, inviteCode }: { initialPro
   const doSendRef = useLatestRef(doSend);
   const sentInitialRef = useRef(false);
   const { request: requestTurn } = modeGate;
+  // The composer is on show. Until it is, the prompt and the draft stay with who handed them over.
+  const canWrite = ready && usable && !capReached && !pendingInvite;
+  const { sendSeed, giveBack } = useSeededDraft({ initialDraft, onSeed, ready: canWrite, read: () => input, write: setInput });
   useEffect(() => {
-    if (!ready || !usable || capReached || pendingInvite) return;
-    if (sentInitialRef.current || !initialPrompt?.trim()) return;
+    const text = initialPrompt?.trim();
+    // Consumed: the next one, if any, is a new seed.
+    if (!text) sentInitialRef.current = false;
+    if (!canWrite || sentInitialRef.current || !text) return;
     sentInitialRef.current = true;
-    const text = initialPrompt.trim();
-    requestTurn(() => { void doSendRef.current(text); });
-  }, [ready, usable, capReached, pendingInvite, initialPrompt, requestTurn, doSendRef]);
+    requestTurn(() => sendSeed(text, doSendRef.current));
+  }, [canWrite, initialPrompt, requestTurn, doSendRef, sendSeed]);
 
   // A turn mid-run is not supported by the guest conversation: the box stays
   // writable and the text stays put until the run ends (or is stopped).
@@ -236,7 +250,7 @@ export function useGuestBrainSession({ initialPrompt, inviteCode }: { initialPro
     if (!text || conv.sending || capReached) return;
     setInput('');
     const ok = await doSend(text);
-    if (!ok) setInput(text); // restore on failure so nothing is lost
+    if (!ok) giveBack(text); // restore on failure so nothing is lost
   };
 
   // ── Room actions ───────────────────────────────────────────────────────────

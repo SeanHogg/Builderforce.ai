@@ -1,6 +1,6 @@
 'use client';
 
-import { CANVAS_ROUTE, canvasSessionPath } from '@/lib/canvas/canvasHost';
+import { CANVAS_LIBRARY_PATH, canvasSessionPath } from '@/lib/canvas/canvasHost';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -43,7 +43,7 @@ export default function NewCreationSessionPage() {
   const [initialPrompt, setInitialPrompt] = useState('');
   const [modelComparisonIds, setModelComparisonIds] = useState<string[]>([]);
   const [checkedInvite, setCheckedInvite] = useState(false);
-  const leaveForLibrary = useCallback(() => router.replace(CANVAS_ROUTE), [router]);
+  const leaveForLibrary = useCallback(() => router.replace(CANVAS_LIBRARY_PATH), [router]);
   const { report: reportPlanLimit } = usePlanLimitWall({ onClose: leaveForLibrary });
   const [starter, setStarter] = useState<ProjectTypeEntry>();
   const [kit, setKit] = useState<ReturnType<typeof canvasKitById>>();

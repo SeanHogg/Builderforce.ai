@@ -78,7 +78,7 @@ export function activeBoardSession(boardId: string): BoardSession | undefined {
  */
 const keptBoard = (board: CanvasBoard, held?: CanvasBoard): CanvasBoard => settledBrainMirror(board, held);
 
-const sameViewport = (a: BoardViewport | undefined, b: BoardViewport): boolean => a !== undefined && a.x === b.x && a.y === b.y && a.zoom === b.zoom;
+const sameViewport = (a: BoardViewport | undefined, b: BoardViewport): boolean => a !== undefined && a.x === b.x && a.y === b.y && a.zoom === b.zoom && a.own === b.own;
 
 /** `shared` false: for the last write of a board that is closed already, so no other writer of this tab is given it. */
 export function openBoardSession(ctx: BoardWriteContext, replica: BoardReplica, shared = true): BoardSession {

@@ -62,6 +62,51 @@ export async function syncPendingMemberships(db: Db, tenantId: number, userId: s
   return rows.map((r) => r.chatId);
 }
 
+/** Asked for in a person's place: what every teammate reaches, for what several people read together. */
+export const EVERY_TEAMMATE: unique symbol = Symbol('every teammate');
+export type ChatReader = string | typeof EVERY_TEAMMATE;
+
+/** A chat this person reaches without being invited: their own, or a shared one, which any teammate reaches. */
+const opensUninvited = ({ ownerId, visibility }: { ownerId: string | null; visibility: string }, userId: ChatReader): boolean =>
+  ownerId === userId || visibility !== 'locked';
+
+/**
+ * Of these chats, the ones the person may access: the rule of {@link resolveChatAccess}, asked about all of them at once, so it takes
+ * as many questions for a hundred chats as for one.
+ */
+export async function reachableChats(
+  db: Db,
+  { chatIds, tenantId, userId }: { chatIds: readonly number[]; tenantId: number; userId: ChatReader },
+): Promise<Set<number>> {
+  if (chatIds.length === 0) return new Set();
+  const chats = await db
+    .select({ id: brainChats.id, ownerId: brainChats.userId, visibility: brainChats.visibility })
+    .from(brainChats)
+    .where(and(
+      inArray(brainChats.id, [...chatIds]),
+      eq(brainChats.tenantId, tenantId),
+      inArray(brainChats.origin, ACCESSIBLE_ORIGINS as unknown as string[]),
+    ));
+  const reached = new Set(chats.filter((chat) => opensUninvited(chat, userId)).map(({ id }) => id));
+  if (userId === EVERY_TEAMMATE) return reached;
+  /** Adds the locked ones the person is a member of; whether that is all of them. */
+  const addJoined = async (): Promise<boolean> => {
+    const locked = chats.map(({ id }) => id).filter((id) => !reached.has(id));
+    if (locked.length === 0) return true;
+    const joined = await db.select({ chatId: chatMembers.chatId }).from(chatMembers).where(and(
+      inArray(chatMembers.chatId, locked),
+      eq(chatMembers.tenantId, tenantId),
+      eq(chatMembers.userId, userId),
+      eq(chatMembers.status, 'active'),
+    ));
+    for (const { chatId } of joined) reached.add(chatId);
+    return joined.length === locked.length;
+  };
+  // A pending invite to this person's address becomes a membership first, as for one chat.
+  if (!await addJoined() && (await syncPendingMemberships(db, tenantId, userId)).length > 0) await addJoined();
+  return reached;
+}
+
 /**
  * The shared chat-access guard. Returns the chat row (id + ownerId + visibility,
  * plus any `selectExtra` columns) when the caller may access it, else null.
@@ -94,8 +139,7 @@ export async function resolveChatAccess<E extends Record<string, unknown> = Reco
   const c = chat as unknown as { ownerId: string | null; visibility: string };
   // Gateway/MCP callers (no user identity) get tenant-wide access.
   if (!userId) return chat as never;
-  if (c.ownerId === userId) return chat as never;   // owner
-  if (c.visibility !== 'locked') return chat as never; // shared → any teammate
+  if (opensUninvited(c, userId)) return chat as never;
 
   // Locked: owner or active member only.
   const isMember = async () => {

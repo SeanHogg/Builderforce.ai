@@ -8,6 +8,7 @@ import { useAvailableForHire, useIsFreelancer, useIsSalesAssociate } from '@/lib
 import { navGroupsForAccountType, type NavGroup } from '@/lib/navGroups';
 import { useEnabledNavigationFeatures } from '@/lib/NavigationFeaturesContext';
 import { filterNavigationGroups } from '@/lib/navigationFeatures';
+import { useViewerSession } from '@/lib/viewerSession';
 import { listDestinations, type Destination } from './registry';
 
 /**
@@ -23,18 +24,25 @@ import { listDestinations, type Destination } from './registry';
  * never matched a sales or freelancer route.
  *
  * One composition, so a fourth account type is one edit rather than three.
+ *
+ * A visitor with no account has opted out of nothing yet, so My work is listed for
+ * them too: what an account holds is the same list before it is opened.
  */
 export function useNavGroups(): NavGroup[] {
   const isFreelancer = useIsFreelancer();
   const availableForHire = useAvailableForHire();
   const isSales = useIsSalesAssociate();
   const enabled = useEnabledNavigationFeatures();
-  const isSuperadmin = useOptionalAuth()?.user?.isSuperadmin === true;
+  const auth = useOptionalAuth();
+  const isSuperadmin = auth?.user?.isSuperadmin === true;
+  // Without the web's own sign-in (the editor), a workspace the host handed over is being signed in.
+  const { ready, hasTenant } = useViewerSession();
+  const listsMyWork = availableForHire || (ready && !(auth ? auth.isAuthenticated : hasTenant));
 
   return useMemo(
-    () => filterNavigationGroups(navGroupsForAccountType(isFreelancer, availableForHire, isSales), enabled)
+    () => filterNavigationGroups(navGroupsForAccountType(isFreelancer, listsMyWork, isSales), enabled)
       .filter((group) => !group.superadminOnly || isSuperadmin),
-    [availableForHire, enabled, isFreelancer, isSales, isSuperadmin],
+    [enabled, isFreelancer, isSales, isSuperadmin, listsMyWork],
   );
 }
 

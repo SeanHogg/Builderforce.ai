@@ -6,7 +6,7 @@
  * reimplemented: the test drives `installListingIntoCanvas` by calling
  * `installStagePack`, and the seed drives `publishCreationListing`.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BUSINESS_STAGES, isPublishable } from '@builderforce/creation-canvas-contract';
 import { fakeDb, type FakeDb } from '../../../test/fakeDb';
 import type { Db } from '../../infrastructure/database/connection';
@@ -22,6 +22,9 @@ import {
   stageToolkitCard,
   stageToolkitSpecs,
 } from './stagePacks';
+
+const listChanged = vi.hoisted(() => vi.fn(async () => undefined));
+vi.mock('../creation/worldSessionsVersion', () => ({ worldSessionsChanged: listChanged }));
 
 const env = {} as Env;
 const TENANT = 7;
@@ -39,7 +42,16 @@ function asDb(db: FakeDb): Db {
   return db as unknown as Db;
 }
 
+/** The `creation_sessions` rows that were written. */
+function newBoards(db: FakeDb): Array<{ preview: { objectCount: number } }> {
+  return db.calls.flatMap((call) => {
+    const row = call.payload as { preview?: { objectCount: number } } | undefined;
+    return call.kind === 'insert' && row?.preview ? [{ preview: row.preview }] : [];
+  });
+}
+
 beforeEach(async () => {
+  listChanged.mockClear();
   // Browse and snapshot reads are cached in-process. A leftover page from the
   // previous test would skip the queued select and the assertions would be
   // reading the wrong founder.
@@ -154,10 +166,8 @@ describe('installStagePack', () => {
           connections: [],
         },
       }],
-      [],
-      [],
-      [],
-      [{ id: 'installed-session-object' }],
+      // The board batch: session, registry object, owner membership, cards, first event, first snapshot.
+      [], [], [], [], [], [],
     ]);
 
     const installed = await installStagePack(asDb(db), env, { tenantId: TENANT, userId: USER });
@@ -176,6 +186,21 @@ describe('installStagePack', () => {
     expect(content.stage).toBe('mvp');
     expect(content.instructions.length).toBeGreaterThan(20);
     expect(db.remaining()).toBe(0);
+  });
+
+  it('regression: the installed board tells of its cards, and the World list is asked again', async () => {
+    const card = stageToolkitCard(stageToolkitSpecs().find((spec) => spec.stage === 'mvp')!);
+    const db = dbOf([
+      [listingRow('mvp')],
+      [{ total: 1 }],
+      [listingRow('mvp')],
+      [{ payload: { kind: 'session', title: 'mvp', objects: [{ id: card.id, kind: card.kind, canvasData: card.canvasData, content: card.content }], connections: [] } }],
+    ]);
+    await installStagePack(asDb(db), env, { tenantId: TENANT, userId: USER, stage: 'mvp' });
+    expect(newBoards(db).map(({ preview }) => preview)).toEqual([expect.objectContaining({
+      objectCount: 1, marks: [expect.any(Array)], objects: [expect.objectContaining({ kind: card.kind, title: card.content.title })],
+    })]);
+    expect(listChanged.mock.calls).toEqual([[env, TENANT]]);
   });
 });
 
@@ -198,9 +223,8 @@ describe('ensureStageToolkits', () => {
       const card = stageToolkitCard(spec);
       queue.push(
         // The board batch: session, registry object, owner membership (no camera, so no
-        // presence row).
-        [], [], [{ role: 'owner' }],
-        [],
+        // presence row), card, first event, first snapshot.
+        [], [], [{ role: 'owner' }], [], [], [],
         [{ id: `sess-${i}`, title: spec.name }],
         [{ displayName: 'Ada', username: 'ada' }],
         [{ id: `reg-${i}` }],
@@ -222,10 +246,13 @@ describe('ensureStageToolkits', () => {
       specs.map((spec) => [STAGE_TOOLKIT_TAG, spec.stage]),
     );
     const cards = db.calls.filter((call) => {
-      const payload = call.payload as { content?: { instructions?: string } } | undefined;
-      return call.kind === 'insert' && typeof payload?.content?.instructions === 'string';
+      const [row] = (Array.isArray(call.payload) ? call.payload : []) as Array<{ content?: { instructions?: string } }>;
+      return call.kind === 'insert' && typeof row?.content?.instructions === 'string';
     });
     expect(cards).toHaveLength(BUSINESS_STAGES.length);
     expect(db.remaining()).toBe(0);
+    // regression: each new board tells of its card, and the World list is asked again for each.
+    expect(newBoards(db).map(({ preview }) => preview.objectCount)).toEqual(specs.map(() => 1));
+    expect(listChanged.mock.calls).toEqual(specs.map(() => [env, TENANT]));
   });
 });

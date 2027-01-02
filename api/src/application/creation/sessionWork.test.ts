@@ -43,6 +43,15 @@ describe('a whole session is changed', () => {
     expect(after.listChanged).toHaveBeenCalledWith(env, 11);
   });
 
+  it('regression: the World\'s lists are read again once the merged board\'s snapshot is written', async () => {
+    const order: string[] = [];
+    merges.merge.mockResolvedValue({ kind: 'merged', session: SESSION, source: OTHER });
+    after.snapshot.mockImplementation(async () => { await Promise.resolve(); order.push('snapshot'); });
+    after.listChanged.mockImplementation(async () => { order.push('lists'); });
+    await work().merge(ASKER, 's', { sourceSessionId: 'o' });
+    expect(order).toEqual(['snapshot', 'lists']);
+  });
+
   it('regression: after several merges into one the board is brought up to date once, also when the last one fails', async () => {
     const third = { ...OTHER, id: 't' }, final = { ...SESSION, revision: 6 }, broken = new Error('offline');
     merges.merge.mockResolvedValueOnce({ kind: 'merged', session: SESSION, source: OTHER }).mockResolvedValueOnce({ kind: 'merged', session: final, source: third }).mockRejectedValueOnce(broken);

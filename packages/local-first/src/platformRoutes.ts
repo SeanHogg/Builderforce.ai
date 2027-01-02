@@ -19,6 +19,10 @@
  * exactly those (and gateway inference), anonymous or credentialed alike, and lets the
  * page's ordinary data through; the VS Code and Rovr guards keep their stricter
  * per-capability rule and read the same table.
+ *
+ * OPEN. Orthogonal again, a rule may say the route answers a person WITHOUT AN ACCOUNT
+ * ({@link isOpenRequest}): the guest canvas, an invitation, a public page or catalog, each
+ * asked for by something the person did. Everything else is an account's.
  */
 import type { PlatformCapability } from './policy.js';
 
@@ -36,6 +40,8 @@ export interface PlatformRouteRule {
   capability?: PlatformCapability;
   /** The request carries the person's content (see the module comment). */
   content?: true;
+  /** The route answers a person without an account (see the module comment). */
+  open?: true;
   /** Why the rule exists — read by people, not code. */
   note: string;
 }
@@ -71,8 +77,22 @@ export const PLATFORM_ROUTE_RULES: readonly PlatformRouteRule[] = Object.freeze(
   { path: '/api/meetings/rooms/*/ws', content: true, note: "a meeting room's signalling" },
   { path: '/api/runtime/executions/*/stream', content: true, note: "an execution's live stream — messages, tool results, file changes" },
   { path: '/api/agent-hosts/*/ws', content: true, note: "an agent host's chat" },
-  { path: '/api/guest/research', match: 'prefix', content: true, note: "a guest canvas's research call — the query" },
-  { path: '/api/guest/career', match: 'prefix', content: true, note: "a guest canvas's career tool — the résumé / job text" },
+  { path: '/api/guest/research', match: 'prefix', content: true, open: true, note: "a guest canvas's research call — the query" },
+  { path: '/api/guest/career', match: 'prefix', content: true, open: true, note: "a guest canvas's career tool — the résumé / job text" },
+  // Open routes. The broadcast poll (`/api/guest/messages`) and the page tracking are not here: nobody asked for them.
+  { path: '/api/guest/session', open: true, note: 'the guest allowance, minted when a visitor chooses it' },
+  { path: '/api/guest/usage', match: 'prefix', open: true, note: 'what is left of a guest allowance that was chosen' },
+  { path: '/api/guest/rooms', match: 'prefix', open: true, note: 'a shared guest room, by its code' },
+  { path: '/api/canvas-join', match: 'prefix', open: true, note: 'an invitation to a canvas, by its link' },
+  { path: '/api/auth/legal', match: 'prefix', open: true, note: 'the Terms and the Privacy Policy' },
+  { path: '/api/public', match: 'prefix', open: true, note: 'published pages' },
+  { path: '/api/references/shared', match: 'prefix', open: true, note: 'a shared reference, by its link' },
+  { path: '/api/listings', match: 'prefix', open: true, note: 'the public shop window' },
+  { path: '/marketplace', match: 'prefix', open: true, note: 'the public marketplace' },
+  { path: '/api/personas/public', open: true, note: 'the public personas' },
+  { path: '/api/tenants/pricing', open: true, note: 'the public prices' },
+  { path: '/llm/v1/catalog', open: true, note: 'the public model list' },
+  { path: '/health', open: true, note: "the service's version, for a support capture" },
   { path: '/search', match: 'suffix', capability: 'connected-feature', note: 'a search — a read' },
   { path: '/api/dashboards/query', capability: 'connected-feature', note: 'a dashboard query — a read' },
   { path: '/api/data-sources/*/query', capability: 'connected-feature', note: 'a data-source query — a read' },
@@ -129,6 +149,12 @@ export function isContentRequest(
 ): boolean {
   const path = segments(pathname);
   return rules.some((rule) => rule.content === true && ruleMatches(rule, path));
+}
+
+/** Whether the route answers a person without an account (any matching rule tagged `open`). */
+export function isOpenRequest(pathname: string, rules: readonly PlatformRouteRule[] = PLATFORM_ROUTE_RULES): boolean {
+  const path = segments(pathname);
+  return rules.some((rule) => rule.open === true && ruleMatches(rule, path));
 }
 
 /** The method of a fetch call (`init` first, then a `Request`'s own), upper-cased. */

@@ -38,6 +38,7 @@ export function createWorldSessionStore(db: Db): WorldSessionStore {
         createdAt: creationSessions.createdAt,
         worldArea: creationSessions.worldArea,
         preview: creationSessions.preview,
+        revision: creationSessions.canvasRevision,
         role: mine.role,
         needsYou: sql<number>`coalesce(${waiting.requests}, 0)::int`,
         running: agentRunning(now),

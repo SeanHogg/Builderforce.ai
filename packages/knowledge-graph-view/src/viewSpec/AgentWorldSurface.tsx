@@ -22,6 +22,7 @@ import { isPlaceTab, type AgentWorldRow, type AgentWorldSurfaceProps, type Libra
 import { PLACE_COPY } from './placeTitle';
 import { useCodeTools } from './useCodeTools';
 import { useTownFlights } from './useTownFlights';
+import { useAwayFromSession } from './useAwayFromSession';
 import { useWorldTowns } from './useWorldTowns';
 import { WorldNotices } from './worldNotices';
 import { AGENT_WORLD_COPY_EN } from './agentWorldCopy';
@@ -89,9 +90,9 @@ export function AgentWorldSurface({
     copy: copyProp, stage, worldState, replayHistory, listedAgentIds, people, onAnswer, onPause, canPause, site, onSiteAction, replay: replayProp, onReplay,
     initialTab = 'needsYou', initiallyOpen, widePanel, stageLabels, onTab, focusTab, interactive = true, place, covered = place !== undefined,
     asks = [], chats = [], agents = [], selected = null, reviews = [], changes = [], places: hostPlaces = NO_PLACES, towns, tabPanels, placePanels, onPlace,
-    siteName, onSearch, onMore, hud, prompt, notInView, stages, onStage, workspacePicker, projects, onProject, onLibrary, onPinpoint, onOpenOnGithub,
+    siteName, onSearch, onMore, hud, notInView, stages, onStage, workspacePicker, projects, onProject, onLibrary, onPinpoint, onOpenOnGithub,
     budget, branch, events, editorTree, objectView: hostObject, room, board, connectHosts = CONNECT_HOSTS, onConnect, consolidation = CONSOLIDATION_ROWS, onGo, rewind, recorded, editing, interior,
-    header = 'shell', hostNeedsCount = 0, notices = [], logo, controls, absent, visit, onVisited, spot, onVisit, onLeftTown, session, brain, fullScreen, sessions, build,
+    header = 'shell', hostNeedsCount = 0, notices = [], logo, controls, absent, visit, onVisited, spot, onVisit, onLeftTown, session, tools = session?.tools, viewsPlace = session?.views, onSearchReady, brain, fullScreen, sessions, build,
 }: AgentWorldSurfaceProps) {
     // A host with its own page header: no header row here, and the location goes into the host's mount.
     const hostTools = header === 'shell' ? undefined : header.tools;
@@ -116,7 +117,7 @@ export function AgentWorldSurface({
     const hasEditor = Boolean(tabPanels?.editor || editorTree || stageCode);
     // So it is with All sessions where the host has none.
     const sessionList = tabPanels?.sessions ?? (sessions && <SessionList sessions={sessions} copy={copy} />);
-    const nothingAt = tab === 'editor' ? !hasEditor : tab === 'sessions' ? !sessionList : isGroundTab(tab) && !editing;
+    const nothingAt = tab === 'editor' ? !hasEditor : tab === 'sessions' ? !sessionList : isGroundTab(tab) && !editing && !sessions;
     useEffect(() => { if (nothingAt) setTab('needsYou'); }, [nothingAt, setTab]);
     const [placePanel, setPlacePanel] = useState<HTMLDivElement | null>(null);
     const localPlace = shell.mode === 'design' ? 'room' : placeTab;
@@ -201,7 +202,7 @@ export function AgentWorldSurface({
     const crewState = useMemo(() => withReviewCrew(ledState, crew), [ledState, crew]);
     // The stages drawing here, counted whether or not an agent is active (the lot covers only a shell with none).
     const stageRegistry = useStageRegistry();
-    const workforce = useWorldActivity({ world: crewState, copy, tab, open: tabVisible, live, choose, onAnswer, onPause, canPause, chats, listed: live && tabPanels?.agents ? listedAgentIds : undefined });
+    const workforce = useWorldActivity({ world: crewState, copy, tab, open: tabVisible, live, choose, onAnswer, onPause, canPause, chats, leads: town.leads, listed: live && tabPanels?.agents ? listedAgentIds : undefined });
     // What was picked, opened or asked for in the last session is let go, and another one opens uncovered (unless a link names a tab).
     useSessionChange(sessions?.entered, next => { shell.letGo(next !== null && !initiallyOpen); drop(); details.close(); workforce.letGo(); setScrubAt(undefined); setReplay(replayProp ?? { mode: 'live' }); });
     const stageActivity = useMemo(() => {
@@ -228,6 +229,7 @@ export function AgentWorldSurface({
     useSessionAsks(sessions, { agents: () => ask('agents'), ground: () => { shell.letGo(true); drop(); setMode('look'); if (away) comeOut(); placed.close(openedView, true); } }, Boolean(build?.tool));
     const worldMode = useCodeTools(shell.modeValue, { places, sessions: sessions?.list, spot, rest: rig?.rest, inCode: atView || (!inside.scene && !!graph && (scene?.crumbs.length ?? 0) > 1) });
     const townsListed = useTownFlights({ town, towns, places, room, sessions, rig, comeOut, noWebgl, heading: copy.townsHeading, visit, onVisited, spot, onLeftTown, away });
+    const awayFromSession = useAwayFromSession(visit, rig?.rest, sessions);
     const groundTools = useGroundTools({ tab, copy, places, sessions, editing, rig, away, comeOut, closePanel: () => { shell.toggleDrawer(); placed.close(openedView, true); } });
     const drawerFocus = usePanelFocus(surface, open || hasObject);
     const objectFocus = usePanelFocus(surface, hasObject);
@@ -261,14 +263,15 @@ export function AgentWorldSurface({
         onReplay?.(next);
     }, [onReplay]);
     const notWired = (label: string) => toast.api.say(fillTemplate(copy.notWired, { name: label }));
-    const focusSearch = () => searchRef.current?.focus();
+    const focusSearch = useCallback(() => searchRef.current?.focus(), []);
+    useEffect(() => { onSearchReady?.(focusSearch); return () => onSearchReady?.(null); }, [focusSearch, onSearchReady]);
     const backToLive = () => { setScrubAt(undefined); changeReplay({ mode: 'live' }); };
     const menu: MenuContext = { openFull, focusSearch, act: graph?.act, setFlat: railSetFlat(rig, graph), nav: rig?.nav, host: onMore, notWired };
     // The rail drives the rig through the mockup's rules: − leaves a building, reset drops the pick (`worldRail.ts`).
     const clearSelection = () => { setPickedPlace(undefined); graph?.clearSelection?.(); };
     const navRig = railRig(inside.rig ?? rig, { scene, clearSelection });
     const openMenu = (id: string) => {
-        if (id === 'views' && session?.views) { session.views.open?.(); return !!session.views.open; }
+        if (id === 'views' && viewsPlace) { viewsPlace.open?.(); return !!viewsPlace.open; }
         const selector = POP_MENUS[id];
         const menuEl = selector ? find(selector) : null;
         if (!menuEl) return false;
@@ -325,7 +328,7 @@ export function AgentWorldSurface({
         if (onVisit) { clearSelection(); onVisit(null); } else navRig?.nav('reset');
     };
     const inHeader = {
-        place: <HeaderCrumbs label={copy.location} crumbs={worldCrumbs({ copy, onWorld: backToWorld, trail: town.trail, climb: town.climb, session: session && { name: session.name, onDetails: details.view && !objectShown ? placed.uncover : details.toggle }, opened: (placed.view ? placed.building && town.trail[2] : details.view) ? undefined : objectView?.title })} />,
+        place: <HeaderCrumbs label={copy.location} crumbs={worldCrumbs({ copy, onWorld: backToWorld, trail: town.trail, climb: town.climb, session: awayFromSession ? undefined : session && { name: session.name, onDetails: details.view && !objectShown ? placed.uncover : details.toggle }, opened: (placed.view ? placed.building && town.trail[2] : details.view) ? undefined : objectView?.title })} />,
         search: <HeaderSearch copy={copy} onSearch={focusSearch} />,
         needs: <HeaderNeeds copy={copy} needs={needsCount} onNeeds={() => { details.close(); ask('needsYou'); }} />,
     };
@@ -357,10 +360,10 @@ export function AgentWorldSurface({
                 {noWebgl ? <p className="hud aw-nogl" role="status" data-testid="agent-world-nogl">{copy.noWebgl}</p> : null}
                 <div className="aw-viewcol">
                     <WorldViewTools copy={copy} graph={graph} scene={graph ? scene : null} labels={labels} places={places} query={query} onQuery={search} onPickPlace={openPlace} setViews={setViews} setDiagrams={setDiagrams}
-                        menu={menu} onPinpoint={pinpoint} onOpenViews={() => openMenu('views')} viewsPlace={session?.views} searchRef={searchRef} absent={absent?.more} />
+                        menu={menu} onPinpoint={pinpoint} onOpenViews={() => openMenu('views')} viewsPlace={viewsPlace} searchRef={searchRef} absent={absent?.more} />
                     {railShown ? <WorldNavRail copy={copy} rig={navRig} flat={railFlat(rig, graph)} onFlat={railSetFlat(rig, graph)} onHelp={worldDraws ? () => setCoachOpen(true) : undefined} fullScreen={fullScreen} /> : null}
                 </div>
-                {session?.tools ? <div className="hud aw-tools" role="group" aria-label={copy.headerTools} data-testid="agent-world-tools">{session.tools}</div> : null}
+                {tools ? <div className="hud aw-tools" role="group" aria-label={copy.headerTools} data-testid="agent-world-tools">{tools}</div> : null}
                 {coachOpen ? <WorldCoach copy={copy} onClose={closeCoach} /> : null}
                 {toast.node}<WorldNotices notices={details.notices(notices)} />
                 <WorldSidePanel copy={copy} open={open || hasObject} wide={hasObject || !!override || tab === 'selected' && !!(widePanel || selected)} full={placed.full} onToggle={shell.toggleDrawer}>
@@ -381,7 +384,6 @@ export function AgentWorldSurface({
             </WorldHeadingContext.Provider></WorldModeContext.Provider>
             <WorldTimeline agents={worldState?.agents} activity={worldState?.files} waits={worldState?.asks} pauses={worldState?.pauses} reviews={graph?.reviewMarks} onScrub={setScrubAt} openChanges={() => ask('changes')} copy={copy} value={replay} commits={graph?.commits} historyMessage={graph?.historyMessage}
                 onChange={changeReplay} branch={branch} budget={budget} recorded={rewind && recorded} recordedAbsent={absent?.timeline} />
-            {prompt ? <div className="aw-prompt">{prompt}</div> : null}
         </section>
         </ToastContext.Provider>
     );

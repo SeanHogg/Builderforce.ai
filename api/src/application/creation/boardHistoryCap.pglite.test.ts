@@ -94,7 +94,7 @@ describe('who trims', () => {
     await commitBoardGraph(db, {} as never, {
       sessionId: BOARD, tenantId: 7, objects: [], connections: [], revision: 81, actorType: 'api', actorRef: 'key:1', authorUserId: null,
       eventType: 'canvas.item.created', eventPayload: {}, idempotencyKey: null, viewport: null, snapshotOnConflictDoNothing: true,
-    }, { before: [] });
+    }, { before: [], previewBefore: { preview: null } });
     expect(await revisions()).toEqual([4, ...newest(CAP)]);
   });
 
@@ -116,11 +116,10 @@ describe('who trims', () => {
     expect(writers).toEqual([
       'application/creation/boardSnapshotWriter.ts',
       'application/creation/creationGraphWriter.ts',
-      // A new board's first snapshot.
-      'application/lti/ltiLaunchBridge.ts',
       'presentation/routes/creationSessionRoutes.ts',
     ]);
-    for (const trimmer of ['application/canvas/commitBoardGraph.ts', 'application/sync/syncStoresFor.ts', 'presentation/routes/creationSessionRoutes.ts']) {
+    // The routes write only named checkpoints themselves, which are kept; every later revision of theirs is a graph commit.
+    for (const trimmer of ['application/canvas/commitBoardGraph.ts', 'application/creation/boardWrittenDirectly.ts', 'application/sync/syncStoresFor.ts']) {
       expect(readFileSync(join(SRC, trimmer), 'utf8')).toContain('pruneBoardHistory(');
     }
   });

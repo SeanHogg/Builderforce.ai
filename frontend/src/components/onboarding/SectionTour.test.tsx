@@ -159,6 +159,30 @@ describe('SectionTour — a non-modal card', () => {
     }
   });
 
+  it('regression: stands above every control it is to keep clear of, not only the first', async () => {
+    vi.useFakeTimers();
+    const box = (top: number, width: number, height: number) => ({ left: 0, top, width, height, right: width, bottom: top + height }) as DOMRect;
+    const rects = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.id === 'bar') return box(window.innerHeight - 180, 600, 50);
+      if (this.id === 'prompt') return box(window.innerHeight - 120, 600, 110);
+      if (this.getAttribute('role') === 'region') return box(0, 360, 180);
+      return box(0, window.innerWidth, window.innerHeight);
+    });
+    const shown = vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockReturnValue(document.body);
+    const controls = ['prompt', 'bar'].map((id) => Object.assign(document.createElement('div'), { id }));
+    try {
+      renderTour({ keepClearOf: '#prompt, #bar' });
+      screen.getByRole('button', { name: 'behind' }).parentElement!.append(...controls);
+      await act(async () => { await Promise.resolve(); await vi.advanceTimersByTimeAsync(50); });
+      expect(screen.getByRole('region', { name: 'Tour' }).style.bottom).toBe('196px');
+    } finally {
+      controls.forEach((control) => control.remove());
+      rects.mockRestore();
+      shown.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it('marks the decorative spotlight aria-hidden', async () => {
     const target = document.createElement('div');
     target.id = 'first';

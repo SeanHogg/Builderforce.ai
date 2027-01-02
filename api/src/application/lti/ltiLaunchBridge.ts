@@ -56,7 +56,6 @@ import { and, count, eq, isNull } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import {
   creationSessionObjects,
-  creationSessionSnapshots,
   creationSessions,
   ltiContextBindings,
   ltiLearnerBoards,
@@ -76,9 +75,10 @@ import type { LtiRegistration } from './LtiService';
 import type { Env } from '../../env';
 import { membershipChanged } from '../tenant/membershipChanged';
 import { uniqueUsername } from '../auth/uniqueUsername';
-import { addSessionMember, newBoardOwnerBatch } from '../creation/sessionMembers';
-import { creationEventStatement } from '../creation/creationGraphWriter';
+import { addSessionMember } from '../creation/sessionMembers';
+import { boardRevisionBump, boardWrittenDirectly, createBoardDirectly } from '../creation/boardWrittenDirectly';
 import { deleteSessionObject } from '../creation/sessionObjectRef';
+import { worldSessionsChanged } from '../creation/worldSessionsVersion';
 
 /** The provider value on `oauth_accounts`. Fixed and short: the column is
  *  varchar(50) and an issuer URL does not fit, so the issuer goes in the account
@@ -216,24 +216,18 @@ interface SeedObject {
   id: string;
   kind: string;
   content: Record<string, unknown>;
-  searchText: string;
 }
 
 /**
- * Write a launch-created board: the session, its first member, its objects, the
- * revision-1 snapshot and the `session.launched` event, in ONE batch.
+ * Write a launch-created board, in ONE batch.
  *
  * Extracted because there are now two callers — the cohort board a staff launch
  * opens, and the learner's own copy of the work — and they must agree on the
- * shape of a board that a launch created. A second hand-written batch is how one
- * of them ends up without a revision-1 snapshot, which is invisible until the
- * canvas tries to rebase an edit onto a history that starts at nothing.
- *
- * All five statements go together on purpose: a session row with no snapshot is
- * a board that opens empty, and `db.batch` is what makes that unreachable.
+ * shape of a board that a launch created.
  */
 async function insertBoard(
   db: Db,
+  env: Env | undefined,
   input: {
     sessionId: string;
     tenantId: number;
@@ -245,41 +239,29 @@ async function insertBoard(
     eventPayload: Record<string, unknown>;
   },
 ): Promise<void> {
-  const { sessionId, userId } = input;
-  const rows = input.objects.map((object, index) => ({
-    id: object.id,
-    sessionId,
-    kind: object.kind,
-    canvasData: placement(index),
-    content: object.content,
-    searchText: object.searchText.slice(0, 2000),
-    createdBy: userId,
-    updatedBy: userId,
-  }));
+  await createBoardDirectly(db, env, {
+    sessionId: input.sessionId,
+    tenantId: input.tenantId,
+    segmentId: input.segmentId,
+    title: input.title,
+    objects: input.objects.map((object, index) => ({ ...object, canvasData: placement(index) })),
+    authorUserId: input.userId,
+    eventType: 'session.launched',
+    eventPayload: input.eventPayload,
+    columns: { description: input.description, mode: 'work' },
+  });
+}
 
-  await db.batch([
-    db.insert(creationSessions).values({
-      id: sessionId, tenantId: input.tenantId, segmentId: input.segmentId, title: input.title,
-      description: input.description,
-      createdBy: userId, updatedBy: userId, canvasRevision: 1, mode: 'work',
-    }),
-    // The board's registry object and the owner's kernel membership on it (1264).
-    ...newBoardOwnerBatch(db, { sessionId, tenantId: input.tenantId, title: input.title, ownerUserId: userId }),
-    db.insert(creationSessionObjects).values(rows),
-    db.insert(creationSessionSnapshots).values({
-      sessionId, revision: 1,
-      graph: { objects: rows.map((object) => ({ id: object.id, kind: object.kind, canvasData: object.canvasData, content: object.content })), connections: [] },
-      createdBy: userId,
-    }),
-    creationEventStatement(db, {
-      sessionId, revision: 1, actorType: 'user', actorRef: userId, eventType: 'session.launched',
-      payload: input.eventPayload,
-    }),
-  ] as unknown as Parameters<typeof db.batch>[0]);
+/** Two launches made the same board: the one that lost is taken away again. */
+async function dropBoard(db: Db, env: Env | undefined, tenantId: number, sessionId: string): Promise<void> {
+  await db.delete(creationSessions).where(scopedToTenant(creationSessions, tenantId, eq(creationSessions.id, sessionId)));
+  await deleteSessionObject(db, env, { id: sessionId, tenantId });
+  await worldSessionsChanged(env, tenantId);
 }
 
 async function createBoard(
   db: Db,
+  env: Env | undefined,
   registration: LtiRegistration,
   context: LtiLaunchContext,
   userId: string,
@@ -289,7 +271,7 @@ async function createBoard(
   const cohortObjectId = crypto.randomUUID();
   const title = context.contextTitle || context.contextLabel || 'Course';
 
-  await insertBoard(db, {
+  await insertBoard(db, env, {
     sessionId,
     tenantId: registration.tenantId,
     segmentId,
@@ -300,7 +282,6 @@ async function createBoard(
       id: cohortObjectId,
       kind: 'cohort',
       content: cohortContent(context),
-      searchText: `${title} ${context.contextLabel}`.trim(),
     }],
     eventPayload: { issuer: context.issuer, contextId: context.contextId, deploymentId: context.deploymentId },
   });
@@ -382,7 +363,7 @@ async function resolveBoard(
     return { bindingId: existing.id, sessionId: existing.sessionId, cohortObjectId: existing.cohortObjectId };
   }
 
-  const created = await createBoard(db, registration, context, userId);
+  const created = await createBoard(db, env, registration, context, userId);
   const [binding] = await db
     .insert(ltiContextBindings)
     .values({
@@ -404,8 +385,7 @@ async function resolveBoard(
 
   // Lost the race. Adopt the winner's board and drop ours — an orphan board with
   // one cohort object is worse than a wasted uuid.
-  await db.delete(creationSessions).where(scopedToTenant(creationSessions, registration.tenantId, eq(creationSessions.id, created.sessionId)));
-  await deleteSessionObject(db, env, { id: created.sessionId, tenantId: registration.tenantId });
+  await dropBoard(db, env, registration.tenantId, created.sessionId);
   const winner = await findContextBinding(db, context);
   if (!winner) throw new Error('LTI context binding vanished between insert and read.');
   await joinBoard(db, env, registration.tenantId, winner.sessionId, userId, 'editor');
@@ -495,16 +475,19 @@ async function resolveAssignment(
   const existingCount = Number(placed?.value ?? 0);
 
   const assignmentObjectId = crypto.randomUUID();
-  await db.insert(creationSessionObjects).values({
-    id: assignmentObjectId,
-    sessionId,
-    kind: 'assignment',
-    canvasData: placement(existingCount),
-    content: assignmentContent(context),
-    searchText: (context.resourceLinkTitle || 'Assignment').slice(0, 2000),
-    createdBy: userId,
-    updatedBy: userId,
-  });
+  await db.batch([
+    db.insert(creationSessionObjects).values({
+      id: assignmentObjectId,
+      sessionId,
+      kind: 'assignment',
+      canvasData: placement(existingCount),
+      content: assignmentContent(context),
+      searchText: (context.resourceLinkTitle || 'Assignment').slice(0, 2000),
+      createdBy: userId,
+      updatedBy: userId,
+    }),
+    boardRevisionBump(db, { tenantId: registration.tenantId, sessionId }),
+  ]);
   await db
     .insert(ltiResourceBindings)
     .values({
@@ -678,7 +661,7 @@ async function resolveLearnerBoard(
   const courseTitle = context.contextTitle || context.contextLabel || '';
   const title = learnerBoardTitle(assignmentTitle, courseTitle);
 
-  await insertBoard(db, {
+  await insertBoard(db, env, {
     sessionId,
     tenantId: registration.tenantId,
     segmentId: await resolveSegment(db, registration.tenantId),
@@ -693,13 +676,11 @@ async function resolveLearnerBoard(
         id: crypto.randomUUID(),
         kind: 'assignment',
         content: learnerAssignmentCopy(assignment),
-        searchText: assignmentTitle,
       },
       {
         id: submissionObjectId,
         kind: 'submission',
         content: learnerSubmissionCopy(submission.content),
-        searchText: typeof submission.content.title === 'string' ? submission.content.title : assignmentTitle,
       },
     ],
     eventPayload: {
@@ -736,8 +717,7 @@ async function resolveLearnerBoard(
   // index decides, exactly as it does for the cohort board, and the loser adopts
   // the winner's board rather than leaving the learner with two copies of one
   // piece of work.
-  await db.delete(creationSessions).where(scopedToTenant(creationSessions, registration.tenantId, eq(creationSessions.id, sessionId)));
-  await deleteSessionObject(db, env, { id: sessionId, tenantId: registration.tenantId });
+  await dropBoard(db, env, registration.tenantId, sessionId);
   const winner = await findLearnerBoard(db, registration.tenantId, binding.id, assignmentKey, learnerKey);
   if (!winner) throw new Error('LTI learner board vanished between insert and read.');
   await joinBoard(db, env, registration.tenantId, winner.sessionId, userId, 'owner');
@@ -788,7 +768,12 @@ export async function bridgeLaunch(
   }
 
   const board = await resolveBoard(db, registration, context, resolved.userId, env);
-  await resolveAssignment(db, registration, context, board.bindingId, board.sessionId, resolved.userId);
+  try {
+    await resolveAssignment(db, registration, context, board.bindingId, board.sessionId, resolved.userId);
+  } finally {
+    // Once per launch, for the cohort card and the assignment card together.
+    await boardWrittenDirectly(db, env, { tenantId: registration.tenantId, sessionId: board.sessionId });
+  }
 
   return {
     ok: true,

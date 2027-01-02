@@ -6,8 +6,8 @@ import { useCallback } from 'react';
 import { useCanvasFlowRefs } from './canvasBoardSlices';
 
 export interface BoardPoint { x: number; y: number }
-/** The board's pan (px) and zoom, as they are stored and shared. */
-export interface BoardViewport extends BoardPoint { zoom: number }
+/** The board's pan (px) and zoom, as they are stored and shared. `own`: a person looked there themselves. */
+export interface BoardViewport extends BoardPoint { zoom: number; own?: true }
 
 export interface BoardCamera {
   /** Brings these objects into view. */

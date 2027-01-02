@@ -2,6 +2,14 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.370]
+
+- The Agent World has the same bar as on the web, with Build, Add object, Systems, Map, Undo and Redo, also when no session is open.
+- The objects of every session stand in the World, not only those of the session you are in.
+- Signs, icons and town lists are clearer, and only one menu is open at a time.
+- The World is built in steps, so you can use it while the towns and the scenery are still being added.
+- Signed out, the extension no longer asks the service for your team.
+
 ## [2026.11.369]
 
 - The Agent World keeps its ground, towns and sessions in view when a project cannot be read. The project's sign says what is wrong and offers **Retry**.

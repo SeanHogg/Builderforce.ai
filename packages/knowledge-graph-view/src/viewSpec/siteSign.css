@@ -9,6 +9,8 @@
    open drawer above 760px. Narrower, an open drawer covers it, so there the drawer starts collapsed (AgentWorldSurface.tsx). */
 .aw-stage > .aw-sign[data-status='loading']:not([data-guidance]) { inset: auto auto 12px 40px; max-height: calc(100% - 24px); overflow: auto; box-sizing: border-box; }
 .aw-stage > .aw-sign[data-guidance] { inset: auto calc(var(--bf-ctl-size, 32px) + 38px) 12px auto; }
+/* Both stand over what the host's own bars cover of the stage's foot. */
+.aw-stage > .aw-sign[data-status='loading']:not([data-guidance]), .aw-stage > .aw-sign[data-guidance] { bottom: calc(var(--aw-foot, 0px) + 12px); }
 /* It is the code city's: away from it (`useCodeTools`) it does not stand over somebody else's ground. What went wrong still shows. */
 .aw-stage:has(> .aw-topbar[data-city='away']) .aw-sign[data-guidance]:not([data-tone='bad']) { display: none; }
 /* While an object is selected its grips and its bar stand over the docked card, so each can be pressed: under `.aw-interaction` (3), over the ground. */

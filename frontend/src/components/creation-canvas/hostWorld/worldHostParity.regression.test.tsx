@@ -14,10 +14,12 @@ import {
 } from '@builderforce/knowledge-graph-view';
 import { CanvasBoardBridgeProvider, type CanvasBoardBridge } from '../canvasBoardBridge';
 import type { CanvasWorldSurfaceProps } from '../CanvasWorldSurface';
+import { everyWorldPlaceIds } from '../testing/everyWorldPlaceIds';
 import { hostWorldPorts } from '../testing/hostWorldPorts';
 
 const seen = vi.hoisted(() => ({ props: undefined as unknown }));
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
+vi.mock('@/components/navigation/useNewCanvas', () => ({ useNewCanvas: () => ({ newCanvas: vi.fn() }) }));
 vi.mock('@/lib/worldReplayApi', () => ({ worldReplayApi: { read: () => new Promise(() => undefined) } }));
 vi.mock('@builderforce/knowledge-graph-view', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@builderforce/knowledge-graph-view')>()),
@@ -45,11 +47,14 @@ import { CanvasWorldSurface } from '../CanvasWorldSurface';
 import { HostedWorldGround } from './HostedWorldGround';
 import { HostedWorldSurface, type HostedWorldSurfaceProps } from './HostedWorldSurface';
 import { HostWorldProvider } from './hostWorldContext';
+import { useWholeWorldPlaces } from '../worldBoard/useWholeWorldPlaces';
+import { WholeWorldBar } from '../worldBoard/WholeWorldBar';
+import { WorldViewsSlotProvider } from '../worldBoard/worldViewsSlot';
 import { leaveBuild, startBuild } from '../worldBuild/worldBuildStore';
 import { creationSessionsApi } from '@/lib/builderforceApi';
 import { openWorldLayout, readLayoutAgain, worldLayoutState } from '@/lib/canvas/worldLayoutStore';
 
-type Shown = Partial<Pick<AgentWorldSurfaceProps, 'editing' | 'people' | 'interior' | 'room' | 'recorded' | 'placePanels' | 'tabPanels' | 'controls' | 'sessions' | 'towns' | 'build' | 'absent'>>;
+type Shown = Partial<Pick<AgentWorldSurfaceProps, 'editing' | 'people' | 'interior' | 'room' | 'recorded' | 'placePanels' | 'tabPanels' | 'controls' | 'sessions' | 'towns' | 'build' | 'absent' | 'places' | 'onPlace'>>;
 /** Where each capability arrives in the World. */
 const IN_WORLD: Record<keyof WorldCapabilities, (props: Shown) => unknown> = {
   editing: ({ editing }) => editing, people: ({ people }) => people, interior: ({ interior }) => interior, room: ({ room }) => room,
@@ -81,7 +86,8 @@ function Editor({ hosted }: { hosted: HostedWorldSurfaceProps | null }) {
   const [ground, setGround] = useState<WorldGround | null>(null);
   const ports = useMemo(() => hostWorldPorts({ publish, setGround }), []);
   const shown = worldHostProps(hostedWorldContract(published, { phase: 'none' }, {}, ground), { copy: AGENT_WORLD_COPY_EN });
-  seen.props = shown;
+  const standing = published ?? ground?.whole;
+  seen.props = { ...shown, ...(standing && { places: standing.places, onPlace: standing.onPlace }) };
   // As `HostedWorldBoard` is: what the board publishes does not draw the board again. With no session there is no board.
   const under = useMemo(() => <HostedWorldGround ports={ports} sessionId={hosted?.sessionId} readable>
     {hosted && <HostWorldProvider ports={ports} world={world} log={log}><HostedWorldSurface {...hosted} /></HostWorldProvider>}
@@ -91,7 +97,15 @@ function Editor({ hosted }: { hosted: HostedWorldSurfaceProps | null }) {
     <aside data-testid="agents">{shown.tabPanels?.agents}</aside>
     <aside data-testid="room">{shown.placePanels?.room}</aside>
     <header data-testid="header">{shown.controls}</header>
+    {/* As the stage draws it: where no board is, the ground's own bar. */}
+    <div className="aw-shell"><div className="aw-stage" />{!published && ground?.bar?.tools}</div>
   </>;
+}
+
+/** The web's World with no session entered, as `WholeWorld` draws it, and the bar over it. */
+const WebBar = () => <div data-canvas-shell=""><div className="aw-stage" /><WorldViewsSlotProvider><WholeWorldBar openTab={vi.fn()} /></WorldViewsSlotProvider></div>;
+function WebWhole() {
+  return <CanvasWorldSurface projectId={null} library={<p>sessions</p>} {...useWholeWorldPlaces()} />;
 }
 
 const BARE: CanvasWorldSurfaceProps = { projectId: null };
@@ -145,10 +159,16 @@ describe('regression: Build is the same in every host', () => {
     expect(build()!.tool).toBeNull();
   });
 
-  it('regression: the editor\'s World has the Build button where no board is, and signed out it says why it cannot be used', async () => {
+  it('regression: where no board is every host has the same bar, with Build in it and not in the header, and signed out it says why it cannot be used', async () => {
+    const row = () => [...screen.getByTestId('world-object-bar').querySelectorAll('[data-iconbar-item]')].map((item) => item.getAttribute('data-iconbar-item'));
+    await act(async () => { render(<WebBar />); });
+    const web = row();
+    expect(web).toContain('build');
+    cleanup();
     await draw(HOSTS.editor(null));
-    const button = screen.getByTestId('whole-world-build');
-    expect(screen.getByTestId('header')).toContainElement(button);
+    expect(row()).toEqual(web);
+    expect(screen.getByTestId('header')).toBeEmptyDOMElement();
+    const button = screen.getByTestId('world-build');
     expect(button).toHaveAttribute('aria-disabled', 'true');
     expect(button.title).not.toBe('');
     act(() => button.click());
@@ -182,9 +202,19 @@ describe('regression: one World in every host', () => {
     expect(web.towns).toBe(onGround.towns);
     const editor = await told('editor');
     expect(editor.towns).toBe(onGround.towns);
-    // The page has the whole World's Build button in its own header; the editor's World has it in the World's.
-    expect(editor.missing).toEqual(web.missing.filter((name) => name !== 'controls'));
+    // The whole World's Build button is in its bar in every host, so the header has none.
+    expect(editor.missing).toEqual(web.missing);
     expect(editor.reasons.flat().map(([reason]) => reason)).toEqual(['noSession', 'noSession', 'noSession']);
+  });
+
+  it('regression: with no board open the same places stand in both, each to be pressed; the editor has its chat beside the World', async () => {
+    await act(async () => { render(<WebWhole />); });
+    const web = (seen.props as Shown).places!;
+    expect(web.map(({ id, landmark }) => [id, landmark])).toEqual(everyWorldPlaceIds('room'));
+    cleanup();
+    const editor = await shownBy('editor', null);
+    expect(editor.places).toEqual(web.filter(({ id }) => id !== 'canvas:chat'));
+    expect(editor.onPlace).toBeTypeOf('function');
   });
 
   it.each(['web', 'editor'] as const)('regression: %s gives the World the leads of its towns, with no board and with one', async (host) => {

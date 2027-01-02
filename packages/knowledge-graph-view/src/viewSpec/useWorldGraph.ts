@@ -1,4 +1,4 @@
-import { createElement, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createElement, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { KnowledgeGraphState } from '../graphState';
 import { fillTemplate, type KnowledgeGraphLabels } from '../labels';
 import { counted } from '../surface/plural';
@@ -55,6 +55,8 @@ export function useWorldGraph(input: Input) {
     const shell = useContext(WorldGraphContext);
     const current = useRef(input);
     current.current = input;
+    // ONE function for as long as the view lives: a host is told of the sites again when this changes (`usePublishProjectSites`).
+    const selectRoot = useCallback((id: string) => current.current.kg.selectRoot(id), []);
     const { kg, compare, history, historyLoading, labels, phase, run, fallen, pending, hasChanges, panel, flat, noWebgl, reviewStarts, pinpoint, view, cameras } = input;
     // The Views rows: the ONE list both menus draw (mockup VIEWS, M:3501 / M:3508) — the registry filtered once
     // (`worldCameraRows`), Data listed disabled while it is not available. Keyed on the ids, never the filtered array (a new
@@ -124,7 +126,7 @@ export function useWorldGraph(input: Input) {
         }, searchFiles, openFile: ref => pickSearchFile(current.current.kg, ref), commits: history, hasChanges,
             diagnostics: site.slow ? createElement(CopyDiagnostics, { labels, text: () => current.current.diagnostics() }) : undefined,
             sites: kg.scopes, root: kg.rootId, sitesLabel: labels.surface.header.rootsLabel, viewsLabel: labels.viewModesLabel,
-            selectRoot: id => current.current.kg.selectRoot(id), plan, flat, noWebgl,
+            selectRoot, plan, flat, noWebgl,
             setFlat: next => current.current.setFlat(next), showView: id => {
                 const camera = current.current.cameras.find((c) => c.id === id);
                 if (camera) current.current.setView(camera.id);
@@ -135,7 +137,7 @@ export function useWorldGraph(input: Input) {
             heightBy: id => { const height = heightOf(id); if (height) setBuildingHeight(height); return !!height; },
             ask: id => { const question = questionOf(id); if (question) current.current.question(question); return !!question; },
             historyMessage: history.length ? undefined : historyLoading ? labels.surface.sync.deltaLoading : labels.surface.sync.deltaEmpty });
-    }, [publish, site, searchFiles, flat, noWebgl, view, views, canCompose, history, hasChanges, choose, kg.notHere?.canSeed, kg.review.available, running, kg.scopes, kg.rootId, labels, state, historyLoading, reviewStarts, reviewCrew, pinpoint]);
+    }, [publish, site, searchFiles, flat, noWebgl, view, views, canCompose, history, hasChanges, choose, kg.notHere?.canSeed, kg.review.available, running, kg.scopes, kg.rootId, labels, state, historyLoading, reviewStarts, reviewCrew, pinpoint, selectRoot]);
     useEffect(() => () => publish?.(null), [publish]);
     const selection = shell?.replay;
     const replaying = useRef(false);

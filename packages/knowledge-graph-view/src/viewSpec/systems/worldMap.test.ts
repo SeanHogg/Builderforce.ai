@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AgentWorldRow } from '../agentWorldTypes';
 import type { WorldSessions } from '../sessions/worldSessions';
 import { townRows, wholeGround } from '../worldTowns';
-import { mapBoxOf, namesOnMap, worldMapOf } from './worldMap';
+import { mapBoxOf, placeNames, worldMapOf } from './worldMap';
 
 const sessions = {
     entered: 's1',
@@ -61,17 +61,26 @@ describe('worldMapOf', () => {
     });
 });
 
-describe('regression: namesOnMap, names that would lie over each other', () => {
+describe('regression: placeNames, names that would lie over each other', () => {
     const ground = { x: 0, z: 0, width: 280, depth: 280 };
     const at = (x: number, z: number) => ({ x, z, width: 10, depth: 10 });
     const session = (id: string, x: number, z: number, here = false, name = id) => ({ id, name, hue: 1, here, ground: at(x, z) });
     const town = (id: string, x: number, z: number) => ({ id, name: id, town: 'run' as const, ground: at(x, z) });
-    const names = (sessions: ReturnType<typeof session>[], towns: ReturnType<typeof town>[] = []) => [...namesOnMap({ ground, sessions, towns })].sort();
+    const names = (sessions: ReturnType<typeof session>[], towns: ReturnType<typeof town>[] = []) => [...placeNames({ ground, sessions, towns }).written].sort();
 
     it('the session the person is in keeps its name, then the towns, then the sessions in their order', () => {
-        expect(names([session('a', 0, 0), session('b', 4, 4), session('c', 8, 8, true)], [town('t', 6, 0)])).toEqual(['c']);
+        expect(names([session('a', 0, 0), session('b', 4, 4), session('c', 8, 8, true)], [town('t', 6, 0)])).toEqual(['c', 't']);
         expect(names([session('a', 0, 0), session('b', 4, 4)], [town('t', 6, 0)])).toEqual(['t']);
         expect(names([session('a', 0, 0), session('b', 4, 4)])).toEqual(['a']);
+    });
+
+    it('regression: every town has its name, and one that would lie over another stands above or under its place', () => {
+        const towns = [town('make', 0, 0), town('run', 6, 2)];
+        const { written, shifts } = placeNames({ ground, sessions: [], towns });
+        expect([...written].sort()).toEqual(['make', 'run']);
+        expect(shifts.has('make')).toBe(false);
+        expect(shifts.get('run')).not.toBe(0);
+        expect(shifts.has('run')).toBe(true);
     });
 
     it('a name with room is written, above, below or beside', () => {

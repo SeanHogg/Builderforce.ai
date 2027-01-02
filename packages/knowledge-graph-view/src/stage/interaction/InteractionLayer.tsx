@@ -39,6 +39,7 @@ import { agentTargets, anchorOf, centreOf, floorTargets, markTargets, pinToPlate
 import { hoverTargetOn } from './hoverPick';
 import { bindStagePointer, type StagePointerPorts } from './stagePointer';
 import { bindInteriorDoor } from '../interior/interiorDoor';
+import { BuiltContext } from '../world/buildSteps';
 import { usePlaceAnchors } from '../world/placeAnchors';
 import { frameBeside } from './frameBeside';
 import { markAt, pickClaimed, publishStagePick } from './stagePick';
@@ -84,7 +85,9 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
     platesRef.current = plates;
     const [following, setFollowing] = useState<string | null>(null);
     const pointer = useRef<{ x: number; y: number } | null>(null);
-    const scan = useRef({ at: -Infinity, tags: [] as Target[] });
+    const { shown } = useContext(BuiltContext);
+    const scan = useRef({ at: -Infinity, shown, tags: [] as Target[] });
+    useEffect(() => { bus.invalidate(); }, [bus, shown]);
     const marks = useRef({ placement: null as unknown, extrude: -1, floors: false, list: [] as Target[] });
     const signature = useRef('');
     const walkers = useMemo(() => figureWalkers(bus), [bus]);
@@ -105,7 +108,8 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
             const stops = floors ? floorTargets(bus.placement, rooms, (key) => bus.slotOf(key)) : [];
             marks.current = { placement: bus.placement, extrude, floors, list: [...rooms, ...stops] };
         }
-        if (now - scan.current.at >= SCAN_S) scan.current = { at: now, tags: pinToPlates(tagTargets(scene, places), platesRef.current) };
+        // Objects of a step that has just come on show are there at once: nothing else may ask for a frame after this one.
+        if (now - scan.current.at >= SCAN_S || scan.current.shown !== shown) scan.current = { at: now, shown, tags: pinToPlates(tagTargets(scene, places), platesRef.current) };
         const next = [...marks.current.list, ...scan.current.tags, ...agentTargets(crowd, activity, (key) => bus.slotOf(key), (id) => walkers.get(id))];
         live.current = next;
         if (framing.current && frameOpened(bus, next, framing.current, shareOf.current?.() ?? 0)) framing.current = null;

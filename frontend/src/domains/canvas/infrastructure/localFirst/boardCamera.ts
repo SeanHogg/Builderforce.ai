@@ -5,10 +5,10 @@ import type { BoardViewport } from './boardRecords';
 export const DEFAULT_BOARD_CAMERA: BoardViewport = { x: 0, y: 0, zoom: 1 };
 
 /** The camera somebody left the board at, or undefined: none given, not a camera, or exactly {@link DEFAULT_BOARD_CAMERA}. */
-export function storedCameraOf(viewport: { x?: unknown; y?: unknown; zoom?: unknown } | null | undefined): BoardViewport | undefined {
+export function storedCameraOf(viewport: { x?: unknown; y?: unknown; zoom?: unknown; own?: unknown } | null | undefined): BoardViewport | undefined {
   if (!viewport) return undefined;
-  const { x, y, zoom } = viewport;
+  const { x, y, zoom, own } = viewport;
   if (typeof x !== 'number' || typeof y !== 'number' || typeof zoom !== 'number') return undefined;
   const isDefault = x === DEFAULT_BOARD_CAMERA.x && y === DEFAULT_BOARD_CAMERA.y && zoom === DEFAULT_BOARD_CAMERA.zoom;
-  return isDefault ? undefined : { x, y, zoom };
+  return isDefault ? undefined : { x, y, zoom, ...(own === true && { own }) };
 }

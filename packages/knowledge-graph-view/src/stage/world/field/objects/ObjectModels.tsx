@@ -4,7 +4,7 @@
  * one draw (`ObjectCopies`); what a person points at is a box of its own (`PlaceTarget`).
  */
 
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import type { Group } from 'three';
 import type { WorldColors } from '../../../../scene/themeTokens';
 import { U } from '../../../../compute/tasks/placement/levelGeometry';
@@ -27,8 +27,22 @@ const PAINTED = { vertexColors: true } as const;
 const GLOWING = { vertexColors: true, transparent: true, depthWrite: false, toneMapped: false } as const;
 /** Over a session's ground and under everything else. */
 const GLOW_Y = 0.03;
-/** The smallest parts are this large in a model of the design's own size, and are drawn while that is this many pixels. */
-const SMALL_PART = 0.1, SMALL_PART_PX = 1;
+/** The smallest parts, and the parts that make a model out, are this large in a model of the design's own size. */
+const SMALL_PART = 0.1, MODEL_PART = 0.2;
+/** Parts are drawn while they are this many pixels. */
+const PART_PX = 1;
+
+/** What is drawn only from so near that a part this large, in design units, is seen. Null: from anywhere. */
+function FromNear({ bus, part, children }: { bus: StageBus; part: number | null; children: ReactNode }) {
+    const group = useRef<Group>(null);
+    useStageFrame(bus, ({ pxPerWorld }) => {
+        const shown = part === null || pxPerWorld * U * part >= PART_PX;
+        if (!group.current || group.current.visible === shown) return;
+        group.current.visible = shown;
+        bus.invalidate();
+    });
+    return <group ref={group}>{children}</group>;
+}
 
 const placePlatform: PlaceCopy = (at) => composeInstance(at.x, 0, at.z, 0, at.width / PLATFORM.width, objectScale(at), at.depth / PLATFORM.depth);
 const placeModel: PlaceCopy = (at) => { const scale = objectScale(at); return composeInstance(at.x, PLATFORM.top * scale, at.z, MODEL_TURN, scale); };
@@ -55,16 +69,9 @@ function ModelCopies({ name, parts, objects, place, bus, world, preview, shadows
         bus.invalidate();
     }, [layers, world, bus]);
     const lit = useWorldMaterial(undefined, PAINTED), unlit = useUnlitMaterial(PAINTED);
-    const small = useRef<Group>(null);
-    useStageFrame(bus, ({ pxPerWorld }) => {
-        const shown = pxPerWorld * U * SMALL_PART >= SMALL_PART_PX;
-        if (!small.current || small.current.visible === shown) return;
-        small.current.visible = shown;
-        bus.invalidate();
-    });
     const drawn = (of: typeof layers) => of.map((layer) => <ObjectCopies key={layer.key} name={`${name}-${layer.key}`} geometry={layer.merged.geometry} material={layer.unlit ? unlit : lit}
         objects={objects} preview={preview} place={place} tint={layer.own ? tint : undefined} casts={!layer.unlit && shadows} receives={!layer.unlit} />);
-    return <>{drawn(layers.filter((layer) => !layer.small))}<group ref={small}>{drawn(layers.filter((layer) => layer.small))}</group></>;
+    return <>{drawn(layers.filter((layer) => !layer.small))}<FromNear bus={bus} part={SMALL_PART}>{drawn(layers.filter((layer) => layer.small))}</FromNear></>;
 }
 
 function Glows({ objects, preview, tint, place }: Pick<Shared, 'preview' | 'tint'> & { objects: readonly FieldObject[]; place: PlaceCopy }) {
@@ -81,9 +88,13 @@ export interface ObjectModelsProps {
     preview: FieldPreview;
     world: WorldColors;
     shadows: boolean;
+    /** False: they are only looked at, and a press on one is a press on the ground it stands on. */
+    pointable?: boolean;
+    /** They are the background: none glows, and from afar each is its platform with its rim, without the model on it. */
+    plain?: boolean;
 }
 
-export function ObjectModels({ bus, objects, selected, preview, world, shadows }: ObjectModelsProps) {
+export function ObjectModels({ bus, objects, selected, preview, world, shadows, pointable = true, plain = false }: ObjectModelsProps) {
     const models = useMemo(() => byModel(objects), [objects]);
     // A hidden object on show is faint (`faint.ts`): its veil does not reach as far as a glow, so it has none.
     const lit = useMemo(() => objects.filter(({ at }) => !at.hidden), [objects]);
@@ -100,10 +111,12 @@ export function ObjectModels({ bus, objects, selected, preview, world, shadows }
     const shared = useMemo((): Shared => ({ world, preview, shadows, tint: ({ at }) => world[lookOf(at.kind).tone] }), [world, preview, shadows]);
     if (!objects.length) return null;
     return <>
-        {lit.length > 0 && <Glows objects={lit} preview={preview} tint={shared.tint} place={placeGlow} />}
+        {!plain && lit.length > 0 && <Glows objects={lit} preview={preview} tint={shared.tint} place={placeGlow} />}
         <ModelCopies name="world-objects-platform" bus={bus} parts={PLATFORM_PARTS} objects={objects} place={placePlatform} {...shared} />
         <ModelCopies name="world-objects-rim" bus={bus} parts={RIM_PARTS} objects={objects} place={placeRim} {...shared} />
-        {[...models].map(([model, own]) => <ModelCopies key={model} name={`world-objects-${model}`} bus={bus} parts={OBJECT_MODELS[model]} objects={own} place={placeModel} {...shared} />)}
-        {objects.map(({ row, at }) => <PlaceTarget key={row.id} row={row} x={at.x} z={at.z} {...objectBoxes(at)} />)}
+        <FromNear bus={bus} part={plain ? MODEL_PART : null}>
+            {[...models].map(([model, own]) => <ModelCopies key={model} name={`world-objects-${model}`} bus={bus} parts={OBJECT_MODELS[model]} objects={own} place={placeModel} {...shared} />)}
+        </FromNear>
+        {pointable && objects.map(({ row, at }) => <PlaceTarget key={row.id} row={row} x={at.x} z={at.z} {...objectBoxes(at)} />)}
     </>;
 }

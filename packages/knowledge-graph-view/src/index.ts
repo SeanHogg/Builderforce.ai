@@ -47,7 +47,7 @@ export { WorldHeader } from './viewSpec/WorldHeader';
 export { HeaderBrain, type WorldBrain, type WorldBrainNews } from './viewSpec/HeaderBrain';
 export { HeaderCrumbs, type HeaderCrumb } from './viewSpec/WorldHeaderPlace';
 export { HeaderFold, useHeaderFolded } from './viewSpec/headerFold';
-export type { FocusTab } from './viewSpec/usePanelFront';
+export { nextAsk, type FocusTab } from './viewSpec/usePanelFront';
 export { groupSystems, systemNameOf, systemsOf, wholeSystems, type SystemName, type WorldSystem, type WorldSystems } from './viewSpec/systems/worldSystems';
 export type { WorldSession, WorldViewsPlace } from './viewSpec/useSessionDetails';
 export type { WorldFullScreen } from './viewSpec/WorldNavRail';
@@ -69,12 +69,14 @@ export { isFixedPiece, layoutRefusalText } from './stage/world/build/buildCheck'
 export { canMerge } from './viewSpec/sessions/sessionMoves';
 export type { SessionManagement, SessionOutcome } from './viewSpec/sessions/sessionManagement';
 export { HQ_YARD, groundMeets, groundOnShow } from './stage/world/field/groundOnShow';
+export { looksPastSession } from './stage/world/field/overview';
 export { boundsOf } from './stage/world/field/placedSlots';
 export { CANVAS_DOCK_IDS, REVIEW_SITE_LANDMARKS, SURFACE_LANDMARKS, TASK_BOARD_LANDMARK, TOUR_LANDMARK, landmarkOfSurface, type CanvasDockKey } from './viewSpec/placeLandmarks';
 export type { AgentWorldLandmark } from './viewSpec/agentWorldTypes';
-export { IN_PAGE_HEADER, WORLD_CAPABILITIES, heldHostProps, isNotOffered, notOffered, worldAbsences, worldHostProps, type HostRoom, type NotOffered, type WorldAbsence, type WorldCapabilities, type WorldHostContract } from './viewSpec/worldHostContract';
+export { IN_PAGE_HEADER, WORLD_CAPABILITIES, absenceText, heldHostProps, isNotOffered, notOffered, worldAbsences, worldHostProps, type HostRoom, type NotOffered, type WorldAbsence, type WorldCapabilities, type WorldHostContract } from './viewSpec/worldHostContract';
 export { WorldNoticeRow, type WorldNotice, type WorldNoticeAction } from './viewSpec/worldNotices';
-export { hostedWorldContract, placesOfBoth, type BoardBox, type BoardState, type BoardWorld, type FolderOffice, type FolderOfficeChoice, type HostOffice, type HostWorldPorts, type NamedAgent, type WorldAgentsRequest, type WorldGround } from './viewSpec/hostedBoard';
+export { groundPlaceAbsence, hostedWorldContract, placesOfBoth, type BoardBox, type BoardState, type BoardWorld, type FolderOffice, type FolderOfficeChoice, type HostOffice, type HostWorldPorts, type NamedAgent, type WorldAgentsRequest, type WorldGround } from './viewSpec/hostedBoard';
+export { useAnsweredPlace, type AnsweredPlace } from './viewSpec/useAnsweredPlace';
 // What the World's own room needs of the designer's words: light, so a host does not load the whole designer (`./room-designer`) for them.
 export { refusalText } from './roomDesigner/roomWords';
 export { judgeModelFile } from './roomDesigner/openModelFile';

@@ -68,6 +68,25 @@ describe.each(MENUS)('%s without a World', (_name, menu) => {
   });
 });
 
+it('regression: on the rail a press keeps the list the pointer opened, and the next press puts it away', () => {
+  state.groups = NAV_GROUPS.filter((group) => group.id === 'projects');
+  vi.useFakeTimers();
+  try {
+    render(<NavAreas collapsed />);
+    fireEvent.pointerEnter(town('make').parentElement!, { pointerType: 'mouse' });
+    act(() => { vi.advanceTimersByTime(200); });
+    expect(list('make')).not.toBeNull();
+    fireEvent.click(town('make'));
+    fireEvent.pointerLeave(town('make').parentElement!);
+    act(() => { vi.advanceTimersByTime(1_000); });
+    expect(list('make')).not.toBeNull();
+    fireEvent.click(town('make'));
+    expect(list('make')).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('regression: a second tap in the bar puts the list away', () => {
   state.groups = NAV_GROUPS.filter((group) => group.id === 'projects');
   render(<MobileBottomNav />);

@@ -8,9 +8,11 @@ import { DESIGN_LAYOUT, fixedSites, sitesAsLaid, spotRect } from '@builderforce/
 import { U } from '../../../compute/tasks/placement/levelGeometry';
 import type { AgentWorldRow } from '../../../viewSpec/agentWorldTypes';
 import { takenGround } from '../../../viewSpec/sessions/worldSessions';
+import { useSiteState } from '../construction/constructionSite';
 import { WorkspaceSiteContext } from '../hq/siteContext';
 import { usePlaceAnchors, type PlaceAnchor } from '../placeAnchors';
-import { decorSolids, detailSolids, islandSolids, roadSolids, type SceneryGround, type SceneryLevel } from './sceneryLayout';
+import { yardGround, yardLandmarks, type YardLandmark } from './cityBlocks';
+import { clearGround, decorSolids, detailSolids, islandSolids, roadSolids, type SceneryGround, type SceneryLevel } from './sceneryLayout';
 import type { ScenerySolid } from './sceneryPieces';
 import type { TownSites } from './sceneryRoads';
 import { TOWN_SITES } from './townSites';
@@ -52,6 +54,25 @@ export function useSceneryGround(): { readonly taken: readonly GroundRect[]; rea
     return { taken, ground };
 }
 
+const NO_YARDS: readonly YardLandmark[] = [];
+
+/** The yards' landmarks that are drawn as scenery now: some only while there is no project, when the site is `idle`. */
+export function useYardLandmarks(): readonly YardLandmark[] {
+    const { taken, ground: { places, towns } } = useSceneryGround();
+    const idle = useSiteState()?.status === 'idle', anchors = usePlaceAnchors();
+    return useSettled(useMemo(
+        () => (idle ? yardLandmarks(new Set(anchors.map(({ kind }) => kind)), clearGround(taken, { places, towns })) : NO_YARDS),
+        [idle, anchors, taken, places, towns],
+    ));
+}
+
+/** What the island's own pieces have to leave free: all of `useSceneryGround`, and the yards' landmarks. Build asks the same. */
+export function usePieceGround(): ReturnType<typeof useSceneryGround> {
+    const { taken, ground } = useSceneryGround(), yards = useYardLandmarks();
+    const places = useMemo(() => [...(ground.places ?? []), ...yards.map(yardGround)], [ground.places, yards]);
+    return { taken, ground: useMemo(() => ({ ...ground, places }), [ground, places]) };
+}
+
 /** What people put down themselves. */
 export function useDecorations(): readonly ScenerySolid[] {
     const decor = useSettled((useContext(WorkspaceSiteContext)?.build?.layout ?? DESIGN_LAYOUT).decor);
@@ -60,7 +81,7 @@ export function useDecorations(): readonly ScenerySolid[] {
 
 /** All the island's own scenery that is drawn now. Only the part that changed is laid out again. */
 export function useScenery(level: SceneryLevel): readonly ScenerySolid[] {
-    const { taken, ground: { places, towns, sites, layout } } = useSceneryGround();
+    const { taken, ground: { places, towns, sites, layout } } = usePieceGround();
     const scenery = useSettled(layout?.scenery);
     const roads = useMemo(() => roadSolids(level, taken, { towns, sites }), [level, taken, towns, sites]);
     const island = useMemo(() => islandSolids(level, taken, { places, towns, layout: { ...DESIGN_LAYOUT, scenery: scenery ?? {} } }), [level, taken, places, towns, scenery]);

@@ -12,15 +12,17 @@
  * the stored version keeps the stored design (`guardStoredRooms`), the rest is saved, and the kept rooms are returned as `refused`.
  *
  * It does not catch: a lost revision race throws out of the batch exactly as before, and each caller translates it its own
- * way (409, "not written"). The arming and the history cap (`pruneBoardHistory`) after a successful commit never throw.
+ * way (409, "not written"). What follows a successful commit (the World's list, the arming, the history cap) never throws.
  */
 import { eq } from 'drizzle-orm';
+import { storedSessionMarksOf } from '@builderforce/creation-canvas-contract';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { creationSessionObjects } from '../../infrastructure/database/schema';
 import { pruneBoardHistory } from '../creation/boardHistoryCap';
 import { creationGraphStatements, type CreationGraphWrite } from '../creation/creationGraphWriter';
 import { guardStoredRooms, type KeptRooms, type RefusedRoom } from '../creation/storedRoomGuard';
+import { worldMarksChanged } from '../creation/worldMarksChanged';
 import { armObjectSchedulesFor } from '../schedule/armObjectSchedules';
 
 export interface CommitBoardGraphOptions {
@@ -28,6 +30,8 @@ export interface CommitBoardGraphOptions {
   before?: ReadonlyArray<{ id: string; content: unknown }>;
   /** `guardStoredRooms`' answer for this very write, when the caller needed it first: its objects are written in place of the write's own. */
   kept?: KeptRooms;
+  /** The board's stored preview as the caller read it, which tells whether the World has to read this session again (`worldMarksChanged`). */
+  previewBefore: { preview: unknown };
   /** Statements that must commit in the SAME transaction (a presence row), appended after the graph's own. */
   extraStatements?: unknown[];
 }
@@ -39,12 +43,13 @@ async function storedObjects(db: Db, sessionId: string): Promise<Array<{ id: str
     .where(eq(creationSessionObjects.sessionId, sessionId));
 }
 
-export async function commitBoardGraph(db: Db, env: Env, write: CreationGraphWrite, options: CommitBoardGraphOptions = {}): Promise<{ refused: RefusedRoom[] }> {
+export async function commitBoardGraph(db: Db, env: Env, write: CreationGraphWrite, options: CommitBoardGraphOptions): Promise<{ refused: RefusedRoom[] }> {
   const before = options.before ?? await storedObjects(db, write.sessionId);
   const { objects, refused } = options.kept ?? await guardStoredRooms(db, write.sessionId, before, write.objects);
   const statements = creationGraphStatements(db, { ...write, objects });
   if (options.extraStatements) statements.push(...options.extraStatements);
   await db.batch(statements as unknown as Parameters<typeof db.batch>[0]);
+  await worldMarksChanged(env, write.tenantId, options.previewBefore.preview, storedSessionMarksOf(objects));
   await armObjectSchedulesFor(db, env, {
     sessionId: write.sessionId,
     tenantId: write.tenantId,

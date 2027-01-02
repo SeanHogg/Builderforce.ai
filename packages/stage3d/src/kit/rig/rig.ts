@@ -205,9 +205,11 @@ export class RigController extends RigState {
      */
     flyOver(at: readonly [number, number, number], distance: number, yaw: number, pitch: number, now: number, ms: number = TWEEN_MS): void {
         if (this.kind !== 'orbit') return;
+        // From where the camera is now: a flight that is sent elsewhere on its way bends, it does not jump to its old end first.
+        const from = this.liveOrbit();
         this.release();
         this.zoomRequested = true; this.moved = true; this.reframed = true;
-        const from = this.liveOrbit(), m = this.model && { ...this.model, distance: [this.model.distance[0], Math.max(this.model.distance[1], distance)] as const };
+        const m = this.model && { ...this.model, distance: [this.model.distance[0], Math.max(this.model.distance[1], distance)] as const };
         this.model = m;
         this.lean = m ? clamp(pitch - m.pitchAt(distance), m.lean[0], m.lean[1]) : 0;
         this.leanFades = true;

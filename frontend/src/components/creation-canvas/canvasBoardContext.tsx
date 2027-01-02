@@ -21,7 +21,7 @@ import type { CreationTemplate as ServerCreationTemplate } from '@/lib/builderfo
 import type { CreationFlowNode } from './CreationNode';
 import type { CanvasSurfaceNodes } from './CanvasSurfaceRouter';
 import { canvasRunKey } from './brainTurn/canvasRunKey';
-import type { BoardCamera } from './boardCamera';
+import type { BoardCamera, BoardViewport } from './boardCamera';
 import { CanvasBoardValueProvider } from './canvasBoardSlices';
 import type { ConnectingState, FramePreset, MergeReview, OpenStreet } from './canvasBoardTypes';
 import { initialEdges, initialNodes } from './canvasSeed';
@@ -101,7 +101,7 @@ function useBoardRefs(flowWrapRef: RefObject<HTMLDivElement | null>) {
       /** The live socket, when it is open — the channel pointer frames go out on. */
       liveSocketRef: useRef<WebSocket | null>(null),
       /** Where the World opens once its ground is there (`useWorldCamera`): the camera the board was left with, and the object asked for, which goes first. */
-      pendingViewportRef: useRef<{ x: number; y: number; zoom: number } | null>(null),
+      pendingViewportRef: useRef<BoardViewport | null>(null),
       pendingFocusRef: useRef<string | null>(null),
       initialPromptSubmittedRef: useRef(false), modelComparisonStartedRef: useRef(false), autoApplyRef: useRef(true),
     },

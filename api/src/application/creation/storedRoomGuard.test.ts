@@ -23,7 +23,7 @@ const commit = (objects: GraphObjectInput[]) => commitBoardGraph(
   { batch: async () => undefined } as unknown as Db,
   {} as Env,
   { sessionId: 's', tenantId: 1, objects, connections: [] } as unknown as CreationGraphWrite,
-  { before },
+  { before, previewBefore: { preview: null } },
 );
 
 beforeEach(() => { written.objects = []; });
@@ -46,7 +46,7 @@ describe('a whole-graph write over a version 3 room', () => {
     // A database that can only run the batch: any read throws.
     const { refused } = await commitBoardGraph(
       { batch: async () => undefined } as unknown as Db, {} as Env,
-      { sessionId: 's', tenantId: 1, objects: [room, note], connections: [] } as unknown as CreationGraphWrite, { before, kept },
+      { sessionId: 's', tenantId: 1, objects: [room, note], connections: [] } as unknown as CreationGraphWrite, { before, kept, previewBefore: { preview: null } },
     );
     expect(written.objects).toEqual(kept.objects);
     expect(refused).toEqual(kept.refused);

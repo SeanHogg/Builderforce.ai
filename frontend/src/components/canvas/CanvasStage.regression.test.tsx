@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { useEffect, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ActiveCanvasProvider, useOptionalActiveCanvas, type ActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
@@ -8,11 +8,11 @@ import { CanvasStage } from './CanvasStage';
 
 /** The kept board: when it is the screen on show, a page being open over it or not. */
 
-const state = vi.hoisted(() => ({ pathname: '/incidents', isAuthenticated: true }));
+const state = vi.hoisted(() => ({ pathname: '/incidents', isAuthenticated: true, push: vi.fn() }));
 
 vi.mock('next/navigation', () => ({
   usePathname: () => state.pathname,
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: state.push }),
 }));
 vi.mock('@/lib/AuthContext', () => {
   const auth = () => ({ isAuthenticated: state.isAuthenticated, tenant: { id: 'workspace' } });
@@ -22,8 +22,8 @@ vi.mock('@/components/TenantProjectSwitcher', () => ({
   TenantProjectSwitcher: () => <button type="button">Workspace picker</button>,
 }));
 vi.mock('@/components/creation-canvas/CreationCanvas', () => ({
-  CreationCanvas: ({ workspaceSwitcher }: { workspaceSwitcher?: ReactNode }) => (
-    <section data-testid="board" data-on-screen={String(useBoardOnScreen())}>{workspaceSwitcher}</section>
+  CreationCanvas: ({ workspaceSwitcher, onExitToLibrary }: { workspaceSwitcher?: ReactNode; onExitToLibrary?: () => void }) => (
+    <section data-testid="board" data-on-screen={String(useBoardOnScreen())}>{workspaceSwitcher}<button type="button" onClick={onExitToLibrary}>Back to your library</button></section>
   ),
 }));
 
@@ -72,6 +72,12 @@ it.each([
 ])('regression: at %s the last board is on screen: %s, so one left for another session is not entered again', (pathname, onScreen) => {
   mount(pathname);
   expect(screen.getByTestId('board')).toHaveAttribute('data-on-screen', onScreen);
+});
+
+it('regression: back to your library opens the library, not only the World', () => {
+  mount('/create/local-abc');
+  fireEvent.click(screen.getByRole('button', { name: 'Back to your library' }));
+  expect(state.push).toHaveBeenCalledWith('/create?filter=all');
 });
 
 it.each([true, false])('offers workspace selection on board routes with authentication set to %s', (isAuthenticated) => {

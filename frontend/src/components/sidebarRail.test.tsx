@@ -21,7 +21,10 @@ import Sidebar from './Sidebar';
  */
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/create/abc' }));
-vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ user: null, isAuthenticated: false }) }));
+vi.mock('@/lib/AuthContext', () => {
+  const auth = () => ({ user: null, isAuthenticated: false });
+  return { useAuth: auth, useOptionalAuth: auth };
+});
 vi.mock('@/lib/destinations/useDestinations', () => ({ useNavGroups: () => NAV_GROUPS }));
 vi.mock('./navigation/PendingRenames', () => ({ PendingRenames: () => null }));
 vi.mock('./UsageMeter', () => ({ default: () => <div data-testid="usage" /> }));

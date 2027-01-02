@@ -26,6 +26,7 @@ import { asJsonRecord } from '../../domain/shared/json';
 import { NotFoundError, ValidationError } from '../../domain/shared/errors';
 import { DAY_MS } from '../../domain/shared/time';
 import { isUuid, type ReplayScope } from '../../domain/replay/replayScope';
+import { boardRevisionBump, boardWrittenDirectly } from '../creation/boardWrittenDirectly';
 import { replayTelemetryDb } from './replayDatabase';
 import { resolveKnownContacts, type KnownContact, type KnownContactsResult } from './resolveKnownContacts';
 import type { PrescriptionRow } from './prescriptionReads';
@@ -170,9 +171,9 @@ export async function enrolFollowUp(
     // Enrolled by the follow-up job, not by whoever last edited the sequence card.
     .set({ content: { ...content, enrolments: [...current, ...added] }, updatedAt: input.now, updatedBy: null })
     .where(eq(creationSessionObjects.id, sequence.id));
-  await db.update(creationSessions)
-    .set({ canvasRevision: sql`${creationSessions.canvasRevision} + 1`, lastActivityAt: input.now })
-    .where(scopedToTenant(creationSessions, scope.tenantId, eq(creationSessions.id, sequence.sessionId)));
+  const board = { tenantId: scope.tenantId, sessionId: sequence.sessionId };
+  await boardRevisionBump(db, board, input.now);
+  await boardWrittenDirectly(db, env, board);
   return added.length;
 }
 

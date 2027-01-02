@@ -7,8 +7,9 @@ import { useTranslations } from 'next-intl';
 import { SectionTour, type SectionTourStep } from '@/components/onboarding/SectionTour';
 import { useSectionTour } from '@/components/onboarding/useSectionTour';
 import type { CanvasWalkthroughStop } from '@/lib/canvasWalkthrough';
+import { useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
 import { objectPlaceId } from '@/lib/canvas/worldPlaceIds';
-import { FLOATING_PROMPT } from './floatingPrompt';
+import { GROUND_CONTROLS } from './floatingPrompt';
 
 /** `CSS.escape`, or a conservative stand-in where the environment has none. */
 function escapeSelectorValue(value: string): string {
@@ -90,6 +91,7 @@ export const CanvasWalkthrough = forwardRef<CanvasWalkthroughHandle, CanvasWalkt
     const t = useTranslations('creationCanvas.walkthrough');
     const tCanvas = useTranslations('creationCanvas');
     const objectT = useTranslations('creationCanvas.object');
+    const onScreen = useBoardOnScreen();
 
     const objectCount = useMemo(() => stops.reduce((total, stop) => total + stop.count, 0), [stops]);
 
@@ -127,6 +129,7 @@ export const CanvasWalkthrough = forwardRef<CanvasWalkthroughHandle, CanvasWalkt
       // hook records the visit that spends the once-per-board offer, so enabling
       // it early would burn the offer on a board half of which did not exist yet.
       enabled: steps.length > 0 && !busy,
+      onScreen,
       activity: { boardId, stops: steps.length, objects: objectCount },
     });
 
@@ -143,7 +146,7 @@ export const CanvasWalkthrough = forwardRef<CanvasWalkthroughHandle, CanvasWalkt
       phase={tour.phase}
       step={tour.step}
       steps={steps}
-      keepClearOf={FLOATING_PROMPT}
+      keepClearOf={GROUND_CONTROLS}
       label={t('label')}
       offerTitle={t('offerTitle', { count: objectCount })}
       offerBody={t('offerBody', { count: steps.length })}

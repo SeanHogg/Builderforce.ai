@@ -4,7 +4,7 @@
  * sessions nobody placed stand is the one placement rule's (`laySessions`), so a host hands on what that rule gave.
  */
 
-import type { AreaGroundRefusal, FixedSite, SessionArea, SessionAreaRect } from '@builderforce/creation-canvas-contract';
+import type { AreaGroundRefusal, FixedSite, SessionArea, SessionAreaRect, SessionMark } from '@builderforce/creation-canvas-contract';
 import type { BoardCorner } from '../../stage/world/sessions/boardFit';
 import type { SessionStand } from '../../stage/world/sessions/sessionGround';
 import type { SessionManagement } from './sessionManagement';
@@ -25,6 +25,8 @@ export interface WorldSessionEntry {
     canEdit: boolean;
     /** What of its board stands at its area's first corner, px. Absent or null: the board's own (0, 0). */
     corner?: BoardCorner;
+    /** What stands on its board, drawn while the board itself is not on the ground: once it is, its objects are its own (`AgentWorldRow.object`). */
+    marks?: readonly SessionMark[];
     /** Only this device has it yet, so it cannot be merged with one of the workspace's. */
     onDevice?: boolean;
 }

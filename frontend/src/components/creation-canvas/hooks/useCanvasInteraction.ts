@@ -9,6 +9,7 @@ import { canvasSurface } from '@/lib/canvasHost';
 import { creationSessionsApi } from '@/lib/builderforceApi';
 import { recordedFailure } from '@/lib/reportError';
 import { reportLocalFirstFailure } from '@/lib/localFirst/reportLocalFirstFailure';
+import { DEFAULT_BOARD_CAMERA } from '@/domains/canvas/infrastructure/localFirst/boardCamera';
 import { activeBoardSession } from '@/domains/canvas/infrastructure/localFirst/boardSession';
 import { writeBrainDockPreferences } from '../brainDockPreferences';
 import type { BoardViewport } from '../boardCamera';
@@ -110,10 +111,8 @@ export function useCanvasInteraction() {
     });
     onNodesChange(followers.length ? [...changes, ...followers] : changes);
   }, [framedBoardRef, nodes, onNodesChange]);
-  const onViewportChange = useCallback((viewport: BoardViewport) => {
+  const keepViewport = useCallback((viewport: BoardViewport) => {
     viewportRef.current = viewport;
-    // A follower is watching this pan happen, not reading about it eight seconds later.
-    if (presenceLive) sendPresence({ viewport });
     if (!hydratedRef.current) return;
     if (persistence !== 'local') {
       // The camera is this device's own (never journaled), so a viewer's is kept too. No open session: nothing to keep it on yet.
@@ -123,7 +122,14 @@ export function useCanvasInteraction() {
     }
     const snapshot = currentSnapshot(viewport);
     persistSnapshot(snapshot);
-  }, [currentSnapshot, hydratedRef, persistSnapshot, persistence, presenceLive, sendPresence, sessionId, viewportRef]);
+  }, [currentSnapshot, hydratedRef, persistSnapshot, persistence, sessionId, viewportRef]);
+  const onViewportChange = useCallback((viewport: BoardViewport) => {
+    // A follower is watching this pan happen, not reading about it eight seconds later.
+    if (presenceLive) sendPresence({ viewport });
+    keepViewport(viewport);
+  }, [keepViewport, presenceLive, sendPresence]);
+  /** The view that was kept is nobody's to go back to. Nobody moved a camera, so nobody who follows is told of one. */
+  const forgetViewport = useCallback(() => keepViewport(DEFAULT_BOARD_CAMERA), [keepViewport]);
   const pointer = useCanvasDrawingPointer();
-  return { openBrainDock, revealBrainDock, ...connectionEdits, ...pointer, onCanvasNodesChange, onConnect, connectLocked, connectHeld, onViewportChange };
+  return { openBrainDock, revealBrainDock, ...connectionEdits, ...pointer, onCanvasNodesChange, onConnect, connectLocked, connectHeld, onViewportChange, forgetViewport };
 }

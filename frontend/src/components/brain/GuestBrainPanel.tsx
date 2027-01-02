@@ -33,30 +33,28 @@ import { GuestRoomBar } from '@/components/brain/GuestRoomBar';
 import { GuestRoomJoinCard } from '@/components/guest/GuestRoomJoinCard';
 import { GuestRoomMeeting } from '@/components/brain/GuestRoomMeeting';
 import { GuestCapWall, GuestDisabledCTA } from './GuestBrainWalls';
-import { useGuestBrainSession } from './useGuestBrainSession';
+import { useGuestBrainSession, type GuestBrainSeeds } from './useGuestBrainSession';
 import { useModelRemedies } from './useModelRemedies';
 import { webAttachmentDownload } from '@/lib/brain/webAttachmentDownload';
 
 /** `GuestAiUnavailableError`'s message — the guest transport's "no token to be had". */
 const GUEST_AI_UNAVAILABLE = 'guest-ai-unavailable';
 
-interface GuestBrainPanelProps {
+interface GuestBrainPanelProps extends GuestBrainSeeds {
   variant: 'page' | 'docked';
-  /** A one-shot prompt (e.g. from the homepage hero) auto-sent once ready. */
-  initialPrompt?: string;
   /** An invite link's room code — the visitor is asked to join it. */
   inviteCode?: string | null;
   /** Present in the docked drawer to close it. */
   onClose?: () => void;
 }
 
-export function GuestBrainPanel({ variant, initialPrompt, inviteCode, onClose }: GuestBrainPanelProps) {
+export function GuestBrainPanel({ variant, initialPrompt, initialDraft, onSeed, inviteCode, onClose }: GuestBrainPanelProps) {
   const t = useTranslations('guestBrain');
   const tRoom = useTranslations('guestRoom');
   const tCommon = useTranslations('common');
   const tBrainCaps = useTranslations('brain.capabilities');
   const timelineLabels = useBrainTimelineLabels();
-  const s = useGuestBrainSession({ initialPrompt, inviteCode });
+  const s = useGuestBrainSession({ initialPrompt, initialDraft, onSeed, inviteCode });
   const { conv, room } = s;
   const promptHistory = useUserPromptHistory(conv.messages);
   // A guest gets the same remedies as the Brain — "Download a local model" / "Pick a

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  CANVAS_APPS_LIBRARY_PATH, CANVAS_INVITATION_PREFIXES, CANVAS_LOCAL_SESSION_PREFIX, CANVAS_NEW_ROUTE, CANVAS_ROUTE,
+  CANVAS_APPS_LIBRARY_PATH, CANVAS_INVITATION_PREFIXES, CANVAS_LIBRARY_PATH, CANVAS_LOCAL_SESSION_PREFIX, CANVAS_NEW_ROUTE, CANVAS_ROUTE,
   canvasAppPath, canvasBoardHref, canvasInvitationPath, canvasSegmentOf, canvasJoinPath, canvasLibraryPath, canvasNewPath, canvasSessionPath,
   boardPathUnder, isCanvasRoute, isDeviceBoardId, routeWithQuery,
 } from './canvasHost';
@@ -15,6 +15,11 @@ describe('canvas entry, library and invitation addresses', () => {
     expect(CANVAS_APPS_LIBRARY_PATH).toBe('/create?filter=build');
     expect(canvasLibraryPath({ filter: 'build', project: '9' })).toBe('/create?filter=build&project=9');
     expect(canvasLibraryPath({ filter: 'workflow' })).toBe('/create?filter=workflow');
+  });
+
+  it('regression: the library open has one address, which is not the World\'s own', () => {
+    expect(CANVAS_LIBRARY_PATH).toBe('/create?filter=all');
+    expect(CANVAS_LIBRARY_PATH).not.toBe(CANVAS_ROUTE);
   });
 
   it('spells the new-board entry, bare and seeded', () => {

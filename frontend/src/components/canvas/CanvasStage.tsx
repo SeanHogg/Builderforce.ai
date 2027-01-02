@@ -1,4 +1,4 @@
-import { CANVAS_ROUTE } from '@/lib/canvas/canvasHost';
+import { CANVAS_LIBRARY_PATH } from '@/lib/canvas/canvasHost';
 import { useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -117,7 +117,7 @@ export function CanvasStage() {
                 // button goes to the canvas LIBRARY. It is a prop rather than a push
                 // inside the canvas because an embedding host may have no library behind
                 // it — the VS Code webview passes nothing and no button is drawn.
-                onExitToLibrary={() => router.push(CANVAS_ROUTE)}
+                onExitToLibrary={() => router.push(CANVAS_LIBRARY_PATH)}
               />
             </BoardOnScreenProvider>
           </div>

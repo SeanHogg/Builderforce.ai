@@ -16,7 +16,9 @@ vi.mock('next/dynamic', () => ({
     function TeamBand() { return <div data-testid="team-band" />; }
     function WholeWorld() { return <div data-testid="whole-world" />; }
     function Nothing() { return null; }
+    function Board() { return <div data-testid="board" />; }
     if (from.includes('TeamBar')) return TeamBand;
+    if (from.includes('CanvasStage')) return Board;
     return from.includes('CanvasWorldClient') ? WholeWorld : Nothing;
   },
 }));
@@ -86,6 +88,16 @@ describe('the page that brings the World\'s header', () => {
     state.pathname = '/create';
     render(shell);
     expect(screen.queryByTestId('team-band')).toBeNull();
+  });
+});
+
+describe('the board, whose files are as large as the World\'s', () => {
+  it.each([
+    ['/create', null, 0], ['/projects', null, 0], ['/create', 'abc', 1], ['/create/abc', null, 1], ['/projects', 'abc', 1],
+  ] as const)('regression: on %s with the board %s open, %i is asked for', (pathname, board, boards) => {
+    Object.assign(state, { pathname, board, signedIn: true });
+    render(shell);
+    expect(screen.queryAllByTestId('board')).toHaveLength(boards);
   });
 });
 

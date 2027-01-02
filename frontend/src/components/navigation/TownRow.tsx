@@ -4,6 +4,7 @@ import { Icon } from '@/components/ui/Icon';
 import type { Town } from '@/lib/canvas/worldTown';
 import { AREA_ICONS, type Place } from '@/lib/navPlaces';
 import { townKey, WORLD_KEY } from '@/lib/shellKeys';
+import { usePhoneViewport } from '@/lib/usePhoneViewport';
 import { NeedsCount } from './NavRow';
 import { townNeeds } from './placeNeeds';
 import { TownList } from './TownList';
@@ -52,27 +53,29 @@ export function VisitRow({ town, icon, label, here, isPage = false, count = 0, l
     : <Link href={door.href} {...shared}>{body}</Link>;
 }
 
-/** One town: choosing it flies there; where the person is lists its places, under it in the open menu, beside it on the rail. */
+/** One town: choosing it flies there and lists its places, under it in the open menu, beside it on the rail. */
 export function TownRow({ places, here, narrow, door, ...list }: TownPlacesProps & {
   places: readonly Place[];
   here: boolean;
-  /** The icon rail: its places stand beside it while it is pointed at. */
+  /** The icon rail: its places stand beside it once it is pressed, and while it is pointed at. */
   narrow: boolean;
   door: VisitDoor;
 }) {
   const t = useTranslations('nav');
   const { stage, needs } = list;
-  const { open, close, toggle, holder } = useTownFlyout(narrow);
+  // The rail is not drawn there: the bar at the foot is.
+  const phone = usePhoneViewport();
+  const { open, close, show, toggle, holder } = useTownFlyout(narrow && !phone);
   const label = t(`stage.${stage}`);
-  const choose = (town: Town) => { if (door.lists) toggle(); else close(); door.choose(town); };
+  const choose = (town: Town) => { if (door.lists) toggle(); else show(); door.choose(town); };
 
   return (
     <div className="nav-stage" data-stage={stage} {...(narrow && holder)}>
-      <VisitRow town={stage} icon={AREA_ICONS[stage]} label={label} here={here} count={townNeeds(needs, places, stage)} listed={door.lists ? (narrow ? open : here) : undefined} door={{ ...door, choose }} />
+      <VisitRow town={stage} icon={AREA_ICONS[stage]} label={label} here={here} count={townNeeds(needs, places, stage)} listed={narrow ? open : door.lists ? here : undefined} door={{ ...door, choose }} />
       {!narrow && here && (
         <div className="nav-stage__rows" role="group" aria-label={label}><TownPlaces {...list} /></div>
       )}
-      {open && <TownList label={label} {...list} />}
+      {open && <TownList label={label} {...list} onNavigate={() => { close(); list.onNavigate?.(); }} />}
     </div>
   );
 }

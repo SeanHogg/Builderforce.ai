@@ -1,7 +1,7 @@
 /*
  * No `'use client'`: loaded only by the World page's client island.
  */
-import { useContext, type CSSProperties } from 'react';
+import { useContext, useState, type CSSProperties } from 'react';
 import { useTranslations } from 'next-intl';
 import { avatarColor } from '@builderforce/design-system/avatar';
 import { HeaderBrain, WorldHeader, type WorldBrainNews } from '@builderforce/knowledge-graph-view';
@@ -13,15 +13,19 @@ import { TenantProjectSwitcher } from '@/components/TenantProjectSwitcher';
 import { useAttention } from '@/lib/useAttention';
 import { useOptionalAuth } from '@/lib/AuthContext';
 import { useOptionalBrainContext } from '@/lib/brain';
+import { useStudioSyncStatus } from '@/lib/localFirst/useStudioSyncStatus';
 import { useAgentWorldCopy } from '@/lib/knowledge/useAgentWorldCopy';
 import { useTeamRoster } from '@/lib/team/useTeamRoster';
 import { PhoneLogo } from '../chrome/PhoneShell';
 import { ProjectSwitcher } from '../chrome/ProjectSwitcher';
 import { PeoplePopover } from '../chrome/PeoplePopover';
+import { BoardActionButtons } from '../chrome/CanvasTopBarActions';
+import { CanvasSyncStatus } from '../chrome/CanvasSyncStatus';
 import { useWorldHeaderSideMounts, useWorldHeaderToolsMount } from '../chrome/worldHeaderTools';
-import { WholeWorldBuild } from '../worldBuild/WholeWorldBuild';
+import { WholeWorldShare } from './WholeWorldShare';
 import shellStyles from '../CreationCanvas.module.css';
 import headerStyles from '../styles/sessionHeader.module.css';
+import studioStyles from '../styles/studioHeader.module.css';
 import styles from './wholeWorld.module.css';
 
 /** Faces on the button before the count takes over, as on a board (`HeaderPeople`). */
@@ -80,12 +84,27 @@ function WholeWorldBrain() {
   }} />;
 }
 
+/** Where the work stands with the server; signed out, that it is a preview kept on this device. */
+function WholeWorldSaved({ signedIn }: { signedIn: boolean }) {
+  const t = useTranslations('creationCanvas.wholeWorld');
+  const status = useStudioSyncStatus();
+  if (signedIn && !status) return null;
+  return <span className={headerStyles.saved} data-header-part="saved">
+    {signedIn && status ? <CanvasSyncStatus state={status.state} pending={status.pending} heldFor={status.heldFor} />
+      : <span className={studioStyles.saveChip} title={t('localPreviewTitle')}><Icon name="warning" size={13} /><span className={studioStyles.pillText}>{t('localPreview')}</span></span>}
+  </span>;
+}
+
 /**
- * The World's ONE header (`WorldHeader`) with no session entered, for everybody: the project, where you are, what needs you, the
- * team, Build and Brain. Nothing is saved or shared here, so neither is offered: a board held behind this page is not what it is about.
+ * The World's ONE header (`WorldHeader`) with no session entered, for everybody: the project, where you are, whether the work is saved,
+ * the team, what needs you, Share and Brain. Share is of the World and its workspace (`WholeWorldShare`), never of a board held behind
+ * this page; a phone has it in the project menu. Build is in the bar over the ground (`WholeWorldBar`).
  */
 export function WholeWorldHeader() {
   const auth = useOptionalAuth();
+  const [sharing, setSharing] = useState(false);
+  const share = () => setSharing(true);
+  const t = useTranslations('creationCanvas.wholeWorld');
   const mount = useWorldHeaderToolsMount();
   const side = useWorldHeaderSideMounts();
   const th = useTranslations('creationCanvas.studioHeader');
@@ -93,14 +112,15 @@ export function WholeWorldHeader() {
   return <div className={`${shellStyles.canvasPortal} ${styles.header}`}>
     <WorldHeader
       logo={<PhoneLogo />}
-      project={<ProjectSwitcher currentId={null} workspace={auth?.isAuthenticated && auth.tenant ? <TenantProjectSwitcher align="start" /> : undefined} />}
+      project={<ProjectSwitcher currentId={null} onShare={share} workspace={auth?.isAuthenticated && auth.tenant ? <TenantProjectSwitcher align="start" /> : undefined} />}
       place={<div ref={mount} className={styles.place} data-testid="whole-world-place" />}
       search={<div ref={side.search} className={styles.place} />}
-      build={<WholeWorldBuild />}
       create={{ label: th('newApp'), run: () => void newCanvas() }}
       needs={<div ref={side.needs} className={styles.place} data-testid="whole-world-needs" />}
-      session={<span className={headerStyles.part} data-header-part="people"><WorldPeople /></span>}
+      session={<><WholeWorldSaved signedIn={auth?.isAuthenticated ?? false} /><span className={headerStyles.part} data-header-part="people"><WorldPeople /></span></>}
+      share={<span className={headerStyles.part} data-header-part="share"><BoardActionButtons share={{ run: share, active: sharing }} title={t('shareTitle')} /></span>}
       brain={<WholeWorldBrain />}
     />
+    <WholeWorldShare open={sharing} onClose={() => setSharing(false)} />
   </div>;
 }

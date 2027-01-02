@@ -3,7 +3,7 @@
  * runs). The board is the same canvas as on the web; everything it computed for its World is handed to the host (`publish`).
  */
 
-import type { DragEventHandler, PointerEventHandler, ReactElement, RefObject } from 'react';
+import type { DragEventHandler, PointerEventHandler, RefObject } from 'react';
 import type { RoomDesignerPorts } from '../roomDesigner/roomDesignerTypes';
 import type { AgentWorldCopy, AgentWorldRow, AgentWorldSurfaceProps } from './agentWorldTypes';
 import type { WorldBuild } from './build/worldBuild';
@@ -15,10 +15,10 @@ import type { WorldSessions } from './sessions/worldSessions';
 import type { GroundTab } from './systems/useGroundTools';
 import type { WorldTown } from './worldTowns';
 
-/** Somebody asked for the session's agents, or (`tab`) for what waits for a person's answer or a tool of the ground. A new `nonce` asks again. */
+/** Somebody asked for the agents, or (`tab`) for what waits for a person's answer, All sessions or a tool of the ground. A new `nonce` (`nextAsk`) asks again. */
 export interface WorldAgentsRequest {
   agentId?: string | undefined;
-  tab?: 'needsYou' | GroundTab | undefined;
+  tab?: 'needsYou' | 'sessions' | GroundTab | undefined;
   nonce: number;
 }
 
@@ -89,8 +89,12 @@ export interface WorldGround {
   towns: readonly WorldTown[];
   /** Where the workspace has things, and Build while it is on. */
   build: WorldBuild;
-  /** What the header has of the whole World's own, while no board is drawn. */
-  controls?: ReactElement;
+  /** The bar over the whole World, the same as on the web, while no board is drawn: a session's own stands there with one. */
+  bar?: Pick<AgentWorldSurfaceProps, 'tools' | 'viewsPlace' | 'onSearchReady'>;
+  /** What that bar asked the World's panel for. */
+  agentsRequest?: WorldAgentsRequest;
+  /** The places every World has, for while no board's own stand: a press opens one in a session. */
+  whole?: Required<Pick<AgentWorldSurfaceProps, 'places' | 'onPlace'>>;
   /** The header's areas, and where the person is: the same record the web's menu writes. */
   flight: Pick<AgentWorldSurfaceProps, 'stages' | 'onStage' | 'visit' | 'onVisited' | 'spot' | 'onVisit' | 'onLeftTown'>;
 }
@@ -143,9 +147,16 @@ export function hostedWorldContract(board: BoardWorld | null, state: BoardState,
   const notices = 'action' in state
     ? [{ id: 'board', tone: 'problem' as const, text: state.text ?? absenceText(reason, copy), actions: [{ id: state.phase, ...state.action }] }] : NOTHING;
   return {
-    editing: absent, people: absent, interior: absent, room: absent, roomTab: absent, recorded: absent, sessionAgents: absent, controls: ground?.controls ?? absent,
+    editing: absent, people: absent, interior: absent, room: absent, roomTab: absent, recorded: absent, sessionAgents: absent, controls: absent,
     sessions: ground?.sessions ?? absent, towns: ground?.towns ?? absent, build: ground?.build ?? absent, notices,
   };
+}
+
+/** Why a place of the ground (`WorldGround.whole`) cannot be opened now: it opens in a session, so the sessions have to be read. Null when it can. */
+export function groundPlaceAbsence({ phase }: Pick<BoardState, 'phase'>,{ sessions }: Pick<WorldGround, 'sessions'>): WorldAbsence | null {
+  if (phase === 'crashed') return BOARD_ABSENCE.crashed;
+  if (sessions) return null;
+  return phase === 'failed' ? BOARD_ABSENCE.failed : BOARD_ABSENCE.connecting;
 }
 
 /** The host's pages, then the board's places. What both have on the same landmark is the host's; an object on the ground always stands. */

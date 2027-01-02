@@ -5,7 +5,7 @@ import { Icon } from '@/components/ui/Icon';
 import { getActiveCanvasSync, subscribeActiveCanvasSync, type CanvasSyncState } from '@/lib/activeCanvasSyncStatus';
 import { useAuth } from '@/lib/AuthContext';
 import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
-import { CANVAS_ROUTE } from '@/lib/canvas/canvasHost';
+import { CANVAS_LIBRARY_PATH } from '@/lib/canvas/canvasHost';
 import { useLeaveBoardGuard } from './useLeaveBoardGuard';
 import { useTypedName, type BoardNames } from './useTypedName';
 
@@ -35,7 +35,7 @@ function CloseSession({ sessionId, onNavigate }: { sessionId: string; onNavigate
   const close = async () => {
     if (canvas.works(sessionId) && !(await mayStop(true))) return;
     onNavigate?.();
-    router.push(CANVAS_ROUTE);
+    router.push(CANVAS_LIBRARY_PATH);
     canvas.closeBoard({ sessionId, persistence: hasTenant ? 'server' : 'local' });
   };
   return <button type="button" className="nav-session__close" onClick={() => void close()} aria-label={t('closeAria')} title={t('closeAria')}><Icon name="close" size={12} /></button>;

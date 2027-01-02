@@ -95,6 +95,8 @@ export abstract class RigState {
     get canChangeZoomLevel(): boolean { return this.zoomRequested; }
     get current(): Readonly<RigView> { return this.view; }
     get currentOrbit(): Readonly<OrbitState> { return this.orbit; }
+    /** Where the orbit comes to rest: the landing of the flight that runs, else where it is. */
+    get resting(): Readonly<OrbitState> { return this.blend?.to ?? this.orbit; }
     get depth(): number { return this.depthNow; }
     get tweening(): boolean { return this.tween.active; }
     get userMoved(): boolean { return this.moved; }

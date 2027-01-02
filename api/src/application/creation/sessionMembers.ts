@@ -222,11 +222,6 @@ export function newBoardOwnerStatements(
   ];
 }
 
-/** {@link newBoardOwnerStatements}, statements only — for a caller's own `db.batch`. */
-export function newBoardOwnerBatch(db: Db, input: Parameters<typeof newBoardOwnerStatements>[1]): unknown[] {
-  return newBoardOwnerStatements(db, input).map((write) => write.statement);
-}
-
 /**
  * The registry id of an EXISTING board, registering it if it never was. Every board
  * has one since 1264 (backfill + {@link newBoardOwnerStatements}); the fallback is for

@@ -29,7 +29,7 @@ import {
 } from '@builderforce/creation-canvas-contract';
 import { registerObject, findObject } from '../kernel/ObjectRegistry';
 import { creationSessionObjects, creationSessions, freelancerProfiles } from '../../infrastructure/database/schema';
-import { newBoardOwnerBatch } from '../creation/sessionMembers';
+import { boardRevisionBump, boardWrittenDirectly, createBoardDirectly } from '../creation/boardWrittenDirectly';
 import { TenantRepository } from '../../infrastructure/repositories/TenantRepository';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
@@ -66,7 +66,7 @@ export async function resolvePersonalTenantId(db: Db, userId: string): Promise<n
 }
 
 /** Find-or-create the canvas session that holds this person's career artefacts. */
-async function ensureCareerSession(db: Db, tenantId: number, userId: string): Promise<string> {
+async function ensureCareerSession(db: Db, env: Env, tenantId: number, userId: string): Promise<string> {
   const [existing] = await db.select({ id: creationSessions.id })
     .from(creationSessions)
     .where(and(
@@ -81,17 +81,15 @@ async function ensureCareerSession(db: Db, tenantId: number, userId: string): Pr
   // The board, its registry object and its owner in ONE batch, so the person whose
   // career board this is can always open it.
   const sessionId = crypto.randomUUID();
-  await db.batch([
-    db.insert(creationSessions).values({
-      id: sessionId,
-      tenantId,
-      title: CAREER_SESSION_TITLE,
-      createdBy: userId,
-      updatedBy: userId,
-      canvasRevision: 1,
-    }),
-    ...newBoardOwnerBatch(db, { sessionId, tenantId, title: CAREER_SESSION_TITLE, ownerUserId: userId }),
-  ] as unknown as Parameters<typeof db.batch>[0]);
+  await createBoardDirectly(db, env, {
+    sessionId,
+    tenantId,
+    segmentId: null,
+    title: CAREER_SESSION_TITLE,
+    objects: [],
+    authorUserId: userId,
+    eventType: 'session.created',
+  });
   return sessionId;
 }
 
@@ -210,8 +208,11 @@ export async function saveImportedResume(
     ...(args.sourceFile ? { sourceFile: args.sourceFile } : {}),
     now,
   });
-  const sessionId = await ensureCareerSession(db, args.tenantId, args.userId);
-  const [created] = await db.insert(creationSessionObjects).values({
+  const sessionId = await ensureCareerSession(db, env, args.tenantId, args.userId);
+  const board = { tenantId: args.tenantId, sessionId };
+  const objectId = crypto.randomUUID();
+  await db.batch([db.insert(creationSessionObjects).values({
+    id: objectId,
     sessionId,
     kind: 'resume',
     content: { title: args.title, resumeFamily: family },
@@ -219,9 +220,9 @@ export async function saveImportedResume(
     searchText: args.title,
     createdBy: args.userId,
     updatedBy: args.userId,
-  }).returning({ id: creationSessionObjects.id });
+  }), boardRevisionBump(db, board)]);
+  await boardWrittenDirectly(db, env, board);
 
-  const objectId = created!.id;
   const registryId = await registerResume(db, env, { tenantId: args.tenantId, objectId, title: args.title });
   await db.update(freelancerProfiles)
     .set({ resumeObjectId: objectId, updatedAt: sql`now()` })
@@ -238,13 +239,14 @@ export async function writeProfileResumeFamily(
   family: CanvasResumeFamily,
 ): Promise<void> {
   const title = ref.title ?? masterResumeRevision(family).title;
-  await db.update(creationSessionObjects)
+  await db.batch([db.update(creationSessionObjects)
     .set({
       content: { title, resumeFamily: family },
       searchText: title,
       updatedBy: ref.userId,
       updatedAt: sql`now()`,
     })
-    .where(eq(creationSessionObjects.id, ref.objectId));
+    .where(eq(creationSessionObjects.id, ref.objectId)), boardRevisionBump(db, ref)]);
+  await boardWrittenDirectly(db, env, ref);
   await registerResume(db, env, { tenantId: ref.tenantId, objectId: ref.objectId, title });
 }

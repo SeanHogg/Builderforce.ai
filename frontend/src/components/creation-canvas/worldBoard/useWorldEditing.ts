@@ -78,14 +78,16 @@ export function useWorldEditing(nodes: readonly CreationFlowNode[], { people, si
   const { canEdit } = useCanvasSessionFacts();
   const tools = useWorldTools();
   useToolEscape();
-  const onCamera = useWorldCamera(nodes);
+  const keepView = useLatestRef(interaction?.onViewportChange), forgetKept = useLatestRef(interaction?.forgetViewport);
+  const forgetView = useCallback(() => forgetKept.current?.(), [forgetKept]);
+  const onCamera = useWorldCamera(nodes, forgetView);
   const memberIdsOf = view?.framedBoard?.memberIdsOf ?? NO_MEMBERS;
   const focus = usePhaseFocusIds(nodes);
   const edges = useMemo(() => groundEdges(view?.framedBoard?.edges ?? [], focus.out), [focus.out, view?.framedBoard?.edges]);
   const marked = useMemo(() => [...(highlighted ?? focus.in)].map(objectPlaceId), [focus.in, highlighted]);
   const camera = useBoardCamera();
-  const keepView = useLatestRef(interaction?.onViewportChange);
-  const onView = useCallback(() => { const at = camera()?.viewport(); if (at) keepView.current?.(at); }, [camera, keepView]);
+  // The World tells only of a person's own moves.
+  const onView = useCallback(() => { const at = camera()?.viewport(); if (at) keepView.current?.({ ...at, own: true }); }, [camera, keepView]);
   const chosen = useMemo(() => (selectedIds.length ? selectedIds : selectedId ? [selectedId] : []), [selectedId, selectedIds]);
   const selected = useMemo(() => chosen.map(objectPlaceId), [chosen]);
   const { origin } = useBoardPlace();

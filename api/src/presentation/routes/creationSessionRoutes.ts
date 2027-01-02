@@ -88,7 +88,6 @@ import { canvasProjectionScope, reconcileCanvasBoards, touchedBoardIds } from '.
 import { notifySessionMembers, type SessionAttention } from '../../application/creation/sessionArchive';
 import {
   isConfidentialityLevel,
-  formatResourceRef,
   isCreationConnectionKind,
   isCreationObjectKind,
   objectsKeepingSystemNames,
@@ -103,7 +102,6 @@ import { sendTransactionalEmail } from '../../application/email/sendEmail';
 import { isEmailConfigured, sendCreationSessionInviteEmail } from '../../infrastructure/email/EmailService';
 import { reportCaughtError, reportedFallback } from '../../application/observability/caughtErrorReporter';
 import { commitBoardGraph } from '../../application/canvas/commitBoardGraph';
-import { pruneBoardHistory } from '../../application/creation/boardHistoryCap';
 import { commandWithoutRoomSupport, guardStoredRooms, refusedCommands } from '../../application/creation/storedRoomGuard';
 import { bumpPublicCanvasVersion, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { isOutcomePhase, normalizeOutcomeAction, recordOutcomeEvent } from '../../application/outcomes/outcomeLedger';
@@ -163,19 +161,17 @@ import {
 import { SEAT_KIND } from '../../domain/tenant/SeatKind';
 import { boundedIntParam, limitParam, offsetParam } from '../../domain/shared/boundedInt';
 import { isUuid } from '../../domain/shared/uuid';
-// THE graph write. The delete/re-insert/bump/event/snapshot sequence below used to be
-// spelled out twice in this file (`PUT /:id/graph` and `POST /:id/commands`) and had
-// already started to differ between the two copies; the public `/api/v1` item CRUD is
-// the third caller. See `creationGraphWriter.ts` for why it returns statements rather
-// than executing them.
-import { restrictedResourceContent, unreadableObjects, validateResourceAccess as validateCreationResourceAccess } from '../../application/creation/resourceAccess';
+import { validateResourceAccess as validateCreationResourceAccess, type ResourceReader } from '../../application/creation/resourceAccess';
+import { listedSessions, readablePreview } from '../../application/creation/sessionListPreview';
+import { copiedBoard, visibleBoard, visibleSnapshotGraph } from '../../application/creation/visibleBoard';
+import { applyTemplate } from '../../application/creation/applyTemplate';
 import { readTimelineMessage, sanitizeClaimedTimelineMetadata, sanitizeTimelineMetadata } from '../../application/creation/timelineMetadata';
 import { appendTimelineMessage } from '../../application/creation/timelineWriter';
 import { ObjectLockedError, connectionLockConflict, heldByAnother, lockConflict, objectLockedAnswer, objectsHeldByOthers, savedConnectionsLockConflict, type LockedObject } from '../../application/creation/objectLocks';
 import { timelineAuthorName } from '../../application/creation/timelineAuthor';
+// THE graph write. See `creationGraphWriter.ts` for why it returns statements rather than executing them.
 import {
   buildPreview,
-  creationEventStatement,
   shownEventColumns,
   creationObjectSearchText,
   isCreationEventWriteConflict,
@@ -185,7 +181,6 @@ import {
   type GraphConnectionInput,
   type GraphObjectInput,
 } from '../../application/creation/creationGraphWriter';
-import { previewKeepingFrontier } from '../../application/creation/boardFrontier';
 import { requireRouteSession } from './sessionRouteAccess';
 
 // Re-exported because they MOVED, not because they changed: `creationListings.ts`,
@@ -481,27 +476,9 @@ export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: Who
     return Boolean(linked || placed);
   }
 
-  async function visibleGraph(
-    sessionId: string,
-    tenantId: number,
-    segmentId: string | null,
-    userId: string,
-  ) {
-    const [objects, connections] = await Promise.all([
-      db.select().from(creationSessionObjects).where(eq(creationSessionObjects.sessionId, sessionId)),
-      db.select().from(creationSessionConnections).where(eq(creationSessionConnections.sessionId, sessionId)),
-    ]);
-    const unreadable = await unreadableObjects(db, objects, { tenantId, segmentId, userId });
-    if (unreadable.size === 0) return { objects, connections };
-    const visibleObjects = objects.map((object) => (unreadable.has(object.id)
-      ? { ...object, resourceId: null, resourceRevision: null, searchText: '', content: restrictedResourceContent(object.kind) }
-      : object));
-    const visibleIds = new Set(visibleObjects.map((object) => object.id));
-    return {
-      objects: visibleObjects,
-      connections: connections.filter((edge) => visibleIds.has(edge.sourceObjectId) && visibleIds.has(edge.targetObjectId)),
-    };
-  }
+  /** Who looks at this board: what of it they receive is `visibleBoard.ts`'s to say. */
+  const readerOf = (c: Context<HonoEnv>, { tenantId, segmentId }: Omit<ResourceReader, 'userId'>): ResourceReader => (
+    { tenantId, segmentId, userId: c.get('userId') as string });
 
   async function creationLimitsInput(tenantId: number): Promise<TenantLimitsInput> {
     const [tenant] = await db.select({
@@ -621,7 +598,8 @@ export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: Who
       .orderBy(desc(creationSessions.lastActivityAt))
       .limit(limit)
       .offset(offset);
-    return c.json({ sessions: rows, hasMore: rows.length === limit });
+    const sessions = await listedSessions(db, rows, { tenantId, segmentId, userId });
+    return c.json({ sessions, hasMore: rows.length === limit });
   });
 
   router.get('/quotas', async (c) => {
@@ -711,59 +689,8 @@ export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: Who
       .orderBy(desc(mine.pinned), desc(creationSessions.lastActivityAt))
       .limit(searchLimit)
       .offset(offsetParam(c.req.query('offset')));
-    // Search matches are only hints. Revalidate every authoritative resource
-    // represented in the preview because access can be revoked after insertion.
-    // One object read for the whole page, not one per result row.
-    const referencedObjects = rows.length ? await db.select({
-      id: creationSessionObjects.id,
-      sessionId: creationSessionObjects.sessionId,
-      kind: creationSessionObjects.kind,
-      resourceType: creationSessionObjects.resourceType,
-      resourceId: creationSessionObjects.resourceId,
-      resourceRevision: creationSessionObjects.resourceRevision,
-      canvasData: creationSessionObjects.canvasData,
-      content: creationSessionObjects.content,
-    }).from(creationSessionObjects).where(and(
-      inArray(creationSessionObjects.sessionId, rows.map((row) => row.id)),
-      sql`${creationSessionObjects.resourceType} IS NOT NULL`,
-      sql`${creationSessionObjects.resourceId} IS NOT NULL`,
-    )) : [];
-    // Access is decided per resource id, so a clean union means every row is clean;
-    // otherwise each DISTINCT resource is checked once, not once per object per row.
-    const deniedBySession = new Map<string, Set<string>>();
-    if (referencedObjects.length && await validateResourceAccess(referencedObjects, tenantId, segmentId, userId)) {
-      const byResource = new Map<string, typeof referencedObjects>();
-      for (const object of referencedObjects) {
-        const key = `${object.resourceType}:${object.resourceId}`;
-        byResource.set(key, [...(byResource.get(key) ?? []), object]);
-      }
-      await Promise.all([...byResource.values()].map(async (objects) => {
-        if (!(await validateResourceAccess(objects.slice(0, 1), tenantId, segmentId, userId))) return;
-        for (const object of objects) {
-          const denied = deniedBySession.get(object.sessionId) ?? new Set<string>();
-          denied.add(object.id);
-          deniedBySession.set(object.sessionId, denied);
-        }
-      }));
-    }
-    const safeRows = rows.map((row) => {
-      const deniedIds = deniedBySession.get(row.id);
-      if (!deniedIds?.size) return row;
-      const preview = row.preview && typeof row.preview === 'object'
-        ? row.preview as { objects?: Array<{ id?: string }>; [key: string]: unknown }
-        : null;
-      return {
-        ...row,
-        matchingObjectId: row.matchingObjectId && deniedIds.has(row.matchingObjectId) ? null : row.matchingObjectId,
-        preview: preview ? {
-          ...preview,
-          objects: Array.isArray(preview.objects)
-            ? preview.objects.filter((item) => !item.id || !deniedIds.has(item.id))
-            : [],
-        } : null,
-      };
-    });
-    return c.json({ sessions: safeRows, hasMore: rows.length === searchLimit });
+    const sessions = await listedSessions(db, rows, { tenantId, segmentId, userId });
+    return c.json({ sessions, hasMore: rows.length === searchLimit });
   });
 
   router.get('/templates', async (c) => {
@@ -958,7 +885,7 @@ export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: Who
       return c.json({ session: { id, canvasRevision, branchParentSessionId }, ...await collaboration() });
     }
     const [graph, projectLinks, presence, app] = await Promise.all([
-      visibleGraph(access.session.id, access.session.tenantId, access.session.segmentId, currentUserId),
+      visibleBoard(db, access.session, readerOf(c, access.session)),
       // Every link, both kinds: this is a READ of what the board relates to, not
       // a copy, so the app link belongs in it.
       db.select({ projectId: creationSessionProjectLinks.projectId }).from(creationSessionProjectLinks).where(eq(creationSessionProjectLinks.sessionId, access.session.id)),
@@ -967,7 +894,8 @@ export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: Who
       // the convert action can decide its own state without a second request.
       appForSession(db, access.session.tenantId, access.session.id),
     ]);
-    return c.json({ session: access.session, ...presence, objects: graph.objects, connections: graph.connections, projectIds: projectLinks.map((p) => p.projectId), app });
+    const session = { ...access.session, preview: graph.preview };
+    return c.json({ session, ...presence, objects: graph.objects, connections: graph.connections, projectIds: projectLinks.map((p) => p.projectId), app });
   });
 
   /**
@@ -1190,12 +1118,13 @@ export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: Who
   router.get('/:id/preview', async (c) => {
     const access = await requireSession(c);
     if (!access) return c.json({ error: 'Session not found' }, 404);
-    const graph = await visibleGraph(access.session.id, access.session.tenantId, access.session.segmentId, c.get('userId') as string);
+    const graph = await visibleBoard(db, access.session, readerOf(c, access.session));
     return c.json({
       sessionId: access.session.id,
       title: access.session.title,
       revision: access.session.canvasRevision,
-      preview: buildPreview(graph.objects),
+      // Built from what this viewer may read already, so nothing in it is closed to them.
+      preview: readablePreview(buildPreview(graph.objects), () => false),
       lastActivityAt: access.session.lastActivityAt,
     });
   });
@@ -1204,7 +1133,7 @@ export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: Who
     const access = await requireSession(c);
     if (!access) return c.json({ error: 'Session not found' }, 404);
     const [graph, timeline] = await Promise.all([
-      visibleGraph(access.session.id, access.session.tenantId, access.session.segmentId, c.get('userId') as string),
+      visibleBoard(db, access.session, readerOf(c, access.session)),
       db.select({ clientMessageId: creationSessionTimeline.clientMessageId, messageRole: creationSessionTimeline.messageRole, body: creationSessionTimeline.body, metadata: creationSessionTimeline.metadata, createdAt: creationSessionTimeline.createdAt })
         .from(creationSessionTimeline).where(eq(creationSessionTimeline.sessionId, access.session.id)).orderBy(asc(creationSessionTimeline.id)),
     ]);
@@ -1691,24 +1620,12 @@ export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: Who
     const userId = c.get('userId') as string;
     const quota = await sessionQuota(c, tenantId);
     if (!quota.allowed) return c.json(creationSessionQuotaError(quota), 402);
-    const [objects, connections, timeline] = await Promise.all([
-      db.select().from(creationSessionObjects).where(eq(creationSessionObjects.sessionId, access.session.id)),
-      db.select().from(creationSessionConnections).where(eq(creationSessionConnections.sessionId, access.session.id)),
+    const [graph, timeline] = await Promise.all([
+      copiedBoard(db, access.session, readerOf(c, access.session)),
       db.select().from(creationSessionTimeline).where(eq(creationSessionTimeline.sessionId, access.session.id)).orderBy(asc(creationSessionTimeline.id)),
     ]);
     const sessionId = crypto.randomUUID();
     const title = derivedTitle(access.session.title, (name) => `Copy of ${name}`);
-    const idMap = new Map(objects.map((object) => [object.id, crypto.randomUUID()]));
-    const copiedObjects = objects.map((object) => ({
-      ...object, id: idMap.get(object.id)!, sessionId, createdBy: userId, updatedBy: userId, createdAt: undefined, updatedAt: undefined,
-    }));
-    const copiedConnections = connections.map((edge) => ({
-      ...edge, id: crypto.randomUUID(), sessionId, sourceObjectId: idMap.get(edge.sourceObjectId)!, targetObjectId: idMap.get(edge.targetObjectId)!, createdBy: userId, createdAt: undefined,
-    }));
-    const graph = {
-      objects: copiedObjects.map(({ id, kind, resourceType, resourceId, resourceRevision, canvasData, content }) => ({ id, kind, resourceType, resourceId, resourceRevision, canvasData, content })),
-      connections: copiedConnections.map(({ id, sourceObjectId, targetObjectId, kind, label, metadata }) => ({ id, sourceObjectId, targetObjectId, kind, label, metadata })),
-    };
     const statements: unknown[] = newCreationSessionStatements(db, {
       sessionId, tenantId, segmentId, title,
       objects: graph.objects, connections: graph.connections,
@@ -1784,58 +1701,10 @@ export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: Who
     if (!templateGraph) return c.json({ error: 'Template graph is invalid' }, 422);
     const match = Number(c.req.header('If-Match'));
     if (!Number.isInteger(match) || match !== access.session.canvasRevision) return c.json({ error: 'Session changed', code: 'REVISION_CONFLICT', revision: access.session.canvasRevision }, 409);
-    const [storedObjects, storedConnections] = await Promise.all([
-      db.select().from(creationSessionObjects).where(eq(creationSessionObjects.sessionId, access.session.id)),
-      db.select().from(creationSessionConnections).where(eq(creationSessionConnections.sessionId, access.session.id)),
-    ]);
-    const existingResources = new Set(storedObjects.flatMap((object) => {
-      const ref = formatResourceRef(object.resourceType, object.resourceId);
-      return ref ? [ref] : [];
-    }));
-    if (templateGraph.objects.some((object) => {
-      const ref = formatResourceRef(object.resourceType, object.resourceId);
-      return ref !== null && existingResources.has(ref);
-    })) {
-      return c.json({ error: 'This template contains a resource already on the Canvas', code: 'DUPLICATE_RESOURCE' }, 409);
-    }
-    const idMap = new Map(templateGraph.objects.map((object) => [object.id, crypto.randomUUID()]));
-    const offset = 80 + storedObjects.length * 12;
-    const addedObjects = templateGraph.objects.map((object) => ({
-      ...object, id: idMap.get(object.id)!,
-      canvasData: object.canvasData && typeof object.canvasData === 'object'
-        ? { ...(object.canvasData as Record<string, unknown>), x: Number((object.canvasData as Record<string, unknown>).x ?? 0) + offset, y: Number((object.canvasData as Record<string, unknown>).y ?? 0) + offset }
-        : { x: offset, y: offset },
-    }));
-    const addedConnections = templateGraph.connections.map((edge) => ({ ...edge, id: crypto.randomUUID(), sourceObjectId: idMap.get(edge.sourceObjectId)!, targetObjectId: idMap.get(edge.targetObjectId)! }));
-    const objects: GraphObjectInput[] = [...storedObjects.map((object) => ({ id: object.id, kind: object.kind, resourceType: object.resourceType, resourceId: object.resourceId, resourceRevision: object.resourceRevision, canvasData: object.canvasData, content: object.content })), ...addedObjects];
-    const connections: GraphConnectionInput[] = [...storedConnections.map((edge) => ({ id: edge.id, sourceObjectId: edge.sourceObjectId, targetObjectId: edge.targetObjectId, kind: edge.kind, label: edge.label, metadata: edge.metadata })), ...addedConnections];
-    const resourceError = await validateResourceAccess(objects, access.session.tenantId, access.session.segmentId, userId);
-    if (resourceError) return c.json({ error: resourceError, code: 'RESOURCE_ACCESS_DENIED' }, 403);
-    const nextRevision = access.session.canvasRevision + 1;
-    const statements: unknown[] = [];
-    if (addedObjects.length) statements.push(db.insert(creationSessionObjects).values(addedObjects.map((object) => ({
-      id: object.id, sessionId: access.session.id, kind: object.kind, resourceType: object.resourceType ?? null, resourceId: object.resourceId ?? null,
-      resourceRevision: object.resourceRevision ?? null, canvasData: object.canvasData ?? {}, content: object.content ?? null,
-      searchText: creationObjectSearchText(object.content), createdBy: userId, updatedBy: userId,
-    }))));
-    if (addedConnections.length) statements.push(db.insert(creationSessionConnections).values(addedConnections.map((edge) => ({
-      id: edge.id, sessionId: access.session.id, sourceObjectId: edge.sourceObjectId, targetObjectId: edge.targetObjectId,
-      kind: edge.kind ?? 'reference', label: edge.label ?? null, metadata: edge.metadata ?? null, createdBy: userId,
-    }))));
-    statements.push(
-      db.update(creationSessions).set({ canvasRevision: nextRevision, preview: previewKeepingFrontier(buildPreview(objects)), updatedBy: userId, updatedAt: new Date(), lastActivityAt: new Date() }).where(and(
-        eq(creationSessions.id, access.session.id),
-        eq(creationSessions.tenantId, access.session.tenantId),
-        access.session.segmentId == null
-          ? isNull(creationSessions.segmentId)
-          : eq(creationSessions.segmentId, access.session.segmentId),
-      )),
-      creationEventStatement(db, { sessionId: access.session.id, revision: nextRevision, actorType: 'user', actorRef: userId, eventType: 'template.applied', payload: { templateId, objectCount: addedObjects.length } }),
-      db.insert(creationSessionSnapshots).values({ sessionId: access.session.id, revision: nextRevision, graph: { objects, connections }, viewport: access.session.viewport, createdBy: userId }),
-    );
-    await db.batch(statements as unknown as Parameters<typeof db.batch>[0]);
-    await pruneBoardHistory(db, c.env as Env, { tenantId: access.session.tenantId, sessionId: access.session.id });
-    return c.json({ revision: nextRevision, objectIds: [...idMap.values()] }, 201);
+    const applied = await applyTemplate(db, c.env as Env, { session: access.session, userId, template: { ...templateGraph, id: templateId } });
+    if (applied.kind === 'duplicate') return c.json({ error: 'This template contains a resource already on the Canvas', code: 'DUPLICATE_RESOURCE' }, 409);
+    if (applied.kind === 'denied') return c.json({ error: applied.why, code: 'RESOURCE_ACCESS_DENIED' }, 403);
+    return c.json({ revision: applied.revision, objectIds: applied.objectIds }, 201);
   });
 
   router.put('/:id/graph', async (c) => {
@@ -1913,7 +1782,7 @@ export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: Who
       idempotencyKey: c.req.header('Idempotency-Key')?.slice(0, 128) || null,
       viewport: body.viewport ?? access.session.viewport,
       snapshotOnConflictDoNothing: true,
-    }, { before: currentObjects });
+    }, { before: currentObjects, previewBefore: access.session });
     c.executionCtx.waitUntil(Promise.all([
       broadcastRoom(
         c.env?.SESSION_ROOM,
@@ -2097,7 +1966,7 @@ export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: Who
       // NOT swallowed here: a snapshot conflict means a concurrent writer took this
       // revision, and the caller has to be told — it is translated into the 409 below.
       snapshotOnConflictDoNothing: false,
-      }, { before: storedObjects, kept, extraStatements: personalViewport ? [writePresenceStatement(db, access.session.id, userId, { viewport: personalViewport })] : [] });
+      }, { before: storedObjects, kept, previewBefore: access.session, extraStatements: personalViewport ? [writePresenceStatement(db, access.session.id, userId, { viewport: personalViewport })] : [] });
     } catch (error) {
       // The If-Match check above is necessarily a read before this transaction.
       // A concurrent writer can commit the same next revision (or idempotency key)
@@ -2219,7 +2088,7 @@ export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: Who
     if (!Number.isInteger(revision) || revision < 0) return c.json({ error: 'Invalid revision' }, 400);
     const [snapshot] = await db.select().from(creationSessionSnapshots).where(and(eq(creationSessionSnapshots.sessionId, access.session.id), eq(creationSessionSnapshots.revision, revision))).limit(1);
     if (!snapshot) return c.json({ error: 'Snapshot not found' }, 404);
-    return c.json(snapshot);
+    return c.json({ ...snapshot, graph: await visibleSnapshotGraph(db, snapshot.graph, readerOf(c, access.session)) });
   });
 
   router.post('/:id/invite', async (c) => {

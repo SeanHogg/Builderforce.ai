@@ -127,7 +127,9 @@ export function SignsOverlay({ bus, places, anchors: given, busy = NOT_BUSY, lot
             if (!plate) continue;
             const size = sizes.get(plate);
             if (size.height > 0) heights.set(place.id, size.height);
-            const at = place.nearOnly && !near && !askedFor(place, plate, pointed) ? null : pinOnStage(project(pointOf(place.label)), size, projector, placed, CLEAR_DRAWER);
+            // A town's building is named at its own front or not at all, unless it is asked for.
+            const still = !!place.nearOnly && !askedFor(place, plate, pointed);
+            const at = still && !near ? null : pinOnStage(project(pointOf(place.label)), size, projector, placed, { ...CLEAR_DRAWER, still });
             writes.push({ el: plate, hidden: !at, at });
         }
         const readable = distance < (phone ? ZOOM_BANDS.lotSignPhone : ZOOM_BANDS.lotSign);

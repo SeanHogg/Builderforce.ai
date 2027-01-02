@@ -11,6 +11,7 @@ import type { GroundRect, WorldCamera } from '../../../viewSpec/worldEditing';
 import type { StageBus } from '../../anchor/stageBus';
 import { stagePickOf } from '../../interaction/stagePick';
 import { enteringOf, overviewOf, type WholeGround } from './overview';
+import { arrivedOnStage, forgetSurvey, noteSurvey } from './surveyed';
 
 /** What is in view, as `WorldCamera.view` gives it. */
 export type WorldView = ReturnType<WorldCamera['view']>;
@@ -20,9 +21,11 @@ const FILL = 0.8;
 /** Nothing is framed closer than this ground width and depth, design units. */
 const NEAREST = 6;
 
+/** A flight to one place. It takes over from a survey that still waits for the stage's size (`surveyGround`), as the later of the two. */
 function fly(bus: StageBus, x: number, z: number, pxPerUnit: number, y = 0): void {
     const rig = rigOf(bus);
     if (!rig || !(pxPerUnit > 0)) return;
+    forgetSurvey(bus);
     rig.flyTo(x * U, z * U, pxPerUnit / U, now(), rig.motionMs, y * U);
     bus.invalidate();
 }
@@ -41,12 +44,15 @@ export function focusGround(bus: StageBus, { x, z, width, depth, y }: GroundRect
 
 /** Flies to lean over a stretch of ground, by default over the whole World (`overviewOf`); gives the view it lands on. */
 export function surveyGround(bus: StageBus, ground: WholeGround, panelShare = 0, viewOver = overviewOf): WorldView | null {
-    const rig = rigOf(bus);
-    if (!rig || !(rig.width > 0) || !(rig.height > 0)) return null;
+    const rig = rigOf(bus), asked = { ground, viewOver, share: panelShare };
+    // Nothing to fly yet: it is flown as soon as the stage has a size (`useWholeView`).
+    if (!rig || !(rig.width > 0) || !(rig.height > 0)) { noteSurvey(bus, { ...asked, width: 0, height: 0, landing: null }); return null; }
+    forgetSurvey(bus);
     // Only an orbit can lean over the World; a flat view shows the same ground from above.
     if (!rig.orbiting) { focusGround(bus, ground, panelShare); return null; }
     const { x, z, distance, yaw, pitch } = viewOver(ground, rig, panelShare);
     rig.flyOver([x * U, 0, z * U], distance * U, yaw, pitch, now(), rig.motionMs);
+    if (rig.resting) noteSurvey(bus, { ...asked, width: rig.width, height: rig.height, landing: { ...rig.resting } });
     bus.invalidate();
     return { x, z, width: rig.width / orbitPxPerWorld({ distance, fov: WORLD_CAMERA.fov, height: rig.height }) };
 }
@@ -60,6 +66,7 @@ export function worldCameraOf(bus: StageBus, panelShare?: () => number): WorldCa
         },
         focus: (rect) => focusGround(bus, rect),
         enter: (rect) => { surveyGround(bus, rect, panelShare?.(), enteringOf); },
+        get arriving() { return arrivedOnStage(bus); },
         view: () => {
             const rig = rigOf(bus);
             if (!rig) return { x: 0, z: 0, width: 0 };

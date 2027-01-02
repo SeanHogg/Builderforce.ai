@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 /** The editor's World with the session's board in it: one World, whose places, asks and past are of both. */
+import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { BoardWorld } from '@builderforce/knowledge-graph-view';
-import { act, cleanup, renderHook } from './reactHarness.test-util';
+import { SURFACE_LANDMARKS, type AgentWorldRow, type BoardWorld, type WorldGround } from '@builderforce/knowledge-graph-view';
+import { act, cleanup, render, renderHook } from './reactHarness.test-util';
 
 const post = vi.hoisted(() => vi.fn());
 vi.mock('../bridge/bridgeTransport', () => ({ post, onHostMessage: () => () => {} }));
 
 import { scopedRewind, useHostedBoard, useWorldOfBoth } from './useHostedBoard';
+import { worldPlaceRows } from './worldPlaceRows';
 
 const page = { id: 'canvas:board', title: 'Board' };
 const boardOf = (more: Partial<BoardWorld> = {}) => ({
@@ -51,6 +53,50 @@ describe('the World of both', () => {
     host.answer.mockResolvedValueOnce(true);
     await result.current.onAnswer(decision);
     expect(board.onAnswer).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the World with no board', () => {
+  const groundOf = (sessions: WorldGround['sessions']) => ({
+    sessions, towns: [], flight: {}, build: { layout: { things: {}, scenery: {}, decor: {} }, canLayout: false, tool: null },
+    whole: { places: everywhere, onPlace: vi.fn() },
+  }) satisfies WorldGround;
+  const everywhere: AgentWorldRow[] = [{ id: 'canvas:ideas', title: 'Ideas', landmark: SURFACE_LANDMARKS.ideas }, { id: 'canvas:insights', title: 'Insights', landmark: SURFACE_LANDMARKS.insights }, { id: 'dock:files', title: 'Files', landmark: 'files' }];
+  const read = { list: [], entered: null } as unknown as WorldGround['sessions'];
+  const copy = { absentConnecting: 'Verbinden…', absentUnreachable: 'Nicht erreichbar.' };
+
+  it('regression: a surface or dock the web\'s World has stands here too, on its landmark, with the session\'s objects as they were read', () => {
+    const host = { ...hostOf(), pages: worldPlaceRows({}, []), places: worldPlaceRows({}, [{ id: 'canvas:n1', title: 'Shop', kind: 'website', landmark: SURFACE_LANDMARKS.ideas }]) };
+    const { places } = renderHook(() => useWorldOfBoth(null, host, { ground: groundOf(read), state: { phase: 'none' }, copy })).result.current;
+    const landmarks = new Set(places.map(({ landmark }) => landmark));
+    for (const { landmark } of everywhere) expect(landmarks).toContain(landmark);
+    const ids = places.map(({ id }) => id);
+    expect(ids).toEqual(expect.arrayContaining(['canvas:ideas', 'dock:files', 'canvas:n1']));
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('regression: a press on one opens it in a session; the host\'s own pages and objects are the host\'s', () => {
+    const host = hostOf(), ground = groundOf(read);
+    const { result } = renderHook(() => useWorldOfBoth(null, host, { ground, state: { phase: 'none' }, copy }));
+    act(() => result.current.onPlace('dock:files'));
+    expect(ground.whole.onPlace).toHaveBeenCalledExactlyOnceWith('dock:files');
+    expect(host.closeObject).toHaveBeenCalledOnce();
+    expect(host.onPlace).not.toHaveBeenCalled();
+    act(() => { result.current.onPlace('canvas:board'); result.current.onPlace('canvas:old'); });
+    expect(host.onPlace.mock.calls).toEqual([['canvas:board'], ['canvas:old']]);
+    expect(ground.whole.onPlace).toHaveBeenCalledOnce();
+  });
+
+  it('regression: one that cannot be opened now says why when it is pressed, until it is closed', () => {
+    const state = { phase: 'failed', action: { label: 'Retry', run: vi.fn() } } as const, host = hostOf(), ground = groundOf(null), under = { ground, state, copy };
+    const { result } = renderHook(() => useWorldOfBoth(null, host, under));
+    expect(result.current.objectView).toBeUndefined();
+    act(() => result.current.onPlace('dock:files'));
+    expect(ground.whole.onPlace).not.toHaveBeenCalled();
+    expect(result.current.objectView).toMatchObject({ title: 'Files' });
+    expect(render(createElement('div', null, result.current.objectView!.body)).container.textContent).toBe('Nicht erreichbar.');
+    act(() => result.current.objectView!.onClose!());
+    expect(result.current.objectView).toBeUndefined();
   });
 });
 

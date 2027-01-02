@@ -32,6 +32,20 @@ describe('where a tour card stands', () => {
     expect(440 - bottom).toBe(prompt.top - 16);
   });
 
+  it('regression: is above every control it would lie over, in whatever order they are given', () => {
+    const prompt = { left: 322, right: 1022, top: 670, bottom: 790 };
+    const bar = { left: 200, right: 1100, top: 610, bottom: 654 };
+    for (const controls of [[prompt, bar], [bar, prompt]]) {
+      expect(800 - tourAnchor(HOST, CARD, 800, ...controls).bottom).toBe(bar.top - 16);
+    }
+  });
+
+  it('regression: is above a bar that the prompt is beside', () => {
+    const prompt = { left: 500, right: 1100, top: 670, bottom: 790 };
+    const bar = { left: 90, right: 1200, top: 610, bottom: 654 };
+    expect(800 - tourAnchor(HOST, CARD, 800, prompt, bar).bottom).toBe(bar.top - 16);
+  });
+
   it('keeps room to read it where there is next to none above the prompt', () => {
     const { bottom } = tourAnchor({ ...HOST, bottom: 300 }, CARD, 300, { left: 100, right: 800, top: 60, bottom: 290 });
     expect(300 - bottom - 16).toBe(CARD_ROOM);

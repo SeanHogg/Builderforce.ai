@@ -5,7 +5,7 @@
  * ONE plate system for places (no place visual draws a caption of its own). A plate for several rows (the HQ's Chat and Room
  * design, the board's Board and Ideas) is named for all of them as the object's tag is (`placeName`). The row the object panel
  * shows now says "Open in the panel" (mockup M:2783), and pressing it brings that panel forward instead of opening it again. A
- * town's plates wear its colour and count what waits there; the town's own is the design's big sign, with its icon ("Make Town").
+ * town's plates wear its colour and their icon, and count what waits there; the town's own is the design's big sign ("Make Town").
  */
 
 import type { CSSProperties } from 'react';
@@ -41,12 +41,12 @@ export function signWords({ title, town }: Pick<AgentWorldRow, 'title' | 'town'>
     return town.town === 'account' ? copy.townSignAccount : fillTemplate(copy.townSign, { name: title });
 }
 
-/** A row's face: a town's icon (a building wears its own shape), the words, and what waits there. */
+/** A row's face: the icon the menu gives the town or the place (larger on a town), the words, and what waits there. */
 function RowFace({ row, copy }: { row: AgentWorldRow; copy: AgentWorldCopy }) {
     const { town } = row, words = signWords(row, copy);
     if (!town) return words;
     return <>
-        {town.icon && !town.place ? <Icon source={town.icon} size={17} className="aw-place-plate__icon" /> : null}
+        {town.icon ? <Icon source={town.icon} size={town.place ? 14 : 17} className="aw-place-plate__icon" /> : null}
         <span>{words}</span>
         {town.needs ? <> <Needs count={town.needs} copy={copy} /></> : null}
     </>;

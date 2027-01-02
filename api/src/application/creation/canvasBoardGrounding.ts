@@ -26,6 +26,8 @@ import type { AgentAssignment } from '../agent/agentAssignmentModel';
 import { accessLevelFor, HIDDEN_OBJECTS_NOTE, parseSessionAgentAccess } from '../canvas/agents/sessionAgentAccess';
 import { findSessionAgents } from '../canvas/agents/sessionAgentAssignments';
 import { agentRefsOf } from '../canvas/agents/sessionAgentIdentity';
+import { EVERY_TEAMMATE } from '../brain/chatAccess';
+import { closedResources, type IsClosed } from './resourceAccess';
 import { resolveSessionAccess } from './sessionAccess';
 
 /** Whole-digest ceiling. A board is summarised, not dumped: this is a system-prompt
@@ -130,13 +132,17 @@ export function objectsForReply<T extends { id: string }>(
   return access ? objects.filter((object) => accessLevelFor(access, object.id) !== 'none') : [];
 }
 
-/** The digest an agent with these assignments is given of a board: what `objectsForReply` leaves it, and whether that is all. */
+/**
+ * The digest an agent with these assignments is given of a board: what `objectsForReply` leaves it without what is `closed` to the
+ * people the reply is for, and whether that is all.
+ */
 export function boardDigestForReply(
   boardTitle: string | null | undefined,
   objects: readonly GraphObjectInput[],
   assignments: readonly Pick<AgentAssignment, 'session'>[],
+  closed: IsClosed = () => false,
 ): string | null {
-  const readable = objectsForReply(objects, assignments);
+  const readable = objectsForReply(objects, assignments).filter((object) => SKIPPED_KINDS.has(object.kind) || !closed(object));
   return canvasBoardDigest(boardTitle, readable, readable.length < objects.length);
 }
 
@@ -162,5 +168,9 @@ export async function loadCanvasBoardGrounding(
     readPublicBoardGraph(db, env, access.session),
     findSessionAgents(db, env, { tenantId, sessionId: access.session.id }, agentRefsOf(agentRef)),
   ]);
-  return boardDigestForReply(access.session.title, graph.objects, assignments);
+  // The reply is read by everybody in its chat, so it is made from what each of them may read, the one who asks among them.
+  const closed = await closedResources(db, graph.objects.filter(({ kind }) => !SKIPPED_KINDS.has(kind)), {
+    tenantId: access.session.tenantId, segmentId: access.session.segmentId, userId: EVERY_TEAMMATE,
+  });
+  return boardDigestForReply(access.session.title, graph.objects, assignments, closed);
 }

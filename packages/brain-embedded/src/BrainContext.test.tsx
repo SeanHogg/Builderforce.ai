@@ -7,6 +7,18 @@ const wrapper = ({ children }: { children: React.ReactNode }) => (
   <BrainContextProvider>{children}</BrainContextProvider>
 );
 
+describe('BrainContext seeds', () => {
+  it('regression: a draft for the composer is published and taken back, and opens nothing', () => {
+    window.sessionStorage.clear();
+    const { result } = renderHook(() => useBrainContext(), { wrapper });
+    act(() => result.current.setContext({ initialDraft: 'half a line' }));
+    expect(result.current.initialDraft).toBe('half a line');
+    expect(result.current.open).toBe(false);
+    act(() => result.current.setContext({ initialDraft: undefined }));
+    expect(result.current.initialDraft).toBeUndefined();
+  });
+});
+
 describe('BrainContext drawer persistence (survives navigation/remount)', () => {
   beforeEach(() => {
     window.sessionStorage.clear();

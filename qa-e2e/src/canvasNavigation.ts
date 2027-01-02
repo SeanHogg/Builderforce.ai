@@ -84,14 +84,17 @@ export async function openObjectPicker(page: Page): Promise<Locator> {
 
 /**
  * The open session's name, in the menu's list of sessions. The menu stands as a rail of icons, and the list is beside Idea while
- * the mouse rests on it: pointing flies nowhere, so the World stays as the test left it. The open session is always listed first.
+ * the mouse rests on it: pointing flies nowhere, so the World stays as the test left it, where a press would fly to Idea and keep
+ * the list. The open session is always listed first.
  */
 async function pointAtSessions(page: Page): Promise<Locator> {
+  const idea = page.locator('nav.nav [data-stage="idea"]');
+  const name = idea.getByTestId('canvas-session-title');
+  if (await name.isVisible()) return name;
   // Away and back: a mouse already on the town does not enter it again.
   await pointAway(page);
-  const idea = page.locator('nav.nav [data-stage="idea"]');
-  await idea.locator('> .nav-item').hover({ timeout: 5_000 });
-  return idea.getByTestId('canvas-session-title');
+  await idea.locator('> .nav-item').hover({ timeout: HOVER_TIMEOUT });
+  return name;
 }
 
 /** Puts the list of sessions away, which lies over the left of the World. */
@@ -99,8 +102,15 @@ const pointAway = (page: Page) => page.mouse.move(640, 240);
 
 /** What every plain `expect` of the suite waits (`expect.timeout` in the Playwright configs); `toPass` has no default of its own. */
 const EXPECT_TIMEOUT = 10_000;
+/**
+ * On the list of sessions. A machine that draws the World in software draws about one frame a second: a hover needs several, and an
+ * invitation may have to be dismissed in the middle of it. These prove that the list is there, not how fast it comes.
+ */
+const HOVER_TIMEOUT = 15_000;
+const LIST_STEP_TIMEOUT = 5_000;
+const LIST_TIMEOUT = 40_000;
 /** The list may have to come up first, and then close and open again under the keyboard. */
-const RENAME_TIMEOUT = 3 * EXPECT_TIMEOUT;
+const RENAME_TIMEOUT = 60_000;
 
 /** The widest header that puts where you are, saved and the people into the project menu (`headerFold.tsx`). */
 const HEADER_FOLDS_AT = 690;
@@ -150,11 +160,11 @@ export async function expectSessionNamed(page: Page, title: string): Promise<voi
 }
 
 /** A session is open, by this name when one is given, as the menu's list of sessions says it. For a desktop width. */
-export async function expectOpenSession(page: Page, title?: string, timeout = EXPECT_TIMEOUT): Promise<void> {
+export async function expectOpenSession(page: Page, title?: string, timeout = LIST_TIMEOUT): Promise<void> {
   await expect(async () => {
     const name = await pointAtSessions(page);
-    if (title === undefined) await expect(name).toBeVisible({ timeout: 2_000 });
-    else await expect(name).toHaveValue(title, { timeout: 2_000 });
+    if (title === undefined) await expect(name).toBeVisible({ timeout: LIST_STEP_TIMEOUT });
+    else await expect(name).toHaveValue(title, { timeout: LIST_STEP_TIMEOUT });
   }).toPass({ timeout });
   await pointAway(page);
 }
@@ -164,9 +174,9 @@ export async function renameBoard(page: Page, title: string): Promise<void> {
   await expect(async () => {
     // The list closes when the mouse is no longer on it, so each try points at it again.
     const name = await pointAtSessions(page);
-    await name.fill(title, { timeout: 2_000 });
+    await name.fill(title, { timeout: LIST_STEP_TIMEOUT });
     // Leaving the name gives it to the session, and puts the list away.
-    await name.press('Enter', { timeout: 2_000 });
+    await name.press('Enter', { timeout: LIST_STEP_TIMEOUT });
   }).toPass({ timeout: RENAME_TIMEOUT });
   await expectOpenSession(page, title);
 }

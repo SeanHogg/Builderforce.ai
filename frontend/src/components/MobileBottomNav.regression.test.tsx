@@ -22,7 +22,10 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: state.push, replace: state.push }),
 }));
-vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: state.signedIn, hasTenant: state.signedIn, user: state.signedIn ? { accountType: state.accountType } : null }) }));
+vi.mock('@/lib/AuthContext', () => {
+  const auth = () => ({ isAuthenticated: state.signedIn, hasTenant: state.signedIn, user: state.signedIn ? { accountType: state.accountType } : null });
+  return { useAuth: auth, useOptionalAuth: auth };
+});
 vi.mock('@/lib/destinations/useDestinations', () => ({ useNavGroups: () => state.groups as NavGroup[] }));
 vi.mock('@/components/account/NotificationFeedContext', () => ({ useNotificationFeed: () => ({ items: state.unread }) }));
 vi.mock('@/lib/notificationHref', () => ({ notificationHref: (item: { href: string }) => item.href }));
@@ -42,6 +45,7 @@ vi.mock('./navigation/useNewCanvas', () => ({ useNewCanvas: () => ({ newCanvas: 
 // Idea's own rows are `SessionRows*.test.tsx`'s; here they are one session, to see that they are reached.
 vi.mock('./navigation/SessionRows', () => ({ SessionRows: () => <span data-testid="sessions" /> }));
 vi.mock('./navigation/InstalledAppsNav', () => ({ InstalledAppsNav: () => null }));
+vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
 
 const { default: MobileBottomNav } = await import('./MobileBottomNav');
 

@@ -31,7 +31,7 @@
  */
 
 import { and, eq, sql } from 'drizzle-orm';
-import { boardExtentOf, isCreationConnectionKind, isCreationObjectKind, storedObjectBox } from '@builderforce/creation-canvas-contract';
+import { boardExtentOf, isCreationConnectionKind, isCreationObjectKind, storedObjectBox, storedSessionMarksOf } from '@builderforce/creation-canvas-contract';
 import type { Db } from '../../infrastructure/database/connection';
 import {
   annotations,
@@ -124,6 +124,8 @@ export function buildPreview(objects: GraphObjectInput[]) {
     kinds: [...new Set(objects.map((object) => object.kind))].slice(0, 8),
     /** Round ALL of them, which the few below do not tell: the size of its session's ground in the World. */
     extent: boardExtentOf(objects.map(storedObjectBox)),
+    /** What the World draws on that ground while nobody is in the session, and the resources behind it, which say who may see it. */
+    ...storedSessionMarksOf(objects),
     objects: objects.slice(0, 12).map((object) => ({
       id: object.id, kind: object.kind,
       x: Number((object.canvasData as { x?: number } | undefined)?.x ?? 0),
@@ -141,6 +143,8 @@ export interface CreationGraphWrite {
   tenantId: number;
   objects: GraphObjectInput[];
   connections: GraphConnectionInput[];
+  /** The write only ADDS these, which are in `objects` and `connections` too: what the board had keeps its rows, with who made and who holds them. */
+  added?: { objects: GraphObjectInput[]; connections: GraphConnectionInput[] };
   /** The revision the board will be AT once these statements commit. */
   revision: number;
   /**
@@ -349,19 +353,20 @@ export function connectionDeleteStatement(db: Db, sessionId: string, connectionI
 export function creationGraphStatements(db: Db, write: CreationGraphWrite): unknown[] {
   const { sessionId, tenantId, objects, connections, revision, authorUserId } = write;
   const now = new Date();
+  const inserted = write.added ?? { objects, connections };
 
-  const statements: unknown[] = [
+  const statements: unknown[] = write.added ? [] : [
     db.delete(creationSessionConnections).where(eq(creationSessionConnections.sessionId, lockedSessionId(sessionId))),
     db.delete(creationSessionObjects).where(eq(creationSessionObjects.sessionId, sessionId)),
     unpinRemovedObjectComments(db, tenantId, sessionId, now),
   ];
 
-  if (objects.length) {
-    statements.push(db.insert(creationSessionObjects).values(objects.map((object) => objectInsertRow(sessionId, object, authorUserId))));
+  if (inserted.objects.length) {
+    statements.push(db.insert(creationSessionObjects).values(inserted.objects.map((object) => objectInsertRow(sessionId, object, authorUserId))));
   }
 
-  if (connections.length) {
-    statements.push(db.insert(creationSessionConnections).values(connections.map((edge) => connectionInsertRow(sessionId, edge, authorUserId))));
+  if (inserted.connections.length) {
+    statements.push(db.insert(creationSessionConnections).values(inserted.connections.map((edge) => connectionInsertRow(sessionId, edge, authorUserId))));
   }
 
   // Built in execution order (bookkeeping, then snapshot) so construction order matches statement order.

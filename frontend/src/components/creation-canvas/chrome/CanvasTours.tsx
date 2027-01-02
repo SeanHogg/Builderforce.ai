@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { SectionTour, type SectionTourStep } from '@/components/onboarding/SectionTour';
 import { CanvasWalkthrough } from '../CanvasWalkthrough';
-import { FLOATING_PROMPT } from '../floatingPrompt';
+import { GROUND_CONTROLS } from '../floatingPrompt';
 import { useCanvasTurnSlice } from '../canvasBoardSlices';
 import { useCanvasRoom, useCanvasTourRuntime } from '../canvasRuntimeContext';
 import { useCanvasActionGroup } from '../canvasActionsContext';
@@ -60,7 +60,7 @@ export function CanvasTours() {
         phase={tour.phase}
         step={tour.step}
         steps={tourSteps}
-        keepClearOf={FLOATING_PROMPT}
+        keepClearOf={GROUND_CONTROLS}
         label={t('tourLabel')}
         offerTitle={t('tourOfferTitle')}
         offerBody={t('tourOfferBody')}

@@ -3,7 +3,7 @@
  */
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { boardOriginIn, FIELD_ORIGIN, offGroundArea, type BoardOrigin } from '@builderforce/knowledge-graph-view';
-import { boardExtentOf, type BoardExtent, type SessionAreaRect } from '@builderforce/creation-canvas-contract';
+import { boardExtentOf, sessionMarksOf, type BoardExtent, type SessionAreaRect, type SessionMark } from '@builderforce/creation-canvas-contract';
 import { useOpenSession } from '@/lib/canvas/WorldSessionsContext';
 import { canvasNodeDimensions } from '../creationCanvasLayout';
 import type { CreationFlowNode } from '../CreationNode';
@@ -35,18 +35,32 @@ export function useBoardExtent(nodes: readonly CreationFlowNode[]): BoardExtent 
   return useMemo(() => (minX === null || minY === null || maxX === null || maxY === null ? null : { minX, minY, maxX, maxY }), [minX, minY, maxX, maxY]);
 }
 
+/** What stands on a board, as the list of sessions tells it of the boards that are not open (`sessionMarksOf`). It is new only when that is. */
+export function useBoardMarks(nodes: readonly CreationFlowNode[]): readonly SessionMark[] {
+  const marks = useMemo(() => sessionMarksOf(nodes.filter((node) => node.position).map((node) => {
+    const { width, height } = canvasNodeDimensions(node);
+    return { kind: node.data.kind, canvasData: { ...node.position, w: width, h: height }, content: node.data };
+  })), [nodes]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- by what they say
+  return useMemo(() => marks, [JSON.stringify(marks)]);
+}
+
 interface BoardPlaceProviderProps {
   sessionId: string | undefined;
   /** `useBoardExtent`. */
   extent: BoardExtent | null;
+  /** `useBoardMarks`. */
+  marks?: readonly SessionMark[];
+  /** The workspace's revision of the board that is shown; absent for a draft, which has none. */
+  revision?: number;
   /** The board has all its objects: one without any is empty, whatever the list of sessions says of it. */
   loaded: boolean;
   children: ReactNode;
 }
 
 /** Puts the board in its session's area, which holds all of it. */
-export function BoardPlaceProvider({ sessionId, extent, loaded, children }: BoardPlaceProviderProps) {
-  const { session, known } = useOpenSession(sessionId, extent, loaded);
+export function BoardPlaceProvider({ sessionId, extent, marks, revision, loaded, children }: BoardPlaceProviderProps) {
+  const { session, known } = useOpenSession(sessionId, extent, loaded, marks, revision);
   const auto = session?.stand.on !== 'ground' || session.stand.auto;
   // A session that has no ground stands off it, so that its objects cover nobody's.
   const { x, y, w, h } = (session && (session.stand.on === 'ground' ? session.stand.area : offGroundArea(session.size))) ?? NOWHERE;

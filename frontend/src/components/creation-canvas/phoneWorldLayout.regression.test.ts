@@ -28,7 +28,7 @@ describe('regression: the phone board fills the shell', () => {
 
 describe('regression: nothing stands between the header and what is under it', () => {
   it('regression: the World starts at the header\'s measured edge, and at its 52px before it is measured', () => {
-    expect(baseDeclarations(read('styles/surfaces.module.css'), '.worldHost')).toContain('padding-block:var(--canvas-top-chrome-space) var(--composer-space');
+    expect(baseDeclarations(read('styles/surfaces.module.css'), '.worldHost')).toContain('padding-block:var(--canvas-top-chrome-space) 0');
     expect(BOARD).toContain('--canvas-top-chrome-space:var(--aw-header-height, 52px)');
     expect(read('hooks/useCanvasChromeBands.ts')).toContain("useChromeSpace(shellRef, '--canvas-top-chrome-space', { edge: 'top' })");
   });

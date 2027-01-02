@@ -56,7 +56,7 @@ export function SessionRows({ onNavigate }: { onNavigate?: (() => void) | undefi
     <>
       {IDEA_ROWS.map(({ id, labelKey, icon, href }) => {
         const label = tn(labelKey);
-        return href !== null ? <NavRow key={id} href={href} icon={icon} label={label} active={pathname === href} onNavigate={onNavigate} /> : (
+        return href !== null ? <NavRow key={id} href={href} icon={icon} label={label} active={pathname === href.split('?')[0]} onNavigate={onNavigate} /> : (
           <button key={id} type="button" className="nav-item flex items-center" onClick={newCanvas} title={label} data-label={label}>
             <span className="nav-item-icon"><Icon source={icon} /></span>
             <span className="nav-item-label">{label}</span>

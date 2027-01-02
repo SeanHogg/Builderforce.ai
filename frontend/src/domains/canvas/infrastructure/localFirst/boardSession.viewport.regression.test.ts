@@ -63,6 +63,13 @@ describe('keepViewport', () => {
     await session.keepViewport({ ...viewport });
     expect((await header()).payload.viewport).toEqual(viewport);
   });
+
+  it('regression: a view a person looked at themselves is stored as theirs, also over the same one kept before', async () => {
+    const { session, header } = await openBoard();
+    await session.keepViewport(viewport);
+    await session.keepViewport({ ...viewport, own: true });
+    expect((await header()).payload.viewport).toEqual({ ...viewport, own: true });
+  });
 });
 
 describe('when a board was last changed', () => {

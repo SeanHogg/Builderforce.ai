@@ -1,6 +1,6 @@
 /**
  * The ground's own tools as tabs of the World's left panel: Systems and the World map, which the host's bar opens by name
- * (`GROUND_TABS`). Only where the host lets a person work on the ground; elsewhere there is no bar to open them from.
+ * (`GROUND_TABS`). Only over a session's ground or the whole World; elsewhere there is no bar to open them from.
  */
 import { useRef, useState, type ReactNode } from 'react';
 import type { AgentWorldCopy } from '../agentWorldCopyTypes';
@@ -41,7 +41,8 @@ export function useGroundTools({ tab, copy, places, sessions, editing, rig, away
     // It is of one session's Systems: in another session the panel begins anew, also where it stays on show.
     const [visit, setVisit] = useState(0);
     useSessionChange(sessions?.entered, () => { typed.current = NO_SYSTEMS_DRAFT; setVisit((was) => was + 1); });
-    if (!editing || !isGroundTab(tab)) return {};
-    return tab === 'systems' ? { systems: <SystemsPanel key={visit} copy={copy} places={places} editing={editing} fly={fly} kept={typed} /> }
-        : { map: <WorldMapPanel copy={copy} places={places} sessions={sessions} rest={rig?.rest} fly={fly} /> };
+    if (!isGroundTab(tab) || !editing && !sessions) return {};
+    if (tab === 'map') return { map: <WorldMapPanel copy={copy} places={places} sessions={sessions} rest={rig?.rest} fly={fly} /> };
+    // Systems are of one session's objects, so over the whole World the tab says what it needs.
+    return { systems: editing ? <SystemsPanel key={visit} copy={copy} places={places} editing={editing} fly={fly} kept={typed} /> : <p className="aw-empty">{copy.absentNoSession}</p> };
 }

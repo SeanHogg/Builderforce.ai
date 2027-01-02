@@ -30757,6 +30757,25 @@
       "restored": "The list is back to its defaults.",
       "moved": "{title} moved to {position} of {count}"
     },
+    "wholeWorld": {
+      "whichAdd": "Objects stand in a session. Which one?",
+      "whichConnect": "Connect joins two objects of one session. Which one?",
+      "newSession": "New session",
+      "needsSession": "Open a session to use this",
+      "inSession": "In a session",
+      "openBrain": "Open Brain",
+      "askPlaceholder": "Ask Brain about your world…",
+      "askIn": "Ask Brain in {name}…",
+      "localPreview": "Local preview",
+      "localPreviewTitle": "You are not signed in. What you make is kept in this browser only.",
+      "shareTitle": "Share the World",
+      "shareHint": "The link opens the World. Each person sees the sessions they have access to.",
+      "linkLabel": "Link to the World",
+      "workspaceHint": "People are invited to a workspace. Choose or create one first.",
+      "chooseWorkspace": "Choose a workspace",
+      "signInHint": "Sign in to invite people to a workspace.",
+      "signIn": "Sign in"
+    },
     "worldBar": {
       "label": "Arrange and view the ground",
       "add": "Add object",
@@ -30916,6 +30935,9 @@
       "categories": "Categories",
       "allGroups": "Everything",
       "noMatches": "Nothing matches {query}.",
+      "popular": "Popular",
+      "placeholder": "Search objects, stencils and steps…",
+      "hint": "Choose an object, then click the ground to place it.",
       "insertLabel": "Choose what comes next",
       "addLabel": "Add to the session"
     },

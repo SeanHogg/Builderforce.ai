@@ -1,0 +1,28 @@
+/* THE OBJECT PICKER: one component behind the bar's Add object and a node's `+`. Fixed, where `SearchPicker` places it, and no taller
+   than the room there (`--picker-room`). Theme and canvas tokens only. */
+.picker {
+  position:fixed; z-index:41; box-sizing:border-box; display:flex; flex-direction:column; gap:10px;
+  width:min(400px, calc(100vw - 24px)); max-height:min(440px, var(--picker-room, calc(100vh - 120px))); padding:12px; overflow-y:auto;
+  border:1px solid var(--canvas-line); border-radius:var(--radius-lg);
+  background:var(--canvas-panel); color:var(--canvas-ink); font-size:var(--bf-font-ui-md); box-shadow:0 22px 60px var(--canvas-shadow);
+}
+.picker > * { flex:none; }
+.head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.close { display:grid; flex:none; place-items:center; width:max(28px, var(--bf-touch-min, 0px)); height:max(28px, var(--bf-touch-min, 0px)); padding:0; border:0; border-radius:var(--radius-sm); background:transparent; color:var(--canvas-muted); cursor:pointer; }
+.close:hover { background:var(--canvas-hover); color:var(--canvas-ink); }
+.search { box-sizing:border-box; width:100%; min-height:max(34px, var(--bf-touch-min, 0px)); padding:6px 10px; border:1px solid var(--canvas-line); border-radius:var(--radius-md); background:var(--canvas-panel-muted); color:var(--canvas-ink); font:inherit; }
+.groups { display:flex; flex-wrap:wrap; gap:6px; max-height:116px; overflow-y:auto; scrollbar-width:thin; }
+.groups button, .list button { min-height:max(28px, var(--bf-touch-min, 0px)); padding:4px 10px; border:1px solid var(--canvas-line); border-radius:var(--radius-md); background:transparent; color:var(--canvas-ink); font:inherit; cursor:pointer; }
+.groups button { font-size:var(--bf-font-ui-sm); }
+.groups button[aria-pressed='true'] { border-color:var(--canvas-accent); background:var(--canvas-hover); color:var(--canvas-accent-ink); font-weight:650; }
+.list { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px; }
+.list button { display:flex; align-items:baseline; gap:6px; min-width:0; text-align:left; overflow-wrap:anywhere; }
+.list button > span { flex:none; color:var(--canvas-muted); }
+.list button:disabled { opacity:.55; cursor:not-allowed; }
+.groups button:hover, .list button:not(:disabled):hover { border-color:var(--canvas-accent); background:var(--canvas-hover); }
+.picker :is(button, input):focus-visible { outline:2px solid var(--canvas-accent); outline-offset:1px; }
+.empty { grid-column:1 / -1; margin:0; color:var(--canvas-muted); }
+.hint { margin:0; color:var(--canvas-muted); font-size:var(--bf-font-ui-sm); }
+
+/* As wide as the page, where that is narrow. */
+@media (max-width:767px) { .picker { right:8px; left:8px !important; width:auto; } }

@@ -1,6 +1,6 @@
 /**
- * The header's parts only the World can draw: the logo that shows all of it, where you are (World › the town › the session › what is
- * open), a phone's Search, and how many requests need you. It draws them in its own header, and into the page's header where the page
+ * The header's parts only the World can draw: the logo that shows all of it, where you are (World › the town, or the session, never both ›
+ * what is open), a phone's Search, and how many requests need you. It draws them in its own header, and into the page's header where the page
  * has one. How deep the camera is inside a building stays in the HUD (`WorldCrumbs`).
  */
 import { Fragment, type ReactNode } from 'react';
@@ -53,18 +53,20 @@ export interface WorldPlaceOf {
     /** World › Town › Place of where the camera stands; empty over the whole World. */
     trail: readonly { depth: number; name: string }[];
     climb: (depth: number) => void;
+    /** The session the camera is in; undefined away from it, also while it is entered (`useAwayFromSession`). */
     session: { name: string; onDetails?: (() => void) | undefined } | undefined;
     /** What is open in the World's panel. */
     opened: string | undefined;
 }
 
-/** Where you are. The place the camera was flown to is said before the session it was flown from (the design's `#crumbs`). */
+/** Where the camera is (the design's `#crumbs`): the whole World, a town and a place in it, or a session. Never a town and a session together. */
 export function worldCrumbs({ copy, onWorld, trail, climb, session, opened }: WorldPlaceOf): HeaderCrumb[] {
     const [, town, place] = trail;
     return [
         { id: 'world', name: copy.worldCrumb, title: copy.worldCrumbTitle, go: onWorld },
         ...(town ? [{ id: 'town', name: town.name, go: () => climb(town.depth) }] : []),
-        ...(place ? [{ id: 'place', name: place.name }] : session ? [{ id: 'session', name: session.name, ...(session.onDetails && { title: copy.sessionDetails, go: session.onDetails }) }] : []),
+        ...(place ? [{ id: 'place', name: place.name }] : []),
+        ...(session && !town ? [{ id: 'session', name: session.name, ...(session.onDetails && { title: copy.sessionDetails, go: session.onDetails }) }] : []),
         ...(opened ? [{ id: 'object', name: opened }] : []),
     ];
 }

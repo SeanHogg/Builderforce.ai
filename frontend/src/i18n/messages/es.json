@@ -31499,6 +31499,25 @@
       "restored": "La lista vuelve a tener sus valores predeterminados.",
       "moved": "{title}: ahora en la posición {position} de {count}"
     },
+    "wholeWorld": {
+      "whichAdd": "Los objetos están en una sesión. ¿En cuál?",
+      "whichConnect": "Conectar une dos objetos de una sesión. ¿En cuál?",
+      "newSession": "Nueva sesión",
+      "needsSession": "Abre una sesión para usar esto",
+      "inSession": "En una sesión",
+      "openBrain": "Abrir Brain",
+      "askPlaceholder": "Pregunta a Brain sobre tu mundo…",
+      "askIn": "Pregunta a Brain en {name}…",
+      "localPreview": "Vista previa local",
+      "localPreviewTitle": "No has iniciado sesión. Lo que crees se guarda solo en este navegador.",
+      "shareTitle": "Compartir el mundo",
+      "shareHint": "El enlace abre el mundo. Cada persona ve las sesiones a las que tiene acceso.",
+      "linkLabel": "Enlace al mundo",
+      "workspaceHint": "Las personas se invitan a un espacio de trabajo. Elige o crea uno primero.",
+      "chooseWorkspace": "Elegir un espacio de trabajo",
+      "signInHint": "Inicia sesión para invitar a personas a un espacio de trabajo.",
+      "signIn": "Iniciar sesión"
+    },
     "worldBar": {
       "label": "Organizar y ver el suelo",
       "add": "Añadir objeto",
@@ -31658,6 +31677,9 @@
       "categories": "Categorias",
       "allGroups": "Todo",
       "noMatches": "Nada coincide con {query}.",
+      "popular": "Populares",
+      "placeholder": "Buscar objetos, formas y pasos…",
+      "hint": "Elige un objeto y haz clic en el suelo para colocarlo.",
       "insertLabel": "Elige lo que viene despues",
       "addLabel": "Añadir a la sesión"
     },

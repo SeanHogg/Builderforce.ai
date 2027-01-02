@@ -25,7 +25,7 @@
  * unsaved local work.
  */
 
-import { eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import {
@@ -99,7 +99,8 @@ export type RewriteBoardGraphOutcome<T> =
 /** Read a stored board into the writer's input shape, and which of its objects are held by somebody other than `userId`. */
 async function loadBoardGraph(db: Db, sessionId: string, userId: string | null): Promise<BoardGraph & { held: ReadonlySet<string> }> {
   const [storedObjects, storedConnections] = await Promise.all([
-    db.select().from(creationSessionObjects).where(eq(creationSessionObjects.sessionId, sessionId)),
+    db.select().from(creationSessionObjects).where(eq(creationSessionObjects.sessionId, sessionId))
+      .orderBy(asc(creationSessionObjects.createdAt), asc(creationSessionObjects.id)),
     db.select().from(creationSessionConnections).where(eq(creationSessionConnections.sessionId, sessionId)),
   ]);
   const now = new Date();
@@ -128,6 +129,7 @@ export async function rewriteBoardGraph<T>(
       id: creationSessions.id,
       revision: creationSessions.canvasRevision,
       viewport: creationSessions.viewport,
+      preview: creationSessions.preview,
     })
     .from(creationSessions)
     .where(scopedToTenant(creationSessions, input.tenantId, eq(creationSessions.id, input.sessionId)))
@@ -179,7 +181,7 @@ export async function rewriteBoardGraph<T>(
       // The loss must SURFACE here so it can be reported as "not written" rather
       // than silently recorded as a success that never happened.
       snapshotOnConflictDoNothing: false,
-    }, { before: stored, kept });
+    }, { before: stored, kept, previewBefore: session });
   } catch (error) {
     return notWritten(error);
   }

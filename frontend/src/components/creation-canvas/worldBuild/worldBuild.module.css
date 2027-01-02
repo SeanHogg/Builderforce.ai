@@ -29,12 +29,6 @@
   :global(.aw-stage):has(.place) { --aw-notice-top:129px; }
 }
 
-/* Build in the header over the whole World (the design's `#worldBuild`). Folded into the project menu it has its word again. */
-.header { display:contents; }
-.header > button[aria-pressed='true'] { border-color:var(--bf-accent); background:var(--bf-accent); color:var(--bf-on-accent); }
-.header > button[aria-disabled='true'] { color:var(--bf-text-muted); cursor:default; }
-:global(.aw-header-fold) .header > button > :global(.aw-header__label) { display:inline; }
-
 /* The Landscape and "Move here" menus. They are drawn on the page itself, in the look of the bar's other menus. */
 .menu { display:grid; gap:8px; width:min(320px, calc(100vw - 16px)); padding:10px; }
 .menu h4, .menu p { margin:0; }

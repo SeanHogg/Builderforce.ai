@@ -37,7 +37,11 @@ export type CanvasChildType = (typeof CANVAS_CHILD_TYPES)[number];
 /** All five record types are `schemaVersion: 1`. */
 export const CANVAS_RECORD_SCHEMA_VERSION = 1;
 
-export interface BoardViewport { x: number; y: number; zoom: number }
+export interface BoardViewport {
+  x: number; y: number; zoom: number;
+  /** A person looked there themselves. A view kept before this was written down may be the World's own opening. */
+  own?: true;
+}
 
 /**
  * The session row. `viewport` and `serverRevision` are THIS DEVICE's: the viewport is never merged

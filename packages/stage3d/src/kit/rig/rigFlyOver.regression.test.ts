@@ -32,6 +32,20 @@ it('regression: a view farther out than the limit becomes the limit, so the pers
     expect(rig.currentOrbit.distance).toBe(400);
 });
 
+it('regression: a flight that is sent elsewhere on its way goes on from where the camera is', () => {
+    const rig = new RigController();
+    rig.setCameraModel(TEST_MODEL);
+    rig.setHome({ cx: 0, cz: 0, zoom: 1 }, ORBIT, 800, 600, 0, 0);
+    rig.flyOver([100, 0, 0], 100, 0, 60, 0, 1000);
+    rig.tick(300);
+    const onItsWay = rig.currentOrbit.tx;
+    expect(onItsWay).toBeLessThan(100);
+    rig.flyOver([0, 0, 50], 100, 0, 60, 300, 1000);
+    rig.tick(300);
+    expect(rig.currentOrbit.tx).toBeCloseTo(onItsWay, 3);
+    expect(rig.resting).toMatchObject({ tx: 0, tz: 50 });
+});
+
 it('regression: zooming in lets the lean go: near, the pitch is the distance\'s own', () => {
     const rig = flown(180);
     rig.zoomBy(180 / TEST_MODEL.solid);

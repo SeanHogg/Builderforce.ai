@@ -60,7 +60,7 @@ export function createSellMotionRoutes(db: Db): Hono<HonoEnv> {
     patch: Record<string, unknown>,
     event: { type: string; payload: Record<string, unknown>; summary: string },
   ): Promise<void> {
-    await applySellMotionResult(db, {
+    await applySellMotionResult(db, c.env as Env, {
       access: resolved.access,
       card: resolved.card,
       userId: c.get('userId') as string,
@@ -171,7 +171,7 @@ export function createSellMotionRoutes(db: Db): Hono<HonoEnv> {
     const sourceSessionId = text(body.sourceSessionId, 64) || access.session.id;
     if (!isUuid(sourceSessionId)) return c.json({ error: 'Invalid source board' }, 400);
 
-    const provisioned = await provisionTrial(db, {
+    const provisioned = await provisionTrial(db, c.env as Env, {
       sourceSessionId,
       tenantId: access.session.tenantId,
       prospect: text(card.content.prospect, 160),
@@ -215,7 +215,7 @@ export function createSellMotionRoutes(db: Db): Hono<HonoEnv> {
     const sourceSessionId = text(body.sourceSessionId, 64) || access.session.id;
     if (!isUuid(sourceSessionId)) return c.json({ error: 'Invalid source board' }, 400);
 
-    const copied = await handoffSession(db, {
+    const copied = await handoffSession(db, c.env as Env, {
       sourceSessionId,
       tenantId: access.session.tenantId,
       title: `${text(card.content.buyer, 120) || 'Customer'} — go live`,

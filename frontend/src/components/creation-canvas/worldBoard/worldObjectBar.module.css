@@ -1,19 +1,25 @@
-/* Where the World's object bar sits: over the prompt and the timeline, in the middle of what the Brain dock and the World's open
-   panel (`--aw-panel`, its real width, `usePanelWidth`) leave, and never wider than that. Its look is `IconBar`'s. */
-.bar { position:absolute; z-index:9; bottom:max(80px,calc(var(--composer-space, 0px) + 8px)); left:calc(50% + (var(--brain-dock-left, 0px) - var(--brain-dock-right, 0px) + var(--aw-panel, 0px)) / 2); display:flex; max-width:calc(100% - var(--brain-dock-left, 0px) - var(--brain-dock-right, 0px) - var(--aw-panel, 0px) - 16px); box-sizing:border-box; overflow-x:auto; padding:4px; border:1px solid var(--stage-bar-border, var(--bf-border)); border-radius:12px; background:var(--stage-bar-bg, var(--bf-surface)); box-shadow:var(--stage-bar-shadow, none); transform:translateX(-50%); }
-@media (max-width:767px) { .bar { bottom:max(120px,calc(var(--composer-space, 0px) + 8px)); background:var(--bar-more); } }
+/* Where the World's object bar sits: over the prompt, or with none over the timeline (`--world-foot`, its measured row), in the middle
+   of what the Brain dock and the World's open panel (`--aw-panel`, its real width, `usePanelWidth`) leave, and never wider than that.
+   Its look is `IconBar`'s. */
+.bar { position:absolute; z-index:9; bottom:calc(max(var(--composer-space, 0px), var(--world-foot, 64px)) + 8px); left:calc(50% + (var(--brain-dock-left, 0px) - var(--brain-dock-right, 0px) + var(--aw-panel, 0px)) / 2); display:flex; max-width:calc(100% - var(--brain-dock-left, 0px) - var(--brain-dock-right, 0px) - var(--aw-panel, 0px) - 16px); box-sizing:border-box; overflow-x:auto; scrollbar-width:none; padding:4px; border:1px solid var(--stage-bar-border, var(--bf-border)); border-radius:12px; background:var(--stage-bar-bg, var(--bf-surface)); box-shadow:var(--stage-bar-shadow, none); transform:translateX(-50%); }
+/* A swipe moves it, and its shaded edge says that there is more: no scrollbar is drawn. */
+.bar > :global(.bf-iconbar) { scrollbar-width:none; }
+.bar::-webkit-scrollbar, .bar > :global(.bf-iconbar)::-webkit-scrollbar { display:none; }
+@media (max-width:767px) { .bar { background:var(--bar-more); } }
+
+/* `--aw-foot` is what the prompt and this bar cover of the stage: the World keeps an object's handles, its guidance and its notes over it. */
+:global([data-canvas-shell]:not([data-host='editor'])):has(.bar) :global([data-world-stage]) { --aw-foot:calc(max(var(--composer-space, 0px), var(--world-foot, 64px)) - var(--world-foot, 64px) + var(--world-gap, 8px) + var(--world-bar, 42px)); }
 
 /* THE WORLD ON A PHONE (the web canvas; the editor's World keeps its own layout). The stage gets every row it can: the questions
    and the timeline fold behind this bar's tools icon, and the site card is its one line of guidance until then. They fold only
    while the bar is there to bring them back (`data-tools='folded'`): with no bar (the pen, a presentation) they stay out.
-   From the bottom up: the prompt, the timeline while it is out (`--world-foot`), this bar, the site card. `!important` wins over
+   From the bottom up: the timeline while it is out (`--world-foot`), the prompt, this bar, the site card. `!important` wins over
    the longer selectors of the World's sheets. */
 @media (max-width:767px) {
   /* Every row's height, named here once; what stands over them is worked out from these. This bar is as tall as its icons. The
-     timeline's is measured while it is out (`useTimelineHeight`, inline, so it wins over this 0).
-     `--aw-foot` is what this bar covers of the stage: the World keeps an object's handles over it. */
-  :global([data-canvas-shell]:not([data-host='editor'])):has(.bar) { --world-gap:8px; --world-ctl:44px; --world-bar:calc(var(--world-ctl) + 10px); --world-foot:0px; --aw-foot:calc(var(--world-gap) + var(--world-bar)); }
-  :global([data-canvas-shell]:not([data-host='editor'])) .bar { --bf-ctl-size:var(--world-ctl); bottom:calc(var(--composer-space, 0px) + var(--world-foot) + var(--world-gap)); }
+     timeline's is measured while it is out (`WorldBarRow`, inline, so it wins over this 0). */
+  :global([data-canvas-shell]:not([data-host='editor'])):has(.bar) { --world-gap:8px; --world-ctl:44px; --world-bar:calc(var(--world-ctl) + 10px); --world-foot:0px; }
+  :global([data-canvas-shell]:not([data-host='editor'])) .bar { --bf-ctl-size:var(--world-ctl); bottom:calc(max(var(--composer-space, 0px), var(--world-foot)) + var(--world-gap)); }
   /* The World's own side panel takes the whole phone, its last buttons where this bar stands. The bar keeps its place in the page,
      or the questions and the timeline would come out behind the panel. */
   :global([data-canvas-shell]:not([data-host='editor']):has(.aw-shell[data-open])) .bar { visibility:hidden; }
@@ -25,7 +31,7 @@
   :global([data-canvas-shell]:not([data-host='editor'])):has(.bar) :global(.aw-viewtools), :global([data-canvas-shell]:not([data-host='editor'])):has(.bar) :global(.aw-zoomrail) { --bf-ctl-size:40px; --aw-rail-ctl:40px; }
 
   /* The site card stands over the bar. Folded it is one line: the header already names the session. */
-  :global([data-canvas-shell]:not([data-host='editor'])):has(.bar) :global(.aw-stage > .aw-sign[data-guidance]) { --aw-rail-ctl:40px; bottom:calc(var(--world-gap) + var(--world-bar) + var(--world-gap)) !important; }
+  :global([data-canvas-shell]:not([data-host='editor'])):has(.bar) :global(.aw-stage > .aw-sign[data-guidance]) { --aw-rail-ctl:40px; bottom:calc(var(--aw-foot) + var(--world-gap)) !important; }
   :global([data-canvas-shell]:not([data-host='editor'])):has(.bar[data-tools='folded']) :global(.aw-stage > .aw-sign[data-guidance][data-named] .aw-sign__hd) { display:none; }
   :global([data-canvas-shell]:not([data-host='editor'])):has(.bar[data-tools='folded']) :global(.aw-stage > .aw-sign[data-guidance][data-named]) { padding-block:10px !important; }
   :global([data-canvas-shell]:not([data-host='editor'])):has(.bar[data-tools='folded']) :global(.aw-stage > .aw-sign[data-guidance][data-named] .aw-sign__toggle) { inset:-13px -8px -10px !important; padding:13px 8px 10px !important; }

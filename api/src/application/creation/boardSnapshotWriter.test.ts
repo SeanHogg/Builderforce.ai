@@ -25,6 +25,14 @@ describe('writeBoardSnapshot', () => {
     expect(writtenPreview((db.calls.find((call) => call.kind === 'update')?.payload as { preview: unknown }).preview)).toMatchObject({ objectCount: 1 });
   });
 
+  it('regression: says what stood on the board and what stands there now, once the preview is stored', async () => {
+    const before = { marks: [['note', 9, 9, 260, 180]] };
+    const db = fakeDb([[{ ...board[0], preview: before }], [objectRow], [], [], []]);
+    const marksWritten = vi.fn(async () => { expect(db.calls.map((call) => call.kind)).toContain('update'); });
+    await writeBoardSnapshot(asDb(db), 7, SESSION, marksWritten);
+    expect(marksWritten.mock.calls).toEqual([[7, before, expect.objectContaining({ marks: [['note', 1, 0, 260, 180]], markRefs: [] })]]);
+  });
+
   it('does nothing for a board that is not in the tenant', async () => {
     const db = fakeDb([[]]);
     await writeBoardSnapshot(asDb(db), 7, SESSION);

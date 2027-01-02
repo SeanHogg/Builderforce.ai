@@ -10,6 +10,17 @@ export function initialsOf(name: string | null | undefined, placeholder = '?'): 
   return (last ? first.charAt(0) + last.charAt(0) : first.slice(0, 2)).toUpperCase();
 }
 
+const EYE = 'linear-gradient(var(--stage-object-ink, var(--bf-surface)), var(--stage-object-ink, var(--bf-surface)))';
+
+/** The head of an agent's figure, as the World draws it: two eyes on the agent's colour. `size`: its width, px. */
+export function agentHeadPaint(colour: string, size: number): { height: number; borderRadius: number; fontSize: number; background: string } {
+  const eye = `${size * 0.175}px ${size * 0.3}px no-repeat`;
+  return {
+    height: size * 0.9, borderRadius: size * 0.25, fontSize: 0,
+    background: `${EYE} 26% 48% / ${eye}, ${EYE} 74% 48% / ${eye}, ${colour}`,
+  };
+}
+
 // A small, WCAG-friendly palette; every colour carries white text at ≥4.5:1.
 const AVATAR_COLORS = ['#2563eb', '#7c3aed', '#db2777', '#dc2626', '#ea580c', '#0891b2', '#059669', '#4f46e5'] as const;
 

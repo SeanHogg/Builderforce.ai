@@ -1,6 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+const reads = vi.hoisted(() => ({ graph: vi.fn() }));
+vi.mock('../publicApi/publicCanvasBoardService', () => ({ readPublicBoardGraph: reads.graph }));
+vi.mock('../canvas/agents/sessionAgentAssignments', () => ({ findSessionAgents: async () => [] }));
+vi.mock('./sessionAccess', () => ({
+  resolveSessionAccess: async (_db: unknown, id: string) => ({ role: 'viewer', session: { id, tenantId: 7, segmentId: '99999999-9999-4999-8999-999999999999', title: 'Plan', status: 'active' } }),
+}));
+
+import { tableDb } from '../../../test/tableDb';
 import { HIDDEN_OBJECTS_NOTE } from '../canvas/agents/sessionAgentAccess';
-import { boardDigestForReply, canvasBoardDigest, creationSessionIdFromMetadata, objectsForReply, CANVAS_DIGEST_MAX_CHARS } from './canvasBoardGrounding';
+import { boardDigestForReply, canvasBoardDigest, creationSessionIdFromMetadata, loadCanvasBoardGrounding, objectsForReply, CANVAS_DIGEST_MAX_CHARS } from './canvasBoardGrounding';
 
 const BOARD = 'bf886fc1-50e4-49db-8832-1d77343776a5';
 
@@ -66,6 +75,36 @@ describe('boardDigestForReply', () => {
     expect(boardDigestForReply('Plan', [open, closed], [])).toBe(canvasBoardDigest('Plan', [open, closed]));
     expect(boardDigestForReply('Plan', [open], seeing({}, 'read'))).not.toContain(HIDDEN_OBJECTS_NOTE);
     expect(boardDigestForReply('Plan', [], seeing({}, 'none'))).toBeNull();
+  });
+});
+
+describe('loadCanvasBoardGrounding', () => {
+  const object = (id: string, kind: string, title: string, resourceType: string | null = null, resourceId: string | null = null) => ({ id, kind, resourceType, resourceId, content: { title } });
+  const OBJECTS = [
+    object('a', 'note', 'Plan'), object('b', 'project', 'Launch', 'project', '1'), object('c', 'project', 'Acquisition', 'project', '9'),
+    object('d', 'table', 'Interviews', 'chat', '3'), object('e', 'table', 'Standup', 'chat', '4'), object('f', 'chat', 'Brain', 'chat', '3'),
+  ];
+  const ROWS = { projects: [{ id: 1 }], brain_chats: [{ id: 3, ownerId: 'ann', visibility: 'locked' }, { id: 4, ownerId: 'bob', visibility: 'shared' }] };
+  const load = (database: never) => loadCanvasBoardGrounding(database, {} as never, 7, 'ann', JSON.stringify({ creationSessionId: BOARD }), 'seat:cmo');
+
+  it('regression: a digest holds only what everybody who reads the reply may read', async () => {
+    reads.graph.mockResolvedValue({ objects: OBJECTS, connections: [] });
+    const digest = (await load(tableDb(ROWS).db))!;
+    expect(digest).toContain('Board objects you can see (3)');
+    for (const title of ['Plan', 'Launch', 'Standup']) expect(digest).toContain(title);
+    expect(digest).not.toMatch(/Acquisition|Interviews/);
+    expect(digest).toContain(HIDDEN_OBJECTS_NOTE);
+  });
+
+  it('regression: it takes as many questions for many objects as for one, and the conversation itself is not asked about', async () => {
+    reads.graph.mockResolvedValue({ objects: Array.from({ length: 50 }, (_, at) => object(`o${at}`, 'project', `P${at}`, 'project', String(at + 1))), connections: [] });
+    const many = tableDb(ROWS);
+    await load(many.db);
+    expect(many.asked).toEqual(['projects']);
+    reads.graph.mockResolvedValue({ objects: [OBJECTS[0], OBJECTS[5]], connections: [] });
+    const none = tableDb(ROWS);
+    expect(await load(none.db)).not.toContain(HIDDEN_OBJECTS_NOTE);
+    expect(none.asked).toEqual([]);
   });
 });
 

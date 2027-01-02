@@ -1,6 +1,6 @@
 /** The World's camera speaking the board's terms (`BoardCamera`): object ids, board px and the stored pixel viewport. Pure but for the camera. */
 
-import { FIELD_WEST, GROUND_PER_PX, HQ_YARD, boardToGround, boundsOf, groundMeets, groundOnShow, groundRectOfArea, groundToBoard, type WorldCamera } from '@builderforce/knowledge-graph-view';
+import { FIELD_WEST, GROUND_PER_PX, HQ_YARD, boardToGround, boundsOf, groundMeets, groundOnShow, groundRectOfArea, groundToBoard, looksPastSession, type WorldCamera } from '@builderforce/knowledge-graph-view';
 import type { BoardCamera, BoardViewport } from '../boardCamera';
 import type { CreationFlowNode } from '../CreationNode';
 import { FIELD_PLACE, type BoardPlace } from './boardPlace';
@@ -29,6 +29,15 @@ export function viewHoldsSomething(viewport: BoardViewport, stage: StageSize, no
   if (!(viewport.zoom > 0) || !(stage.width > 0) || !(box.width > 0) || !(box.height > 0)) return true;
   const ground = groundOnShow(viewOf(viewport, stage, place), box);
   return groundMeets(ground, place.area ? groundRectOfArea(place.area) : HQ_YARD) || nodes.some((node) => node.position && groundMeets(ground, groundRectOf(node, place.origin)));
+}
+
+/**
+ * Whether a stored camera is no view of the session but the World's own opening, which was once kept as if somebody had looked there.
+ * What a person looked at themselves (`own`) never is.
+ */
+export function isWorldOpening(viewport: BoardViewport, stage: StageSize, place: BoardPlace): boolean {
+  if (viewport.own || !place.area || !(viewport.zoom > 0)) return false;
+  return looksPastSession(viewOf(viewport, stage, place), groundRectOfArea(place.area), stage);
 }
 
 export function worldBoardCamera(world: WorldCamera, shown: () => readonly CreationFlowNode[], stage: () => StageSize, place: () => BoardPlace = () => FIELD_PLACE): BoardCamera {

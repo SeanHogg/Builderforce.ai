@@ -3,6 +3,8 @@
 .hero { width:min(720px,100%); margin:0 auto; display:grid; gap:10px; text-align:center; }
 .hero h1, .hero p { margin:0; }
 .hero p { color:var(--text-secondary); }
+/* In the World's panel (the `panel` container) the heading is a panel's, not a page's. */
+@container panel (max-width:720px) { .hero h1 { font-size:var(--font-size-card-title); letter-spacing:-.01em; line-height:1.2; } }
 .composer { width:min(720px,100%); margin:0 auto; }
 /* In the Create drawer the input sits mid-page. The shared `/` menu stays inside the action row's width. The
    composer moves up when its starter chips go away, so there is no dependable room above it: the menu opens downward, over the

@@ -9,7 +9,7 @@ import { contextUsageOf, useRunSnapshot } from '@seanhogg/builderforce-brain-emb
 import { useTranscriptReplies } from '@/lib/brain/useTranscriptReplies';
 import { boardAgentOccupants, boardAgents } from '@/lib/canvas/boardAgents';
 import { roomSpeech } from '@/lib/canvas/roomSpeech';
-import type { WorldAgentsRequest } from '@builderforce/knowledge-graph-view';
+import { nextAsk, type WorldAgentsRequest } from '@builderforce/knowledge-graph-view';
 import { useCanvasBoardBridgeFor, type OpenWorldAgent } from '../canvasBoardBridge';
 import { useLatestRef } from './useLatestRef';
 import type { CanvasSpacePresenceValue } from '../canvasSpacePresence';
@@ -57,7 +57,7 @@ export function useCanvasBrainSurface({ cardActBoard, deleteObjects, openBrainDo
   const [worldAgentsRequest, setWorldAgentsRequest] = useState<WorldAgentsRequest>();
   const openWorldAgent = useCallback<OpenWorldAgent>((agentId, { onlyFrom, tab } = {}) => {
     if (onlyFrom && inFront.current !== onlyFrom) return;
-    setWorldAgentsRequest((request) => ({ agentId, tab, nonce: (request?.nonce ?? 0) + 1 }));
+    setWorldAgentsRequest({ agentId, tab, nonce: nextAsk() });
     setSurface('room');
   }, [inFront, setSurface]);
   const { t } = useCanvasI18nSlice();

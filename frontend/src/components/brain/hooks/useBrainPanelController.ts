@@ -63,6 +63,8 @@ export function useBrainPanelController({
   extraSystem,
   initialChatId,
   initialPrompt,
+  initialDraft,
+  onSeed,
   initialTicket,
   capabilitySurface = 'brainstorm',
   onClose,
@@ -270,13 +272,13 @@ export function useBrainPanelController({
   // THE first-run gate for every turn this panel starts — its seed prompt here, and its
   // composer's Send (handed over as `modeGate`), so the question shows in one place.
   const { gate: modeGate } = useWebTurnGate();
-  useBrainPanelSeeds({
+  const { seeded } = useBrainPanelSeeds({
     chats, conv, isPage, initialChatId, initialPrompt, initialTicket, pinnedProjectId, viewingProjectId, showChatTab,
-    requestTurn: modeGate.request,
+    requestTurn: modeGate.request, draftStore, initialDraft, onSeed,
   });
   usePinnedProjectChat({
     chats,
-    enabled: !isPage && pinnedProjectId != null && initialChatId == null && !initialTicket && !initialPrompt?.trim(),
+    enabled: !isPage && pinnedProjectId != null && initialChatId == null && !initialTicket && !seeded,
   });
 
   const rows = useBrainChatRowActions({ chats, isPage, showChatTab });

@@ -3,12 +3,14 @@
 import type { ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { boardOriginIn, groundRectOfArea, groundToBoard, type WorldCamera } from '@builderforce/knowledge-graph-view';
+import { GROUND_PER_PX, boardOriginIn, groundRectOfArea, groundToBoard, type WorldCamera, type WorldEditing } from '@builderforce/knowledge-graph-view';
 import type { SessionAreaRect } from '@builderforce/creation-canvas-contract';
+import type { BoardViewport } from '../boardCamera';
 import { CanvasTestValues } from '../testing/CanvasTestValues';
 import type { CreationFlowNode } from '../CreationNode';
 import type { BoardPlace } from './boardPlace';
 import { useWorldCamera } from './useWorldCamera';
+import { useWorldEditing } from './useWorldEditing';
 
 const h = vi.hoisted(() => ({ place: undefined as unknown }));
 vi.mock('./boardPlace', async (importOriginal) => ({ ...(await importOriginal<typeof import('./boardPlace')>()), useBoardPlace: () => h.place }));
@@ -20,14 +22,14 @@ const AREA: SessionAreaRect = { x: 66, y: 0, w: 31, h: 27 };
 const standIn = (area: SessionAreaRect, known = true): BoardPlace => ({ origin: boardOriginIn(area, null), area, auto: true, known });
 
 let world: WorldCamera;
-let pending: { current: typeof LEFT | null };
-function open() {
+let pending: { current: BoardViewport | null };
+function open(use = () => useWorldCamera(NODES), more: { board?: object; boardState?: object; actions?: object } = {}) {
   const pane = document.createElement('div');
   Object.defineProperties(pane, { clientWidth: { value: 1200 }, clientHeight: { value: 800 } });
-  const board = { nodes: NODES, worldCameraRef: { current: null }, flowWrapRef: { current: pane } };
-  const boardState = { pendingViewportRef: pending, pendingFocusRef: { current: null }, cameraStored: true, phoneViewport: false };
-  const wrapper = ({ children }: { children: ReactNode }) => <CanvasTestValues board={board as never} boardState={boardState as never}>{children}</CanvasTestValues>;
-  const { result, rerender } = renderHook(() => useWorldCamera(NODES), { wrapper });
+  const board = { nodes: NODES, worldCameraRef: { current: null }, flowWrapRef: { current: pane }, ...more.board };
+  const boardState = { pendingViewportRef: pending, pendingFocusRef: { current: null }, cameraStored: true, phoneViewport: false, ...more.boardState };
+  const wrapper = ({ children }: { children: ReactNode }) => <CanvasTestValues board={board as never} boardState={boardState as never} {...(more.actions && { actions: more.actions as never })}>{children}</CanvasTestValues>;
+  const { result, rerender } = renderHook(use, { wrapper });
   act(() => result.current(world));
   return (place: BoardPlace) => { h.place = place; rerender(); };
 }
@@ -63,6 +65,69 @@ it('regression: a session is entered as the World enters it, also where the view
   open();
   expect(world.enter).toHaveBeenCalledWith(groundRectOfArea(AREA));
   expect(world.look).not.toHaveBeenCalled();
+});
+
+it('regression: a session come to in the World is entered, leaning over it, whatever view of it was kept before', () => {
+  world.enter = vi.fn();
+  Object.assign(world, { arriving: true });
+  h.place = standIn(AREA);
+  open();
+  expect(vi.mocked(world.enter).mock.calls).toEqual([[groundRectOfArea(AREA)]]);
+  expect(world.look).not.toHaveBeenCalled();
+  expect(pending.current).toBeNull();
+});
+
+/** The stored form of a view over the whole World, as the World opens on it: 108 away, with its middle outside the session's area. */
+function overview(): BoardViewport {
+  const at = groundToBoard({ x: 30, z: 31 }, boardOriginIn(AREA, null)), width = 2 * 108 * Math.tan(Math.PI / 9) * (1200 / 800);
+  const zoom = (1200 * GROUND_PER_PX) / width;
+  return { x: 600 - at.x * zoom, y: 400 - at.y * zoom, zoom };
+}
+
+it('regression: an opening of the World that was kept as a session\'s view is dropped, and the session is entered', () => {
+  world.enter = vi.fn();
+  pending.current = overview();
+  h.place = standIn(AREA);
+  const forget = vi.fn();
+  open(() => useWorldCamera(NODES, forget));
+  expect(vi.mocked(world.enter).mock.calls).toEqual([[groundRectOfArea(AREA)]]);
+  expect(world.look).not.toHaveBeenCalled();
+  expect(forget).toHaveBeenCalledOnce();
+  expect(pending.current).toBeNull();
+});
+
+it('regression: as wide a view that the person looked at themselves is gone back to, and so is a near one of any age', () => {
+  world.enter = vi.fn();
+  h.place = standIn(AREA);
+  const forget = vi.fn();
+  for (const left of [{ ...overview(), own: true as const }, LEFT]) {
+    vi.mocked(world.look).mockClear();
+    pending.current = left;
+    open(() => useWorldCamera(NODES, forget));
+    expect(world.look).toHaveBeenCalledOnce();
+  }
+  expect(world.enter).not.toHaveBeenCalled();
+  expect(forget).not.toHaveBeenCalled();
+});
+
+it('regression: the board keeps no view in place of the dropped one, and the next one the person looks at as their own', () => {
+  world.enter = vi.fn();
+  pending.current = overview();
+  h.place = standIn(AREA);
+  const onViewportChange = vi.fn(), forgetViewport = vi.fn();
+  let editing: WorldEditing | undefined;
+  open(() => { editing = useWorldEditing(NODES); return editing!.onCamera!; }, {
+    board: { selectedIds: [], setSelectedIds: vi.fn(), setSelectedId: vi.fn() },
+    boardState: { surface: 'room', drawing: null, canvasGesture: 'pan', t: (key: string) => key },
+    actions: { interaction: { onCanvasNodesChange: vi.fn(), onConnect: vi.fn(), onViewportChange, forgetViewport }, intake: {}, editing: {}, view: { framedBoard: { nodes: NODES, edges: [], memberIdsOf: () => [] } } },
+  });
+  expect(forgetViewport).toHaveBeenCalledOnce();
+  // Nobody moved the camera, so nobody is told of a move.
+  expect(onViewportChange).not.toHaveBeenCalled();
+  act(() => editing!.onView!());
+  expect(forgetViewport).toHaveBeenCalledOnce();
+  expect(onViewportChange).toHaveBeenCalledOnce();
+  expect(onViewportChange.mock.lastCall![0]).toMatchObject({ own: true });
 });
 
 it('regression: with no view left the session\'s ground is shown, again when it is laid elsewhere, and not when it only grew', () => {

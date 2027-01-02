@@ -36,6 +36,53 @@ describe('useSectionTour step completion', () => {
   });
 });
 
+describe('two tours on one page', () => {
+  beforeEach(() => window.localStorage.clear());
+  const mountBoth = () => renderHook(() => ({
+    first: useSectionTour({ sectionId: 'objects', version: 1, audienceId: 'u1' }),
+    second: useSectionTour({ sectionId: 'chrome', version: 1, audienceId: 'u1' }),
+  }));
+  const phases = ({ first, second }: ReturnType<typeof mountBoth>['result']['current']) => [first.phase, second.phase];
+
+  it('regression: the second is offered when the first is done with, its visit unspent until then', () => {
+    const { result } = mountBoth();
+    expect(phases(result.current)).toEqual(['offer', 'idle']);
+    expect(readSectionTourHistory('chrome', 'u1')).toBeNull();
+    act(() => result.current.first.start());
+    expect(phases(result.current)).toEqual(['active', 'idle']);
+    act(() => result.current.first.cancel('close'));
+    expect(phases(result.current)).toEqual(['idle', 'offer']);
+    expect(readSectionTourHistory('chrome', 'u1')?.visits).toBe(1);
+  });
+
+  it('regression: one that is asked for takes the place of the one on show', () => {
+    const { result } = mountBoth();
+    act(() => result.current.second.openOffer());
+    expect(phases(result.current)).toEqual(['idle', 'offer']);
+  });
+
+  it('regression: one of a screen that is not on show is not offered, and an open one waits for its screen', () => {
+    const { result, rerender } = renderHook(({ onScreen }) => useSectionTour({ sectionId: 'board', version: 1, audienceId: 'u1', onScreen }), { initialProps: { onScreen: false } });
+    expect(result.current.phase).toBe('idle');
+    expect(readSectionTourHistory('board', 'u1')).toBeNull();
+    rerender({ onScreen: true });
+    expect(result.current.phase).toBe('offer');
+    act(() => result.current.start());
+    rerender({ onScreen: false });
+    expect(result.current.phase).toBe('idle');
+    rerender({ onScreen: true });
+    expect(result.current.phase).toBe('active');
+  });
+
+  it('regression: one that leaves the page lets the next one be offered', () => {
+    const before = renderHook(() => useSectionTour({ sectionId: 'objects', version: 1, audienceId: 'u1' }));
+    const after = renderHook(() => useSectionTour({ sectionId: 'chrome', version: 1, audienceId: 'u1' }));
+    expect(after.result.current.phase).toBe('idle');
+    act(() => before.unmount());
+    expect(after.result.current.phase).toBe('offer');
+  });
+});
+
 describe('useSectionTour while the consent card is on screen', () => {
   const mount = () => renderHook(() => useSectionTour({ sectionId: 'consent-gate', version: 1, audienceId: 'u1' }));
   const history = () => readSectionTourHistory('consent-gate', 'u1');

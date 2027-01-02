@@ -4,6 +4,8 @@ import { act, cleanup, render, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { WorldGround } from '@builderforce/knowledge-graph-view';
 import { setEmbedAuth } from '@/lib/auth';
+import { useBoardPlaceAsked } from '@/lib/canvas/boardPlaceAsked';
+import { everyWorldPlaceIds } from '../testing/everyWorldPlaceIds';
 import { hostWorldPorts } from '../testing/hostWorldPorts';
 
 const seen = vi.hoisted(() => ({ push: vi.fn(), world: vi.fn(), drafts: vi.fn() }));
@@ -70,6 +72,35 @@ it('regression: with the workspace the host handed over its sessions stand too, 
   expect(last()!.sessions!.entered).toBe('saved');
   last()!.sessions!.enter('d1');
   expect(seen.push).toHaveBeenCalledWith('/create/d1');
+});
+
+it('regression: with no board every place of the web\'s World stands, but the chat, which the host has beside the World', async () => {
+  const { last } = await ground(undefined);
+  expect(last()!.whole!.places.map(({ id, landmark }) => [id, landmark])).toEqual(everyWorldPlaceIds('room').filter(([id]) => id !== 'canvas:chat'));
+  expect(last()!.whole!.places.every(({ title }) => title !== '')).toBe(true);
+});
+
+it('regression: a place pressed with no board opens in the session made last, and in the entered one while its board is on its way', async () => {
+  setEmbedAuth(token({ tid: 7, sub: 'ann' }));
+  const open = vi.fn();
+  (await ground(undefined)).last()!.whole!.onPlace('dock:files');
+  expect(seen.push).toHaveBeenCalledExactlyOnceWith('/create/d1');
+  renderHook(() => useBoardPlaceAsked('d1', open));
+  expect(open.mock.calls).toEqual([['dock:files']]);
+  cleanup();
+  const inside = (await ground('saved')).last()!.whole!;
+  inside.onPlace('canvas:insights');
+  renderHook(() => useBoardPlaceAsked('saved', open));
+  expect(open).toHaveBeenLastCalledWith('canvas:insights');
+  expect(seen.push).toHaveBeenCalledOnce();
+});
+
+it('regression: a place pressed where there is no session yet begins one', async () => {
+  seen.drafts.mockResolvedValue([]);
+  const { last } = await ground(undefined), { desk } = last()!.sessions!.manage!;
+  act(() => last()!.whole!.onPlace('canvas:insights'));
+  expect(desk.state.task).toEqual({ kind: 'name' });
+  act(() => desk.stop());
 });
 
 it.each([

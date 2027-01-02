@@ -8,18 +8,19 @@ export interface TourAnchor { left: number; bottom: number }
 export type Edges = Pick<DOMRect, 'top' | 'right' | 'bottom' | 'left'>;
 
 /**
- * Where a card stands that is this size with all it says on show: in the host's bottom-left corner, or above `keepClear` where the
- * corner would put it over that. Pixels from the left and the bottom of the window. It goes no higher than leaves it `CARD_ROOM`.
+ * Where a card stands that is this size with all it says on show: in the host's bottom-left corner, or above each of `keepClear`
+ * that it would then lie over. Pixels from the left and the bottom of the window. It goes no higher than leaves it `CARD_ROOM`.
  */
-export function tourAnchor(host: Edges, card: { width: number; height: number }, windowHeight: number, keepClear: Edges | null): TourAnchor {
+export function tourAnchor(host: Edges, card: { width: number; height: number }, windowHeight: number, ...keepClear: readonly (Edges | null)[]): TourAnchor {
   const left = Math.max(ANCHOR_INSET, host.left + ANCHOR_INSET);
-  const bottom = Math.max(ANCHOR_INSET, windowHeight - host.bottom + ANCHOR_INSET);
-  if (!keepClear) return { left, bottom };
-  const cardBottom = windowHeight - bottom;
-  const apart = keepClear.left >= left + card.width || keepClear.right <= left
-    || keepClear.top >= cardBottom || keepClear.bottom <= cardBottom - card.height;
-  if (apart) return { left, bottom };
-  const above = windowHeight - keepClear.top + ANCHOR_INSET;
   const highest = windowHeight - ANCHOR_INSET - Math.min(card.height, CARD_ROOM);
-  return { left, bottom: Math.max(bottom, Math.min(above, highest)) };
+  let bottom = Math.max(ANCHOR_INSET, windowHeight - host.bottom + ANCHOR_INSET);
+  // The lowest first: standing above one can put the card over the next one up.
+  for (const control of keepClear.filter((edges) => edges !== null).sort((a, b) => b.top - a.top)) {
+    const cardBottom = windowHeight - bottom;
+    const apart = control.left >= left + card.width || control.right <= left
+      || control.top >= cardBottom || control.bottom <= cardBottom - card.height;
+    if (!apart) bottom = Math.max(bottom, Math.min(windowHeight - control.top + ANCHOR_INSET, highest));
+  }
+  return { left, bottom };
 }

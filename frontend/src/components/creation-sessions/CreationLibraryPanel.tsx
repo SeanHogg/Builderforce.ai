@@ -9,7 +9,7 @@ import { projectFromSearch } from '@/lib/projectScopeResolution';
 import { matchesCreationLibraryFilter, type CreationLibraryItem } from '@/domains/canvas/domain/creationLibrary';
 import { APP_STAGE_PARAM, appFilterFromParam } from '@/components/creation-canvas/library/canvasAppFilter';
 import { useRowsAtAppStage } from '@/components/creation-canvas/library/useHeldBoardNodes';
-import { CANVAS_APPS_FILTER } from '@/lib/canvas/canvasHost';
+import { CANVAS_ALL_FILTER, CANVAS_APPS_FILTER, CANVAS_LIBRARY_FILTER_PARAM } from '@/lib/canvas/canvasHost';
 import { CreationAppFilter } from './CreationAppFilter';
 import { CreationFolderBar, UNFILED } from './CreationFolderBar';
 import { CreationLibraryFacetBar } from './CreationLibraryFacetBar';
@@ -71,7 +71,7 @@ export function CreationLibraryPanel() {
   // kind. It narrows by the kinds ON a board, which is a different question from the
   // facet bar's ("what KIND of thing is this?"), so the two compose rather than
   // fight — the facet bar filters what this leaves.
-  const kindFilter = searchParams.get('filter');
+  const asked = searchParams.get(CANVAS_LIBRARY_FILTER_PARAM), kindFilter = asked === CANVAS_ALL_FILTER ? null : asked;
   const selectedProject = useComponentProjectId();
   const projectId = kindFilter === 'workflow' ? projectFromSearch(searchParams) ?? selectedProject : null;
   // `?filter=build` is "apps only"; `?stage=` narrows those apps by arc stage (`CreationAppFilter`).

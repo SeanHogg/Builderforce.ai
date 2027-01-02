@@ -71,19 +71,20 @@ export interface GuestAccountPromptProps {
 }
 
 /** Is the visitor standing on the route where a read was refused? */
-function useMetWall(): { met: boolean; inline: number; dismissed: boolean } {
+function useMetWall(): { met: boolean; inline: number; dismissed: boolean; asked: boolean } {
   const pathname = usePathname() || '/';
   const wall = useSyncExternalStore(subscribeGuestWall, readGuestWall, resetGuestWall);
   return {
     met: wall.pathname === pathname,
     inline: wall.inline,
     dismissed: wall.dismissed === pathname,
+    asked: wall.asked,
   };
 }
 
 export function GuestAccountPrompt({ placement = 'inline', className, style }: GuestAccountPromptProps) {
   const { ready, signedIn } = useSampleWorkspace();
-  const { met, inline, dismissed } = useMetWall();
+  const { met, inline, dismissed, asked } = useMetWall();
   const pathname = usePathname() || '/';
   const t = useTranslations('guest');
   const tCommon = useTranslations('common');
@@ -115,9 +116,9 @@ export function GuestAccountPrompt({ placement = 'inline', className, style }: G
     );
   }
 
-  // The catch-all stands down entirely while a section is saying it in place, and
-  // once this visitor has closed it on this route.
-  if (inline > 0 || dismissed) return null;
+  // The catch-all stands down entirely while a section is saying it in place, unless
+  // the visitor asked, and once this visitor has closed it on this route.
+  if ((inline > 0 && !asked) || dismissed) return null;
 
   return (
     <ModalOverlay

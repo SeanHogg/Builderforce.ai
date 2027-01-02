@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** The sessions every World of the app draws: where one may be put, by the rule the API has, and what is done to one. */
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, render, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { isManaged, type ManagedSessions, type WorldSessions } from '@builderforce/knowledge-graph-view';
 import type { SessionArea, WorldSessionRow } from '@builderforce/creation-canvas-contract';
@@ -30,6 +30,7 @@ vi.mock('@/lib/localFirst/followDeviceRead', async (importOriginal) => ({
   followDeviceRead: (read: () => Promise<void>) => ({ first: read(), stop: () => undefined }),
 }));
 
+import { askForSessionTool, useSessionToolAsked } from './worldAsked';
 import { sessionChatAsked } from './sessionChatAsked';
 import { readLayoutAgain } from './worldLayoutStore';
 import { sessionsOnGround, WorldSessionsProvider, useWorldSessions } from './WorldSessionsContext';
@@ -120,5 +121,13 @@ describe('what is done to a session', () => {
     act(() => sessions().enter('shut'));
     expect(sessionChatAsked()).toBeNull();
     expect(seen.push).toHaveBeenLastCalledWith('/create/shut');
+  });
+
+  it('regression: a tool asked for before is not taken in hand in a session that is walked into later', async () => {
+    const sessions = await world();
+    const take = vi.fn();
+    act(() => { askForSessionTool('add', 'shut'); sessions().enter('next'); });
+    renderHook(() => useSessionToolAsked('shut', take));
+    expect(take).not.toHaveBeenCalled();
   });
 });

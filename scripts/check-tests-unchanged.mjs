@@ -52,8 +52,10 @@ const BROUGHT_ALONG_DIR = 'packages/agent-run/test';
  * precondition (`BF_PROJECT_ID`) the other specs of the suite use (26 were counted before them).
  * 28 → 29 (2026-12-31): `qa-e2e/tests/canvas-fullscreen-theme.spec.ts` — the same customer-project precondition
  * (`BF_PROJECT_ID`). Approved by the planning model.
+ * 29 → 30 (2027-01-02): `qa-e2e/tests/failure-state.unit.spec.ts`, a new file — the same customer-project precondition
+ * (`BF_PROJECT_ID`). Approved by the planning model.
  */
-const SKIP_MARKER_BASELINE = 29;
+const SKIP_MARKER_BASELINE = 30;
 
 /** True under CI (GitHub Actions sets `CI=true`). */
 const IN_CI = Boolean(process.env.CI) && !['false', '0'].includes(String(process.env.CI).toLowerCase());
