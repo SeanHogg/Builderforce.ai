@@ -1,6 +1,7 @@
 /* The world HUD, to the mockup (243-290, 596-625): the top bar, Look / Walk / Design, the needs-you pill, the view tools and control column,
    the elevator, the coach and the toast. Colours are design-system tokens only (dark and light). */
-.aw-topbar { position:absolute; z-index:3; left:40px; top:12px; right:calc(var(--bf-ctl-size,32px) + 38px); display:flex; flex-wrap:wrap; align-items:flex-start; gap:6px; pointer-events:none; }
+/* Beside an open panel, never under it (`--aw-panel`, its real width): Look / Walk / Design stay in reach. */
+.aw-topbar { position:absolute; z-index:3; left:max(40px, calc(var(--aw-panel,0px) + 12px)); top:12px; right:calc(var(--bf-ctl-size,32px) + 38px); display:flex; flex-wrap:wrap; align-items:flex-start; gap:6px; pointer-events:none; }
 .aw-topbar > * { pointer-events:auto; position:static; margin:0; }
 .aw-hud-slot:empty { display:none; }
 /* The pending row (`WorldHudPending`) stands for the knowledge view's row: never both, even for the frame between the two. */

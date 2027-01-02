@@ -44,6 +44,17 @@ it('regression: in a World its host draws the same holds, and under 1150 px the 
   expect(mediaDeclarations(hud, NARROW, '.aw-shell[data-open] .aw-tools.aw-tools')).toBe('display:none;');
 });
 
+it('regression: Look / Walk / Design stand beside an open panel, not under it', () => {
+  const hud = readFileSync(resolve(__dirname, '../../../../../packages/knowledge-graph-view/src/viewSpec/worldHud.css'), 'utf8');
+  expect(baseDeclarations(hud, '.aw-topbar')).toContain('left:max(40px,calc(var(--aw-panel,0px) + 12px))');
+});
+
+it('regression: a long session name is cut in the menu that asks which session', () => {
+  const menu = readFileSync(resolve(__dirname, 'worldToolsMenu.module.css'), 'utf8');
+  expect(baseDeclarations(menu, '.connect')).toContain('grid-template-columns:minmax(0,1fr)');
+  expect(baseDeclarations(menu, '.connect > :global(.bf-iconbar .bf-iconbar__label)')).toContain('text-overflow:ellipsis');
+});
+
 it('regression: the Stop stands in for the bar exactly where the bar is put away', () => {
   expect(mediaDeclarations(LOOK, NARROW, ':global(body:has(.aw-shell[data-open])) .covered')).toBe('display:flex;');
   expect(cssRules(LOOK).filter((rule) => rule.selectors.includes('.covered')).map((rule) => rule.body)).toEqual(['display:none;']);
