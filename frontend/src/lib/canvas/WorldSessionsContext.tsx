@@ -146,7 +146,7 @@ export function WorldSessionsProvider({ here, showing, children }: {
     return laySessions(all, answer.taken, new Set(here), sites);
   }, [answer, firstListed, fits, here, nameOf, rows, seats, sites]);
   useEffect(() => { if (laid && seats) noteSeats(seats, laid); }, [laid, seats]);
-  useEffect(() => { if (laid) noteSessionHues(new Map(laid.filter(standsOnGround).map(({ id, stand }) => [id, stand.area.hue]))); }, [laid]);
+  useEffect(() => { if (laid) noteSessionHues(new Map(laid.flatMap(({ id, stand }) => (stand.on === 'ground' ? [[id, stand.area.hue] as const] : [])))); }, [laid]);
   // The answer a session is listed by: a draft's is this device's own.
   const listedBy = useCallback(({ onDevice }: Pick<GroundSession, 'onDevice'>): unknown => (onDevice ? drafts : answers), [answers, drafts]);
   // By itself: what changes on a board lays nothing out again.
