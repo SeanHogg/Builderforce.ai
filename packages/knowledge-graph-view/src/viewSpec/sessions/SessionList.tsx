@@ -4,6 +4,7 @@
  * sessions be changed, one is started here, its details are opened, and two are chosen to be merged.
  */
 
+import { sessionTone } from '@builderforce/creation-canvas-contract';
 import { useContext, useState, type CSSProperties, type ReactNode } from 'react';
 import { fillTemplate } from '../../template';
 import { WorkspaceSiteContext } from '../../stage/world/hq/siteContext';
@@ -13,7 +14,7 @@ import { isManaged, startSessionMerge, undoStep, type ManagedSessions } from './
 import { useDeskState } from './sessionDesk';
 import { canMerge } from './sessionMoves';
 import { stepText } from './sessionWords';
-import { sessionTone, standsOnGround, type WorldSessionEntry, type WorldSessions } from './worldSessions';
+import { standsOnGround, type WorldSessionEntry, type WorldSessions } from './worldSessions';
 import './sessionList.css';
 
 /** What a session's row and its label on the ground both say beside its name. */

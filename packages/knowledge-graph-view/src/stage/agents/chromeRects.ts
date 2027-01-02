@@ -13,7 +13,7 @@ export type { SizeWatch };
 /** The chrome the plates avoid. */
 export const CHROME = '.hud, .aw-zoomrail, .aw-sign, .aw-lot-sign, .aw-session-plate, .aw-topbar > *';
 
-/** Each visible chrome element's box, relative to `container`, and the elements measured. */
+/** Each visible chrome element's box, relative to `container`, and the elements to watch: those, and the top bar, which a panel beside it moves with all it holds. */
 export function measureChrome(container: HTMLElement, selector = CHROME): { boxes: ScreenBox[]; elements: HTMLElement[] } {
     const root = container.closest('.aw-stage') ?? container.parentElement;
     if (!root) return { boxes: [], elements: [] };
@@ -24,6 +24,8 @@ export function measureChrome(container: HTMLElement, selector = CHROME): { boxe
         const r = el.getBoundingClientRect();
         if (r.width >= 1 && r.height >= 1) boxes.push({ x0: r.left - at.left, x1: r.right - at.left, y0: r.top - at.top, y1: r.bottom - at.top });
     }
+    const bar = root.querySelector<HTMLElement>('.aw-topbar');
+    if (bar) elements.push(bar);
     return { boxes, elements };
 }
 

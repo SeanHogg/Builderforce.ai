@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { avatarColor } from '@/components/Avatar';
 import { Icon } from '@/components/ui/Icon';
 import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
 import { canvasSegmentOf, canvasSessionPath, DEVICE_BOARD_ROUTE } from '@/lib/canvas/canvasHost';
+import { useSessionTone } from '@/lib/canvas/sessionHues';
 import { IDEA_ROWS } from '@/lib/navPlaces';
 import { useOptionalProjectScope } from '@/lib/ProjectScopeContext';
 import { NavRow } from './NavRow';
@@ -36,7 +36,7 @@ function SessionEnd({ draft, count }: { draft: boolean; count: number | null | u
 }
 
 /**
- * Idea Town's places (`IDEA_ROWS`, the town's buildings too), then the person's own sessions. Each session is its colour dot, its name and how many objects stand
+ * Idea Town's places (`IDEA_ROWS`, the town's buildings too), then the person's own sessions. Each session is its colour dot (its area's colour in the World), its name and how many objects stand
  * in it. The open one is renamed and put away here (`OpenSessionRow`); the others in All sessions.
  */
 export function SessionRows({ onNavigate }: { onNavigate?: (() => void) | undefined }) {
@@ -49,6 +49,7 @@ export function SessionRows({ onNavigate }: { onNavigate?: (() => void) | undefi
   const boards = useRecentBoards(projectId, currentId ?? pathname);
   const names = useBoardRenames(boards);
   const { entries, recent } = boards;
+  const toneOf = useSessionTone();
   const { newCanvas } = useNewCanvas(onNavigate);
   const objects = useMemo(() => new Map(recent.map((session) => [session.id, session.preview?.objectCount])), [recent]);
 
@@ -65,7 +66,7 @@ export function SessionRows({ onNavigate }: { onNavigate?: (() => void) | undefi
       })}
       {shownSessions(entries, currentId).map(({ id, title, draft }) => {
         const row = {
-          dot: avatarColor(id),
+          dot: toneOf(id),
           // An unclaimed draft lives in this browser only, and the row says so.
           hint: draft ? ts('draftHint') : undefined,
           end: <SessionEnd draft={draft} count={objects.get(id)} />,

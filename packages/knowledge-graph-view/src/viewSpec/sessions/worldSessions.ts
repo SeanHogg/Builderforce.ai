@@ -65,6 +65,3 @@ export const standsOnGround = (session: WorldSessionEntry): session is StandingS
 /** All the ground that is under a session, whether this person is in it or not. */
 export const takenGround = (sessions: Pick<WorldSessions, 'list' | 'taken'> | undefined): SessionAreaRect[] =>
     (sessions ? [...sessions.list.filter(standsOnGround).map(({ stand }) => stand.area), ...sessions.taken] : []);
-
-/** A session's colour. The hue is the person's choice; it marks (a dot, a line, the ground) and never carries text. */
-export const sessionTone = (hue: number): string => `hsl(${hue}, 70%, 52%)`;

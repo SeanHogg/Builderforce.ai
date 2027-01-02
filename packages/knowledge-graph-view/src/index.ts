@@ -58,9 +58,9 @@ export type { AgentWorldRow, ObjectReadings, WorldRoom } from './viewSpec/agentW
 export type { RecordedMoment, RecordedRange, RecordedReplay, RecordedTotal, ReplayRange } from './viewSpec/recordedReplay';
 export type { GroundRect, GroundStroke, ObjectAction, WorldCamera, WorldConnecting, WorldEditing, WorldObjectEdge, WorldObjectPlacement, WorldPen, WorldPeople, WorldPerson, WorldPlacing, WorldSign } from './viewSpec/worldEditing';
 export { FIELD_ORIGIN, FIELD_WEST, GROUND_PER_PX, SAME_PLACE, boardRectToGround, boardToGround, groundCentreToBoard, groundToBoard, groundToBoardLength, type BoardOrigin, type BoardPoint, type BoardRect } from './stage/world/field/boardGround';
-export { areaHolds, autoHue, boardOriginIn, offGroundArea, clampResize, groundRectOfArea, groundRefusal, laySessions, mergedAreaPlan, nearestSpot, sessionAt, sessionObstacles, type GroundObstacle, type GroundRefusal, type HeldGround, type MergedAreaPlan, type SessionStand, type SessionToLay } from './stage/world/sessions/sessionGround';
+export { areaHolds, boardOriginIn, offGroundArea, clampResize, groundRectOfArea, groundRefusal, laySessions, mergedAreaPlan, nearestSpot, sessionAt, sessionObstacles, type GroundObstacle, type GroundRefusal, type HeldGround, type MergedAreaPlan, type SessionStand, type SessionToLay } from './stage/world/sessions/sessionGround';
 export { fitBoard, type BoardCorner, type BoardFit } from './stage/world/sessions/boardFit';
-export { sessionTone, standsOnGround, type SetAreaOutcome, type StandingSession, type WorldSessionEntry, type WorldSessions } from './viewSpec/sessions/worldSessions';
+export { standsOnGround, type SetAreaOutcome, type StandingSession, type WorldSessionEntry, type WorldSessions } from './viewSpec/sessions/worldSessions';
 export { SessionDesk, isSessionGone, type SessionTask } from './viewSpec/sessions/sessionDesk';
 export { isManaged, redoStep, startSessionMerge, storedArea, undoStep, type ManagedSessions } from './viewSpec/sessions/sessionActions';
 export type { SessionStep } from './viewSpec/sessions/sessionDesk';

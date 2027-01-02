@@ -23,6 +23,7 @@ import { forgetBoardPlace } from './boardPlaceAsked';
 import { CANVAS_ROUTE, canvasBoardHref } from './canvasHost';
 import { groundAnswer } from './groundAnswer';
 import { askForSessionChat, forgetSessionChat } from './sessionChatAsked';
+import { noteSessionHues } from './sessionHues';
 import { useDraftSessions } from './useDraftSessions';
 import { useWorldLayout } from './useWorldLayout';
 import { forgetSessionTool } from './worldAsked';
@@ -145,6 +146,7 @@ export function WorldSessionsProvider({ here, showing, children }: {
     return laySessions(all, answer.taken, new Set(here), sites);
   }, [answer, firstListed, fits, here, nameOf, rows, seats, sites]);
   useEffect(() => { if (laid && seats) noteSeats(seats, laid); }, [laid, seats]);
+  useEffect(() => { if (laid) noteSessionHues(new Map(laid.filter(standsOnGround).map(({ id, stand }) => [id, stand.area.hue]))); }, [laid]);
   // The answer a session is listed by: a draft's is this device's own.
   const listedBy = useCallback(({ onDevice }: Pick<GroundSession, 'onDevice'>): unknown => (onDevice ? drafts : answers), [answers, drafts]);
   // By itself: what changes on a board lays nothing out again.

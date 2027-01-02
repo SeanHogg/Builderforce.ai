@@ -2,11 +2,12 @@
  * The World map, in the World's left panel: the sessions, the towns, the objects and the ground the camera shows, from straight above.
  * A press flies there. The objects are marks for a pointer only; every one of them has a named row in Systems (`SystemsPanel`).
  */
+import { sessionTone } from '@builderforce/creation-canvas-contract';
 import { useMemo, useRef, type CSSProperties } from 'react';
 import { fillTemplate } from '../../template';
 import type { AgentWorldCopy } from '../agentWorldCopyTypes';
 import type { AgentWorldRow } from '../agentWorldTypes';
-import { sessionTone, type WorldSessions } from '../sessions/worldSessions';
+import type { WorldSessions } from '../sessions/worldSessions';
 import type { GroundRect } from '../worldEditing';
 import type { RigChrome } from '../worldGraph';
 import { townGround } from '../worldTowns';

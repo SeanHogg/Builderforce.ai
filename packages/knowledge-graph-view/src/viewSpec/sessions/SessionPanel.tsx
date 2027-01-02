@@ -4,9 +4,8 @@
  */
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { confirmsSessionName, type SessionContents } from '@builderforce/creation-canvas-contract';
+import { autoHue, sessionTone, confirmsSessionName, type SessionContents } from '@builderforce/creation-canvas-contract';
 import { IconBarDanger } from '@builderforce/design-system/react';
-import { autoHue } from '../../stage/world/sessions/sessionGround';
 import { fillTemplate } from '../../template';
 import type { AgentWorldCopy } from '../agentWorldCopyTypes';
 import { SessionActionRow, type SessionActionId } from './SessionActionRow';
@@ -17,7 +16,7 @@ import { isGroundTask, useDeskState, type SessionTask } from './sessionDesk';
 import { problemText } from './sessionWords';
 import { useSessionContents } from './useSessionContents';
 import { WhenRead } from './WhenRead';
-import { sessionTone, standsOnGround, type WorldSessionEntry } from './worldSessions';
+import { standsOnGround, type WorldSessionEntry } from './worldSessions';
 import './sessionPanel.css';
 
 /** The longest name a new session takes. */

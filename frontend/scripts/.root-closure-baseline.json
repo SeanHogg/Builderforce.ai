@@ -265,6 +265,7 @@
     "lib/canvas/placeOverWorld.tsx",
     "lib/canvas/recentCanvases.ts",
     "lib/canvas/renameBoard.ts",
+    "lib/canvas/sessionHues.ts",
     "lib/canvas/unwrittenBoards.ts",
     "lib/canvas/worldAddress.ts",
     "lib/canvas/worldAsked.ts",

@@ -4,7 +4,8 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslations } from 'next-intl';
 import { IconBar, type IconBarItem } from '@builderforce/design-system/react';
-import { sessionTone, type WorldAgentsRequest } from '@builderforce/knowledge-graph-view';
+import { sessionTone } from '@builderforce/creation-canvas-contract';
+import type { WorldAgentsRequest } from '@builderforce/knowledge-graph-view';
 import { useNewCanvas } from '@/components/navigation/useNewCanvas';
 import { AnchoredPopover } from '@/components/ui/AnchoredPopover';
 import { useMenuFocus } from '@/components/ui/useMenuFocus';

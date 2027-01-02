@@ -49,6 +49,8 @@
  * got easier; only the noise around it went away.
  *
  * Deliberate raises, so a name in the baseline always has an argument:
+ *   +1 file (2027-01-02, React and the contract only) — `lib/canvas/sessionHues.ts` (29 lines), the colours the World gives its sessions,
+ *     so the menu's dots are theirs. The World's own store, which has them too, stays out.
  *   +3 files (2027-01-02, small hooks of what the shell already draws; none imports anything that was not here) —
  *     `components/ui/useModalFocus.ts` (39 lines), the keyboard of `ModalOverlay`, which a modal needs as it opens;
  *     `lib/canvas/worldAsked.ts` (57 lines, React only), by which the menu's Search opens the World's own search on the click; and

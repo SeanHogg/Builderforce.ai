@@ -23,6 +23,12 @@ describe('pinOnStage on a phone', () => {
         expect(pinOnStage({ x: 340, y: 300, ok: true }, SIZE, STAGE, [], options)).toEqual({ x: 360 - RAIL_PX - 50, y: 300 });
     });
 
+    it('a name that may not move still steps below the stage\'s own controls, and hides only for another name', () => {
+        const controls: PlacedSign[] = [{ x: 150, y: 300, h: 40, half: 60 }], placed = [...controls];
+        expect(pinOnStage({ x: 150, y: 290, ok: true }, SIZE, STAGE, placed, { still: true, controls })).toEqual({ x: 150, y: 338 });
+        expect(pinOnStage({ x: 150, y: 290, ok: true }, SIZE, STAGE, placed, { still: true, controls })).toBeNull();
+    });
+
     it('still hides it when its object is off the stage, taking no room', () => {
         const placed: PlacedSign[] = [];
         expect(pinOnStage({ x: -5, y: 300, ok: true }, SIZE, STAGE, placed, { slide: true })).toBeNull();

@@ -75,11 +75,9 @@ const askedFor = (place: PlaceAnchor, plate: HTMLElement, pointed: string | null
     (pointed !== null && place.rows.some(({ id }) => id === pointed)) || (!plate.hidden && (plate.contains(document.activeElement) || plate.matches(':hover')));
 
 /** A wrapped switch is an obstacle for captions, measured in the same coordinates as their anchors. */
-function reserveModes(placed: PlacedSign[], cache: ChromeRectCache, root: HTMLElement | null, view: { width: number; key: string }) {
-    if (!root || view.width > 760) return;
-    for (const { x0, x1, y0, y1 } of cache.get(root, view.key)) {
-        placed.push({ x: (x0 + x1) / 2, y: y1, h: y1 - y0, half: (x1 - x0) / 2 });
-    }
+function modesAsPlaced(cache: ChromeRectCache, root: HTMLElement | null, view: { width: number; key: string }): PlacedSign[] {
+    if (!root || view.width > 760) return [];
+    return cache.get(root, view.key).map(({ x0, x1, y0, y1 }) => ({ x: (x0 + x1) / 2, y: y1, h: y1 - y0, half: (x1 - x0) / 2 }));
 }
 
 /** The signs' DOM: the gate anchor, a plate per place, then a sign, storey labels and a badge per website lot, placed every stage frame. */
@@ -124,7 +122,8 @@ export function SignsOverlay({ bus, places, anchors: given, busy = NOT_BUSY, lot
             const at = keepOnStage(project(gatePoint(anchors)), sizes.get(anchor), projector.width, placed, { ...CLEAR_DRAWER, bottom: projector.height });
             writes.push({ el: anchor, hidden: !at, at, flag: { name: 'far', on: distance > ZOOM_BANDS.far } });
         }
-        reserveModes(placed, modes, root.current, projector);
+        const controls = modesAsPlaced(modes, root.current, projector);
+        placed.push(...controls);
         // A plate stands on its object: pinned at its label anchor, hidden while that is off the free stage (never edge-clamped).
         const phone = projector.width < PHONE_STAGE_PX, near = distance < (phone ? ZOOM_BANDS.buildingPhone : ZOOM_BANDS.building), pointed = worldPointedOf(bus);
         for (const place of phone ? phoneOrder : anchors) {
@@ -135,7 +134,7 @@ export function SignsOverlay({ bus, places, anchors: given, busy = NOT_BUSY, lot
             // A town's building, and on a phone every place but a town, is named on its own spot or not at all, unless it is asked for.
             const slide = phone && place.group === 'town';
             const still = !slide && (phone || !!place.nearOnly) && !askedFor(place, plate, pointed);
-            const at = still && place.nearOnly && !near ? null : pinOnStage(project(pointOf(place.label)), size, projector, placed, { ...CLEAR_DRAWER, still, slide });
+            const at = still && place.nearOnly && !near ? null : pinOnStage(project(pointOf(place.label)), size, projector, placed, { ...CLEAR_DRAWER, still, slide, controls });
             writes.push({ el: plate, hidden: !at, at });
         }
         const readable = distance < (phone ? ZOOM_BANDS.lotSignPhone : ZOOM_BANDS.lotSign);

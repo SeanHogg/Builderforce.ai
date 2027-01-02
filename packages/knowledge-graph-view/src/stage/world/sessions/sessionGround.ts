@@ -5,7 +5,7 @@
  */
 
 import {
-    AISLE, FIRST_SPOT, SESSION_AREA_MAX, SESSION_AREA_MIN, SESSION_AREA_SIZE, areaHolds, areasOverlap, groundSettled, isPlacedArea, nearestSpotOn, olderFirst, refusalOn, standPlaced, wholeCells,
+    AISLE, FIRST_SPOT, SESSION_AREA_MAX, SESSION_AREA_MIN, SESSION_AREA_SIZE, areaHolds, areasOverlap, autoHue, groundSettled, isPlacedArea, nearestSpotOn, numberOfId, olderFirst, refusalOn, standPlaced, wholeCells,
     type BoardExtent, type FixedSite, type GroundObstacle, type GroundRefusal, type PlacedSessionArea, type SessionArea,
 } from '@builderforce/creation-canvas-contract';
 import { GROUND_PER_PX } from '../field/boardGround';
@@ -178,16 +178,6 @@ export function boardSize(extent: BoardExtent): { w: number; h: number } {
     return wholeCells(w, h);
 }
 
-/** A whole number that is the id's own: what a session has for good, its colour and its seat, comes from it. */
-function numberOf(id: string): number {
-    let hash = 0;
-    for (let i = 0; i < id.length; i += 1) hash = (Math.imul(hash, 31) + id.charCodeAt(i)) >>> 0;
-    return hash;
-}
-
-/** A colour of its own, the same for everyone and for good. The golden angle keeps ids that differ little far apart in colour. */
-export const autoHue = (id: string): number => Math.round((numberOf(id) * 137.508) % 360) % 360;
-
 interface Size { w: number; h: number }
 type Areas = Map<string, PlacedSessionArea>;
 
@@ -261,7 +251,7 @@ function layOnSeats(rows: readonly SessionToLay[], obstacles: readonly GroundObs
     for (const row of seatless) {
         const listed = listedSize(row), isOut = areas.has(row.id) || exceeds(sizeOf(row), listed);
         // A seat that is left empty is laid as if nobody had outgrown theirs: it is where it always was.
-        sit(row, firstFit(sizesFor(listed, false), ({ w, h }) => seats.seat(numberOf(row.id), w, h, isOut ? undefined : stood)), isOut);
+        sit(row, firstFit(sizesFor(listed, false), ({ w, h }) => seats.seat(numberOfId(row.id), w, h, isOut ? undefined : stood)), isOut);
     }
     for (const { row, seat } of outgrown) {
         const from = seat ?? FIRST_SPOT, whole = entered.has(row.id);

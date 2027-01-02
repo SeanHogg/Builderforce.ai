@@ -4,7 +4,7 @@
  * stronger. Flat (`Ribbons`), so any number of sessions is one draw. Design units. Pure.
  */
 
-import { sessionTone } from '../../../viewSpec/sessions/worldSessions';
+import { sessionTone } from '@builderforce/creation-canvas-contract';
 import type { GroundRect } from '../../../viewSpec/worldEditing';
 import { toneOf, type GroundPoint, type Ribbons } from '../field/ribbons';
 

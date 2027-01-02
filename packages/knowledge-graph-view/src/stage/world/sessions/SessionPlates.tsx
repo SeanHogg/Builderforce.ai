@@ -4,11 +4,12 @@
  * one read pass and one write pass.
  */
 
+import { sessionTone } from '@builderforce/creation-canvas-contract';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { U } from '../../../compute/tasks/placement/levelGeometry';
 import type { AgentWorldCopy } from '../../../viewSpec/agentWorldTypes';
 import { sessionFacts, sessionWayIn } from '../../../viewSpec/sessions/SessionList';
-import { sessionTone, type StandingSession } from '../../../viewSpec/sessions/worldSessions';
+import type { StandingSession } from '../../../viewSpec/sessions/worldSessions';
 import type { StageBus } from '../../anchor/stageBus';
 import { sizeWatch } from '../../sizeWatch';
 import { DRAWER_STRIP_PX, pinOnStage, type PlacedSign } from '../signs/keepOnStage';

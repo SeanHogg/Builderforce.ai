@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 /** regression: every session on the ground is drawn as an area of its own colour where it stands, and has a label that enters it. */
+import { sessionTone } from '@builderforce/creation-canvas-contract';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import type { Mesh } from 'three';
@@ -8,7 +9,7 @@ import type { Projector } from '@builderforce/stage3d/kit';
 import type { PlacedSessionArea } from '@builderforce/creation-canvas-contract';
 import { U } from '../../../compute/tasks/placement/levelGeometry';
 import { AGENT_WORLD_COPY_EN as copy } from '../../../viewSpec/agentWorldCopy';
-import { sessionTone, type StandingSession, type WorldSessionEntry, type WorldSessions } from '../../../viewSpec/sessions/worldSessions';
+import type { StandingSession, WorldSessionEntry, WorldSessions } from '../../../viewSpec/sessions/worldSessions';
 import { StageBusContext, type StageBus } from '../../anchor/stageBus';
 import { toneOf } from '../field/ribbons';
 import { WorkspaceSiteContext } from '../hq/siteContext';

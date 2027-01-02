@@ -61,4 +61,10 @@ describe('the chrome rect cache', () => {
         const { elements } = measureChrome(container);
         expect(elements).toEqual([document.querySelector('.aw-stage > .hud')]);
     });
+
+    it('regression: the top bar is watched too: a panel beside it moves what it holds without resizing any of it', () => {
+        document.body.innerHTML = '<div class="aw-stage"><div class="aw-topbar"><div class="aw-modes"></div></div><div id="plates"></div></div>';
+        const { elements } = measureChrome(document.getElementById('plates')!, '.aw-modes');
+        expect(elements).toEqual([document.querySelector('.aw-modes'), document.querySelector('.aw-topbar')]);
+    });
 });

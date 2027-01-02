@@ -1,7 +1,7 @@
 /** Merging two sessions in the panel: which one to merge with, then which name and colour stay and what becomes of the rest. */
 
 import { useMemo, type CSSProperties } from 'react';
-import { leftOutOfMerge, namesOf, type SessionContents } from '@builderforce/creation-canvas-contract';
+import { sessionTone, leftOutOfMerge, namesOf, type SessionContents } from '@builderforce/creation-canvas-contract';
 import { fillTemplate } from '../../template';
 import type { AgentWorldCopy } from '../agentWorldCopyTypes';
 import { mergeNow, startSessionMerge, type ManagedSessions } from './sessionActions';
@@ -9,7 +9,7 @@ import { useDeskState, type SessionTask } from './sessionDesk';
 import { canMerge, planSessionMerge, type SessionMergePlan } from './sessionMoves';
 import { useSessionContents } from './useSessionContents';
 import { WhenRead } from './WhenRead';
-import { sessionTone, type StandingSession, type WorldSessionEntry } from './worldSessions';
+import type { StandingSession, WorldSessionEntry } from './worldSessions';
 
 const toneOf = ({ stand }: StandingSession): CSSProperties => ({ '--session-tone': sessionTone(stand.area.hue) }) as CSSProperties;
 

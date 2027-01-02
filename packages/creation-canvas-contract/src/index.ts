@@ -5,6 +5,7 @@ export * from './talktrack.js';
 export * from './world.js';
 export * from './objectFootprint.js';
 export * from './sessionArea.js';
+export * from './sessionColour.js';
 export * from './sessionMarks.js';
 // The World's ground as facts and the one rule for what may stand on it: the World lays by it, the API refuses by it.
 export * from './worldGround/index.js';

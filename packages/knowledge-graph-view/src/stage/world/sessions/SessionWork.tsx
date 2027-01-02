@@ -4,6 +4,7 @@
  * out of the way meanwhile. Mounted only while there is something to draw.
  */
 
+import { sessionTone } from '@builderforce/creation-canvas-contract';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useThree } from '@react-three/fiber';
 import { pushEscapeLayer, rigOf } from '@builderforce/stage3d/kit';
@@ -15,7 +16,7 @@ import { isGroundTask, useDeskState, type GroundTask, type SessionAim, type Sess
 import { DRAG_SNAP, FIRST_REACH, aimAt, aimDrawn, inHand, inTheWayOf, middleOf, planSessionMerge, selvesOf, standingOf } from '../../../viewSpec/sessions/sessionMoves';
 import { withDecorations } from '../../../viewSpec/sessions/decorAlong';
 import { whyNotThere } from '../../../viewSpec/sessions/sessionWords';
-import { sessionTone, standsOnGround } from '../../../viewSpec/sessions/worldSessions';
+import { standsOnGround } from '../../../viewSpec/sessions/worldSessions';
 import type { StageBus } from '../../anchor/stageBus';
 import { holdGround } from '../../interaction/groundHold';
 import { useOverlayRoot } from '../../interaction/overlayRoot';

@@ -2,6 +2,7 @@
 /** The sessions under Idea come from the device's replica as well as the server: a board made a moment ago, or offline, is listed. */
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { autoHue, sessionTone } from '@builderforce/creation-canvas-contract';
 
 const world = vi.hoisted(() => ({
   pathname: '/dashboard',
@@ -37,6 +38,7 @@ vi.mock('@/lib/pendingWork', () => ({
 }));
 
 const { SessionRows } = await import('./SessionRows');
+const { noteSessionHues } = await import('@/lib/canvas/sessionHues');
 const { clearActiveCanvasSync, setActiveCanvasSync } = await import('@/lib/activeCanvasSyncStatus');
 
 const entry = (id: string, title: string) => ({ sessionId: id, title, updatedAt: '2026-11-25T00:00:00.000Z' });
@@ -136,6 +138,21 @@ describe('the sessions of the device and of the server', () => {
     render(<SessionRows />);
     await screen.findByRole('link', { name: /Offline tied/ });
     expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/create?filter=all', '/create/offline-tied', '/create/other']);
+  });
+});
+
+describe('a session\'s dot', () => {
+  const dotOf = async (name: RegExp) => (await screen.findByRole('link', { name })).querySelector<HTMLElement>('.nav-item__dot')!.style.background;
+  const asDrawn = (hue: number) => { const el = document.createElement('i'); el.style.background = sessionTone(hue); return el.style.background; };
+
+  it('regression: has the colour of the session\'s area in the World, the one somebody gave it or the one its id gives', async () => {
+    world.drafts = [entry('given', 'Given'), entry('own', 'Own')];
+    render(<SessionRows />);
+    expect(await dotOf(/Given/)).toBe(asDrawn(autoHue('given')));
+    act(() => noteSessionHues(new Map([['given', 200]])));
+    expect(await dotOf(/Given/)).toBe(asDrawn(200));
+    expect(await dotOf(/Own/)).toBe(asDrawn(autoHue('own')));
+    expect(asDrawn(200)).not.toBe('');
   });
 });
 

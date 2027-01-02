@@ -4,13 +4,13 @@
  */
 
 import {
-    SESSION_AREA_MAX, SESSION_AREA_MIN, SESSION_AREA_SIZE, groundSettled, mergeShift, middleOf, type BoardShift, type PlacedSessionArea, type SessionAreaRect,
+    autoHue, SESSION_AREA_MAX, SESSION_AREA_MIN, SESSION_AREA_SIZE, groundSettled, mergeShift, middleOf, type BoardShift, type PlacedSessionArea, type SessionAreaRect,
 } from '@builderforce/creation-canvas-contract';
 import { GROUND_PER_PX } from '../../stage/world/field/boardGround';
 import type { GroundPoint } from '../../stage/world/field/ribbons';
 import { resizedFrom, type ResizeSide } from '../../stage/world/field/resizeSides';
 import {
-    autoHue, clampResize, groundRectOfArea, groundRefusal, mergedAreaPlan, nearestSpot, sessionObstacles, type GroundObstacle,
+    clampResize, groundRectOfArea, groundRefusal, mergedAreaPlan, nearestSpot, sessionObstacles, type GroundObstacle,
 } from '../../stage/world/sessions/sessionGround';
 import type { GroundTask, SessionAim } from './sessionDesk';
 import { standsOnGround, type StandingSession, type WorldSessionEntry, type WorldSessions } from './worldSessions';

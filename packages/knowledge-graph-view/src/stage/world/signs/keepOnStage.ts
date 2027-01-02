@@ -23,6 +23,8 @@ export interface KeepOptions {
     bottom?: number;
     /** A sign with others in its way hides instead of dropping below them, where it would name its neighbour. */
     still?: boolean;
+    /** The stage's own controls, which even a `still` sign steps below: they name nothing. */
+    controls?: readonly PlacedSign[];
     /** A sign whose object is on the stage slides in from the edge it would cross, instead of hiding (a town on a phone). */
     slide?: boolean;
 }
@@ -83,14 +85,15 @@ export function keepOnStage(at: { x: number; y: number; ok: boolean }, size: { w
  * its object is on the stage. Pushes the result onto `placed`. Pure.
  */
 export function pinOnStage(at: { x: number; y: number; ok: boolean }, size: { width: number; height: number }, stage: { width: number; height: number },
-    placed: PlacedSign[], options: Pick<KeepOptions, 'hud' | 'rail' | 'left' | 'still' | 'slide'> = {}): { x: number; y: number } | null {
+    placed: PlacedSign[], options: Pick<KeepOptions, 'hud' | 'rail' | 'left' | 'still' | 'slide' | 'controls'> = {}): { x: number; y: number } | null {
     if (!at.ok) return null;
     const half = size.width / 2, h = size.height;
     const left = options.left ?? 0, right = stage.width - (options.rail ?? RAIL_PX), top = options.hud ?? HUD_PX;
     const x = options.slide && at.x > 0 && at.x < stage.width ? stageX(at.x, half, stage.width, options) : at.x;
     if (x - half < left || x + half > right) return null;
-    const y = belowOthers(placed, x, at.y, half + MARGIN, h);
-    if (y - h < top || y > stage.height || (options.still && y !== at.y)) return null;
+    const own = options.controls ? belowOthers(options.controls, x, at.y, half + MARGIN, h) : at.y;
+    const y = belowOthers(placed, x, own, half + MARGIN, h);
+    if (y - h < top || y > stage.height || (options.still && y !== own)) return null;
     placed.push({ x, y, h, half: half + MARGIN });
     return { x, y };
 }
