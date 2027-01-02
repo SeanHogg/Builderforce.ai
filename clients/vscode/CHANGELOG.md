@@ -2,6 +2,12 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.373]
+
+- With many sessions, their labels no longer pile up over the towns and the sea: a label without room hides until you zoom in, and All sessions lists every one.
+- Agents' name plates keep off the towns' signs.
+- The message box is always inside the Brain panel, and keeps what you typed when you close and reopen it.
+
 ## [2026.11.372]
 
 - Corrections to the build of 2026.11.371; nothing else changes.

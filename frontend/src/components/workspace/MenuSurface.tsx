@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { Icon, type IconName } from '@/components/ui/Icon';
 
 /**
  * The session bar's dropdown chrome — one surface, one item shape, one divider.
@@ -68,6 +69,14 @@ export function menuItemStyle(active: boolean): CSSProperties {
     fontWeight: active ? 600 : 400,
     textDecoration: 'none',
   };
+}
+
+/**
+ * What a row shows: its icon, then its words. The host's rules dress the row, its `span` being the icon's place; the words are a
+ * `bdi` (names people typed), which a host can cut with an ellipsis.
+ */
+export function MenuRowFace({ icon, children }: { icon: IconName; children: ReactNode }) {
+  return <><span aria-hidden="true"><Icon name={icon} size={14} /></span><bdi>{children}</bdi></>;
 }
 
 /** Secondary line under a menu item's label (timestamp, status, hint). */

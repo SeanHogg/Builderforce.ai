@@ -17,7 +17,13 @@ import { placedSignsOf } from '../signs/placedSigns';
 import { applySignWrites,SignSizes, type SignWrite } from '../signs/signFrame';
 import './sessionPlates.css';
 
-const CLEAR_DRAWER = { left: DRAWER_STRIP_PX } as const;
+/**
+ * A label without room at its own area hides; stepping down, many of them cover the towns and the sea. Zooming in gives it room, and
+ * All sessions lists every one. Those that wait for the person are placed early, and hide too: several would still cascade.
+ */
+const AT_ITS_AREA = { left: DRAWER_STRIP_PX, still: true } as const;
+/** The session the person is in keeps its label: it steps below what is in its way. */
+const ENTERED = { left: DRAWER_STRIP_PX } as const;
 /** More labels than this at once are no help to anybody: zoomed in, each session has its own, and All sessions lists them. */
 export const MOST_LABELS = 40;
 
@@ -63,14 +69,14 @@ export function SessionPlates({ bus, sessions, entered, copy, onEnter }: Session
             if (!el) continue;
             anchor.ok = placed.length < most && projector.project((area.x + area.w / 2) * U, 0, area.y * U, xy);
             anchor.x = xy[0]!; anchor.y = xy[1]!;
-            const at = anchor.ok ? pinOnStage(anchor, sizes.get(el), projector, placed, CLEAR_DRAWER) : null;
+            const at = anchor.ok ? pinOnStage(anchor, sizes.get(el), projector, placed, id === entered ? ENTERED : AT_ITS_AREA) : null;
             const write = writes[count] ??= { el, hidden: true };
             write.el = el; write.hidden = !at; write.at = at;
             count += 1;
         }
         writes.length = count;
         if (applySignWrites(writes, sizes)) bus.invalidate();
-    }, [bus, frame, inTurn, sizes]);
+    }, [bus, entered, frame, inTurn, sizes]);
     useLayoutEffect(() => { move(); return bus.onFrame(move); }, [move, bus]);
     return <div className="aw-session-plates">
         {sessions.map((session) => {

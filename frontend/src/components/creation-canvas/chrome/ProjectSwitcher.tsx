@@ -8,6 +8,7 @@ import { HeaderFold, useHeaderFolded } from '@builderforce/knowledge-graph-view'
 import { Icon } from '@/components/ui/Icon';
 import { useNewCanvas } from '@/components/navigation/useNewCanvas';
 import { useRecentBoards } from '@/components/navigation/useRecentBoards';
+import { MenuRowFace, MenuSectionLabel } from '@/components/workspace/MenuSurface';
 import { useOptionalProjectScope } from '@/lib/ProjectScopeContext';
 import { useCanvasBoardBridge } from '../canvasBoardBridge';
 import { StudioPopover } from './StudioPopover';
@@ -30,27 +31,34 @@ export interface ProjectSwitcherProps {
 const SWITCHER_LIMIT = 8;
 
 /** Mounted only while the menu is open, so nothing is fetched until somebody asks. */
-function SwitcherList({ currentId, close, onExitToLibrary, onShare }: { currentId: string | null; close: () => void; onExitToLibrary?: () => void; onShare?: () => void }) {
+function SwitcherList({ currentId, close, onExitToLibrary, onShare, children }: { currentId: string | null; close: () => void; onExitToLibrary?: () => void; onShare?: () => void; children?: ReactNode }) {
   const t = useTranslations('creationCanvas.studioHeader');
   const projectId = useOptionalProjectScope()?.currentProjectId ?? null;
   const { entries, loading, failed } = useRecentBoards(projectId);
   const { newCanvas } = useNewCanvas(close);
   const shown = entries.slice(0, SWITCHER_LIMIT);
-  return <div className={styles.switcherList}>
-    <strong>{t('yourApps')}</strong>
-    {failed && <p role="alert">{t('loadFailed')}</p>}
-    {!loading && !failed && shown.length === 0 && <p>{t('noApps')}</p>}
-    {shown.map((entry) => <Link
-      key={entry.id}
-      href={canvasSessionPath(entry.id)}
-      className={styles.switcherRow}
-      aria-current={entry.id === currentId ? 'page' : undefined}
-      onClick={close}
-    >{entry.title}</Link>)}
+  return <div className={styles.menu}>
+    <div role="group" aria-label={t('recentSessions')} className={styles.menuSection} data-testid="project-switcher-sessions">
+      <MenuSectionLabel>{t('recentSessions')}</MenuSectionLabel>
+      {failed && <p role="alert">{t('loadFailed')}</p>}
+      {!loading && !failed && shown.length === 0 && <p>{t('noSessions')}</p>}
+      <div className={styles.menuRows} data-scrolls="">
+        {shown.map((entry) => <Link
+          key={entry.id}
+          href={canvasSessionPath(entry.id)}
+          title={entry.title}
+          aria-current={entry.id === currentId ? 'page' : undefined}
+          onClick={close}
+        ><MenuRowFace icon="canvas">{entry.title}</MenuRowFace></Link>)}
+      </div>
+    </div>
     <WorldSites close={close} />
-    <button type="button" className={styles.switcherRow} onClick={newCanvas}><Icon name="plus" size={14} />{t('newApp')}</button>
-    {onShare && <button type="button" className={styles.switcherRow} data-testid="project-switcher-share" onClick={() => { close(); onShare(); }}><Icon name="share-canvas" size={14} />{t('share')}</button>}
-    {onExitToLibrary && <button type="button" className={styles.switcherRow} onClick={() => { close(); onExitToLibrary(); }}>{t('back')}</button>}
+    <div className={`${styles.menuSection} ${styles.menuRows}`}>
+      <button type="button" onClick={newCanvas}><MenuRowFace icon="plus">{t('newSession')}</MenuRowFace></button>
+      {onShare && <button type="button" data-testid="project-switcher-share" onClick={() => { close(); onShare(); }}><MenuRowFace icon="share-canvas">{t('share')}</MenuRowFace></button>}
+      {onExitToLibrary && <button type="button" onClick={() => { close(); onExitToLibrary(); }}><MenuRowFace icon="folder">{t('back')}</MenuRowFace></button>}
+      {children}
+    </div>
   </div>;
 }
 
@@ -58,22 +66,24 @@ function SwitcherList({ currentId, close, onExitToLibrary, onShare }: { currentI
 function WorldSites({ close }: { close: () => void }) {
   const sites = useWorldProjectSites();
   if (!sites || sites.sites.length === 0) return null;
-  return <div role="group" aria-label={sites.heading} data-testid="project-switcher-sites">
-    <strong>{sites.heading}</strong>
-    {sites.sites.map((site) => <button
-      key={site.rootId}
-      type="button"
-      className={styles.switcherRow}
-      aria-current={site.rootId === sites.current ? 'true' : undefined}
-      onClick={() => { sites.selectRoot(site.rootId); close(); }}
-    ><Icon name="globe" size={14} />{site.title}</button>)}
+  return <div role="group" aria-label={sites.heading} className={styles.menuSection} data-testid="project-switcher-sites">
+    <MenuSectionLabel>{sites.heading}</MenuSectionLabel>
+    <div className={styles.menuRows} data-scrolls="">
+      {sites.sites.map((site) => <button
+        key={site.rootId}
+        type="button"
+        title={site.title}
+        aria-current={site.rootId === sites.current ? 'true' : undefined}
+        onClick={() => { sites.selectRoot(site.rootId); close(); }}
+      ><MenuRowFace icon="globe">{site.title}</MenuRowFace></button>)}
+    </div>
   </div>;
 }
 
 /**
- * THE PROJECT MENU, the header's first part: the project's name, and behind it the workspace, your other apps, this project's sites,
- * a new one and the library. With no project chosen it says so: the session's own name stands once, where you are. While the World
- * is on screen it is also the World's (`pop:proj`).
+ * THE PROJECT MENU, the header's first part: the project's name, and behind it the workspace, your recent sessions, this project's
+ * sites, and what you can do: a new session, share, the library, make this session a project. With no project
+ * chosen it says so: the session's own name stands once, where you are. While the World is on screen it is also the World's (`pop:proj`).
  */
 export function ProjectSwitcher({ currentId, showProjectActions, onExitToLibrary, onShare, workspace }: ProjectSwitcherProps) {
   const t = useTranslations('creationCanvas.studioHeader');
@@ -93,10 +103,11 @@ export function ProjectSwitcher({ currentId, showProjectActions, onExitToLibrary
     {(close) => <>
       <HeaderFold onLeave={close} />
       {workspace && <div className={headerStyles.workspace}>{workspace}</div>}
-      <SwitcherList currentId={currentId} close={close} onExitToLibrary={onExitToLibrary} onShare={onShare} />
-      {showProjectActions && (
-        <CanvasAppPanel sessionId={awaitingServer ? null : currentId} onOpenChange={(next) => { setDrawerOpen(next); if (!next) close(); }} />
-      )}
+      <SwitcherList currentId={currentId} close={close} onExitToLibrary={onExitToLibrary} onShare={onShare}>
+        {showProjectActions && (
+          <CanvasAppPanel sessionId={awaitingServer ? null : currentId} onOpenChange={(next) => { setDrawerOpen(next); if (!next) close(); }} />
+        )}
+      </SwitcherList>
     </>}
   </StudioPopover></span>;
 }

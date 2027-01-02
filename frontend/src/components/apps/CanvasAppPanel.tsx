@@ -36,9 +36,9 @@
  * is the one already on the stage, and a document load would tear it down.
  *
  * ── WHERE THE TRIGGER IS DRAWN ───────────────────────────────────────────────
- * A row in the canvas's ••• sheet, not a worded button in the command bar: a
- * board becomes one project, ONCE, so it does not earn permanent width beside
- * the actions somebody presses all day.
+ * A row in the canvas's ••• sheet and in the header's project menu, not a worded
+ * button in the command bar: a board becomes one project, ONCE, so it does not
+ * earn permanent width beside the actions somebody presses all day.
  *
  * It carries no chrome class of its own, which is the same decision
  * `CanvasSessionActions variant="tiles"` makes for the session actions it puts in
@@ -53,6 +53,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { SlideOutPanel } from '@/components/SlideOutPanel';
+import { MenuRowFace } from '@/components/workspace/MenuSurface';
 import {
   canConvertSession,
   embeddedAppsApi,
@@ -155,7 +156,6 @@ export function CanvasAppPanel({ sessionId, onOpenChange }: CanvasAppPanelProps)
   const addressUsable = !!availability?.label && availability.available;
 
   const label = app ? t('triggerOpen', { name: app.name }) : t('triggerConvert');
-  const glyph = app ? '◆' : '+';
   const setPanel = (next: boolean) => { setOpen(next); onOpenChange?.(next); };
 
   return (
@@ -170,7 +170,7 @@ export function CanvasAppPanel({ sessionId, onOpenChange }: CanvasAppPanelProps)
         aria-haspopup="dialog"
         aria-expanded={open}
       >
-        <span aria-hidden="true">{glyph}</span>{label}
+        <MenuRowFace icon="project">{label}</MenuRowFace>
       </button>
 
       <SlideOutPanel

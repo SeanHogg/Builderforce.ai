@@ -10,8 +10,8 @@ import { sizeWatch, type SizeWatch } from '../sizeWatch';
 
 export type { SizeWatch };
 
-/** The chrome the plates avoid. */
-export const CHROME = '.hud, .aw-zoomrail, .aw-sign, .aw-lot-sign, .aw-session-plate, .aw-topbar > *';
+/** The chrome the plates avoid. `.aw-place-plate` is a town's sign and a place's. */
+export const CHROME = '.hud, .aw-zoomrail, .aw-sign, .aw-lot-sign, .aw-place-plate, .aw-session-plate, .aw-topbar > *';
 
 /** Each visible chrome element's box, relative to `container`, and the elements to watch: those, and the top bar, which a panel beside it moves with all it holds. */
 export function measureChrome(container: HTMLElement, selector = CHROME): { boxes: ScreenBox[]; elements: HTMLElement[] } {
