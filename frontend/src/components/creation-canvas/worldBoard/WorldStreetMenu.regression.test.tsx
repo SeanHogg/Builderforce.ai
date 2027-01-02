@@ -19,18 +19,25 @@ const node = (id: string, title: string, data: object = { kind: 'note' }) => ({ 
 const nodes = [node('a', 'Brief'), node('b', 'Draft'), node('s', 'Decide', { kind: 'flowStep', stepKind: 'branch' })];
 const JOINED: Edge[] = [{ id: 'ab', source: 'a', target: 'b', label: 'feeds' }];
 
-/** The bar over a board where a connection that is made is really there afterwards. */
+/** The bar over a board where a connection that is made, turned round or taken away really is so afterwards. */
 function Board({ selected, first }: { selected: string[]; first: Edge[] }) {
   const [edges, setEdges] = useState(first);
   const [street, setStreet] = useState<OpenStreet | null>(null);
   const connect = (made: { source: string; target: string }) => { onConnect(made); setEdges((now) => [...now, { id: 'new', label: 'reference', ...made } as Edge]); };
+  const reverse = (id: string) => { reverseConnection(id); setEdges((now) => now.map((edge) => (edge.id === id ? { ...edge, source: edge.target, target: edge.source } : edge))); };
+  /** Refused, the connection is still there, as with the real one (`useConnectionEdits`). */
+  const remove = (id: string) => {
+    const done = removeConnection(id);
+    if (done !== false) setEdges((now) => now.filter((edge) => edge.id !== id));
+    return done;
+  };
   return <CanvasTestValues
     board={{ nodes, edges } as never}
     boardState={{ surface: 'room', surfaceOrigin: null, phoneViewport: false, presentMode: false, objectPickerOpen: false, drawing: null, canvasGesture: 'pan', street, setStreet, closeMoreMenu: vi.fn(), setTemplateOpen: vi.fn(), toggleMoreMenu: vi.fn(), stopTalktrack: null, talktrackOpen: false } as never}
     sessionState={{ dockPanel: null, openCardId: null } as never}
     runtime={{ cardsEditable: true, effectiveSelectedIds: selected } as never}
     host={{}}
-    actions={{ handlers: {}, files: {}, editing: {}, interaction: { onConnect: connect, renameConnection, reverseConnection, removeConnection: (id: string) => { removeConnection(id); setEdges((now) => now.filter((edge) => edge.id !== id)); } }, brain: {} } as never}
+    actions={{ handlers: {}, files: {}, editing: {}, interaction: { onConnect: connect, renameConnection, reverseConnection: reverse, removeConnection: remove }, brain: {} } as never}
   ><WorldObjectBar /></CanvasTestValues>;
 }
 const open = (selected: string[], first: Edge[] = []) => {
