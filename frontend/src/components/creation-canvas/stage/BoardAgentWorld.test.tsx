@@ -7,8 +7,8 @@ import { BoardAgentWorld } from './BoardAgentWorld';
 
 vi.mock('./CanvasDockContent', () => ({ CanvasDockContent: () => null }));
 vi.mock('../canvasLazyPanels', () => ({
-  CanvasWorldSurface: ({ places, onPlace, tools }: CanvasWorldSurfaceProps) => (
-    <>{tools}{places?.map(place => (
+  CanvasWorldSurface: ({ places, onPlace }: CanvasWorldSurfaceProps) => (
+    <>{places?.map(place => (
       <button key={place.id} data-testid={place.id} onClick={() => onPlace?.(place.id)}>{place.title}</button>
     ))}</>
   ),
@@ -27,7 +27,7 @@ it('regression: World places open the current board and its objects through thei
     controls={{ connectedAccountGate }}
     runtime={{ sessionApp: { apps: [], selectApp: vi.fn(), startNewApp: vi.fn() } } as never}
   >
-    <BoardAgentWorld reading="knowledge" background={false} projectId={35} tools={<textarea aria-label="Composer" />} />
+    <BoardAgentWorld reading="knowledge" background={false} projectId={35} />
   </CanvasTestValues>);
 
   fireEvent.click(screen.getByRole('button', { name: 'Yard' }));
@@ -40,7 +40,8 @@ it('regression: World places open the current board and its objects through thei
   expect(connectedAccountGate).toHaveBeenCalledOnce();
   fireEvent.click(screen.getByTestId('tour'));
   expect(present).toHaveBeenCalledOnce();
-  expect(screen.getAllByRole('textbox')).toHaveLength(1);
+  // The chat is the Brain's: the World draws no text box of its own.
+  expect(screen.queryByRole('textbox')).toBeNull();
 });
 
 it('regression: with no app, App opens the choice of what to make; with apps, each is a kiosk and App makes a new one', () => {
