@@ -1,4 +1,5 @@
 import { stripComments } from '../../../packages/agent-tools/src/scan/stripComments.mjs';
+import { isTestSourceName } from '../../../scripts/lib/moduleNames.mjs';
 
 /**
  * Token PREFIXES supplied by a host we do not control, so they are referenced
@@ -39,6 +40,8 @@ export const designTokenRule = {
     const violations = [];
 
     for (const file of files) {
+      // A `var()` a test quotes from another package's sheet styles nothing here.
+      if (isTestSourceName(file)) continue;
       // Strip comments so documentation like `var(--token)` is not read as code.
       const text = stripComments(texts.get(file)).replace(JSDOC_LINE, '');
 

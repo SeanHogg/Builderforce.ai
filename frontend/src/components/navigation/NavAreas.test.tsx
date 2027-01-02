@@ -11,10 +11,10 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: state.signedIn }) }));
 vi.mock('@/lib/destinations/useDestinations', () => ({ useNavGroups: () => NAV_GROUPS.filter((group) => !group.superadminOnly) }));
-// What a guest may open is the routing's to decide (`destinationReachable`): here one place is closed to them.
+// What a guest may open is the routing's to decide (`destinationReachable`): here only the marketplace is open to them.
 vi.mock('@/lib/destinations/useNavPlaces', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/destinations/useNavPlaces')>()),
-  hrefReachable: (href: string, signedIn: boolean) => signedIn || !href.startsWith('/insights'),
+  hrefReachable: (href: string, signedIn: boolean) => signedIn || href.startsWith('/marketplace'),
 }));
 // Idea's own rows are `SessionRows*.test.tsx`'s.
 vi.mock('./SessionRows', () => ({ SessionRows: () => null }));

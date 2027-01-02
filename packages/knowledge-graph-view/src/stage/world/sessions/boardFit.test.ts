@@ -26,7 +26,7 @@ function open(rows: readonly SessionToLay[], extent: BoardExtent | null, corner:
     const entered = new Set([rows[0]!.id]), before = laySessions(rows, taken, entered).map(({ stand }) => stand);
     const others = rows.slice(1).map((row, i) => ({ id: row.id, title: row.title, area: areaOf(before[i + 1]) }));
     const fit = fitBoard({ stand: before[0]!, corner, extent, held, mayStand: (area) => !groundRefusal(area, sessionObstacles(others, taken)) });
-    const fitted = [{ ...rows[0]!, size: fit.size, ...(fit.spot && { spot: fit.spot }) }, ...rows.slice(1)];
+    const fitted = [{ ...rows[0]!, size: fit.size, spot: fit.spot }, ...rows.slice(1)];
     return { before, fit, fitted, after: laySessions(fitted, taken, entered).map(({ stand }) => stand) };
 }
 

@@ -22,7 +22,9 @@ if (failed.length) {
   // On GitHub each failed guard is an annotation too, so the reason can be read without opening the log.
   if (process.env.GITHUB_ACTIONS) {
     const escaped = (text) => text.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
-    for (const { name, output } of failed) process.stdout.write(`::error title=${name}::${escaped(output.slice(-6000).trim()) || 'failed without output'}\n`);
+    // A guard says what is wrong first, or after a long list: both ends are kept.
+    const ends = (text) => (text.length > 4000 ? `${text.slice(0, 2000)}\n…\n${text.slice(-2000)}` : text);
+    for (const { name, output } of failed) process.stdout.write(`::error title=${name}::${escaped(ends(output.trim())) || 'failed without output'}\n`);
   }
   process.stdout.write(`Failed: ${failed.map((r) => r.name).join(', ')}\n`);
   process.exit(1);
