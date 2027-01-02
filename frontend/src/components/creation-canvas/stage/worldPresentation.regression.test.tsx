@@ -20,7 +20,6 @@ describe('regression: presenting keeps the Brain, and shows the presentation in 
 
   it.each([true, false])('regression: the ONE composer stays where it is placed (presenting: %s)', (presenting) => {
     expect(composerShown({ placement: 'docked', presenting })).toBe(true);
-    expect(composerShown({ placement: 'float', presenting })).toBe(true);
     expect(composerShown({ placement: 'closed', presenting })).toBe(false);
   });
 

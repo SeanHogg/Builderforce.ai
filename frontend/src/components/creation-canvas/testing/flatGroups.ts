@@ -13,9 +13,9 @@ export const BOARD_GROUPS = {
 } as const;
 
 export const BOARD_STATE_GROUPS = {
-  refs: ['shellRef', 'hydratedRef', 'revisionRef', 'commitRevision', 'revealObjectRef', 'composerDockRef', 'topChromeSpaceRef', 'inFlightRequestRef', 'inFlightUseCaseIdRef', 'turnScopeRef', 'turnToolCallsRef', 'lastSavedGraphRef', 'sessionOpenCorrelationRef', 'currentGraphRef', 'saveInFlightRef', 'activePresenceInitializedRef', 'activeMemberIdsRef', 'viewportRef', 'cursorRef', 'liveSocketRef', 'pendingViewportRef', 'pendingFocusRef', 'initialPromptSubmittedRef', 'modelComparisonStartedRef', 'autoApplyRef'],
+  refs: ['shellRef', 'hydratedRef', 'revisionRef', 'commitRevision', 'revealObjectRef', 'topChromeSpaceRef', 'inFlightRequestRef', 'inFlightUseCaseIdRef', 'turnScopeRef', 'turnToolCallsRef', 'lastSavedGraphRef', 'sessionOpenCorrelationRef', 'currentGraphRef', 'saveInFlightRef', 'activePresenceInitializedRef', 'activeMemberIdsRef', 'viewportRef', 'cursorRef', 'liveSocketRef', 'pendingViewportRef', 'pendingFocusRef', 'initialPromptSubmittedRef', 'modelComparisonStartedRef', 'autoApplyRef'],
   revision: ['revision'],
-  surface: ['comparisonModelIds', 'setSurfaceState', 'surfaceTarget', 'surfaceOrigin', 'surface', 'exitSurface', 'surfaceDef', 'setSurface', 'promptPlacement', 'setPromptPlacement', 'barCollapsed', 'setBarCollapsed', 'phase', 'setPhase', 'phaseReadiness', 'settleLoadedPhase'],
+  surface: ['comparisonModelIds', 'setSurfaceState', 'surfaceTarget', 'surfaceOrigin', 'surface', 'exitSurface', 'surfaceDef', 'setSurface', 'barCollapsed', 'setBarCollapsed', 'phase', 'setPhase', 'phaseReadiness', 'settleLoadedPhase'],
   menus: ['shareOpen', 'setShareOpen', 'closeShareSheet', 'moreOpen', 'setMoreOpen', 'closeMoreMenu', 'toggleMoreMenu', 'actionsOpen', 'closeActionsSheet', 'toggleActionsSheet', 'closeActionMenus'],
   templates: ['templateOpen', 'setTemplateOpen', 'templateBrowser', 'serverTemplates', 'setServerTemplates', 'framePresets', 'setFramePresets', 'inviteDraft'],
   panels: ['openObjectPicker', 'setNodePanel', 'openNodeInspector', 'openNodePanel', 'setObjectPicker', 'openInsertPicker', 'nodePanel', 'anchorFrom', 'objectPicker', 'objectPickerOpen', 'inspectorFocus', 'setInspectorFocus'],
@@ -50,7 +50,7 @@ export const RUNTIME_GROUPS = {
 } as const;
 
 export const CHAT_GROUPS = {
-  placement: ['brainDockDrawn', 'effectivePromptPlacement', 'promptInBrainPanel', 'promptControlProps', 'promptMoves'],
+  placement: ['brainDockDrawn', 'effectivePromptPlacement', 'promptInBrainPanel', 'reveal'],
   agentDeclaration: ['agentDeclaration'],
   composer: ['composer'],
   conversation: ['conversation'],

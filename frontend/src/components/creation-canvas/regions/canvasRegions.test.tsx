@@ -13,7 +13,6 @@ const topChrome = vi.hoisted(() => vi.fn());
 vi.mock('../chrome/CanvasTopChrome', () => ({ CanvasTopChrome: (props: Record<string, unknown>) => { topChrome(props); return <header data-testid="top-chrome" />; } }));
 vi.mock('../chrome/CanvasDesktopCommandBar', () => ({ CanvasDesktopCommandBar: () => null }));
 vi.mock('../chrome/AppHealthPill', () => ({ AppHealthPill: () => null }));
-vi.mock('../chrome/PromptPlacementControl', () => ({ PromptPlacementControl: () => null }));
 vi.mock('../chrome/CanvasInviteSheet', () => ({ CanvasInviteSheet: () => null }));
 vi.mock('../chrome/CanvasBoardMenu', () => ({ CanvasBoardMenu: () => null }));
 vi.mock('../chrome/CanvasTemplateMenu', () => ({ CanvasTemplateMenu: () => null }));
@@ -86,7 +85,6 @@ describe('regions render from their providers, with no props', () => {
     boardState: { title: 'Plan', surface: 'room', surfaceDef: { worldReading: 'room' }, setSurface: vi.fn(), barCollapsed: false, phoneViewport: false, presentMode: false } as never,
     runtime: { lensDef: { chrome: lensChrome }, showApp: vi.fn(), lockBlocked: false, sessionApp: { app: null }, sharedRoom: {}, inRoom: false, currentUserId: null, allMembers: [], pendingInvitations: [], sectionTour: { openOffer: vi.fn() } } as never,
     actions: { handlers, interaction: {}, intake: {}, files: {}, view: {}, brain: { rosterMembers: [], seatedAgents: [] } } as never,
-    chat: { promptControlProps: null } as never,
   });
 
   it('regression: the header draws the top chrome from the providers and carries no Publish/Stop or status chip', () => {
@@ -133,14 +131,14 @@ describe('regions render from their providers, with no props', () => {
     expect(screen.getByTestId('inspector')).toBeInTheDocument();
   });
 
-  it('regression: the composer region floats the ONE composer, and draws none when the prompt is docked in the Brain panel', () => {
+  it('regression: the phone actions stay available without a bottom composer', () => {
     const values = (promptInBrainPanel: boolean) => ({
       boardState: { surface: 'room', actionsOpen: false, closeActionsSheet: vi.fn(), setObjectPicker: vi.fn(), setNodePanel: vi.fn() } as never,
       actions: { handlers } as never,
       chat: { promptInBrainPanel, composer: <div data-testid="composer" /> } as never,
     });
     render(<CanvasTestValues {...values(false)}><CanvasComposerRegion /></CanvasTestValues>);
-    expect(screen.getAllByTestId('composer')).toHaveLength(1);
+    expect(screen.queryByTestId('composer')).toBeNull();
     expect(screen.getByTestId('phone-actions')).toBeInTheDocument();
     cleanup();
     render(<CanvasTestValues {...values(true)}><CanvasComposerRegion /></CanvasTestValues>);

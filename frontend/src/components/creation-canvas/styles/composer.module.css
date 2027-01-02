@@ -10,9 +10,6 @@
 .worldRouting button { padding: 4px 8px; margin: 2px 6px 2px 0; border: 1px solid var(--bf-border); border-radius: 6px; }
 .worldRouting button:disabled { opacity: .65; }
 
-/* The run receipt, above the floating card. */
-.composerUtilities { display:flex; width:100%; min-width:0; align-items:flex-end; gap:12px; margin-bottom:8px; }
-
 /* Position the resize grip. PromptPanel draws the entire visible card. */
 .composerCard { position:relative; width:100%; min-width:0; }
 /* Scope is a chip in the card's tool row (the shell's `context`). The palette's
@@ -21,19 +18,8 @@
 .composerCard .scopeChip { border-color:var(--bf-border); background:transparent; color:var(--canvas-ink); }
 :global(html:not([data-theme='light'])) .composerCard .scopeChip { background:transparent; }
 
-/* The prompt is a page fixture, not part of the Brain surface:centred on the board
-   and bottom-aligned, which is where every chat product people already use puts it.
-   It shifts by exactly the width a docked Brain reserved, so it stays centred on
-   whatever board is left — and it never moves when Brain floats, docks, or closes.
-   Its side margins (`--prompt-corner` at most) shrink with the stage, never under 16px, so the prompt keeps its full
-   width (`--prompt-width`) for as long as the stage has it. Both are set on `.flowWrap` (CreationCanvas.module.css). */
-/* z-index ABOVE the floating chrome (`.floatCard`, 20): the prompt is the board's primary
-   input, and its own popovers — the model menu, the starting-point picker, the attachment
-   list — open upward out of it. Below the chrome, any of those that reached a card's band
-   was painted through by it. It no longer OVERLAPS the command bar (that band is measured
-   now), but "we calculated that they cannot touch" is not a reason to leave the more
-   important of the two underneath. */
-.composerDock { position:absolute; z-index:21; --prompt-margin:clamp(16px, (100% - var(--brain-dock-left, 0px) - var(--brain-dock-right, 0px) - var(--prompt-width)) / 2, var(--prompt-corner)); right:calc(var(--prompt-margin) + var(--brain-dock-right, 0px)); bottom:10px; left:calc(var(--prompt-margin) + var(--brain-dock-left, 0px)); box-sizing:border-box; width:auto; max-width:var(--prompt-width); margin-inline:auto; display:flex; flex-direction:column; align-items:center; }
+/* The transcript scrolls above this row in the Brain column. */
+.composerDock { display:flex; flex-direction:column; flex:none; box-sizing:border-box; min-width:0; width:100%; }
 /* The height grip: a full-width strip straddling the card's top edge, with a short
    bar that shows only on hover or focus. It used to be a knob sitting ON the border,
    over the first line of whatever was being typed. */
@@ -96,76 +82,10 @@
 /* The reusable PromptPanel owns the visible surface; this class only docks it. */
 .composer { background:transparent!important; border:0!important; box-shadow:none!important; padding:0!important; }
 
-/* Move-around-the-board, folded out of the left rail and into the one bar. It has no
-   rules of its own any more: the buttons wear `.sessionActionButton` and the group wears
-   `.barGroup`, which is the whole point — this used to be a near-copy of the session
-   button (28px vs 30px, its own hover, its own lit state) that a reader could tell apart
-   from the glyphs beside it without being able to say why. */
-
-/* ── THE PROMPT'S THREE PLACEMENTS ────────────────────────────────────────────────
-   `closed` is not styled: the composer is not rendered at all, which is the point — a
-   hidden-but-mounted prompt still steals the board's pointer events at its edges. */
-.promptChrome { display: flex; align-items: center; gap: 6px; width: 100%; padding: 0 4px 4px; }
-.promptChromeName {
-  flex: 1;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 650;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-  color: var(--canvas-muted);
-}
-.promptChrome button {
-  display: grid;
-  place-items: center;
-  width: max(24px, var(--bf-touch-min, 0px));
-  height: max(24px, var(--bf-touch-min, 0px));
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--canvas-muted);
-  cursor: pointer;
-}
-.promptChrome button:hover, .promptChrome button:focus-visible { background: var(--canvas-hover); color: var(--canvas-ink); }
-
-/* DOCKED — the prompt is a ROW INSIDE the Brain panel, not a card under it.
-   `BrainDock` renders the same node as its last child (see that file's header), so there
-   is nothing to position: it is in normal flow, full width, and the transcript above it
-   flexes to whatever is left. The panel's own padding and border are the prompt's, which
-   is what makes the column read as one chat rather than as a panel with something stuck
-   to its underside.
-
-   It used to be an absolutely positioned card at the dock's edge, with the dock shortened
-   by `--composer-space` to make room for it. That is two boxes claiming one edge, each
-   with its own border and its own header, and it needed a measurement to stop the panel
-   painting over the prompt entirely. Both went away with the positioning. */
-.composerDock[data-placement='docked'] {
-  position: static;
-  z-index: auto;
-  flex: none;
-  width: 100%;
-  max-width: none;
-  margin-inline: 0;
-  padding: 0;
-  align-items: stretch;
-}
 /* PHONE LAYOUT (<=767px) for this module's classes. Moved from CreationCanvas.module.css: the classes live
    here now, so a rule written there matched nothing (CSS-Module hashing). The shell is found by
    `data-canvas-shell` instead of a class. The editor host (`data-host="editor"`) keeps desktop chrome. */
 @media (max-width:767px) {
-  /* The phone composer docks against the bottom edge. */
-  :global([data-canvas-shell]:not([data-host='editor'])) .composerDock {
-  left:0; right:0; bottom:0; width:auto; min-width:0; max-width:none; margin-inline:0;
-      padding:8px 10px 10px;
-      border-top:1px solid var(--bf-border);
-      background:var(--bf-surface);
-      box-shadow:0 -10px 34px var(--canvas-shadow);
-  }
-  /* The drag handle and the float/dock control are desktop affordances: there is
-       nowhere on a 360px screen to drag a full-width card TO, and no Brain panel beside
-       the board to dock it into. Closing stays — it is the way to see the whole surface. */
-  :global([data-canvas-shell]:not([data-host='editor'])) .composerDock [data-testid='canvas-panel-drag-handle'] { display:none; }
   :global([data-canvas-shell]:not([data-host='editor'])) .composerActionsTrigger { display:grid; }
   :global([data-canvas-shell]:not([data-host='editor'])) .composerIntent { min-height:44px; }
   :global([data-canvas-shell]:not([data-host='editor'])) .composerIntentSegment { height:40px; padding:0 12px 0 10px; font-size:13px; }
@@ -175,9 +95,9 @@
   :global([data-canvas-shell]:not([data-host='editor'])) .scopeChip { max-width:120px; padding:0 8px; }
   :global([data-canvas-shell]:not([data-host='editor'])) .scopeChip select { width:100%; max-width:none; }
 }
-/* A finger: the grip is the free middle of the header row, between the prompt's name and the row's two buttons. Under
-   a run's own row it stays the thin strip: there is no free middle there. */
+/* Keep the touch target clear of the input and the last transcript row. */
 @media (max-width:767px) and (pointer:coarse) {
-  .promptChrome + .composerCard > .promptResizeHandle { top:-44px; right:94px; left:180px; height:44px; }
-  .promptChrome + .composerCard > .promptResizeHandle::after { top:38px; }
+  .composerCard { padding-top:40px; }
+  .composerCard > .promptResizeHandle { top:0; left:25%; right:25%; height:40px; }
+  .composerCard > .promptResizeHandle::after { top:18px; opacity:1; }
 }

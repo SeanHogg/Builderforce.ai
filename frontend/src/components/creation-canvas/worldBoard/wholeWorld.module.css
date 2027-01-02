@@ -41,6 +41,7 @@
 }
 
 .world {
+  --composer-space: 0px;
   position: relative;
   display: flex;
   flex: 1 1 auto;

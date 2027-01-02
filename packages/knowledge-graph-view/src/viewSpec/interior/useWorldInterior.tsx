@@ -8,7 +8,7 @@ import type { AgentWorldCopy } from '../agentWorldCopyTypes';
 import type { ObjectViewModel } from '../objectViewModel';
 import type { RigChrome, SceneChrome } from '../worldGraph';
 import type { HeadingStore } from '../worldHeading';
-import { InteriorPanel, type InteriorActions } from './InteriorPanel';
+import { InteriorPanel, interiorReadings, type InteriorActions } from './InteriorPanel';
 import { frameOfPart, joinScene, levelOf, pathToPart, stepOfNode, subjectOfStep, type InteriorFrame, type InteriorLevel } from './interiorLevel';
 import type { InteriorDoor, InteriorSource } from './interiorSource';
 import { interiorReducer, OUTSIDE, type InteriorTab } from './interiorState';
@@ -157,6 +157,7 @@ export function useWorldInterior({ source, copy, hostOpen, heading }: WorldInter
         view: !level || !source || !actions || behind ? null : {
             title: level.name, chromeless: true, running: false, ...(source.themeClass ? { themeClass: source.themeClass } : {}),
             onClose: () => act({ type: 'climb', frames: 0 }),
+            readings: interiorReadings(copy, state.tab, actions),
             body: <InteriorPanel copy={copy} source={source} level={level} tab={state.tab} chosen={state.chosen}
                 step={state.step} playing={state.playing} live={liveOf(level.frame.placeId).state} actions={actions} />,
         },

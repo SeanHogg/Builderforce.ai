@@ -20,6 +20,11 @@ li[data-filled='false'] .aw-inside__name { font-weight: 400; color: var(--bf-tex
 .aw-inside__list > li[aria-current] { background: color-mix(in srgb, var(--bf-accent) 10%, transparent); }
 .aw-inside__detail { display: grid; gap: 8px; min-width: 0; padding: 4px 4px 12px 28px; }
 .aw-inside__value { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+/* Keep a short value and its actions on one line. Editors retain their full row. */
+.aw-inside__detail:has(> .bf-iconbar:nth-child(2):last-child) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
 
 .aw-inside__check { display: grid; gap: 4px; padding-block: 8px; }
 .aw-inside__check small { padding-inline-start: 0; }

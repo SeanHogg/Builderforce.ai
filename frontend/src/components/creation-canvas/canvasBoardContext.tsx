@@ -67,7 +67,7 @@ interface BoardEntry {
  * The refs the board shares — what async readers and callbacks read without being a dependency — and the revision they guard.
  * The presence relay is NOT here: it needs the shared room, which the canvas owns.
  */
-function useBoardRefs(flowWrapRef: RefObject<HTMLDivElement | null>) {
+function useBoardRefs() {
   const shellRef = useRef<HTMLDivElement | null>(null);
   const hydratedRef = useRef(false);
   const revisionRef = useRef(1);
@@ -83,7 +83,7 @@ function useBoardRefs(flowWrapRef: RefObject<HTMLDivElement | null>) {
    * reordering two thousand lines of callbacks, and rather than a second hand-rolled select-and-fit that would drift from the real one.
    */
   const revealObjectRef = useRef<(objectId: string) => void>(() => undefined);
-  const { composerDockRef, topChromeSpaceRef } = useCanvasChromeBands({ boardRef: flowWrapRef, shellRef });
+  const { topChromeSpaceRef } = useCanvasChromeBands({ shellRef });
   const { inFlightRequestRef, inFlightUseCaseIdRef, turnScopeRef, turnToolCallsRef } = useCanvasTurnRefs();
   const lastSavedGraphRef = useRef('');
   const currentGraphRef = useRef('');
@@ -93,7 +93,7 @@ function useBoardRefs(flowWrapRef: RefObject<HTMLDivElement | null>) {
   return {
     revision: { revision },
     refs: {
-      shellRef, hydratedRef, revisionRef, commitRevision, revealObjectRef, composerDockRef, topChromeSpaceRef,
+      shellRef, hydratedRef, revisionRef, commitRevision, revealObjectRef, topChromeSpaceRef,
       inFlightRequestRef, inFlightUseCaseIdRef, turnScopeRef, turnToolCallsRef,
       lastSavedGraphRef, sessionOpenCorrelationRef: useRef(crypto.randomUUID()), currentGraphRef, saveInFlightRef,
       activePresenceInitializedRef: useRef(false), activeMemberIdsRef: useRef<Set<string>>(new Set()), viewportRef: useRef({ ...DEFAULT_BOARD_CAMERA }),
@@ -182,7 +182,7 @@ function useBoardState({ sessionId, persistence, initialShareOpen, initialPresen
   const { options: canvasModelOptions, identity: modelIdentity } = useChatModelOptions();
   // One group per concern, each field named once; a hook's own result IS its group where it holds exactly that concern.
   return {
-    ...useBoardRefs(flowWrapRef),
+    ...useBoardRefs(),
     surface: surfaceState,
     menus,
     templates: { templateOpen, setTemplateOpen, templateBrowser, serverTemplates, setServerTemplates, framePresets, setFramePresets, inviteDraft },

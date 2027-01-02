@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 import { Icon, IconBar } from '@builderforce/design-system/react';
 import type { AgentWorldCopy } from '../agentWorldCopyTypes';
+import type { ObjectReadings } from '../objectViewModel';
 import type { InteriorLevel } from './interiorLevel';
 import type { InteriorSource } from './interiorSource';
 import { INTERIOR_TABS, type InteriorTab } from './interiorState';
@@ -46,6 +47,15 @@ const TAB_UI: Readonly<Record<InteriorTab, { icon: string; label: keyof AgentWor
     checks: { icon: 'check-square', label: 'insideChecks' },
 };
 
+export function interiorReadings(copy: AgentWorldCopy, tab: InteriorTab, actions: InteriorActions): ObjectReadings {
+    return {
+        tabListLabel: copy.insideTabs,
+        active: tab,
+        tabs: INTERIOR_TABS.map((id) => ({ id, icon: TAB_UI[id].icon, label: copy[TAB_UI[id].label] })),
+        onChange: (id) => actions.tab(id as InteriorTab),
+    };
+}
+
 /** Whether the server half is in, and the way to ask for it again. */
 function LiveBar({ copy, live, onAgain }: { copy: AgentWorldCopy; live: InteriorLive['state']; onAgain(): void }) {
     if (live === 'loading') return <p className="aw-inside__live" role="status"><Icon name="refresh" size={14} /><span>{copy.insideReading}</span></p>;
@@ -62,8 +72,6 @@ export function InteriorPanel({ tab, live, ...view }: InteriorViewProps & { tab:
     useEffect(() => { if (view.chosen === null) setFixing(null); }, [view.chosen]);
     const label = copy[TAB_UI[tab].label];
     return <div className="aw-inside" data-testid="agent-world-inside">
-        <IconBar label={copy.insideTabs} mode="tabs" value={tab} onPick={(id) => actions.tab(id as InteriorTab)}
-            items={INTERIOR_TABS.map((id) => ({ id, icon: TAB_UI[id].icon, label: copy[TAB_UI[id].label] }))} />
         <LiveBar copy={copy} live={live} onAgain={actions.recheck} />
         <div role="tabpanel" aria-label={label} data-reading={tab}>
             {tab === 'parts' ? <InteriorParts {...view} fixing={fixing} /> : tab === 'flow' ? <InteriorFlow {...view} />

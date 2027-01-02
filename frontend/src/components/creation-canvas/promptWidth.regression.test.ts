@@ -3,50 +3,17 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { baseDeclarations as base, mediaDeclarations } from '../../../../packages/knowledge-graph-view/src/testCss';
 
-/*
- * regression: with the Brain docked on a 1280px screen the floating prompt was 110px wide: its side margins were a fixed 300px
- * whatever the stage had left. It grew very tall, its measured band (`--composer-space`) with it, and the World got no height.
- * jsdom lays nothing out, so the stylesheet's own numbers are put through the same clamp here.
- */
-
 const read = (file: string) => readFileSync(resolve(__dirname, file), 'utf8');
 const BOARD = read('CreationCanvas.module.css');
-const px = (body: string, property: string) => Number(new RegExp(`${property}:(\\d+)px`).exec(body)![1]);
-
-const DOCK = base(read('styles/composer.module.css'), '.composerDock');
-const WIDE = base(BOARD, '.flowWrap');
-const NARROW = mediaDeclarations(BOARD, '@media (max-width:1100px)', '.flowWrap');
-const LEAST = Number(/--prompt-margin:clamp\((\d+)px,/.exec(DOCK)![1]);
-
-/** The prompt's width on a stage (the board less the docked Brain) of `stage` px. */
-function promptWidth(stage: number, vars = WIDE): number {
-  const width = px(vars, '--prompt-width');
-  const margin = Math.min(px(vars, '--prompt-corner'), Math.max(LEAST, (stage - width) / 2));
-  return Math.min(width, stage - 2 * margin);
-}
-
-describe('regression: the floating prompt keeps a usable width', () => {
-  it('regression: both sides use the one shrinking margin, measured on the stage without the docked Brain', () => {
-    expect(DOCK).toContain('(100% - var(--brain-dock-left,0px) - var(--brain-dock-right,0px) - var(--prompt-width)) / 2,var(--prompt-corner))');
-    for (const side of ['left', 'right']) {
-      expect(DOCK).toContain(`;${side}:calc(var(--prompt-margin) + var(--brain-dock-${side},0px))`);
-    }
-    expect(DOCK).toContain('max-width:var(--prompt-width)');
+describe('regression: Brain owns the composer width', () => {
+  it('regression: the input fills the dock without reserving a bottom band', () => {
+    const dock = base(read('styles/composer.module.css'), '.composerDock');
+    expect(dock).toContain('width:100%');
+    expect(dock).toContain('min-width:0');
+    expect(dock).not.toContain('position:absolute');
+    expect(base(BOARD, '.canvasShell')).toContain('--composer-space:0px');
   });
 
-  it('regression: 1280px with the Brain docked, 1024px, and an editor-sized stage all have a usable prompt', () => {
-    expect(promptWidth(710)).toBe(678);
-    expect(promptWidth(630, NARROW)).toBe(520);
-    expect(promptWidth(352, NARROW)).toBe(320);
-  });
-
-  it('regression: a wide stage is as before', () => {
-    expect(promptWidth(1300)).toBe(700);
-    expect(promptWidth(1900)).toBe(700);
-  });
-});
-
-describe('regression: the wider prompt covers nothing', () => {
   it('regression: the outline stands above the prompt\'s measured edge, whatever its width', () => {
     expect(base(read('styles/panels.module.css'), '.canvasOutline')).toContain('bottom:calc(var(--composer-space) + 8px)');
   });
@@ -58,8 +25,6 @@ describe('regression: the wider prompt covers nothing', () => {
     expect(base(stage, '.changeSetPanel')).toContain('max-height:calc(100% - var(--canvas-top-chrome-space) - var(--composer-space) - 16px)');
     expect(base(stage, '.drawingToolbar')).toContain('bottom:max(96px,calc(var(--composer-space) + 8px))');
     expect(mediaDeclarations(stage, '@media(max-width:767px)', '.drawingToolbar')).toContain('bottom:max(120px,calc(var(--composer-space) + 8px))');
-    // Known before the prompt is measured; `useChromeSpace` publishes 0px while there is no floating prompt.
-    expect(WIDE).toMatch(/--composer-space:\d+px/);
   });
 });
 

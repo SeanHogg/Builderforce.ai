@@ -1,19 +1,17 @@
 // @vitest-environment jsdom
-/** regression: the whole World had no bar and no prompt, only a Build button in the header. */
+/** regression: the whole World had no bar, only a Build button in the header. */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { useState } from 'react';
 import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { installPhoneViewport } from '@/test/phoneViewport';
-import { baseDeclarations, cssRules, mediaDeclarations } from '../../../../../packages/knowledge-graph-view/src/testCss';
+import { baseDeclarations } from '../../../../../packages/knowledge-graph-view/src/testCss';
 
-const seen = vi.hoisted(() => ({ signedIn: true, newCanvas: vi.fn(), enter: vi.fn(), brain: null as Record<string, unknown> | null }));
+const seen = vi.hoisted(() => ({ signedIn: true, newCanvas: vi.fn(), enter: vi.fn() }));
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations'))
   .realCatalogIntlMock((await import('@/i18n/messages/en.json')).default as Record<string, unknown>));
 vi.mock('@/lib/AuthContext', () => ({ useOptionalAuth: () => ({ isAuthenticated: seen.signedIn }) }));
 vi.mock('@/components/navigation/useNewCanvas', () => ({ useNewCanvas: () => ({ newCanvas: seen.newCanvas }) }));
-vi.mock('@/lib/brain', () => ({ useOptionalBrainContext: () => seen.brain }));
 vi.mock('@/lib/canvas/WorldSessionsContext', () => ({
   sessionsOnGround: () => null,
   useWorldSessions: () => ({
@@ -21,23 +19,15 @@ vi.mock('@/lib/canvas/WorldSessionsContext', () => ({
     list: [['s1', 'Shop', true], ['s2', 'To read', false]].map(([id, title, canEdit]) => ({ id, title, canEdit, stand: { on: 'sea' } })),
   }),
 }));
-// The composer has its own tests: here it is the box and its Send.
-vi.mock('@/components/ChatInput', () => ({
-  ChatInput: ({ value, onChange, onSubmit, placeholder }: { value: string; onChange: (text: string) => void; onSubmit: () => void; placeholder: string }) => <>
-    <textarea aria-label={placeholder} value={value} onChange={(event) => onChange(event.target.value)} /><button type="button" onClick={onSubmit}>Send</button>
-  </>,
-}));
-
 import { forgetSessionTool, offerWorldSearch, useSessionToolAsked } from '@/lib/canvas/worldAsked';
 import { openWorldLayout } from '@/lib/canvas/worldLayoutStore';
 import { leaveBuild } from '../worldBuild/worldBuildStore';
 import { WholeWorldBar } from './WholeWorldBar';
-import { WholeWorldPrompt } from './WholeWorldPrompt';
 import { WorldViewsSlotProvider } from './worldViewsSlot';
 
 const openTab = vi.fn();
 beforeEach(() => {
-  Object.assign(seen, { signedIn: true, brain: null });
+  Object.assign(seen, { signedIn: true });
   for (const mock of [seen.newCanvas, seen.enter, openTab]) mock.mockReset();
   seen.newCanvas.mockResolvedValue(true);
   openWorldLayout(null);
@@ -105,80 +95,6 @@ it('regression: Tools searches the World, and says of a session\'s own tools wha
   expect(search).toHaveBeenCalledTimes(1);
 });
 
-const brainOf = () => ({ open: false, setOpen: vi.fn(), setContext: vi.fn(), setActiveChatId: vi.fn() });
-
-it('regression: a line sent from the prompt over the whole World opens Brain with it, once', () => {
-  const brain = brainOf();
-  seen.brain = brain;
-  const { rerender } = render(<WholeWorldPrompt hostRef={vi.fn()} />);
-  const box = screen.getByRole('textbox', { name: 'Ask Brain about your world…' });
-  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
-  expect(brain.setOpen).not.toHaveBeenCalled();
-  fireEvent.change(box, { target: { value: ' what runs? ' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
-  expect(brain.setActiveChatId).toHaveBeenCalledWith(null);
-  expect(brain.setContext).toHaveBeenLastCalledWith({ initialPrompt: 'what runs?' });
-  expect(brain.setOpen).toHaveBeenCalledWith(true);
-  // While Brain is open its own composer is there instead.
-  seen.brain = { ...brain, open: true };
-  rerender(<WholeWorldPrompt hostRef={vi.fn()} />);
-  expect(screen.queryByTestId('whole-world-prompt')).toBeNull();
-  // Brain sent it, and said so where the line is kept.
-  seen.brain = { ...brain, open: false };
-  rerender(<WholeWorldPrompt hostRef={vi.fn()} />);
-  expect(brain.setContext).toHaveBeenCalledTimes(1);
-  expect(screen.getByRole('textbox')).toHaveValue('');
-});
-
-/** The prompt beside a Brain that keeps its context, as the page's does. */
-function withBrain() {
-  let redraw = () => undefined as void;
-  const now: Record<string, unknown> = {
-    setActiveChatId: vi.fn(), setOpen: (open: boolean) => { now.open = open; redraw(); },
-    setContext: (patch: Record<string, unknown>) => { Object.assign(now, patch); redraw(); }, open: false,
-  };
-  function Page() {
-    const [, draw] = useState(0);
-    redraw = () => draw((n) => n + 1);
-    seen.brain = { ...now };
-    return <WholeWorldPrompt hostRef={vi.fn()} />;
-  }
-  render(<Page />);
-  return now as { initialPrompt?: string; initialDraft?: string; setOpen(open: boolean): void; setContext(patch: Record<string, unknown>): void };
-}
-const type = (value: string) => fireEvent.change(screen.getByRole('textbox'), { target: { value } });
-
-it('regression: text typed before Brain is opened goes into Brain\'s composer', () => {
-  const brain = withBrain();
-  type('half a line');
-  fireEvent.click(screen.getByRole('button', { name: 'Open Brain' }));
-  expect(brain.initialDraft).toBe('half a line');
-  expect(brain.initialPrompt).toBeUndefined();
-});
-
-it('regression: a line that Brain closes without having sent is in the prompt again, and is Brain\'s no more', () => {
-  const brain = withBrain();
-  type('what runs?');
-  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
-  expect(brain.initialPrompt).toBe('what runs?');
-  act(() => brain.setOpen(false));
-  expect(screen.getByRole('textbox')).toHaveValue('what runs?');
-  expect(brain.initialPrompt).toBeUndefined();
-  // What was left in Brain's composer comes back the same way.
-  type('');
-  act(() => brain.setOpen(true));
-  act(() => { brain.setOpen(false); brain.setContext({ initialDraft: 'left there' }); });
-  expect(screen.getByRole('textbox')).toHaveValue('left there');
-  expect(brain.initialDraft).toBeUndefined();
-});
-
-it('regression: a prompt another page asks with while Brain is still closed is left to Brain', () => {
-  const brain = withBrain();
-  act(() => brain.setContext({ initialPrompt: 'set it up' }));
-  expect(brain.initialPrompt).toBe('set it up');
-  expect(screen.getByRole('textbox')).toHaveValue('');
-});
-
 it('regression: on a phone the bar begins as a session\'s does, and the way to the questions and the timeline is in sight', () => {
   const phone = installPhoneViewport(360);
   try {
@@ -187,33 +103,8 @@ it('regression: on a phone the bar begins as a session\'s does, and the way to t
   } finally { phone.restore(); }
 });
 
-it('regression: where the open panel leaves no room the prompt is put away with its text, and the World ends where Brain begins', () => {
-  const css = readFileSync(resolve(__dirname, 'slimPrompt.module.css'), 'utf8');
-  const open = ':global([data-canvas-shell]:has(.aw-shell[data-open])) .dock';
-  expect(mediaDeclarations(css, '@media (max-width:767px)', open)).toContain('visibility:hidden');
-  expect(baseDeclarations(css, ':global([data-canvas-shell][data-panel-fills]) .dock')).toContain('visibility:hidden');
+it('regression: the World ends where Brain begins', () => {
   const world = readFileSync(resolve(__dirname, 'wholeWorld.module.css'), 'utf8');
   expect(baseDeclarations(world, '.ground')).toContain('margin-right:var(--brain-dock-right,0px)');
   expect(baseDeclarations(world, '.ground > *')).toContain('--brain-dock-right:0px');
-});
-
-it('regression: Brain in the prompt opens the conversation, where its files and modes are', () => {
-  const brain = brainOf();
-  seen.brain = brain;
-  render(<WholeWorldPrompt hostRef={vi.fn()} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Open Brain' }));
-  expect(brain.setOpen).toHaveBeenCalledWith(true);
-  expect(brain.setContext).not.toHaveBeenCalled();
-});
-
-it('regression: the prompt is one row over the stage, above the timeline, and the rest of it comes out with its use', () => {
-  const css = readFileSync(resolve(__dirname, 'slimPrompt.module.css'), 'utf8'), dock = baseDeclarations(css, '.dock');
-  expect(dock).toContain('--slim-extra:none;--slim-direction:row');
-  expect(dock).toContain('position:absolute');
-  // In the middle of what the docks and the panel leave, and never wider than that.
-  expect(dock).toContain('transform:translateX(-50%)');
-  expect(dock).toContain('- var(--brain-dock-left,0px) - var(--brain-dock-right,0px) - var(--aw-panel,0px)');
-  expect(baseDeclarations(css, '.dock::after')).toContain('height:calc(var(--world-foot,64px) + 12px)');
-  const inUse = cssRules(css).find(({ body }) => body.includes('--slim-extra:initial'));
-  for (const state of [':focus-within', "[aria-expanded='true']", 'textarea:not(:placeholder-shown)', '[data-running]']) expect(inUse?.selectors[0]).toContain(state);
 });

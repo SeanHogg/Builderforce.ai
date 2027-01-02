@@ -33,8 +33,8 @@ const store = (value: Record<string, unknown>) => window.localStorage.setItem(BR
 function StoredBrain({ updateBrainDock = vi.fn() }: { updateBrainDock?: (patch: object) => void }) {
   const brainDock = readBrainDockPreferences();
   const { brainDockDrawn, placement, inBrainPanel } = useCanvasPromptPlacement({
-    hostOwnsSurface: false, brainIsSurface: false, preference: 'float', setPreference: vi.fn(),
-    brainSurfaceOpen: brainDock.open, lensPlacement: null, presentMode: false, openBrainDock: vi.fn(),
+    hostOwnsSurface: false, brainIsSurface: false,
+    brainSurfaceOpen: brainDock.open, openBrainDock: vi.fn(),
   });
   return (
     <CanvasTestValues
@@ -43,7 +43,7 @@ function StoredBrain({ updateBrainDock = vi.fn() }: { updateBrainDock?: (patch: 
       sessionState={{ brainDock } as never}
       runtime={{ updateBrainDock } as never}
       actions={{ brain: { brainUnreadReplies: 0 }, files: { openHistory: vi.fn() } } as never}
-      chat={{ brainDockDrawn, effectivePromptPlacement: placement, promptInBrainPanel: inBrainPanel, promptMoves: { onDockPrompt: null }, composer: null, conversation } as never}
+      chat={{ brainDockDrawn, effectivePromptPlacement: placement, promptInBrainPanel: inBrainPanel, composer: <textarea data-testid="composer" />, conversation } as never}
     ><CanvasBrainDockHost /><CanvasHeaderBrain /></CanvasTestValues>
   );
 }
@@ -58,6 +58,7 @@ describe('regression: the Brain is always docked', () => {
 
     render(<StoredBrain />);
     expect(screen.getByRole('complementary', { name: 'Brain chat' })).toHaveAttribute('data-side', 'right');
+    expect(screen.getByRole('complementary', { name: 'Brain chat' })).toContainElement(screen.getByTestId('composer'));
     expect(screen.getAllByRole('log', { name: 'Brain chat history' })).toHaveLength(1);
     expect(screen.getByText('Plan the launch')).toBeInTheDocument();
     expect(screen.getByText('The launch plan is ready.')).toBeInTheDocument();
@@ -68,6 +69,7 @@ describe('regression: the Brain is always docked', () => {
     const updateBrainDock = vi.fn();
     render(<StoredBrain updateBrainDock={updateBrainDock} />);
     expect(screen.queryByRole('complementary', { name: 'Brain chat' })).toBeNull();
+    expect(screen.queryByTestId('composer')).toBeNull();
     fireEvent.click(screen.getByTestId('agent-world-brain'));
     expect(updateBrainDock).toHaveBeenCalledWith({ open: true });
   });

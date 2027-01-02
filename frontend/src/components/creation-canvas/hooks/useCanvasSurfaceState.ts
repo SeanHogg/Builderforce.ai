@@ -1,9 +1,8 @@
-/** Which surface the board shows, and the per-viewer chrome preferences beside it — bar, prompt placement, phase. */
+/** Which surface the board shows, and the per-viewer chrome preferences beside it — bar and phase. */
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { normalizeModelComparisonIds } from '@/lib/modelComparisonRequest';
 import { CANVAS_LANDING_SURFACE, canvasSurfaceDefinition, type CanvasSurfaceId, writeCanvasSurface } from '@/lib/canvasSurfaces';
 import { readCanvasBarCollapsed, writeCanvasBarCollapsed } from '@/lib/canvasChrome';
-import { type CanvasPromptPlacement, DEFAULT_CANVAS_PROMPT_PLACEMENT, readCanvasPromptPlacement, writeCanvasPromptPlacement } from '@/lib/canvasPromptPlacement';
 import { type CanvasPhase, readChosenCanvasPhase, writeCanvasPhase } from '@/lib/canvasPhases';
 import { viewForStage, workspaceViewDefinition } from '@/lib/workspaceViews';
 import { useReadingRequest } from '../canvasSurfaceActions';
@@ -22,7 +21,6 @@ function subscribeNever() {
   return () => {};
 }
 const barCollapsedServerSnapshot = () => false;
-const promptPlacementServerSnapshot = () => DEFAULT_CANVAS_PROMPT_PLACEMENT;
 const phaseServerSnapshot = () => undefined;
 
 export interface UseCanvasSurfaceStateDeps {
@@ -64,18 +62,6 @@ export function useCanvasSurfaceState({ initialModelComparisonIds, initialSurfac
   const storedBarCollapsed = useSyncExternalStore(subscribeNever, readCanvasBarCollapsed, barCollapsedServerSnapshot);
   const [barCollapsedChoice, setBarCollapsedState] = useState<boolean | null>(null);
   const barCollapsed = barCollapsedChoice ?? storedBarCollapsed;
-  /**
-   * Where the prompt lives — floating, docked into Brain, or closed. Read the way the
-   * folded bar is: storage read into the first render is a hydration mismatch, and a
-   * prompt that arrives floating for one frame is the safe direction.
-   */
-  const storedPromptPlacement = useSyncExternalStore(subscribeNever, readCanvasPromptPlacement, promptPlacementServerSnapshot);
-  const [promptPlacementChoice, setPromptPlacementState] = useState<CanvasPromptPlacement | null>(null);
-  const promptPlacement = promptPlacementChoice ?? storedPromptPlacement;
-  const setPromptPlacement = useCallback((next: CanvasPromptPlacement) => {
-    setPromptPlacementState(next);
-    writeCanvasPromptPlacement(next);
-  }, []);
   const setBarCollapsed = useCallback((next: boolean) => {
     setBarCollapsedState(next);
     writeCanvasBarCollapsed(next);
@@ -143,5 +129,5 @@ export function useCanvasSurfaceState({ initialModelComparisonIds, initialSurfac
     if (view.reading) requestReading(view.reading);
     setSurface(view.surface);
   }, [sessionId, setSurface, requestReading]);
-  return { comparisonModelIds, setSurfaceState, surfaceTarget, surfaceOrigin, surface, exitSurface, surfaceDef, setSurface, promptPlacement, setPromptPlacement, barCollapsed, phase, setPhase, phaseReadiness, settleLoadedPhase, setBarCollapsed };
+  return { comparisonModelIds, setSurfaceState, surfaceTarget, surfaceOrigin, surface, exitSurface, surfaceDef, setSurface, barCollapsed, phase, setPhase, phaseReadiness, settleLoadedPhase, setBarCollapsed };
 }

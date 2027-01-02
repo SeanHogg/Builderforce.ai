@@ -32,7 +32,7 @@ function Host({ interior, onPlace = () => {} }: { interior: InteriorSource; onPl
 }
 
 const inside = () => screen.getByTestId('agent-world-inside');
-const tab = (name: string) => fireEvent.click(within(inside()).getByRole('tab', { name }));
+const tab = (name: string) => fireEvent.click(within(screen.getByRole('tablist', { name: copy.insideTabs })).getByRole('tab', { name }));
 const press = (name: string | RegExp) => fireEvent.click(within(inside()).getByRole('button', { name }));
 const crumbs = () => screen.queryByTestId('agent-world-crumbs')?.textContent ?? '';
 const escape = () => fireEvent.keyDown(window, { key: 'Escape' });
@@ -49,6 +49,19 @@ describe('going in and out', () => {
         const stage = document.querySelector('.aw-stage')!;
         expect(stage.hasAttribute('data-inside')).toBe(true);
         expect(stage.querySelector('.aw-stage__content')!.hasAttribute('inert')).toBe(true);
+    });
+
+    it('regression: the interior tabs share the panel header and remain usable in full screen', () => {
+        enter();
+        const tabs = () => screen.getByRole('tablist', { name: copy.insideTabs });
+        const expand = screen.getByTestId('agent-world-object-fullscreen');
+        expect(expand.closest('.aw-ohead')?.contains(tabs())).toBe(true);
+        expect(inside().contains(tabs())).toBe(false);
+        fireEvent.click(expand);
+        tab(copy.insideChecks);
+        expect(within(inside()).getByRole('tabpanel', { name: copy.insideChecks })).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: copy.exitFullScreen }));
+        expect(within(tabs()).getByRole('tab', { name: copy.insideChecks }).getAttribute('aria-selected')).toBe('true');
     });
 
     it('goes on into a part, and Esc comes back one step at a time', () => {

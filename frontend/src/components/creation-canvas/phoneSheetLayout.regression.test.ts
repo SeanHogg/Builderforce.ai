@@ -54,12 +54,13 @@ describe('regression: a phone sheet is laid out in the screen, not in the button
   });
 
   it('regression: an open sheet is drawn over the prompt', () => {
-    const prompt = layerOf(/\.composerDock\s*\{([^}]*)\}/.exec(read('composer.module.css'))![1]!.replace(/\s+/g, ''));
+    const canvas = strip(readFileSync(resolve(__dirname, 'CreationCanvas.module.css'), 'utf8'));
+    const dock = layerOf(/\.brainDock\s*\{([^}]*)\}/.exec(canvas)![1]!.replace(/\s+/g, ''));
     const open = /\.region:has\(\[data-placement='sheet'\], \[role='dialog'\][^{]*\{([^}]*)\}/.exec(HEADER)![1]!;
-    expect(layerOf(open)).toBeGreaterThan(prompt);
+    expect(layerOf(open)).toBeGreaterThan(dock);
     // 360px at 200% is 180x400: the prompt then reaches over the header.
     const short = HEADER.slice(HEADER.indexOf('@media (max-height:480px) and (max-width:767px)'));
     expect(short).toContain('.region');
-    expect(layerOf(short.replace(/\s+/g, ''))).toBeGreaterThan(prompt);
+    expect(layerOf(short.replace(/\s+/g, ''))).toBeGreaterThan(dock);
   });
 });

@@ -5,9 +5,7 @@
  * to any width between MIN and MAX, which the stage makes room for. The conversation is
  * never drawn inside a card or over the World, so there is one transcript in one place.
  *
- * The prompt is deliberately NOT part of this. It stays in the centre of the page,
- * bottom-aligned, because that is where every chat product people already use puts
- * it — moving it into the side panel is what made the Canvas feel unfamiliar.
+ * The composer stays below the transcript and closes with the dock.
  *
  * Every choice is stored here and reported as an activity signal so the product
  * default can be set from what people actually pick rather than from a guess.

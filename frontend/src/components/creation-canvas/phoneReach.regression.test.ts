@@ -27,7 +27,7 @@ describe('keyboard focus', () => {
     const shared: Array<[string, string[]]> = [
       [GLOBALS, ['.nav-session__close', '.nav-item', '.nav-mini']],
       [CHROME, ['.sessionActionButton']],
-      [COMPOSER, ['.promptChrome button', '.promptResizeHandle', '.composerActionsTrigger']],
+      [COMPOSER, ['.promptResizeHandle', '.composerActionsTrigger']],
       [SESSION, ['.part button', '.project button']],
       [WORLD_HEADER, ['.aw-header__btn', '.aw-header__crumb']],
       [read(`${WORLD}/roomDesigner/roomDesigner.css`), ['.aw-rd-tile']],
@@ -58,7 +58,7 @@ describe('a finger\'s size', () => {
 
   it('regression: the header, composer, panel and plate controls are sized by it', () => {
     const sized: Array<[string, string]> = [
-      [SESSION, '.part button'], [SESSION, '.project button'], [WORLD_HEADER, '.aw-header__btn'], [WORLD_HEADER, '.aw-header__crumb'], [COMPOSER, '.promptChrome button'],
+      [SESSION, '.part button'], [SESSION, '.project button'], [WORLD_HEADER, '.aw-header__btn'], [WORLD_HEADER, '.aw-header__crumb'],
       [SURFACE, '.aw-drawer__head .aw-close'],
       [SURFACE, '.aw-drawer:not([data-open=true]) .aw-chevron::before'], [OVERLAYS, 'button.aw-place-plate__row::before'], [OVERLAYS, '.aw-plate:not([data-cpt="dot"])::before'],
     ];
@@ -78,13 +78,9 @@ describe('a finger\'s size', () => {
     expect(baseDeclarations(OVERLAYS, '.aw-place-plate')).toContain(FINGER);
   });
 
-  it('regression: the prompt\'s grip lies between the prompt\'s name and the row\'s buttons', () => {
+  it('regression: the docked resize grip has its own touch area above the field', () => {
     const phone = '@media (max-width:767px) and (pointer:coarse)';
-    const grip = mediaDeclarations(COMPOSER, phone, '.promptChrome + .composerCard > .promptResizeHandle');
-    const px = (name: string) => Number(new RegExp(`(?:^|;)${name}:(-?\\d+)px`).exec(grip)![1]);
-    expect(px('height')).toBeGreaterThanOrEqual(40);
-    // The name has the first 176px; the buttons are 2 × 40, 6 apart, 4 from the end.
-    expect(px('left')).toBeGreaterThanOrEqual(176);
-    expect(px('right')).toBeGreaterThanOrEqual(90);
+    expect(mediaDeclarations(COMPOSER, phone, '.composerCard > .promptResizeHandle')).toContain('height:40px');
+    expect(mediaDeclarations(COMPOSER, phone, '.composerCard')).toContain('padding-top:40px');
   });
 });

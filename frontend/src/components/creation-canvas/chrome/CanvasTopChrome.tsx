@@ -42,8 +42,6 @@ export interface CanvasTopChromeProps {
   sheets?: ReactNode;
   /** The commands of a surface drawn on its own, in its row under the header. */
   commands?: ReactNode;
-  /** The prompt's placement control, for a surface drawn on its own. */
-  promptControl?: ReactNode;
   notice: string;
   /** The app's health (`AppHealthPill`). */
   health?: ReactNode;
@@ -59,7 +57,7 @@ const IN_ROW: CSSProperties = { display: 'contents' };
  * what needs you, Share and Brain, and nothing else. What acts on the World stands in the World. Only a surface drawn on its own, with
  * no World behind it to hold its tools, has a row of them under it.
  */
-export function CanvasTopChrome({ worldTools, topChromeRef, title, setSurface, collapsed, session, share, create, brain, onShare, onExitToLibrary, workspaceSwitcher, showProjectActions, sessionId, sheets, commands, promptControl, notice, health, setup }: CanvasTopChromeProps) {
+export function CanvasTopChrome({ worldTools, topChromeRef, title, setSurface, collapsed, session, share, create, brain, onShare, onExitToLibrary, workspaceSwitcher, showProjectActions, sessionId, sheets, commands, notice, health, setup }: CanvasTopChromeProps) {
   const copy = useAgentWorldCopy();
   const worldToolsMount = useWorldHeaderToolsMount();
   const side = useWorldHeaderSideMounts();
@@ -83,7 +81,7 @@ export function CanvasTopChrome({ worldTools, topChromeRef, title, setSurface, c
       brain={brain}
     />
     {!worldTools && <div className={styles.surfaceRow} data-testid="canvas-surface-row">
-      <StageToolbar onWorld={toWorld} collapsed={collapsed} promptControl={promptControl} />
+      <StageToolbar onWorld={toWorld} collapsed={collapsed} />
       {commands}
     </div>}
     {sheets && <div className={styles.sheets}>{sheets}</div>}

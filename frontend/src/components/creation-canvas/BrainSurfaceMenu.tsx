@@ -6,7 +6,6 @@ import { useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { AnchoredPopover } from '@/components/ui/AnchoredPopover';
 import { Icon, type IconName } from '@/components/ui/Icon';
-import { PROMPT_PLACEMENT_OPTIONS } from '@/lib/canvasPromptPlacement';
 import { usePhoneViewport } from '@/lib/usePhoneViewport';
 import styles from './styles/brain.module.css';
 import { useCanvasDiagnosticsReport } from './canvasDiagnosticsContext';
@@ -41,7 +40,7 @@ export type BrainSurfaceMenuProps = Omit<BrainSurfaceActionsProps, 'onClose'>;
  */
 export function BrainSurfaceMenu({
   showExecutionSteps, onShowExecutionStepsChange,
-  side, size, onSideChange, onSizeChange, promptPlacement,
+  side, size, onSideChange, onSizeChange,
 }: BrainSurfaceMenuProps) {
   const t = useTranslations('creationCanvas');
   const tCommon = useTranslations('common');
@@ -82,10 +81,6 @@ export function BrainSurfaceMenu({
       <AnchoredPopover open={open} anchorRef={anchorRef} onDismiss={() => setOpen(false)} placement="below" align="end">
         <div role="menu" aria-label={t('brainMenu.label')} className={styles.brainMenu}>
           {row('steps', 'activity', t('brainMenu.executionSteps'), () => onShowExecutionStepsChange(!showExecutionSteps), showExecutionSteps)}
-          {promptPlacement && <>
-            <div className={styles.brainMenuSep} role="separator" />
-            {PROMPT_PLACEMENT_OPTIONS.map(({ id, icon, labelKey }) => row(`prompt-${id}`, icon, t(labelKey), () => promptPlacement.onChange(id), promptPlacement.value === id))}
-          </>}
           {edge && !phone && <>
             <div className={styles.brainMenuSep} role="separator" />
             {row('left', 'chevron-left', t('dockBrainLeft'), () => onSideChange!('left'), side === 'left')}

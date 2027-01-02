@@ -2,7 +2,6 @@ import { useTranslations } from 'next-intl';
 import { useNewCanvas } from '@/components/navigation/useNewCanvas';
 import { useWorldOnStage } from '../stage/useWorldOnStage';
 import { AppHealthPill } from '../chrome/AppHealthPill';
-import { PromptPlacementControl } from '../chrome/PromptPlacementControl';
 import { CanvasTwilioNotice } from '../chrome/CanvasTwilioNotice';
 import { SessionHeaderParts, SessionShare } from '../chrome/SessionHeaderParts';
 import { CanvasHeaderBrain } from '../chrome/CanvasHeaderBrain';
@@ -16,7 +15,6 @@ import { useShownBoardName } from '../useShownBoardName';
 import { useCanvasHost } from '../canvasHostContext';
 import { useCanvasLensScope } from '../canvasRuntimeContext';
 import { useCanvasHandlers } from '../chrome/useCanvasSessionActionHandlers';
-import { useCanvasChatPlacement } from '../canvasChatContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
 /** Ctrl+` opens the session app's terminal from a desktop's keyboard. A host that keeps the session itself is offered no chord. */
@@ -45,7 +43,6 @@ export function CanvasHeaderRegion() {
   const { presentMode } = useCanvasLiveSlice();
   const { lensDef } = useCanvasLensScope();
   const { share } = useCanvasHandlers();
-  const { promptControlProps } = useCanvasChatPlacement();
   const worldOnStage = useWorldOnStage();
   const t = useTranslations('creationCanvas.studioHeader');
   const { newCanvas } = useNewCanvas();
@@ -65,7 +62,6 @@ export function CanvasHeaderRegion() {
     workspaceSwitcher={workspaceSwitcher}
     showProjectActions={persistence === 'server'}
     commands={commands}
-    promptControl={!phoneViewport && promptControlProps && <PromptPlacementControl {...promptControlProps} />}
     notice={notice}
     setup={<CanvasTwilioNotice />}
     health={!hostSurfaces && !presentMode && surface !== 'app' && <AppHealthPill onlyProblems={worldOnStage} />}

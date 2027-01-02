@@ -153,6 +153,7 @@
    property and NOTHING above paints. Layout and paint belong to the shell, which is the
    only element that IS the board. */
 .canvasShell {
+  --composer-space: 0px;
   height: calc(100vh - var(--shell-topbar-height, 58px));
   min-height: 620px;
   overflow: hidden;
@@ -217,15 +218,9 @@
 .hostActions .secondaryButton:disabled { opacity:.45; cursor:not-allowed; }
 .hostActions .secondaryButton[aria-busy='true'] { opacity:.6; }
 
-/* --composer-space is the band the centred prompt owns at the bottom of the board.
-   Anything else that sits low (the canvas outline) clears it
-   from this ONE number instead of each guessing its own offset. */
 .flowWrap {
-  height:100%; position:relative; background:var(--canvas-board-background); --composer-space:112px;
-  /* The floating prompt's widest, and the most it leaves free at each side (`.composerDock`). */
-  --prompt-width:700px; --prompt-corner:300px;
+  height:100%; position:relative; background:var(--canvas-board-background);
 }
-@media (max-width:1100px) { .flowWrap { --prompt-width:520px; --prompt-corner:260px; } }
 /* Until a board's own World is on show, the one held under it (`WorldStageHost`) is what a person sees. */
 :global([data-world-held]) ~ * .canvasShell:not([data-fullscreen='true']), :global([data-world-held]) ~ * .flowWrap { background:transparent; }
 
@@ -275,17 +270,7 @@
       --brain-dock-left:0px !important;
       --brain-dock-right:0px !important;
   }
-  /* BRAIN NEVER COVERS THE SURFACE UNINVITED, and on a phone that means a SHEET with a
-       declared top and bottom rather than a card with a height.
-
-       `height: min(58%, 420px)` was the bug: 58% of a 640px viewport is 371px of
-       conversation starting wherever the arithmetic put it — over the surface's heading on
-       a short screen, three lines tall on a tall one, and in neither case related to what
-       was above it. The sheet now starts UNDER the header and what is under it
-       (`--canvas-top-chrome-space`, measured) and ends ON the composer
-       (`--composer-space`, measured), so the two things a reader must keep — which canvas
-       this is, and the box they type in — are never underneath it. `[data-size]` goes with
-       the height: a sheet between two measured edges has one size. */
+  /* On phones the conversation and composer share one sheet below the header. */
   .brainDock { top:calc(var(--canvas-top-chrome-space) + 8px); left:0; right:0; bottom:var(--composer-space); width:auto; height:auto; max-height:none; border-radius:var(--radius-lg) var(--radius-lg) 0 0; border:0; border-top:1px solid var(--bf-border); box-shadow:0 -10px 34px var(--canvas-shadow); }
   }
   /* Capture actions in a narrow editor still scroll rather than pushing the title. */

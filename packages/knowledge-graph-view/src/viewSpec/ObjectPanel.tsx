@@ -68,7 +68,7 @@ function Address({ copy, view, state }: { copy: AgentWorldCopy; view: ObjectView
 
 /** The readings (Preview · Code): one small switch in the header. */
 function Readings({ copy, readings }: { copy: AgentWorldCopy; readings: ObjectReadings }) {
-    return <IconBar className="aw-readings" mode="toggle" label={copy.readings} data={{ 'data-testid': 'agent-world-object-readings' }}
+    return <IconBar className="aw-readings" mode={readings.tabListLabel ? "tabs" : "toggle"} label={readings.tabListLabel ?? copy.readings} data={{ 'data-testid': 'agent-world-object-readings' }}
         items={readings.tabs} value={readings.active ?? null} onPick={readings.onChange} />;
 }
 
@@ -120,7 +120,7 @@ export function ObjectPanel({ copy, view }: { copy: AgentWorldCopy; view: Object
     // variables do not reach it, so `themeClass` carries them.
     if (full && typeof document !== 'undefined') return createPortal(
         <div className={view.themeClass ? `aw-objfull ${view.themeClass}` : 'aw-objfull'} role="dialog" aria-modal="true" aria-label={view.title} tabIndex={-1} ref={dialog} data-testid="agent-world-object-full">
-            <div className="aw-obar"><span className="aw-otitle"><ObjectTitle copy={copy} title={view.title} onRename={view.onRename} /></span>{bar}
+            <div className="aw-obar"><span className="aw-otitle"><ObjectTitle copy={copy} title={view.title} onRename={view.onRename} /></span>{view.readings?.tabListLabel && <Readings copy={copy} readings={view.readings} />}{bar}
                 <IconBar mode="actions" label={copy.actionBar} value={null} items={[...actions, { id: 'exit', label: copy.exitFullScreen, icon: 'close', run: closeFull }]} /></div>
             {body}
         </div>,

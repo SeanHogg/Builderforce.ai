@@ -823,25 +823,25 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     expect(screen.getByRole('complementary', { name: 'Brain chat' })).toHaveAttribute('data-size', 'expanded');
     expect(JSON.parse(localStorage.getItem('builderforce:create:brain-dock')!)).toMatchObject({ side: 'left', size: 'expanded' });
 
-    // Closing Brain must leave a way back to it — and must NOT take the prompt with
-    // it, because the prompt belongs to the page, not to the Brain surface.
+    const box = screen.getByLabelText('Ask Brain about this canvas');
+    fireEvent.change(box, { target: { value: 'Keep this draft' } });
     fireEvent.click(screen.getByRole('button', { name: 'Close Brain chat' }));
     expect(screen.queryByRole('complementary', { name: 'Brain chat' })).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Ask Brain about this canvas')).toBeInTheDocument();
+    expect(screen.queryByTestId('canvas-composer')).toBeNull();
     fireEvent.click(screen.getByTestId('agent-world-brain'));
+    expect(screen.getByLabelText('Ask Brain about this canvas')).toHaveValue('Keep this draft');
     expect(screen.getByRole('complementary', { name: 'Brain chat' })).toBeInTheDocument();
     // Four placement changes re-render the whole board, which runs ~20s on a loaded
     // box — past the default. A timeout here would read as "the dock broke" when it
     // only means "slow runner".
   }, 60_000);
 
-  it('keeps the prompt in the centre of the page instead of inside the Brain surface', () => {
+  it('keeps the only prompt and starting points inside Brain', () => {
+    localStorage.setItem('builderforce:create:promptPlacement', 'float');
     render(<CreationCanvas initialSurface="room" sessionId="brain-prompt-placement-test" persistence="local" />);
 
-    // People expect to type at the bottom-centre of the page, the way every other
-    // chat product works. Nesting the prompt in the side panel is what broke that.
     const prompt = screen.getByLabelText('Ask Brain about this canvas');
-    expect(screen.getByRole('complementary', { name: 'Brain chat' })).not.toContainElement(prompt);
+    expect(screen.getByRole('complementary', { name: 'Brain chat' })).toContainElement(prompt);
     // Starting points open from the prompt's own `+`, the same as on every other
     // prompt, and the catalogue opens INSIDE the composer card. The row names the
     // phase it is offering for (an empty board stands at Idea).
@@ -898,23 +898,12 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     expect(box).toHaveAttribute('placeholder', 'Ask Brain about this canvas');
   });
 
-  it('keeps the prompt open and centred when chat becomes the surface, regardless of the float/dock/closed preference', async () => {
+  it('keeps the prompt in the full chat surface while the side dock is closed', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="brain-chat-surface-prompt-test" persistence="local" />);
 
-    // Dock the prompt into the Brain panel's column, then close it outright — both are
-    // legitimate choices while the board is on screen. Docked, the prompt has no header
-    // of its own (the panel's is above it), so the way to put it away is the panel's own menu.
-    fireEvent.click(screen.getByTestId('canvas-prompt-dock'));
-    expect(screen.getByTestId('canvas-composer')).toHaveAttribute('data-placement', 'docked');
     expect(screen.getByRole('complementary', { name: 'Brain chat' })).toContainElement(screen.getByTestId('canvas-composer'));
-    fireEvent.click(brainMenuItem('Close the prompt'));
-    expect(screen.queryByTestId('canvas-composer')).not.toBeInTheDocument();
-
-    // Chat becomes the surface (a place in the World, opened in its panel): there is no
-    // Brain dock left to join and no board behind it to hand the composer back to, so it
-    // must reappear and stay open even though the stored preference is still `closed` —
-    // docked in the Chat lens's own footer, the place every AI surface keeps its composer
-    // (nothing floats over a chat).
+    fireEvent.click(screen.getByRole('button', { name: 'Close Brain chat' }));
+    expect(screen.queryByTestId('canvas-composer')).toBeNull();
     await openPlace('Chat');
     const composer = await screen.findByTestId('canvas-composer');
     expect(composer).toBeInTheDocument();
@@ -941,7 +930,6 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
     // On the board the docked prompt IS the panel's last row — a real column: header,
     // tabs, transcript, prompt.
-    fireEvent.click(screen.getByTestId('canvas-prompt-dock'));
     expect(brainPanel()).toContainElement(screen.getByTestId('canvas-composer'));
 
     // A full-screen surface used to shrink the panel to a short card pinned above the

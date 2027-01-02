@@ -10,6 +10,8 @@ export type Device = (typeof DEVICES)[number];
 
 /** The object's readings (Preview · Code · Data): the header's one small switch. The host owns which one is lit. */
 export interface ObjectReadings {
+    /** Tab panels use tab semantics and name their own tab list. Other readings toggle a view. */
+    tabListLabel?: string;
     /** `icon`: a design-system icon name. Without one the reading always shows its label. */
     tabs: readonly { id: string; label: string; icon?: string }[];
     active?: string;

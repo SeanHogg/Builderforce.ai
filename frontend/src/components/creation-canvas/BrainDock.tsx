@@ -6,7 +6,6 @@ import styles from './styles/brain.module.css';
 import shellStyles from './CreationCanvas.module.css';
 import { BrainSurface, type BrainSurfaceBodyProps } from './BrainSurface';
 import { BrainSurfaceActions } from './BrainSurfaceActions';
-import type { PromptPlacementControlProps } from './chrome/PromptPlacementControl';
 import { BrainSurfaceViewProvider } from './brainSurfaceView';
 import {
   BRAIN_DOCK_MAX_WIDTH,
@@ -31,17 +30,7 @@ import {
  * The conversation is never drawn inside a card or as a card floating over the stage: that
  * put two live transcripts of one conversation on screen at once.
  *
- * The prompt is not OWNED here — it belongs to the canvas, which keeps it in the centre
- * of the page where every chat product people already use puts it. But it has a docked
- * placement (`lib/canvasPromptPlacement.ts`), and when the reader chooses that, this panel
- * RENDERS it as the last row of its own column: header, transcript, prompt.
- *
- * It used to be docked by being drawn as a separate floating card underneath this panel,
- * with the panel shortened by the card's measured height to make room. Two absolutely
- * positioned boxes claiming one edge is not a column — it read as a prompt that had fallen
- * out of the bottom of the chat, with its own header, its own border and its own copy of
- * the activity line the panel was already showing. Passing the node in costs one prop and
- * makes the docked placement what it says it is.
+ * The composer is the last row below the scrolling transcript.
  *
  * The copyright/version/Terms/Privacy row (`LegalStrip`) lives ONLY in the sidebar rail
  * (`Sidebar`) now, on every route including a stage route — this panel used to carry its
@@ -53,14 +42,8 @@ import {
 const RESIZE_STEP = 24;
 
 export interface BrainDockProps extends BrainSurfaceBodyProps {
-  /**
-   * The canvas prompt, when the reader has docked it into this panel. Absent while it
-   * floats over the board, is closed, or has nowhere else to be — the canvas decides,
-   * and this panel only gives it the last row of the column.
-   */
+  /** Hosts with their own input omit the footer. */
   composer?: ReactNode;
-  /** Where the prompt sits and how to move it, in this panel's menu. */
-  promptPlacement?: PromptPlacementControlProps;
   onHistory?: () => void;
   side: BrainDockSide;
   size: BrainDockSize;
@@ -76,7 +59,7 @@ export interface BrainDockProps extends BrainSurfaceBodyProps {
 
 /** The edge placement: a full-height panel the board reserves width for. */
 export function BrainDock({
-  side, size, width, composer, promptPlacement, onHistory,
+  side, size, width, composer, onHistory,
   onSideChange, onSizeChange, onWidthChange, onShowExecutionStepsChange, onClose,
   ...conversation
 }: BrainDockProps) {
@@ -100,8 +83,7 @@ export function BrainDock({
           something has to say the surface behind it is not the live thing — and tapping
           away has to dismiss, which is the gesture a bottom sheet already teaches.
 
-          It stops at `--canvas-top-chrome-space` and at `--composer-space`, both measured:
-          the canvas header and the composer stay LIVE underneath it,
+          It leaves the header reachable and carries the composer inside the sheet,
           so a reader who opened the conversation can still leave the canvas, change
           surface or type without dismissing it first. `display:none` on a desktop, where
           this is a docked rail BESIDE the board and veils nothing. */}
@@ -164,7 +146,6 @@ export function BrainDock({
             onShowExecutionStepsChange={onShowExecutionStepsChange}
             onClose={onClose}
             {...(onHistory ? { onHistory } : {})}
-            {...(promptPlacement ? { promptPlacement } : {})}
           />}
         />}
         composer={composer}

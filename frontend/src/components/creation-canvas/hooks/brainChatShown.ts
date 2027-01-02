@@ -15,5 +15,5 @@ export function brainChatShown({ dockOpen }: { dockOpen: boolean; presenting: bo
 
 /** Whether THE ONE composer is drawn: wherever it is placed, unless the person closed it. Presenting does not hide it either. */
 export function composerShown({ placement }: { placement: CanvasPromptPlacement; presenting: boolean }): boolean {
-  return placement !== 'closed';
+  return placement === 'docked';
 }

@@ -44,13 +44,13 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLEl
   const { sessionId } = useCanvasSessionFacts();
   const { hostSurfaces } = useCanvasHost();
   const { nodes } = useCanvasGraph();
-  const { surface, surfaceOrigin, setSurface, setPromptPlacement, surfaceDef } = useCanvasSurfaceSlice();
+  const { surface, surfaceOrigin, setSurface, surfaceDef } = useCanvasSurfaceSlice();
   const { setPrompt } = useCanvasPromptSlice();
   const { surfaceNode } = useCanvasSync();
   const { evermindProjectId: projectId, roomSessionApp, sessionApp } = useCanvasLensScope();
   const title = useShownBoardName();
   const brain = useCanvasActionGroup('brain');
-  const { effectivePromptPlacement } = useCanvasChatPlacement();
+  const { reveal } = useCanvasChatPlacement();
   // What the viewer last sent: the world shows it as a brief bubble over their own figure.
   const userSaid = useMemo(() => lastUserSaid(brain.brainMessages), [brain.brainMessages]);
   const exitToBoard = useExitToBoard();
@@ -66,8 +66,7 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLEl
   const chrome = useObjectChrome(appOpen ? appNode : surfaceDef.scope === 'object' ? surfaceNode : null, { folds: !appOpen });
   const objectView = useObjectView({ open: appOpen && objectSlot !== undefined, title: sessionApp?.app?.title ?? title, tools: chrome.tools,
     onRename: renameApp, onClose: exitToBoard, setSurface, bodySlot: objectSlot ?? NO_SLOT });
-  /** Put a draft in THE ONE composer (and show it): a closed prompt floats open. Measure ▸ Visitors' "Apply in composer". */
-  const composeDraft = (text: string) => { setPrompt(text); if (effectivePromptPlacement === 'closed') setPromptPlacement('float'); };
+  const composeDraft = (text: string) => { setPrompt(text); reveal(); };
   const surfaces = useStageSurfaces({ exitToBoard, composeDraft });
   const routed = <CanvasSurfaceRouter surface={surface} hostSurfaces={hostSurfaces} surfaces={surfaces} />;
   // Only a host's own World is on stage without a reading: an object opened from nowhere then opens in it as well.

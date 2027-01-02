@@ -11,7 +11,6 @@ vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
 
-import type { CanvasPromptPlacement } from '@/lib/canvasPromptPlacement';
 import { canvasSurfaceDefinition, type CanvasSurfaceId } from '@/lib/canvasSurfaces';
 import { CanvasComposer } from './CanvasComposer';
 import type { CanvasSessionFacts } from './chrome/canvasSessionContext';
@@ -25,9 +24,6 @@ const session: Partial<CanvasSessionFacts> = { sessionId: 'composer-test', board
 interface ContextFields {
   surface: CanvasSurfaceId;
   editable: boolean;
-  promptPlacement: CanvasPromptPlacement;
-  setPromptPlacement: (placement: CanvasPromptPlacement) => void;
-  updateBrainDock: (patch: Record<string, unknown>) => void;
   actions: { open: boolean; onToggle: () => void };
   composerCommands: { surface: SurfaceComposerCommands; modelSubmitRef: CanvasModelSubmitRef };
   conversationStarted: boolean;
@@ -57,16 +53,11 @@ function renderComposer(overrides: Partial<Props> = {}) {
   } as unknown as Props['composerCommands']['surface'];
   const props: Props = {
     composerCommands: { surface, modelSubmitRef },
-    docked: false,
     surface: 'ideas',
     editable: true,
     preferAsk: false,
     onAsk: vi.fn(),
     onCaptureIdea: vi.fn(),
-    promptPlacement: 'float',
-    setPromptPlacement: vi.fn(),
-    brainDockDrawn: false,
-    updateBrainDock: vi.fn(),
     actions: { open: false, onToggle: vi.fn() },
     conversationStarted: false,
     input: { value: 'Dog walking for towers', onChange: vi.fn() },
@@ -74,16 +65,16 @@ function renderComposer(overrides: Partial<Props> = {}) {
   };
   const draw = (next: Props) => {
     // The fields the composer reads are published as the canvas publishes them: the board's state, the runtime and the intake actions.
-    const { surface: surfaceId, editable, promptPlacement, setPromptPlacement, updateBrainDock, actions, composerCommands, conversationStarted, ...own } = next;
+    const { surface: surfaceId, editable, actions, composerCommands, conversationStarted, ...own } = next;
     return (
       <CanvasTestValues
         session={session}
         boardState={{
-          surface: surfaceId, surfaceDef: canvasSurfaceDefinition(surfaceId), promptPlacement, setPromptPlacement, brainRunStartedAt: null,
+          surface: surfaceId, surfaceDef: canvasSurfaceDefinition(surfaceId), brainRunStartedAt: null,
           scopeMode: 'auto', setScopeMode: vi.fn(), setTwilioPromptSelected: vi.fn(), actionsOpen: actions.open, toggleActionsSheet: actions.onToggle,
         } as never}
         runtime={{
-          cardsEditable: editable, evermindProjectId: null, scopeLabel: 'Whole canvas', effectiveSelectedIds: [], updateBrainDock, memoryLoading: false,
+          cardsEditable: editable, evermindProjectId: null, scopeLabel: 'Whole canvas', effectiveSelectedIds: [], memoryLoading: false,
           canvasComposer: { conversationStarted, historyEntries: undefined, composerCommands },
         } as never}
         actions={{ intake: { applyTemplate: vi.fn() } } as never}
@@ -269,18 +260,10 @@ describe('the one composer, read from context (AE-G089)', () => {
     expect(onToggle).toHaveBeenCalledTimes(1);
   });
 
-  /** Floating, a running turn is narrated by THE shared live row in a pill above the box. */
-  it('narrates a running turn with the shared live row while it floats', () => {
-    renderComposer({ input: { value: '', onChange: vi.fn(), running: true } });
-    expect(screen.getByTestId('canvas-run-activity')).toBeInTheDocument();
-  });
-
   /** Docked into the Brain panel the composer is that panel's last row, so it draws
    *  neither its own header nor the run pill the panel's transcript already narrates. */
   it('drops its own chrome when it is docked into the Brain panel', () => {
     renderComposer({
-      docked: true,
-      promptPlacement: 'docked',
       input: { value: '', onChange: vi.fn(), running: true },
     });
     expect(screen.getByTestId('canvas-composer')).toHaveAttribute('data-placement', 'docked');
@@ -314,23 +297,10 @@ describe('the one composer, read from context (AE-G089)', () => {
     expect(onAsk).not.toHaveBeenCalled();
   });
 
-  /** Docking puts the prompt in the Brain panel, so it opens that panel too. */
-  it('opens the Brain panel when the prompt is docked into it', () => {
-    const { setPromptPlacement, updateBrainDock } = renderComposer();
-    fireEvent.click(screen.getByTestId('canvas-prompt-dock'));
-    expect(setPromptPlacement).toHaveBeenCalledWith('docked');
-    expect(updateBrainDock).toHaveBeenCalledWith({ open: true });
-  });
-
-  it('regression: over the World it is the slim row, which is not dragged and whose Brain opens the conversation', () => {
-    const { rerender, updateBrainDock } = renderComposer({ surface: 'room' });
-    expect(screen.getByTestId('canvas-composer')).toHaveAttribute('data-slim', 'true');
-    expect(screen.queryByTestId('canvas-panel-drag-handle')).toBeNull();
-    fireEvent.click(screen.getByTestId('world-prompt-brain'));
-    expect(updateBrainDock).toHaveBeenCalledWith({ open: true });
-    // In the Brain panel it is that panel's own full box.
-    rerender({ docked: true });
+  it('regression: the World composer has no floating handle or separate Brain launcher', () => {
+    renderComposer({ surface: 'room' });
     expect(screen.getByTestId('canvas-composer')).not.toHaveAttribute('data-slim');
+    expect(screen.queryByTestId('canvas-panel-drag-handle')).toBeNull();
     expect(screen.queryByTestId('world-prompt-brain')).toBeNull();
   });
 
