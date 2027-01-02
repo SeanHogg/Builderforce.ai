@@ -12,15 +12,17 @@ const isOpen = () => screen.getByTestId('agent-world-surface').getAttribute('dat
 const escape = () => act(() => { fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' }); vi.runAllTimers(); });
 const press = (el: HTMLElement) => { el.focus(); fireEvent.click(el); };
 
-/** The World with the host's prompt under it, and a button of the host that opens an object's panel. */
+/** The World with the host's own chat beside it, and a button of the host that opens an object's panel. */
 function Host({ menu = false, declines = false }: { menu?: boolean; declines?: boolean }) {
     const [object, setObject] = useState(false);
     return <>
         <button type="button" onClick={() => setObject(true)}>open the room</button>
         {menu ? <button type="button" aria-haspopup="menu" aria-expanded="true">a menu</button> : null}
         <button type="button" onClick={() => setObject(false)}>the host closes it</button>
-        <AgentWorldSurface initiallyOpen={false} tools={<><textarea aria-label="prompt" /><input aria-label="field" /></>}
+        <AgentWorldSurface initiallyOpen={false}
             objectView={object ? { title: 'Room', running: false, body: <p>room</p>, onClose: () => { if (!declines) setObject(false); } } : undefined} />
+        <textarea aria-label="prompt" />
+        <input aria-label="field" />
     </>;
 }
 

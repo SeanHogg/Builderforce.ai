@@ -102,10 +102,12 @@ describe('an uploaded model in the room', () => {
     const modelAt = (name: string) => ({ model: { url: `https://files.example/${name}.glb`, format: 'glb' as const } });
     const readFile: ReadModelFile = async (at) => (at.includes('walker') ? figureGlb() : fence);
     const renderModel = uploadedModelRenderer(readFile, words);
-    const { container, unmount } = render(
-      <StrictMode><RoomFurnitureLayer design={room([piece('walker', modelAt('walker')), piece('fence', modelAt('fence'))])} palette={palette} renderModel={renderModel} /></StrictMode>,
-    );
+    const design = room([piece('walker', modelAt('walker')), piece('fence', modelAt('fence'))]);
+    const scene = () => <StrictMode><RoomFurnitureLayer design={design} palette={palette} renderModel={renderModel} /></StrictMode>;
+    const { container, rerender, unmount } = render(scene());
     await waitFor(() => expect(container.querySelectorAll('primitive')).toHaveLength(2));
+    // Strict mode takes each piece down once as it comes: drawing again waits until that is over.
+    rerender(scene());
     const freed = [vi.spyOn(Skeleton.prototype, 'dispose'), vi.spyOn(InstancedMesh.prototype, 'dispose')];
     unmount();
     // The shared model's own are kept a while longer.
