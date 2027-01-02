@@ -112,6 +112,50 @@ function allowedSize(from: GroundRect, to: GroundRect): GroundRect {
     return { x: westMoved ? to.x + to.w - w : to.x, y: northMoved ? to.y + to.h - h : to.y, w, h };
 }
 
+// ---- two sessions made one ----
+
+/** How much more ground one boundary round two sessions may take than they have, for them to be neighbours. */
+const NEIGHBOUR_GROUND = 1.4;
+/** How far from the first session the two may go together when there is no room beside it. */
+const MERGE_REACH = 90;
+
+/** `moves`: how far each of the two goes, with all it holds; one that stays is not in it. */
+export interface MergedAreaPlan { area: GroundRect; moves: readonly { of: 'first' | 'second'; dx: number; dy: number }[] }
+
+/**
+ * The ground of two sessions merged into one. Neighbours stay and get one boundary round both. Otherwise the second moves beside the
+ * first, on the side that takes least ground; with no room there, both go to the nearest ground that has it. Null when none has.
+ * `obstacles`: without the two of them.
+ */
+export function mergedAreaPlan(first: GroundRect, second: GroundRect, obstacles: readonly GroundObstacle[]): MergedAreaPlan | null {
+    const inTheWay = obstacles.filter(({ rect }) => !areasOverlap(first, rect) && !areasOverlap(second, rect));
+    const mayBe = ({ w, h }: GroundRect) => w <= SESSION_AREA_MAX && h <= SESSION_AREA_MAX;
+    const around = unionOf(first, second);
+    if (mayBe(around) && around.w * around.h <= NEIGHBOUR_GROUND * (first.w * first.h + second.w * second.h) && !groundRefusal(around, inTheWay)) {
+        return { area: around, moves: [] };
+    }
+    const beside = [
+        { x: first.x + first.w, y: first.y }, { x: first.x - second.w, y: first.y },
+        { x: first.x, y: first.y + first.h }, { x: first.x, y: first.y - second.h },
+    ].map(({ x, y }) => ({ area: unionOf(first, { ...second, x, y }), dx: groundSettled(x - second.x), dy: groundSettled(y - second.y) }))
+        .filter(({ area }) => mayBe(area)).sort((a, b) => a.area.w * a.area.h - b.area.w * b.area.h);
+    const here = beside.find(({ area }) => !groundRefusal(area, inTheWay));
+    if (here) return { area: here.area, moves: [{ of: 'second', dx: here.dx, dy: here.dy }] };
+    for (const { area, dx, dy } of beside) {
+        const at = nearestSpot(area, inTheWay, MERGE_REACH);
+        if (!at) continue;
+        const east = groundSettled(at.x - area.x), south = groundSettled(at.y - area.y);
+        return { area: at, moves: [{ of: 'first', dx: east, dy: south }, { of: 'second', dx: groundSettled(dx + east), dy: groundSettled(dy + south) }] };
+    }
+    return null;
+}
+
+/** The rectangle round both. */
+function unionOf(a: GroundRect, b: GroundRect): GroundRect {
+    const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+    return { x, y, w: groundSettled(Math.max(a.x + a.w, b.x + b.w) - x), h: groundSettled(Math.max(a.y + a.h, b.y + b.h) - y) };
+}
+
 // ---- sessions nobody placed ----
 
 /** Ground kept between an area's edge and the objects in it. */

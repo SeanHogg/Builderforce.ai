@@ -221,7 +221,7 @@ export function AgentWorldSurface({
     const objectFocus = usePanelFocus(surface, hasObject);
     const panelFocus = hasObject ? objectFocus : drawerFocus;
     useWorldKeys(interactive, {
-        panelOpened: panelFocus.opened,
+        panelOpened: panelFocus.opened, openSearch: covered ? undefined : () => searchRef.current?.focus(),
         find, coachOpen, closeCoach, leaveObject: front && inside.leave ? drop : inside.leave, leavePiece: hq.leave, closeDiagram: scene?.diagram ? scene.diagram.close : undefined,
         leaveView: atView ? () => graph!.showView(CITY_VIEW) : undefined, fullView: !!fullView, closeFull, drawerOpen: open || hasObject, closeDrawer: () => { panelFocus.leave(); (objectView?.onClose ?? shell.toggleDrawer)(); },
         walking: () => shell.modeRef.current === 'walk', stopWalking: () => shell.setMode('look'), foldAsk: workforce.foldAsk, focus: workforce.focus, toggleDrawer: objectView?.onClose ?? shell.toggleDrawer, showSelected: () => choose('selected'),

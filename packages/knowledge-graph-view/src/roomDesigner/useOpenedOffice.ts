@@ -11,6 +11,8 @@ export interface OpenedOffice {
     after: string;
     /** How many pieces lost their model. */
     dropped: number;
+    /** How many pictures and models were left out, because they are not the account's own uploads. */
+    outside: number;
     /** Whether the room before is still in the host's list. */
     kept: boolean;
     undo(editRoom: EditRoom): void;
@@ -37,10 +39,10 @@ export function useOpenedOffice({ design, rooms, editRoom, opened, setOpened }: 
     const roomId = rooms?.activeId ?? null;
     const notice = opened && opened.roomId === roomId && storedAs(design) === opened.after ? opened : null;
     /** `now`: the host's rooms as they are, which may be others than when this rail was drawn. */
-    const take = useCallback((office: CanvasRoomDesign, dropped: number, fileName: string, now: RoomDesignerRooms | undefined) => {
+    const take = useCallback((office: CanvasRoomDesign, left: Pick<OpenedOffice, 'dropped' | 'outside'>, fileName: string, now: RoomDesignerRooms | undefined) => {
         // As the writer will store it: at the version it needs.
         const settled = settleRoomDesignVersion(office);
-        const told = { after: storedAs(settled), dropped };
+        const told = { after: storedAs(settled), ...left };
         const added = now?.open?.(settled, roomTitleOf(fileName));
         if (added) {
             setOpened({ ...told, roomId: added.id, kept: (now?.activeId ?? null) !== null, undo: added.undo });

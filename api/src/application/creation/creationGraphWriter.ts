@@ -48,7 +48,7 @@ import { isUuid } from '../../domain/shared/uuid';
 
 // ONE event insert for every writer: the planners below build it through `creationEventStatement`, and
 // the standalone appenders (cap-guarded) are re-exported so callers import event writes from here.
-export { appendCreationEvent, creationEventStatement, type CreationEventInput } from './creationEventWriter';
+export { appendCreationEvent, creationEventStatement, eventWithoutRestore, type CreationEventInput } from './creationEventWriter';
 /**
  * Only user-visible labels are searchable. Never serialize arbitrary content.
  *

@@ -29,10 +29,11 @@ export interface SessionRunRuntime {
 export interface SessionRunHostDeps {
   brief: SessionRunBrief;
   runtime: SessionRunRuntime;
+  /** `signal` gives the request up once this host no longer waits for its answer. */
   api: {
-    report(sessionId: string, runId: number, events: SessionAgentRunEvent[], delivered: number[]): Promise<SessionAgentRunReport>;
-    finish(sessionId: string, runId: number, end: SessionAgentRunEnd): Promise<unknown>;
-    review(sessionId: string, runId: number): Promise<unknown>;
+    report(sessionId: string, runId: number, events: SessionAgentRunEvent[], delivered: number[], signal: AbortSignal): Promise<SessionAgentRunReport>;
+    finish(sessionId: string, runId: number, end: SessionAgentRunEnd, signal: AbortSignal): Promise<unknown>;
+    review(sessionId: string, runId: number, signal: AbortSignal): Promise<unknown>;
   };
   /** One chat-completions body to the model gateway; its JSON answer. */
   complete(body: Record<string, unknown>, signal?: AbortSignal): Promise<unknown>;
@@ -41,8 +42,10 @@ export interface SessionRunHostDeps {
   onStored(): void;
   /** Something went wrong beside the run's own outcome: the host reports it. */
   onFault(what: string, error: unknown): void;
-  /** How the run ended could not be stored. `save` tries again: true once the API holds it. Called before `over` settles. */
+  /** How the run ended could not be stored. `save` tries again: true once nothing is left to save. Called before `over` settles. */
   onUnsaved?(save: () => Promise<boolean>): void;
+  /** How the run ended will never be stored: the run is gone, or is not this person's to write. Called instead of `onUnsaved`, or by its `save`. */
+  onDiscarded?(error: unknown): void;
   /** How long the last steps, and then the result, are each tried again for. */
   saveWithinMs?: number;
 }
@@ -95,7 +98,7 @@ function endOf(outcome: RunOutcome): Omit<SessionAgentRunEnd, "models"> {
   return { outcome: "failed", error: outcome.kind === "failed" ? outcome.reason.slice(0, ERROR_MAX) : STEP_LIMIT };
 }
 
-export function hostSessionRun({ brief, runtime, api, complete, canvas, onStored, onFault, onUnsaved, saveWithinMs = SAVE_WITHIN_MS }: SessionRunHostDeps): HostedRun {
+export function hostSessionRun({ brief, runtime, api, complete, canvas, onStored, onFault, onUnsaved, onDiscarded, saveWithinMs = SAVE_WITHIN_MS }: SessionRunHostDeps): HostedRun {
   const { sessionId, runId } = brief;
   const models = new Set<string>();
   /** The API says the run is over: nothing is left to finish. */
@@ -135,7 +138,7 @@ export function hostSessionRun({ brief, runtime, api, complete, canvas, onStored
     if (hostRunId && working) void host.cancel(hostRunId).catch((error: unknown) => onFault("Stopping a session agent", error));
   };
   const reporter = createRunReporter({
-    send: (events, delivered) => answerWithin(() => api.report(sessionId, runId, events, delivered), API_CALL_MS, "Reporting the run"),
+    send: (events, delivered) => answerWithin((signal) => api.report(sessionId, runId, events, delivered, signal), API_CALL_MS, "Reporting the run"),
     async onMessage(message) {
       const id = await started;
       if (!working) throw new AgentEnded();
@@ -199,7 +202,7 @@ export function hostSessionRun({ brief, runtime, api, complete, canvas, onStored
   /** Tell the API how the run ended. False: it was over before this host said so, because somebody stopped it. */
   const store = (end: SessionAgentRunEnd) => retryWithin(async (failedBefore) => {
     try {
-      await answerWithin(() => api.finish(sessionId, runId, end), API_CALL_MS, "Finishing the run");
+      await answerWithin((signal) => api.finish(sessionId, runId, end, signal), API_CALL_MS, "Finishing the run");
       return true;
     } catch (error) {
       // error-logging: not a fault. A try whose answer was lost may have been the one that ended it.

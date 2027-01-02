@@ -29,7 +29,7 @@ import {
 } from '@/lib/canvas/canvas3d';
 import { usePublishCanvas3DControls, type Canvas3DControls } from './canvas3dControls';
 import type { CanvasGraphEdge } from '@/lib/canvas/canvasGraph';
-import { loadMeshTriangles, meshProjectionUrl } from '@/lib/meshPreviewCache';
+import { useMeshPreviews } from './useMeshPreviews';
 import styles from './Canvas3DView.module.css';
 
 /** One object's movement through the space, in board pixels. */
@@ -483,43 +483,7 @@ export function Canvas3DView<T extends Canvas3DNode>({
     return () => window.clearTimeout(timer);
   }, [gestureKind, orbit.pitch, orbit.yaw]);
 
-  /**
-   * Generated meshes, drawn from where the camera actually is.
-   *
-   * Without this a model3d object shows a picture taken at one fixed angle: the
-   * scene turns and the object in it does not, which is a photograph on a card
-   * rather than a thing in a space. The triangles are read once per exported file
-   * and cached (see `meshPreviewCache`); only the projection is redone.
-   */
-  const [meshPreviews, setMeshPreviews] = useState<Record<string, string>>({});
-  const geometryKey = scene.cards.map((card) => card.geometry?.url ?? '').join('\u0000');
-  useEffect(() => {
-    const withGeometry = sceneRef.current.cards.filter((card) => card.geometry?.url);
-    if (!withGeometry.length) {
-      setMeshPreviews((current) => Object.keys(current).length ? {} : current);
-      return;
-    }
-    let live = true;
-    void Promise.all(withGeometry.map(async (card) => {
-      const geometry = card.geometry!;
-      const triangles = await loadMeshTriangles(geometry.url, geometry.format);
-      // The card lies flat in the space, so the mesh is drawn from the camera's
-      // own direction written in the board's frame: the same turntable angle, and
-      // the opposite elevation, because the board measures Y down the screen.
-      return [card.id, meshProjectionUrl(geometry.url, triangles, settled.yaw, -settled.pitch)] as const;
-    })).then((drawn) => {
-      if (!live) return;
-      const next = Object.fromEntries(drawn.filter((entry): entry is readonly [string, string] => entry[1] !== null));
-      setMeshPreviews((current) => {
-        const unchanged = Object.keys(next).length === Object.keys(current).length
-          && Object.entries(next).every(([id, url]) => current[id] === url);
-        return unchanged ? current : next;
-      });
-    });
-    return () => { live = false; };
-    // Keyed on WHICH files are in the scene rather than on the card objects, so
-    // dragging an object does not re-read every mesh on the board.
-  }, [geometryKey, settled.pitch, settled.yaw]); // eslint-disable-line react-hooks/exhaustive-deps
+  const meshPreviews = useMeshPreviews(scene.cards, settled);
 
   const layerName = useCallback(
     (index: number, label?: string) => label ?? t('threeD.layerName', { index: index + 1 }),

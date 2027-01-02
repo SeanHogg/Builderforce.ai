@@ -1,5 +1,5 @@
 /**
- * The shell's keys (mockup M:4490-4505). `[` toggles the panel and `]` shows Selected. Esc follows the mockup's order
+ * The shell's keys (mockup M:4490-4505). `/` opens the search, `[` toggles the panel and `]` shows Selected. Esc follows the mockup's order
  * exactly, one step per key:
  *  1. before the stage (`escapeStep`, capture phase): a dialog or popup's own listener, the full view, the coach, the
  *     object a person is inside, the
@@ -10,6 +10,9 @@
  */
 import { useEffect, useRef } from 'react';
 import { defaultIsTypingTarget as isTyping } from '@builderforce/stage3d/kit';
+
+/** Opens the World's search in every host, unless someone is typing or a menu or dialog is open. */
+const SEARCH_KEY = '/';
 
 /** The dialogs and popups that take their own Esc first. */
 const OWN_ESC = '.aw-objfull, .aw-pop[open], .aw-srcpop:not([hidden]), .aw-rd-page:focus-within';
@@ -50,6 +53,8 @@ export interface WorldKeySteps {
     focus: { clear(): void } | null;
     toggleDrawer(): void;
     showSelected(): void;
+    /** Opens the World's search; absent while the World is covered. */
+    openSearch?: (() => void) | undefined;
     /** Closes the blueprint on the ground (mockup `setDiagram('')`); absent with none. */
     closeDiagram?: (() => unknown) | undefined;
     /** Back to the city from another view (mockup `setView('world')`); absent at the city. */
@@ -96,6 +101,14 @@ export function useWorldKeys(interactive: boolean, steps: WorldKeySteps): void {
             if (blocked(event)) return;
             if (event.key === 'Escape') {
                 if (escapeStep(latest.current)) { event.preventDefault(); event.stopPropagation(); }
+                return;
+            }
+            if (event.key === SEARCH_KEY) {
+                const { openSearch } = latest.current;
+                if (!openSearch || event.repeat || event.isComposing || popupOpen()) return;
+                // Prevented, so the key does not end up in the field it opens.
+                event.preventDefault();
+                openSearch();
                 return;
             }
             if (event.key !== '[' && event.key !== ']') return;

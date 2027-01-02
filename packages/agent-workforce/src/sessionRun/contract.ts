@@ -77,6 +77,9 @@ export const CHANGES_WAITING = "changes_waiting";
 /** The API's code for an agent a schedule does not start, because whoever last changed it may not run agents on the board. */
 export const AUTHOR_MAY_NOT_RUN = "author_may_not_run";
 
+/** A host's code for a start somebody cancelled while it waited for the app. It did not fail: it was called off. */
+export const START_CANCELLED = "start_cancelled";
+
 const sessionPath = (sessionId: string) => `/api/creation-sessions/${encodeURIComponent(sessionId)}`;
 
 /** Where a session's agents and their runs are. */

@@ -29,6 +29,8 @@ export interface WorldTownPlace {
     icon: string;
     /** How many things wait there for the person. */
     needs?: number;
+    /** It is no page but ground of the World itself: the city with its HQ. Pressing it flies there, and nothing is opened. */
+    ground?: 'city' | undefined;
     open(): void;
 }
 
@@ -48,6 +50,8 @@ export interface TownFacts {
     place?: string;
     icon?: string;
     needs: number;
+    /** As its place's (`WorldTownPlace.ground`). */
+    ground?: 'city';
 }
 
 /** The row of a town. */
@@ -62,7 +66,7 @@ export function townRows(towns: readonly WorldTown[]): AgentWorldRow[] {
         { id: townRowId(town), title: name, landmark: 'town', town: { town, hue, needs } },
         ...places.map((place): AgentWorldRow => ({
             id: townPlaceRowId(place.id), title: place.name, detail: name, landmark: 'townPlace',
-            town: { town, hue, place: place.id, icon: place.icon, needs: place.needs ?? 0 },
+            town: { town, hue, place: place.id, icon: place.icon, needs: place.needs ?? 0, ...(place.ground && { ground: place.ground }) },
         })),
     ]);
 }

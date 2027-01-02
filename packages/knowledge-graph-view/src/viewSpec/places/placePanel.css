@@ -1,0 +1,25 @@
+/* An open place in the left panel (the design's `.ppanel`): its bar, its name, and the host's page filling the rest. */
+.aw-place { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; }
+.aw-place[hidden] { display: none; }
+.aw-place__bar { display: flex; flex: none; align-items: center; gap: 4px; padding: 6px; border-block-end: 1px solid var(--bf-border); }
+.aw-place__btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: max(32px, var(--bf-touch-min, 0px)); min-height: max(32px, var(--bf-touch-min, 0px));
+  padding: 4px 8px; border: 0; border-radius: 6px; font: inherit; font-size: 13px; color: var(--bf-text-muted); background: transparent; cursor: pointer;
+}
+.aw-place__btn:hover { color: var(--bf-text); background: var(--bf-surface-2); }
+.aw-place__btn:focus-visible { outline: 2px solid var(--stage-focus); outline-offset: -2px; }
+.aw-place__btn > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aw-place__head { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; }
+.aw-place__icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 9px; color: var(--bf-accent); background: var(--bf-surface-2); }
+.aw-place__name { flex: 1 1 8rem; min-width: 0; }
+.aw-place__name h2 { margin: 0; overflow-wrap: anywhere; font-size: 17px; line-height: 1.25; outline: none; }
+.aw-place__name small { color: var(--bf-text-muted); font-size: 12px; }
+.aw-place__actions { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+/* The host's element scrolls by itself: its page measures the panel, not the window. */
+.aw-place__page { display: flex; flex: 1 1 auto; min-width: 0; min-height: 0; }
+.aw-place__page > * { flex: 1 1 auto; min-width: 0; min-height: 0; }
+
+/* The whole width of the World. */
+.aw-drawer[data-open=true][data-full=true] { width: 100%; max-width: 100%; }
+/* On a phone the panel is the whole width already. */
+@media (max-width: 760px) { .aw-place__width { display: none; } }

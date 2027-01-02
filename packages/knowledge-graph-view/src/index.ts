@@ -47,6 +47,7 @@ export { WorldHeader } from './viewSpec/WorldHeader';
 export { HeaderBrain, type WorldBrain, type WorldBrainNews } from './viewSpec/HeaderBrain';
 export { HeaderCrumbs, type HeaderCrumb } from './viewSpec/WorldHeaderPlace';
 export { HeaderFold, useHeaderFolded } from './viewSpec/headerFold';
+export { groupSystems, systemsOf, wholeSystems, type WorldSystem, type WorldSystems } from './viewSpec/systems/worldSystems';
 export type { WorldSession, WorldViewsPlace } from './viewSpec/useSessionDetails';
 export type { WorldFullScreen } from './viewSpec/WorldNavRail';
 export type { WorldSpot, WorldVisit } from './viewSpec/useWorldVisit';

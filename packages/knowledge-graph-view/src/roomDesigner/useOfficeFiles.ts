@@ -32,9 +32,11 @@ export function useOfficeFiles({ work, opened, opensAnywhere, labels, ports }: {
     /** The ONE way an office from a file opens, whatever kind of file it is: Undo takes it away again until the next change. */
     const openOffice = (next: CanvasRoomDesign, dropped: number, fileName: string) => {
         const now = latest.current;
+        // The file may be anybody's: the room shows nothing of an address it names outside the account.
+        const own = ports.isOwnMedia ? roomDesignOfOwnMedia(next, ports.isOwnMedia) : { design: next, dropped: 0 };
         // The host took its rooms away meanwhile. There is only the room this rail was for, and that one is not on show.
         if (gone.current.signal.aborted && !now.rooms?.open) tell(fillTemplate(labels.importLeft, { name: fileName }));
-        else replacing(() => { opened.take(next, dropped, fileName, now.rooms); now.selection.select(null); });
+        else replacing(() => { opened.take(own.design, { dropped, outside: own.dropped }, fileName, now.rooms); now.selection.select(null); });
     };
     const takeDesign = (parsed: unknown, fileName: string) => {
         const next = roomDesignFromUpload(parsed);

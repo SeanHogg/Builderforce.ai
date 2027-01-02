@@ -108,7 +108,6 @@ import { commitBoardGraph } from '../../application/canvas/commitBoardGraph';
 import { pruneBoardHistory } from '../../application/creation/boardHistoryCap';
 import { commandWithoutRoomSupport, guardStoredRooms, refusedCommands } from '../../application/creation/storedRoomGuard';
 import { bumpPublicCanvasVersion, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
-import { removeAllSessionAgents } from '../../application/canvas/agents/sessionAgentAssignments';
 import { isOutcomePhase, normalizeOutcomeAction, recordOutcomeEvent } from '../../application/outcomes/outcomeLedger';
 import { buildAttributedOutcomes } from '../../application/outcomes/attributedOutcomes';
 import { readDeliveryCostMillicents } from '../../application/outcomes/deliveryCost';
@@ -146,7 +145,7 @@ import {
   revokeInvitation,
 } from '../../application/kernel/InvitationService';
 import {
-  grantReadFor, resolveSessionAccess, SESSION_ROLE_RANK, tenantRoleForSessionRole, type SessionRole as SharedSessionRole,
+  SESSION_ROLE_RANK, tenantRoleForSessionRole, type SessionRole as SharedSessionRole,
 } from '../../application/creation/sessionAccess';
 import { ensureSessionObject, findSessionObject, type SessionRef } from '../../application/creation/sessionObjectRef';
 // Canvas comments as kernel `annotations` (PRD 39 §2 push 2). The routes below are
@@ -177,9 +176,9 @@ import { appendTimelineMessage } from '../../application/creation/timelineWriter
 import { heldByAnother, lockConflict, objectsHeldByOthers } from '../../application/creation/objectLocks';
 import { timelineAuthorName } from '../../application/creation/timelineAuthor';
 import {
-  appendCreationEvent,
   buildPreview,
   creationEventStatement,
+  eventWithoutRestore,
   creationObjectSearchText,
   isCreationEventWriteConflict,
   newCreationSessionStatements,
@@ -207,6 +206,7 @@ import {
 } from '../../application/ceremony/ceremonyMinutesBoard';
 import { loadProjectInTenant } from '../../application/project/projectOwnership';
 import { mountCreateSessionRoute } from './creationSessions/createSessionRoute';
+import { mountSessionWorkRoutes } from './creationSessions/sessionWorkRoutes';
 import { mountWorldSessionRoutes } from './creationSessions/worldSessionRoutes';
 import { cleanTitle, derivedTitle } from './creationSessions/creationSessionTitle';
 
@@ -322,10 +322,6 @@ const TemplateBody = z.object({
   graph: z.unknown().optional(),
 });
 const BranchBody = z.object({ title: z.string().optional() });
-const MergeBody = z.object({
-  sourceSessionId: z.string().optional(),
-  resolutions: z.record(z.string(), z.enum(['source', 'target'])).optional(),
-});
 const ClaimSessionBody = SaveGraphBody.extend({
   clientSessionId: z.string().optional(),
   title: z.string().optional(),
@@ -449,6 +445,8 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
 
   // `GET /world` and `PATCH /:id/world-area`, ahead of every `/:id` route.
   mountWorldSessionRoutes(router, { db });
+  // Merging, deleting and bringing back a session.
+  mountSessionWorkRoutes(router, { db });
 
   /** Workspace manager or above: backfill the tenant's boards into the pull projection, one page per call (`afterId` pages; `dryRun` only counts). */
   router.post('/sync-projection/backfill', requireRole(TenantRole.MANAGER), async (c) => {
@@ -1190,7 +1188,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
       eq(creationSessionEvents.sessionId, access.session.id),
       sql`${creationSessionEvents.revision} > ${after}`,
     )).orderBy(asc(creationSessionEvents.revision)).limit(limit);
-    return c.json({ events, revision: access.session.canvasRevision, hasMore: events.length === limit });
+    return c.json({ events: events.map(eventWithoutRestore), revision: access.session.canvasRevision, hasMore: events.length === limit });
   });
 
   /**
@@ -1266,7 +1264,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
       listCommentActivity(db, access.session, limit),
     ]);
     const activity = [
-      ...events.map((event) => ({ ...event, kind: 'event' as const })),
+      ...events.map((event) => ({ ...eventWithoutRestore(event), kind: 'event' as const })),
       ...comments.map((comment) => ({ ...comment, kind: 'comment' as const, type: comment.resolvedAt ? 'comment.resolved' : 'comment.created' })),
     ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, limit);
     return c.json({ activity });
@@ -1616,32 +1614,6 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     return c.json({ sessionId: access.session.id, projectId });
   });
 
-  router.delete('/:id', async (c) => {
-    const access = await requireSession(c, 'owner');
-    if (!access) return c.json({ error: 'Session not found or not removable' }, 404);
-    const now = new Date();
-    const nextRevision = access.session.canvasRevision + 1;
-    const [deleted] = await db.update(creationSessions).set({
-      status: 'deleted', archivedAt: now, updatedAt: now, lastActivityAt: now, updatedBy: c.get('userId') as string,
-      canvasRevision: nextRevision,
-    }).where(and(
-      eq(creationSessions.id, access.session.id),
-      eq(creationSessions.tenantId, access.session.tenantId),
-    )).returning({ id: creationSessions.id, status: creationSessions.status });
-    // A delete must stay open at the storage cap: its bookkeeping event is exempt (`cleanup`).
-    await appendCreationEvent(db, access.session.tenantId, {
-      sessionId: access.session.id,
-      revision: nextRevision,
-      actorType: 'user',
-      actorRef: c.get('userId') as string,
-      eventType: 'session.deleted',
-      payload: { retention: true },
-    }, { exempt: 'cleanup' });
-    await removeAllSessionAgents(db, access.session.tenantId, access.session.id, c.env);
-    c.executionCtx.waitUntil(bumpPublicCanvasVersion(c.env, access.session.tenantId));
-    return c.json({ session: deleted, recoverable: true });
-  });
-
   const ownerCount = (session: SessionKey) => countSessionMembers(db, session, 'owner');
 
   router.patch('/:id/members/:userId', async (c) => {
@@ -1782,76 +1754,6 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     if (projectLinks.length) statements.push(db.insert(creationSessionProjectLinks).values(projectLinks.map(({ projectId }) => ({ sessionId, projectId, addedBy: userId }))));
     await db.batch(statements as unknown as Parameters<typeof db.batch>[0]);
     return c.json({ session: { id: sessionId, title, revision: 1 } }, 201);
-  });
-
-  router.post('/:id/merge', async (c) => {
-    const targetAccess = await requireSession(c, 'editor');
-    if (!targetAccess) return c.json({ error: 'Target session not found or not editable' }, 404);
-    const body = await parseOptionalBody(c, MergeBody);
-    const sourceId = body.sourceSessionId ?? '';
-    if (!isUuid(sourceId) || sourceId === targetAccess.session.id) return c.json({ error: 'A different source session is required' }, 400);
-    const userId = c.get('userId') as string;
-    const sourceAccess = await resolveSessionAccess(db, sourceId, targetAccess.session.tenantId, userId, c.env, grantReadFor('editor'));
-    if (!sourceAccess || ROLE_RANK[sourceAccess.role as SessionRole] < ROLE_RANK.editor || sourceAccess.session.segmentId !== targetAccess.session.segmentId) {
-      return c.json({ error: 'Source session not found or not editable' }, 404);
-    }
-    if (sourceAccess.session.status !== 'active') return c.json({ error: 'Only an active session can be merged' }, 409);
-
-    const [targetObjects, targetConnections, sourceObjects, sourceConnections, sourceTimeline, targetProjectLinks, sourceProjectLinks] = await Promise.all([
-      db.select().from(creationSessionObjects).where(eq(creationSessionObjects.sessionId, targetAccess.session.id)),
-      db.select().from(creationSessionConnections).where(eq(creationSessionConnections.sessionId, targetAccess.session.id)),
-      db.select().from(creationSessionObjects).where(eq(creationSessionObjects.sessionId, sourceId)),
-      db.select().from(creationSessionConnections).where(eq(creationSessionConnections.sessionId, sourceId)),
-      db.select().from(creationSessionTimeline).where(eq(creationSessionTimeline.sessionId, sourceId)).orderBy(asc(creationSessionTimeline.id)),
-      db.select({ projectId: creationSessionProjectLinks.projectId }).from(creationSessionProjectLinks).where(and(eq(creationSessionProjectLinks.sessionId, targetAccess.session.id), copyableLinkFilter)),
-      db.select({ projectId: creationSessionProjectLinks.projectId }).from(creationSessionProjectLinks).where(and(eq(creationSessionProjectLinks.sessionId, sourceId), copyableLinkFilter)),
-    ]);
-    // One ref format, shared with the canvas that resolves cards back by it
-    // (`formatResourceRef`) — a hand-written `${type}:${id}` here answered
-    // "null:null" for every card WITHOUT a record, collapsing them to one key.
-    const targetResources = new Set(targetObjects.flatMap((object) => {
-      const ref = formatResourceRef(object.resourceType, object.resourceId);
-      return ref ? [ref] : [];
-    }));
-    const acceptedSourceObjects = sourceObjects.filter((object) => {
-      const ref = formatResourceRef(object.resourceType, object.resourceId);
-      return !ref || !targetResources.has(ref);
-    });
-    const idMap = new Map(acceptedSourceObjects.map((object) => [object.id, crypto.randomUUID()]));
-    const copiedObjects = acceptedSourceObjects.map((object) => {
-      const canvasData = object.canvasData && typeof object.canvasData === 'object' && !Array.isArray(object.canvasData)
-        ? { ...(object.canvasData as Record<string, unknown>), x: Number((object.canvasData as Record<string, unknown>).x ?? 0) + 120, y: Number((object.canvasData as Record<string, unknown>).y ?? 0) + 120 }
-        : { x: 120, y: 120 };
-      return { id: idMap.get(object.id)!, sessionId: targetAccess.session.id, kind: object.kind, resourceType: object.resourceType, resourceId: object.resourceId, resourceRevision: object.resourceRevision, canvasData, content: object.content, searchText: object.searchText, createdBy: userId, updatedBy: userId };
-    });
-    const copiedConnections = sourceConnections.flatMap((edge) => {
-      const sourceObjectId = idMap.get(edge.sourceObjectId);
-      const targetObjectId = idMap.get(edge.targetObjectId);
-      return sourceObjectId && targetObjectId ? [{ id: crypto.randomUUID(), sessionId: targetAccess.session.id, sourceObjectId, targetObjectId, kind: edge.kind, label: edge.label, metadata: edge.metadata, createdBy: userId }] : [];
-    });
-    const graphObjects = [...targetObjects, ...copiedObjects].map(({ id, kind, resourceType, resourceId, resourceRevision, canvasData, content }) => ({ id, kind, resourceType, resourceId, resourceRevision, canvasData, content }));
-    const graphConnections = [...targetConnections, ...copiedConnections].map(({ id, sourceObjectId, targetObjectId, kind, label, metadata }) => ({ id, sourceObjectId, targetObjectId, kind, label, metadata }));
-    const graphError = validCreationGraph(graphObjects, graphConnections);
-    if (graphError) return c.json({ error: graphError }, 400);
-
-    const revision = targetAccess.session.canvasRevision + 1;
-    const now = new Date();
-    const graph = { objects: graphObjects, connections: graphConnections };
-    const targetProjects = new Set(targetProjectLinks.map(({ projectId }) => projectId));
-    const newProjectLinks = sourceProjectLinks.filter(({ projectId }) => !targetProjects.has(projectId));
-    const statements: unknown[] = [
-      db.update(creationSessions).set({ canvasRevision: revision, preview: previewKeepingFrontier(buildPreview(graphObjects)), updatedBy: userId, updatedAt: now, lastActivityAt: now }).where(scopedToTenant(creationSessions, targetAccess.session.tenantId, eq(creationSessions.id, targetAccess.session.id))),
-      db.update(creationSessions).set({ status: 'archived', archivedAt: now, updatedBy: userId, updatedAt: now, lastActivityAt: now }).where(scopedToTenant(creationSessions, targetAccess.session.tenantId, eq(creationSessions.id, sourceId))),
-      creationEventStatement(db, { sessionId: targetAccess.session.id, revision, actorType: 'user', actorRef: userId, eventType: 'session.merged', payload: { sourceSessionId: sourceId, importedObjects: copiedObjects.length } }),
-      db.insert(creationSessionSnapshots).values({ sessionId: targetAccess.session.id, revision, graph, viewport: targetAccess.session.viewport, createdBy: userId }),
-    ];
-    if (copiedObjects.length) statements.push(db.insert(creationSessionObjects).values(copiedObjects));
-    if (copiedConnections.length) statements.push(db.insert(creationSessionConnections).values(copiedConnections));
-    if (sourceTimeline.length) statements.push(db.insert(creationSessionTimeline).values(sourceTimeline.map((message) => ({ sessionId: targetAccess.session.id, clientMessageId: `merge:${crypto.randomUUID()}`, messageRole: message.messageRole, body: message.body, metadata: message.metadata, createdBy: message.createdBy }))));
-    if (newProjectLinks.length) statements.push(db.insert(creationSessionProjectLinks).values(newProjectLinks.map(({ projectId }) => ({ sessionId: targetAccess.session.id, projectId, addedBy: userId }))));
-    await db.batch(statements as unknown as Parameters<typeof db.batch>[0]);
-    await pruneBoardHistory(db, c.env as Env, { tenantId: targetAccess.session.tenantId, sessionId: targetAccess.session.id });
-    return c.json({ session: { id: targetAccess.session.id, title: targetAccess.session.title, revision }, mergedSessionId: sourceId });
   });
 
   router.post('/:id/branches', async (c) => {

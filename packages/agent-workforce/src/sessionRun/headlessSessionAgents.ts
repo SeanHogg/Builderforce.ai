@@ -55,9 +55,9 @@ export async function runHeadlessSessionAgents({ sessionId, runtimeId, fetchJson
 
   const runPath = sessionAgentPaths.run;
   const api: SessionRunHostDeps["api"] = {
-    report: (session, runId, events, delivered) => callPlatform<SessionAgentRunReport>(fetchJson, "Reporting an agent's run", { method: "POST", path: `${runPath(session, runId)}/events`, body: { events, delivered } }),
-    finish: (session, runId, end) => callPlatform(fetchJson, "Finishing an agent's run", { method: "POST", path: `${runPath(session, runId)}/finish`, body: end }),
-    review: (session, runId) => callPlatform(fetchJson, "Checking an agent's run", { method: "POST", path: `${runPath(session, runId)}/review`, body: {} }),
+    report: (session, runId, events, delivered, signal) => callPlatform<SessionAgentRunReport>(fetchJson, "Reporting an agent's run", { method: "POST", path: `${runPath(session, runId)}/events`, body: { events, delivered }, signal }),
+    finish: (session, runId, end, signal) => callPlatform(fetchJson, "Finishing an agent's run", { method: "POST", path: `${runPath(session, runId)}/finish`, body: end, signal }),
+    review: (session, runId, signal) => callPlatform(fetchJson, "Checking an agent's run", { method: "POST", path: `${runPath(session, runId)}/review`, body: {}, signal }),
   };
   const { runtime, end } = timedRuntime(runtimeId, workMs);
   try {

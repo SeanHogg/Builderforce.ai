@@ -5,6 +5,9 @@ export * from './talktrack.js';
 export * from './world.js';
 export * from './objectFootprint.js';
 export * from './sessionArea.js';
+// The World's ground as facts and the one rule for what may stand on it: the World lays by it, the API refuses by it.
+export * from './worldGround/index.js';
+export * from './sessionWork.js';
 export * from './roomDesign.js';
 export * from './roomDesignRead.js';
 export * from './roomDesignWrite.js';
@@ -15,6 +18,7 @@ export * from './roomStructureEdit.js';
 export * from './roomLevelEdit.js';
 export * from './meshFormat.js';
 export * from './accountUploadPath.js';
+export * from './roomOwnMedia.js';
 export * from './roomGeometryDefault.js';
 // The AI video/3D generation request a `scene` object carries, and the clip it
 // produces — see the module header for why it is not folded into `video.ts`.

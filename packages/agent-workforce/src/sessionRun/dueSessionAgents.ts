@@ -1,6 +1,9 @@
 /** A session's schedule came due: run every assigned agent that has something to do, each to its end. */
 import { refusalCodeOf, refusalReason } from "../fetchJson.js";
-import { AUTHOR_MAY_NOT_RUN } from "./contract.js";
+import { AUTHOR_MAY_NOT_RUN, START_CANCELLED } from "./contract.js";
+
+/** Codes of a start that did not go wrong: the API or a person decided against it. */
+const NOT_STARTED_ON_PURPOSE: readonly unknown[] = [AUTHOR_MAY_NOT_RUN, START_CANCELLED];
 
 export interface DueSessionAgent {
   agentRef: string;
@@ -22,7 +25,7 @@ export const agentsWithWork = <A extends DueSessionAgent>(agents: readonly A[]):
 export interface DueSessionAgentsOutcome {
   ran: number;
   failures: string[];
-  /** Agents the API does not start on a schedule. */
+  /** Agents the API does not start on a schedule, and ones whose start somebody cancelled. */
   skipped?: string[];
 }
 
@@ -37,7 +40,7 @@ async function runToEnd(port: DueSessionAgentPort, agentRef: string): Promise<Ag
     return run.status === "succeeded" ? { kind: "ran" } : { kind: "failed", reason: run.error ?? run.status };
   } catch (error) {
     // error-logging: the host's transport has reported the failed request; the scheduled run's report carries the reason.
-    return { kind: refusalCodeOf(error) === AUTHOR_MAY_NOT_RUN ? "skipped" : "failed", reason: refusalReason(error) };
+    return { kind: NOT_STARTED_ON_PURPOSE.includes(refusalCodeOf(error)) ? "skipped" : "failed", reason: refusalReason(error) };
   }
 }
 

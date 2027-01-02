@@ -48,10 +48,22 @@ export function refusalCodeOf(error: unknown): unknown {
   return body?.code ?? code;
 }
 
+/** The status a transport error carries. Undefined: the request had no answer. */
+function statusOf(error: unknown): number | undefined {
+  const status = error instanceof Error ? (error as { status?: unknown }).status : undefined;
+  return typeof status === "number" ? status : undefined;
+}
+
 /** A 4xx answer will not change by asking again; anything else may. Every host's transport error carries its `status`. */
 export function isFinalRefusal(error: unknown): boolean {
-  const status = error instanceof Error ? (error as { status?: unknown }).status : undefined;
-  return typeof status === "number" && status >= 400 && status < 500 && status !== 408 && status !== 429;
+  const status = statusOf(error) ?? 0;
+  return status >= 400 && status < 500 && status !== 408 && status !== 429;
+}
+
+/** What was written to is gone, or is not this person's to write (404, 403). Signing in again does not cure it, as it does a 401. */
+export function isGoneOrForbidden(error: unknown): boolean {
+  const status = statusOf(error);
+  return status === 403 || status === 404;
 }
 
 /**

@@ -77,6 +77,20 @@ it('regression: where the names could not be read the line runs as the command, 
   expect(submit).not.toHaveBeenCalled();
 });
 
+it('regression: closing the notice ends the wait: once the names are known nothing is sent or run, and the text stays', async () => {
+  const { api, show, send, input, submit, draftStore } = setup();
+  await show(LOADING);
+  await send('Assign CMO');
+  expect(api().failure).toMatchObject({ lines: ['still loading'] });
+  act(() => api().dismissFailure());
+  expect(api().failure).toBeNull();
+  await show(helpOf(['CMO']));
+  expect(input).not.toHaveBeenCalled();
+  expect(submit).not.toHaveBeenCalled();
+  expect(draftStore.get()).toBe('Assign CMO');
+  expect(api().failure).toBeNull();
+});
+
 it.each([
   ['the text changed', 'Something else', helpOf(['CMO']), 5],
   ['another chat is open', 'Assign CMO', helpOf(['CMO']), 6],

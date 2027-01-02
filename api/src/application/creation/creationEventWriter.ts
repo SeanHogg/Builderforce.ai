@@ -47,6 +47,17 @@ export function creationEventStatement(db: Db, event: CreationEventInput) {
   });
 }
 
+/**
+ * An event as members read it. `restore` in a payload is what taking the change back needs (`sessionWork.ts`), agents' settings
+ * included: the server's own, and no part of the board's history.
+ */
+export function eventWithoutRestore<T extends { payload: unknown }>(event: T): T {
+  const { payload } = event;
+  if (typeof payload !== 'object' || payload === null || !('restore' in payload)) return event;
+  const { restore: _restore, ...shown } = payload as Record<string, unknown>;
+  return { ...event, payload: shown };
+}
+
 /** Append one event, after the storage cap. `guard.exempt` names a system or cleanup write. */
 export async function appendCreationEvent(
   db: Db,
