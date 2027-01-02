@@ -54,8 +54,6 @@
 ["guard","check:raw-storage","frontend/src/lib/builderforceApi.ts",7341]
 ["guard","check:raw-storage","frontend/src/lib/canvasChrome.ts",117]
 ["guard","check:raw-storage","frontend/src/lib/canvasChrome.ts",126]
-["guard","check:raw-storage","frontend/src/lib/canvasPromptPlacement.ts",51]
-["guard","check:raw-storage","frontend/src/lib/canvasPromptPlacement.ts",61]
 ["guard","check:raw-storage","frontend/src/lib/contentManagerMigration.ts",115]
 ["guard","check:raw-storage","frontend/src/lib/contentManagerMigration.ts",116]
 ["guard","check:raw-storage","frontend/src/lib/contentManagerMigration.ts",61]

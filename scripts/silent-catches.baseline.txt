@@ -114,7 +114,6 @@
 ["guard","empty-catch","frontend/src/lib/canvasChrome.ts",127]
 ["guard","empty-catch","frontend/src/lib/canvasImageAssets.ts",117]
 ["guard","empty-catch","frontend/src/lib/canvasJournalStore.ts",79]
-["guard","empty-catch","frontend/src/lib/canvasPromptPlacement.ts",62]
 ["guard","empty-catch","frontend/src/lib/canvasTabularData.ts",77]
 ["guard","empty-catch","frontend/src/lib/embed/useRealtimeRoom.ts",57]
 ["guard","empty-catch","frontend/src/lib/embed/useRealtimeRoom.ts",63]
