@@ -1,5 +1,7 @@
+import type { ComponentType } from 'react';
 import dynamic from 'next/dynamic';
 import { requiredSurface } from '@/components/recoverableSurface';
+import type { CanvasWorldSurfaceProps } from './CanvasWorldSurface';
 
 // Real WebGL (three.js + react-three-fiber + Rapier's WASM physics) — the
 // heaviest dependency this canvas pulls in, and the first one. No server-side render,
@@ -38,7 +40,7 @@ export const CanvasModel3dSurface = requiredSurface(() => dynamic(
 ));
 
 /** The loader `CanvasWorldSurface` is made with. Not set where the compiler takes the loader out: on the server. */
-let worldLoader: (() => Promise<unknown>) | undefined;
+let worldLoader: (() => Promise<ComponentType<CanvasWorldSurfaceProps>>) | undefined;
 
 // The web host of the one Agent World shell. The graph stays lazy inside it. Its `import()` is written inside `dynamic()` and
 // nowhere else: the compiler leaves a World out of the server's bundle only there (`scripts/lib/serverGraph.mjs`).

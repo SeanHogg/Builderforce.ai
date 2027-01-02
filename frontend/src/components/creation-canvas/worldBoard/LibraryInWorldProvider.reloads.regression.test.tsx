@@ -37,11 +37,11 @@ import { LibraryInWorldProvider } from './LibraryInWorldProvider';
 const NOBODY: readonly string[] = [];
 const reload = vi.fn();
 /** What follows something done in the list. */
-let done: () => void;
+const done: { current: () => void } = { current: () => undefined };
 const shown: { current: string | null } = { current: null };
 function List() {
   const world = useLibraryInWorld(reload);
-  done = useReloadWithWorld(reload, world);
+  done.current = useReloadWithWorld(reload, world);
   shown.current = world?.shown ?? null;
   return null;
 }
@@ -62,13 +62,13 @@ beforeEach(async () => {
 
 it('regression: something done in the list reads it again once, also when the ground then shows it', async () => {
   workspaceHas('Budget');
-  await act(async () => { done(); });
+  await act(async () => { done.current(); });
   expect(shown.current).toContain('Budget');
   expect(reload).toHaveBeenCalledTimes(1);
 });
 
 it('regression: after something that changes nothing on the ground, a change from elsewhere still reads the list again', async () => {
-  await act(async () => { done(); });
+  await act(async () => { done.current(); });
   expect(reload).toHaveBeenCalledTimes(1);
   workspaceHas('Budget');
   await act(async () => { await readWorldSessions('u:t'); });
@@ -78,7 +78,7 @@ it('regression: after something that changes nothing on the ground, a change fro
 
 it('regression: a change from elsewhere while the ground is read for the list reads the list again too', async () => {
   seen.world.mockReturnValue(new Promise(() => undefined));
-  await act(async () => { done(); });
+  await act(async () => { done.current(); });
   await act(async () => { noteWorldTitle('u:t', 's', 'Budget'); });
   expect(shown.current).toContain('Budget');
   expect(reload).toHaveBeenCalledTimes(2);

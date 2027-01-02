@@ -125,7 +125,7 @@ export function manageSessions({ whose, isDraft, left, openChat, openObject }: M
       }
     },
 
-    merge: (targetId, request) => attempt('Merging two sessions', async () => {
+    merge: (targetId, request) => attempt<{ mergeId: string }>('Merging two sessions', async () => {
       if (!await boardsAreSent([targetId, request.sourceSessionId])) return UNSENT;
       const { mergeId } = await creationSessionsApi.merge(targetId, request, { expectedErrors: [409] });
       await readAgain();

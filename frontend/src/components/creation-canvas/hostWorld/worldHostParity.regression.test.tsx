@@ -46,7 +46,8 @@ import { HostedWorldGround } from './HostedWorldGround';
 import { HostedWorldSurface, type HostedWorldSurfaceProps } from './HostedWorldSurface';
 import { HostWorldProvider } from './hostWorldContext';
 import { leaveBuild, startBuild } from '../worldBuild/worldBuildStore';
-import { worldLayoutState } from '@/lib/canvas/worldLayoutStore';
+import { creationSessionsApi } from '@/lib/builderforceApi';
+import { openWorldLayout, readLayoutAgain, worldLayoutState } from '@/lib/canvas/worldLayoutStore';
 
 type Shown = Partial<Pick<AgentWorldSurfaceProps, 'editing' | 'people' | 'interior' | 'room' | 'recorded' | 'placePanels' | 'tabPanels' | 'controls' | 'sessions' | 'towns' | 'build' | 'absent'>>;
 /** Where each capability arrives in the World. */
@@ -106,21 +107,30 @@ const shownBy = async (host: keyof typeof HOSTS, props: HostedWorldSurfaceProps 
 };
 
 beforeEach(() => { seen.props = undefined; });
-afterEach(() => { cleanup(); leaveBuild(); });
+afterEach(() => { cleanup(); leaveBuild(); openWorldLayout(null); });
+
+/** Somebody is signed in to a workspace whose ground they may change: what the sessions' provider, a stand-in here, opens and reads. */
+async function inWorkspace(whose = 'ann:t'): Promise<void> {
+  const read = vi.spyOn(creationSessionsApi, 'worldLayout').mockResolvedValue({ layout: worldLayoutState().layout, canEdit: true });
+  openWorldLayout(whose);
+  await readLayoutAgain(whose);
+  read.mockRestore();
+}
 
 describe('regression: Build is the same in every host', () => {
   /** With a session's board, and the whole World with none. */
-  const WORLDS: Record<string, () => ReactElement> = {
+  const WORLDS: Record<string, () => ReactElement | Promise<ReactElement>> = {
     'the web, in a session': () => HOSTS.web(given),
     'the web, over the whole World': () => <CanvasWorldSurface projectId={null} library={<p>sessions</p>} />,
     'the editor, in a session': () => HOSTS.editor(given),
-    'the editor, with no board': () => HOSTS.editor(null),
+    // The Build button is this World's own, and ends Build for who may not change the ground.
+    'the editor, with no board': async () => { await inWorkspace(); return HOSTS.editor(null); },
   };
   const draw = async (tree: ReactElement) => { await act(async () => { render(<CanvasBoardBridgeProvider value={board}>{tree}</CanvasBoardBridgeProvider>); }); };
   const build = () => (seen.props as Shown).build;
 
   it.each(Object.keys(WORLDS))('regression: %s has the ground as it is laid out, and the tool while Build is on', async (name) => {
-    await draw(WORLDS[name]!());
+    await draw(await WORLDS[name]!());
     expect(build()!.layout).toBe(worldLayoutState().layout);
     expect(build()!.tool).toBeNull();
     act(() => startBuild('landscape'));

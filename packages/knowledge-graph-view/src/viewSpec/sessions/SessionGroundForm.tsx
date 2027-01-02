@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useMemo } from 'react';
-import { FIRST_SPOT, SESSION_AREA_MAX, SESSION_AREA_MIN, WORLD_BOUNDS } from '@builderforce/creation-canvas-contract';
+import { FIRST_SPOT, SESSION_AREA_MAX, SESSION_AREA_MIN, WORLD_BOUNDS, groundSettled } from '@builderforce/creation-canvas-contract';
 import { groundRefusal } from '../../stage/world/sessions/sessionGround';
 import type { AgentWorldCopy } from '../agentWorldCopyTypes';
 import { finishResize, settleHere, type ManagedSessions } from './sessionActions';
@@ -14,7 +14,7 @@ import { withDecorations } from './decorAlong';
 import { aimText, whyNotThere } from './sessionWords';
 
 type Side = 'x' | 'y' | 'w' | 'h';
-/** The ground in whole units, so that what a person reads and types is whole too. */
+/** The edges the fields count from and to, in whole units. */
 const WEST = Math.floor(WORLD_BOUNDS.x), NORTH = Math.floor(WORLD_BOUNDS.y), ACROSS = Math.ceil(WORLD_BOUNDS.w), DOWN = Math.ceil(WORLD_BOUNDS.h);
 /** With no camera to ask, a new session begins where the placement rule looks first. */
 const BEGIN = { x: FIRST_SPOT.x, z: FIRST_SPOT.y };
@@ -31,11 +31,12 @@ export function SessionGroundForm({ sessions, task, copy }: { sessions: ManagedS
     const aim = withDecorations(pointed, hand.area, desk, copy), refused = whyNotThere(aim) !== null, { area } = aim;
     const set = (side: Side, value: number) => {
         if (!Number.isFinite(value)) return;
-        const next = { x: area.x, y: area.y, w: area.w, h: area.h, [side]: value };
+        const next = { x: area.x, y: area.y, w: area.w, h: area.h, [side]: groundSettled(value) };
         desk.point({ area: next, refusal: groundRefusal(next, obstacles) });
     };
+    // A session may stand between whole units, so a field takes any number: with a step the browser would hold back the whole form.
     const field = (side: Side, label: string, from: number, least: number, most: number) => <label>{label}
-        <input type="number" step={1} min={least} max={most} disabled={busy} value={Math.round((area[side] - from) * 100) / 100} onChange={(e) => set(side, Number(e.target.value) + from)} />
+        <input type="number" step="any" min={least} max={most} disabled={busy} value={groundSettled(area[side] - from)} onChange={(e) => set(side, Number(e.target.value) + from)} />
     </label>;
     const sized = area.w >= SESSION_AREA_MIN.w && area.h >= SESSION_AREA_MIN.h && area.w <= SESSION_AREA_MAX && area.h <= SESSION_AREA_MAX;
     return <form className="aw-session__form" onSubmit={(e) => { e.preventDefault(); if (sized) void settleHere(sessions, task, aim); }}>

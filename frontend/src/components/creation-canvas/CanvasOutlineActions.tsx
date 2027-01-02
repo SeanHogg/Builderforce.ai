@@ -61,7 +61,8 @@ function SizeForm({ node, title, onResize }: Pick<CanvasOutlineActionsProps, 'no
   const [typed, setTyped] = useState<{ width?: string; height?: string }>({});
   const now = canvasNodeDimensions(node);
   const least = leastSizeOf(node);
-  const shown = (side: (typeof SIDES)[number]) => typed[side] ?? String(Math.round(now[side]));
+  // An object may be smaller than it can be made: shown as it is, its own size would hold the whole form back.
+  const shown = (side: (typeof SIDES)[number]) => typed[side] ?? String(Math.max(Math.ceil(least[side]), Math.round(now[side])));
   const send = (event: FormEvent) => {
     event.preventDefault();
     onResize(node, { width: Number(shown('width')), height: Number(shown('height')) });

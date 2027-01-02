@@ -256,23 +256,33 @@ describe('an area that comes along with a draft', () => {
 });
 
 describe('the placement lock', () => {
-  it('regression: the ground is locked before it is read, in the transaction that writes', async () => {
+  it('regression: the session\'s row is locked, then the ground, before it is read, in the transaction that writes', async () => {
     const steps: string[] = [];
-    const answer = (rows: unknown[]) => {
-      const chain: Record<string, unknown> = {};
+    /** A statement, noted when it is sent. */
+    const answer = (step: string, rows: unknown[]) => {
+      const sent = { step, rows }, chain: Record<string, unknown> = {};
       for (const method of ['from', 'set', 'where', 'limit', 'returning']) chain[method] = () => chain;
-      chain.then = (resolve: (value: unknown) => void) => resolve(rows);
+      chain.for = (strength: string) => { Object.assign(sent, { step: `lock the session for ${strength}`, rows: [{ area: null }] }); return chain; };
+      chain.then = (resolve: (value: unknown) => void) => { steps.push(sent.step); resolve(sent.rows); };
       return chain;
     };
     const tx = {
-      execute: async () => { steps.push('lock'); return { rows: [] }; },
-      select: () => { steps.push('read'); return answer([]); },
-      update: () => { steps.push('write'); return answer([{ id: 's' }]); },
+      execute: async () => { steps.push('lock the ground'); return { rows: [] }; },
+      select: () => answer('read', []),
+      update: () => answer('write', [{ id: 's' }]),
     };
-    const double = { transaction: (work: (handle: unknown) => Promise<unknown>) => work(tx) } as unknown as Db;
+    // Nothing but a transaction can be asked of it, so a statement outside one fails.
+    const double = {
+      transaction: async (work: (handle: unknown) => Promise<unknown>) => {
+        steps.push('begin');
+        const done = await work(tx);
+        steps.push('commit');
+        return done;
+      },
+    } as unknown as Db;
     expect(await createWorldSessionStore(double).place(ground, { sessionId: 's', userId: ann, area: at(0) })).toEqual({ kind: 'placed' });
-    // What the workspace laid out, and then its sessions.
-    expect(steps).toEqual(['lock', 'read', 'read', 'write']);
+    // The ground is read as what the workspace laid out, and then its sessions.
+    expect(steps).toEqual(['begin', 'lock the session for update', 'lock the ground', 'read', 'read', 'write', 'commit']);
   });
 });
 

@@ -47,17 +47,17 @@ it('regression: the board opens as its address asks, as on the web', () => {
 });
 
 it('regression: a tab opened for the session\'s chat opens it, once for each time it was asked for', () => {
-  let push: (session: { chat: boolean; focusRequest: number }) => void = () => undefined;
+  const push: { current: (session: { chat: boolean; focusRequest: number }) => void } = { current: () => undefined };
   function Tab() {
     const [session, setSession] = useState({ chat: true, focusRequest: 1 });
-    push = setSession;
+    push.current = setSession;
     return board(session);
   }
   render(<Tab />);
   expect(h.asked).toHaveBeenCalledOnce();
-  act(() => push({ chat: true, focusRequest: 1 }));
+  act(() => push.current({ chat: true, focusRequest: 1 }));
   expect(h.asked).toHaveBeenCalledOnce();
-  act(() => push({ chat: true, focusRequest: 2 }));
+  act(() => push.current({ chat: true, focusRequest: 2 }));
   expect(h.asked).toHaveBeenCalledTimes(2);
 });
 

@@ -76,13 +76,17 @@ it('regression: a refused Save or Disconnect leaves it open with what was typed'
   renameConnection.mockReturnValueOnce(false);
   removeConnection.mockReturnValueOnce(false);
   const details = open(['a', 'b'], JOINED);
-  fireEvent.change(details.getByLabelText('Name'), { target: { value: 'informs' } });
+  // The same field all along: one that was remade would have lost what was typed.
+  const field = details.getByLabelText('Name');
+  fireEvent.change(field, { target: { value: 'informs' } });
   fireEvent.click(details.getByRole('button', { name: 'Save' }));
   expect(renameConnection).toHaveBeenCalledExactlyOnceWith('ab', 'informs');
-  expect(details.getByLabelText('Name')).toHaveValue('informs');
+  expect(field).toBeInTheDocument();
+  expect(field).toHaveValue('informs');
   fireEvent.click(details.getByRole('button', { name: 'Disconnect' }));
   expect(removeConnection).toHaveBeenCalledExactlyOnceWith('ab');
-  expect(details.getByLabelText('Name')).toHaveValue('informs');
+  expect(field).toBeInTheDocument();
+  expect(field).toHaveValue('informs');
 });
 
 it('regression: Escape closes it and changes nothing', () => {

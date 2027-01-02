@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { KG_TOKENS, WORLD_TOKENS, useThemeColors, useWorldColors, type ThemeColors, type WorldColors } from '../../../scene/themeColors';
+import { TANK } from './DataTank';
 import { kioskTones, landmarkTones, type LandmarkTones } from './landmarkTones';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -109,8 +110,7 @@ describe('the places\u2019 materials', () => {
         const tones = landmarkTones(reading(KG_TOKENS, DARK) as ThemeColors, reading(WORLD_TOKENS, DARK) as WorldColors);
         expect(tones.tank).toBe('#7f8fa6');
         expect(tones.tank).not.toBe(tones.steel);
-        const source = readFileSync(path.join(HERE, 'DataTank.tsx'), 'utf8');
-        expect(source).toMatch(/\['cyl', 2, 2, 3\.2, 32\]\} color=\{t\.tank\}/);
+        expect(TANK).toEqual([expect.objectContaining({ shape: ['cyl', 2, 2, 3.2, 32], tone: 'tank' })]);
     });
 
     it('every world tone a place reads is defined by tokens.css', () => {

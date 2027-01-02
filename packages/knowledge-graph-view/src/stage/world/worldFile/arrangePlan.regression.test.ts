@@ -117,11 +117,13 @@ describe('what stays as it is', () => {
 
 describe('a step of much', () => {
     const lamp = (dx: number, dz = 0) => ({ kind: 'lamp' as const, x: groundSettled(two.x + dx), z: groundSettled(two.z + dz) });
+    /** The file of a World in which no session was and nothing on a board: of one that has some, each that is not here is told of. */
+    const landscapeFile = (decor: WorldLayout['decor']) => fileWith({ decor }, { sessions: [], objects: {} });
 
     it('regression: is written in parts a layout may hold, what is taken away first, and all of it is done', () => {
         const row = (name: string, count: number) => Object.fromEntries(Array.from({ length: count }, (_, i) => [`d-${name}${i}`, lamp((i % 11 - 5) * 0.65, (Math.floor(i / 11) - 4.5) * 0.65)]));
         const old = row('old', 110), fresh = row('new', 100), here = open({ layout: { decor: old } });
-        const plan = arrangePlan(here, fileWith({ decor: fresh })), patches = layoutIn(plan);
+        const plan = arrangePlan(here, landscapeFile(fresh)), patches = layoutIn(plan);
         expect(patches).toHaveLength(2);
         for (const patch of patches) expect(readWorldLayoutPatch(patch)).not.toBeNull();
         expect(Object.entries(patches[0]!.decor!).filter(([, piece]) => piece === null).map(([id]) => id)).toEqual(Object.keys(old));
@@ -130,13 +132,13 @@ describe('a step of much', () => {
     });
 
     it('regression: one that only a refused one was in the way of is done', () => {
-        const plan = arrangePlan(open({ layout: { decor: { 'd-0': lamp(0) } } }), fileWith({ decor: { 'd-0': lamp(0), 'd-x': lamp(0.8), 'd-y': lamp(0.4) } }));
+        const plan = arrangePlan(open({ layout: { decor: { 'd-0': lamp(0) } } }), landscapeFile({ 'd-0': lamp(0), 'd-x': lamp(0.8), 'd-y': lamp(0.4) }));
         expect(layoutIn(plan).map(({ decor }) => decor)).toEqual([{ 'd-x': lamp(0.8) }]);
         expect(plan.left.map(({ id, why }) => [id, why])).toEqual([['d-y', { said: COPY.buildOverlapsDecor }]]);
     });
 
     it('regression: of two that only lie on each other one is done', () => {
-        const plan = arrangePlan(open(), fileWith({ decor: { 'd-x': lamp(0), 'd-y': lamp(0.4) } }));
+        const plan = arrangePlan(open(), landscapeFile({ 'd-x': lamp(0), 'd-y': lamp(0.4) }));
         expect(layoutIn(plan).map(({ decor }) => decor)).toEqual([{ 'd-y': lamp(0.4) }]);
         expect(plan.left.map(({ id, why }) => [id, why])).toEqual([['d-x', { said: COPY.buildOverlapsDecor }]]);
     });

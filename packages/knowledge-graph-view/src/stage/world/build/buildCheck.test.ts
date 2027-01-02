@@ -57,7 +57,7 @@ describe('the objects in hand', () => {
 it('knows a piece by its id: a boat lies on water, the pier at the beach, the others on land', () => {
     expect(pieceKind('boat:2')).toBe('boat');
     expect(['boat:0', 'pier:0', 'pine:12', 'rocks:1'].map(needOf)).toEqual(['water', 'beach', 'land', 'land']);
-    expect(pieceRect({ solids: [{ x: 1, z: 2 }, { x: 3, z: 2 }] as unknown as Parameters<typeof pieceRect>[0]['solids'] })).toMatchObject({ x: 0.4, y: 1.4, h: 1.2 });
+    expect(pieceRect({ solids: [{ x: 1, z: 2 }, { x: 3, z: 2 }] as unknown as Parameters<typeof pieceRect>[0]['solids'] })).toMatchObject({ x: 0.4, y: 1.4, h: expect.closeTo(1.2) });
 });
 
 it('regression: only the pier is fixed', () => {

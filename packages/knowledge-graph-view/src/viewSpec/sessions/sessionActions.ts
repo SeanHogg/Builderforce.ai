@@ -73,7 +73,8 @@ export async function settleHere(sessions: ManagedSessions, task: GroundTask, ai
     }
     const entry = entryOf(sessions, task.id);
     if (!entry) return false;
-    const before = storedArea(entry), resized = hand.area !== null && (area.w !== hand.area.w || area.h !== hand.area.h);
+    // The step is called what the person did: with its handles out a session is resized, or moved when its size stayed.
+    const before = storedArea(entry), resized = task.kind === 'resize' && hand.area !== null && (area.w !== hand.area.w || area.h !== hand.area.h);
     if (!await done(desk, () => sessions.setArea(task.id, area))) { if (task.kind === 'resize') desk.point(null); return false; }
     desk.did({ kind: resized ? 'resized' : 'moved', id: task.id, title: entry.title, before });
     takeDecorations(desk, hand.area, area);

@@ -4,7 +4,7 @@
  */
 import { Hono } from 'hono';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DESIGN_LAYOUT, ISLAND, groundSettled, type SessionAreaRect, type WorldLayout } from '@builderforce/creation-canvas-contract';
+import { AREA_SLACK, DESIGN_LAYOUT, ISLAND, groundSettled, type SessionAreaRect, type WorldLayout } from '@builderforce/creation-canvas-contract';
 import type { LayoutStep } from '../../../application/creation/worldLayout';
 
 vi.mock('../../middleware/authMiddleware', () => ({
@@ -84,11 +84,18 @@ describe('PATCH /world-layout', () => {
     const { body } = await send('PATCH', { decor: { 'd-1': { ...LAMP, x: LAMP.x + 0.004 } } });
     expect(body.layout.decor).toEqual({ 'd-1': LAMP });
     expect((kept.value as WorldLayout).decor).toEqual({ 'd-1': LAMP });
-    // A session begins just past where the rounded kiosk ends: the finer position would reach into it.
     const kiosk = { x: LAMP.x, z: LAMP.z, w: 2, d: 2 };
-    Object.assign(kept, { value: undefined, sessions: [{ x: kiosk.x + 1.002, y: SEAT.y, w: 2, h: 4 }] });
-    expect((await send('PATCH', { things: { 'kiosk:k1': { ...kiosk, x: kiosk.x + 0.004 } } })).status).toBe(200);
-    expect((await send('PATCH', { things: { 'kiosk:k1': { ...kiosk, x: kiosk.x + 0.01 } } })).status).toBe(409);
+    /** A session a kiosk may stand at most this far past `kiosk.x` beside: ground up to the slack is not shared. */
+    const sessionAllowing = (past: number) => [{ x: kiosk.x + kiosk.w / 2 + past - AREA_SLACK, y: SEAT.y, w: 2, h: 4 }];
+    const put = (past: number) => send('PATCH', { things: { 'kiosk:k1': { ...kiosk, x: kiosk.x + past } } });
+    // Rounded down it is free, as fine as it was sent it is not.
+    Object.assign(kept, { value: undefined, sessions: sessionAllowing(0.002) });
+    expect(await put(0.004)).toMatchObject({ status: 200, body: { layout: { things: { 'kiosk:k1': kiosk } } } });
+    expect((kept.value as WorldLayout).things).toEqual({ 'kiosk:k1': kiosk });
+    // Rounded up it is not free, as fine as it was sent it would be. What was kept stays.
+    kept.sessions = sessionAllowing(0.008);
+    expect(await put(0.006)).toMatchObject({ status: 409, body: { details: { refusal: { reason: 'taken', by: 'session' } } } });
+    expect((kept.value as WorldLayout).things).toEqual({ 'kiosk:k1': kiosk });
   });
 
   it('refuses ground that is taken and says by what, and writes nothing', async () => {

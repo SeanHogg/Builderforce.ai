@@ -41,6 +41,12 @@ describe('a place', () => {
         expect(desk.state.steps).toEqual([]);
     });
 
+    it('regression: with its handles out it is moved while its size stays', async () => {
+        const sessions = managedSessions(), { desk } = sessions.manage, { w, h } = areaOf(sessions, '1');
+        await settleHere(sessions, { kind: 'resize', id: '1' }, aimed(3, 4, w, h));
+        expect(desk.state.steps).toMatchObject([{ kind: 'moved' }]);
+    });
+
     it('another size is a step of its own, and the handles stay out', async () => {
         const sessions = managedSessions(), { desk } = sessions.manage;
         desk.start({ kind: 'resize', id: '1' });

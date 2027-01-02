@@ -32,7 +32,7 @@ export interface BoardEntry<Surface extends CanvasSurfaceId | null> {
 
 /** `otherwise`: the surface where the address names none. */
 export function readBoardEntry<Surface extends CanvasSurfaceId | null>(params: Pick<URLSearchParams, 'get' | 'getAll'>, otherwise: Surface): BoardEntry<Surface> {
-  const surface = entrySurface(params) ?? otherwise, reading = params.get('reading');
+  const surface: CanvasSurfaceId | Surface = entrySurface(params) ?? otherwise, reading = params.get('reading');
   return {
     focusId: params.get('focus'), surface,
     starter: params.get('surface') === 'app' && params.get('starter') === 'designer' ? 'designer' : undefined,

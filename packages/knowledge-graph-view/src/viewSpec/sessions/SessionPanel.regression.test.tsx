@@ -198,6 +198,23 @@ describe('a place in numbers, without a 3D ground', () => {
         await waitFor(() => expect(manage.create).toHaveBeenCalledWith({ title: 'New', area: { x, y, w: 14, h: 10, hue: 40 } }));
     });
 
+    it.each(['move', 'resize'] as const)('regression: a session that stands between whole units can be placed as it is, and by a typed number (%s)', async (kind) => {
+        const { x, y } = areaOf(managedSessions(), '1'), area = { x: Math.floor(x) + 0.37, y: Math.floor(y) + 0.02, w: 14.25, h: 10.61, hue: 40 };
+        const { sessions, desk } = panel({ kind, id: '1' }, { 1: { stand: { on: 'ground', auto: false, area } } });
+        await screen.findByRole('status');
+        expect(screen.getAllByRole<HTMLInputElement>('spinbutton').map((field) => field.checkValidity())).toEqual([true, true, true, true]);
+        fireEvent.click(button(copy.sessionPlaceHere));
+        await waitFor(() => expect(sessions.setArea).toHaveBeenLastCalledWith('1', area));
+        await waitFor(() => expect(desk.state.busy).toBe(false));
+        cleanup();
+
+        const again = panel({ kind, id: '1' }, { 1: { stand: { on: 'ground', auto: false, area } } });
+        await screen.findByRole('status');
+        fireEvent.change(screen.getByLabelText(copy.sessionWidth), { target: { value: '13.5' } });
+        fireEvent.click(button(copy.sessionPlaceHere));
+        await waitFor(() => expect(again.sessions.setArea).toHaveBeenLastCalledWith('1', { ...area, w: 13.5 }));
+    });
+
     it('regression: over another session it says so, cannot be placed, and offers the nearest open ground', async () => {
         const { sessions, desk } = panel({ kind: 'move', id: '1' }), other = areaOf(sessions, '2'), from = areaOf(sessions, '1');
         const field = (name: string) => screen.getByLabelText<HTMLInputElement>(name);

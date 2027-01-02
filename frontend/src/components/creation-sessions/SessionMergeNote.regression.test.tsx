@@ -3,7 +3,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 
-const bulk = vi.hoisted(() => vi.fn()), unmerge = vi.hoisted(() => vi.fn());
+const { bulk, unmerge } = vi.hoisted(() => ({ bulk: vi.fn(), unmerge: vi.fn() }));
 vi.mock('@/lib/collectionsApi', () => ({ collectionsApi: { bulk } }));
 vi.mock('@/lib/reportError', () => ({ recordedFailure: (_what: string, fallback: unknown) => () => fallback }));
 vi.mock('@/lib/builderforceApi', () => ({ creationSessionsApi: { unmerge }, creationSessionFoldersApi: {} }));

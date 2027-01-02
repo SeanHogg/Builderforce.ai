@@ -13,7 +13,7 @@
  */
 
 import { createIndexedDbLocalFirstStore, type IndexedDbLocalFirstStore, type LeaseLockManager } from '@builderforce/local-first/indexed-db';
-import type { EntityDestination, HttpSyncFetch, JournalEvent, LocalRecord, SyncPullInput, SyncReceipt, SyncTransport } from '@builderforce/local-first';
+import type { EntityDestination, HttpSyncFetch, JournalEvent, LocalFirstStore, LocalRecord, SyncPullInput, SyncReceipt, SyncTransport } from '@builderforce/local-first';
 import { createReceiptJournal } from '@builderforce/local-first/testing';
 import { givenBoardName } from '@builderforce/creation-canvas-contract';
 import type { CanvasBoard } from '../../domain/canvasBoard';
@@ -52,7 +52,7 @@ export function openTestStore(indexedDB: IDBFactory, dbName: string, ownerId = '
   return createIndexedDbLocalFirstStore({ indexedDB, dbName, partition: 'test', ownerId, locks: null, ...extra });
 }
 
-export const testContext = (store: IndexedDbLocalFirstStore, deviceId = 'device-a'): BoardWriteContext => ({ store, deviceId, now: () => new Date(AT) });
+export const testContext = (store: LocalFirstStore, deviceId = 'device-a'): BoardWriteContext => ({ store, deviceId, now: () => new Date(AT) });
 
 export function openTestBlobs(indexedDB: IDBFactory, dbName: string): BlobStore {
   // `crypto.subtle` is not in every test host; a hash only has to be stable here.

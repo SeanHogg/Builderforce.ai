@@ -136,6 +136,16 @@ describe('what the outline can do without pointing at the board', () => {
     expect(cardResizeChange(BOARD[0]!, { width: 500, height: 10 })).toMatchObject({ type: 'dimensions', id: 'a', dimensions: { width: 500, height: 130 }, setAttributes: true });
   });
 
+  it('regression: an object lower than the least a person can make it is still given another width', () => {
+    const low = { ...node('a', 'note', 'Low'), width: 300.4, height: 90.5 } as CreationFlowNode;
+    render(<CanvasOutlineActions node={low} nodes={[low]} {...acts} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Low' }));
+    const form = screen.getByRole('form', { name: 'Size of Low' });
+    fireEvent.change(within(form).getByRole('spinbutton', { name: 'Width' }), { target: { value: '500' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Resize' }));
+    expect(acts.onResize).toHaveBeenCalledWith(low, { width: 500, height: 130 });
+  });
+
   it.each([
     ['a locked object', node('x', 'note', 'X', { placementLocked: true })],
     ['a frame that is put away', node('x', 'frame', 'X', { frameCollapsed: true })],

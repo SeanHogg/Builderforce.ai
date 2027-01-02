@@ -26,12 +26,14 @@ vi.mock('../../middleware/authMiddleware', () => ({
 const board = vi.hoisted(() => ({ role: 'editor', status: 'active', worldArea: null as unknown }));
 vi.mock('../../../application/creation/sessionAccess', async (original) => {
   const real = await original<{ SESSION_ROLE_RANK: Record<string, number> }>();
+  const accessTo = (id: string) => (
+    { role: board.role, session: { id, tenantId: 91, segmentId: '99999999-9999-4999-8999-999999999999', title: 'Budget', status: board.status, worldArea: board.worldArea, canvasRevision: 1 } });
   return {
     ...real,
     requireSessionRole: async (_db: unknown, id: string, _tenant: number, _user: string, minimum: string) => (
-      real.SESSION_ROLE_RANK[board.role]! >= real.SESSION_ROLE_RANK[minimum]!
-        ? { role: board.role, session: { id, tenantId: 91, segmentId: '99999999-9999-4999-8999-999999999999', title: 'Budget', status: board.status, worldArea: board.worldArea, canvasRevision: 1 } }
-        : null),
+      real.SESSION_ROLE_RANK[board.role]! >= real.SESSION_ROLE_RANK[minimum]! ? accessTo(id) : null),
+    // The archive reads it again in its own transaction, the row locked.
+    resolveSessionAccess: async (_db: unknown, id: string) => accessTo(id),
   };
 });
 
@@ -39,6 +41,8 @@ const store = vi.hoisted(() => ({ sessionsOf: vi.fn(), takenByOthers: vi.fn(), p
 vi.mock('../../../infrastructure/repositories/WorldSessionRepository', () => ({ createWorldSessionStore: () => store }));
 
 import { buildPreview } from '../../../application/creation/creationGraphWriter';
+import { sessionWorkFor } from '../../../composition/sessionWorkFor';
+import { openWorldGround } from '../../../test/openWorldGround';
 import { errorHandler } from '../../middleware/errorHandler';
 import { createCreationSessionRoutes } from '../creationSessionRoutes';
 
@@ -59,9 +63,12 @@ function app() {
   const db = {
     select: () => rows([]),
     update: () => ({ set: (value: Record<string, unknown>) => { sets.push(value); return rows([{ id: SESSION }]); } }),
+    execute: async () => ({ rows: [] }),
+    transaction: (work: (tx: unknown) => Promise<unknown>) => work(db),
   };
   const host = new Hono();
-  host.route('/api/creation-sessions', createCreationSessionRoutes(db as never) as never);
+  // As the deployment mounts it: the archive is the real use case and its real store.
+  host.route('/api/creation-sessions', createCreationSessionRoutes(db as never, { workFor: sessionWorkFor(db as never) }) as never);
   host.onError(errorHandler as never);
   return host;
 }
@@ -117,14 +124,14 @@ describe('GET /world', () => {
   });
 
   it('regression: a moved, renamed or archived session is read again, by everybody', async () => {
-    const writes: Array<() => Promise<unknown>> = [
+    const writes: Array<() => ReturnType<typeof send>> = [
       () => move({ area: AREA }),
       () => send('PATCH', `/${SESSION}`, { title: 'Renamed' }),
       () => send('PATCH', `/${SESSION}`, { status: 'archived' }),
     ];
     await send('GET', '/world', undefined, 'bob');
     for (const [index, write] of writes.entries()) {
-      await write();
+      expect((await write()).status).toBe(200);
       await send('GET', '/world', undefined, 'bob');
       expect(store.sessionsOf).toHaveBeenCalledTimes(index + 2);
     }
@@ -203,18 +210,30 @@ describe('an area that comes along with a draft', () => {
 });
 
 describe('PATCH /:id that restores a session', () => {
-  it('regression: a placed session comes back without its place, which others may have taken', async () => {
-    Object.assign(board, { status: 'archived', worldArea: AREA });
-    await send('PATCH', `/${SESSION}`, { status: 'active' });
-    expect(sets[0]).toMatchObject({ status: 'active', worldArea: null });
+  /** What the use case writes, and then the route for the other fields. */
+  const activate = async () => {
+    expect((await send('PATCH', `/${SESSION}`, { status: 'active' })).status).toBe(200);
+    return sets.splice(0);
+  };
+
+  // Where others stand on it by now, it goes beside them (`SessionWork.pglite.test.ts`).
+  it('regression: a placed session comes back to its place while that ground is free', async () => {
+    const place = { ...openWorldGround(14, 10), hue: 200 };
+    Object.assign(board, { status: 'archived', worldArea: place });
+    const [restored, fields, ...more] = await activate();
+    expect(restored).toMatchObject({ status: 'active', archivedAt: null, worldArea: place });
+    expect(fields).not.toHaveProperty('worldArea');
+    expect(more).toEqual([]);
   });
 
   it('one taken off the ground stays off, and an active one keeps its place', async () => {
     Object.assign(board, { status: 'archived', worldArea: { off: true } });
-    await send('PATCH', `/${SESSION}`, { status: 'active' });
+    const [restored, fields] = await activate();
+    expect(restored).toMatchObject({ status: 'active', worldArea: { off: true } });
+    expect(fields).not.toHaveProperty('worldArea');
     Object.assign(board, { status: 'active', worldArea: AREA });
-    await send('PATCH', `/${SESSION}`, { status: 'active' });
-    expect(sets).toHaveLength(2);
-    for (const set of sets) expect(set).not.toHaveProperty('worldArea');
+    const written = await activate();
+    expect(written).toHaveLength(1);
+    expect(written[0]).not.toHaveProperty('worldArea');
   });
 });

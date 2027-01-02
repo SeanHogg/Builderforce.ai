@@ -2,6 +2,10 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.368]
+
+- **Place here** starts a session again when the place the form suggests is not a whole number.
+
 ## [2026.11.367]
 
 - BuilderForce Desktop works offline and without an account. It comes with a model, Bonsai 1.7B, that answers on your computer from the first message. Sign in only for BuilderForce's Free and Paid models and your workspace.
