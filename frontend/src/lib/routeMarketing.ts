@@ -150,6 +150,8 @@ const extra: Record<string, RouteMarketingSource> = {
   '/tenants': ownRow('tenants', '🏢'),
   '/admin': ownRow('admin', '⚙'),
   '/agent-worker': ownRow('agent-worker', '🤖'),
+  // Several product surfaces link to `/create`; without its own row the page took the title of whichever came first.
+  '/create': ownRow('create', '🌍'),
 };
 
 /**

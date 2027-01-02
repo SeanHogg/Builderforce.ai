@@ -34685,6 +34685,10 @@
       }
     },
     "route": {
+      "create": {
+        "title": "Mundo de agentes",
+        "description": "Todo tu trabajo en un solo mundo 3D. Entra en una sesión, construye con tus agentes de IA y mira cómo las ideas se convierten en productos en marcha."
+      },
       "brainstorm": {
         "title": "Lluvia de ideas",
         "description": "Describe con tus propias palabras lo que quieres construir y conviértelo en proyectos, tareas, conjuntos de datos y trabajo para agentes.",

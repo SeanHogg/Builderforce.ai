@@ -67,6 +67,11 @@ describe('routeTeaserMetadata', () => {
     }
   });
 
+  it('regression: /create is named after the World, not after a product surface that links to it', async () => {
+    const meta = await routeTeaserMetadata('/create');
+    expect(meta.title).toEqual({ absolute: 'Agent World — Builderforce.ai' });
+  });
+
   it('opts out of the root title template, whose brand the title already carries', async () => {
     const meta = await routeTeaserMetadata('/inbox');
     expect(meta.title).toEqual({ absolute: expect.stringMatching(/ — Builderforce\.ai$/) });

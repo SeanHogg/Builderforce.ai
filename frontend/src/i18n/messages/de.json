@@ -34685,6 +34685,10 @@
       }
     },
     "route": {
+      "create": {
+        "title": "Agentenwelt",
+        "description": "Ihre gesamte Arbeit in einer 3D-Welt. Öffnen Sie eine Sitzung, bauen Sie mit Ihren KI-Agenten und sehen Sie zu, wie aus Ideen laufende Produkte werden."
+      },
       "brainstorm": {
         "title": "Brainstorming",
         "description": "Beschreiben Sie in eigenen Worten, was Sie bauen möchten, und machen Sie daraus Projekte, Aufgaben, Datensätze und Agentenarbeit.",

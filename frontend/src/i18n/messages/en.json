@@ -33943,6 +33943,10 @@
       }
     },
     "route": {
+      "create": {
+        "title": "Agent World",
+        "description": "See all your work in one 3D world. Enter a session, build with your AI agents, and watch ideas become running products."
+      },
       "brainstorm": {
         "title": "Brain Storm",
         "description": "Describe what you want to build in plain language and turn it into projects, tasks, datasets, and agent work.",
