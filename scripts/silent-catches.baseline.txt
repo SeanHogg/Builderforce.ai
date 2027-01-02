@@ -99,7 +99,6 @@
 ["guard","empty-catch","frontend/src/domains/guest/infrastructure/guestSessionStore.ts",120]
 ["guard","empty-catch","frontend/src/domains/guest/infrastructure/guestSessionStore.ts",64]
 ["guard","empty-catch","frontend/src/domains/guest/infrastructure/guestSessionStore.ts",96]
-["guard","empty-catch","frontend/src/lib/ProjectScopeContext.tsx",107]
 ["guard","empty-catch","frontend/src/lib/auth.ts",118]
 ["guard","empty-catch","frontend/src/lib/auth.ts",220]
 ["guard","empty-catch","frontend/src/lib/auth/credentials.ts",264]

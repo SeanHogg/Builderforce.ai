@@ -13,6 +13,7 @@ import type { Project } from '@/lib/types';
 import { useViewerSession } from '@/lib/viewerSession';
 import { scopeChangeEffect, type ScopeChangeEffect } from '@/lib/canvasScopePolicy';
 import { readLocationProject, resolveProjectId, toProjectId } from '@/lib/projectScopeResolution';
+import { readLocal, removeLocal, writeLocalReported } from '@/lib/storage';
 
 /**
  * Global project scope — the second scoping axis, sibling to {@link useAuth}'s
@@ -91,22 +92,14 @@ const NO_WORKSPACE = 'none';
 
 /** The per-tenant persisted pick (client only). A project is a workspace's: with no workspace, none is remembered. */
 function readStoredProject(tenantId: string | null): number | null {
-  if (tenantId === null) return null;
-  try {
-    return toProjectId(localStorage.getItem(STORE + tenantId));
-  } catch {
-    return null;
-  }
+  return tenantId === null ? null : toProjectId(readLocal(STORE + tenantId));
 }
 
+/** Where storage refuses it, the context state still holds the choice. */
 function storeProject(tenantId: string | null, id: number | null): void {
   if (tenantId === null) return;
-  try {
-    if (id == null) localStorage.removeItem(STORE + tenantId);
-    else localStorage.setItem(STORE + tenantId, String(id));
-  } catch {
-    /* storage unavailable — context state still holds the choice */
-  }
+  if (id == null) removeLocal(STORE + tenantId);
+  else writeLocalReported(STORE + tenantId, String(id));
 }
 
 /** `read`: the workspace answered, so a project that is not in `rows` is not there. Not so before that, or where the read failed. */
