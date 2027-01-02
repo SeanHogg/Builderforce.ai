@@ -32,9 +32,9 @@ const row = (id: string): WorldSessionRow => ({
 });
 const node = (id: string, x: number, data: object = {}) => ({ id, type: 'creation', position: { x, y: 0 }, width: 200, height: 150, data: { kind: 'note', title: id, ...data } }) as unknown as CreationFlowNode;
 
-let shown: SessionsOnGround | null = null;
-const Look = () => { shown = useWorldSessions(null); return null; };
-const marksOf = (id: string) => shown?.list.find((session) => session.id === id)?.marks;
+const look = vi.fn<(ground: SessionsOnGround | null) => void>();
+const Look = () => { look(useWorldSessions(null)); return null; };
+const marksOf = (id: string) => look.mock.lastCall?.[0]?.list.find((session) => session.id === id)?.marks;
 const HERE = ['a'], NOBODY: string[] = [];
 function Board({ nodes, loaded, revision }: { nodes: CreationFlowNode[]; loaded: boolean; revision: number | undefined }) {
   return <BoardPlaceProvider sessionId="a" extent={useBoardExtent(nodes)} marks={useBoardMarks(nodes)} loaded={loaded} revision={revision}><Look /></BoardPlaceProvider>;
@@ -45,7 +45,7 @@ const inSession = (nodes: CreationFlowNode[], loaded = true, revision?: number) 
 const open = (nodes: CreationFlowNode[], loaded?: boolean, revision?: number) => act(async () => { render(inSession(nodes, loaded, revision)); });
 const whole = () => act(async () => { cleanup(); render(<WorldSessionsProvider here={NOBODY} showing=""><Look /></WorldSessionsProvider>); });
 
-beforeEach(() => { shown = null; seen.person += 1; seen.world.mockReset().mockImplementation(async () => ({ sessions: [row('a'), row('b')], taken: [] })); });
+beforeEach(() => { look.mockClear(); seen.person += 1; seen.world.mockReset().mockImplementation(async () => ({ sessions: [row('a'), row('b')], taken: [] })); });
 afterEach(cleanup);
 
 it('regression: on the whole World a session holds what its board held when it was left, also while the list does not know yet', async () => {

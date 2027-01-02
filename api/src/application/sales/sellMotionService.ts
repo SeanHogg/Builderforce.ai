@@ -36,9 +36,9 @@ import {
   connections, creationSessionConnections, creationSessionObjects, creationSessions,
   legalDocumentFiles,
 } from '../../infrastructure/database/schema';
-import { appendCreationEvent } from '../creation/creationGraphWriter';
 import { requireSessionRole, type SessionAccess } from '../creation/sessionAccess';
-import { boardRevisionBump, boardWrittenDirectly, createBoardDirectly } from '../creation/boardWrittenDirectly';
+import { createBoardDirectly } from '../creation/boardWrittenDirectly';
+import { patchCardDirectly } from '../creation/patchCardDirectly';
 import { computeControlCoverage } from '../finops/socControls';
 import { condenseTranscript } from '../llm/condense';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
@@ -118,20 +118,12 @@ export async function applySellMotionResult(
     payload: Record<string, unknown>;
   },
 ): Promise<void> {
-  await db.update(creationSessionObjects)
-    .set({ content: { ...input.card.content, ...input.patch }, updatedAt: new Date(), updatedBy: input.userId })
-    .where(eq(creationSessionObjects.id, input.card.id));
-  const board = { tenantId: input.access.session.tenantId, sessionId: input.access.session.id };
-  const [session] = await boardRevisionBump(db, board).returning({ revision: creationSessions.canvasRevision });
-  await boardWrittenDirectly(db, env, board);
-  await appendCreationEvent(db, board.tenantId, {
-    sessionId: board.sessionId,
-    revision: session?.revision ?? 0,
-    actorType: 'user',
-    actorRef: input.userId,
-    eventType: input.eventType,
-    objectId: input.card.id,
-    payload: input.payload,
+  const { id: sessionId, tenantId } = input.access.session;
+  await patchCardDirectly(db, env, { tenantId, sessionId }, {
+    card: input.card,
+    patch: input.patch,
+    updatedBy: input.userId,
+    event: { actorType: 'user', actorRef: input.userId, eventType: input.eventType, payload: input.payload },
   });
 }
 

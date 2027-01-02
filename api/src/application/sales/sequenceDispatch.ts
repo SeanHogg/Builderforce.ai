@@ -13,7 +13,7 @@ import { publishSocialPost, resolvePublishableAccounts } from '../social/socialS
 
 /** What one channel's dispatch reports back. Mirrors `MailboxSendResult`'s contract
  *  deliberately: `retryable` is the only field the cursor logic reads. */
-export interface DispatchResult {
+interface DispatchResult {
   ok: boolean;
   retryable: boolean;
   detail: string;

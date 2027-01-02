@@ -82,6 +82,12 @@ describe('isCreationEventWriteConflict', () => {
     expect(isCreationEventWriteConflict({ code: '23505', constraint: 'uq_creation_events_revision' })).toBe(true);
   });
 
+  it('regression: a revision whose snapshot somebody else wrote first is a lost race', () => {
+    for (const constraint of ['creation_session_snapshots_pkey', 'creation_session_snapshots_session_id_revision_pk']) {
+      expect(isCreationEventWriteConflict({ code: '23505', constraint })).toBe(true);
+    }
+  });
+
   it('recognizes an idempotency-key race but not unrelated unique failures', () => {
     expect(isCreationEventWriteConflict({ code: '23505', constraint: 'uq_creation_events_idempotency' })).toBe(true);
     expect(isCreationEventWriteConflict({ code: '23505', constraint: 'creation_session_objects_pkey' })).toBe(false);

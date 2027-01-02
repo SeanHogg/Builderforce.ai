@@ -221,14 +221,15 @@ export async function saveImportedResume(
     createdBy: args.userId,
     updatedBy: args.userId,
   }), boardRevisionBump(db, board)]);
-  await boardWrittenDirectly(db, env, board);
-
-  const registryId = await registerResume(db, env, { tenantId: args.tenantId, objectId, title: args.title });
-  await db.update(freelancerProfiles)
-    .set({ resumeObjectId: objectId, updatedAt: sql`now()` })
-    .where(eq(freelancerProfiles.userId, args.userId));
-
-  return { tenantId: args.tenantId, sessionId, objectId, registryId };
+  try {
+    const registryId = await registerResume(db, env, { tenantId: args.tenantId, objectId, title: args.title });
+    await db.update(freelancerProfiles)
+      .set({ resumeObjectId: objectId, updatedAt: sql`now()` })
+      .where(eq(freelancerProfiles.userId, args.userId));
+    return { tenantId: args.tenantId, sessionId, objectId, registryId };
+  } finally {
+    await boardWrittenDirectly(db, env, board);
+  }
 }
 
 /** Persist a modified family back onto the résumé object. */
@@ -247,6 +248,9 @@ export async function writeProfileResumeFamily(
       updatedAt: sql`now()`,
     })
     .where(eq(creationSessionObjects.id, ref.objectId)), boardRevisionBump(db, ref)]);
-  await boardWrittenDirectly(db, env, ref);
-  await registerResume(db, env, { tenantId: ref.tenantId, objectId: ref.objectId, title });
+  try {
+    await registerResume(db, env, { tenantId: ref.tenantId, objectId: ref.objectId, title });
+  } finally {
+    await boardWrittenDirectly(db, env, ref);
+  }
 }

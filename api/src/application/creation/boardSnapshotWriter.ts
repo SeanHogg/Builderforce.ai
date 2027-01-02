@@ -83,10 +83,12 @@ export async function writeBoardSnapshot(db: Db, tenantId: number, sessionId: st
     createdBy: null,
   }).onConflictDoNothing();
   const preview = buildPreview(objects);
-  await db.update(creationSessions)
+  // Only while the board is still at the revision that was read: whoever moved it since tells of the newer board.
+  const [stored] = await db.update(creationSessions)
     .set({ preview: previewKeepingFrontier(preview) })
-    .where(and(eq(creationSessions.id, sessionId), eq(creationSessions.tenantId, tenantId)));
-  await marksWritten?.(tenantId, session.preview, preview);
+    .where(and(eq(creationSessions.id, sessionId), eq(creationSessions.tenantId, tenantId), eq(creationSessions.canvasRevision, Number(session.revision))))
+    .returning({ id: creationSessions.id });
+  if (stored) await marksWritten?.(tenantId, session.preview, preview);
   return objects;
 }
 

@@ -41,8 +41,9 @@ export function useBoardMarks(nodes: readonly CreationFlowNode[]): readonly Sess
     const { width, height } = canvasNodeDimensions(node);
     return { kind: node.data.kind, canvasData: { ...node.position, w: width, h: height }, content: node.data };
   })), [nodes]);
+  const said = JSON.stringify(marks);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- by what they say
-  return useMemo(() => marks, [JSON.stringify(marks)]);
+  return useMemo(() => marks, [said]);
 }
 
 interface BoardPlaceProviderProps {

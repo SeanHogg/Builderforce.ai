@@ -71,7 +71,9 @@ describe('the World with no board', () => {
     const landmarks = new Set(places.map(({ landmark }) => landmark));
     for (const { landmark } of everywhere) expect(landmarks).toContain(landmark);
     const ids = places.map(({ id }) => id);
-    expect(ids).toEqual(expect.arrayContaining(['canvas:ideas', 'dock:files', 'canvas:n1']));
+    // The editor's own task board stands on the landmark that is Ideas on the web.
+    expect(ids).toEqual(expect.arrayContaining(['canvas:board', 'dock:files', 'canvas:n1']));
+    expect(ids).not.toContain('canvas:ideas');
     expect(new Set(ids).size).toBe(ids.length);
   });
 

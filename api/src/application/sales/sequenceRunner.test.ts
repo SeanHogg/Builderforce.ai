@@ -184,6 +184,16 @@ describe('runSequenceSweep — do-not-contact', () => {
     ]);
   });
 
+  it('regression: a board whose only steps will be tried again is not refreshed', async () => {
+    vi.mocked(boardWrittenDirectly).mockClear();
+    vi.mocked(recordActivity).mockReset();
+    vi.mocked(suppressedEmails).mockReset().mockResolvedValue(new Set());
+    vi.mocked(sendFromMailbox).mockReset().mockResolvedValue({ ok: false, retryable: true, error: 'busy' } as never);
+    const { db } = fakeDb([cadence()], [{ tenantId: 1, id: 5 }]);
+    expect(await runSequenceSweep({} as Env, NOW, db)).toMatchObject({ sent: 0, stopped: 0, failed: 2 });
+    expect(boardWrittenDirectly).not.toHaveBeenCalled();
+  });
+
   it('matches and sends on the PARSED address: `Name <a@x.test>` is on the list as a@x.test', async () => {
     vi.mocked(sendFromMailbox).mockReset().mockResolvedValue({ ok: true, id: 'm1' } as never);
     vi.mocked(suppressedEmails).mockReset().mockResolvedValue(new Set(['gone@x.test']));

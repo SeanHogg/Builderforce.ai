@@ -2,7 +2,7 @@
  * THE cap on a board's history: after a write, the unnamed snapshots beyond the plan's `maxCreationSessionHistory` are removed.
  *
  * Every writer of a later revision trims: `commitBoardGraph` (the canvas, agents, minutes, the public API), the device sync's
- * snapshot (`boardSnapshotScheduler`, wired in `syncStoresFor`), and the two routes that add to a board in a batch of their own.
+ * snapshot (`boardSnapshotScheduler`, wired in `syncStoresFor`), the server's own writes (`boardWrittenDirectly`), and the two routes that add to a board in a batch of their own.
  * A board's first snapshot needs none.
  *
  * It runs after the write has committed, so a failure is reported and never turns a saved board into an error; the next write

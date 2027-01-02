@@ -74,7 +74,8 @@ export function creationObjectSearchText(content: unknown): string {
  *
  * It reads THIS module's own unique constraints — `uq_creation_events_revision`
  * and `uq_creation_events_idempotency`, the two indexes the statement order above
- * exists to serialize writers onto — which is why it lives beside the writer
+ * exists to serialize writers onto, and the snapshot's primary key (session and revision),
+ * which `writeBoardSnapshot` may have taken first — which is why it lives beside the writer
  * rather than in the route file that happened to catch it first. Every caller of
  * `creationGraphStatements` has to tell a lost race apart from a real failure,
  * and a second copy of that regex is a caller that starts reporting 500s for a
@@ -88,7 +89,7 @@ export function isCreationEventWriteConflict(error: unknown): boolean {
     .filter((value): value is string => typeof value === 'string')
     .join(' ');
   const isUniqueViolation = detail?.code === '23505' || /duplicate key|unique constraint|23505/i.test(text);
-  return isUniqueViolation && /(?:uq_creation_events_(?:revision|idempotency)|creation_session_events_session_id_(?:revision|idempotency_key)_key)/i.test(text);
+  return isUniqueViolation && /(?:uq_creation_events_(?:revision|idempotency)|creation_session_events_session_id_(?:revision|idempotency_key)_key|creation_session_snapshots_(?:pkey|session_id_revision_pk))/i.test(text);
 }
 
 export type GraphObjectInput = {

@@ -34,8 +34,8 @@ import type { Env } from '../../env';
 import {
   creationSessionObjects, creationSessions, objects,
 } from '../../infrastructure/database/schema';
-import { boardRevisionBump, boardWrittenDirectly } from '../creation/boardWrittenDirectly';
 import { appendCreationEvent } from '../creation/creationGraphWriter';
+import { patchCardDirectly } from '../creation/patchCardDirectly';
 import { resolveShareToken } from '../kernel/ObjectRegistry';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { recordActivity } from '../activity/activityLog';
@@ -90,28 +90,19 @@ async function patchCard(
   target: { tenantId: number; sessionId: string; id: string; content: unknown },
   patch: Record<string, unknown>,
   event: { type: string; payload: Record<string, unknown> },
+  record: () => Promise<void>,
 ): Promise<void> {
-  const content = target.content && typeof target.content === 'object' && !Array.isArray(target.content)
-    ? target.content as Record<string, unknown>
-    : {};
-  await db.update(creationSessionObjects)
-    // A system action's patch: not attributed to whoever last edited the card.
-    .set({ content: { ...content, ...patch }, updatedAt: new Date(), updatedBy: null })
-    .where(eq(creationSessionObjects.id, target.id));
-  const [session] = await boardRevisionBump(db, target).returning({ revision: creationSessions.canvasRevision });
-  await boardWrittenDirectly(db, env, target);
-  await appendCreationEvent(db, target.tenantId, {
-    sessionId: target.sessionId,
-    revision: session?.revision ?? 0,
+  await patchCardDirectly(db, env, { tenantId: target.tenantId, sessionId: target.sessionId }, {
+    card: { id: target.id, content: target.content },
+    patch,
+    updatedBy: null,
     // Not 'user'. The actor is somebody with no account, and recording them as a user
     // would put an anonymous stranger into the session's collaborator history.
-    actorType: 'prospect',
-    actorRef: null,
-    eventType: event.type,
-    objectId: target.id,
-    payload: event.payload,
+    event: { actorType: 'prospect', actorRef: null, eventType: event.type, payload: event.payload },
     // A visitor's event is not the workspace's own write; the cap governs what the workspace adds.
-  }, { exempt: 'external_actor' });
+    guard: { exempt: 'external_actor' },
+    record,
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -187,9 +178,7 @@ export async function acceptQuote(
   }, {
     type: 'quote.accepted',
     payload: { acceptedBy, totalCents, currency },
-  });
-
-  await recordActivity(env, db, {
+  }, () => recordActivity(env, db, {
     tenantId: target.grant.tenantId,
     actor: PROSPECT_ACTOR,
     verb: 'prospect.accepted',
@@ -198,7 +187,7 @@ export async function acceptQuote(
     targetLabel: text(content.title, 300) || 'Quote',
     summary: `${acceptedBy || 'A buyer'} accepted a quote worth ${totalCents} ${currency} cents per period.`,
     metadata: { shareObjectId: target.grant.objectId, totalCents, currency, intent },
-  });
+  }));
 
   return { ok: true, intent, currency, totalCents };
 }
@@ -217,8 +206,7 @@ export async function declineQuote(
   await patchCard(db, env, { tenantId: target.grant.tenantId, sessionId: target.row.sessionId, id: target.row.id, content: target.row.content }, {
     quoteState: 'declined',
     status: 'Declined',
-  }, { type: 'quote.declined', payload: { reason } });
-  await recordActivity(env, db, {
+  }, { type: 'quote.declined', payload: { reason } }, () => recordActivity(env, db, {
     tenantId: target.grant.tenantId,
     actor: PROSPECT_ACTOR,
     verb: 'prospect.declined',
@@ -226,7 +214,7 @@ export async function declineQuote(
     targetId: target.row.id,
     summary: reason || null,
     metadata: { shareObjectId: target.grant.objectId },
-  });
+  }));
   return true;
 }
 

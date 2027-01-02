@@ -60,6 +60,8 @@ describe('where a canvas lands', () => {
   it('regression: the first-visit tour steps out of an open panel to the ground for its palette step', async () => {
     render(<CreationCanvas initialSurface="ideas" sessionId="landing-tour-test" persistence="local" />);
     expect(await screen.findByTestId('agent-world-object')).toBeInTheDocument();
+    // One tour at a time: the walk round the demo board's objects is offered first.
+    fireEvent.click(within(await screen.findByRole('region', { name: 'What you were given' })).getByRole('button', { name: 'Not now' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Start tour' }));
     const tour = await screen.findByRole('region', { name: 'Guided tour' });
     fireEvent.click(within(tour).getByRole('button', { name: 'Next' }));

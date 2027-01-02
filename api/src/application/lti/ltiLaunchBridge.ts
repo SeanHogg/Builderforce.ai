@@ -72,6 +72,7 @@ import {
   learnerSubmissionCopy, type DistributedSubmission,
 } from '../../domain/lti/learnerBoards';
 import type { LtiRegistration } from './LtiService';
+import { restampCard } from './restampCard';
 import type { Env } from '../../env';
 import { membershipChanged } from '../tenant/membershipChanged';
 import { uniqueUsername } from '../auth/uniqueUsername';
@@ -338,7 +339,7 @@ async function resolveBoard(
   context: LtiLaunchContext,
   userId: string,
   env?: Env,
-): Promise<{ bindingId: number; sessionId: string; cohortObjectId: string | null }> {
+): Promise<{ bindingId: number; sessionId: string; restamped: boolean }> {
   const existing = await findContextBinding(db, context);
 
   if (existing) {
@@ -349,18 +350,13 @@ async function resolveBoard(
       .update(ltiContextBindings)
       .set({ membershipsUrl: context.membershipsUrl, updatedAt: new Date() })
       .where(scopedToTenant(ltiContextBindings, registration.tenantId, eq(ltiContextBindings.id, existing.id)));
-    if (existing.cohortObjectId) {
-      await db
-        .update(creationSessionObjects)
-        // The LMS launch re-stamped it: not the last person who edited the card (the sync projection attributes by `updatedBy`).
-        .set({ content: cohortContent(context), updatedAt: new Date(), updatedBy: null })
-        .where(and(
-          eq(creationSessionObjects.id, existing.cohortObjectId),
-          eq(creationSessionObjects.sessionId, existing.sessionId),
-        ));
-    }
-    await joinBoard(db, env, registration.tenantId, existing.sessionId, userId, 'editor');
-    return { bindingId: existing.id, sessionId: existing.sessionId, cohortObjectId: existing.cohortObjectId };
+    const { id: bindingId, sessionId, cohortObjectId } = existing;
+    await joinBoard(db, env, registration.tenantId, sessionId, userId, 'editor');
+    // MERGED, as an assignment is: a roster that was imported since, and its status, are not the LMS's to reset.
+    const { status, ...known } = cohortContent(context);
+    const restamped = cohortObjectId !== null
+      && await restampCard(db, { tenantId: registration.tenantId, sessionId }, cohortObjectId, (stored) => ({ status, ...stored, ...known }));
+    return { bindingId, sessionId, restamped };
   }
 
   const created = await createBoard(db, env, registration, context, userId);
@@ -381,7 +377,7 @@ async function resolveBoard(
     .onConflictDoNothing({ target: [ltiContextBindings.issuer, ltiContextBindings.deploymentId, ltiContextBindings.contextId] })
     .returning({ id: ltiContextBindings.id });
 
-  if (binding) return { bindingId: binding.id, sessionId: created.sessionId, cohortObjectId: created.cohortObjectId };
+  if (binding) return { bindingId: binding.id, sessionId: created.sessionId, restamped: false };
 
   // Lost the race. Adopt the winner's board and drop ours — an orphan board with
   // one cohort object is worse than a wasted uuid.
@@ -389,7 +385,7 @@ async function resolveBoard(
   const winner = await findContextBinding(db, context);
   if (!winner) throw new Error('LTI context binding vanished between insert and read.');
   await joinBoard(db, env, registration.tenantId, winner.sessionId, userId, 'editor');
-  return { bindingId: winner.id, sessionId: winner.sessionId, cohortObjectId: winner.cohortObjectId };
+  return { bindingId: winner.id, sessionId: winner.sessionId, restamped: false };
 }
 
 /**
@@ -416,6 +412,8 @@ async function joinBoard(
  * Skipped entirely when the launch carries no resource link — a
  * course-navigation placement has none, and inventing an assignment called
  * "Assignment" for it would put an empty brief on every cohort board.
+ *
+ * Answers whether the board was written.
  */
 async function resolveAssignment(
   db: Db,
@@ -424,8 +422,9 @@ async function resolveAssignment(
   bindingId: number,
   sessionId: string,
   userId: string,
-): Promise<void> {
-  if (!context.resourceLinkId) return;
+): Promise<boolean> {
+  if (!context.resourceLinkId) return false;
+  const board = { tenantId: registration.tenantId, sessionId };
 
   const [existing] = await db
     .select({ id: ltiResourceBindings.id, assignmentObjectId: ltiResourceBindings.assignmentObjectId })
@@ -443,26 +442,14 @@ async function resolveAssignment(
       .update(ltiResourceBindings)
       .set({ lineItemUrl: context.lineItemUrl, resourceLinkTitle: context.resourceLinkTitle, updatedAt: new Date() })
       .where(scopedToTenant(ltiResourceBindings, registration.tenantId, eq(ltiResourceBindings.id, existing.id)));
-    if (existing.assignmentObjectId) {
-      const [current] = await db
-        .select({ content: creationSessionObjects.content })
-        .from(creationSessionObjects)
-        .where(and(eq(creationSessionObjects.id, existing.assignmentObjectId), eq(creationSessionObjects.sessionId, sessionId)))
-        .limit(1);
-      // MERGED, not replaced: the brief, rubric and deadline on an assignment are
-      // an instructor's work, and a re-launch that overwrote them with the two
-      // fields an LMS knows about would delete it.
-      const merged = {
-        ...(current?.content && typeof current.content === 'object' ? current.content as Record<string, unknown> : {}),
-        ...(context.lineItemUrl ? { ltiLineItemUrl: context.lineItemUrl } : {}),
-        ...(context.resourceLinkTitle ? { title: context.resourceLinkTitle } : {}),
-      };
-      await db
-        .update(creationSessionObjects)
-        .set({ content: merged, updatedAt: new Date(), updatedBy: null })
-        .where(and(eq(creationSessionObjects.id, existing.assignmentObjectId), eq(creationSessionObjects.sessionId, sessionId)));
-    }
-    return;
+    // MERGED, not replaced: the brief, rubric and deadline on an assignment are
+    // an instructor's work, and a re-launch that overwrote them with the two
+    // fields an LMS knows about would delete it.
+    return existing.assignmentObjectId !== null && restampCard(db, board, existing.assignmentObjectId, (stored) => ({
+      ...stored,
+      ...(context.lineItemUrl ? { ltiLineItemUrl: context.lineItemUrl } : {}),
+      ...(context.resourceLinkTitle ? { title: context.resourceLinkTitle } : {}),
+    }));
   }
 
   // An aggregate, not a page of rows counted in memory: a board that has been
@@ -486,7 +473,7 @@ async function resolveAssignment(
       createdBy: userId,
       updatedBy: userId,
     }),
-    boardRevisionBump(db, { tenantId: registration.tenantId, sessionId }),
+    boardRevisionBump(db, board),
   ]);
   await db
     .insert(ltiResourceBindings)
@@ -499,6 +486,7 @@ async function resolveAssignment(
       lineItemUrl: context.lineItemUrl,
     })
     .onConflictDoNothing({ target: [ltiResourceBindings.bindingId, ltiResourceBindings.resourceLinkId] });
+  return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -768,11 +756,13 @@ export async function bridgeLaunch(
   }
 
   const board = await resolveBoard(db, registration, context, resolved.userId, env);
+  // A launch that fails half-way may have written.
+  let written = true;
   try {
-    await resolveAssignment(db, registration, context, board.bindingId, board.sessionId, resolved.userId);
+    written = await resolveAssignment(db, registration, context, board.bindingId, board.sessionId, resolved.userId) || board.restamped;
   } finally {
     // Once per launch, for the cohort card and the assignment card together.
-    await boardWrittenDirectly(db, env, { tenantId: registration.tenantId, sessionId: board.sessionId });
+    if (written) await boardWrittenDirectly(db, env, { tenantId: registration.tenantId, sessionId: board.sessionId });
   }
 
   return {

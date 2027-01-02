@@ -2,6 +2,10 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.372]
+
+- Corrections to the build of 2026.11.371; nothing else changes.
+
 ## [2026.11.371]
 
 - Corrections to the build of 2026.11.370; nothing else changes.

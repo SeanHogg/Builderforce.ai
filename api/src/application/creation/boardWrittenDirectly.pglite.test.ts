@@ -33,6 +33,7 @@ vi.mock('../../infrastructure/auth/segmentResolver', async (importOriginal) => (
   ...(await importOriginal<typeof import('../../infrastructure/auth/segmentResolver')>()), resolveSegment: async () => null,
 }));
 
+import { recordActivity } from '../activity/activityLog';
 import { bridgeLaunch } from '../lti/ltiLaunchBridge';
 import type { LtiRegistration } from '../lti/LtiService';
 import { saveImportedResume } from '../resume/profileResume';
@@ -200,6 +201,19 @@ describe('the sell motion', () => {
     expect(await declineQuote(base.db, ENV, { token: 't', quoteObjectId: uuid(2), reason: 'Too late' })).toBe(true);
     expect(await told(BOARD)).toMatchObject({ revision: 2, statuses: ['Declined'], snapshots: [1, 2] });
   });
+
+  it('regression: the board is refreshed last, when all that belongs to the write is recorded, and also when that fails', async () => {
+    await standing([note(2, { title: 'Quote', quoteState: 'issued' }, 'quote')]);
+    mocks.shareToken.mockResolvedValue({ tenantId: TENANT, objectId: uuid(50), scope: 'view' });
+    let before: unknown;
+    vi.mocked(recordActivity).mockImplementationOnce(async () => {
+      before = { ...await told(BOARD), events: (await base.db.select().from(schema.creationSessionEvents)).length };
+      throw new Error('not recorded');
+    });
+    await expect(declineQuote(base.db, ENV, { token: 't', quoteObjectId: uuid(2), reason: '' })).rejects.toThrow('not recorded');
+    expect(before).toMatchObject({ revision: 2, snapshots: [1], events: 2 });
+    expect(await told(BOARD)).toMatchObject({ statuses: ['Declined'], snapshots: [1, 2] });
+  });
 });
 
 describe('the profile\'s résumé', () => {
@@ -214,6 +228,20 @@ describe('the profile\'s résumé', () => {
     const again = await saveImportedResume(base.db, ENV, { ...input, markdown: '# Olive Reed, again' });
     expect(again.objectId).toBe(made.objectId);
     expect(await told(made.sessionId)).toMatchObject({ revision: 3, snapshots: [1, 2, 3], inSnapshot: 1 });
+  });
+
+  it('regression: the profile points at it before its board is refreshed', async () => {
+    await base.db.insert(schema.freelancerProfiles).values({ userId: 'olive' });
+    const pointers: Array<string | null> = [];
+    const look = async () => {
+      const [profile] = await base.db.select({ at: schema.freelancerProfiles.resumeObjectId }).from(schema.freelancerProfiles);
+      pointers.push(profile!.at);
+      return undefined;
+    };
+    mocks.listChanged.mockImplementationOnce(look).mockImplementationOnce(look);
+    const made = await saveImportedResume(base.db, ENV, { userId: 'olive', tenantId: TENANT, title: 'Olive Reed', markdown: '# Olive Reed' });
+    // First the new, empty board; then the résumé on it.
+    expect(pointers).toEqual([null, made.objectId]);
   });
 });
 
@@ -247,6 +275,30 @@ describe('a launch from an LMS', () => {
     await open({ resourceLinkId: 'link-2', resourceLinkTitle: 'Essay 2' });
     expect(await told(board)).toMatchObject({ revision: 3, marks: 3, snapshots: [1, 2, 3] });
     expect(mocks.listChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it('regression: a launch that says something new of a card moves the board once for it, and one that says the same leaves the card', async () => {
+    const board = await open();
+    const cards = () => base.db.select({ id: schema.creationSessionObjects.id, updatedAt: schema.creationSessionObjects.updatedAt, updatedBy: schema.creationSessionObjects.updatedBy })
+      .from(schema.creationSessionObjects).orderBy(schema.creationSessionObjects.id);
+    const before = await cards();
+    await open();
+    expect(await cards()).toEqual(before);
+    expect(await told(board)).toMatchObject({ revision: 2, snapshots: [1, 2] });
+
+    await open({ resourceLinkTitle: 'Essay 1, revised' });
+    expect(await told(board)).toMatchObject({ revision: 3, titles: ['Essay 1, revised', 'Quantum Mechanics'], snapshots: [1, 2, 3] });
+    await open({ resourceLinkId: '', contextTitle: 'Quantum Mechanics II' });
+    expect(await told(board)).toMatchObject({ revision: 4, titles: ['Essay 1, revised', 'Quantum Mechanics II'], snapshots: [1, 2, 3, 4] });
+  });
+
+  it('regression: a repeated launch keeps the roster that was imported on the course\'s card', async () => {
+    await open({ resourceLinkId: '' });
+    const cohort = eq(schema.creationSessionObjects.kind, 'cohort');
+    await base.db.update(schema.creationSessionObjects).set({ content: { title: 'Quantum Mechanics', status: 'ready', learners: ['Alex'] } }).where(cohort);
+    await open({ resourceLinkId: '', contextTitle: 'Quantum Mechanics II' });
+    const [card] = await base.db.select({ content: schema.creationSessionObjects.content }).from(schema.creationSessionObjects).where(cohort);
+    expect(card!.content).toMatchObject({ title: 'Quantum Mechanics II', status: 'ready', learners: ['Alex'] });
   });
 
   it('regression: a learner\'s own board tells of the work it was made with', async () => {

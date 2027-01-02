@@ -221,7 +221,6 @@ async function driveDueCadences(
       suppressed,
     };
     let spawned = 0;
-    written.set(row.sessionId, { tenantId: row.tenantId, sessionId: row.sessionId });
 
     // The enrolment list is rewritten as a whole, so the cursor moves for exactly the
     // people who were actually sent to. Matched by `contactRef`, which is the identity a
@@ -238,6 +237,8 @@ async function driveDueCadences(
         { ...context, taskY: context.taskY + spawned * 200 },
         item.step, item.enrolment,
       );
+      // A step that is only tried again adds no card and moves nobody.
+      if (outcome.ok || !outcome.retryable) written.set(row.sessionId, { tenantId: row.tenantId, sessionId: row.sessionId });
       if (outcome.ok && item.step.channel !== 'email' && item.step.channel !== 'social') spawned += 1;
 
       if (outcome.ok) {

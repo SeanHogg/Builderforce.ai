@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fakeDb } from '../../../test/fakeDb';
+import { fakeDb, whereColumns } from '../../../test/fakeDb';
 import { writtenPreview } from '../../../test/previewFrontierSql';
 import type { Db } from '../../infrastructure/database/connection';
 import { boardSnapshotScheduler, writeBoardSnapshot } from './boardSnapshotWriter';
@@ -27,10 +27,18 @@ describe('writeBoardSnapshot', () => {
 
   it('regression: says what stood on the board and what stands there now, once the preview is stored', async () => {
     const before = { marks: [['note', 9, 9, 260, 180]] };
-    const db = fakeDb([[{ ...board[0], preview: before }], [objectRow], [], [], []]);
+    const db = fakeDb([[{ ...board[0], preview: before }], [objectRow], [], [], [{ id: SESSION }]]);
     const marksWritten = vi.fn(async () => { expect(db.calls.map((call) => call.kind)).toContain('update'); });
     await writeBoardSnapshot(asDb(db), 7, SESSION, marksWritten);
     expect(marksWritten.mock.calls).toEqual([[7, before, expect.objectContaining({ marks: [['note', 1, 0, 260, 180]], markRefs: [] })]]);
+  });
+
+  it('regression: a board that moved on meanwhile keeps its newer preview, and nothing is said of the older one', async () => {
+    const db = fakeDb([board, [objectRow], [], [], []]);
+    const marksWritten = vi.fn(async () => undefined);
+    await writeBoardSnapshot(asDb(db), 7, SESSION, marksWritten);
+    expect(whereColumns(db.calls.find((call) => call.kind === 'update')?.where)).toContain('canvas_revision');
+    expect(marksWritten).not.toHaveBeenCalled();
   });
 
   it('does nothing for a board that is not in the tenant', async () => {
