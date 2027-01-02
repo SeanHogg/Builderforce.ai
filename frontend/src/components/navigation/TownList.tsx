@@ -1,6 +1,8 @@
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { useReflow } from '@/components/ui/useReflow';
+import { groundRows } from '@/lib/navPlaces';
+import { useWorldFlight } from './flyToArea';
 import { TownPlaces, type TownPlacesProps } from './TownPlaces';
 
 const MARGIN = 8;
@@ -11,6 +13,7 @@ const MARGIN = 8;
  */
 export function TownList({ label, docked = false, ...list }: TownPlacesProps & { label: string; docked?: boolean }) {
   const t = useTranslations('nav.rail');
+  const { noWorld } = useWorldFlight();
   const layer = useRef<HTMLDivElement | null>(null);
   const place = useCallback(() => {
     const box = layer.current;
@@ -24,7 +27,7 @@ export function TownList({ label, docked = false, ...list }: TownPlacesProps & {
 
   return (
     <div ref={layer} className="nav-flyout" role="group" aria-label={label}>
-      <p className="nav-flyout__head">{label}<small>{t('placeCount', { count: list.rows.length })}</small></p>
+      <p className="nav-flyout__head">{label}<small>{t('placeCount', { count: list.rows.length + (noWorld ? 0 : groundRows(list.stage).length) })}</small></p>
       <TownPlaces {...list} />
     </div>
   );

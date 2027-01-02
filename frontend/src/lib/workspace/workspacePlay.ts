@@ -52,12 +52,19 @@ export interface PlayRequest {
   cancel: () => void;
 }
 
+export interface PlayOptions {
+  waitMs?: number;
+  acceptHeld?: boolean;
+  /** The board's card being played. Another card of the same project has its own run, which this Play never takes. */
+  siteId?: string;
+}
+
 /**
  * Play the project's NEXT run: the one the host publishes after this call (a run already published before it is the
  * one being replaced, unless `acceptHeld`). The caller then starts the run its own way.
  */
-export function requestPlay(projectId: string, { waitMs = PLAY_RUN_WAIT_MS, acceptHeld = false }: { waitMs?: number; acceptHeld?: boolean } = {}): PlayRequest {
-  const before = acceptHeld ? undefined : activeRunFor(projectId)?.session;
+export function requestPlay(projectId: string, { waitMs = PLAY_RUN_WAIT_MS, acceptHeld = false, siteId }: PlayOptions = {}): PlayRequest {
+  const before = acceptHeld ? undefined : activeRunFor(projectId, siteId)?.session;
   let settle!: (outcome: PlayOutcome | undefined) => void;
   const played = new Promise<PlayOutcome | undefined>((resolve) => { settle = resolve; });
   let done = false;
@@ -70,7 +77,7 @@ export function requestPlay(projectId: string, { waitMs = PLAY_RUN_WAIT_MS, acce
     else settle(undefined);
   };
   const check = () => {
-    const run = activeRunFor(projectId);
+    const run = activeRunFor(projectId, siteId);
     if (run && run.session !== before) finish(playWorkforce(projectId, run.session));
   };
   const off = subscribeActiveRuns(check);
@@ -93,7 +100,7 @@ export interface PlaySession<T> extends PlayRequest {
 export function playSession<T = unknown>(
   projectId: string,
   startRun: () => T | Promise<T>,
-  options: { waitMs?: number; acceptHeld?: boolean } = {},
+  options: PlayOptions = {},
 ): PlaySession<T> {
   const play = requestPlay(projectId, options);
   let started: Promise<T>;

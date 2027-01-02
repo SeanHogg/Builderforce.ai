@@ -1,7 +1,7 @@
 import { stripMimeParameters } from '@builderforce/asset-limits';
 import { brandDirective, escapeHtml as escapeHtmlText, slugify, type BrandBinding } from '@builderforce/creation-canvas-contract';
 import { apiRequest } from './apiClient';
-import { dxfPreviewSvg, meshFormatFromHint, stlPreviewSvg, svgDataUrl, type MeshFormat } from './creativeGeometry';
+import { dxfPreviewSvg, meshFormatFromFileName, meshFormatFromHint, stlPreviewSvg, svgDataUrl, type MeshFormat } from './creativeGeometry';
 import { gamePosterDataUrl } from './gamePoster';
 import type { CanvasObjectData as CreationNodeData } from '@/domains/canvas/domain/canvasObject';
 import { websitePagesFrom, websiteThemeFrom, type WebsiteSection } from '@builderforce/creation-canvas-contract';
@@ -128,17 +128,15 @@ export function creativePreviewImageUrl(data: CreationNodeData): string | null {
  *
  * A picture of a model keeps the angle it was drawn at; the geometry does not, so
  * a view that can turn the object asks for this instead of the thumbnail. The
- * format is read from whatever the object recorded about its own export — file
- * name, media type, or the format label — before falling back to the URL, so a
- * `data:` deliverable is recognised as readily as a stored file.
+ * format is the one the object recorded: its label, then its file's extension, then
+ * its media type, before falling back to the URL.
  */
 export function creativeMeshGeometry(data: CreationNodeData): { url: string; format: MeshFormat } | null {
-  const url = typeof data.outputUrl === 'string' ? data.outputUrl.trim() : '';
+  const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+  const url = text(data.outputUrl);
   if (!url) return null;
-  const declared = [data.outputFileName, data.outputMimeType, data.outputFormat]
-    .filter((value): value is string => typeof value === 'string')
-    .join(' ');
-  const format = meshFormatFromHint(declared) ?? meshFormatFromHint(url);
+  const format = meshFormatFromHint(text(data.outputFormat)) ?? meshFormatFromFileName(text(data.outputFileName))
+    ?? meshFormatFromHint(text(data.outputMimeType)) ?? meshFormatFromHint(url);
   return format ? { url, format } : null;
 }
 

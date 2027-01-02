@@ -126,6 +126,23 @@ describe('a room design', () => {
         expect(now().design).toBe(room);
     });
 
+    it('regression: keeps only the account\'s own pictures and models, and the person is told how many were left out', async () => {
+        const { piece, now } = openRail(room, { ports: { isOwnMedia: (url) => url.startsWith('/api/brain/uploads/') } });
+        const model = (url: string): Parameters<typeof made>[1] => ({ kind: 'model', model: { url, format: 'glb', size: [1, 1, 1] } });
+        const design = canvasRoomDesignFrom({
+            ...roomLayoutDesign('kitchen'), schemaVersion: 3,
+            furniture: [
+                made('mine', model('/api/brain/uploads/t1/part.glb')), made('theirs', model('https://files.example/part.glb')),
+                made('poster', { kind: 'poster', imageUrl: 'https://files.example/plan.png' }),
+            ],
+        });
+        chooseFile(words.uploadDesign, new File([JSON.stringify(design)], 'plan.room.json', { type: 'application/json' }));
+        await screen.findByText(words.importOpened);
+        expect(now().design.furniture.map(({ id }) => id)).toEqual(['mine', 'poster']);
+        expect(piece('poster').imageUrl).toBeUndefined();
+        expect(screen.getByText(words.importOutside.replace('{n}', '2'))).toBeTruthy();
+    });
+
     it('regression: that the host could not put in this one\'s place is told, and why goes to the log', async () => {
         const broken = new Error('the board is gone');
         const select = vi.fn();

@@ -179,6 +179,8 @@ export const BRAIN_HOST_MESSAGES = [
   'session.draft',
   /** The saved session to open instead of a draft with nothing on it → `{ id }`, or null: the panel stays on its draft. Makes no session. */
   'session.lastSaved',
+  /** The session this window is in → `{ id, title, durable }`, or null: none is open. Refused when the workspace cannot be asked. */
+  'session.open',
   'settings',
   'context.pick',
   /** PRD 51 D3: the person's failover preference — `failover.get` → `FailoverSettings`; `failover.set` `{ autoSelectOnFailover, failoverModels }` → the saved value. */
@@ -198,7 +200,7 @@ export const BRAIN_HOST_MESSAGES = [
   'attachment.download',
   'copy',
   'diagnose',
-  /** Open (or reveal) the visualization panel — the board and the run's changes — beside the chat. */
+  /** Open (or reveal) the visualization panel — the board and the run's changes — beside the chat; `{ kind: 'agents' }` at its agents. */
   'visualization.open',
   'chats.changed',
   /** Ask the host's modal to confirm deleting a chat from the history list (request → boolean;
@@ -353,6 +355,9 @@ export interface ComposerCommandsFrame {
   type: typeof COMPOSER_COMMANDS_FRAME;
   composerCommands: import('@seanhogg/builderforce-brain-embedded/composerCommands').ComposerCommandsInit;
 }
+
+/** HOST → WEBVIEW: this window went to another session. What it is now is asked for with `session.open`. */
+export const OPEN_SESSION_FRAME = 'session.opened' as const;
 
 /**
  * HOST → WEBVIEW: the reply of an acknowledged composer command (`composer.input` answered

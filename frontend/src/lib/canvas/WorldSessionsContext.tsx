@@ -5,22 +5,30 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExte
 import { useRouter } from 'next/navigation';
 import {
   fitBoard, groundRefusal, laySessions, sessionObstacles, standsOnGround,
-  type BoardCorner, type BoardFit, type SetAreaOutcome, type WorldSessionEntry, type WorldSessions,
+  type BoardCorner, type BoardFit, type HeldGround, type SetAreaOutcome, type WorldSessionEntry, type WorldSessions,
 } from '@builderforce/knowledge-graph-view';
-import { isPlacedArea, type BoardExtent, type SessionArea, type WorldSessionRow, type WorldSessionsResponse } from '@builderforce/creation-canvas-contract';
+import {
+  DESIGN_LAYOUT, fixedSites, isPlacedArea, readAreaGroundRefusal, sitesAsLaid,
+  type BoardExtent, type FixedSite, type SessionArea, type WorldLayout, type WorldSessionRow, type WorldSessionsResponse,
+} from '@builderforce/creation-canvas-contract';
 import { useBrowserOnline } from '@/hooks/useBrowserOnline';
 import { useOptionalAuth } from '@/lib/AuthContext';
 import { ApiRequestError } from '@/lib/apiClient';
 import { creationSessionsApi } from '@/lib/builderforceApi';
-import { updateLocalCreationSession } from '@/lib/pendingWork';
+import { subscribeAreaCarried, updateLocalCreationSession } from '@/lib/pendingWork';
 import { recordedFailure } from '@/lib/reportError';
 import { useSessionName } from '@/lib/useSessionName';
+import { useViewerSession } from '@/lib/viewerSession';
 import { canvasBoardHref } from './canvasHost';
 import { useDraftSessions } from './useDraftSessions';
-import { NO_SESSIONS, followWorldSessions, noteBoardFit, noteListed, noteWorldArea, readWorldSessions, subscribeWorldSessions, worldSessionsState } from './worldSessionsStore';
+import {
+  NO_SESSIONS, followWorldSessions, noteBoardFit, noteListed, noteSeats, noteWorldArea, openSeats, readWorldSessions, subscribeWorldSessions, worldSessionsState,
+} from './worldSessionsStore';
 
 /** A session of the ground. */
 export type GroundSession = WorldSessionEntry & {
+  /** Where the placement rule put it, for the next time it is asked. */
+  held?: HeldGround;
   /** What of the board stands at its area's first corner. */
   corner: BoardCorner;
   /** What its open board was measured to need; absent until it was. */
@@ -52,13 +60,16 @@ const blockerOf = (details: unknown): { id: string; title: string } | null => {
 };
 
 /** Why an area may not stand here, as the workspace would answer it: it does not know the drafts, and a draft does not ask it. */
-function refusedHere(area: SessionArea | null, others: readonly WorldSessionRow[], taken: WorldSessionsResponse['taken']): SetAreaOutcome | null {
+function refusedHere(
+  area: SessionArea | null, others: readonly WorldSessionRow[], taken: WorldSessionsResponse['taken'], sites: readonly FixedSite[],
+): SetAreaOutcome | null {
   if (!isPlacedArea(area)) return null;
   const standing = others.flatMap(({ id, title, worldArea }) => (isPlacedArea(worldArea) ? [{ id, title, area: worldArea }] : []));
-  const refusal = groundRefusal(area, sessionObstacles(standing, taken));
+  const refusal = groundRefusal(area, sessionObstacles(standing, taken, sites));
   if (!refusal) return null;
-  if (refusal.reason !== 'taken') return { ok: false, reason: 'failed' };
-  const { id, name } = refusal.by;
+  if (refusal.reason !== 'taken') return { ok: false, reason: refusal.reason };
+  const { id, name, site } = refusal.by;
+  if (site) return { ok: false, reason: 'site', id, site };
   return { ok: false, reason: 'overlap', by: name === null ? null : { id, title: name } };
 }
 
@@ -67,17 +78,29 @@ const sameFit = (a: BoardFit | undefined, b: BoardFit): boolean => a !== undefin
 /**
  * `here`: the boards mounted now. They stand on the ground whether or not a list has them, and get theirs first. Keep it between
  * renders. `showing`: what of the ground is looked at, null while none is. It is read again when that changes and when the window is back.
+ * `layout`: the towns where the workspace put them, kept between renders too; absent, where they were designed.
  */
-export function WorldSessionsProvider({ here, showing, children }: { here: readonly string[]; showing: string | null; children: ReactNode }) {
+export function WorldSessionsProvider({ here, showing, layout = DESIGN_LAYOUT, children }: {
+  here: readonly string[]; showing: string | null; layout?: Pick<WorldLayout, 'things'>; children: ReactNode;
+}) {
+  const sites = useMemo(() => sitesAsLaid(fixedSites(), layout), [layout]);
   const router = useRouter();
   const nameOf = useSessionName();
   const online = useBrowserOnline();
   const auth = useOptionalAuth();
+  const viewer = useViewerSession();
   const drafts = useDraftSessions();
-  const whose = auth?.isAuthenticated && auth.tenant ? `${auth.user?.id ?? ''}:${auth.tenant.id}` : null;
+  // Without the web's own sign-in (the editor), they are of the workspace the host handed over.
+  const whose = auth ? auth.isAuthenticated && auth.tenant ? `${auth.user?.id ?? ''}:${auth.tenant.id}` : null
+    : viewer.tenantId !== null ? `${viewer.user?.id ?? ''}:${viewer.tenantId}` : null;
   const ground = useSyncExternalStore(subscribeWorldSessions, worldSessionsState, worldSessionsState);
   const { fits, listed: firstListed } = ground;
   const answer = whose === null ? NO_SESSIONS : ground.whose === whose ? ground.answer : null;
+  const seats = ground.seats?.whose === whose ? ground.seats : null;
+
+  useEffect(() => openSeats(whose), [whose]);
+  // A draft's place that the workspace took over is its answer's to tell.
+  useEffect(() => (whose === null ? undefined : subscribeAreaCarried(() => { void readWorldSessions(whose); })), [whose]);
 
   useEffect(() => (whose === null || showing === null ? undefined : followWorldSessions(whose)), [showing, whose]);
 
@@ -90,17 +113,18 @@ export function WorldSessionsProvider({ here, showing, children }: { here: reado
   const rows = useMemo(() => answer && kept && [...answer.sessions, ...kept], [answer, kept]);
   useEffect(() => { if (rows) noteListed(rows); }, [rows]);
   const list = useMemo<SessionsOnGround['list'] | null>(() => {
-    if (!answer || !rows) return null;
+    if (!answer || !rows || !seats) return null;
     const listed = new Set(rows.map(({ id }) => id));
     const all = [...rows, ...here.filter((id) => !listed.has(id)).map(unlisted)].map((row) => {
-      const fit = fits.get(row.id), first = firstListed.get(row.id);
+      const fit = fits.get(row.id), first = firstListed.get(row.id), held = seats.at.get(row.id);
       return {
         ...row, title: nameOf(row.title), corner: fit ? fit.corner : row.extent,
-        ...(first && { listed: first }), ...(fit && { size: fit.size, ...(fit.spot && { spot: fit.spot }) }),
+        ...(held && { held }), ...(first && { listed: first }), ...(fit && { size: fit.size, ...(fit.spot && { spot: fit.spot }) }),
       };
     });
-    return laySessions(all, answer.taken, new Set(here));
-  }, [answer, firstListed, fits, here, nameOf, rows]);
+    return laySessions(all, answer.taken, new Set(here), sites);
+  }, [answer, firstListed, fits, here, nameOf, rows, seats, sites]);
+  useEffect(() => { if (list && seats) noteSeats(seats, list); }, [list, seats]);
 
   const measure = useCallback((id: string, extent: BoardExtent | null, loaded: boolean) => {
     const row = list?.find((session) => session.id === id), held = fits.get(id);
@@ -109,15 +133,15 @@ export function WorldSessionsProvider({ here, showing, children }: { here: reado
     const others = list.flatMap((session) => (session.id !== id && standsOnGround(session) ? [{ id: session.id, title: session.title, area: session.stand.area }] : []));
     const fit = fitBoard({
       stand: row.stand, corner: row.corner, extent, held,
-      mayStand: (area) => groundRefusal(area, sessionObstacles(others, answer?.taken)) === null,
+      mayStand: (area) => groundRefusal(area, sessionObstacles(others, answer?.taken, sites)) === null,
     });
     if (!sameFit(held, fit)) noteBoardFit(id, fit);
-  }, [answer, fits, list]);
+  }, [answer, fits, list, sites]);
 
   const enter = useCallback((id: string) => { router.push(canvasBoardHref(id, online)); }, [online, router]);
   const setArea = useCallback<WorldSessions['setArea']>(async (id, area): Promise<SetAreaOutcome> => {
     const draft = kept?.some((row) => row.id === id);
-    const refused = refusedHere(area, [...(draft ? answer?.sessions ?? [] : []), ...(kept ?? [])].filter((row) => row.id !== id), draft ? answer?.taken ?? [] : []);
+    const refused = refusedHere(area, [...(draft ? answer?.sessions ?? [] : []), ...(kept ?? [])].filter((row) => row.id !== id), draft ? answer?.taken ?? [] : [], sites);
     if (refused) return refused;
     try {
       if (draft) {
@@ -129,15 +153,16 @@ export function WorldSessionsProvider({ here, showing, children }: { here: reado
       return { ok: true };
     } catch (error) {
       if (error instanceof ApiRequestError && error.status === 409) {
-        // Somebody moved theirs there first: the ground is read again, so it shows what is in the way.
+        // Somebody moved something there first: the ground is read again, so it shows what is in the way.
         if (whose !== null) void readWorldSessions(whose);
-        return { ok: false, reason: 'overlap', by: blockerOf(error.details) };
+        const ground = readAreaGroundRefusal(error.details);
+        return ground ? { ok: false, ...ground } : { ok: false, reason: 'overlap', by: blockerOf(error.details) };
       }
       return recordedFailure<SetAreaOutcome>('Moving a session on the ground', { ok: false, reason: 'failed' })(error);
     }
-  }, [answer, kept, whose]);
+  }, [answer, kept, sites, whose]);
 
-  const value = useMemo<SessionsOnGround | null>(() => list && { list, taken: answer?.taken ?? [], enter, setArea, measure }, [answer, enter, list, measure, setArea]);
+  const value = useMemo<SessionsOnGround | null>(() => list && { list, taken: answer?.taken ?? [], sites, enter, setArea, measure }, [answer, enter, list, measure, setArea, sites]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

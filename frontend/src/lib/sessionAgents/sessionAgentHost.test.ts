@@ -19,7 +19,7 @@ vi.mock('./sessionRuntime', async (importOriginal) => ({
 import { wasLeftBehind } from './hostedRunMark';
 import { saveRunResult, startFailureOf, startSessionAgent, steerSessionRun, stopSessionRun, useHostedRunId, useRunStart } from './sessionAgentHost';
 import { ensureRuntime, RuntimeNotStarted } from './sessionRuntime';
-import { cancelStart, useUnsavedResult } from './tabRuns';
+import { cancelStart, useDiscardedResult, useUnsavedResult } from './tabRuns';
 
 const APP = { projectKey: '3', siteId: null, open: () => undefined };
 const brief = { canvasTool: { path: '/api/workforce/canvas-tool', agent: { id: 'manifest:content', name: 'Content', runId: 7 } } };
@@ -88,6 +88,21 @@ describe('sessionAgentHost', () => {
     await act(() => saveRunResult('s6', 'd'));
     expect(shown.result.current).toBeNull();
     expect(await wasLeftBehind(42)).toBe(false);
+  });
+
+  it('regression: a result the API will never store is dropped with the reason, and its run can be replaced', async () => {
+    const gone = new ApiRequestError('That run is not here.', 404, 'not_found');
+    api.start.mockResolvedValue({ run: agentRun({ id: 43 }), brief });
+    work.runAgentInRuntime.mockImplementation(({ onDiscarded }: HostedRunDeps): HostedRun => ({ hear, working: () => false, over: Promise.resolve().then(() => onDiscarded!(gone)) }));
+    const started = await startSessionAgent('s6', 'x', APP);
+    await started!.over;
+    expect(renderHook(() => useUnsavedResult('s6', 'x')).result.current).toBeNull();
+    const shown = renderHook(() => useDiscardedResult('s6', 'x'));
+    expect(shown.result.current).toEqual({ runId: 43, error: gone });
+    expect(await wasLeftBehind(43)).toBe(true);
+    work.runAgentInRuntime.mockImplementation((): HostedRun => ({ hear, working: () => false, over: Promise.resolve() }));
+    await act(() => startSessionAgent('s6', 'x', APP));
+    expect(shown.result.current).toBeNull();
   });
 
   it('regression: a wait somebody gave up is no failure', async () => {

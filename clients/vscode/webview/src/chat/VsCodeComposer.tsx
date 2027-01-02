@@ -34,6 +34,7 @@ import {
   useComposerMenuRequest,
   type ComposerAttachment,
   type ComposerOptions,
+  type PromptOptionsSessionAgents,
   type QueuedItem,
   type RecipientPickerProps,
 } from '@seanhogg/builderforce-brain-ui';
@@ -134,6 +135,8 @@ export interface VsCodeComposerProps {
   menuActions?: ComposerOptions['menuActions'];
   /** The host's composer commands — the `/` menu's Actions tab (`useComposerCommands().commands`). */
   commands?: ComposerOptions['commands'];
+  /** The `/` menu's Agents tab: who works in the open session. */
+  sessionAgents?: PromptOptionsSessionAgents;
 }
 
 function VsCodeComposerInner(props: VsCodeComposerProps) {
@@ -142,7 +145,7 @@ function VsCodeComposerInner(props: VsCodeComposerProps) {
     onSubmit, onQueue, sendSteers, onStop, onPickStarter, focusToken, chatId, projectId, ensureChatId,
     chatTickets, linkTicket, participants, mentionable, hasLiveChildren,
     recipient, chooseRecipient, persona, onPersona, personaAgents, queue, onRemoveQueued,
-    mode, memory, shaping, models, servedModel, autoMode, session, suggest = true, commands, menuActions,
+    mode, memory, shaping, models, servedModel, autoMode, session, suggest = true, commands, sessionAgents, menuActions,
   } = props;
   const t = useMemo(() => makeT(init.labels), [init.labels]);
   // Pause / Resume beside Stop: the SAME control the web passes; the run driver takes it to the host's loop (`run.pause`).
@@ -191,7 +194,7 @@ function VsCodeComposerInner(props: VsCodeComposerProps) {
   // "Pick a model" (the error banner beside this composer) opens this menu's Agents tab, on its model.
   const openMenu = useComposerMenuRequest(composerId);
   // Who is signed in, the installed agents, the Agent Flow policy and who leads (the chat's persona choice).
-  const agents = useComposerAgents(init, persona, onPersona);
+  const agents = useComposerAgents(init, persona, onPersona, sessionAgents);
   // One object until a setting moves: the menu (and the composer around it) is memoized on it, so a streamed token or a
   // keystroke elsewhere in the surface does not rebuild the model list.
   const options = useMemo<ComposerOptions>(() => ({

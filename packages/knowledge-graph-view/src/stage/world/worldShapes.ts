@@ -8,12 +8,41 @@
 
 import { useEffect, useMemo } from 'react';
 import {
-    BoxGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, IcosahedronGeometry, PlaneGeometry, SphereGeometry,
-    TorusGeometry, TorusKnotGeometry, type BufferGeometry,
+    BoxGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, ExtrudeGeometry, IcosahedronGeometry, PlaneGeometry, Shape as Outline,
+    SphereGeometry, TorusGeometry, TorusKnotGeometry, type BufferGeometry,
 } from 'three';
+
+/** A `w` × `d` rectangle on the ground, its corners rounded by `rw` along the width and `rd` along the depth. */
+function roundedOutline(w: number, d: number, rw: number, rd: number): Outline {
+    const a = w / 2, b = d / 2, s = new Outline();
+    s.moveTo(-a + rw, -b);
+    s.lineTo(a - rw, -b);
+    s.quadraticCurveTo(a, -b, a, -b + rd);
+    s.lineTo(a, b - rd);
+    s.quadraticCurveTo(a, b, a - rw, b);
+    s.lineTo(-a + rw, b);
+    s.quadraticCurveTo(-a, b, -a, b - rd);
+    s.lineTo(-a, -b + rd);
+    s.quadraticCurveTo(-a, -b, -a + rw, -b);
+    return s;
+}
+
+/** The closed line through `xy` (x, y, x, y, …). */
+function polygonOutline(xy: readonly number[]): Outline {
+    const s = new Outline();
+    for (let i = 0; i + 1 < xy.length; i += 2) {
+        if (i) s.lineTo(xy[i]!, xy[i + 1]!); else s.moveTo(xy[i]!, xy[i + 1]!);
+    }
+    return s;
+}
 
 const SHAPES = {
     box: (w: number, h: number, d: number) => new BoxGeometry(w, h, d),
+    /** A box whose four upright edges are rounded (the design's `box(…, r)`), centred; `rd` when the depth is rounded by another amount. */
+    rounded: (w: number, h: number, d: number, rw: number, rd = rw) =>
+        new ExtrudeGeometry(roundedOutline(w, d, rw, rd), { depth: h, bevelEnabled: false, curveSegments: 6 }).rotateX(-Math.PI / 2).translate(0, -h / 2, 0),
+    /** A flat outline in x and y (`x, y, x, y, …`), `depth` thick, its middle at z = 0. */
+    prism: (depth: number, ...xy: number[]) => new ExtrudeGeometry(polygonOutline(xy), { depth, bevelEnabled: false }).translate(0, 0, -depth / 2),
     cyl: (top: number, bottom: number, h: number, segments = 24) => new CylinderGeometry(top, bottom, h, segments),
     cone: (r: number, h: number, segments: number) => new ConeGeometry(r, h, segments),
     sphere: (r: number, width: number, height: number) => new SphereGeometry(r, width, height),

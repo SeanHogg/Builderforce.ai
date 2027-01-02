@@ -2,6 +2,7 @@ import { useTranslations } from 'next-intl';
 import { useCallback } from 'react';
 
 import { faultMessage } from '@/lib/apiClient';
+import { RuntimeInUse, RuntimeTaken } from '@/lib/browserRuntime/runtimeErrors';
 import { ApiTransportError } from '@/lib/errors/transportFailure';
 
 /*
@@ -30,7 +31,8 @@ import { ApiTransportError } from '@/lib/errors/transportFailure';
  * engineer-facing text in front of a person. Here it reads as the localized
  * `globalError.transport.<reason>` the toast already uses. Likewise a browser-runtime
  * Security Shield refusal (`PreviewShieldError`) carries English for developers; here it
- * reads as its `runtimeShield.reason.<code>` copy.
+ * reads as its `runtimeShield.reason.<code>` copy, and a browser runtime somebody else has
+ * (`runtimeErrors.ts`) as the preview's own words for it.
  *
  * Same contract as {@link faultMessage}: `null` when there is nothing to report
  * (no error, or just "you are not signed in"), so `setError(errorMessage(e))`
@@ -44,6 +46,8 @@ export function useErrorMessage(): (error: unknown) => string | null {
   const t = useTranslations();
   return useCallback((error: unknown) => {
     if (error instanceof ApiTransportError) return t(`globalError.transport.${error.reason}`);
+    if (error instanceof RuntimeInUse) return t('livePreview.reason.runtimeInUse');
+    if (error instanceof RuntimeTaken) return t('livePreview.reason.superseded');
     const shieldKey = shieldReasonKeyOf(error);
     if (shieldKey && t.has(shieldKey)) return t(shieldKey);
     return faultMessage(error, t('common.actionFailed'));

@@ -22,6 +22,7 @@ vi.mock('@/lib/runTarget/runtimeTools/runtimeToolRouter', () => ({
 vi.mock('@/lib/runTarget/runTargetRegistry', () => ({
   RUN_TARGETS: { browser: {} },
   startRun: async () => {
+    if (declines.next) return { ok: false, declined: [{ targetId: 'browser', code: declines.next }] };
     let stopped = false;
     const agentsOnly = noServices.next;
     const session = {
@@ -39,12 +40,15 @@ const store = (id: number) => ({ id }) as unknown as WorkspaceFileStore;
 
 /** The next run started has no services: an agents-only app. */
 const noServices = vi.hoisted(() => ({ next: false }));
+/** The run target declines the next start with this. */
+const declines = vi.hoisted(() => ({ next: null as string | null }));
 
 beforeEach(() => {
   served.count = 0;
   served.releases = 0;
   started.sessions = [];
   noServices.next = false;
+  declines.next = null;
 });
 
 describe('createWorkspaceApplication', () => {
@@ -82,6 +86,14 @@ describe('createWorkspaceApplication', () => {
 
     await application.stop();
     expect(await restartRunForAgents('42')).toBe('not-running');
+  });
+
+  it('regression: a start another app\'s replaced says the runtime was taken; any other decline does not', async () => {
+    const application = createWorkspaceApplication(store(44), () => undefined);
+    declines.next = 'superseded';
+    expect(await application.start()).toMatchObject({ ok: false, code: 'superseded', taken: true });
+    declines.next = 'noFiles';
+    expect(await application.start()).not.toHaveProperty('taken');
   });
 
   it('regression: a second start leaves an agents-only run (no services) and its workforce alone', async () => {

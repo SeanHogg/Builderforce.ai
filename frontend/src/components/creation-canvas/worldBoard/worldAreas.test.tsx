@@ -38,8 +38,13 @@ describe('the areas in the World\'s header', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it('are not given in the editor, whose World keeps its own strip', () => {
+  it('regression: are the same in the editor, where a place opens through the editor\'s own way to open an address', () => {
+    const web = readAreas();
     host.surface = 'vscode';
-    expect(readAreas()).toEqual({});
+    const { stages, towns } = readAreas();
+    expect(stages).toEqual(web.stages);
+    const listed = (areas: typeof web) => areas.towns!.map(({ id, places }) => [id, places.map((place) => place.id)]);
+    expect(listed({ towns })).toEqual(listed(web));
+    expect(towns!.length).toBeGreaterThan(0);
   });
 });

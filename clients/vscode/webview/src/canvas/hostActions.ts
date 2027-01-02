@@ -21,7 +21,9 @@ import {
 } from '@/lib/canvasHost';
 import type { NotebookKernel } from '@/lib/canvasNotebook';
 import type { NotebookKernelReply, NotebookKernelRequest } from '@builderforce/creation-canvas-contract';
-import { post, request, type LabelBundle } from '../bridge/vscodeBridge';
+import { listPendingDrafts, reportStudioFailure } from '@/lib/pendingWork';
+import { sessionOfPath } from '../../../src/panels/canvasPath';
+import { getToken, post, request, type LabelBundle } from '../bridge/vscodeBridge';
 
 /**
  * The capture actions offered in the session bar, in display order. `id` is the
@@ -55,6 +57,16 @@ async function capture(id: string): Promise<CanvasHostCapture | null> {
   return result ?? null;
 }
 
+/** Signed out the host opens only the sessions this device has, and only this page knows which those are. */
+function navigate(path: string): void {
+  const session = sessionOfPath(path);
+  if (session === undefined || getToken()) { post('canvas.navigate', { path }); return; }
+  void listPendingDrafts().then((drafts) => drafts.some(({ sessionId }) => sessionId === session), (error: unknown) => {
+    void reportStudioFailure('hostActions.navigate', error);
+    return false;
+  }).then((onDevice) => post('canvas.navigate', { path, onDevice }));
+}
+
 /**
  * Install the editor host so `<CanvasHostActions>` becomes visible and every
  * navigation/link routes through VS Code. Called once, before React mounts.
@@ -79,7 +91,7 @@ export function installCanvasHost(
     // The host decides what a route means here: another Canvas panel, the sign-in
     // command, or the external browser. The webview must never navigate its own
     // document — that blanks the panel with no way back.
-    navigate: (path: string) => post('canvas.navigate', { path }),
+    navigate,
     webOrigin,
     // The ONNX runtime is deliberately NOT in the VSIX (see the `bf-drop-wasm`
     // plugin). It is served from the BuilderForce origin and fetched the first

@@ -12,7 +12,7 @@ import type { Shape } from '../worldShapes';
 import { BOARD, type Slot } from './boardLayout';
 import { useCanvasTexture } from './canvasTexture';
 import { drawCard, type CardTones } from './cardTexture';
-import { cardFaceSize, type CardSize } from './cardFace';
+import { CARD_SIZE, cardFaceSize } from './cardFace';
 
 const CARD_SURFACE = { roughness: 0.9 } as const;
 
@@ -21,7 +21,6 @@ export const CARD_PLANE: Shape = ['plane', BOARD.cardWidth, BOARD.cardDepth];
 
 export interface BoardCardProps {
     slot: Slot;
-    size: CardSize;
     /** The share of full sharpness the face is painted at (`cardSharpness`). */
     sharpness: number;
     title: string;
@@ -31,9 +30,9 @@ export interface BoardCardProps {
     plane: BufferGeometry;
 }
 
-export function BoardCard({ slot, size, sharpness, title, lines, tones, plane }: BoardCardProps) {
+export function BoardCard({ slot, sharpness, title, lines, tones, plane }: BoardCardProps) {
     const key = [title, lines.join('\n'), Object.values(tones).join('|')].join('¦');
-    const face = cardFaceSize(size);
+    const face = cardFaceSize(CARD_SIZE);
     const texture = useCanvasTexture(Math.round(face.width * sharpness), Math.round(face.height * sharpness), (ctx) => {
         ctx.save();
         ctx.scale(sharpness, sharpness);
@@ -42,6 +41,5 @@ export function BoardCard({ slot, size, sharpness, title, lines, tones, plane }:
     }, key);
     const material = useMemo(() => worldMaterial(undefined, { ...CARD_SURFACE, map: texture }), [texture]);
     useEffect(() => () => material.dispose(), [material]);
-    return <mesh geometry={plane} material={material} position={[slot.x, BOARD.cardY, slot.z]} rotation-x={-Math.PI / 2}
-        scale={[size.width / BOARD.cardWidth, size.depth / BOARD.cardDepth, 1]} receiveShadow />;
+    return <mesh geometry={plane} material={material} position={[slot.x, BOARD.cardY, slot.z]} rotation-x={-Math.PI / 2} receiveShadow />;
 }

@@ -11,6 +11,7 @@ const bootsTo = (...runtimes: unknown[]) => {
   boot = async () => runtimes.length > 1 ? runtimes.shift() : runtimes[0];
 };
 
+import { RuntimeInUse } from '@/lib/browserRuntime/runtimeErrors';
 import { useInstantPreview } from './useInstantPreview';
 
 /** A runtime double with just the surface the hook touches. Paths are absolute, as the VFS lists them. */
@@ -82,6 +83,13 @@ describe('useInstantPreview', () => {
     const { result } = renderHook(() => useInstantPreview());
 
     await expect(result.current.start({})).rejects.toThrow('Loading chunk 70246 failed.');
+  });
+
+  it('regression: a runtime an agent works in is thrown to the run, which words it, not declined into a second attempt', async () => {
+    boot = async () => { throw new RuntimeInUse(); };
+    const { result } = renderHook(() => useInstantPreview());
+
+    await expect(result.current.start({})).rejects.toBeInstanceOf(RuntimeInUse);
   });
 
   it('stops taking edits once a later run falls back', async () => {

@@ -12,8 +12,11 @@ import type { GroundPoint } from './ribbons';
 export interface ClientBox { left: number; top: number; right: number; bottom: number }
 
 export interface FieldGesturePorts {
-    /** What a press on the canvas does now; null ⇒ it is the stage's. */
-    gesture(shift: boolean): 'draw' | 'box' | 'place' | null;
+    /**
+     * What a press on the canvas does now, `e` while there is one; null ⇒ it is the stage's. `area`: a place for something a person
+     * may also draw: the pointer shows it as `place` does, and a press is a mark of its own as `draw` is.
+     */
+    gesture(shift: boolean, e?: PointerEvent): 'draw' | 'box' | 'place' | 'area' | null;
     /** The pointers the stage's camera follows; null without a camera. */
     cameraPointers(): RigPointers | null;
     groundAt(clientX: number, clientY: number): GroundPoint | null;
@@ -84,7 +87,7 @@ export function bindFieldGestures(box: HTMLElement, canvas: HTMLElement, ports: 
         // A finger put down beside one the camera has joins its pinch.
         if (e.pointerType === 'touch' && camera?.size) return;
         press = e.target === canvas && e.button === 0 ? pressOf(e) : null;
-        const kind = press ? ports().gesture(e.shiftKey) : null;
+        const use = press ? ports().gesture(e.shiftKey, e) : null, kind = use === 'area' ? 'draw' : use;
         if (!kind || kind === 'place') return;
         e.stopPropagation();
         swallow = true;
@@ -95,7 +98,8 @@ export function bindFieldGestures(box: HTMLElement, canvas: HTMLElement, ports: 
         window.addEventListener('pointercancel', cancel, true); window.addEventListener('keydown', key, true);
     };
     const hover = (e: PointerEvent) => {
-        if (!live && ports().gesture(false) === 'place') ports().onPlaceMove(e.target === canvas ? ports().groundAt(e.clientX, e.clientY) : null);
+        const use = live ? null : ports().gesture(false);
+        if (use === 'place' || use === 'area') ports().onPlaceMove(e.target === canvas ? ports().groundAt(e.clientX, e.clientY) : null);
     };
     const click = (e: MouseEvent) => {
         if (swallow) { swallow = false; e.stopPropagation(); return; }

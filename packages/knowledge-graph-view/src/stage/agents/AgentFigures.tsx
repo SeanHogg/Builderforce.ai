@@ -18,6 +18,7 @@ import {
 } from '@builderforce/agent-world/stage';
 import { AVATAR_PART_COUNT, composeAvatarParts } from '@builderforce/stage3d/stage';
 import type { ThemeColors, WorldColors } from '../../scene/themeColors';
+import { useIdleFrames } from '../framePace';
 import { worldMaterial } from '../world/worldMaterial';
 import type { WorldLayerProps } from '../world/worldLayers';
 import type { ActivityLayout } from './AgentLayer';
@@ -101,6 +102,7 @@ const targetOf = (pose: { x: number; y: number; z: number; yaw: number; seated?:
 
 function Figures({ layout, colors, world, reducedMotion, shadows, selected }: FiguresProps) {
     const invalidate = useThree((state) => state.invalidate);
+    const askNext = useIdleFrames();
     const capacity = 2 ** Math.ceil(Math.log2(Math.max(1, layout.shown.length)));
     const { body, rings, tethers } = useFigureMeshes(capacity);
     // The stage's ONE walker map: the plates and the effects read where each figure is from it (`figureMotion.ts`).
@@ -144,7 +146,7 @@ function Figures({ layout, colors, world, reducedMotion, shadows, selected }: Fi
         // Where each figure is this frame: one map for the stage, cleared and refilled, not a new one per frame.
         const at = figuresAt;
         at.clear();
-        let animating = false;
+        let walking = false, animating = false;
         // A stage that does not hold the shell's walkers (the lot beside the city) draws them where they are, never steps them.
         const steps = stepsFigures(stage);
         layout.shown.forEach((agent, i) => {
@@ -168,13 +170,16 @@ function Figures({ layout, colors, world, reducedMotion, shadows, selected }: Fi
             writeInstance(rings, i, walker.x, walker.y + RING.lift * unit, walker.z, flat, unit * scale * look.scale);
             const tone = tones.current[i];
             if (tone) rings.setColorAt(i, c.copy(tone.ring).multiplyScalar(look.strength / RING.opacity));
-            animating ||= walker.moving || poseAnimates(figurePose, reducedMotion);
+            walking ||= walker.moving;
+            animating ||= poseAnimates(figurePose, reducedMotion);
         });
         finishInstances(body, layout.shown.length * AVATAR_PART_COUNT);
         finishInstances(rings, layout.shown.length);
         if (rings.instanceColor) rings.instanceColor.needsUpdate = true;
         writeTethers(tethers, parentTethers(layout.shown, at), indexOf, tones.current, TETHER.lift * layout.unit);
-        if (animating) invalidate();
+        // Somebody on the way is followed at the full rate; one at work on the spot moves at the decorative pace.
+        if (walking) invalidate();
+        else if (animating) askNext();
     });
 
     return <><primitive object={body} /><primitive object={rings} /><primitive object={tethers} /></>;

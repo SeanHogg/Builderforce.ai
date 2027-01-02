@@ -653,6 +653,8 @@
   "Show or hide {name}": "Mostrar u ocultar {name}",
   "Open on its canvas": "Abrir en su lienzo",
   "This session's objects could not be read again. What you see may be out of date.": "No se pudieron volver a leer los objetos de esta sesión. Es posible que lo que ve no esté actualizado.",
+  "This session could not be opened.": "No se pudo abrir esta sesión.",
+  "Sign in to open this session.": "Inicia sesión para abrir esta sesión.",
   "This session's objects cannot be worked on here now.": "Ahora no se puede trabajar aquí con los objetos de esta sesión.",
   "Show {0} more": "Mostrar {0} más",
   "Choose a project to see its health here.": "Elige un proyecto para ver aquí su estado.",

@@ -20,6 +20,8 @@ import { useToast } from '@/components/ToastProvider';
 import { sendWorkspaceCommand } from '@/lib/workspace/workspaceCommands';
 import { buildCheckPort, buildSite, hasTypeScript, typecheckFiles } from '@/lib/browserRuntime/siteTools';
 import { runProjectChecks } from '@/lib/browserRuntime/projectChecks';
+import { RuntimeTaken } from '@/lib/browserRuntime/runtimeErrors';
+import { startDecline } from '@/lib/runTarget/startDecline';
 import { markBuildSourceChanged, recordBuildFailure, teeOutput } from '@/lib/buildDiagnostics';
 import { forgetWorkspaceEvidence } from '@/lib/canvasBuildEvidence';
 import { setPreviewWorkspace } from '@/lib/browserRuntime/previewSignals';
@@ -172,6 +174,7 @@ export function useWorkspaceRun({ store, siteId, modality, files, setFiles, file
     // this workspace, and the previous attempt's are cleared, so a repair turn is never
     // handed an error the user has already fixed.
     let live = false;
+    let taken = false;
     let manifestStarted = false;
     const failed = (error: unknown, command: string) => reportRunError(store.id, log, progress, tReason, error, { command, invalidPackageJson: t('runLog.invalidPackageJsonFix') });
     try {
@@ -186,6 +189,7 @@ export function useWorkspaceRun({ store, siteId, modality, files, setFiles, file
           manifestStarted = true;
           return;
         }
+        if ('taken' in result && result.taken) throw new RuntimeTaken();
         const handling = declinedRunHandling(result.code);
         // A newer run replaced this one: nothing to record, and the phase is the newer run's (not "failed").
         if (handling === 'ignore') {
@@ -268,12 +272,15 @@ export function useWorkspaceRun({ store, siteId, modality, files, setFiles, file
       setPreviewUrl(url);
       live = true;
     } catch (e) {
+      // Another app took the runtime meanwhile: this one is not up, and nothing went wrong in it.
+      taken = e instanceof RuntimeTaken;
+      if (taken) log.raw(`${tReason('superseded')}\r\n`);
       // The step it stopped at and why — or, for a chunk of an earlier deploy, the ONE chunk recovery (`runFailureNarration`).
-      failed(e, hasManifest ? 'application start' : 'npm run dev');
+      else failed(e, hasManifest ? 'application start' : 'npm run dev');
     } finally {
       runningRef.current = false;
       // A started manifest run is still starting service by service: its phase (and step) is the session's from here.
-      if (!manifestStarted) setPhase(live ? 'live' : 'failed');
+      if (!manifestStarted) setPhase(live ? 'live' : taken ? 'idle' : 'failed');
     }
   }, [application, serviceFailures, stages, files, startDevServer, startInstantPreview, mountFiles, assembleMountContents, ensureInstalled, log, evaluateGate, toast, t, tc, tReason, store.id]);
 
@@ -348,14 +355,16 @@ export function useWorkspaceRun({ store, siteId, modality, files, setFiles, file
         log.error('checksFailed', { count: failed });
       }
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
+      const decline = startDecline(e);
+      const msg = decline ? tReason(decline.code) : e instanceof Error ? e.message : String(e);
       log.error('checkError', { message: msg });
       publishResults([{ label: 'checks', status: 'fail', detail: msg }]);
-      recordBuildFailure(store.id, { source: 'build', message: msg.split('\n')[0] || 'Checks failed.', detail: msg });
+      // Checks that could not run say nothing about the project.
+      if (!decline) recordBuildFailure(store.id, { source: 'build', message: msg.split('\n')[0] || 'Checks failed.', detail: msg });
     } finally {
       setIsChecking(false);
     }
-  }, [isChecking, beginCheck, assembleMountContents, ensureInstalled, mountFiles, runCommandAndWait, log, store.id]);
+  }, [isChecking, beginCheck, assembleMountContents, ensureInstalled, mountFiles, runCommandAndWait, log, tReason, store.id]);
 
   // The agent's launch observes the same preview gate as the Run button (and records it).
   const applicationControls = useMemo(() => ({

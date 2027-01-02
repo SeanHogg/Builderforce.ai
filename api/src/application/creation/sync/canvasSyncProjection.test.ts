@@ -133,6 +133,14 @@ describe('planCanvasProjection', () => {
     expect(gone.some((c) => c.entityType === 'canvas-timeline')).toBe(false);
   });
 
+  it('regression: a message a merge copied in goes with the merge, and stays when the board is deleted', () => {
+    const copied = { entityType: 'canvas-timeline', clientEntityId: canvasTimelineRecordId(BOARD, 'merge:m:0'), version: 1, destinationKey: KEY, payloadHash: 'h', payload: { boardId: BOARD, clientMessageId: 'merge:m:0' }, deletedAt: null } as ProjectedCanvasRecord;
+    expect(planCanvasProjection(desired, [...desired.map((d) => stored(d)), copied], KEY, NOW))
+      .toEqual([expect.objectContaining({ entityType: 'canvas-timeline', operation: 'delete', version: 2, payload: { boardId: BOARD } })]);
+    const gone = planCanvasProjection(desiredBoardRecords({ ...session, status: 'deleted' }, [], []), [...desired.map((d) => stored(d)), copied], KEY, NOW);
+    expect(gone.some((c) => c.entityType === 'canvas-timeline')).toBe(false);
+  });
+
   it('leaves a record that belongs to another destination alone', () => {
     const other = desired.map((d) => stored(d, { destinationKey: 'elsewhere', payloadHash: 'stale' }));
     expect(planCanvasProjection(desired, other, KEY, NOW)).toEqual([]);
@@ -228,6 +236,10 @@ describe('touchedBoardIds', () => {
     expect(touchedBoardIds(`/api/creation-sessions/${BOARD}/graph`, null)).toEqual([BOARD]);
     expect(touchedBoardIds('/api/creation-sessions', { id: OBJECT })).toEqual([OBJECT]);
     expect(touchedBoardIds('/api/creation-sessions/claim', { session: { id: BOARD }, sessionId: BOARD })).toEqual([BOARD]);
+  });
+
+  it('regression: both boards of a merge are touched', () => {
+    expect(touchedBoardIds(`/api/creation-sessions/${BOARD}/merge`, { session: { id: BOARD }, mergedSessionId: OBJECT, mergeId: 'm' })).toEqual([BOARD, OBJECT]);
   });
 
   it('ignores anything that is not a UUID', () => {

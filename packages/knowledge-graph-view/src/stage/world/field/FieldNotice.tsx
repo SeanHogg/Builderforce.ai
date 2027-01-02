@@ -6,7 +6,7 @@ import { pushEscapeLayer } from '@builderforce/stage3d/kit';
 export function FieldNotice({ text, onPress, onCancel }: { text: string; onPress?: () => void; onCancel: () => void }) {
     const cancel = useRef(onCancel);
     cancel.current = onCancel;
-    useEffect(() => pushEscapeLayer(() => cancel.current()), []);
+    useEffect(() => pushEscapeLayer(() => cancel.current(), 'mode'), []);
     const button = useRef<HTMLButtonElement>(null);
     useEffect(() => { button.current?.focus({ preventScroll: true }); }, []);
     return onPress

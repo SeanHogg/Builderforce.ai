@@ -1,15 +1,16 @@
 /**
  * The shell's keys (mockup M:4490-4505). `/` opens the search, `[` toggles the panel and `]` shows Selected. Esc follows the mockup's order
  * exactly, one step per key:
- *  1. before the stage (`escapeStep`, capture phase): a dialog or popup's own listener, the full view, the coach, the
- *     object a person is inside, the
+ *  1. before the stage (`escapeStep`, capture phase): what covers the whole World and a dialog or popup's own listener, the full
+ *     view, the coach, the object a person is inside, the
  *     panel (when focus is inside it), Walk, then the ask opened in the world (folded; also from its own answer box);
- *  2. the stage's own (its Esc listener): the pick, the floor, the building;
+ *  2. what is in hand (the pen, a connection: a `mode` of the Escape stack), then the stage's own (its Esc listener): the pick, the
+ *     floor, the building;
  *  3. after the stage (`afterStageEscape`, only when the stage left the key unhandled): the HQ piece a person is inside, the
  *     panel someone opened (from wherever focus is, the prompt too), the chat focus, the blueprint, another view back to the city.
  */
 import { useEffect, useRef } from 'react';
-import { defaultIsTypingTarget as isTyping } from '@builderforce/stage3d/kit';
+import { defaultIsTypingTarget as isTyping, escapeLayerOver } from '@builderforce/stage3d/kit';
 
 /** Opens the World's search in every host, unless someone is typing or a menu or dialog is open. */
 const SEARCH_KEY = '/';
@@ -100,7 +101,8 @@ export function useWorldKeys(interactive: boolean, steps: WorldKeySteps): void {
             if (event.key === 'Escape' && inAsk(event.target) && latest.current.foldAsk) { latest.current.foldAsk(); event.preventDefault(); event.stopPropagation(); return; }
             if (blocked(event)) return;
             if (event.key === 'Escape') {
-                if (escapeStep(latest.current)) { event.preventDefault(); event.stopPropagation(); }
+                // What the host has over the whole World (a slide-out, a question) closes first; its own listener runs after this one.
+                if (!escapeLayerOver() && escapeStep(latest.current)) { event.preventDefault(); event.stopPropagation(); }
                 return;
             }
             if (event.key === SEARCH_KEY) {

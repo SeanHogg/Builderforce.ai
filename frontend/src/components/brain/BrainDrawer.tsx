@@ -22,7 +22,7 @@ function ModalBrainDrawer({ onClose, children }: BrainDrawerProps) {
 function WorldBrainDrawer({ onClose, children }: BrainDrawerProps) {
   const label = useTranslations('brainLauncher')('title');
   const place = useWorldBrainPlace();
-  useEscapeLayer(place !== null, onClose);
+  useEscapeLayer(place !== null, onClose, 'beside');
   return place && createPortal(<aside aria-label={label} className={`${styles.drawer} ${styles.world}`}>{children}</aside>, place);
 }
 

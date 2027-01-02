@@ -27,6 +27,12 @@ describe('ChatErrorBanner model_lacks_tools', () => {
     expect(html).not.toContain(`>${labels.pickModel}</button>`);
   });
 
+  it('regression: in a narrow chat the words keep a readable width and the buttons wrap below them', () => {
+    const html = renderToStaticMarkup(<ChatErrorBanner onDismiss={onDismiss} error="tools_unsupported" action={{ kind: 'model_lacks_tools' }} />);
+    expect(html).toContain('flex-wrap:wrap');
+    expect(html).toContain('flex:1 1 12rem');
+  });
+
   it('renders nothing without an error', () => {
     expect(renderToStaticMarkup(<ChatErrorBanner onDismiss={onDismiss} error="" action={{ kind: 'model_lacks_tools' }} />)).toBe('');
   });

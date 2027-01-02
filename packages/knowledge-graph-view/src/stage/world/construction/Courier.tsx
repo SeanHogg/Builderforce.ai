@@ -9,6 +9,7 @@ import { useMemo, useRef } from 'react';
 import type { Group } from 'three';
 import { useFrame } from '@react-three/fiber';
 import type { ThemeColors } from '../../../scene/themeColors';
+import { useIdleFrames } from '../../framePace';
 import { Part, Repeat } from '../landmarks/parts';
 import type { Shape } from '../worldShapes';
 import type { Triple } from '../landmarks/landmarkSites';
@@ -36,12 +37,13 @@ export function Courier({ depot, office, unit, moving, crates, colors, reducedMo
     const queue = useMemo(() => crateSpots(crates, depot, unit), [crates, depot, unit]);
     const van = useRef<Group>(null);
     const parked = courierAt(0, reducedMotion, route);
+    const askNext = useIdleFrames();
     useFrame((state) => {
         if (reducedMotion || !moving || !van.current) return;
         const at = courierAt(state.clock.getElapsedTime(), false, route);
         van.current.position.set(at.x, 0, at.z);
         van.current.rotation.y = at.heading;
-        state.invalidate();
+        askNext();
     });
     return <>
         {moving && <group ref={van} name="construction-courier" position={[parked.x, 0, parked.z]} rotation={[0, parked.heading, 0]}>

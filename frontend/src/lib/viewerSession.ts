@@ -62,11 +62,18 @@ export function useViewerSession(): ViewerSession {
   // localStorage (absent on the server) and the embed override, so like the
   // provider's own rehydrate it has to land after mount rather than during render.
   const [embedded, setEmbedded] = useState<{ ready: boolean; token: string | null }>({ ready: false, token: null });
+  // The host signs the person in, out or into another workspace while the surface stands, so it is read again whenever the host says so.
+  const provided = auth != null;
   useEffect(() => {
-    if (auth) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setEmbedded({ ready: true, token: getStoredTenantToken() });
-  }, [auth]);
+    if (provided) return undefined;
+    const read = () => {
+      const token = getStoredTenantToken();
+      setEmbedded((was) => (was.ready && was.token === token ? was : { ready: true, token }));
+    };
+    read();
+    window.addEventListener('bfembed:auth', read);
+    return () => window.removeEventListener('bfembed:auth', read);
+  }, [provided]);
 
   if (auth) {
     return {

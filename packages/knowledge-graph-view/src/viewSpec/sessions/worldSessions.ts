@@ -1,11 +1,13 @@
 /**
  * THE SESSIONS OF THE ONE WORLD, as a host supplies them (`WorldCapabilities.sessions`): every session of the person, where each
- * stands on the ground, and the two things a person does with them from outside: enter one, and put one somewhere. Where the
+ * stands on the ground, the ways to enter one and to put one somewhere, and (`manage`) all that is done to a whole session. Where the
  * sessions nobody placed stand is the one placement rule's (`laySessions`), so a host hands on what that rule gave.
  */
 
-import type { SessionArea, SessionAreaRect } from '@builderforce/creation-canvas-contract';
+import type { AreaGroundRefusal, FixedSite, SessionArea, SessionAreaRect } from '@builderforce/creation-canvas-contract';
+import type { BoardCorner } from '../../stage/world/sessions/boardFit';
 import type { SessionStand } from '../../stage/world/sessions/sessionGround';
+import type { SessionManagement } from './sessionManagement';
 
 export interface WorldSessionEntry {
     id: string;
@@ -19,12 +21,20 @@ export interface WorldSessionEntry {
     running: boolean;
     /** The person may move and resize it. */
     canEdit: boolean;
+    /** What of its board stands at its area's first corner, px. Absent or null: the board's own (0, 0). */
+    corner?: BoardCorner;
+    /** Only this device has it yet, so it cannot be merged with one of the workspace's. */
+    onDevice?: boolean;
 }
 
-/** What came of placing a session. `overlap`: another one stands there; null is one this person is not in. */
+/**
+ * What came of placing a session. `overlap`: another one stands there; null is one this person is not in. `site`: what always stands
+ * there, by its id (`fixedSites`) and by what it is, for the host's own words.
+ */
 export type SetAreaOutcome =
     | { ok: true }
     | { ok: false; reason: 'overlap'; by: { id: string; title: string } | null }
+    | ({ ok: false } & AreaGroundRefusal)
     | { ok: false; reason: 'failed' };
 
 export interface WorldSessions {
@@ -34,9 +44,13 @@ export interface WorldSessions {
     entered: string | null;
     /** Ground under sessions this person is not in. It has no name. */
     taken: readonly SessionAreaRect[];
+    /** What always stands on the ground as the workspace laid it out (`sitesAsLaid`). Keep it between renders. Absent: as it was designed. */
+    sites?: readonly FixedSite[];
     enter(id: string): void;
     /** Null gives the session back to the placement rule. */
     setArea(id: string, area: SessionArea | null): Promise<SetAreaOutcome>;
+    /** Starting, renaming, merging and deleting them. Absent: the host's sessions are only entered here. */
+    manage?: SessionManagement;
 }
 
 /** A session that stands on the ground. */

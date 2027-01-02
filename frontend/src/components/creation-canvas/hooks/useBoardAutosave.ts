@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { boardSignature } from '@/domains/canvas/application/PersistCanvas';
 import type { BoardState } from '@/domains/canvas/infrastructure/localFirst/boardSession';
 import { draftTouched, isUntouchedDraft, nothingOnBoard } from '@/domains/canvas/infrastructure/localFirst/hostDrafts';
+import { useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
 import { reportLocalFirstFailure } from '@/lib/localFirst/reportLocalFirstFailure';
 import { useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasRefsSlice } from '../canvasBoardSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
@@ -24,11 +25,12 @@ interface PendingSave {
  * `BoardSession` (a per-object diff and its journal events in ONE transaction) and the sync driver sends it when it can. A server that is
  * down is a held count, never a failed save. Here is only the SCHEDULING and the React state; the rest is `boardSession` / `boardCommit`.
  *
- * A save that still waits is made at once when the board goes (closed, or the page with it): the last edit is kept too. Each edit is
+ * A save that still waits is made at once when the board goes (closed, left for another, or the page with it): the last edit is kept too. Each edit is
  * sent once: what was saved, or is being saved, is no longer waiting. A save that failed is said until one got through, with a retry.
  */
 export function useBoardAutosave({ ensureBoardSession }: Pick<ReturnType<typeof useBoardOpen>, 'ensureBoardSession'>) {
   const { canEdit, sessionId } = useCanvasSessionFacts();
+  const onScreen = useBoardOnScreen();
   const { nodes, edges } = useCanvasGraph();
   const { hydratedRef, lastSavedGraphRef, viewportRef } = useCanvasRefsSlice();
   const { timeline } = useSessionTimelineSlice();
@@ -89,7 +91,8 @@ export function useBoardAutosave({ ensureBoardSession }: Pick<ReturnType<typeof 
   }, [attempt, ensureBoardSession, canEdit, edges, hydratedRef, lastSavedGraphRef, nodes, noteSaveState, problems, retry, sessionId, setNotice, t, timeline, viewportRef]);
 
   // A layout effect: it is undone before the passive ones, while the open board's session is still there to write through. Undone
-  // for another board too (`ensureBoardSession` is one board's): what waits is the last edit of the one that goes.
+  // for another board too (`ensureBoardSession` is one board's): what waits is the last edit of the one that goes. And when the board
+  // leaves the screen, where it may stay open: its edit does not wait behind the session that is entered next.
   useLayoutEffect(() => {
     const flush = () => {
       const last = waiting.current;
@@ -97,5 +100,5 @@ export function useBoardAutosave({ ensureBoardSession }: Pick<ReturnType<typeof 
     };
     window.addEventListener('pagehide', flush);
     return () => { window.removeEventListener('pagehide', flush); flush(); };
-  }, [ensureBoardSession]);
+  }, [ensureBoardSession, onScreen]);
 }

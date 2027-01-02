@@ -22,10 +22,12 @@ import { useAttention } from '@/lib/useAttention';
 import { useAuth } from '@/lib/AuthContext';
 import { BrainDrawer } from './BrainDrawer';
 import { lensForRoute } from '@/lib/canvasLens';
+import { useShownRoute } from '@/lib/canvas/worldAddress';
 import { SurfaceLauncher } from '@seanhogg/builderforce-brain-ui';
 
 export function FloatingBrain() {
   const pathname = usePathname();
+  const shown = useShownRoute();
   const tAttn = useTranslations('attention');
   const tLauncher = useTranslations('brainLauncher');
   const { hasTenant } = useAuth();
@@ -115,15 +117,17 @@ export function FloatingBrain() {
   if (pathname === '/login' || pathname === '/register') return null;
   // Embedded surfaces render bare inside a host iframe — no floating chrome.
   if (pathname?.startsWith('/embed')) return null;
-  const overWorld = isWorldRoute(pathname ?? '');
+  const overWorld = isWorldRoute(shown);
+  // A page open over the World or over a board: the header behind it has its own Brain button.
+  const hasOwnDoor = overWorld || lensForRoute(shown) !== null;
 
   return (
     <>
       {/* Brain-driven migration / reconciliation panel (opens on the LEFT). */}
       <MigrationPanelHost />
 
-      {/* Floating launcher. Over the whole World its header's Brain button opens the drawer instead. */}
-      {!open && !inlineBrainMounted && !overWorld && (
+      {/* Floating launcher. Over the World its header's Brain button opens the conversation instead. */}
+      {!open && !inlineBrainMounted && !hasOwnDoor && (
         <>
           {/* A turn in flight is the MARK's animation, not a badge, so it survives the
               count: a Brain both awaiting an answer and running reads as both. */}

@@ -5,7 +5,7 @@
  */
 import { RUN_LOG_RULE, type RunLog } from '@/lib/runLog';
 import { recordBuildFailure } from '@/lib/buildDiagnostics';
-import { staleClientDecline } from '@/lib/runTarget/staleClient';
+import { startDecline } from '@/lib/runTarget/startDecline';
 import type { RunProgress } from '@/lib/runTarget/runProgress';
 import type { WorkspaceId } from '@/lib/workspace/workspaceId';
 import { declinedRunFailure, declineTerminalDetail } from './previewFailure';
@@ -27,7 +27,8 @@ export function reportRunDecline(projectId: WorkspaceId, log: Pick<RunLog, 'erro
 
 /**
  * What the dev-server path threw: the step it stopped at, then the failure — recorded BEFORE the terminal formatting, so the
- * agent's copy is the raw message. A chunk of an earlier deploy goes to the ONE chunk recovery and is said as a stale tab.
+ * agent's copy is the raw message. A chunk of an earlier deploy goes to the ONE chunk recovery and is said as a stale tab;
+ * a runtime an agent works in is said as that (`startDecline`).
  * `invalidPackageJson` is the localized text the run throws itself for an unreadable package.json.
  */
 export function reportRunError(
@@ -38,9 +39,9 @@ export function reportRunError(
   error: unknown,
   { command, invalidPackageJson }: { command: string; invalidPackageJson: string },
 ): void {
-  const stale = staleClientDecline(error);
-  if (stale) {
-    reportRunDecline(projectId, log, word, stale.code, stale.detail);
+  const decline = startDecline(error);
+  if (decline) {
+    reportRunDecline(projectId, log, word, decline.code, decline.detail);
     return;
   }
   const errorMsg = error instanceof Error ? error.message : String(error);

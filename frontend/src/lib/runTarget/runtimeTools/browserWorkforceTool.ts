@@ -26,8 +26,8 @@ const NOT_DECLARED_REASON = `The running app's manifest declares no agents. Decl
 const RUN_PREDATES_AGENTS_REASON = "The run started before the agents were declared. Restart the app's run (canvas_add_agent_team restarts it; in the IDE use workspace_application_stop then workspace_application_start), then call runtime.workforce_launch again.";
 
 /** Whether the project's manifest, as it is now, declares agents (read through the run's owner in this tab). */
-async function manifestNowDeclaresAgents(projectId: string): Promise<boolean> {
-  const owner = restartableRunFor(projectId);
+async function manifestNowDeclaresAgents({ projectId, siteId }: ActiveRun): Promise<boolean> {
+  const owner = restartableRunFor(projectId, siteId);
   if (!owner) return false;
   try {
     return manifestFilesDeclareAgents(await owner.manifestFiles(), MANIFEST_READ_PATHS);
@@ -44,7 +44,7 @@ export async function runWorkforceTool(run: ActiveRun, tool: WorkforceToolId, ar
   const launch = tool === 'runtime.workforce_launch';
   const notDeclared = async (): Promise<Json> => ({
     ok: false, ...base, code: WORKFORCE_NOT_DECLARED,
-    reason: (await manifestNowDeclaresAgents(run.projectId)) ? RUN_PREDATES_AGENTS_REASON : NOT_DECLARED_REASON,
+    reason: (await manifestNowDeclaresAgents(run)) ? RUN_PREDATES_AGENTS_REASON : NOT_DECLARED_REASON,
   });
   // A launch replaces a workforce still bound to an earlier run of the project; the other tools only read this run's.
   const runtime = launch ? await workforceRuntimeForLaunch(run.projectId, run.session) : await workforceRuntimeFor(run.projectId, run.session);

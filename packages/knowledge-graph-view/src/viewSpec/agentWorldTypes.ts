@@ -1,6 +1,6 @@
 /** World shell inputs for the web and editor, including destinations, activity, review status and replay. */
 import type { ReactNode } from 'react';
-import type { CanvasRoomDesign, RoomFurniture } from '@builderforce/creation-canvas-contract';
+import type { CanvasRoomDesign, RoomFurniture, RoomFurnitureModel } from '@builderforce/creation-canvas-contract';
 import type { ReadModelFile } from '@builderforce/stage3d';
 import type { RoomView } from '../roomDesigner/roomView';
 import type { ObjectViewModel } from './objectViewModel';
@@ -10,13 +10,15 @@ import type { WorldEditing, WorldObjectPlacement } from './worldEditing';
 import type { InteriorSource } from './interior/interiorSource';
 import type { WorldNotice } from './worldNotices';
 import type { WorldSessions } from './sessions/worldSessions';
+import type { FocusTab } from './usePanelFront';
 import type { WorldSession } from './useSessionDetails';
 import type { WorldBrain } from './HeaderBrain';
 import type { WorldFullScreen } from './WorldNavRail';
 import type { WorldSpot, WorldVisit } from './useWorldVisit';
 import type { TownFacts, WorldTown } from './worldTowns';
+import type { WorldPlaceView } from './places/worldPlaceView';
 
-export const AGENT_WORLD_TABS = ['needsYou', 'sessions', 'chats', 'agents', 'selected', 'editor', 'reviews', 'changes'] as const;
+export const AGENT_WORLD_TABS = ['needsYou', 'sessions', 'systems', 'map', 'chats', 'agents', 'selected', 'editor', 'reviews', 'changes'] as const;
 export type AgentWorldTab = (typeof AGENT_WORLD_TABS)[number];
 
 /** The App kiosk's tabs (mockup: Preview, Files, Voice and media, Versions, Agent, Train, State). */
@@ -92,8 +94,12 @@ export interface AgentWorldRow {
     town?: TownFacts;
     /** Where a person put it on the ground. Absent ⇒ its layer's own slot. */
     object?: WorldObjectPlacement;
+    /** Where the workspace's layout has it, design units (`rowsAsLaid`; never a host's to give). Absent ⇒ where the design has it. */
+    laid?: { readonly x: number; readonly z: number };
     /** A website's address: its lot sign says "Running · {url}" while it runs. */
     url?: string;
+    /** A 3D model's own file: it stands on its plinth, read with the room's `readModel`. Absent ⇒ the plinth's usual figure. */
+    model?: RoomFurnitureModel;
     landmark?: AgentWorldLandmark;
     id: string;
     title: string;
@@ -188,8 +194,7 @@ export interface AgentWorldSurfaceProps {
     interactive?: boolean;
     /** A host panel is open over the whole World: the first-visit coach waits until it is gone. Absent ⇒ nothing covers it. */
     covered?: boolean;
-    /** `quiet`: nobody asked for it (a run's changes), so it does not come in front of what is open in the panel. */
-    focusTab?: { tab: AgentWorldTab; nonce: number; quiet?: boolean };
+    focusTab?: FocusTab;
     asks?: readonly AgentWorldRow[];
     chats?: readonly (AgentWorldRow & { watching?: boolean })[];
     agents?: readonly AgentWorldRow[];
@@ -200,6 +205,8 @@ export interface AgentWorldSurfaceProps {
     places?: readonly AgentWorldRow[];
     /** The towns and the places that stand in them, each place opened by its own `open`. Absent ⇒ no town stands. Keep it between renders. */
     towns?: readonly WorldTown[];
+    /** The host's page open in the left panel, over the world: a town's place, or any other. Absent ⇒ none is. */
+    place?: WorldPlaceView | undefined;
     /** Host-rendered menu tab bodies (the change tree, the roster). A host's place is never one: it opens in `objectView`. */
     tabPanels?: Partial<Record<AgentWorldTab, ReactNode>>;
     /** How many requests the host lists in its own `tabPanels.needsYou`: added to the agents' asks in the count. */

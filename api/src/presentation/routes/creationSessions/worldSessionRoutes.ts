@@ -3,11 +3,14 @@
  *
  *   GET   /api/creation-sessions/world              the caller's sessions as areas, and the ground others stand on
  *   PATCH /api/creation-sessions/:id/world-area     { area: SessionArea | null }   [editor]   null: never placed again
+ *     409 says what is in the way: `session_area_overlap` (another session), `session_area_ground` (water, the edge, or what always
+ *     stands there). With `carried: true` the area came along with a draft: a session that has no place yet gets the nearest free
+ *     ground, and the answer is where it stands.
  *
  * Every read, write and rule is the use case's (`application/creation/worldSessions.ts`).
  */
 import type { Hono, MiddlewareHandler } from 'hono';
-import { readSessionArea, type SessionArea } from '@builderforce/creation-canvas-contract';
+import { SESSION_GROUND_FULL, readSessionArea, type AreaGroundRefusal, type SessionArea } from '@builderforce/creation-canvas-contract';
 import type { HonoEnv } from '../../../env';
 import type { Db } from '../../../infrastructure/database/connection';
 import { worldSessionsFor } from '../../../application/creation/worldSessions';
@@ -21,7 +24,12 @@ const WorldAreaBody = z.object({
     (value) => value === null || readSessionArea(value) !== null,
     'area must be a place on the ground ({ x, y, w, h, hue }), { off: true } or null',
   ),
+  carried: z.boolean().optional(),
 });
+
+const NOT_OPEN: Readonly<Record<AreaGroundRefusal['reason'], string>> = {
+  water: 'There is water there', edge: 'The World ends there', site: 'Something always stands there',
+};
 
 /** The router's requests that add, rename, archive or remove a session: each changes what a World lists. */
 const LIST_WRITES: ReadonlyArray<readonly [method: 'POST' | 'PATCH' | 'DELETE', path: string]> = [
@@ -61,12 +69,18 @@ export function mountWorldSessionRoutes(router: Hono<HonoEnv>, { db }: { db: Db 
     const body = await parseBody(c, WorldAreaBody);
     const worldArea = readSessionArea(body.area);
     const { id, tenantId, segmentId } = access.session;
-    const result = await worldSessionsFor(db, c.env).place({ tenantId, segmentId }, { sessionId: id, userId: c.get('userId') as string, area: worldArea });
+    const result = await worldSessionsFor(db, c.env).place({ tenantId, segmentId }, {
+      sessionId: id, userId: c.get('userId') as string, area: worldArea, ...(body.carried && { carried: true }),
+    });
     switch (result.kind) {
-      case 'placed': return c.json({ id, worldArea });
+      case 'placed': return c.json({ id, worldArea: result.area ?? worldArea });
       case 'missing': return c.json(SESSION_NOT_EDITABLE, 404);
       case 'overlap':
         return c.json({ error: 'Another session already stands there', code: 'session_area_overlap', details: { blocking: result.blocking } }, 409);
+      case 'notOpen':
+        return c.json({ error: NOT_OPEN[result.why.reason], code: 'session_area_ground', details: result.why satisfies AreaGroundRefusal }, 409);
+      case 'full':
+        return c.json({ error: 'There is no free ground of this size', code: SESSION_GROUND_FULL }, 409);
     }
   });
 }

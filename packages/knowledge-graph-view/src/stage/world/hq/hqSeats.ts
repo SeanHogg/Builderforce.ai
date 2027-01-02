@@ -9,9 +9,9 @@ import type { Seat } from '@builderforce/agent-world/stage';
 import { HQ_BASE } from './hqLayout';
 import { HQ_FLOOR_HEIGHT } from './hqShell';
 
-/** Every seat of the HQ room, in furniture order, world units. A room with no seated furniture has none. */
-export function hqSeats(design: CanvasRoomDesign, unit: number): Seat[] {
+/** Every seat of the HQ room, in furniture order, world units. A room with no seated furniture has none. `hq`: its middle, design units (`hqAt`). */
+export function hqSeats(design: CanvasRoomDesign, unit: number, hq = { x: 0, z: 0 }): Seat[] {
     const floor = (HQ_BASE + HQ_FLOOR_HEIGHT / 2) * unit;
     // The room's yaw 0 seats a person looking toward −Z, as the stage figure's yaw 0 faces: the turn carries over as it is.
-    return roomDesignSeats(design).map(({ position: [x, y, z], yaw }) => ({ x: x * unit, y: floor + y * unit, z: z * unit, yaw }));
+    return roomDesignSeats(design).map(({ position: [x, y, z], yaw }) => ({ x: (hq.x + x) * unit, y: floor + y * unit, z: (hq.z + z) * unit, yaw }));
 }

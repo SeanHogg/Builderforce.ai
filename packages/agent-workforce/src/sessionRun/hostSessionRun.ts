@@ -10,7 +10,7 @@ import { isRunCancelled, type RunMessage, type RunOutcome } from "@builderforce/
 import { canvasAgentToolOf } from "@builderforce/creation-canvas-contract";
 import { canvasToolExtension } from "../canvasToolExtension.js";
 import { grantedCanvasToolSchemas, type CanvasToolHttpClient } from "../canvasToolHttp.js";
-import { refusalCodeOf } from "../fetchJson.js";
+import { isGoneOrForbidden, refusalCodeOf } from "../fetchJson.js";
 import { answerWithin, retryWithin } from "./boundedRetry.js";
 import { CHANGES_WAITING, NOT_RUNNING, REPORT_REFUSED, RUN_STEP_TOOLS, RUNTIME_STOPPED, STEP_LIMIT, type SessionAgentRunEnd, type SessionAgentRunEvent, type SessionAgentRunReport, type SessionRunBrief } from "./contract.js";
 import { createRunReporter } from "./runReporter.js";
@@ -216,7 +216,7 @@ export function hostSessionRun({ brief, runtime, api, complete, canvas, onStored
     const stored = await store(end);
     onStored();
     if (!stored) return;
-    await answerWithin(() => api.review(sessionId, runId), REVIEW_MS, "Checking the run").catch((error: unknown) => {
+    await answerWithin((signal) => api.review(sessionId, runId, signal), REVIEW_MS, "Checking the run").catch((error: unknown) => {
       // Not a fault: changes of the run wait for a person, and it is checked once they are answered.
       if (refusalCodeOf(error) !== CHANGES_WAITING) onFault("Checking a session agent run", error);
     });
@@ -238,22 +238,18 @@ export function hostSessionRun({ brief, runtime, api, complete, canvas, onStored
     if (endedByApi) return;
     const result = { ...end, models: [...models].slice(0, 20) };
     // The reporter goes on meanwhile: a run whose result is still being stored must not read as one whose host has gone.
-    try {
-      await save(result);
-    } catch (error) {
-      onFault("Finishing a session agent run", error);
-      onUnsaved?.(async () => {
-        try {
-          await save(result);
-          return true;
-        } catch (again) {
-          onFault("Finishing a session agent run", again);
-          return false;
-        } finally {
-          onStored();
-        }
-      });
-    }
+    const settle = async (): Promise<boolean> => {
+      try {
+        await save(result);
+        return true;
+      } catch (error) {
+        onFault("Finishing a session agent run", error);
+        if (!isGoneOrForbidden(error)) return false;
+        onDiscarded?.(error);
+        return true;
+      }
+    };
+    if (!(await settle())) onUnsaved?.(() => settle().finally(onStored));
   };
 
   const over = work()

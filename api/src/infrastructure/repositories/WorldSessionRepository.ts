@@ -1,16 +1,17 @@
 /**
  * The World's ground in `creation_sessions.world_area` (1439). Queries only: what the rows mean is
- * `application/creation/worldSessions.ts`. This is the column's one writer of a place, so the rule that two active sessions of a
- * segment never share ground holds wherever it is asked.
+ * `application/creation/worldSessions.ts`. Whoever writes a place asks `sessionGroundSql.ts` and `openGroundSql.ts` what stands in its
+ * way, with the ground locked, so a session never shares ground with another one or with what always stands there.
  */
-import { isPlacedArea, readSessionArea } from '@builderforce/creation-canvas-contract';
+import { isPlacedArea, readSessionArea, type SessionArea } from '@builderforce/creation-canvas-contract';
 import { asc, count, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import { boardsOfMember } from '../../application/creation/sessionMemberSql';
-import type { AreaPlacementResult, WorldSessionStore } from '../../application/creation/worldSessions';
+import type { AreaPlacementResult, WorldGround, WorldSessionStore } from '../../application/creation/worldSessions';
 import { canvasEditSessionId, canvasEditWaits } from '../../application/approval/canvasEditRequests';
-import { inTransaction, type Db } from '../database/connection';
+import { inTransaction, type Db, type Tx } from '../database/connection';
 import { approvals, creationSessions } from '../database/schema';
 import { scopedToTenant } from '../database/tenantScope';
+import { placesFor, refusedGround } from './openGroundSql';
 import { agentRunning, lockGround, standsIn, standsInTheWay } from './sessionGroundSql';
 
 /** Sessions one World lists. */
@@ -61,18 +62,37 @@ export function createWorldSessionStore(db: Db): WorldSessionStore {
       });
     },
 
-    place({ tenantId, segmentId }, { sessionId, userId, area }) {
+    place({ tenantId, segmentId }, { sessionId, userId, area, carried }) {
+      const write = async (tx: Tx, worldArea: SessionArea | null): Promise<boolean> => (await tx.update(creationSessions).set({ worldArea })
+        .where(scopedToTenant(creationSessions, tenantId, standsIn(segmentId), eq(creationSessions.id, sessionId)))
+        .returning({ id: creationSessions.id })).length > 0;
       return inTransaction<AreaPlacementResult>(db, async (tx) => {
+        if (isPlacedArea(area) || carried) await lockGround(tx, { tenantId, segmentId });
+        if (area && carried) {
+          const open = await openToCarried(tx, { tenantId, segmentId }, sessionId, area);
+          return open.kind !== 'open' ? open : await write(tx, open.area) ? { kind: 'placed', area: open.area } : { kind: 'missing' };
+        }
         if (isPlacedArea(area)) {
-          await lockGround(tx, { tenantId, segmentId });
+          const why = await refusedGround(tx, { tenantId, segmentId }, area);
+          if (why) return { kind: 'notOpen', why };
           const inTheWay = await standsInTheWay(tx, { tenantId, segmentId }, area, [sessionId], userId);
           if (inTheWay) return { kind: 'overlap', ...inTheWay };
         }
-        const written = await tx.update(creationSessions).set({ worldArea: area })
-          .where(scopedToTenant(creationSessions, tenantId, standsIn(segmentId), eq(creationSessions.id, sessionId)))
-          .returning({ id: creationSessions.id });
-        return written.length > 0 ? { kind: 'placed' } : { kind: 'missing' };
+        return await write(tx, area) ? { kind: 'placed' } : { kind: 'missing' };
       });
     },
   };
+}
+
+/** Where an area that comes along with a draft may go (`AreaPlacement.carried`). Ask with the ground locked. */
+async function openToCarried(
+  tx: Tx, ground: WorldGround, sessionId: string, area: SessionArea,
+): Promise<AreaPlacementResult | { kind: 'open'; area: SessionArea }> {
+  const [session] = await tx.select({ area: creationSessions.worldArea }).from(creationSessions)
+    .where(scopedToTenant(creationSessions, ground.tenantId, standsIn(ground.segmentId), eq(creationSessions.id, sessionId))).limit(1);
+  if (!session) return { kind: 'missing' };
+  const has = readSessionArea(session.area);
+  if (has) return { kind: 'placed', area: has };
+  const [open] = await placesFor(tx, ground, [area], [sessionId]);
+  return open ? { kind: 'open', area: open } : { kind: 'full' };
 }

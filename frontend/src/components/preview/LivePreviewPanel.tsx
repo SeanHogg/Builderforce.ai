@@ -20,7 +20,8 @@ import { CanvasDeviceFrame } from '@/components/creation-canvas/CanvasDeviceFram
 import { CanvasViewportSwitcher } from '@/components/creation-canvas/CanvasViewportSwitcher';
 import { QrCode } from '@/components/builder/QrCode';
 import { UpgradeGate } from '@/components/insights/UpgradeGate';
-import { isExpoPreviewUrl, useLivePreview } from './useLivePreview';
+import { useRuntimeElsewhere } from '@/lib/workspace/runtimeElsewhere';
+import { cardOfRun, isExpoPreviewUrl, useLivePreview } from './useLivePreview';
 import { RunTargetNote } from './RunTargetNote';
 import { RunLogsView } from './RunLogsView';
 import { AgentsView } from '@/components/workforce/AgentsView';
@@ -37,16 +38,23 @@ export function LivePreviewPanel({
   projectId,
   executionId,
   enabled = true,
+  siteId,
 }: {
   projectId?: number | string;
   executionId?: number | null;
   enabled?: boolean;
+  /** The board's card whose app this is, where it is one's (`useLivePreview`). */
+  siteId?: string;
 }) {
   const t = useTranslations('livePreview');
   const tAgents = useTranslations('agentWorkforce');
-  const preview = useLivePreview({ projectId, executionId, enabled });
+  const preview = useLivePreview({ projectId, executionId, enabled, siteId });
   const projectKey = projectId === undefined ? undefined : String(projectId);
-  const launched = useLaunchedWorkforce(projectKey);
+  const card = cardOfRun(preview.session, siteId);
+  const inProject = useLaunchedWorkforce(projectKey, card);
+  // The agents shown beside the app are those of THIS run: another surface may run the project too.
+  const launched = inProject && inProject.session === preview.session ? inProject : undefined;
+  const elsewhere = useRuntimeElsewhere(projectKey ? { projectId: projectKey, ...(siteId !== undefined && { siteId }), session: preview.session } : null);
   const hasAgents = runDeclaresAgents(preview.session);
   const [showAgents, setShowAgents] = useState(false);
   // A launch (by the person, or by an agent's tool) opens the Agent World once; the viewer can switch back.
@@ -164,7 +172,7 @@ export function LivePreviewPanel({
       <div className={styles.root}>
         <RunTargetNote run={preview.run} />
         {failures}
-        <AgentsView projectId={projectKey} session={preview.session} />
+        <AgentsView projectId={projectKey} session={preview.session} siteId={card} />
       </div>
     );
   }
@@ -183,7 +191,7 @@ export function LivePreviewPanel({
   if (allStopped) {
     return (
       <div className={styles.root}>
-        <p className={styles.empty}>{stopKind === 'detach' ? t('detached') : t('stopped')}</p>
+        <p className={styles.empty}>{t(stopKind === 'detach' ? 'detached' : elsewhere ? 'elsewhere' : 'stopped')}</p>
         {servicesToggle}
         {servicesList}
         {showLogs && hasLogs && <RunLogsView key={active.id} session={preview.session} serviceId={active.id} />}
@@ -241,7 +249,7 @@ export function LivePreviewPanel({
       {servicesList}
       {showLogs && hasLogs && <RunLogsView key={active.id} session={preview.session} serviceId={active.id} />}
       {showAgents && hasAgents && preview.session && projectKey ? (
-        <AgentsView projectId={projectKey} session={preview.session} />
+        <AgentsView projectId={projectKey} session={preview.session} siteId={card} />
       ) : expo && active.url ? (
         <div className={styles.expo}>
           <QrCode value={active.url} size={180} label={t('expoQrLabel')} />

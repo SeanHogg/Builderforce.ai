@@ -6,7 +6,7 @@ const world = vi.hoisted(() => ({
   hasTenant: true,
   push: vi.fn(),
   pathname: '/create',
-  project: null as null | { currentProject: { id: number; name: string } },
+  project: null as null | { currentProject: { id: number; name: string } | null; hostProject?: { id: number; name: string } },
   created: vi.fn(() => 'made-on-device'),
   guest: vi.fn(() => 'guest-board'),
   /** The board write still open, when a test holds one. */
@@ -58,6 +58,13 @@ describe('useNewCanvas', () => {
     expect(world.created).toHaveBeenCalledWith('', undefined, { id: 12, name: 'Apollo' });
     expect(world.push).toHaveBeenCalledWith('/create/made-on-device');
     expect(onNavigate).toHaveBeenCalled();
+  });
+
+  it('regression: a project the host selected ties the board before the list of projects is read', () => {
+    world.project = { currentProject: null, hostProject: { id: 12, name: 'Apollo' } };
+    const { result } = renderHook(() => useNewCanvas());
+    act(() => result.current.newCanvas());
+    expect(world.created).toHaveBeenCalledWith('', undefined, { id: 12, name: 'Apollo' });
   });
 
   it('makes an unbound guest board with no project card when there is no workspace', () => {

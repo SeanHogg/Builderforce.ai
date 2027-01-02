@@ -146,6 +146,9 @@ export async function sessionInForce(
   return session.tenantId === undefined ? { ...session, tenantId } : workspaceCanvasSession(ctx);
 }
 
+/** Whether this is the folder's own draft, also where nothing was put on it yet. */
+export const isFolderDraft = (ctx: vscode.ExtensionContext, id: string): boolean => ctx.workspaceState.get<string>(LOCAL_KEY) === id;
+
 /** The draft is no longer this folder's signed-out one: the next person who is signed out gets a new one. */
 export async function giveUpDraft(ctx: vscode.ExtensionContext, draftId: string): Promise<void> {
   if (ctx.workspaceState.get<string>(LOCAL_KEY) === draftId) await ctx.workspaceState.update(LOCAL_KEY, undefined);
@@ -182,6 +185,16 @@ async function boundDraft(ctx: vscode.ExtensionContext): Promise<WorkspaceCanvas
   const bound = ctx.workspaceState.get<{ id: string; tenantId?: number; userId: string | null }>(BOUND_KEY);
   if (bound?.tenantId === undefined || bound.tenantId !== bfApi.workspaceTenantId() || !bound.userId) return undefined;
   return bound.userId === await bfApi.getCurrentUserId(ctx.secrets) ? draftSession(bound.id) : undefined;
+}
+
+/**
+ * The session a person enters from the canvas: one on the World's ground, or one just made. Signed out it is a draft of this device,
+ * and this folder's own from then on.
+ */
+export async function enterSession(ctx: vscode.ExtensionContext, id: string, signedIn: boolean): Promise<WorkspaceCanvasSession> {
+  if (signedIn) return workspaceCanvasSession(ctx, id);
+  await takeUpDraft(ctx, id);
+  return draftSession(id);
 }
 
 /** The saved board this folder comes back to. */

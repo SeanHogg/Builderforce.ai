@@ -95,6 +95,8 @@ export interface RoomDesignerPorts {
     /** Store a file the person chose (an uploaded model or a picture) and answer its URL; null when it could not be stored. Rejects with
      *  `UploadNeedsAccount` when nobody is signed in. */
     upload(file: File): Promise<string | null>;
+    /** Whether an address is one of the account's own uploads. An office from a file keeps no other picture or model. Absent ⇒ it keeps all. */
+    isOwnMedia?(url: string): boolean;
     /** Save the design as `fileName` (a `.room.json`). */
     download(design: CanvasRoomDesign, fileName: string): void;
     /** The host's own open dialog for a `.room.json`, answering its parsed JSON (null: cancelled). Absent ⇒ the rail's file picker. */

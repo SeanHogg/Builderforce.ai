@@ -8,7 +8,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from 
 
 const DRAWER = '[data-testid="agent-world-drawer"]';
 /** The panel's own toggle, whatever it shows: the chevron while closed, its close button while open. */
-const TOGGLE = ['chevron', 'close', 'object-close'].map((id) => `${DRAWER} [data-testid="agent-world-${id}"]`).join(', ');
+const TOGGLE = ['chevron', 'close', 'object-close', 'place-close'].map((id) => `${DRAWER} [data-testid="agent-world-${id}"]`).join(', ');
 
 export interface PanelFocus {
     /** Opened by someone since the World mounted (not simply open from the start). */
@@ -48,7 +48,8 @@ export function usePanelFocus(shell: RefObject<HTMLElement | null>, open: boolea
     useLayoutEffect(() => {
         if (shown.current === open) return;
         shown.current = open;
-        const toggle = shell.current?.querySelector<HTMLElement>(TOGGLE);
+        // What is open behind the panel in front is hidden, its close button with it.
+        const toggle = [...shell.current?.querySelectorAll<HTMLElement>(TOGGLE) ?? []].find((el) => !el.closest('[hidden]'));
         if (open) {
             leaving.current = false;
             if (opener.current[0] && !focused()) focusFirst([toggle]);

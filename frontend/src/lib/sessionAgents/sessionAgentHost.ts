@@ -17,7 +17,7 @@ import { forgetRun, markHosted, wasLeftBehind } from './hostedRunMark';
 import { isOpenRun, latestRun } from './runSteps';
 import { lastKnownRunId, refreshSessionRun, refreshSessionRuns } from './sessionRuns';
 import { ensureRuntime, runningRuntime, RuntimeNotStarted, type SessionAppRuntime } from './sessionRuntime';
-import { addHosted, endStart, hostedRun, removeHosted, saveUnsaved, setStarting, startOf, tabNeedsRuntime, type StartFailure } from './tabRuns';
+import { addHosted, discardResult, endStart, hostedRun, removeHosted, saveUnsaved, setStarting, startOf, tabNeedsRuntime, type StartFailure } from './tabRuns';
 
 export { startFailureOf, useHostedRunId, useRunStart, type RunStart, type StartFailure } from './tabRuns';
 
@@ -68,17 +68,19 @@ async function begin(sessionId: string, agentRef: string, app: SessionAppRuntime
   }
   const release = markHosted(run.id);
   let save: (() => Promise<boolean>) | null = null;
+  let stored = true;
   const work = runAgentInRuntime({
     brief, runtime, api: sessionAgentRunsApi, complete: completeChat,
     canvas: createCanvasToolHttpClient({ fetchJson: platformFetchJson, path: brief.canvasTool.path }),
     onStored: () => refreshSessionRun(sessionId, run.id),
-    onUnsaved: (again) => { save = again; },
+    onUnsaved: (again) => { save = again; stored = false; },
+    onDiscarded: (error) => { stored = false; discardResult(sessionId, agentRef, run.id, error); },
   });
   addHosted(sessionId, agentRef, run.id, work);
   refreshSessionRuns(sessionId);
   const over = work.over.finally(() => {
     // Not stored: the API still holds it as open, so the note stays and says it was left behind.
-    release(save !== null);
+    release(!stored);
     removeHosted(sessionId, agentRef, run.id, save);
     refreshSessionRuns(sessionId);
   });

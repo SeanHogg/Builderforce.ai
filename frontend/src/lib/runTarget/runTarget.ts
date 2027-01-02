@@ -64,6 +64,8 @@ export type RunDeclineCode =
   | 'noContainerPreview'
   /** The target failed to start at all (the runtime could not boot, the request failed). */
   | 'runtimeUnavailable'
+  /** An agent works in the page's runtime, and starting would end its work. */
+  | 'runtimeInUse'
   /** A newer run started before this one finished starting. */
   | 'superseded'
   /** This tab runs an older Builderforce than the one deployed: a chunk it needs is gone (the page reloads to recover). */
@@ -75,7 +77,7 @@ export type RunDeclineCode =
  */
 export const RUN_DECLINE_CODES = [
   'noBlueprint', 'blueprintUnavailable', 'serviceDeclined', 'databaseDeclined', 'invalidSpec', 'noFiles',
-  'noContainerPreview', 'runtimeUnavailable', 'superseded', 'staleClient',
+  'noContainerPreview', 'runtimeUnavailable', 'runtimeInUse', 'superseded', 'staleClient',
 ] as const satisfies readonly RunDeclineCode[];
 type MissingDeclineCode = Exclude<RunDeclineCode, (typeof RUN_DECLINE_CODES)[number]>;
 const everyDeclineCodeListed: [MissingDeclineCode] extends [never] ? true : false = true;

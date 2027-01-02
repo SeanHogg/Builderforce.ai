@@ -1,13 +1,14 @@
 import dynamic from 'next/dynamic';
 import type { ComponentType } from 'react';
-import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { optionalSurface } from '@/components/recoverableSurface';
 import { useAuth } from '@/lib/AuthContext';
 import { hrefReachable } from '@/lib/destinations/useNavPlaces';
 import type { ArcStage } from '@/lib/navGroups';
 import { besideSessions, firstReachable, isActiveRow, type ActivePlace, type RailRow } from '@/lib/navPlaces';
+import { useShownRoute } from '@/lib/canvas/worldAddress';
 import { isStageRoute } from '@/lib/workbenchPolicy';
+import { GroundRows } from './GroundRows';
 import { NavRow, NeedsCount } from './NavRow';
 import type { PlaceNeeds } from './placeNeeds';
 import { SessionRows } from './SessionRows';
@@ -30,7 +31,7 @@ function PlaceRows({ rows, active, needs, onNavigate }: TownPlacesProps) {
   // Whether a row is a door this visitor can walk through — asked of the routing
   // that renders the page. A local board is the product rather than a teaser, so
   // while one is open the whole rail stays live and a durable action owns the gate.
-  const onBoard = isStageRoute(usePathname() || '');
+  const onBoard = isStageRoute(useShownRoute());
   const reachable = (href: string) => onBoard || hrefReachable(href, isAuthenticated);
 
   return rows.map((row) => {
@@ -77,5 +78,5 @@ const TOWN_LISTS: Partial<Record<ArcStage, ComponentType<TownPlacesProps>>> = { 
 /** The places of one town: under it in the open menu, beside it on the narrow rail. */
 export function TownPlaces(props: TownPlacesProps) {
   const List = TOWN_LISTS[props.stage] ?? PlaceRows;
-  return <List {...props} />;
+  return <><GroundRows stage={props.stage} onNavigate={props.onNavigate} /><List {...props} /></>;
 }

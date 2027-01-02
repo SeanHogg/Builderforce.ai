@@ -5,10 +5,11 @@ import {
   type AskDecision, type WorldStore, type WorldLabels,
 } from '@builderforce/agent-world';
 import { takesNoAssignments } from '@/lib/canvas/awaitingServer';
+import { cardWorkforceFor, subscribeCardWorkforces } from '@/lib/workforce/cardWorkforce';
 import type { LaunchedWorkforce } from '@/lib/workforce/tabWorkforces';
-import { subscribeWorkforces, workforceFor } from '@/lib/workforce/tabWorkforces';
 import { roomLaunchRun, roomWorkforceFor } from '@/lib/workforce/roomWorkforce';
 import { subscribeActiveRuns } from '@/lib/runTarget/activeRun';
+import { useRuntimeElsewhere } from '@/lib/workspace/runtimeElsewhere';
 import { useCanvasBoardBridge } from '@/components/creation-canvas/canvasBoardBridge';
 import { WorkforceLaunch } from './WorkforceLaunch';
 import { WorkforceEvents } from './WorkforceEvents';
@@ -32,11 +33,15 @@ function workforceStream(launched?: LaunchedWorkforce) {
   };
 }
 
-/** The listener owns the stream for this launch, including its history on first subscribe. */
-export function useWorldWorkforce(projectKey?: string, sessionId?: string, focusedAgent?: string, canRun = true) {
+/**
+ * The listener owns the stream for this launch, including its history on first subscribe. `siteId`: the card of the app the
+ * world is about; another card of the same project has a workforce and a run of its own, which are never this one's.
+ */
+export function useWorldWorkforce(projectKey?: string, sessionId?: string, focusedAgent?: string, canRun = true, siteId?: string) {
   const room = sessionId ? projectKey ?? null : null;
-  const launched = useSyncExternalStore(subscribeWorkforces, () => sessionId ? roomWorkforceFor(room) : projectKey ? workforceFor(projectKey) : undefined, getEmpty);
-  const run = useSyncExternalStore(subscribeActiveRuns, () => sessionId && !launched ? roomLaunchRun(room) : undefined, getEmpty);
+  const launched = useSyncExternalStore(subscribeCardWorkforces, () => sessionId ? roomWorkforceFor(room, siteId) : projectKey ? cardWorkforceFor(projectKey, siteId) : undefined, getEmpty);
+  const run = useSyncExternalStore(subscribeActiveRuns, () => sessionId && !launched ? roomLaunchRun(room, siteId) : undefined, getEmpty);
+  const elsewhere = useRuntimeElsewhere(projectKey && siteId ? { projectId: projectKey, siteId } : null);
   const t = useTranslations('roomAgents');
   const board = useCanvasBoardBridge();
   const nothingToSaveIn = board?.persistence === 'local' || takesNoAssignments(board?.awaitingServer);
@@ -48,11 +53,18 @@ export function useWorldWorkforce(projectKey?: string, sessionId?: string, focus
       await launched.workforce.resolveApproval(askId, approved);
     }
   }, [store, launched, canRun]);
-  const controls = !canRun ? undefined : store && launched ? <>
-    <WorkforceControls launched={launched} store={store} agentId={focusedAgent} oneOffTasks={!sessionId || nothingToSaveIn} />
-    <WorkforceEvents launched={launched} agentId={focusedAgent} />
-  </> : run ? <WorkforceLaunch projectId={run.projectId} /> : focusedAgent ? <p>{t('workforceNoRun')}</p> : undefined;
-  return { world: snapshot?.world, onAnswer, controls };
+  const controlsNow = () => {
+    if (!canRun) return undefined;
+    if (store && launched) {
+      return <>
+        <WorkforceControls launched={launched} store={store} agentId={focusedAgent} oneOffTasks={!sessionId || nothingToSaveIn} />
+        <WorkforceEvents launched={launched} agentId={focusedAgent} />
+      </>;
+    }
+    if (run) return <WorkforceLaunch projectId={run.projectId} siteId={siteId} />;
+    return focusedAgent ? <p>{t(elsewhere ? 'workforceElsewhere' : 'workforceNoRun')}</p> : undefined;
+  };
+  return { world: snapshot?.world, onAnswer, controls: controlsNow() };
 }
 
 interface WorkforceControlsProps {

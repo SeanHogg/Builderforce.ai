@@ -5,11 +5,13 @@ import {
   type WorldHostContract, type WorldNotice,
 } from '@builderforce/knowledge-graph-view';
 import { callPlaceOn, type WorldToolPlaces } from '@/lib/brain/worldToolPlace';
+import { useWorldSessions } from '@/lib/canvas/WorldSessionsContext';
 import type { CanvasWorldSurfaceProps } from '../CanvasWorldSurface';
 import { useLatestRef } from '../hooks/useLatestRef';
 import { useWorldWorkforce } from '../../workforce/useWorldWorkforce';
 import { useWorldApprovalInbox } from '../useWorldApprovalInbox';
 import { useBoardCrew, useBoardOffer } from '../worldBoard/useBoardWorld';
+import { useWorldAreas } from '../worldBoard/worldAreas';
 import { useCarriedNodes, useCarriedView } from './carriedNodes';
 import { useHostWorldNow, useHostWorldPorts, type HostWorldNow } from './hostWorldContext';
 import { useFolderOffice } from './useFolderOffice';
@@ -20,8 +22,6 @@ const NO_PLACES: BoardWorld['places'] = [];
 const NONE_PRIVATE: BoardWorld['privateIds'] = new Set();
 const NO_TOOL_PLACES: WorldToolPlaces = { appNodeIds: [], terminal: false };
 const NO_SESSION = notOffered('noSession');
-/** The host keeps its sessions in a list of its own and draws one on the ground. */
-const ON_WEB = notOffered('onWeb');
 const CONTROLS = <WorldSessionControls />;
 
 /** What `CanvasWorldSurface` takes, where there is always a board: what is the World's own has to be given. */
@@ -49,9 +49,9 @@ const nodeOf = <Shown extends ReactElement | string>(value: Shown | NotOffered):
 const placed = <Shown,>(value: Shown | NotOffered, place: ReactElement | undefined): Shown | ReactElement | NotOffered => (isNotOffered(value) ? value : place ?? value);
 const reviewName = ({ id }: WorldNotice) => `review:${id}`;
 
-function Publisher({ ports, now, projectId, sessionId, canRun, workforceKey, agentsRequest, objectView, places = NO_PLACES, privatePlaces = NONE_PRIVATE, editing, interior, room, roomDesigner, toolPlaces = NO_TOOL_PLACES, onPlace, onClosePlace, occupants, selfId, userSaid, session }: HostedWorldSurfaceProps & { ports: HostWorldPorts; now: HostWorldNow }) {
+function Publisher({ ports, now, projectId, sessionId, canRun, workforceKey, workforceCard, agentsRequest, objectView, places = NO_PLACES, privatePlaces = NONE_PRIVATE, editing, interior, room, roomDesigner, toolPlaces = NO_TOOL_PLACES, onPlace, onClosePlace, occupants, selfId, userSaid, session }: HostedWorldSurfaceProps & { ports: HostWorldPorts; now: HostWorldNow }) {
   const { publish, office } = ports;
-  const workforce = useWorldWorkforce(workforceKey, sessionId, agentsRequest?.agentId, canRun);
+  const workforce = useWorldWorkforce(workforceKey, sessionId, agentsRequest?.agentId, canRun, workforceCard);
   // Where a call of the host's runs is worked at: by the same rule as the canvas's own (`worldToolPlace`).
   const placeOf = useMemo(() => callPlaceOn(toolPlaces), [toolPlaces]);
   const world = useMemo(() => worldOfBoth(placeCalls(now.world, placeOf), workforce.world), [now.world, placeOf, workforce.world]);
@@ -59,12 +59,14 @@ function Publisher({ ports, now, projectId, sessionId, canRun, workforceKey, age
   const { worldState, onAnswer } = useWorldApprovalInbox(useMemo(() => ({ worldState: crew, onAnswer: workforce.onAnswer }), [crew, workforce.onAnswer]));
   // The host keeps the log of its own runs; each look at it is the whole log.
   const log = useMemo(() => ({ get: () => now.log, subscribe: () => () => undefined }), [now.log]);
+  // The person's sessions and the product's towns, from the same lists as on the web (`HostedWorldGround`).
+  const onGround = useWorldSessions(sessionId ?? null) ?? NO_SESSION, standing = useWorldAreas().towns ?? NO_SESSION;
   const { contract: offer, rewind } = useBoardOffer({
-    projectId, room, roomTab: roomDesigner, editing, interior, people: people ?? NO_SESSION, controls: CONTROLS, sessions: ON_WEB, towns: ON_WEB, crew, canRun, agentsRequest,
+    projectId, room, roomTab: roomDesigner, editing, interior, people: people ?? NO_SESSION, controls: CONTROLS, sessions: onGround, towns: standing, crew, canRun, agentsRequest,
     workforce: workforce.controls, log, bindings, placeOf,
   });
 
-  const { editing: arranging, people: present, interior: inside, room: hq, recorded, sessionAgents, roomTab, controls, notices } = offer;
+  const { editing: arranging, people: present, interior: inside, room: hq, recorded, sessionAgents, roomTab, controls, sessions, towns, notices } = offer;
   const folder = useFolderOffice(office);
   const carried = useCarriedNodes<string>({
     sessionAgents: nodeOf(sessionAgents),
@@ -83,8 +85,8 @@ function Publisher({ ports, now, projectId, sessionId, canRun, workforceKey, age
   }, [at, folder.world, notices]);
   // By what the host draws, so a tab drawn anew in its place is no new contract.
   const tab = placed(roomTab, at.roomTab), agents = placed(sessionAgents, at.sessionAgents), header = placed(controls, at.controls);
-  const contract = useMemo<WorldHostContract>(() => ({ editing: arranging, people: present, interior: inside, room: hq, roomTab: tab, recorded, sessionAgents: agents, controls: header, sessions: ON_WEB, towns: offer.towns, notices: told }),
-    [arranging, offer.towns, present, inside, hq, tab, recorded, agents, header, told]);
+  const contract = useMemo<WorldHostContract>(() => ({ editing: arranging, people: present, interior: inside, room: hq, roomTab: tab, recorded, sessionAgents: agents, controls: header, sessions, towns, notices: told }),
+    [arranging, sessions, towns, present, inside, hq, tab, recorded, agents, header, told]);
 
   // The session in the host's World: its name, and what stands behind it drawn from here.
   const name = session?.name, views = session?.views, details = at.sessionDetails, tools = at.sessionTools, share = at.sessionShare;

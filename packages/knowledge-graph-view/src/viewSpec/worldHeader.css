@@ -63,6 +63,12 @@ button.aw-header__crumb:hover { color:var(--bf-text); background:var(--bf-surfac
   .aw-header__project .aw-header__btn { max-width:100%; }
   .aw-header__project .aw-project .lbl { max-width:none; }
 }
+/* A phone read at twice its size: the project menu always has room, as World and New are rows of it. */
+@container aw-header (max-width:240px) {
+  .aw-header__logo, .aw-header__phone { display:none; }
+  .aw-header__btn { min-width:34px; padding:0 4px; }
+  .aw-header__project { min-width:44px; }
+}
 
 /* The folded parts at the head of the project menu: one row each. */
 .aw-header-fold { margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid var(--bf-border); }

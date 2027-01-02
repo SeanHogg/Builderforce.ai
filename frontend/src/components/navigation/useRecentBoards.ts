@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useSessionName } from '@/lib/useSessionName';
 import { useViewerSession } from '@/lib/viewerSession';
 import type { CreationSessionSummary } from '@/lib/builderforceApi';
 import { followDeviceRead, keepEqual } from '@/lib/localFirst/followDeviceRead';
@@ -23,7 +23,7 @@ export interface RecentEntry {
  * again as the replica changes (`followDeviceRead`), so a board first written once it is on screen is listed.
  */
 export function useRecentBoards(projectId: number | null, refreshKey = '') {
-  const t = useTranslations('sessions');
+  const nameOf = useSessionName();
   const { hasTenant, tenantId } = useViewerSession();
   const [recent, setRecent] = useState<CreationSessionSummary[]>([]);
   const [drafts, setDrafts] = useState<LocalCreationEntry[]>([]);
@@ -52,19 +52,19 @@ export function useRecentBoards(projectId: number | null, refreshKey = '') {
     const held = heldById(deviceBoards);
     const serverIds = new Set(recent.map((session) => session.id));
     return [
-      ...drafts.map((draft) => ({ id: draft.sessionId, title: draft.title || t('untitled'), draft: true, tied: false })),
+      ...drafts.map((draft) => ({ id: draft.sessionId, title: nameOf(draft.title), draft: true, tied: false })),
       // The workspace's boards this device holds that the server list does not (yet): made a moment ago, or offline.
       ...deviceBoards
         .filter((board) => !serverIds.has(board.sessionId))
-        .map((board) => ({ id: board.sessionId, title: board.title || t('untitled'), draft: false, tied: projectId != null && (board.projectIds ?? []).includes(projectId) })),
+        .map((board) => ({ id: board.sessionId, title: nameOf(board.title), draft: false, tied: projectId != null && (board.projectIds ?? []).includes(projectId) })),
       ...recent.map((session) => ({
         id: session.id,
-        title: newerTitle(session, held) || t('untitled'),
+        title: nameOf(newerTitle(session, held)),
         draft: false,
         tied: projectId != null && ((session.projectIds ?? []).includes(projectId) || session.folderProjectId === projectId),
       })),
     ];
-  }, [deviceBoards, drafts, projectId, recent, t]);
+  }, [deviceBoards, drafts, nameOf, projectId, recent]);
 
   return { entries, recent, setRecent, drafts, deviceBoards, readDevice, loading: settled !== readKey, failed };
 }

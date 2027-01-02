@@ -99,6 +99,8 @@ const pointAway = (page: Page) => page.mouse.move(640, 240);
 
 /** What every plain `expect` of the suite waits (`expect.timeout` in the Playwright configs); `toPass` has no default of its own. */
 const EXPECT_TIMEOUT = 10_000;
+/** The list may have to come up first, and then close and open again under the keyboard. */
+const RENAME_TIMEOUT = 3 * EXPECT_TIMEOUT;
 
 /** The widest header that puts where you are, saved and the people into the project menu (`headerFold.tsx`). */
 const HEADER_FOLDS_AT = 690;
@@ -159,11 +161,13 @@ export async function expectOpenSession(page: Page, title?: string, timeout = EX
 
 /** Name the open board. What was typed is then in the title, not in whatever took the keyboard meanwhile. */
 export async function renameBoard(page: Page, title: string): Promise<void> {
-  await expectOpenSession(page);
-  const name = await pointAtSessions(page);
-  await name.fill(title);
-  // Leaving the name gives it to the session, and puts the list away.
-  await name.press('Enter');
+  await expect(async () => {
+    // The list closes when the mouse is no longer on it, so each try points at it again.
+    const name = await pointAtSessions(page);
+    await name.fill(title, { timeout: 2_000 });
+    // Leaving the name gives it to the session, and puts the list away.
+    await name.press('Enter', { timeout: 2_000 });
+  }).toPass({ timeout: RENAME_TIMEOUT });
   await expectOpenSession(page, title);
 }
 

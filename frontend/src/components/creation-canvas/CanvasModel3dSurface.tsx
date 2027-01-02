@@ -3,7 +3,7 @@
  * imported only through `canvasLazyPanels.ts` as a `dynamic(..., { ssr: false })` import
  * (WebGL has no server-side render), under `CreationCanvas.tsx`, which declares the boundary.
  */
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import { STAGE_TOKENS } from '@builderforce/design-system/tokens';
 import { useStageTokens } from '@builderforce/stage3d/stage';
 import { useTranslations } from 'next-intl';
@@ -15,7 +15,11 @@ import { Model3dParts } from './model3d/Model3dParts';
 import { Model3dViewport } from './model3d/Model3dViewport';
 import { useModel3dEditor } from './model3d/useModel3dEditor';
 import editor from './model3d/model3dEditor.module.css';
+import { boardModelFile } from '@/lib/canvas/boardModelFile';
 import type { CreationNodeData } from './types';
+
+/** Loaded with the first model that is a file: one built from parts needs none of it. */
+const Model3dFileView = lazy(() => import('./model3d/Model3dFileView'));
 
 export interface CanvasModel3dSurfaceProps {
   data: CreationNodeData;
@@ -29,7 +33,8 @@ export interface CanvasModel3dSurfaceProps {
  *
  * A card can preview a solid but not turn it, so this gives it the axis the card lacks: an
  * orbit camera (one finger orbits, two pan and pinch), tap-to-select parts, and the part
- * list and fields beside it (below it at phone width). It writes the same `modelState`
+ * list and fields beside it (below it at phone width). A model that is a file, dropped
+ * here or exported, is drawn from that file instead (`boardModelFile`). It writes the same `modelState`
  * the card does, through the `onEdit` the host hands every object surface.
  */
 export function CanvasModel3dSurface({ data, onExit, onEdit }: CanvasModel3dSurfaceProps) {
@@ -53,6 +58,20 @@ export function CanvasModel3dSurface({ data, onExit, onEdit }: CanvasModel3dSurf
       : (current.length === 1 && current[0] === id ? [] : [id])));
   }, [setSelection]);
   const clear = useCallback(() => setSelection([]), [setSelection]);
+
+  const file = useMemo(() => boardModelFile(data), [data]);
+  // A model that is a file has no parts to edit: it is looked at.
+  if (file) return <CanvasObjectSurface surface="model3d" data={data} onExit={onExit} actions={<CanvasFullscreenAction target={stageRef} />}>
+    <div className={editor.stage} ref={bindStage}>
+      {colors ? <Suspense fallback={null}>
+        <Model3dFileView key={file.url} file={file} color={colors.envelope} label={t('viewportLabel', { title: String(data.title ?? '') })} />
+      </Suspense> : null}
+      <div className={editor.panel}>
+        <p className={editor.panelHint}>{t('viewOnlyHint')}</p>
+        {data.subtitle && <p className={editor.panelHint}>{data.subtitle}</p>}
+      </div>
+    </div>
+  </CanvasObjectSurface>;
 
   return <CanvasObjectSurface surface="model3d" data={data} onExit={onExit} actions={<CanvasFullscreenAction target={stageRef} />}>
     <div className={editor.stage} ref={bindStage}>

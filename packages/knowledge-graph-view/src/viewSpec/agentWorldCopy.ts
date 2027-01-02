@@ -1,11 +1,13 @@
 import type { AgentWorldCopy } from './agentWorldTypes';
 import { INTERIOR_COPY_EN } from './interior/interiorCopy';
 import { SESSIONS_COPY_EN } from './sessions/sessionsCopy';
+import { GROUND_TOOLS_COPY_EN } from './systems/groundToolsCopy';
 
 /** English defaults. Hosts pass locale tables; they do not edit the shared catalogs. */
 export const AGENT_WORLD_COPY_EN: AgentWorldCopy = {
     ...INTERIOR_COPY_EN,
     ...SESSIONS_COPY_EN,
+    ...GROUND_TOOLS_COPY_EN,
     aria: 'Agent World',
     openPanel: 'Open the panel',
     closePanel: 'Close the panel',
@@ -378,5 +380,11 @@ export const AGENT_WORLD_COPY_EN: AgentWorldCopy = {
     offerSessions: 'your sessions on the ground',
     offerTowns: 'the towns',
     townsHeading: 'Towns',
+    townSign: '{name} Town',
+    townSignAccount: 'My account',
+    codeTools: 'Questions, colour and height',
+    placeBack: 'Back to {name}',
+    placeWider: 'Wider',
+    placeNarrower: 'Narrower',
     absentOnWeb: 'Open builderforce.ai to use this.',
 };

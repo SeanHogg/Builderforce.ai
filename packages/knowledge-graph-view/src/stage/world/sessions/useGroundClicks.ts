@@ -8,6 +8,7 @@ import { useThree } from '@react-three/fiber';
 import { U } from '../../../compute/tasks/placement/levelGeometry';
 import { WorldModeContext } from '../../../viewSpec/worldMode';
 import type { StageBus } from '../../anchor/stageBus';
+import { groundHeld } from '../../interaction/groundHold';
 import { groundUse } from '../../interaction/groundUse';
 import { stageBoxOf } from '../../interaction/stageBox';
 import { stagePickOf } from '../../interaction/stagePick';
@@ -22,7 +23,7 @@ export function useGroundClicks(bus: StageBus | null, idAt: (point: { x: number;
     const ports = useRef<SessionClickPorts>(null!);
     ports.current = {
         taken: (x, y) => {
-            if (!bus || mode === 'walk' || groundUse(site?.editing)) return true;
+            if (!bus || mode === 'walk' || groundUse(site?.editing) || groundHeld(bus)) return true;
             const box = gl.domElement.getBoundingClientRect();
             return stagePickOf(bus)?.objectAt(x, y) != null || bus.pick(x - box.left, y - box.top) != null;
         },

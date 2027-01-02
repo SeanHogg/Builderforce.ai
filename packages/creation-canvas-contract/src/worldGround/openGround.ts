@@ -51,7 +51,10 @@ export class GroundGrid {
       .sort((a, b) => a.far - b.far || a.cell - b.cell).map(({ cell }) => cell));
   }
 
-  /** The cells a seat begins in: a lattice of new sessions' areas round the first spot, off the water and off what always stands there. */
+  /**
+   * The cells a seat begins in: a lattice of new sessions' areas round the first spot, off the water and off where the design has
+   * something standing. It stays the same when a workspace moves a town, which is then in the way like anything else (`OpenGround`).
+   */
   get seats(): readonly number[] {
     if (this.seatCells) return this.seatCells;
     const open = new OpenGround(this, this.facts.sites.map(({ rect }) => rect));

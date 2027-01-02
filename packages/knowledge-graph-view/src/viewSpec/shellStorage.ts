@@ -38,6 +38,8 @@ export function remember(key: string, value: string, kind: ShellStore = 'session
 export const SHELL_KEYS = {
     tab: 'bf.agentWorld.tab',
     mode: 'bf.agentWorld.mode',
+    /** The session `mode` was chosen in; empty over the whole World. */
+    modeIn: 'bf.agentWorld.modeIn',
     hiddenChats: 'bf.agentWorld.hiddenChats',
     coachSeen: 'bf.agentWorld.coachSeen',
     /** The drawer's dragged widths ({ regular, wide }), per person. */

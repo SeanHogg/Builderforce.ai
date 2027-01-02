@@ -70,12 +70,15 @@ export interface StageRigOptions {
     wheelStep?: ((dir: 1 | -1) => void) | undefined;
     /** Cache-key fields that are zoom steps, not new views. */
     zoomStepFields: readonly number[];
+    /** What stands on the ground the placement is of. From one to another on the same ground the camera stays where it is; absent ⇒ every new home is flown to. */
+    subject?: string | undefined;
     /** The host's registration of the rig's pan/zoom (a hook: called every render). */
     usePanZoom(panZoom: PanZoom): void;
 }
 
-export function useStageRig({ placement, width, height, reducedMotion, box, onSettle, wheelStep, zoomStepFields, usePanZoom }: StageRigOptions): RigController {
+export function useStageRig({ placement, width, height, reducedMotion, box, onSettle, wheelStep, zoomStepFields, subject, usePanZoom }: StageRigOptions): RigController {
     const rig = useMemo(() => new RigController(), []);
+    const lastSubject = useRef<string | undefined>(undefined);
     const homed = useRef<string | null>(null);
     const lastKey = useRef<string | null>(null);
     const settle = useRef(onSettle);
@@ -90,7 +93,10 @@ export function useStageRig({ placement, width, height, reducedMotion, box, onSe
         const home = fitGroundView(placement.bounds, width, height);
         const key = homeKeyOf(placement);
         const step = lastKey.current !== null && isZoomStep(lastKey.current, placement.cacheKey, zoomStepFields);
+        const replaced = subject !== undefined && lastSubject.current !== undefined && lastSubject.current !== subject;
         lastKey.current = placement.cacheKey;
+        lastSubject.current = subject;
+        if (replaced) { homed.current = key; rig.moveHome(home, placement.rig, width, height); return; }
         if (homed.current === key || step) { homed.current = key; rig.resize(home, width, height); return; }
         const first = homed.current === null;
         homed.current = key;

@@ -1,18 +1,16 @@
 /**
- * The runs this TAB holds, by project — what the browser executor of the `runtime.*`
+ * The runs this TAB holds, by project and board card — what the browser executor of the `runtime.*`
  * agent tools answers from. A browser run lives only in the tab that started it, so the
  * preview surface publishes its session here when it starts one and withdraws it when
  * it lets go; a tool call in this tab for that project reaches it, any other is routed
  * to the server (which answers for a container, or says the run is not reachable).
  */
 import type { AppBlueprint } from '@builderforce/creation-canvas-contract';
+import { cardKey, ofCard, type OfCard } from './runOfCard';
 import type { RunSession } from './runTarget';
 import type { TargetDecline } from './runTargetRegistry';
 
-export interface ActiveRun {
-  projectId: string;
-  /** The board's card that runs it, when one does: a copied card has the same project. */
-  siteId?: string;
+export interface ActiveRun extends OfCard {
   session: RunSession;
   /** Why other targets did not run it — what `preview_status` reports. */
   declined: TargetDecline[];
@@ -20,28 +18,32 @@ export interface ActiveRun {
   blueprint: AppBlueprint | null;
 }
 
-const runs = new Map<string, ActiveRun>();
+/** In the order they were published. At most one for each card of a project, and one that names no card. */
+let runs: readonly ActiveRun[] = [];
 const runListeners = new Set<() => void>();
 
+function replace(next: readonly ActiveRun[]): void {
+  runs = next;
+  runListeners.forEach((listener) => listener());
+}
+
 export function publishActiveRun(run: ActiveRun): void {
-  runs.set(run.projectId, run);
-  runListeners.forEach((listener) => listener());
+  const key = cardKey(run);
+  replace([...runs.filter((held) => cardKey(held) !== key), run]);
 }
 
-/** Withdraw `session` for its project — only if it is still the one published. */
+/** Withdraw `session` for its project — only if it is still one that is published. */
 export function withdrawActiveRun(projectId: string, session: RunSession): void {
-  if (runs.get(projectId)?.session !== session) return;
-  runs.delete(projectId);
-  runListeners.forEach((listener) => listener());
+  const left = runs.filter((run) => run.projectId !== projectId || run.session !== session);
+  if (left.length !== runs.length) replace(left);
 }
 
-export function activeRunFor(projectId: string): ActiveRun | undefined {
-  return runs.get(projectId);
-}
+/** The project's run; with a card, that card's, never another card's (`ofCard`). */
+export const activeRunFor = (projectId: string, siteId?: string | null): ActiveRun | undefined => ofCard(runs, projectId, siteId);
 
 /** Every run this tab holds (a tab runs at most one browser application at a time). */
 export function activeRuns(): ActiveRun[] {
-  return [...runs.values()];
+  return [...runs];
 }
 
 /** Hear every publish and withdrawal. Returns the unsubscribe. */

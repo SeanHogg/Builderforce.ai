@@ -2,8 +2,12 @@
  * The view's colour TOKENS as pure data: `--kg-*`, each falling back to an existing shared token (`--bf-*`, the
  * brain-ui palette every host already defines — the web app, the VS Code webview and Rovr). No React, no DOM: the
  * compute worker (`stage/tones.ts`, paint and placement tasks) imports this, and `themeColors.ts` resolves it in the
- * DOM. Keep it free of imports.
+ * DOM. Import nothing here but more of the same data.
  */
+
+import { LAND_TOKENS } from './landTokens';
+import { TOWN_TOKENS } from './townTokens';
+import { OBJECT_TOKENS } from './objectTokens';
 
 /** token → the existing token it falls back to. */
 export const KG_TOKENS = {
@@ -172,19 +176,15 @@ export const WORLD_TOKENS = {
     areaRun: ['--stage-run', '--bf-accent'],
     areaMeasure: ['--stage-measure', '--bf-accent'],
     areaReach: ['--stage-reach', '--bf-accent'],
-    // The island: the sea inwards to the sand and the grass (`terrain/groundMesh.ts`), then what grows and stands on it.
-    seaDeep: ['--stage-sea-deep', '--bf-surface'],
-    sea: ['--stage-sea', '--bf-surface-2'],
-    shallows: ['--stage-shallows', '--bf-surface-2'],
-    foam: ['--stage-foam', '--bf-border'],
-    sandWet: ['--stage-sand-wet', '--bf-surface-2'],
-    sand: ['--stage-sand', '--bf-surface-2'],
-    meadow: ['--stage-meadow', '--bf-surface-2'],
-    pine: ['--stage-pine', '--bf-success'],
-    bark: ['--stage-bark', '--bf-text-muted'],
+    // The island: the sea, the sand and the grass, and what grows and stands on them.
+    ...LAND_TOKENS,
+    // The board's objects, the streets between them and a session's border.
+    ...OBJECT_TOKENS,
     lampLight: ['--stage-lamp-light', '--bf-warning'],
     // My account's ground and buildings; the five towns wear their area's colour.
     account: ['--stage-account', '--bf-accent'],
+    // What the towns are laid on and built of.
+    ...TOWN_TOKENS,
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type WorldTone = keyof typeof WORLD_TOKENS;

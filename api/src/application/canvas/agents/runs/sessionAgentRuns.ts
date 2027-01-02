@@ -188,11 +188,15 @@ export class SessionAgentRuns {
     return moved ? { ok: true, run: await this.view(ref, moved) } : refuse('not_running');
   }
 
-  /** Stop it. From here the API refuses the run's canvas calls, whether or not its runtime has heard yet. */
+  /** Stop it, and take back what was still to be said to it. From here the API refuses the run's canvas calls, whether or not its runtime has heard yet. */
   async cancel(ref: SessionRef, runId: number): Promise<RunResult<{ run: SessionAgentRunDetail }>> {
+    const { store, now } = this.deps;
     if (!(await this.runOf(ref, runId))) return refuse('not_found');
-    const moved = await this.deps.store.move(ref.tenantId, runId, ['running'], 'cancelled', {}, this.deps.now());
-    return moved ? { ok: true, run: await this.view(ref, moved) } : refuse('not_running');
+    const at = now();
+    const moved = await store.move(ref.tenantId, runId, ['running'], 'cancelled', {}, at);
+    if (!moved) return refuse('not_running');
+    await store.withdrawControls(ref.tenantId, runId, at);
+    return { ok: true, run: await this.view(ref, moved) };
   }
 
   /** Leave the agent a message. It is delivered when the runtime next reports, so the answer says it is waiting, not that it was heard. */

@@ -48,6 +48,11 @@ export function siteRunIsActive(phase: SiteRunPhase): boolean {
   return phase === 'live' || phase === 'starting';
 }
 
+/** Whether a site other than `siteId` is up or coming up. */
+export function anotherSiteRuns(siteId?: string): boolean {
+  return [...phases].some(([id, phase]) => id !== siteId && siteRunIsActive(phase));
+}
+
 /** Hear any site's phase change. */
 export function subscribeSiteRuns(listener: () => void): () => void {
   listeners.add(listener);

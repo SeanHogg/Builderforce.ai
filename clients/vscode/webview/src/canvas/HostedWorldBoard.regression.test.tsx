@@ -10,8 +10,15 @@ import { cleanup, fireEvent, render, screen } from '../visualization/reactHarnes
 const h = vi.hoisted(() => ({ post: vi.fn(), auth: { state: 'ready', retry: vi.fn(async () => undefined) }, broken: false }));
 vi.mock('../bridge/vscodeBridge', () => ({ post: h.post }));
 vi.mock('./useBoardAuth', () => ({ useBoardAuth: () => h.auth }));
-vi.mock('./HostScopeProviders', () => ({ HostScopeProviders: ({ children }: { children: ReactNode }) => children }));
+vi.mock('./HostScopeProviders', () => ({
+  HostProjectScope: ({ project, children }: { project?: { id: number; name: string }; children: ReactNode }) => <div data-testid="scope" data-project={project?.name}>{children}</div>,
+  HostRoomProviders: ({ children }: { children: ReactNode }) => children,
+}));
 vi.mock('@/components/creation-canvas/hostWorld/hostWorldContext', () => ({ HostWorldProvider: ({ children }: { children: ReactNode }) => children }));
+vi.mock('@/components/creation-canvas/hostWorld/HostedWorldGround', () => ({
+  HostedWorldGround: ({ sessionId, readable, children }: { sessionId?: string; readable: boolean; children: ReactNode }) =>
+    <div data-testid="ground" data-session={sessionId} data-readable={readable}>{children}</div>,
+}));
 vi.mock('@/components/creation-canvas/CreationCanvas', () => ({
   CreationCanvas: ({ sessionId }: { sessionId: string }) => { if (h.broken) throw new Error('broken board'); return <p data-testid="board">{sessionId}</p>; },
 }));
@@ -50,6 +57,21 @@ it('regression: signed out, the person is offered to sign in', () => {
   expect(last()).toMatchObject({ phase: 'signedOut', action: { label: 'Anmelden' } });
   (last() as Extract<BoardState, { phase: 'failed' | 'signedOut' }>).action.run();
   expect(h.post).toHaveBeenCalledWith('signin');
+});
+
+it.each([['ready', 's1', 'true'], ['connecting', undefined, 'false'], ['failed', undefined, 'false'], ['signedOut', undefined, 'true'], ['none', undefined, 'true']])(
+  'regression: the ground stands whether or not the board is up (%s)', (state, sessionId, readable) => {
+    h.auth.state = state;
+    show();
+    const { dataset } = screen.getByTestId('ground');
+    expect([dataset.session, dataset.readable]).toEqual([sessionId, readable]);
+  });
+
+it('regression: the ground is in the selected project with no board up, so a session started there belongs to it', () => {
+  h.auth.state = 'none';
+  render(<HostedWorldBoard init={{ ...init, project: { id: 4, name: 'Apollo' } }} session={undefined} ports={ports} world={world} log={log} onState={vi.fn()} />);
+  expect(screen.getByTestId('scope').dataset.project).toBe('Apollo');
+  expect(screen.getByTestId('scope').contains(screen.getByTestId('ground'))).toBe(true);
 });
 
 it('regression: a board that crashes says so, and is drawn again when asked', () => {

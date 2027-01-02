@@ -97,10 +97,10 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp, activ
   // A run that fails or is blocked publishes nothing, so the request lapses. `useAutoRun` starts only the preview.
   const { run: startRun } = runner;
   const play = useCallback(() => {
-    playSession(String(store.id), startRun);
-  }, [startRun, store.id]);
+    playSession(String(store.id), startRun, { siteId: app.nodeId });
+  }, [app.nodeId, startRun, store.id]);
   // THIS site's run state and its ONE Play/Stop, keyed by the site's own id (`useSiteRun`).
-  const siteRun = useSiteRun({ siteId: app.nodeId, phase: runner.phase, play, stop: runner.application.stop });
+  const siteRun = useSiteRun({ siteId: app.nodeId, phase: runner.phase, play, stop: runner.stop });
 
   // A SCHEDULED RUN (`?play=scheduled&run=<id>`, `scheduledPlay.ts`): the headless container's board plays through the
   // same entry, once per run, and reports on the global the container polls. The latest start is read at play time.
@@ -112,7 +112,7 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp, activ
     enterCloudScheduledRun(sessionId);
     void runScheduledPlay({
       search,
-      play: (options) => playSession(String(store.id), () => startRunRef.current(), options),
+      play: (options) => playSession(String(store.id), () => startRunRef.current(), { ...options, siteId: app.nodeId }),
       runDue: runCloudScheduleDue,
       ...scheduledRunPorts(sessionId, String(store.id), { siteId: app.nodeId, title: app.title }),
       report: (report) => { (window as unknown as Record<string, unknown>)[SCHEDULED_RUN_GLOBAL] = report; },

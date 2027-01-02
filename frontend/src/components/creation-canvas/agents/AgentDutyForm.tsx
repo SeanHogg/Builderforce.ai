@@ -11,6 +11,8 @@ const INSTRUCTIONS_MAX = 20_000;
 
 interface AgentDutyFormProps {
   name: string;
+  /** What it does for the workspace: an example of what it could do here. */
+  role: string | null;
   duty: AgentDuty;
   objects: readonly BoardObjectName[];
   disabled: boolean;
@@ -19,13 +21,13 @@ interface AgentDutyFormProps {
 }
 
 /** Describe: what the agent does in this session, what it may touch, when it is done, and the model it thinks with. */
-export function AgentDutyForm({ name, duty, objects, disabled, instructionsRef, onChange }: AgentDutyFormProps) {
+export function AgentDutyForm({ name, role, duty, objects, disabled, instructionsRef, onChange }: AgentDutyFormProps) {
   const t = useTranslations('sessionAgents.describe');
   return (
     <fieldset className={styles.form} disabled={disabled} aria-label={t('label', { name })}>
       <TextAreaField
         ref={instructionsRef} id="session-agent-instructions" rows={4} maxLength={INSTRUCTIONS_MAX}
-        label={t('instructions', { name })} placeholder={t('placeholder')} value={duty.instructions}
+        label={t('instructions', { name })} placeholder={role ?? t('placeholder')} value={duty.instructions}
         onChange={(event) => onChange({ instructions: event.target.value })}
       />
       <AcceptanceFields criteria={duty.acceptance} onChange={(acceptance) => onChange({ acceptance })} />

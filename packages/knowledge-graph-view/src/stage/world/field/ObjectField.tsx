@@ -58,6 +58,7 @@ function Field({ bus, site, colors, world }: WorldLayerProps & { bus: StageBus; 
             {editing && <FieldOutlines editing={editing} objects={objects} preview={preview} focus={world?.worldFocus ?? colors.worldAccent} blocked={colors.errorText} />}
         </group>
         {waiting.length > 0 && <FieldWaiting bus={bus} waiting={waiting} preview={preview} open={openPlace} use={groundUse(editing)} />}
-        {editing && <FieldEditing bus={bus} editing={editing} objects={objects} preview={preview} />}
+        {/* By the session: a gesture under way in one ends with it, and is never finished in another. */}
+        {editing && <FieldEditing key={site.sessions?.entered ?? ''} bus={bus} editing={editing} objects={objects} preview={preview} />}
     </>;
 }

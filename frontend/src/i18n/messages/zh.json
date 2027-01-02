@@ -1158,6 +1158,7 @@
       "keySearch": "搜索",
       "keyWorld": "整个世界",
       "keyTowns": "从“构想”到“触达”",
+      "keyEither": "{first} 或 {second}",
       "keyUp": "向上一级",
       "keyMenu": "打开或收起完整菜单",
       "version": "版本 {version}",
@@ -1336,7 +1337,8 @@
       "team": "团队",
       "customers": "客户",
       "money": "资金",
-      "campaigns": "营销活动"
+      "campaigns": "营销活动",
+      "city": "城市与总部"
     },
     "section": {
       "work": "工作",
@@ -2265,6 +2267,9 @@
       "statusStopped": "已停止",
       "statusIdle": "未运行",
       "noWebPreview": "无网页预览",
+      "elsewhereTitle": "此标签页正在运行另一个应用",
+      "elsewhereHint": "一个标签页一次只能运行一个应用。运行此应用后，另一个应用会停止。",
+      "runHere": "运行此应用",
       "noWebPreviewHint": "此应用运行时不提供可访问的网页。",
       "openWorldAgents": "打开世界中的智能体",
       "startingTitle": "正在启动预览…",
@@ -24195,7 +24200,9 @@
       "unknown": "这里没有名为 {name} 的智能体。",
       "which": "有多个智能体名为 {name}，未分配任何一个。请选择：",
       "loading": "你的智能体仍在加载。加载完成后会立即答复“Assign”指令。",
-      "notLoaded": "无法加载你的智能体。请重新加载页面后再试。"
+      "notLoaded": "无法加载你的智能体。请重新加载页面后再试。",
+      "noSession": "没有打开的会话。在世界中打开一个，智能体就可以在其中工作。",
+      "unreachable": "目前无法连接到你的工作区。请稍后再试。"
     },
     "create": {
       "title": "新建智能体",
@@ -24211,7 +24218,10 @@
     },
     "picker": {
       "title": "智能体",
-      "intro": "选择一个智能体，说明它在此会话中做什么，运行它并检查它的工作。",
+      "empty": "这里还没有智能体在工作。请先分配一个，再说明它在这里做什么并运行它。",
+      "assign": "＋ 分配智能体",
+      "back": "返回",
+      "runningNow": "正在运行",
       "search": "查找智能体",
       "section": {
         "idea": "创意",
@@ -24226,8 +24236,21 @@
         "specialists": "专家"
       },
       "noArea": "尚无领域",
-      "assigned": "在此有任务",
-      "free": "在此暂无任务",
+      "duty": {
+        "own": "你的智能体，属于{area}",
+        "builtin": "在{area}工作"
+      },
+      "seat": {
+        "unreadable": "无法读取它的权限。请重新保存。",
+        "both": "可更改 {changes} 个对象，可读取 {reads} 个对象",
+        "edit": "{changes, plural, other {可更改 # 个对象}}",
+        "read": "{reads, plural, other {可读取 # 个对象}}",
+        "none": "无权访问任何对象",
+        "emptyEdit": "可以更改你添加的内容",
+        "emptyRead": "可以读取你添加的内容",
+        "emptyNone": "无权访问你添加的内容",
+        "asksFirst": "{line}，更改前先询问"
+      },
       "none": "没有匹配的智能体。",
       "run": {
         "running": "工作中",
@@ -24257,6 +24280,7 @@
         "validate": "验证"
       },
       "viewOnly": "你可以查看此智能体。更改或运行它需要此会话的编辑权限。",
+      "giveTask": "给它一项任务",
       "cannotRun": "你可以更改 {name} 在这里的工作。运行 {name} 需要此会话的运行权限。",
       "cancelStart": "取消",
       "stale": "无法加载最新状态，正在重试。",
@@ -24303,7 +24327,7 @@
       "seeResult": "查看 {name} 做了什么",
       "checking": "正在检查结果…",
       "check": "检查结果",
-      "cannotRun": "{name} 无法在此应用中运行",
+      "makeApp": "创建一个 {name} 可以运行的应用",
       "answer": "回答 {name} 的请求",
       "saveResult": "重试保存结果",
       "savingResult": "正在保存结果…",
@@ -24315,7 +24339,7 @@
       "placeholder": "例如：把客户笔记整理成一页计划，并保持更新。",
       "readOnly": "在此权限下，{name} 可以查看会话，但不能做任何更改，只能用文字回答。",
       "model": "模型",
-      "modelAuto": "工作区默认"
+      "modelAuto": "按任务自动选择"
     },
     "acceptance": {
       "title": "完成标准",
@@ -24328,12 +24352,13 @@
     },
     "access": {
       "title": "它可以接触什么",
-      "default": "会话中的所有内容",
+      "default": "此会话中的对象",
+      "defaultLevel": "对所有对象的权限",
       "level": {
-        "none": "不可见",
-        "read": "读取",
-        "edit": "更改",
-        "ask": "更改前先询问你"
+        "none": "无权访问",
+        "read": "可以读取",
+        "edit": "可以更改",
+        "ask": "可以更改，但先询问你"
       },
       "gone": "已不在会话中的对象",
       "objectLevel": "对 {object} 的权限",
@@ -24358,7 +24383,7 @@
       "criteria": "{count, plural, =0 {没有标准} other {# 条标准}}",
       "objects": "{count, plural, =0 {没有单独规则} other {# 个对象有单独规则}}",
       "model": "模型",
-      "modelAuto": "工作区默认",
+      "modelAuto": "按任务自动选择",
       "explain": {
         "new": "此会话中尚未为 {name} 保存任何内容。",
         "unsaved": "这些更改尚未保存。运行时使用的是已保存的内容。",
@@ -24392,6 +24417,9 @@
         "agent_not_declared": "{name} 未启动：应用已不再声明此智能体。",
         "not_yours": "你不能在此会话中运行 {name}。",
         "app_failed": "{name} 未启动：应用启动失败。请打开应用查看原因。",
+        "app_stopped": "{name} 未启动：应用在就绪之前被停止，或被另一个应用取代。请再次运行 {name}。",
+        "not_assigned": "{name} 未启动：它已不再分配给此会话。请保存它在这里的工作以重新分配。",
+        "author_may_not_run": "{name} 未启动：它在这里的工作最后由无权运行智能体的人保存。请重新保存后再运行。",
         "timed_out": "{name} 未启动：应用启动时间过长。请打开应用查看原因。",
         "no_preview": "{name} 未启动：此应用是语音或模型，不会作为应用运行。",
         "nothing_to_run": "{name} 未启动：应用中还没有可运行的内容。请先在其中构建一些内容。",
@@ -24435,6 +24463,7 @@
       "nothing": "{name} 还没有在此运行过，因此没有可检查的内容。",
       "stillOpen": "{name} 尚未完成。完成后会检查结果。",
       "unsaved": "{name} 已完成，但结果未能保存。请保持此窗口打开并重试。",
+      "lost": "{name} 的结果无法保存，重试也没有用：{reason}",
       "changedSince": "{name} 在此次检查后又更改了会话。请重新检查结果。",
       "ended": {
         "succeeded": "{name} 已完成。",
@@ -24584,6 +24613,7 @@
     "noRun": "未发送任何内容：该代理在此会话中没有正在进行的运行。",
     "workforceRefused": "工作团队未接受该操作：它已停止、已超出预算，或该代理没有可取消的任务。",
     "workforceHeading": "工作团队",
+    "workforceElsewhere": "此标签页正在运行另一个应用，而一个标签页一次只能运行一个应用。请在预览中运行此应用，再在这里启动它的代理。",
     "workforceNoRun": "请先在预览中运行应用，再在这里启动它的代理。",
     "workforceStarting": "正在启动团队…",
     "workforceStarted": "团队负责人已收到目标：团队正在开始工作。",
@@ -25425,6 +25455,7 @@
       "promptModel": "关于 {name}，需要我检查什么？",
       "promptDrawing": "关于 {name} 这张图纸，需要我检查什么？",
       "noticeModel": "{name} 已读取为三维模型 —— {facets, number} 个面",
+      "noticeModelRefused": "{name} 已作为文件添加，而不是三维模型。{reason}",
       "noticeDrawing": "{name} 已读取为 CAD 图纸",
       "noticeDiagram": "{name} 已作为 {notation} 图表放入会话",
       "noticeDiagramConverted": "{name} 原为 {source} 图纸——已读取为可编辑的 {notation} 图表",
@@ -30958,6 +30989,7 @@
           "importBefore": "之前的房间仍在下方列表中，保持原样。",
           "importLeft": "由于您切换到了其他房间，“{name}”未导入。请重新选择该文件。",
           "importDropped": "因模型无法保存而未包含的物品：{n}。",
+          "importOutside": "因不是你上传的文件而未包含的图片和模型：{n}。",
           "replaceFailed": "无法打开办公室。请重试。",
           "importLeftOut": "因过大或带有可动结构，未包含在此办公室中：{names}。",
           "refusal": {
@@ -31414,10 +31446,11 @@
       "add": "添加对象",
       "select": "选择多个",
       "draw": "绘图",
-      "map": "俯视地图",
+      "systems": "系统",
+      "map": "地图",
       "tools": "问题和时间线",
       "toolsMenu": "工具",
-      "connectHint": "选择两个对象即可将它们连接",
+      "connectHint": "选择两个要连接的对象",
       "connectPair": "将{from}连接到{to}",
       "connected": "{from}已连接到{to}",
       "clear": "清除选择",
@@ -33275,6 +33308,7 @@
     "serviceFailed": "{service} 因错误而停止。",
     "runInBrowser": "在浏览器中运行",
     "runInBrowserHint": "在此标签页中启动应用的各项服务，并使用它自己的数据库。不会在服务器上运行任何内容。",
+    "elsewhere": "此标签页正在运行另一个应用，而一个标签页一次只能运行一个应用。再次运行此应用后，另一个应用会停止。",
     "stopped": "应用已停止——编辑器接管了浏览器运行时。再次运行即可在此查看。",
     "detached": "所有服务都已从此预览分离——容器仍在运行。重新连接其中一个即可在此查看。",
     "serviceState": {
@@ -33300,6 +33334,7 @@
       "noContainerPreview": "没有容器正在提供实时预览。",
       "blueprintUnavailable": "无法读取应用蓝图。",
       "runtimeUnavailable": "运行时无法启动。",
+      "runtimeInUse": "有代理正在运行中的应用里工作。请等它完成后再启动此应用。",
       "superseded": "一次更新的运行取代了这次运行。",
       "staleClient": "Builderforce 的部分内容无法加载：已部署新版本，或者您处于离线状态。需要时页面会自动重新加载——如果没有，请在联网后手动刷新页面。"
     }
@@ -33945,7 +33980,6 @@
     "title": "画布：{name}",
     "selectAria": "选择画布",
     "canvases": "画布",
-    "untitled": "未命名画布",
     "unsavedLabel": "尚未保存",
     "unsavedHint": "保存在此浏览器中",
     "recentLabel": "最近",
@@ -34081,7 +34115,6 @@
     "pendingNeedsRole": "这些画布仅保存在此浏览器中。将其保存到此工作区需要贡献者或更高角色。",
     "pendingBadge": "尚未保存",
     "boardsFailed": "无法加载此设备上的会话。",
-    "untitled": "未命名画布",
     "signedOutSubtitle": "你在此浏览器中创建的会话。登录后即可保存它们，并查看工作区中的全部内容。",
     "startLocalCanvas": "+ 新建画布",
     "media": {
@@ -34205,7 +34238,6 @@
     "renameAria": "重命名此会话",
     "nameKept": "“{title}”是未命名会话的默认名称，因此名称没有更改。",
     "closeAria": "关闭此会话（仍保留在“所有会话”中）",
-    "untitled": "未命名画布",
     "draft": "草稿",
     "draftHint": "仅保存在此浏览器中 —— 登录后才会保留",
     "signInToKeep": "登录以保存你的工作",
@@ -34215,7 +34247,6 @@
     "connecting": "正在连接…"
   },
   "shellPanel": {
-    "crumb": "工作区",
     "title": "面板"
   },
   "slideOutPanel": {
@@ -45156,6 +45187,7 @@
     "launch": "启动智能体",
     "hint": "应用自身的智能体，来自其清单。在你给它们分配工作之前，什么都不会运行。",
     "failed": "智能体无法启动：{message}",
+    "notRunning": "此应用尚未运行，因此它的智能体没有工作的地方。请先在预览中运行它，再启动智能体。",
     "noModel": "本次启动没有 AI 资源，因此其智能体无法访问模型。请在清单中添加 `ai` 资源。"
   },
   "composerCommands": {
@@ -45753,11 +45785,31 @@
     "offerSessionAgents": "会话的智能体",
     "offerTowns": "城镇",
     "townsHeading": "城镇",
+    "placeBack": "返回{name}",
+    "placeWider": "加宽",
+    "placeNarrower": "收窄",
+    "townSign": "{name}镇",
+    "townSignAccount": "我的账户",
+    "codeTools": "问题、颜色和高度",
     "offerControls": "撤销、共享和会话菜单",
     "offerSessions": "地面上的会话",
     "absentOnWeb": "打开 builderforce.ai 即可使用。",
     "tabSessions": "所有会话",
     "emptySessions": "还没有会话",
+    "tabSystems": "系统和独立对象",
+    "tabMap": "世界地图",
+    "emptySystems": "地面上还没有对象",
+    "emptyMap": "地面上还什么都没有",
+    "systemsFind": "查找对象",
+    "systemNamed": "{name} 系统",
+    "systemsIndependent": "独立对象",
+    "systemSelect": "选择{name}的全部对象",
+    "systemSelectAll": "全选",
+    "systemsNone": "没有叫这个名称的对象",
+    "groundFly": "飞往{name}",
+    "mapHint": "选择一个地点或对象即可飞往那里。",
+    "mapHere": "您正在看这里",
+    "connectFirst": "请选择第一个对象，或按 Esc 取消。",
     "sessionsOnGround": "地面上的会话",
     "sessionsOffGround": "不在地面上",
     "sessionEnter": "进入{name}",

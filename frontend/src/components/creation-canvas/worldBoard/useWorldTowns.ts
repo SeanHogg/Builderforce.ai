@@ -7,7 +7,10 @@ import { useNewCanvas } from '@/components/navigation/useNewCanvas';
 import { useOptionalAuth } from '@/lib/AuthContext';
 import { hrefReachable, useNavPlaces } from '@/lib/destinations/useNavPlaces';
 import type { Stage } from '@/lib/navGroups';
-import { besideSessions, firstReachable, IDEA_ROWS, railRows, type Place, type PlaceView } from '@/lib/navPlaces';
+import { appBuildingId, MOST_APP_BUILDINGS } from '@/lib/canvas/appBuilding';
+import { useInstalledCapabilityApps } from '@/lib/marketplace/useInstalledCapabilityApps';
+import { AREA_ICONS, besideSessions, firstReachable, groundRows, IDEA_ROWS, railRows, type Place, type PlaceView } from '@/lib/navPlaces';
+import { useViewerSession } from '@/lib/viewerSession';
 
 interface TownDef { id: TownId; stage: Stage; hue: TownHue }
 
@@ -29,9 +32,14 @@ interface TownInputs {
   go(href: string): void;
   /** Starts a new session. */
   create(): void;
+  /** The workspace's installed apps, each by the name a person reads. */
+  apps?: readonly { id: string; name: string; icon: string; homePath: string }[];
 }
 
-interface Standing { id: string; labelKey: string; icon: string; needs: number; open(): void }
+interface Standing extends Pick<WorldTownPlace, 'ground'> { id: string; labelKey: string; icon: string; needs: number; open(): void }
+
+/** Ground of the World opens nothing: the World flies to it by itself. */
+const FLOWN_TO = () => undefined;
 
 /** What stands in a town: the places the menu lists. My account lists its sections, those the menu leaves to the account menu too. */
 function standingIn(stage: Stage, { places, needs, reachable, go, create }: TownInputs): Standing[] {
@@ -44,27 +52,40 @@ function standingIn(stage: Stage, { places, needs, reachable, go, create }: Town
   const others = besideSessions(rows);
   // As the menu: Idea's sessions are its own rows, where the account has them.
   const sessions = others.length < rows.length ? IDEA_ROWS.map(({ href, ...row }) => ({ ...row, needs: 0, open: href === null ? create : () => go(href) })) : [];
-  return [...sessions, ...others.map(({ id, labelKey, icon, placeId, views }) => ({ id, labelKey, icon, needs: needs.get(placeId) ?? 0, open: openOne(views) }))];
+  const ground = rows.length > 0 ? groundRows(stage).map(({ id, labelKey, icon, ground: of }) => ({ id, labelKey, icon, needs: 0, ground: of, open: FLOWN_TO })) : [];
+  return [...ground, ...sessions, ...others.map(({ id, labelKey, icon, placeId, views }) => ({ id, labelKey, icon, needs: needs.get(placeId) ?? 0, open: openOne(views) }))];
 }
+
+/** The installed apps stand in Reach Town after its own places, as the menu lists them. */
+const appsStanding = ({ apps = [], go }: TownInputs): WorldTownPlace[] => apps.slice(0, MOST_APP_BUILDINGS)
+  .map(({ id, name, icon, homePath }) => ({ id: appBuildingId(id), name, icon, open: () => go(homePath) }));
 
 /** The towns of the World from the menu's own registry (`navPlaces`): a place this account does not have is not there. */
 export function townsOf(inputs: TownInputs): WorldTown[] {
   const { places, needs, nameOf } = inputs;
   return TOWNS.map(({ id, stage, hue }) => ({
-    id, hue, name: nameOf(`stage.${stage}`), needs: townNeeds(needs, places, stage),
-    places: standingIn(stage, inputs).map(({ labelKey, ...row }): WorldTownPlace => ({ ...row, name: nameOf(labelKey) })),
+    id, hue, icon: stage === 'admin' ? 'person' : AREA_ICONS[stage], name: nameOf(`stage.${stage}`), needs: townNeeds(needs, places, stage),
+    places: [
+      ...standingIn(stage, inputs).map(({ labelKey, ...row }): WorldTownPlace => ({ ...row, name: nameOf(labelKey) })),
+      ...(stage === 'reach' ? appsStanding(inputs) : []),
+    ],
   })).filter((town) => town.places.length > 0);
 }
 
 export function useWorldTowns(): WorldTown[] {
   const t = useTranslations('nav');
   const router = useRouter();
-  const isAuthenticated = useOptionalAuth()?.isAuthenticated === true;
+  // Without the web's own sign-in (the editor), a workspace the host handed over is being signed in.
+  const auth = useOptionalAuth();
+  const { hasTenant } = useViewerSession();
+  const isAuthenticated = auth ? auth.isAuthenticated : hasTenant;
   const { groups, places } = useNavPlaces();
   const needs = usePlaceNeeds(groups, places);
   const { newCanvas } = useNewCanvas();
+  const installed = useInstalledCapabilityApps(), named = useTranslations('apps');
+  const apps = useMemo(() => installed.map(({ id, nameKey, homePath }) => ({ id, name: named(`${nameKey}.name` as never), icon: nameKey, homePath })), [installed, named]);
   return useMemo(() => townsOf({
-    places, needs, nameOf: (key) => t(key as never), reachable: (href) => hrefReachable(href, isAuthenticated), go: (href) => router.push(href),
+    places, needs, apps, nameOf: (key) => t(key as never), reachable: (href) => hrefReachable(href, isAuthenticated), go: (href) => router.push(href),
     create: () => { void newCanvas(); },
-  }), [places, needs, t, isAuthenticated, router, newCanvas]);
+  }), [places, needs, apps, t, isAuthenticated, router, newCanvas]);
 }

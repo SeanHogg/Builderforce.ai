@@ -1,26 +1,24 @@
 import * as vscode from "vscode";
-import { routeRunAutoApprove, routeRunConfirm, routeRunPause, routeRunSteer, routeRunStart, routeRunStop } from "../agents/runVerbRouter";
 import { logLine } from "../diagnostics/errorReporter";
 import { getEditorContext, watchEditorContext } from "../context/editorContext";
 import { detectPendingChanges, watchPendingChanges } from "../git/gitChanges";
 import { hostPageEngines } from "../panels/pageEngineBridge";
 import type { WorkspaceCanvasSession } from "./workspaceSession";
+import { onOpenSession, sessionNote } from "./openSession";
 import { WorkspaceDraft } from "./workspaceDraft";
 import { postToWebview, respondToWebview, type WebviewOwner } from "../panels/webviewHostBridge";
 import { buildWorkspaceInit, type WorkspaceEntrySurface } from "./workspaceInit";
 import { createLateRepushLimit } from "./initBudget";
 import { LocalFetchProxy } from "../tools/localFetchProxy";
-import { hostAttachmentIngress } from "../host/hostIngress";
 import type { ComposerCommandsInit } from "@seanhogg/builderforce-brain-embedded/composerCommands";
-import { COMPOSER_COMMANDS_FRAME, type ComposerCommandsFrame } from "../panels/bridgeProtocol";
+import { COMPOSER_COMMANDS_FRAME, OPEN_SESSION_FRAME, type ComposerCommandsFrame } from "../panels/bridgeProtocol";
 import { messageOf } from "../shared/messageOf";
-import { openAgentSettings } from "../agents/openAgentSettings";
-import { localAgentServices } from "../agents/localAgentServices";
-import { writeAgentFlow } from "../agents/agentFlowSettings";
 import { handleFailoverMessage } from "./workspaceFailoverHandlers";
 import { handlePreferenceMessage } from "./workspacePreferenceHandlers";
+import { handleModelMessage } from "./workspaceModelHandlers";
 import { handleOpenMessage } from "./workspaceOpenHandlers";
 import { handleRequestMessage } from "./workspaceRequestHandlers";
+import { handleRunMessage } from "./workspaceRunHandlers";
 import { handleEnvironmentMessage, launcherEnvironmentsFrame } from "./workspaceEnvironmentHandlers";
 import { registerLauncherEnvironments } from "../composerCommands/launcherEnvironments";
 import { launcherEnvironmentText } from "../composerCommands/launcherEnvironmentText";
@@ -85,14 +83,15 @@ function registerSurfaceLauncherEnvironments(): void {
  * host can do: run the agent loop, touch the workspace and editor, proxy on-device
  * model runtimes, and mint the tenant token.
  *
- * This class owns the surface's lifecycle and the run verbs; the stateless message groups
- * (`workspaceOpenHandlers`, `workspaceRequestHandlers`, `workspaceFailoverHandlers`) answer the rest.
+ * This class owns the surface's lifecycle; the stateless message groups (`workspaceRunHandlers`, `workspaceModelHandlers`,
+ * `workspaceOpenHandlers`, `workspaceRequestHandlers`, `workspaceFailoverHandlers`) answer the rest.
  */
 export class WorkspaceSurface implements vscode.Disposable {
   private readonly disposables: vscode.Disposable[] = [];
   private readonly localFetch: LocalFetchProxy;
   /** The local draft, while the session is one. */
   private readonly draft: WorkspaceDraft;
+  private readonly noteSession = sessionNote();
   /** Intents received before the webview can receive them. */
   private readonly pendingIntents: BrainIntent[] = [];
   private ready = false;
@@ -121,6 +120,7 @@ export class WorkspaceSurface implements vscode.Disposable {
     this.disposables.push(
       this.localFetch,
       this.draft,
+      onOpenSession(() => this.post({ type: OPEN_SESSION_FRAME })),
       // The canvas picks its palette from the editor theme; re-push init so a theme
       // switch is reflected without reopening the surface.
       vscode.window.onDidChangeActiveColorTheme(() => this.refresh()),
@@ -210,50 +210,6 @@ export class WorkspaceSurface implements vscode.Disposable {
         for (const intent of this.pendingIntents.splice(0)) this.sendIntent(intent);
         if (this.host.boardBeside) void this.sendInit();
         break;
-      // The run verbs, forwarded to the host-owned loop. `run.start` is fire-and-forget
-      // here: the host answers with `run.settled` / `run.failed` when the loop ends,
-      // which can be minutes later — far past any request timeout.
-      case "run.start":
-        routeRunStart(msg.run, hooks);
-        break;
-      case "run.stop":
-        routeRunStop(msg.chatId, hooks);
-        break;
-      case "run.pause":
-        routeRunPause(msg.chatId, msg.paused === true, hooks);
-        break;
-      case "run.confirm":
-        routeRunConfirm(msg.chatId, msg.ok === true, hooks);
-        break;
-      // The composer's local-agent picker: register one in the settings, or look for newly installed ones (the registry's change re-pushes init).
-      case "localAgents.manage":
-        void openAgentSettings();
-        break;
-      case "localAgents.refresh":
-        localAgentServices(this.ctx).registry.refresh();
-        break;
-      // The composer's Agents menu: persist the policy; the setting's change re-pushes `init` (extension.ts), so every surface agrees.
-      case "agentFlow.set":
-        void writeAgentFlow(msg.policy).catch((error) => logLine(`[agent flow] could not save the policy: ${messageOf(error)}`));
-        break;
-      case "run.steer":
-        routeRunSteer(msg, hooks, (text, files) => hostAttachmentIngress(this.ctx.secrets).withInlined(text, files));
-        break;
-      case "run.clearError":
-        if (typeof msg.chatId === "number") hooks.runHost?.clearError(msg.chatId);
-        break;
-      case "run.resync":
-        if (typeof msg.chatId === "number") hooks.runHost?.resync(msg.chatId);
-        break;
-      // A dismiss, or the ack of a run the webview resumed through the composer: ONE idempotent journal write.
-      case "run.acknowledgeInterrupted":
-        if (typeof msg.runId === "string") void hooks.runHost?.acknowledgeInterrupted?.(msg.runId);
-        break;
-      // Scoped to the chat the surface is showing: several chats run at once out in the
-      // host, and a switch flipped in one must not answer a confirm parked in another.
-      case "run.autoApprove":
-        routeRunAutoApprove(msg.chatId, msg.on === true, hooks);
-        break;
       case "project.select":
         hooks.onSelectProject?.(typeof msg.projectId === "number" ? msg.projectId : null);
         break;
@@ -277,36 +233,11 @@ export class WorkspaceSurface implements vscode.Disposable {
       case "llm.abort":
         this.localFetch.abort(msg.id);
         break;
-      // The webview answering the host's page-engine requests (see pageEngineBridge.ts).
-      case "pageEngine.probed":
-      case "pageEngine.chunk":
-      case "pageEngine.end":
-      case "pageEngine.error":
-      case "pageEngine.alive":
-        hostPageEngines.receive(msg);
-        break;
-      case "modelFile.prewarm":
-        // A failed or absent host cannot grant permission to start a second engine.
-        this.respond(msg.id, true, await hooks.prewarmModel?.().catch(() => true) ?? true);
-        break;
-      // The webview's bfi model store, backed by the host's file cache (hostBfi/modelFileServer.ts).
-      case "modelFile.status":
-      case "modelFile.open":
-      case "modelFile.read":
-      case "modelFile.remove":
-      case "modelFile.download":
-      case "modelFile.support":
-      case "modelFile.close":
-      case "modelFile.cancel":
-        hooks.modelFiles?.handle(msg, {
-          respond: (id, ok, result, error) => this.respond(id, ok, result, error),
-          post: (m) => this.post(m),
-          owner: this,
-        });
-        break;
       default: {
         // Everything stateless: the open/command messages, the request/response ones and the failover preference.
         const env = this.handlerEnv();
+        if (handleRunMessage(msg, env)) break;
+        if (await handleModelMessage(msg, env, this)) break;
         if (await this.draft.handle(msg)) break;
         if (await handleOpenMessage(msg, env)) break;
         if (await handleRequestMessage(msg, env)) break;
@@ -370,6 +301,7 @@ export class WorkspaceSurface implements vscode.Disposable {
         onBuilt: (hadLate) => { if (seq === this.initSeq) this.lateRepush.built(hadLate); },
       });
       if (seq !== this.initSeq) return this.latestInit;
+      if (live.has(this) && init?.session) this.noteSession(init.session);
       if (live.has(this)) this.post(this.host.frame ? this.host.frame(init) : init);
     })();
     this.latestInit = run;

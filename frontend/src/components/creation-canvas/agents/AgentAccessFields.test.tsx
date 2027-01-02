@@ -30,8 +30,8 @@ afterEach(cleanup);
 
 it('regression: every object of the session is in one list, each to change, read or not see', () => {
   show();
-  expect(screen.getAllByRole('combobox').map((box) => box.getAttribute('aria-label'))).toEqual(['Everything in the session', 'Access to The budget', 'Access to The plan']);
-  expect([...screen.getByRole('combobox', { name: 'Access to The plan' }).querySelectorAll('option')].map((option) => option.textContent)).toEqual(['Change', 'Read', 'Cannot see']);
+  expect(screen.getAllByRole('combobox').map((box) => box.getAttribute('aria-label'))).toEqual(['Access to every object', 'Access to The budget', 'Access to The plan']);
+  expect([...screen.getByRole('combobox', { name: 'Access to The plan' }).querySelectorAll('option')].map((option) => option.textContent)).toEqual(['Can change', 'Can read', 'No access']);
   choose('Access to The budget', 'none');
   expect(latest.objects).toEqual({ aaaa: 'none' });
 });

@@ -1,19 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { CreationCanvas } from '@/components/creation-canvas/CreationCanvas';
-import { sanitizeCanvasSurface } from '@/lib/canvasSurfaces';
 import { getToken, onInit, onTokenChange, post, refreshToken, type InitData } from './bridge/vscodeBridge';
 import { useBoardAuth } from './canvas/useBoardAuth';
 import { BoardAuthNotice } from './canvas/BoardAuthNotice';
 import { invalidateGatewayModelOptions } from '@seanhogg/builderforce-brain-embedded';
 import { CanvasBoundary } from './screens/CanvasBoundary';
-import { HostScopeProviders } from './canvas/HostScopeProviders';
 import { CanvasScreenProviders } from './canvas/CanvasScreenProviders';
 import { panelInit } from './canvas/panelInit';
 import { makeT } from './chat/chatLabels';
 import { gatewayOnlyView, rootGate, type RootGate } from './auth/signedOutGate';
 import { ConnectionStrip } from './auth/ConnectionStrip';
 import { ParkedWorkspaceNotice } from './auth/ParkedWorkspaceNotice';
-import { VsCodeChatSurface } from './chat/VsCodeChatSurface';
+import { EditorBoard } from './canvas/EditorBoard';
+import { EditorChat } from './canvas/EditorChat';
 import { ModelStudioScreen } from './screens/ModelStudioScreen';
 import { codeAnalysisSource } from '@/lib/knowledge/codeAnalysisSource';
 import type { CodeAnalysisComparison, ViewSpec } from '@builderforce/agent-tools';
@@ -118,7 +116,7 @@ function WorkspaceScreen({ init, connectionFailure }: { init: InitData; connecti
       {/* The sidebar chat view holds the conversation only — its board opens in the
           visualization panel beside it, so nothing is drawn above the chat. */}
       <ConnectionStrip failure={connectionFailure}>
-        {init.boardBeside ? <VsCodeChatSurface init={init} /> : <BoardWithChat init={init} />}
+        {init.boardBeside ? <EditorChat init={init} /> : <BoardWithChat init={init} />}
       </ConnectionStrip>
     </CanvasScreenProviders>
   );
@@ -140,7 +138,7 @@ function BoardWithChat({ init }: { init: InitData }) {
    * session left someone staring at "No Creation Session is open." with a working
    * agent sitting behind it, unreachable.
    */
-  const chat = <VsCodeChatSurface init={init} />;
+  const chat = <EditorChat init={init} />;
 
   return board.state === 'ready' ? (
     <CanvasBoundary
@@ -151,23 +149,7 @@ function BoardWithChat({ init }: { init: InitData }) {
     >
       {/* Inside the boundary and the token gate: the scope providers read the
           workspace token on mount, and a failure in one still leaves the chat. */}
-      <HostScopeProviders projectId={init.project?.id ?? null}>
-        <CreationCanvas
-          sessionId={session!.id}
-          // A board with no account behind it cannot be written to the
-          // gateway — every read would 401 — so it persists in this panel,
-          // exactly as the signed-out chat transcript already did.
-          persistence={session!.durable === false ? 'local' : 'server'}
-          initialSurface={sanitizeCanvasSurface(init.surface)}
-          initialFocusId={session!.focusId}
-          focusRequest={session!.focusRequest}
-          // WRAPPED, because where the conversation sits is the canvas's
-          // business and not the chat's: the same component also renders
-          // standalone when no board could be drawn, and it must not carry a
-          // box positioned against a board that is not there.
-          hostSurfaces={{ chat: <div className="bf-canvas-chat-surface">{chat}</div> }}
-        />
-      </HostScopeProviders>
+      <EditorBoard init={init} session={session!} chat={chat} />
     </CanvasBoundary>
   ) : board.state === 'none' ? chat : (
     <div className="bf-degraded-shell">

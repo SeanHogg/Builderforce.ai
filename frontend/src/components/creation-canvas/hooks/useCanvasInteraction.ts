@@ -48,7 +48,7 @@ export function useCanvasInteraction() {
       setNotice(t('worldBar.connected', { from: nameOf(connection.source), to: nameOf(connection.target) }));
       return;
     }
-    const outlet =from?.data.kind === 'flowStep'
+    const outlet = from?.data.kind === 'flowStep'
       ? outletForHandle(stepKindOf(from.data), stepConfigOf(from.data), connection.sourceHandle)
       : null;
     setEdges((current) => addEdge({ ...connection, id: crypto.randomUUID(), ...edgeVisuals(connectionStyle), data: { connectionKind, connectionStyle }, label: outlet?.name || connectionKind }, current));

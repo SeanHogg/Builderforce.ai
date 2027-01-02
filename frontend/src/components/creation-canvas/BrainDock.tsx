@@ -1,7 +1,6 @@
-import { useRef, type CSSProperties, type ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { usePointerResize } from '@/lib/usePointerResize';
-import { usePublishBrainDockLive } from '@/lib/canvas/usePublishBrainDockLive';
 import { SurfaceHeader } from '@seanhogg/builderforce-brain-ui';
 import styles from './styles/brain.module.css';
 import shellStyles from './CreationCanvas.module.css';
@@ -83,11 +82,6 @@ export function BrainDock({
 }: BrainDockProps) {
   const t = useTranslations('creationCanvas');
 
-  // Tell a destination panel where this dock's right edge is, so it can open BESIDE the
-  // Brain instead of over it — see `usePublishBrainDockLive` for what is measured, when.
-  const dockRef = useRef<HTMLElement>(null);
-  usePublishBrainDockLive(dockRef, side, width);
-
   // Dragging the inner edge. The delta is inverted for a right-hand surface, where
   // pulling left makes it wider. Only the settled width is persisted, so a drag
   // does not write localStorage (or a preference signal) on every pointer move.
@@ -122,7 +116,6 @@ export function BrainDock({
         onClick={onClose}
       />
       <aside
-        ref={dockRef}
         className={shellStyles.brainDock}
         data-side={side}
         data-size={size}

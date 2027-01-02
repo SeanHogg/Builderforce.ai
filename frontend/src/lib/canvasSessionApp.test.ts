@@ -4,6 +4,7 @@ import {
   appCardSignature,
   boundCanvasBuilds,
   canvasAppLocalKey,
+  cardOfWorkspace,
   claimableStarter,
   entryRedirectPage,
   newAppTakesPrimary,
@@ -37,6 +38,13 @@ describe('sessionApps', () => {
     expect(apps.map((app) => [app.nodeId, app.store.kind])).toEqual([['a', 'server'], ['bb', 'local']]);
     expect(apps[0].store.id).toBe(901);
     expect(apps[1].store.id).toBe('local:key-bb');
+  });
+
+  it('of the cards that hold one workspace, the one the App surface runs stands for it', () => {
+    const cards = [serverBuild('a'), serverBuild('b'), serverBuild('ccc', { appPrimary: true })];
+    expect(cardOfWorkspace(cards, 901)).toBe('a');
+    expect(cardOfWorkspace(withPrimaryApp(cards, 'b'), '901')).toBe('b');
+    expect(cardOfWorkspace(cards, 5)).toBeUndefined();
   });
 
   it('keeps ONE store object per workspace, so the workspace does not restart on a board change', () => {

@@ -2516,7 +2516,8 @@ html[data-theme='light'] .nebula {
    header, a tab strip and no content at all. Measuring the drawer is what the
    rules always meant anyway: "how wide is the panel, before the index has
    claimed its share". */
-.slide-panel-drawer {
+.slide-panel-drawer,
+.place-page {
   container-type: inline-size;
   container-name: slide-panel;
 }
@@ -3803,14 +3804,7 @@ select.input option {
   to { transform: translateX(0); }
 }
 
-/* A panel ANCHORED beside the Brain (`SlideOutPanel` `anchorStart`) opens out of the
-   dock's edge rather than in from the viewport's, and while its grip is dragged it
-   follows the pointer with no easing and no text selection. */
-@keyframes panelAnchoredIn {
-  from { transform: translateX(-14px); opacity: 0; }
-  to { transform: translateX(0); opacity: 1; }
-}
-.slide-panel-drawer[data-anchored='true'] { animation-name: panelAnchoredIn; }
+/* While its grip is dragged a panel follows the pointer with no easing and no text selection. */
 .slide-panel-drawer[data-dragging='true'] { animation: none; transition: none; user-select: none; }
 
 /* The resize grip (design `#pGrip`): an 8px strip on the edge that faces the stage, a
@@ -5218,12 +5212,11 @@ select.input option {
 }
 
 /* ---------------------------------------------------------------------------
-   Stage + panel (PRD 21 §3.1)
+   Stage + page (PRD 21 §3.1)
    ---------------------------------------------------------------------------
-   The board is mounted once and kept; a destination opens as a panel OVER it
-   rather than replacing it. Layout only — the stage declares its own palette
-   (the board is palette-independent by convention) and the panel is shell-themed
-   by `SlideOutPanel`, so neither sets a colour here.
+   The board is mounted once and kept; a destination opens in the World's left
+   panel rather than replacing it. The stage declares its own palette (the board
+   is palette-independent by convention), so it sets no colour here.
    --------------------------------------------------------------------------- */
 .stage-split {
   position: relative;
@@ -5255,10 +5248,25 @@ select.input option {
   padding: 0;
 }
 
-/* The panel portals to <body>, so it claims no row here — the stage keeps the
-   whole split and the panel floats over it. On a narrow screen the panel is
-   full-bleed by its own `max-width: 100%`, so the board is simply behind it;
-   it is still mounted, which is what the person is actually keeping. */
+/* A page that is open over the World (`PlaceInWorld`), in an element of its own. It stands in the World's left panel; until the World
+   has loaded it stands over the World's place, under the header. */
+.place-page {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--panel-drawer-bg);
+  color: var(--text-primary);
+}
+.place-page-base {
+  position: absolute;
+  inset: var(--aw-header-height, 52px) 0 0;
+  z-index: 1;
+  display: flex;
+}
+.place-page-base:empty { display: none; }
 
 /* ============================================================
    PRD 21 §2.6 rule 6 — reduced motion, enforced globally
@@ -5574,7 +5582,7 @@ select.input option {
 }
 
 /* The panel's width control (PRD 21 §11.4.4). Three steps, matching the three
-   named widths — `panelWidth()` picks the default, the reader picks the answer.
+   named widths — the caller picks the default, the reader picks the answer.
    The glyph is a proportional bar rather than an icon so the control reads as
    "how much of the screen", which is the thing being chosen. */
 .ui-panel-width {

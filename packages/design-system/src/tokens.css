@@ -148,6 +148,12 @@
   --stage-del-bg: rgb(248 81 73 / 13%);
   --stage-glass: rgb(22 26 32 / 88%);
   --stage-shadow: 0 8px 28px rgb(0 0 0 / 45%);
+  /* The bars that float over the ground (the object bar, the camera column): the mockup's `#townbar` and `#zoomrail`. */
+  --stage-bar-bg: rgb(15 31 51 / 96%);
+  --stage-bar-text: #e7f1ff;
+  --stage-bar-border: #455a71;
+  --stage-bar-line: #32435c;
+  --stage-bar-shadow: 0 5px 18px rgb(0 19 33 / 23%);
   /* The keyboard-focus and selection ring on the stage: the mockup's cyan, distinct from the blue accent. */
   --stage-focus: #8fd3ff;
   /* The Agent World's two tones with no `--bf-*` role: a recovering agent, and the desk it sits at. */
@@ -174,18 +180,103 @@
   --stage-paper-rule: #d8dde3;
   --stage-paper-bar: #9db8ea;
   --stage-paper-accent: #1f5fd6;
-  /* The island at night: the sea inwards to the sand and the grass, then the trees and the lamps. */
-  --stage-sea-deep: #0d2c3d;
-  --stage-sea: #11455a;
-  --stage-shallows: #1b6676;
-  --stage-foam: #7fb4ba;
-  --stage-sand-wet: #6a5a40;
-  --stage-sand: #83714f;
-  --stage-meadow: #24382f;
-  --stage-pine: #2b5f4a;
-  --stage-bark: #6b5440;
+  /* The island (the systems mockup's `coast()`): the SAME in both themes, as the mockup's is; the fog and the light make the
+     night. First the ground, one tone for each band from the open sea inland. */
+  --stage-sea-deep: #146ca2;
+  --stage-sea: #138bb1;
+  --stage-sea-bright: #1aacca;
+  --stage-shallows: #41cdd1;
+  --stage-surf: #86e4d9;
+  --stage-foam: #d7fbec;
+  --stage-sand-wet: #e1b177;
+  --stage-sand: #f4ce91;
+  --stage-sand-dry: #ffe0a0;
+  --stage-dune: #c7ae6e;
+  --stage-meadow-edge: #96bb70;
+  --stage-meadow: #67b778;
+  --stage-meadow-mid: #479469;
+  --stage-meadow-deep: #30775e;
+  --stage-woodland: #215549;
+  --stage-tuft: #93c962;
+  --stage-tuft-deep: #518d59;
+  --stage-pebble: #ecc184;
+  --stage-glint: #aaf4ec;
+  --stage-glint-deep: #60d6df;
+  /* The pines, in two palettes of three tiers, and the palms. */
+  --stage-pine-deep: #12544b;
+  --stage-pine: #16715c;
+  --stage-pine-light: #3c9971;
+  --stage-fir-deep: #174540;
+  --stage-fir: #1a6053;
+  --stage-fir-light: #227e66;
+  --stage-pine-shade: #205943;
+  --stage-bark: #754634;
+  --stage-palm-deep: #319361;
+  --stage-palm-leaf: #75bd52;
+  --stage-palm-bark: #9c5c35;
+  --stage-palm-shade: #d2a972;
+  /* The beach: rocks, the pier, parasols with their loungers, and the boats. */
+  --stage-rock: #586974;
+  --stage-rock-light: #7d8d9a;
+  --stage-plank: #c88351;
+  --stage-plank-light: #e1a56d;
+  --stage-pile: #925733;
+  --stage-parasol-coral: #fa7562;
+  --stage-parasol-red: #ff6a73;
+  --stage-parasol-blue: #648cfb;
+  --stage-parasol-pole: #885538;
+  --stage-lounger: #fff3d0;
+  --stage-hull: #f4f1df;
+  --stage-mast: #673820;
+  --stage-sail: #fffcdb;
+  --stage-sail-stripe: #fc805a;
+  /* The roads between the towns: these do follow the theme. */
+  --stage-town-road: #17263f;
+  --stage-town-road-edge: #3f5c87;
+  --stage-town-road-dash: #9db8da;
   --stage-lamp-light: #ffd48a;
-  --stage-account: #22b8c7;
+  --stage-account: #4fd8c4;
+  /* A board's objects in the World: their platform from the ground up, the marks on their models, the colour each family wears.
+     The same in both themes, as the mockup's are. */
+  --stage-object-base: #0f1c33;
+  --stage-object-deck: #20324e;
+  --stage-object-band: #384c6b;
+  --stage-object-top: #506886;
+  --stage-object-ink: #132644;
+  --stage-object-paper: #fff1ce;
+  --stage-object-pale: #dbe8ff;
+  --stage-object-chat: #6199ff;
+  --stage-object-data: #47dcba;
+  --stage-object-chart: #ae89ff;
+  --stage-object-document: #ffae4b;
+  --stage-object-website: #f885a3;
+  /* The streets between them, and the line along a session's border. */
+  --stage-street-bed: #475e7e;
+  --stage-street: #1d2b42;
+  --stage-street-edge: #6495cf;
+  --stage-street-dash: #9ab4d1;
+  --stage-street-arrow: #84eaff;
+  --stage-session-line: #ffffff;
+  /* The signs on the ground (a session's, an object's name): the same dark plate in both themes. */
+  --stage-sign: rgb(12 27 46 / 97%);
+  --stage-sign-text: #f4f8ff;
+  --stage-sign-muted: #a9bdd6;
+  --stage-sign-rule: #415674;
+  /* The towns (the systems mockup's `TINT`): the plate they lie on and what their places are built of. */
+  --stage-town-cliff: #13223b;
+  --stage-town-slab: #2a4063;
+  --stage-town-pad: #48608a;
+  --stage-town-wall: #e4ecfb;
+  --stage-town-grey: #93a9cb;
+  --stage-town-slate: #33476b;
+  --stage-town-ink: #17233c;
+  --stage-town-lit: #ffe3a1;
+  --stage-town-gold: #f5b942;
+  --stage-town-wood: #b07a4e;
+  --stage-town-red: #f2655f;
+  --stage-town-glass: #8ed3ff;
+  --stage-town-leaf: #1c7a72;
+  --stage-town-leaf-light: #38b394;
   /* The room's palette (dark). WebGL cannot read a `var()`, so `readTokenColors` resolves these. */
   --stage-room-sky: #141821;
   --stage-room-floor: #343e4c;
@@ -241,6 +332,15 @@ html[data-theme='light'] {
   --stage-fog: #eef1f5;
   --stage-glass: rgb(255 255 255 / 92%);
   --stage-shadow: 0 8px 24px rgb(20 30 50 / 16%);
+  --stage-sign-bg: rgb(255 255 255 / 95%);
+  --stage-sign-text: #14233f;
+  --stage-sign-border: #b4c0cf;
+  --stage-sign-shadow: 0 4px 16px rgb(20 35 63 / 15%);
+  --stage-bar-bg: rgb(255 255 255 / 95%);
+  --stage-bar-text: #14233f;
+  --stage-bar-border: #c8d1dc;
+  --stage-bar-line: #d5dce5;
+  --stage-bar-shadow: 0 5px 18px rgb(20 35 63 / 15%);
   /* The input box (light): a white card on slate. */
   --bf-field: #ffffff;
 
@@ -263,17 +363,25 @@ html[data-theme='light'] {
   --stage-add-bg: rgb(26 127 55 / 12%);
   --stage-del-bg: rgb(198 40 40 / 10%);
   --stage-focus: #0a58ca;
-  --stage-sea-deep: #138bb1;
-  --stage-sea: #1aacca;
-  --stage-shallows: #41cdd1;
-  --stage-foam: #d7fbec;
-  --stage-sand-wet: #e1b177;
-  --stage-sand: #f4ce91;
-  --stage-meadow: #b6d3ab;
-  --stage-pine: #2f8460;
-  --stage-bark: #7a5a3c;
+  --stage-town-road: #8797ae;
+  --stage-town-road-edge: #dbe4ef;
+  --stage-town-road-dash: #ffffff;
   --stage-lamp-light: #ffcf7a;
   --stage-account: #0e7f8c;
+  --stage-town-cliff: #a9b9c6;
+  --stage-town-slab: #dce5f1;
+  --stage-town-pad: #ffffff;
+  --stage-town-wall: #ffffff;
+  --stage-town-grey: #a9bad3;
+  --stage-town-slate: #5b7093;
+  --stage-town-ink: #2b3a57;
+  --stage-town-lit: #ffd987;
+  --stage-town-gold: #f0ad2d;
+  --stage-town-wood: #b9855a;
+  --stage-town-red: #e8574f;
+  --stage-town-glass: #8ccdf7;
+  --stage-town-leaf: #2f9470;
+  --stage-town-leaf-light: #57bd8b;
   --stage-recovering: #8250df;
   --stage-desk: #8a6a45;
   --stage-room-sky: #dbe3f0;

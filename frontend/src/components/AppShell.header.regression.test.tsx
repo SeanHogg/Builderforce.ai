@@ -57,6 +57,18 @@ describe('the page that brings the World\'s header', () => {
     expect(screen.queryAllByTestId('world-header-ground')).toHaveLength(grounds);
   });
 
+  it('regression: the whole World and a session whose board is still on its way keep the one World\'s element', () => {
+    const { rerender } = render(shell);
+    const element = screen.getByTestId('world-stage-base').firstElementChild;
+    expect(element).not.toBeNull();
+    for (const pathname of ['/create', '/create/def', '/create/local', '/create']) {
+      state.pathname = pathname;
+      // A new element: the shell reads its address from a mock, which re-renders nothing by itself.
+      rerender(<AppShell><p>page</p></AppShell>);
+      expect(screen.getByTestId('world-stage-base').firstElementChild, pathname).toBe(element);
+    }
+  });
+
   it('regression: the team\'s band, whose chips join a board, is not drawn over the whole World', () => {
     state.pathname = '/create';
     render(shell);
@@ -70,6 +82,7 @@ describe('every other page', () => {
     render(shell);
     expect(screen.getByTestId('marketing-header')).toBeInTheDocument();
     expect(screen.queryByTestId('world-header-ground')).toBeNull();
+    expect(screen.queryByTestId('world-stage-base')).toBeNull();
     expect(frame()).not.toHaveAttribute('data-board-header');
     expect(frame()).not.toHaveAttribute('data-phone-chrome');
   });

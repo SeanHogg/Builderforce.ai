@@ -82,6 +82,7 @@ export const ROOM_STRUCTURE_LABELS_EN = {
     importBefore: 'The room before it is still in the list below, as it was.',
     importLeft: '“{name}” was not brought in, because you went to another room. Choose the file again.',
     importDropped: 'Left out, because their models could not be stored: {n}.',
+    importOutside: 'Pictures and models left out, because they are not your uploads: {n}.',
     replaceFailed: 'The office could not be opened. Try again.',
     importLeftOut: 'Too large, or made to move, so left out of this office: {names}.',
     refusal: REFUSAL,

@@ -6,7 +6,9 @@
  */
 
 import { useEffect, useMemo } from 'react';
-import { MeshStandardMaterial, type ColorRepresentation, type MeshStandardMaterialParameters } from 'three';
+import {
+    MeshBasicMaterial, MeshStandardMaterial, type ColorRepresentation, type MeshBasicMaterialParameters, type MeshStandardMaterialParameters,
+} from 'three';
 import { WORLD_SURFACE } from '@builderforce/stage3d/kit';
 
 /** The design's surface, the stage's ONE source (the room's furniture takes it too). */
@@ -25,6 +27,18 @@ export function useWorldMaterial(color?: ColorRepresentation, options?: MeshStan
     const key = options ? JSON.stringify(options) : '';
     // eslint-disable-next-line react-hooks/exhaustive-deps
     const material = useMemo(() => worldMaterial(color, options), [color, key]);
+    useEffect(() => () => material.dispose(), [material]);
+    return material;
+}
+
+/**
+ * The one unlit material (the design's `!` colours: a lamp, a lit window, a glowing rim): its colour lands as the token says it, and
+ * only the fog dims it. Disposed with its owner.
+ */
+export function useUnlitMaterial(options?: MeshBasicMaterialParameters): MeshBasicMaterial {
+    const key = options ? JSON.stringify(options) : '';
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const material = useMemo(() => new MeshBasicMaterial(options), [key]);
     useEffect(() => () => material.dispose(), [material]);
     return material;
 }

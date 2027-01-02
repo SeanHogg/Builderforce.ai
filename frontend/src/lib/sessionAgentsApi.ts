@@ -131,7 +131,7 @@ export interface SessionApproval {
 }
 
 const { agents: agentsPath, runs: runsPath, run: runPath } = sessionAgentPaths;
-const post = (body: unknown) => ({ method: 'POST', body: JSON.stringify(body) });
+const post = (body: unknown, signal?: AbortSignal) => ({ method: 'POST', body: JSON.stringify(body), ...(signal ? { signal } : {}) });
 
 export const sessionAgentsApi = {
   list: async (sessionId: string): Promise<SessionAgent[]> =>
@@ -154,16 +154,17 @@ export const sessionAgentRunsApi = {
     (await apiRequest<{ runs: SessionAgentRun[] }>(runsPath(sessionId))).runs,
   get: async (sessionId: string, runId: number): Promise<SessionAgentRunDetail> =>
     (await apiRequest<{ run: SessionAgentRunDetail }>(runPath(sessionId, runId))).run,
-  report: (sessionId: string, runId: number, events: SessionAgentRunEvent[], delivered: number[] = []): Promise<SessionAgentRunReport> =>
-    apiRequest(`${runPath(sessionId, runId)}/events`, post({ events, delivered })),
+  /** `signal`, here and below, gives the request up once its host waits for it no longer. */
+  report: (sessionId: string, runId: number, events: SessionAgentRunEvent[], delivered: number[] = [], signal?: AbortSignal): Promise<SessionAgentRunReport> =>
+    apiRequest(`${runPath(sessionId, runId)}/events`, post({ events, delivered }, signal)),
   /** `models`: every model that did the work. Without one the review cannot use a different model, so it checks nothing. */
-  finish: async (sessionId: string, runId: number, end: SessionAgentRunEnd): Promise<SessionAgentRunDetail> =>
-    (await apiRequest<{ run: SessionAgentRunDetail }>(`${runPath(sessionId, runId)}/finish`, { ...post(end), expectedErrors: [409] })).run,
+  finish: async (sessionId: string, runId: number, end: SessionAgentRunEnd, signal?: AbortSignal): Promise<SessionAgentRunDetail> =>
+    (await apiRequest<{ run: SessionAgentRunDetail }>(`${runPath(sessionId, runId)}/finish`, { ...post(end, signal), expectedErrors: [409] })).run,
   cancel: async (sessionId: string, runId: number): Promise<SessionAgentRunDetail> =>
     (await apiRequest<{ run: SessionAgentRunDetail }>(`${runPath(sessionId, runId)}/control`, { ...post({ action: 'cancel' }), expectedErrors: [409] })).run,
   /** Queued for the agent, not heard by it yet: it is delivered with the runtime's next report. */
   steer: async (sessionId: string, runId: number, message: string): Promise<{ id: number; message: string }> =>
     (await apiRequest<{ control: { id: number; message: string } }>(`${runPath(sessionId, runId)}/control`, { ...post({ action: 'steer', message }), expectedErrors: [409] })).control,
-  review: async (sessionId: string, runId: number): Promise<SessionAgentRunDetail> =>
-    (await apiRequest<{ run: SessionAgentRunDetail }>(`${runPath(sessionId, runId)}/review`, { ...post({}), expectedErrors: [409] })).run,
+  review: async (sessionId: string, runId: number, signal?: AbortSignal): Promise<SessionAgentRunDetail> =>
+    (await apiRequest<{ run: SessionAgentRunDetail }>(`${runPath(sessionId, runId)}/review`, { ...post({}, signal), expectedErrors: [409] })).run,
 };

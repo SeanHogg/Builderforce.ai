@@ -10,16 +10,17 @@ import type { DrillFrame } from '../../../surface/transit/drillView';
 import { heightReadings, NATURAL_HEIGHTS, type BuildingHeight } from './buildingHeight';
 import type { StageModel } from '../stageModel';
 import { planCity } from './cityPlan';
-import type { WorldFileChange } from './request';
+import type { CityMoves, WorldFileChange } from './request';
 
 interface District { id: string; label: string; buildings: WorldBuildingInput[] }
 
 /** The survey groups real file refs by their station and architectural partition.
- * Each district stands on its lot of the city (`planCity`).
+ * Each district stands on its lot of the city (`planCity`), or where a person put it; so does a building (`CityMoves`).
  * A building carries its files' working changes summed (`sumChanges`): its caption reads `orders +12 −3`.
  */
 export function graphWorld(g: KnowledgeGraph, model: StageModel, hidden: ReadonlySet<string>, frame: Pick<DrillFrame, 'ref' | 'level'> | null, metric?: BuildingHeight,
-    changes?: readonly WorldFileChange[]): WorldModel {
+    changes?: readonly WorldFileChange[], moved?: CityMoves): WorldModel {
+    const putAt = new Map(moved?.buildings);
     const files = new Map(fileNodesOf(g).map((node, order) => [String(node.ref), { node, order }]));
     const partitions = worldPartitions(g);
     const districts = new Map<string, District>();
@@ -47,8 +48,9 @@ export function graphWorld(g: KnowledgeGraph, model: StageModel, hidden: Readonl
         if (!layers.size) continue;
         const district = districts.get(districtId) ?? { id: districtId, label: districtId || model.strings.root || '', buildings: [] };
         const change = counts && sumChanges([...layers.values()].flatMap(rooms => rooms.map(room => room.id)), counts);
+        const at = putAt.get(building.id);
         district.buildings.push({
-            id: building.id, label: building.name, ...(change && change.add + change.del ? { changes: change } : {}),
+            id: building.id, label: building.name, ...(at ? { at } : {}), ...(change && change.add + change.del ? { changes: change } : {}),
             layers: [...layers].sort(([a], [b]) => (layerRank(a) ?? Infinity) - (layerRank(b) ?? Infinity)).map(([id, rooms]) => ({
                 id, label: bandTitleIn(model.strings, id), rooms,
             })),
@@ -68,6 +70,9 @@ export function graphWorld(g: KnowledgeGraph, model: StageModel, hidden: Readonl
             building.heightScale = 0.5 + (values[index] ?? 0) / peak;
         });
     }
-    const plan = planCity(lots.map(lot => lot.buildings.length));
-    return { districts: lots.map((lot, i) => ({ ...lot, ...plan.lots[i]! })), scale: plan.scale };
+    const plan = planCity(lots.map(lot => lot.buildings.length)), laid = new Map(moved?.districts);
+    return { districts: lots.map((lot, i) => {
+        const at = laid.get(lot.id);
+        return { ...lot, ...plan.lots[i]!, ...(at ? { x: at[0], z: at[1] } : {}) };
+    }), scale: plan.scale };
 }

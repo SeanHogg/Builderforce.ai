@@ -7,6 +7,7 @@
 import { useContext, useMemo } from 'react';
 import type { Seat, SlotPosition } from '@builderforce/agent-world/stage';
 import { U } from '../../compute/tasks/placement/levelGeometry';
+import { hqAt } from '../world/build/hqAt';
 import { usePlaceAnchors } from '../world/placeAnchors';
 import { WorkspaceSiteContext } from '../world/hq/siteContext';
 import { hqPieceStands } from '../world/hq/hqPieceStands';
@@ -34,6 +35,7 @@ export function useAgentPlaces(): AgentPlaces | null {
         if (!places) return null;
         // Nobody sits on a chair, or stands at a desk, that is not on show.
         const room = designInView(hqDesignOf(design), { level, inside });
-        return { spots: placeSpots(anchors, places, U), seats: hqSeats(room, U), pieces: hqPieceStands(room, U) };
+        const hq = hqAt(places);
+        return { spots: placeSpots(anchors, places, U), seats: hqSeats(room, U, hq), pieces: hqPieceStands(room, U, hq) };
     }, [anchors, places, design, level, inside]);
 }

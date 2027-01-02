@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ImportedModel } from '@builderforce/stage3d/models';
+import { openModelFile } from './openModelFile';
 
 export type ModelImport =
     | { step: 'choose' }
@@ -7,16 +8,6 @@ export type ModelImport =
     /** `error` is the engine's refusal (`refusalText`), or whatever else went wrong. */
     | { step: 'refused'; name: string; error: unknown }
     | { step: 'read'; file: File; model: ImportedModel };
-
-/** A chosen file, opened by the 3D engine until `signal` aborts. The engine is loaded for the first file; a file over its limit is not read into memory. */
-async function openModelFile(file: File, signal: AbortSignal): Promise<ImportedModel> {
-    const { MODEL_LIMITS, ModelRefused, importModel } = await import('@builderforce/stage3d/models');
-    signal.throwIfAborted();
-    if (file.size > MODEL_LIMITS.bytes) throw new ModelRefused('too-large', { actual: file.size, limit: MODEL_LIMITS.bytes });
-    const data = await file.arrayBuffer();
-    signal.throwIfAborted();
-    return importModel({ data, fileName: file.name }, { signal });
-}
 
 /**
  * One model file at a time, from choosing it to seeing it. Choosing another, or closing the page, stops the one being read and

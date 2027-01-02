@@ -16,23 +16,12 @@ import { createContext, useContext, type ReactNode } from 'react';
  * an embed, a test) is on screen by construction.
  */
 const BoardOnScreenContext = createContext(true);
-/** Is a destination panel open over the board? On screen it is still seen, but what opens on its own must wait. */
-const BoardCoveredContext = createContext(false);
 
-export function BoardOnScreenProvider({ onScreen, covered = false, children }: { onScreen: boolean; covered?: boolean; children?: ReactNode }) {
-  return (
-    <BoardOnScreenContext.Provider value={onScreen}>
-      <BoardCoveredContext.Provider value={covered}>{children}</BoardCoveredContext.Provider>
-    </BoardOnScreenContext.Provider>
-  );
+export function BoardOnScreenProvider({ onScreen, children }: { onScreen: boolean; children?: ReactNode }) {
+  return <BoardOnScreenContext.Provider value={onScreen}>{children}</BoardOnScreenContext.Provider>;
 }
 
 /** `true` when the enclosing board is the one on stage and the stage is visible. */
 export function useBoardOnScreen(): boolean {
   return useContext(BoardOnScreenContext);
-}
-
-/** `true` while a destination panel is open over the enclosing board (anchored beside the Brain or not). */
-export function useBoardCovered(): boolean {
-  return useContext(BoardCoveredContext);
 }

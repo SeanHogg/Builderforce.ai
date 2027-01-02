@@ -58,6 +58,8 @@ export interface BrainInbound extends WebviewInbound {
   /** For `open.web`: a path on the web app to open in the browser (the host owns the
    *  web base URL), e.g. the pricing or billing page behind an upgrade click. */
   path?: string;
+  /** For `canvas.navigate`: the session it names is a draft this device has. */
+  onDevice?: boolean;
   /** For `changes.open`: the ABSOLUTE path of the uncommitted file whose diff to
    *  open. The webview only echoes back a path the host itself sent it. */
   changePath?: string;
@@ -140,7 +142,7 @@ export interface WorkspaceSurfaceHooks {
   /** Only a false reply permits the webview to prepare its own GPU worker. */
   prewarmModel?: () => Promise<boolean>;
   /** Open a board in the editor (a canvas link followed from any surface). */
-  openBoard?: (sessionId: string) => void;
+  openBoard?: (sessionId: string, onDevice: boolean) => Promise<void>;
 }
 
 /**

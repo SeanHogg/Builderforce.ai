@@ -7,7 +7,7 @@ import type { FieldPreview } from './fieldPreview';
 import { layRibbons, Ribbons } from './ribbons';
 
 /** `follow`: redraw as the gesture's preview changes. */
-export function useRibbonMesh(draw: (ribbons: Ribbons) => void, deps: readonly unknown[], order: number, follow?: FieldPreview): Mesh {
+export function useRibbonMesh(draw: (ribbons: Ribbons) => void, deps: readonly unknown[], order: number, follow?: Pick<FieldPreview, 'subscribe'>): Mesh {
     const mesh = useMemo(() => {
         const made = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ vertexColors: true, transparent: true, side: DoubleSide, depthWrite: false, toneMapped: false }));
         made.renderOrder = order;

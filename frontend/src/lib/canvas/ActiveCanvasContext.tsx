@@ -76,6 +76,8 @@ export interface ActiveCanvasValue {
    * All sessions and opens again from there. Closing the board on stage leaves no board on it.
    */
   closeBoard: (board: RetainedBoard) => void;
+  /** The session `closeBoard` put away last, until a board is opened: an address that still names it has nothing to show. */
+  closedBoard: string | null;
   /** A board says whether a Brain turn or an agent's run is in flight on it — such a board is never released. */
   publishBusy: (sessionId: string, busy: boolean) => void;
   publishProjectIds: (sessionId: string, ids: number[]) => void;
@@ -116,6 +118,7 @@ export function ActiveCanvasProvider({
       .catch(recordedFailure('Publishing the open board for the workforce canvas port', undefined));
   }, [activeSessionId]);
   const [opened, setOpened] = useState<ActiveCanvas[]>([]);
+  const [closedBoard, setClosedBoard] = useState<string | null>(null);
   const [projectIdsBySession, setProjectIdsBySession] = useState<Record<string, number[]>>({});
   const [assessmentModeBySession, setAssessmentModeBySession] = useState<Record<string, AssessmentMode>>({});
   const [busyBySession, setBusyBySession] = useState<Record<string, boolean>>({});
@@ -124,6 +127,7 @@ export function ActiveCanvasProvider({
   const [retentionTick, setRetentionTick] = useState(0);
 
   const open = useCallback((canvas: ActiveCanvas) => {
+    setClosedBoard(null);
     setActive((current) => {
       // Re-registering the SAME board (a re-render, a `?focus=` change landing on
       // the identical value) must not produce a new object — the stage keys on
@@ -159,6 +163,7 @@ export function ActiveCanvasProvider({
 
   const close = useCallback(() => {
     setActive(null);
+    setClosedBoard(null);
     setOpened([]);
     setProjectIdsBySession({});
     setAssessmentModeBySession({});
@@ -169,6 +174,7 @@ export function ActiveCanvasProvider({
   const closeBoard = useCallback((board: RetainedBoard) => {
     const key = boardKey(board);
     setActive((current) => (current && boardKey(current) === key ? null : current));
+    setClosedBoard(board.sessionId);
     setOpened((current) => (current.some((item) => boardKey(item) === key) ? current.filter((item) => boardKey(item) !== key) : current));
     setBusyBySession((current) => (current[board.sessionId] ? { ...current, [board.sessionId]: false } : current));
     leftAtRef.current.delete(key);
@@ -238,8 +244,8 @@ export function ActiveCanvasProvider({
   const hosted = stageHosted || active != null;
 
   const value = useMemo<ActiveCanvasValue>(
-    () => ({ active, opened, stageHosted: hosted, busy, works, projectIds, assessmentMode, open, close, closeBoard, publishBusy, publishProjectIds, publishAssessmentMode }),
-    [active, assessmentMode, busy, close, closeBoard, hosted, open, opened, projectIds, publishAssessmentMode, publishBusy, publishProjectIds, works],
+    () => ({ active, opened, stageHosted: hosted, busy, works, projectIds, assessmentMode, open, close, closeBoard, closedBoard, publishBusy, publishProjectIds, publishAssessmentMode }),
+    [active, assessmentMode, busy, close, closeBoard, closedBoard, hosted, open, opened, projectIds, publishAssessmentMode, publishBusy, publishProjectIds, works],
   );
 
   return <ActiveCanvasContext.Provider value={value}>{children}</ActiveCanvasContext.Provider>;

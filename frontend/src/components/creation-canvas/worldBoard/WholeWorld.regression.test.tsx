@@ -3,7 +3,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { boardRectToGround, groundRefusal, type AgentWorldSurfaceProps, type WorldTown } from '@builderforce/knowledge-graph-view';
-import type { BoardExtent, SessionArea, SessionAreaRect, WorldSessionRow } from '@builderforce/creation-canvas-contract';
+import { fixedSites, type BoardExtent, type SessionArea, type SessionAreaRect, type WorldSessionRow } from '@builderforce/creation-canvas-contract';
 import { WorldSessionsProvider } from '@/lib/canvas/WorldSessionsContext';
 
 const seen = vi.hoisted(() => ({
@@ -183,6 +183,28 @@ it('regression: a draft\'s moved area is stored with the draft and stays where i
   expect(seen.store).toHaveBeenCalledWith('m1', { worldArea: area });
   await act(async () => { await seen.reread(); });
   expect(areaOf('m1')).toEqual(area);
+});
+
+it('regression: a session stays where it stands when others are deleted or added and the page is opened again', async () => {
+  const ids = Array.from({ length: 14 }, (_, i) => `seat${i}`);
+  seen.world.mockResolvedValue({ sessions: ids.map((id) => row(id)), taken: [] });
+  await whole();
+  const before = ids.map(areaOf);
+  cleanup();
+  seen.world.mockResolvedValue({ sessions: [...ids.filter((_, i) => i !== 0 && i !== 5), 'seat-new'].map((id) => row(id)), taken: [] });
+  await whole();
+  for (const [i, id] of ids.entries()) if (i !== 0 && i !== 5) expect(areaOf(id)).toEqual(before[i]);
+  expect(JSON.parse(localStorage.getItem('builderforce:world:seats:u:t')!)).toMatchObject({ seat3: { x: before[3]!.x, y: before[3]!.y } });
+});
+
+it('regression: a place on a town or in the water is refused with what is there, before anybody is asked', async () => {
+  seen.world.mockResolvedValue({ sessions: [row('w')], taken: [] });
+  await whole();
+  const put = (x: number, y: number) => shown().sessions?.setArea('w', { x, y, w: 6, h: 5, hue: 1 });
+  const { rect } = fixedSites().find(({ id }) => id === 'make')!;
+  expect(await put(rect.x, rect.y)).toEqual({ ok: false, reason: 'site', id: 'make', site: 'town' });
+  expect(await put(98, 45)).toEqual({ ok: false, reason: 'water' });
+  expect(await put(300, 0)).toEqual({ ok: false, reason: 'edge' });
 });
 
 it('regression: a draft is not put over a session of the workspace, and is told which one is in the way', async () => {

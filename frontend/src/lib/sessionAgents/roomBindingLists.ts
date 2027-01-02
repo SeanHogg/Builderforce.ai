@@ -40,7 +40,7 @@ export async function loadRoomBindingLists({ sessionId, manifestAgents, sessionN
     choices: {
       person: (team ?? []).filter((member) => member.kind === 'human').map(({ id, name }) => ({ id, name })),
       // By the id its figure has in the World, which is what stands at the piece.
-      agent: sessionAgentOptions(team ?? [], manifestAgents, assigned ?? []).map(({ ref, name }) => ({ id: figureIdOf(ref), name })),
+      agent: sessionAgentOptions(team ?? [], manifestAgents, assigned ?? [], getStoredTenant()?.id).map(({ ref, name }) => ({ id: figureIdOf(ref), name })),
       meeting: (meetings?.meetings ?? []).map(({ meeting }) => ({ id: meeting.id, name: meeting.title })),
       session: (sessions?.sessions ?? []).map(({ id, title }) => ({ id, name: sessionName(title) })),
     },

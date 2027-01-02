@@ -52,11 +52,11 @@ export function createSessionAgentServer() {
   };
 
   /** Stands in for `runAgentInRuntime`: the test says what the agent does. */
-  let hosting: { id: number; stored: () => void; unsaved: HostedRunDeps['onUnsaved']; done: () => void } | null = null;
-  const host = ({ brief, onStored, onUnsaved }: HostedRunDeps): HostedRun => ({
+  let hosting: { id: number; stored: () => void; unsaved: HostedRunDeps['onUnsaved']; discarded: HostedRunDeps['onDiscarded']; done: () => void } | null = null;
+  const host = ({ brief, onStored, onUnsaved, onDiscarded }: HostedRunDeps): HostedRun => ({
     hear: async () => undefined,
     working: () => hosting?.id === brief.runId,
-    over: new Promise<void>((done) => { hosting = { id: brief.runId, stored: onStored, unsaved: onUnsaved, done }; }),
+    over: new Promise<void>((done) => { hosting = { id: brief.runId, stored: onStored, unsaved: onUnsaved, discarded: onDiscarded, done }; }),
   });
   /** The run ends, and its work is checked. */
   const end = async (id: number) => {
@@ -86,6 +86,13 @@ export function createSessionAgentServer() {
     finishUnsaved(reachable: () => boolean) {
       const { id, unsaved, done } = hosting!;
       unsaved!(async () => { if (!reachable()) return false; await end(id); return true; });
+      hosting = null;
+      done();
+    },
+    /** The agent finished, and the API will never store it, for the reason given. */
+    finishRefused(reason: Error) {
+      const { discarded, done } = hosting!;
+      discarded!(reason);
       hosting = null;
       done();
     },

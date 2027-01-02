@@ -7,6 +7,9 @@ export * from './objectFootprint.js';
 export * from './sessionArea.js';
 // The World's ground as facts and the one rule for what may stand on it: the World lays by it, the API refuses by it.
 export * from './worldGround/index.js';
+// What people changed on that ground (the Build mode's layout of a workspace), and where a thing may be put.
+export * from './worldLayout.js';
+export * from './worldLayoutRule.js';
 export * from './sessionWork.js';
 export * from './roomDesign.js';
 export * from './roomDesignRead.js';

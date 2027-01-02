@@ -8285,9 +8285,12 @@ export const canvasJoinApi = {
 export const creationSessionsApi = {
   /** Every session of the person as the World's ground needs it, and the ground other people's stand on. */
   world: () => request<WorldSessionsResponse>('/api/creation-sessions/world'),
-  /** Puts a session somewhere on the ground. 409: another one stands there (`details.blocking`). */
-  setWorldArea: (id: string, area: SessionArea | null) =>
-    request<{ id: string; worldArea: SessionArea | null }>(`/api/creation-sessions/${encodeURIComponent(id)}/world-area`, { method: 'PATCH', body: JSON.stringify({ area }) }),
+  /**
+   * Puts a session somewhere on the ground. 409: another one stands there (`details.blocking`), or it is no open ground
+   * (`readAreaGroundRefusal(details)`). `carried`: the area came along with a draft, so the nearest free ground does too.
+   */
+  setWorldArea: (id: string, area: SessionArea | null, carried = false) =>
+    request<{ id: string; worldArea: SessionArea | null }>(`/api/creation-sessions/${encodeURIComponent(id)}/world-area`, { method: 'PATCH', body: JSON.stringify({ area, ...(carried && { carried }) }) }),
   list: (status: 'active' | 'archived' = 'active', projectId?: number | null, page?: { offset: number; limit: number }): Promise<{ sessions: CreationSessionSummary[]; hasMore: boolean }> => {
     const params = new URLSearchParams({ status });
     if (projectId != null) params.set('projectId', String(projectId));

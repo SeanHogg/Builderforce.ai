@@ -6,18 +6,17 @@
 import type { AgentWorldRow } from '../../../viewSpec/agentWorldTypes';
 import type { TownFacts } from '../../../viewSpec/worldTowns';
 import { rowsIn } from '../placeRegistry';
-import { lampAt } from '../terrain/sceneryLayout';
-import { TOWN_LOT, TOWN_SITES, townLots, townSize } from '../terrain/townSites';
-import type { WorldTone } from '../../../scene/themeTokens';
-import type { Solid } from '../solids/InstancedSolids';
-import { buildingHeight, buildingParts, formOf, type BuildingForm } from './townBuildings';
+import { TOWN_LOT, TOWN_SITES, townLots, townSize, type TownLot } from '../terrain/townSites';
+import { buildingHeight, modelOf, type BuildingModel } from './townBuildings';
 
 type TownRow = AgentWorldRow & { town: TownFacts };
 
 export interface TownBuilding {
     readonly row: TownRow;
-    readonly form: BuildingForm;
+    readonly model: BuildingModel;
     readonly x: number;
+    /** Where its tile lies. */
+    readonly y: number;
     readonly z: number;
     /** The side of its lot, and how high it stands above the ground. */
     readonly size: number;
@@ -32,26 +31,31 @@ export interface TownStand {
     readonly width: number;
     readonly depth: number;
     readonly scale: number;
+    /** It lies on a plate of its own. Idea Town does not: its tiles lie on the beach, beside the sessions. */
+    readonly plated: boolean;
     readonly buildings: readonly TownBuilding[];
+    /** The lots nothing stands on. */
+    readonly empty: readonly TownLot[];
 }
 
-/** How high the paving lies: a building stands on it. */
-export const PAVING = 0.16;
-/** The sign at the town's south edge: its board's top. */
-export const TOWN_SIGN_TOP = 2.5;
+/** How high a town's plate is, and how high a tile lies on open ground. */
+export const PLATE_TOP = 0.68;
+const ON_THE_GROUND = 0.05;
+/** How high a tile is: a building stands on it. */
+export const TILE_TOP = 0.24;
 
 const isTownRow = (row: AgentWorldRow): row is TownRow => row.town !== undefined;
 
 export function townStands(places: readonly AgentWorldRow[]): TownStand[] {
     const buildings = rowsIn(places, 'building').filter(isTownRow);
     return rowsIn(places, 'town').filter(isTownRow).map((row) => {
-        const site = TOWN_SITES[row.town.town], own = buildings.filter((building) => building.town.town === row.town.town);
-        const lots = townLots(site, own.length);
+        const site = { ...TOWN_SITES[row.town.town], ...row.laid }, own = buildings.filter((building) => building.town.town === row.town.town);
+        const lots = townLots(site, own.length), plated = row.town.town !== 'idea', y = plated ? PLATE_TOP * site.scale : ON_THE_GROUND;
         return {
-            row, x: site.x, z: site.z, scale: site.scale, ...townSize(site),
+            row, x: site.x, z: site.z, scale: site.scale, ...townSize(site), plated, empty: lots.slice(own.length),
             buildings: own.map((building, i): TownBuilding => {
-                const { x, z, scale } = lots[i]!, form = formOf(building.town.icon);
-                return { row: building, form, x, z, scale, size: TOWN_LOT * scale, height: PAVING + buildingHeight(form) * scale };
+                const { x, z, scale } = lots[i]!, model = modelOf(building.town.place);
+                return { row: building, model, x, y, z, scale, size: TOWN_LOT * scale, height: y + (TILE_TOP + buildingHeight(model)) * scale };
             }),
         };
     });
@@ -61,30 +65,12 @@ export function townStands(places: readonly AgentWorldRow[]): TownStand[] {
 export const townAt = (towns: readonly TownStand[], point: { x: number; z: number }): string | null =>
     towns.find(({ x, z, width, depth }) => Math.abs(point.x - x) <= width / 2 && Math.abs(point.z - z) <= depth / 2)?.row.id ?? null;
 
-/** The middle of a town's sign on the ground. */
-export const townSignAt = ({ x, z, depth, scale }: TownStand): { x: number; z: number } => ({ x, z: z + depth / 2 - 0.35 * scale });
+type Point = readonly [x: number, y: number, z: number];
 
-const CURB = { height: 0.1, width: 0.25 } as const;
-const SIGN = { half: 1.7, board: 0.85, thick: 0.14, post: 0.16 } as const;
+/** How high the signs hang, and how far in front of the town's edge and of a tile's middle. */
+const SIGN = { y: 0.7, town: 0.6, tile: 2.3 } as const;
 
-/** A town's ground, sign and lamps, in its colour. */
-function groundOf(town: TownStand): Solid<WorldTone>[] {
-    const { x, z, width, depth, scale, row: { town: { hue } } } = town, sign = townSignAt(town), top = TOWN_SIGN_TOP * scale;
-    const half = SIGN.half * scale, thick = SIGN.thick * scale, board = SIGN.board * scale, post = SIGN.post * scale, corner = 0.5 * scale;
-    return [
-        { shape: 'box', x, y: 0, z, w: width, h: CURB.height, d: depth, tone: hue },
-        { shape: 'box', x, y: 0, z, w: width - CURB.width * 2, h: PAVING, d: depth - CURB.width * 2, tone: 'ground' },
-        { shape: 'box', ...sign, y: top - board, w: half * 2, h: board, d: thick, tone: hue },
-        ...[-1, 1].map((side): Solid<WorldTone> => ({ shape: 'cyl', x: sign.x + side * half, y: 0, z: sign.z, w: post, h: top, d: post, tone: 'placePost' })),
-        ...[-1, 1].flatMap((side) => lampAt(x + side * (width / 2 - corner), z + depth / 2 - corner, scale)),
-    ];
-}
-
-const builtAt = ({ x, z, scale, form, row: { town: { hue } } }: TownBuilding): Solid<WorldTone>[] => buildingParts(form).map((part) => ({
-    ...part, x: x + part.x * scale, y: PAVING + part.y * scale, z: z + part.z * scale,
-    w: part.w * scale, h: part.h * scale, d: part.d * scale, tone: part.tone === 'hue' ? hue : part.tone,
-}));
-
-/** Everything the towns are built of, for one instanced draw per shape. */
-export const townSolids = (towns: readonly TownStand[]): Solid<WorldTone>[] =>
-    towns.flatMap((town) => [...groundOf(town), ...town.buildings.flatMap(builtAt)]);
+/** Where a town's sign hangs: at its south edge. */
+export const townSignAt = ({ x, z, depth, scale }: TownStand): Point => [x, SIGN.y * scale, z + depth / 2 + SIGN.town * scale];
+/** Where a building's sign hangs: at the front edge of its tile, so that it covers nothing of the building. */
+export const buildingSignAt = ({ x, y, z, scale }: TownBuilding): Point => [x, y + TILE_TOP * scale, z + SIGN.tile * scale];

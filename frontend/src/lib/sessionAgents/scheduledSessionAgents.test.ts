@@ -7,6 +7,7 @@ const host = vi.hoisted(() => ({ startSessionAgent: vi.fn(), startFailureOf: vi.
 vi.mock('./sessionAgentHost', () => host);
 
 import { runScheduledAgents } from './scheduledSessionAgents';
+import { endStart, setStarting } from './tabRuns';
 
 beforeEach(() => {
   api.get.mockReset().mockResolvedValue(agentRun({ status: 'succeeded' }));
@@ -33,6 +34,20 @@ describe('runScheduledAgents', () => {
     host.startSessionAgent.mockResolvedValue(null);
     host.startFailureOf.mockReturnValue({ code: 'author_may_not_run', error: Object.assign(new Error('saved by someone else'), { code: 'author_may_not_run' }) });
     expect(await runScheduledAgents('s1', '3')).toEqual({ ran: 0, failures: [], skipped: ['Scout: saved by someone else'] });
+  });
+
+  it('regression: a start somebody cancelled is skipped with its own reason, and is no failure', async () => {
+    api.list.mockResolvedValue([assignment({ agentRef: 'b', name: 'Scout' })]);
+    host.startSessionAgent.mockResolvedValue(null);
+    expect(await runScheduledAgents('s1', '3')).toEqual({ ran: 0, failures: [], skipped: ['Scout: its start was cancelled'] });
+  });
+
+  it('regression: an agent that is being started already is named as that, not as cancelled', async () => {
+    api.list.mockResolvedValue([assignment({ agentRef: 'b', name: 'Scout' })]);
+    setStarting('s1', 'b', 'run');
+    expect(await runScheduledAgents('s1', '3')).toEqual({ ran: 0, failures: ['Scout: it is already being started'] });
+    expect(host.startSessionAgent).not.toHaveBeenCalled();
+    endStart('s1', 'b');
   });
 
   it('names each agent that did not start or did not succeed, and lets the others run', async () => {

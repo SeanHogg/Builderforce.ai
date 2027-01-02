@@ -72,4 +72,13 @@ export interface WorldHostCopy {
     offerTowns: string;
     /** The towns as a list, where the World cannot be drawn in 3D. */
     townsHeading: string;
+    /** What stands on a town's sign: {name} is its area's ("Make Town"), and My account's own words. */
+    townSign: string;
+    townSignAccount: string;
+    /** Views: shows or puts away the code city's questions, colours and heights, wherever the camera is. */
+    codeTools: string;
+    /** An open place's panel: back to {name} (its town, or the World), and how wide it stands. */
+    placeBack: string;
+    placeWider: string;
+    placeNarrower: string;
 }

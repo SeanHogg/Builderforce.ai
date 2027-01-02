@@ -64,12 +64,21 @@ export interface PlacementReq {
      * Sorted by ref, so the same set is the same key. Absent = no counts (a host with none, or another camera).
      */
     changes?: readonly WorldFileChange[];
+    /** What people moved of this city (World only). Absent = it stands as it is planned. */
+    moved?: CityMoves;
     /**
      * The Data camera's schema (`data.ts`): the entities and relations the main thread derived from the schema files
      * (`useDiagramSchema`, the ONE derivation the ERD diagrams share); the worker reads no source. Absent = none read yet.
      */
     schema?: Diagram;
 }
+
+type Spot = readonly [x: number, z: number];
+/**
+ * Where people put parts of the city, design units: the HQ with its plaza, a district and a building by their ids. The entries are
+ * sorted by id, so the same moves are the same key.
+ */
+export interface CityMoves { hq?: Spot; districts: readonly (readonly [id: string, at: Spot])[]; buildings: readonly (readonly [id: string, at: Spot])[] }
 
 /** One file's working change: its graph ref, lines added, lines removed. */
 export type WorldFileChange = readonly [ref: string, add: number, del: number];
@@ -121,7 +130,7 @@ export const channelBindings = (c: PlacementChannels = NO_CHANNELS): Bindings =>
  */
 export const placementCacheKey = (build: string, r: PlacementReq): string => {
     const c = r.channels ?? NO_CHANNELS;
-    return [build, isWorldCamera(r.camera) ? 'world' : r.camera, r.drill ?? '', r.unfolded ?? '', r.pathId ?? '', r.viewportBand, r.lod, r.depth ?? 'rest', c.size, c.width, r.symbols?.length ?? 0, r.method ?? '', ...(r.hiddenStations?.length ? [JSON.stringify(r.hiddenStations)] : []), ...(r.height ? [`h:${r.height}`] : []), ...(r.changes?.length ? [`c:${changesKeyOf(r.changes)}`] : []), ...(r.schema ? [`s:${schemaKeyOf(r.schema)}`] : [])].join('|');
+    return [build, isWorldCamera(r.camera) ? 'world' : r.camera, r.drill ?? '', r.unfolded ?? '', r.pathId ?? '', r.viewportBand, r.lod, r.depth ?? 'rest', c.size, c.width, r.symbols?.length ?? 0, r.method ?? '', ...(r.hiddenStations?.length ? [JSON.stringify(r.hiddenStations)] : []), ...(r.height ? [`h:${r.height}`] : []), ...(r.changes?.length ? [`c:${changesKeyOf(r.changes)}`] : []), ...(r.moved ? [`m:${fnv1a32(JSON.stringify([r.moved.hq ?? null, r.moved.districts, r.moved.buildings])).toString(36)}`] : []), ...(r.schema ? [`s:${schemaKeyOf(r.schema)}`] : [])].join('|');
 };
 
 /**

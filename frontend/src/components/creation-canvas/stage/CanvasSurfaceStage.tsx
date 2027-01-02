@@ -1,5 +1,5 @@
 import { canvasWorldOpening, canvasWorldReading } from '@/lib/canvasSurfaces';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
 import { CanvasSurfaceRouter } from '../CanvasSurfaceRouter';
 import { BoardAgentWorld } from './BoardAgentWorld';
@@ -24,6 +24,7 @@ import { useObjectView } from './useObjectView';
 import { useStageSurfaces } from './useStageSurfaces';
 import { useSurfacePanelView } from './useSurfacePanelView';
 import { useWorldOnStage } from './useWorldOnStage';
+import { useWorldStage } from './worldStage';
 
 const NO_SLOT = () => undefined;
 
@@ -77,6 +78,9 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLEl
   const inPanel = worldReading !== null && canvasWorldOpening(surface) === 'panel';
   const panelBody = inPanel ? chrome.face ?? surfaces[surface] ?? null : null;
   const panelView = useSurfacePanelView({ surface, body: panelBody, object: surfaceNode?.data, tools: chrome.tools, onRename: renameSurfaceObject, onClose: exitToBoard });
+  // A board on show without the World has no use for the one the last session left running (`worldStage.tsx`).
+  const shellStage = useWorldStage(), withoutWorld = onScreen && !worldOnStage;
+  useEffect(() => { if (withoutWorld) shellStage?.letGo(); }, [shellStage, withoutWorld]);
   // `!worldReading` only narrows the `reading` prop: `worldOnStage` already implies a reading.
   if (!onScreen || !worldOnStage || !worldReading) return routed;
   // The providers are how a Brain card drawn in the World's panel knows whether the conversation is open, and how the World's views
@@ -89,6 +93,7 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLEl
       sessionId={sessionId}
       projectId={projectId}
       workforceKey={roomSessionApp?.id}
+      workforceCard={roomSessionApp?.siteId}
       agentsRequest={brain.worldAgentsRequest}
       occupants={brain.roomOccupants}
       selfId={brain.rosterSelfId}

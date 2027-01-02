@@ -33,7 +33,8 @@ export type NotDone =
 export interface WorkedSession { id: string; tenantId: number; title: string; revision: number }
 
 export type MergeResult = NotDone | { kind: 'merged'; session: WorkedSession };
-export type UnmergeResult = NotDone | { kind: 'unmerged'; session: WorkedSession; sourceSessionId: string };
+/** `worldArea`, `sourceArea`: where the two stand now; null is one the placement rule gives a spot. */
+export type UnmergeResult = NotDone | { kind: 'unmerged'; session: WorkedSession; sourceSessionId: string; worldArea: SessionArea | null; sourceArea: SessionArea | null };
 export type RemovalResult = NotDone | { kind: 'deleted' | 'restored'; session: WorkedSession; worldArea: SessionArea | null };
 
 export interface MergeCommand extends Omit<SessionMergeRequest, 'area' | 'shift'> {
@@ -48,9 +49,12 @@ export interface MergeCommand extends Omit<SessionMergeRequest, 'area' | 'shift'
 
 /** Storage of a merge. The Drizzle implementation is `infrastructure/repositories/SessionMergeRepository.ts`. */
 export interface SessionMergeStore {
-  /** All of it or nothing. Two merges, or a merge and a placement, never both take the same ground. */
+  /** All of it or nothing. Two merges, a merge and a placement, or a merge and a town that is moved never both take the same ground. */
   merge(asker: Asker, command: MergeCommand): Promise<MergeResult>;
-  /** Only the board's last change can be taken back. What was said in the merged session since then stays in it. */
+  /**
+   * Only the board's last change can be taken back. What was said in the merged session since then stays in it. Each goes back to where
+   * it stood, or to the nearest free ground when something stands there by now.
+   */
   unmerge(asker: Asker, command: { targetSessionId: string; mergeId: string; now: Date }): Promise<UnmergeResult>;
 }
 
@@ -60,7 +64,7 @@ export interface SessionRemovalStore {
   contents(session: { tenantId: number; id: string }, now: Date): Promise<Omit<SessionContents, 'canEdit' | 'canDelete'> | null>;
   /** Soft: the rows stay, and the event holds the agents that leave with it. */
   remove(asker: Asker, sessionId: string, now: Date): Promise<RemovalResult>;
-  /** As it was: its agents too, and its place when that is still free. */
+  /** As it was: its agents too, and its place, or the nearest free ground when something stands there by now. */
   restore(asker: Asker, sessionId: string, now: Date): Promise<RemovalResult>;
 }
 

@@ -5,6 +5,7 @@ import { useOptionalAuth } from '@/lib/AuthContext';
 import { creationListingApi } from '@/lib/creationListings';
 import { CAPABILITY_CACHE_PREFIX, CAPABILITY_STATE_TTL_MS } from '@/lib/capabilityApi';
 import { getOrSetClientCached } from '@/infrastructure/http/readThrough';
+import { recordedFailure } from '@/lib/reportError';
 import { installedCapabilityApps, type CapabilityAppDef, type CapabilityAppId } from './capabilityApps';
 
 export type InstalledCapabilityApp = CapabilityAppDef & { id: CapabilityAppId };
@@ -26,7 +27,10 @@ export function useInstalledCapabilityApps(): InstalledCapabilityApp[] {
     let live = true;
     getOrSetClientCached(`${CAPABILITY_CACHE_PREFIX}acquired:${tenantId}`, () => creationListingApi.acquired(), { ttlMs: CAPABILITY_STATE_TTL_MS })
       .then((acquired) => { if (live) setApps(installedCapabilityApps(acquired.map((row) => row.slug))); })
-      .catch(() => { if (live) setApps([]); });
+      .catch((error: unknown) => {
+        recordedFailure('Reading the workspace\'s installed apps', undefined)(error);
+        if (live) setApps([]);
+      });
     return () => { live = false; };
   }, [hasTenant, tenantId]);
 

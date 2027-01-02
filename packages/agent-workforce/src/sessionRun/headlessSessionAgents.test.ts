@@ -69,6 +69,17 @@ describe("runHeadlessSessionAgents", () => {
     expect(await run(api, { fetchJson })).toEqual({ ran: 1, failures: [], skipped: ["Scout: last changed by someone who may not run agents here"] });
   });
 
+  it("regression: reporting, finishing and checking a run can be given up", async () => {
+    const api = fakeApi([agent("a")], [says("Done.")]);
+    const signals = new Map<string, unknown>();
+    const fetchJson: FetchJson = (path, init) => {
+      signals.set(path.split("/").at(-1)!, init?.signal);
+      return api.fetchJson(path, init);
+    };
+    await run(api, { fetchJson });
+    for (const call of ["events", "finish", "review"]) expect(signals.get(call)).toBeInstanceOf(AbortSignal);
+  });
+
   it("stops an agent when its time is up, and finishes its run as one whose app was stopped", async () => {
     const api = fakeApi([agent("slow")]);
     const fetchJson: FetchJson = (path, init) => (path !== GATEWAY ? api.fetchJson(path, init) : new Promise((_resolve, reject) => {

@@ -45,8 +45,10 @@ import type { BoardRefusal } from '@/domains/canvas/infrastructure/localFirst/bo
 import { refusedBoardCreate } from '@/domains/canvas/infrastructure/localFirst/hostDrafts';
 import { API_ORIGIN } from '../apiOrigin';
 import { getAuthHeaders } from '../apiClient';
+import { TimeoutError } from '../withTimeout';
 import { webPlatformFetch, webPlatformPolicy } from './platformPolicy';
 import { reportLocalFirstFailure, type LocalFirstFailureSink } from './reportLocalFirstFailure';
+import { withRequestDeadline } from './syncRequestDeadline';
 import { devicePushPermit } from './syncPushRole';
 import { createWebSyncLease } from './webSyncLease';
 
@@ -136,7 +138,7 @@ function classify(error: unknown): FailureKind {
     return error.status >= 500 || error.status === 429 || error.status === 408 ? 'transient' : 'refused';
   }
   if (error instanceof Error && error.message === SYNC_LEASE_LOST) return 'lease-lost';
-  if (error instanceof Error && error.message === 'sync_lease_work_timeout') return 'transient';
+  if (error instanceof TimeoutError || (error instanceof Error && error.message === 'sync_lease_work_timeout')) return 'transient';
   // `fetch` rejects with a TypeError when the network is unreachable, and an aborted request (lease lost) is an AbortError.
   if (error instanceof TypeError || (error instanceof Error && error.name === 'AbortError')) return 'network';
   return 'unexpected';
@@ -164,7 +166,7 @@ export function createWebSyncDriver(options: WebSyncDriverOptions): WebSyncDrive
   // The server's Retry-After on the last refused response: the package parses it on a 429 only,
   // a 503 carries it too, so the header is read here with the package's own parser.
   let refusedRetryAfterMs: number | undefined;
-  const baseFetch = options.fetch ?? guardedFetch();
+  const baseFetch = withRequestDeadline(options.fetch ?? guardedFetch());
   const transportFetch: HttpSyncFetch = async (url, init) => {
     const response = await baseFetch(url, init);
     refusedRetryAfterMs = response.ok ? undefined : parseRetryAfter(response.headers?.get('retry-after'), now());

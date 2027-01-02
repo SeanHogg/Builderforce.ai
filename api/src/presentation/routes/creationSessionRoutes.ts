@@ -207,6 +207,7 @@ import {
 import { loadProjectInTenant } from '../../application/project/projectOwnership';
 import { mountCreateSessionRoute } from './creationSessions/createSessionRoute';
 import { mountSessionWorkRoutes } from './creationSessions/sessionWorkRoutes';
+import { mountWorldLayoutRoutes } from './creationSessions/worldLayoutRoutes';
 import { mountWorldSessionRoutes } from './creationSessions/worldSessionRoutes';
 import { cleanTitle, derivedTitle } from './creationSessions/creationSessionTitle';
 
@@ -445,6 +446,8 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
 
   // `GET /world` and `PATCH /:id/world-area`, ahead of every `/:id` route.
   mountWorldSessionRoutes(router, { db });
+  // `GET` and `PATCH /world-layout`: also ahead of them, `/world-layout` would read as an id.
+  mountWorldLayoutRoutes(router, { db });
   // Merging, deleting and bringing back a session.
   mountSessionWorkRoutes(router, { db });
 

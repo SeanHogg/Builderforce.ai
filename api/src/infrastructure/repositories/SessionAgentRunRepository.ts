@@ -155,6 +155,11 @@ export function createSessionAgentRunStore(db: Db): SessionAgentRunStore {
         .where(and(childOf(tenantId, runId, CONTROL_KIND), inArray(runs.id, [...ids])));
     },
 
+    async withdrawControls(tenantId, runId, now) {
+      await db.update(runs).set({ status: 'cancelled', finishedAt: now, updatedAt: now })
+        .where(and(childOf(tenantId, runId, CONTROL_KIND), eq(runs.status, 'queued')));
+    },
+
     async objects(sessionId, ids) {
       if (ids.length === 0) return [];
       return db.select({ id: creationSessionObjects.id, kind: creationSessionObjects.kind, content: creationSessionObjects.content })

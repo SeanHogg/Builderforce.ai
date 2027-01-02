@@ -99,6 +99,8 @@ export function useWorldActivity({ world, copy, tab, open, live, choose, onAnswe
     const focused = focus ? { name: chatRows.get(focus) ?? focus, clear: clearFocus } : null;
     // An ask opened in the world (its full card over the agent): Esc folds it first (mockup `collapseAsk`, M:4498).
     const foldAsk = useCallback(() => setAskId(undefined), []);
-    return { activity, panels, focus: focused, foldAsk: activity && overlay && overlay.id === askId ? foldAsk : null, overlay: activity && overlay
+    /** Lets go of the chat, the agent and the ask that were picked. */
+    const letGo = useCallback(() => { setFocus(undefined); setSelected(undefined); setAskId(undefined); }, []);
+    return { activity, panels, letGo, focus: focused, foldAsk: activity && overlay && overlay.id === askId ? foldAsk : null, overlay: activity && overlay
         ? <div className="aw-ask-overlay"><WorldAskCard key={overlay.id} card={overlay} activity={activity} /></div> : null };
 }

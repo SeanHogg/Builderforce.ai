@@ -1,6 +1,7 @@
 import { usePathname } from 'next/navigation';
 import { useRefusal } from '@/lib/accountRoutes';
 import { CANVAS_ROUTE } from '@/lib/canvas/canvasHost';
+import { useWorldAddress } from '@/lib/canvas/worldAddress';
 import { lensForRoute } from '@/lib/canvasLens';
 import { isWorldRoute } from '@/lib/workbenchPolicy';
 
@@ -12,11 +13,12 @@ export interface WorldDoor {
 }
 
 /**
- * Whether the World is on screen (the whole of it, or with a session entered), and the way to it when it is not: the whole World,
- * never the board last open.
+ * Whether the address is the World's (the whole of it, or with a session entered), and the way to it when it is not: the World the
+ * page is open over, which closes the page, or the whole World.
  */
 export function useWorldDoor(): WorldDoor {
   const pathname = usePathname() || '';
   const home = useRefusal()(CANVAS_ROUTE);
-  return { onWorld: isWorldRoute(pathname) || lensForRoute(pathname) !== null, href: CANVAS_ROUTE, home };
+  const behind = useWorldAddress();
+  return { onWorld: isWorldRoute(pathname) || lensForRoute(pathname) !== null, href: behind ?? CANVAS_ROUTE, home };
 }

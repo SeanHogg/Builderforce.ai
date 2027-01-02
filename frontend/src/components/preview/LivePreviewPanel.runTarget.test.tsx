@@ -33,7 +33,7 @@ vi.mock('@/lib/runTarget/browserRunTarget', async () => {
 });
 
 const { LivePreviewPanel } = await import('./LivePreviewPanel');
-const { activeRunFor } = await import('@/lib/runTarget/activeRun');
+const { activeRunFor, publishActiveRun, withdrawActiveRun } = await import('@/lib/runTarget/activeRun');
 
 function browserSession(services: RunService[]): RunSession {
   return {
@@ -117,6 +117,18 @@ describe('LivePreviewPanel — run targets', () => {
     browserStart.mockResolvedValue({ ok: true, session: browserSession(LIVE.map((s) => ({ ...s, state: 'stopped' as const }))) });
     render(<LivePreviewPanel projectId={7} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Run in your browser' }));
+    expect(await screen.findByText(/The app stopped/)).toBeInTheDocument();
+  });
+
+  it('regression: a card whose run another card replaced says another app is running, not that the editor took over', async () => {
+    fetchProjectBlueprint.mockResolvedValue(CANVAS_APP);
+    browserStart.mockResolvedValue({ ok: true, session: browserSession(LIVE.map((s) => ({ ...s, state: 'stopped' as const }))) });
+    const other = browserSession(LIVE);
+    publishActiveRun({ projectId: '7', siteId: 'b', session: other, declined: [], blueprint: null });
+    render(<LivePreviewPanel projectId={7} siteId="a" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Run in your browser' }));
+    expect(await screen.findByText(/Another app is running in this tab/)).toBeInTheDocument();
+    withdrawActiveRun('7', other);
     expect(await screen.findByText(/The app stopped/)).toBeInTheDocument();
   });
 

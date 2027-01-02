@@ -15,13 +15,21 @@ export function useFieldSelection(bus: StageBus, editing: WorldEditing, objects:
     latest.current = { editing, objects };
     const applying = useRef(false);
 
-    useEffect(() => watchWorldSelected(bus, (key) => {
-        const now = latest.current;
-        if (applying.current) return;
-        if (key !== null && now.objects.has(key)) {
-            if (now.editing.selected.length !== 1 || now.editing.selected[0] !== key) now.editing.select([key], 'only');
-        } else if (now.editing.selected.length === 1) now.editing.select([], 'only');
-    }), [bus]);
+    useEffect(() => {
+        const stop = watchWorldSelected(bus, (key) => {
+            const now = latest.current;
+            if (applying.current) return;
+            if (key !== null && now.objects.has(key)) {
+                if (now.editing.selected.length !== 1 || now.editing.selected[0] !== key) now.editing.select([key], 'only');
+            } else if (now.editing.selected.length === 1) now.editing.select([], 'only');
+        });
+        return () => {
+            stop();
+            // The field goes and the stage stays (another session is entered): its pick goes with it, and the host keeps its selection.
+            const picked = worldSelectedOf(bus);
+            if (picked !== null && latest.current.objects.has(picked)) setWorldSelected(bus, null);
+        };
+    }, [bus]);
 
     const { selected } = editing;
     useEffect(() => {

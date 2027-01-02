@@ -1,0 +1,31 @@
+/* The ground's own tools in the World's left panel: the Systems and the World map. Tokens only. */
+
+.aw-systems { display:grid; gap:14px; min-width:0; align-content:start; }
+.aw-systems input[type='search'] { box-sizing:border-box; width:100%; min-height:max(36px,var(--bf-touch-min,0px)); padding:6px 10px; font:inherit; font-size:13px; color:var(--bf-text); background:var(--bf-surface-2); border:1px solid var(--bf-border); border-radius:8px; }
+.aw-systems section > header { display:flex; align-items:center; gap:6px; margin-bottom:4px; }
+.aw-systems__name { flex:1 1 auto; display:flex; align-items:center; gap:6px; min-width:0; min-height:max(32px,var(--bf-touch-min,0px)); margin:0; padding:2px 6px; font:inherit; font-size:13px; text-align:start; color:var(--bf-text); background:transparent; border:0; border-radius:6px; }
+.aw-systems__name > b { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:700; }
+.aw-systems__name > small { flex:none; color:var(--bf-text-muted); font-weight:400; }
+.aw-systems__name > svg { flex:none; }
+.aw-systems section ul { display:grid; gap:2px; margin:0; padding:0; list-style:none; }
+.aw-systems__row { box-sizing:border-box; width:100%; min-height:max(32px,var(--bf-touch-min,0px)); padding:4px 10px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:start; font:inherit; font-size:13px; color:var(--bf-text); background:transparent; border:1px solid transparent; border-radius:8px; }
+.aw-systems__row[aria-pressed='true'] { border-color:var(--bf-accent); background:var(--bf-accent-soft); }
+.aw-systems button:is(.aw-systems__name, .aw-systems__row) { cursor:pointer; }
+.aw-systems button:is(.aw-systems__name, .aw-systems__row):hover { background:var(--bf-accent-soft); }
+
+.aw-map { display:grid; gap:8px; min-width:0; align-content:start; }
+.aw-map__ground { position:relative; box-sizing:border-box; width:100%; min-height:220px; max-height:70vh; overflow:hidden; border:1px solid var(--bf-border); border-radius:10px; background-color:var(--bf-surface-2);
+  background-image:linear-gradient(var(--bf-border) 1px,transparent 1px),linear-gradient(90deg,var(--bf-border) 1px,transparent 1px); background-size:24px 24px; }
+.aw-map__area { position:absolute; box-sizing:border-box; pointer-events:none; border:1px solid var(--session-tone,var(--bf-border-strong)); border-radius:3px; background:color-mix(in srgb, var(--session-tone,var(--bf-border-strong)) 18%, transparent); }
+.aw-map__dot { position:absolute; box-sizing:border-box; width:12px; height:12px; padding:0; transform:translate(-50%,-50%); border:2px solid var(--bf-surface); border-radius:50%; background:var(--bf-accent); cursor:pointer; }
+.aw-map__here { position:absolute; box-sizing:border-box; min-width:16px; aspect-ratio:1; transform:translate(-50%,-50%); pointer-events:none; border:2px solid var(--stage-focus,var(--bf-accent)); border-radius:50%; }
+.aw-map__chip { position:absolute; display:inline-flex; align-items:center; gap:5px; box-sizing:border-box; max-width:45%; min-height:max(24px,var(--bf-touch-min,0px)); padding:2px 8px; transform:translate(-50%,-50%); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:600 11px/1.3 system-ui,sans-serif;
+  color:var(--bf-text); background:var(--bf-surface); border:1px solid var(--session-tone,var(--bf-border-strong)); border-radius:8px; cursor:pointer; }
+.aw-map__chip > i { flex:none; width:8px; height:8px; border-radius:50%; background:var(--session-tone); }
+.aw-map__chip[aria-current] { border-width:2px; }
+.aw-map__ground button:disabled { cursor:default; }
+.aw-map__ground button:is(:hover,:focus-visible):not(:disabled) { z-index:1; }
+:is(.aw-map,.aw-systems) :is(button,input):focus-visible { outline:2px solid var(--stage-focus,var(--bf-accent)); outline-offset:1px; }
+
+/* A finger: 44px, whatever the host's own least size is. */
+@media (pointer:coarse) { .aw-systems input[type='search'], .aw-systems__name, .aw-systems__row, .aw-systems .ds-btn, .aw-map__chip { min-height:44px; } }

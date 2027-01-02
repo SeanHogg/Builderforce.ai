@@ -1,31 +1,18 @@
 /**
  * Where the code city may stand, and where each of its districts does. The city keeps to its quarters whatever its size, so nothing of
- * it reaches the sea, a town or a session: the quarters are fixed ground (`worldTerrain.ts`), and a city that does not fit in two
- * columns of districts wraps into wider ones, then into the north quarter, and last stands smaller. Design units. Pure.
+ * it reaches the sea, a town or a session: the quarters are fixed ground (the contract's `worldGround/cityGround.ts`), and a city that
+ * does not fit in two columns of districts wraps into wider ones, then into the north quarter, and last stands smaller. Design units. Pure.
  */
 
-import { WORLD_GEOMETRY } from '@builderforce/agent-world/placement';
+import { CITY_GEOMETRY, CITY_QUARTERS, DISTRICT_GRID, type SessionAreaRect } from '@builderforce/creation-canvas-contract';
 
-/** The first two rows flank the plaza even before any code is mapped (mockup DISTRICTS). */
-export const DISTRICT_GRID = { side: 25, firstZ: -8, pitch: 23 } as const;
+export { CITY_QUARTERS, DISTRICT_GRID };
 
-const { buildingPitch: PITCH, districtColumns: USUAL_COLUMNS, districtPadding: PADDING } = WORLD_GEOMETRY;
-/** Half a district of the usual size, with the ground kept round it. */
-const USUAL_HALF = (PITCH * USUAL_COLUMNS) / 2 + PADDING;
-/** The usual rows of districts on each side of the HQ. */
-const ROWS = 3;
+const { buildingPitch: PITCH, districtColumns: USUAL_COLUMNS, districtPadding: PADDING } = CITY_GEOMETRY;
 
-/** A rectangle of the ground, from its north-west corner: `w` runs east, `h` south. */
-interface Quarter { readonly x: number; readonly y: number; readonly w: number; readonly h: number }
-const TOP = DISTRICT_GRID.firstZ - USUAL_HALF;
-const SIDE: Omit<Quarter, 'x'> = { y: TOP, w: USUAL_HALF * 2, h: (ROWS - 1) * DISTRICT_GRID.pitch + USUAL_HALF * 2 };
-
-export const CITY_QUARTERS: Readonly<Record<'west' | 'east' | 'north', Quarter>> = {
-    west: { x: -DISTRICT_GRID.side - USUAL_HALF, ...SIDE },
-    east: { x: DISTRICT_GRID.side - USUAL_HALF, ...SIDE },
-    /** Behind the north yard: empty until a city needs it. */
-    north: { x: -50, y: -106, w: 100, h: 50 },
-};
+type Quarter = Readonly<SessionAreaRect>;
+/** Both side quarters are as deep as each other. */
+const SIDE = CITY_QUARTERS.west;
 
 export interface DistrictLot { x: number; z: number; /** How many buildings stand side by side. */ columns: number }
 /** `scale`: the size everything in the city is drawn at; 1 unless it would not fit. */

@@ -48,10 +48,6 @@ export const GLYPH_ICONS = {
    *  `canvas-social`'s share graph — the two sit next to each other on the rail
    *  and "post something" and "spend something" must not look like the same button. */
   'canvas-ads': '<path d="M2 13.5h12" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><rect x="3" y="9" width="2.6" height="4.5" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="6.7" y="6.5" width="2.6" height="7" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="10.4" y="3.5" width="2.6" height="10" fill="none" stroke="currentColor" stroke-width="1.2"/>',
-  /** Step back through the canvas's own history. */
-  'undo': '<path d="M3.1 6.4h6.3a3.6 3.6 0 0 1 0 7.2H6.2" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.8 3.5 2.9 6.4l2.9 2.9" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>',
-  /** The same arc, mirrored — so the pair reads as one control with two directions. */
-  'redo': '<path d="M12.9 6.4H6.6a3.6 3.6 0 0 0 0 7.2h3.2" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.2 3.5l2.9 2.9-2.9 2.9" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>',
   /** The outcome scorecard: measured bars with the trend drawn over them. It names a
    *  READING of this session, which is why it is not an arrow leaving the page. */
   /**

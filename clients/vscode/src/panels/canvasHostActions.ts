@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { resolveExternalTarget } from "../shared/externalUrl";
 import { getWebBaseUrl } from "../gateway/gateway";
+import { sessionOfPath } from "./canvasPath";
 
 /**
  * WHAT ONLY THE EDITOR CAN DO for the canvas — capture from the workspace, reveal a
@@ -55,8 +56,8 @@ export async function openCapturedFile(
  * read alone.
  */
 export function navigateFromCanvas(path: string, openSession: (sessionId: string) => void): void {
-  const session = /^\/create\/([^/?#]+)/.exec(path);
-  if (session) return openSession(session[1]);
+  const session = sessionOfPath(path);
+  if (session) return openSession(session);
   if (path.startsWith("/login") || path.startsWith("/register")) {
     void vscode.commands.executeCommand("builderforce.signIn");
     return;

@@ -1,3 +1,4 @@
+import { CITY_GEOMETRY } from "@builderforce/creation-canvas-contract";
 import type { Vec3 } from "./types.js";
 
 export const WORLD_CAMERA_MODE = "world" as const;
@@ -11,12 +12,9 @@ export const WORLD_CHROME = {
 } as const;
 
 export const WORLD_GEOMETRY = {
-  plazaRadius: 10.5,
-  districtColumns: 2,
-  buildingPitch: 7,
-  districtPadding: 2.4,
+  // What the ground kept for the city is made from: the API knows that ground too.
+  ...CITY_GEOMETRY,
   districtHeight: 0.24,
-  footprint: 3.6,
   doorClearance: 1.1,
   storey: 1.3,
   storeyBodyHeight: 1.22,

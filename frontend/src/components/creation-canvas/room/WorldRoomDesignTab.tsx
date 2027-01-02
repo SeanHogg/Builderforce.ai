@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef } from 'react';
 import { RoomDesignTab, UploadNeedsAccount, type WorldRoomPorts } from '@builderforce/knowledge-graph-view/room-designer';
 import { roomDesignSummary } from '@builderforce/creation-canvas-contract';
+import { isOwnMedia } from '@/lib/canvas/folderOffices';
 import { readCanvasMediaBytes, uploadCanvasFile } from '@/lib/canvasMediaStore';
 import { downloadBlob, downloadJson } from '@/lib/download';
 import { useSessionName } from '@/lib/useSessionName';
@@ -71,6 +72,7 @@ export function WorldRoomDesignTab() {
     download: (design, fileName) => downloadJson(design, fileName),
     // The very reader the World's room has (`boardWorldRoom.tsx`), so a model shown there is not read a second time here.
     readModel: readCanvasMediaBytes,
+    isOwnMedia,
     saveFile: (data, fileName) => downloadBlob(new Blob([data], { type: MODEL_MIME }), fileName),
     bindings,
     // Where the page is in a host with file dialogs, files go through those.

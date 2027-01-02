@@ -226,6 +226,8 @@
   --prompt-width:700px; --prompt-corner:300px;
 }
 @media (max-width:1100px) { .flowWrap { --prompt-width:520px; --prompt-corner:260px; } }
+/* Until a board's own World is on show, the one held under it (`WorldStageHost`) is what a person sees. */
+:global([data-world-held]) ~ * .canvasShell:not([data-fullscreen='true']), :global([data-world-held]) ~ * .flowWrap { background:transparent; }
 
 /* The embedded workspace. Its regions are drawn in the app shell's tokens (they are also
    Studio's); here those tokens are re-pointed at the canvas palette, so the workspace is

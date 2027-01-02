@@ -1,12 +1,13 @@
 import { creationSessionsApi, type CreationSessionSummary } from '@/lib/builderforceApi';
-import { givenBoardName, type SessionArea } from '@builderforce/creation-canvas-contract';
-import { UNBOUND_DESTINATION, type EntityDestination } from '@builderforce/local-first';
+import { SESSION_GROUND_FULL, givenBoardName, type SessionArea } from '@builderforce/creation-canvas-contract';
+import { UNBOUND_DESTINATION, destinationKey, type EntityDestination } from '@builderforce/local-first';
 import { getStoredTenant, getStoredTenantToken, getStoredUser } from '@/lib/auth';
 import { getOrSetClientCached, invalidateClientCache } from '@/infrastructure/http/readThrough';
 import { clearGuestSession } from '@/domains/guest/infrastructure/guestSessionStore';
 import type { ChatMode } from '@/lib/brain';
 import type { LocalCreationSnapshot, ProjectTie } from '@/domains/canvas/domain/boardSnapshot';
 import type { AskServer, LocalCreationEntry, writeLocalCreationSession as WriteContent } from '@/domains/canvas/infrastructure/localFirst/studioBoards';
+import type { AreaCarrier } from '@/domains/canvas/infrastructure/localFirst/draftArea';
 import type { BoardObjectsRead } from '@/domains/canvas/infrastructure/localFirst/boardObjectsRead';
 
 export type { LocalCreationEntry };
@@ -110,7 +111,8 @@ export function bindLocalBoard(boardId: string): Promise<ClaimedDraft | null> {
     const user = getStoredUser();
     await awaitBoardCreated(boardId);
     // The board library, loaded on use and only through `loadBoards`: a board must open offline too.
-    const bound = await (await loadBoards()).bindStudioBoard(boardId, destination);
+    const boards = await loadBoards();
+    const bound = await boards.bindStudioBoard(boardId, destination);
     if (!bound) return null;
     // Here and nowhere else: this bind is the proof that the board was nobody's and is this person's now.
     if (user && destination.tenantId) adoptRename(user, { id: destination.tenantId }, boardId);
@@ -118,6 +120,7 @@ export function bindLocalBoard(boardId: string): Promise<ClaimedDraft | null> {
     invalidateRecentCanvases();
     const { getStudioRuntime } = await import('@/lib/localFirst/studioRuntime');
     (await getStudioRuntime())?.driver.trigger();
+    if (bound.worldArea) void boards.carryDraftArea(boards, boardId, bound.worldArea, areaCarrier());
     return { localSessionId: boardId, sessionId: boardId, title: bound.title };
   })();
 
@@ -156,10 +159,36 @@ export async function whenBoardAccepted(boardId: string, timeoutMs = 20_000): Pr
   });
 }
 
+/** The World shows a draft's place where the workspace put it: told when it has. */
+const areaListeners = new Set<() => void>();
+export function subscribeAreaCarried(listener: () => void): () => void {
+  areaListeners.add(listener);
+  return () => { areaListeners.delete(listener); };
+}
+
+/** The workspace in use now, as the one that takes the places of drafts (`draftArea.ts`). */
+function areaCarrier(): AreaCarrier {
+  const inUse = destinationKey(studioDestination());
+  return {
+    accepted: async (boardId) => await whenBoardAccepted(boardId) && destinationKey(studioDestination()) === inUse,
+    place: (boardId, area) => creationSessionsApi.setWorldArea(boardId, area, true).then(() => true, (error: unknown) => {
+      const { status, code } = error as { status?: unknown; code?: unknown };
+      if (status === 404 || code === SESSION_GROUND_FULL) return false;
+      throw error;
+    }),
+    placed: () => { for (const listener of areaListeners) listener(); },
+    report: (error) => void reportStudioFailure('pendingWork.area', error),
+  };
+}
+
 /** Claim every account-less board this browser holds that has something on it (`claimDrafts`). Failures are reported and counted, never thrown. */
 export async function claimPendingDrafts(): Promise<{ claimed: ClaimedDraft[]; failed: number }> {
   const boards = await ready();
   const result = await boards.claimDrafts(boards, bindLocalBoard, (error) => void reportStudioFailure('pendingWork.bind', error));
+  // Places an earlier claim could not hand over: the workspace did not have the board yet, or did not answer.
+  if (studioDestination().kind === 'bound') {
+    await boards.carryOwedAreas(boards, areaCarrier()).catch((error: unknown) => reportStudioFailure('pendingWork.area', error));
+  }
   // The SAMPLE workspace is deliberately not claimed, and this line is where
   // that decision is enforced rather than assumed.
   //

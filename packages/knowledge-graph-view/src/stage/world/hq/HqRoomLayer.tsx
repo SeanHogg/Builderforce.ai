@@ -12,9 +12,10 @@ import { worldThemeOf } from '@builderforce/agent-world/placement';
 import { useRoomPalette } from '@builderforce/stage3d';
 import { U } from '../../../compute/tasks/placement/levelGeometry';
 import { WorldModeContext } from '../../../viewSpec/worldMode';
-import type { WorldRoom } from '../../../viewSpec/agentWorldTypes';
+import type { AgentWorldRow, WorldRoom } from '../../../viewSpec/agentWorldTypes';
 import { frameOfView } from '../../../roomDesigner/roomView';
 import { StageBusContext, type StageBus } from '../../anchor/stageBus';
+import { hqAt } from '../build/hqAt';
 import { worldCameraOf } from '../field/worldCamera';
 import { HQ_BASE, hqDesignOf } from './hqLayout';
 import { HQ_FLOOR_HEIGHT } from './hqShell';
@@ -36,6 +37,8 @@ export interface HqRoomWiring {
     bands: string[];
 }
 
+const NO_PLACES: readonly AgentWorldRow[] = [];
+
 /** The room's theme: the world's background tone's, dark before the world tones are read. */
 function roomTheme(world: WorldLayerProps['world']): 'light' | 'dark' {
     return world ? worldThemeOf(world.worldBg) : 'dark';
@@ -50,20 +53,20 @@ export function hqRoomWiring(layer: Pick<PlaceLayerInput, 'site' | 'places'>, co
     };
 }
 
-/** Flies to what a person just chose to look at (a level, the inside of a piece) and back out with them; never on arrival. */
-export function useViewFraming(bus: StageBus | null, room: WorldRoom | undefined): void {
+/** Flies to what a person just chose to look at (a level, the inside of a piece) and back out with them; never on arrival. `hq`: where the room stands. */
+export function useViewFraming(bus: StageBus | null, room: WorldRoom | undefined, hq: { readonly x: number; readonly z: number }): void {
     const view = room?.view;
     const at = view ? `${view.level === undefined ? '' : JSON.stringify(view.level)}|${view.inside ?? ''}` : '|';
-    const live = useRef(room);
-    live.current = room;
+    const live = useRef({ room, hq });
+    live.current = { room, hq };
     const framed = useRef(at);
     useEffect(() => {
         if (framed.current === at) return;
         framed.current = at;
-        const now = live.current;
+        const { room: now, hq: at0 } = live.current;
         if (!bus || !now?.view) return;
         const frame = frameOfView(hqDesignOf(now.design), now.view);
-        worldCameraOf(bus).focus({ ...frame, y: HQ_BASE + HQ_FLOOR_HEIGHT / 2 + frame.y });
+        worldCameraOf(bus).focus({ ...frame, x: at0.x + frame.x, z: at0.z + frame.z, y: HQ_BASE + HQ_FLOOR_HEIGHT / 2 + frame.y });
     }, [bus, at]);
 }
 
@@ -74,10 +77,11 @@ export function HqRoomLayer({ colors, world }: WorldLayerProps) {
     const palette = useRoomPalette(roomTheme(world));
     // The ONE picked piece, shared with the host's Room design tab (the mockup's `ui.piece`).
     const picked = usePickedPiece(bus, layer?.site.room, mode === 'design');
-    useViewFraming(bus, layer?.site.room);
+    const hq = hqAt(layer?.site.places ?? NO_PLACES);
+    useViewFraming(bus, layer?.site.room, hq);
     if (!layer) return null;
     const { handle, bands } = hqRoomWiring(layer, colors, world);
-    return <group scale={U}>
+    return <group scale={U} position={[hq.x * U, 0, hq.z * U]}>
         <HqRoom colors={colors} palette={palette} room={layer.site.room} designing={mode === 'design'} picked={picked} furnitureCopy={layer.copy.furniture} modelCopy={layer.copy}
             tableTop={bands.length ? <Diorama bands={bands} face={colors.bg} /> : undefined}
             {...(handle ? { wrapShell: (shell: ReactNode) => <group userData={handle}>{shell}</group> } : {})} />

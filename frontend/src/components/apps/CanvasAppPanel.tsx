@@ -59,6 +59,8 @@ import {
   type AddressAvailability,
   type SessionAppState,
 } from '@/lib/embeddedApps';
+import { useCanvasBoardBridge } from '@/components/creation-canvas/canvasBoardBridge';
+import { cardOfWorkspace } from '@/lib/canvasSessionApp';
 import { LivePreviewPanel } from '@/components/preview/LivePreviewPanel';
 import { AppAddressField } from './AppAddressField';
 import { AppAddress, AppStatement } from './AppStatement';
@@ -83,6 +85,7 @@ export interface CanvasAppPanelProps {
 export function CanvasAppPanel({ sessionId, onOpenChange }: CanvasAppPanelProps) {
   const errorMessage = useErrorMessage();
   const t = useTranslations('canvas.app');
+  const board = useCanvasBoardBridge();
   const [state, setState] = useState<SessionAppState | null>(null);
   const [open, setOpen] = useState(false);
   const [address, setAddress] = useState('');
@@ -206,7 +209,7 @@ export function CanvasAppPanel({ sessionId, onOpenChange }: CanvasAppPanelProps)
                 statement={t('previewStatement')}
               >
                 <div className={styles.previewHost}>
-                  <LivePreviewPanel projectId={app.projectId} />
+                  <LivePreviewPanel projectId={app.projectId} siteId={cardOfWorkspace(board?.objects ?? [], app.projectId)} />
                 </div>
               </AppStatement>
 

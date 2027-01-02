@@ -46,6 +46,8 @@ export interface ProjectScopeValue {
   currentProjectId: number | null;
   /** The resolved current project object, or null in the all-projects view. */
   currentProject: Project | null;
+  /** The project a host has selected, named by the host: known before the list is read, and without it. */
+  hostProject?: HostProject | null;
   /**
    * Select a project (or null for all projects). Persists + reflects to URL.
    *
@@ -67,6 +69,8 @@ export interface ProjectScopeValue {
   adoptProject: (project: Project) => void;
 }
 
+export type HostProject = Pick<Project, 'id' | 'name'>;
+
 /**
  * The port a host supplies when IT owns the project selection (the editor sidebar).
  * `projectId` is the host's current choice (null = all projects); `select` asks the
@@ -74,6 +78,7 @@ export interface ProjectScopeValue {
  */
 export interface ProjectScopeHost {
   projectId: number | null;
+  project?: HostProject | null;
   select: (id: number | null) => void;
 }
 
@@ -103,6 +108,7 @@ export function ProjectScopeProvider({ children, host }: { children: React.React
   const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
   const currentProjectId = resolveProjectId({ host: host?.projectId, selected: selectedProjectId });
   const hostSelect = host?.select;
+  const hostProject = host?.project ?? null;
 
   const reload = useCallback(() => {
     if (!hasTenant) {
@@ -210,8 +216,8 @@ export function ProjectScopeProvider({ children, host }: { children: React.React
   );
 
   const value = useMemo<ProjectScopeValue>(
-    () => ({ projects, loading, currentProjectId, currentProject, setProject, reload, adoptProject }),
-    [projects, loading, currentProjectId, currentProject, setProject, reload, adoptProject],
+    () => ({ projects, loading, currentProjectId, currentProject, hostProject, setProject, reload, adoptProject }),
+    [projects, loading, currentProjectId, currentProject, hostProject, setProject, reload, adoptProject],
   );
 
   return <ProjectScopeContext.Provider value={value}>{children}</ProjectScopeContext.Provider>;

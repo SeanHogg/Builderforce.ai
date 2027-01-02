@@ -55,6 +55,6 @@ export function FileBody({ id, data }: CreationBodyProps) {
       ? <img className={styles.filePreviewImage} src={image} alt={t('filePreviewAlt', { name })} width={440} height={330} style={{ height: 'auto' }} />
       : preview
         ? <pre className={`${styles.filePreview} nowheel nodrag`} tabIndex={0}>{preview.slice(0, 4_000)}</pre>
-        : <p className={styles.filePreviewEmpty}>{t('filePreviewUnavailable')}</p>}
+        : <p className={styles.filePreviewEmpty}>{textValue(data.summary, t('filePreviewUnavailable'))}</p>}
   </div>;
 }

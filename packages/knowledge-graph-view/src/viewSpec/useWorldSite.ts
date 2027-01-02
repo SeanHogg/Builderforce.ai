@@ -13,6 +13,7 @@ import type { AgentWorldRow, ObjectViewModel, WorldRoom } from './agentWorldType
 import type { WorldEditing } from './worldEditing';
 import type { InteriorDoor } from './interior/interiorSource';
 import type { WorldSessions } from './sessions/worldSessions';
+import { useSessionChange } from './useSessionChange';
 
 export interface WorldSiteInputs {
     places: readonly AgentWorldRow[];
@@ -38,6 +39,8 @@ export interface WorldSiteInputs {
     sessions?: WorldSessions | undefined;
     /** The towns as a list shows them (`useTownFlights`). */
     towns?: TownsListed | undefined;
+    /** The building whose place is open, by its row's id (`WorkspaceSiteValue.openBuilding`). */
+    openBuilding?: string | undefined;
     /** The share of the stage an open panel covers now. Keep it between renders. */
     panelShare?: (() => number) | undefined;
     /** The shell's words in the person's language (`WorkspaceSiteValue.copy`). Keep it between renders. */
@@ -49,12 +52,14 @@ export function objectAction(view: Pick<ObjectViewModel, 'onRun' | 'onStop' | 'o
     return action === 'run' ? view.onRun : action === 'stop' ? view.onStop : view.onPublish;
 }
 
-export function useWorldSite({ places, go, openPlace, pickPlace, picked, objectView, canOpen, focusPanel, room, editing, interior, sessions, towns, panelShare, copy }: WorldSiteInputs) {
+export function useWorldSite({ places, go, openPlace, pickPlace, picked, objectView, canOpen, focusPanel, room, editing, interior, sessions, towns, openBuilding, panelShare, copy }: WorldSiteInputs) {
     const [opened, setOpened] = useState<string>();
     const pending = useRef<{ id: string; action: PlaceAction } | null>(null);
     const hasObject = objectView != null;
     // Closing the object puts its place down, and drops an ask still waiting on it.
     useEffect(() => { if (!hasObject) { setOpened(undefined); pending.current = null; } }, [hasObject]);
+    // Before the ask below is answered: what was opened or asked for in one session is not another's.
+    useSessionChange(sessions?.entered, () => { setOpened(undefined); pending.current = null; });
     const openId = hasObject ? opened ?? picked : undefined;
     // An action asked of a place that was not open runs once the host shows that place's object.
     useEffect(() => {
@@ -92,6 +97,7 @@ export function useWorldSite({ places, go, openPlace, pickPlace, picked, objectV
         ...(interior ? { interior } : {}),
         ...(sessions ? { sessions } : {}),
         ...(towns ? { towns } : {}),
+        ...(openBuilding ? { openBuilding } : {}),
         ...(panelShare ? { panelShare } : {}),
         ...(copy ? { copy } : {}),
         ...(canOpen ? {
@@ -110,6 +116,6 @@ export function useWorldSite({ places, go, openPlace, pickPlace, picked, objectV
                 openPlace(id);
             },
         } : {}),
-    }), [places, open, pick, openId, objectView, hasObject, focusPanel, canOpen, openPlace, room, editing, interior, sessions, towns, panelShare, copy]);
+    }), [places, open, pick, openId, objectView, hasObject, focusPanel, canOpen, openPlace, room, editing, interior, sessions, towns, openBuilding, panelShare, copy]);
     return { site: value, openPlace: open };
 }

@@ -6,22 +6,29 @@
 import type { AgentWorldRow } from '../../../viewSpec/agentWorldTypes';
 import type { GroundRect, WorldObjectPlacement } from '../../../viewSpec/worldEditing';
 
-type Placeable = Pick<AgentWorldRow, 'object'>;
+type Placeable = Pick<AgentWorldRow, 'object' | 'laid'>;
 
 /** How many of these rows take a slot. */
 export function slottedCount(rows: readonly Placeable[]): number {
     return rows.reduce((count, row) => count + (row.object ? 0 : 1), 0);
 }
 
-/** Each row's own spot: `placed` for a row with a position, else the next of the `slots` laid out for the rest. */
-export function placeRows<R extends Placeable, S>(
+/**
+ * Each row's own spot: `placed` for a row with a position, else the next of the `slots` laid out for the rest. A row the workspace's
+ * layout moved (`laid`) stands there and its slot stays kept for it, so moving one place never shuffles the others.
+ */
+export function placeRows<R extends Placeable, S extends { x: number; z: number }>(
     rows: readonly R[],
     slotsFor: (count: number) => readonly S[],
     placed: (object: WorldObjectPlacement, index: number) => S,
 ): S[] {
     const slots = slotsFor(slottedCount(rows));
     let next = 0;
-    return rows.map((row, index) => (row.object ? placed(row.object, index) : slots[next++]!));
+    return rows.map((row, index) => {
+        if (row.object) return placed(row.object, index);
+        const slot = slots[next++]!;
+        return row.laid ? { ...slot, ...row.laid } : slot;
+    });
 }
 
 /** The rectangle round every one of these; null for none. */

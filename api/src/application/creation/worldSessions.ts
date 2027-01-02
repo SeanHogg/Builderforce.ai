@@ -7,7 +7,7 @@
  */
 import {
   boardExtentOf, readBoardExtent, readSessionArea,
-  type SessionArea, type SessionAreaRect, type WorldSessionRow, type WorldSessionsResponse,
+  type AreaGroundRefusal, type SessionArea, type SessionAreaRect, type WorldSessionRow, type WorldSessionsResponse,
 } from '@builderforce/creation-canvas-contract';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
@@ -40,13 +40,23 @@ export interface AreaPlacement {
   /** Who places it: a session in the way is named only when they are in it. */
   userId: string;
   area: SessionArea | null;
+  /**
+   * The area comes along with a draft that was made elsewhere: the session gets it unless it has a place by now, and where something
+   * stands there, on the nearest free ground.
+   */
+  carried?: boolean;
 }
 
 export type AreaPlacementResult =
-  | { kind: 'placed' }
+  /** `area`: where a carried one stands now. */
+  | { kind: 'placed'; area?: SessionArea }
   /** No such active session on this ground. */
   | { kind: 'missing' }
-  | { kind: 'overlap'; blocking: { id: string; title: string } | null };
+  | { kind: 'overlap'; blocking: { id: string; title: string } | null }
+  /** It may not stand there, whoever else is on the ground. */
+  | { kind: 'notOpen'; why: AreaGroundRefusal }
+  /** There is no free ground of this size for a carried one. */
+  | { kind: 'full' };
 
 /** Storage of the ground. The Drizzle implementation is `infrastructure/repositories/WorldSessionRepository.ts`. */
 export interface WorldSessionStore {
@@ -54,7 +64,10 @@ export interface WorldSessionStore {
   sessionsOf(ground: WorldGround, userId: string, now: Date): Promise<StoredWorldSession[]>;
   /** The ground under active sessions the person is not in. */
   takenByOthers(ground: WorldGround, userId: string): Promise<SessionAreaRect[]>;
-  /** Check and write as one step: of two placements that overlap, one is stored. Touches nothing but the area. */
+  /**
+   * Check and write as one step, the workspace's layout read in it too: of two placements that overlap, or of a placement and a town
+   * that is moved there, one is stored. Touches nothing but the area.
+   */
   place(ground: WorldGround, placement: AreaPlacement): Promise<AreaPlacementResult>;
 }
 

@@ -57,12 +57,18 @@ function withBlueprintError(declined: TargetDecline[], readError: string | null)
   return declined.map((d) => (d.code === 'noBlueprint' ? { ...d, code: 'blueprintUnavailable', detail: readError } : d));
 }
 
+/** The card a run is: a container is the project's own, and only a run in this tab's runtime is a card's. */
+export const cardOfRun = (session: RunSession | null, siteId: string | undefined): string | undefined =>
+  (session?.targetId === 'browser' ? siteId : undefined);
+
 export function useLivePreview(opts: {
   projectId?: number | string;
   executionId?: number | null;
   enabled?: boolean;
+  /** The board's card whose app this is, where it is one's. A copied card has the same project, and its run is never this one's. */
+  siteId?: string;
 }) {
-  const { projectId, executionId, enabled = true } = opts;
+  const { projectId, executionId, enabled = true, siteId } = opts;
   const hasProject = projectId != null && projectId !== '';
   const key = enabled && (executionId != null || hasProject) ? `${projectId ?? ''}:${executionId ?? ''}` : null;
   const [view, setView] = useState<View>(EMPTY);
@@ -124,7 +130,8 @@ export function useLivePreview(opts: {
         sessionRef.current = started;
         // The agent's `runtime.*` tools in this tab answer from the run the preview holds.
         if (hasProject) {
-          publishActiveRun({ projectId: String(projectId), session: started, declined, blueprint });
+          const card = cardOfRun(started, siteId);
+          publishActiveRun({ projectId: String(projectId), ...(card !== undefined && { siteId: card }), session: started, declined, blueprint });
           // The same run is offered for restart (an agent team added to the manifest), as any run's owner does.
           unregisterRestart = registerRunRestart(String(projectId), {
             restart: () => new Promise<boolean>((resolve) => {
@@ -132,7 +139,7 @@ export function useLivePreview(opts: {
               setRequest((r) => ({ key, n: r.key === key ? r.n + 1 : 1 }));
             }),
             manifestFiles: async () => (await loadProjectRunFiles(projectId, true)).files,
-          });
+          }, card);
         }
         // A plan limit met on the way no longer matters: another target is running the app.
         land({ run: { targetId: started.targetId, declined }, services: started.services(), session: started, planError: null });
@@ -159,7 +166,7 @@ export function useLivePreview(opts: {
         void held.stop();
       }
     };
-  }, [key, requestN, hasProject, projectId, executionId]);
+  }, [key, requestN, hasProject, projectId, executionId, siteId]);
 
   const current = view.key === key ? view : EMPTY;
 

@@ -113,10 +113,21 @@ export async function fetchCanvasMediaBlob(url: string): Promise<Blob> {
   return response.blob().catch((error: unknown) => { throw new MediaDownloadDropped(error); });
 }
 
+/** An address that names bytes on this device: `media:<id>`, or the object URL an open board holds for it. */
+export const isDeviceMediaUrl = (url: string): boolean => /^(?:media|blob):/.test(url);
+
+/** A board's own copy of a file, before it is uploaded or without an account. The board's store comes with the board, so it is not loaded here first. */
+async function deviceMedia(url: string): Promise<Response> {
+  const { readCanvasMediaBytes: onDevice } = await import('./boardMediaStore');
+  const held = await onDevice(url);
+  if (!held) throw new Error('media is not on this device');
+  return new Response(held);
+}
+
 /**
- * The bytes of a 3D model file, in the World or on a card. The download ends when the file is over a model's
- * limit (`ModelRefused`) or `signal` aborts.
+ * The bytes of a 3D model file, in the World or opened from a card, wherever they are kept. The reading ends when the
+ * file is over a model's limit (`ModelRefused`) or `signal` aborts.
  */
 export async function readCanvasMediaBytes(url: string, signal?: AbortSignal): Promise<ArrayBuffer> {
-  return modelFileBytes(await fetchCanvasMedia(url, signal), signal);
+  return modelFileBytes(await (isDeviceMediaUrl(url) ? deviceMedia(url) : fetchCanvasMedia(url, signal)), signal);
 }

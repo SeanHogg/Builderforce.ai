@@ -5,6 +5,7 @@ import { type BrainDockPreferences, readBrainDockPreferences, writeBrainDockPref
 import { readCanvasSurface } from '@/lib/canvasSurfaces';
 import { trackActivity } from '@/lib/activity/tracker';
 import { canvasSurface } from '@/lib/canvasHost';
+import { pushEscapeLayer } from '@/lib/escapeLayers';
 import { useCanvasRefsSlice, useCanvasSurfaceSlice, useCanvasViewSlice } from '../canvasBoardSlices';
 import { useCanvasHost } from '../canvasHostContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
@@ -97,14 +98,8 @@ export function useCanvasDockAndFullscreen() {
   // browser handles that key itself only when the browser put us there.
   useEffect(() => {
     if (!fullscreen || nativeFullscreenRef.current) return;
-    // One press does one thing: a key something else took is not this one's, and this one is marked as taken.
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
-      event.preventDefault();
-      setFullscreen(false);
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    // On the page's one Escape stack: what opened over the full screen closes first, and one press does one thing.
+    return pushEscapeLayer(() => setFullscreen(false), 'mode');
   }, [fullscreen, nativeFullscreenRef, setFullscreen]);
   return { updateBrainDock, toggleFullscreen };
 }

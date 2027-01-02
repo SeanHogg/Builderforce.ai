@@ -8,6 +8,7 @@ import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 const report = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/localFirst/reportLocalFirstFailure', () => ({ reportLocalFirstFailure: report }));
 
+import { BoardOnScreenProvider } from '@/lib/canvas/BoardOnScreenContext';
 import { CanvasTestValues } from '../testing/CanvasTestValues';
 import { BoardProblemsProvider, useBoardProblems } from '../worldBoard/boardProblems';
 import { useBoardAutosave } from './useBoardAutosave';
@@ -24,10 +25,13 @@ const EDITOR = { canEdit: true }, VIEWER = { canEdit: false };
 async function openBoard(session = EDITOR) {
   let nodes = [card(0)];
   let sessionState = { timeline: [] } as never;
+  let onScreen = true;
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <CanvasTestValues board={{ nodes } as never} boardState={boardState} session={session} sessionState={sessionState}>
-      <BoardProblemsProvider>{children}</BoardProblemsProvider>
-    </CanvasTestValues>
+    <BoardOnScreenProvider onScreen={onScreen}>
+      <CanvasTestValues board={{ nodes } as never} boardState={boardState} session={session} sessionState={sessionState}>
+        <BoardProblemsProvider>{children}</BoardProblemsProvider>
+      </CanvasTestValues>
+    </BoardOnScreenProvider>
   );
   const page = renderHook(() => { useBoardAutosave({ ensureBoardSession } as never); return useBoardProblems(); }, { wrapper });
   await act(() => vi.advanceTimersByTimeAsync(300));
@@ -35,6 +39,7 @@ async function openBoard(session = EDITOR) {
   return {
     ...page,
     move: (x: number) => { nodes = [card(x)]; page.rerender(); },
+    look: (at: boolean) => { onScreen = at; page.rerender(); },
     say: () => { sessionState = { timeline: [message] } as never; page.rerender(); },
   };
 }
@@ -46,6 +51,19 @@ afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks(); });
 it('regression: the last edit is saved when its board closes, once', async () => {
   const { move, unmount } = await openBoard();
   move(40);
+  unmount();
+  await vi.advanceTimersByTimeAsync(600);
+  expect(savedAt()).toEqual([40]);
+});
+
+it('regression: and as soon as another session is entered, where its board stays open, once', async () => {
+  const { move, look, unmount } = await openBoard();
+  move(40);
+  look(false);
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(savedAt()).toEqual([40]);
+  look(true);
+  await act(() => vi.advanceTimersByTimeAsync(600));
   unmount();
   await vi.advanceTimersByTimeAsync(600);
   expect(savedAt()).toEqual([40]);

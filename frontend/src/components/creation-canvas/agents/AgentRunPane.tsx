@@ -8,7 +8,8 @@ import styles from './sessionAgents.module.css';
 
 /** The refusals the panel words itself; any other is shown with the reason the API gave. */
 export const START_FAILURES = [
-  'runtime_unavailable', 'already_running', 'no_instructions', 'access_unreadable', 'agent_not_declared', 'not_yours', 'app_failed', 'timed_out', 'no_preview', 'nothing_to_run',
+  'runtime_unavailable', 'already_running', 'no_instructions', 'access_unreadable', 'agent_not_declared', 'not_yours', 'app_failed', 'app_stopped', 'timed_out', 'no_preview',
+  'nothing_to_run', 'not_assigned', 'author_may_not_run',
 ] as const;
 type WordedFailure = (typeof START_FAILURES)[number];
 const isWorded = (code: string | null): code is WordedFailure => START_FAILURES.some((known) => known === code);

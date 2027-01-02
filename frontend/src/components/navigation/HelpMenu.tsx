@@ -13,7 +13,7 @@ import { useProductUpdatesUnread } from '@/lib/betaPrograms';
 import { openFeedback } from '@/lib/feedbackEvents';
 import { openProductUpdates } from '@/lib/productUpdates';
 import { useOptionalProjectScope } from '@/lib/ProjectScopeContext';
-import { ACCOUNT_KEY, MENU_CHORD_KEY, MENU_KEY, SEARCH_KEY, TOWN_KEYS, WORLD_KEY } from '@/lib/shellKeys';
+import { ACCOUNT_KEY, MENU_CHORD_KEY, MENU_KEY, SEARCH_KEY, TOWN_KEYS, WORLD_KEY, WORLD_SEARCH_KEY } from '@/lib/shellKeys';
 import { useModKeyLabel } from '@/lib/shortcutLabel';
 import dynamic from 'next/dynamic';
 import { optionalSurface } from '@/components/recoverableSurface';
@@ -47,7 +47,7 @@ function Shortcuts() {
   const ta = useTranslations('accountMenu');
   const mod = useModKeyLabel();
   const keys = [
-    [t('keySearch'), `${mod} ${SEARCH_KEY}`],
+    [t('keySearch'), t('keyEither', { first: `${mod} ${SEARCH_KEY}`, second: WORLD_SEARCH_KEY })],
     [t('keyWorld'), WORLD_KEY],
     [t('keyTowns'), `${TOWN_KEYS[0]} – ${TOWN_KEYS.at(-1)}`],
     [ta('myAccount'), ACCOUNT_KEY],

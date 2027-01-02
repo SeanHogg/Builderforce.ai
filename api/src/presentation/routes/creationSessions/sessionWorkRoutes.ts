@@ -7,6 +7,9 @@
  *   DELETE /api/creation-sessions/:id            [owner]
  *   POST   /api/creation-sessions/:id/restore    a deleted one   [owner]
  *
+ * A session that comes back stands where it stood, or on the nearest free ground. The answer says where: `worldArea`, and for the one an
+ * unmerge brings back `mergedWorldArea`.
+ *
  * Every read, write and rule is the use case's (`application/creation/sessionWork.ts`).
  */
 import type { Context, Hono } from 'hono';
@@ -99,7 +102,7 @@ export function mountSessionWorkRoutes(router: Hono<HonoEnv>, { db }: { db: Db }
     if (result.kind !== 'unmerged') return notDone(c, result);
     await boardChanged(c, result.session);
     const { id, title, revision } = result.session;
-    return c.json({ session: { id, title, revision }, mergedSessionId: result.sourceSessionId });
+    return c.json({ session: { id, title, revision }, mergedSessionId: result.sourceSessionId, worldArea: result.worldArea, mergedWorldArea: result.sourceArea });
   });
 
   router.delete('/:id', async (c) => {

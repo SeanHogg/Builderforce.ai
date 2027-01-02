@@ -15,7 +15,7 @@ vi.mock("../tools/capabilityContext", () => ({ currentCapabilityInputs: () => ({
 vi.mock("../tools/capabilityStates", () => ({ networkDenied: () => false }));
 vi.mock("../diagnostics/errorReporter", () => ({ reportExtensionError: vi.fn(async () => undefined) }));
 
-import { draftBound, lastSavedSession, newDraftSession, savedDraft, sessionInForce, workspaceCanvasSession, type WorkspaceCanvasSession } from "./workspaceSession";
+import { draftBound, enterSession, lastSavedSession, newDraftSession, savedDraft, sessionInForce, workspaceCanvasSession, type WorkspaceCanvasSession } from "./workspaceSession";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const SAVED: WorkspaceCanvasSession = { id: "s1", title: "Mine", durable: true, tenantId: 7 };
@@ -37,6 +37,23 @@ beforeEach(() => {
   vi.clearAllMocks();
   Object.assign(api, { signedIn: true, userId: "u1", tenantId: 7, parked: undefined });
   api.list.mockReset().mockResolvedValue([{ id: "latest", title: "Latest", status: "active" }]);
+});
+
+it("regression: a session entered from the World signed out is this device's draft, and the folder's own from then on", async () => {
+  api.signedIn = false;
+  const ctx = folder();
+  const first = await workspaceCanvasSession(ctx);
+  const entered = await enterSession(ctx, "another-draft", false);
+  expect(entered).toMatchObject({ id: "another-draft", durable: false });
+  expect(await sessionInForce(ctx, entered, false)).toBe(entered);
+  expect((await sessionInForce(ctx, first, false)).id).toBe("another-draft");
+});
+
+it("regression: a session entered from the World signed in is the workspace's, and the one this folder comes back to", async () => {
+  const ctx = folder();
+  expect(await enterSession(ctx, "s9", true)).toMatchObject({ id: "s9", durable: true, tenantId: 7 });
+  api.list.mockResolvedValue([{ id: "latest", title: "Latest", status: "active" }, { id: "s9", title: "Nine", status: "active" }]);
+  expect(await lastSavedSession(ctx)).toMatchObject({ id: "s9" });
 });
 
 it("regression: signed out, every panel of a folder is on one draft, whose id a workspace can take", async () => {

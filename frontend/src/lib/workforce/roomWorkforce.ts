@@ -1,12 +1,14 @@
 import { activeRunFor, type ActiveRun } from '@/lib/runTarget/activeRun';
-import { runDeclaresAgents, workforceFor, type LaunchedWorkforce } from './tabWorkforces';
+import { cardWorkforceFor } from './cardWorkforce';
+import { runDeclaresAgents, type LaunchedWorkforce } from './tabWorkforces';
 
-export function roomWorkforceFor(workspaceId: string | null): LaunchedWorkforce | undefined {
-  return workspaceId ? workforceFor(workspaceId) : undefined;
+/** `siteId`: the session app's card. Another card of the same project never answers for it. */
+export function roomWorkforceFor(workspaceId: string | null, siteId?: string): LaunchedWorkforce | undefined {
+  return workspaceId ? cardWorkforceFor(workspaceId, siteId) : undefined;
 }
 
-export function roomLaunchRun(workspaceId: string | null): ActiveRun | undefined {
-  const run = workspaceId ? activeRunFor(workspaceId) : undefined;
+export function roomLaunchRun(workspaceId: string | null, siteId?: string): ActiveRun | undefined {
+  const run = workspaceId ? activeRunFor(workspaceId, siteId) : undefined;
   return run && runDeclaresAgents(run.session) ? run : undefined;
 }
 

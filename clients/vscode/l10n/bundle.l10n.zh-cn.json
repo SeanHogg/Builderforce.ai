@@ -653,6 +653,8 @@
   "Show or hide {name}": "显示或隐藏 {name}",
   "Open on its canvas": "在其画布上打开",
   "This session's objects could not be read again. What you see may be out of date.": "无法重新读取此会话的对象。您看到的内容可能已过时。",
+  "This session could not be opened.": "无法打开此会话。",
+  "Sign in to open this session.": "登录后即可打开此会话。",
   "This session's objects cannot be worked on here now.": "目前无法在此处处理此会话的对象。",
   "Show {0} more": "再显示 {0} 项",
   "Choose a project to see its health here.": "选择一个项目，即可在此查看其状况。",

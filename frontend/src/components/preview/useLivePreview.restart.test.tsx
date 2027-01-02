@@ -15,6 +15,7 @@ vi.mock('@/lib/runTarget/runTargetRegistry', async (importOriginal) => ({
 
 const { useLivePreview } = await import('./useLivePreview');
 const { restartableRunFor, restartRunForAgents } = await import('@/lib/runTarget/runRestarts');
+const { activeRunFor } = await import('@/lib/runTarget/activeRun');
 
 function fakeSession() {
   return {
@@ -47,6 +48,24 @@ describe('useLivePreview run restart registration', () => {
     const outcome = await restartRunForAgents('72');
     expect(outcome).toBe('restarted');
     expect(startRun.mock.calls.length).toBe(firstCalls + 1);
+    unmount();
+  });
+
+  it('regression: a card\'s preview publishes and offers its run as that card\'s, never as a copy\'s', async () => {
+    const { unmount } = renderHook(() => useLivePreview({ projectId: 74, siteId: 'a' }));
+    await waitFor(() => expect(restartableRunFor('74', 'a')).toBeDefined());
+    expect(activeRunFor('74', 'a')).toBeDefined();
+    expect(activeRunFor('74', 'b')).toBeUndefined();
+    expect(restartableRunFor('74', 'b')).toBeUndefined();
+    unmount();
+    expect(activeRunFor('74', 'a')).toBeUndefined();
+  });
+
+  it('a container is the project\'s own, also when a card shows it', async () => {
+    startRun.mockImplementation(async () => ({ ok: true, session: { ...fakeSession(), targetId: 'container' }, declined: [] }));
+    const { unmount } = renderHook(() => useLivePreview({ projectId: 75, siteId: 'a' }));
+    await waitFor(() => expect(activeRunFor('75', 'b')).toBeDefined());
+    expect(activeRunFor('75')?.siteId).toBeUndefined();
     unmount();
   });
 

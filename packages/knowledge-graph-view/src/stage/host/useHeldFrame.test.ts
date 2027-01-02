@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderHook } from '@testing-library/react';
-import { useHeldFrame } from './useHeldFrame';
+import { useHeldFrame, useLastValue } from './useHeldFrame';
 
 interface Frame { generation: number }
 const f = (generation: number): Frame => ({ generation });

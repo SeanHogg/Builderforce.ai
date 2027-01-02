@@ -4,6 +4,7 @@ import { BuilderForcePanel } from "../panels/builderforcePanel";
 import { revealChatView } from "../panels/chatView";
 import type { BrainIntent } from "./workspaceSurfaceTypes";
 import type { WorkspaceEntrySurface } from "./workspaceInit";
+import type { WorkspaceCanvasSession } from "./workspaceSession";
 
 /**
  * THE way into the workspace — every "open a chat / open a board" entry point calls
@@ -17,7 +18,7 @@ import type { WorkspaceEntrySurface } from "./workspaceInit";
 export async function openWorkspace(
   ctx: vscode.ExtensionContext,
   intent?: BrainIntent,
-  opts?: { surface?: WorkspaceEntrySurface; sessionId?: string; focusId?: string },
+  opts?: { surface?: WorkspaceEntrySurface; sessionId?: string; session?: WorkspaceCanvasSession; focusId?: string },
 ): Promise<void> {
   const surface = opts?.surface ?? "chat";
   if (surface === "chat" && !opts?.sessionId && getSessionTabMode() === "reuse") {

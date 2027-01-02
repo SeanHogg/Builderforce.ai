@@ -1,6 +1,6 @@
 import { CANVAS_ROUTE } from '@/lib/canvas/canvasHost';
 import { useEffect, useMemo } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { CreationCanvas } from '@/components/creation-canvas/CreationCanvas';
 import { TenantProjectSwitcher } from '@/components/TenantProjectSwitcher';
@@ -9,9 +9,9 @@ import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
 import { BoardOnScreenProvider } from '@/lib/canvas/BoardOnScreenContext';
 import { useOptionalProjectScope } from '@/lib/ProjectScopeContext';
 import { useOptionalLiveSession } from '@/lib/live/LiveSessionContext';
-import { usePanelAnchored } from '@/lib/canvas/panelDockLink';
+import { useShownRoute } from '@/lib/canvas/worldAddress';
 import { WorldSessionsProvider } from '@/lib/canvas/WorldSessionsContext';
-import { isStageRoute, isWorldRoute, panelOpen } from '@/lib/workbenchPolicy';
+import { isStageRoute, namesAnotherBoard } from '@/lib/workbenchPolicy';
 import { lensChromeForRoute } from '@/lib/canvasLens';
 import styles from './CanvasStage.module.css';
 
@@ -32,7 +32,8 @@ import styles from './CanvasStage.module.css';
  */
 export function CanvasStage() {
   const t = useTranslations('canvasStage');
-  const pathname = usePathname() || '';
+  // A page opened from a board stands in that board's World, so the board is the screen on show and stays in use.
+  const shown = useShownRoute();
   const router = useRouter();
   const { isAuthenticated, tenant } = useAuth();
   const canvas = useOptionalActiveCanvas();
@@ -40,20 +41,11 @@ export function CanvasStage() {
   const live = useOptionalLiveSession();
 
   const active = canvas?.active ?? null;
-  const onStage = isStageRoute(pathname);
-  const showWorkspaceSwitcher = isAuthenticated && !!tenant && lensChromeForRoute(pathname)?.topChrome;
-  // A panel anchored BESIDE the Brain leaves the Brain usable: the stage stays in the
-  // tab order and the accessibility tree, and the panel's own scrim (which covers only
-  // the area right of the dock) is what keeps the board under it from being pointed at.
-  const panelBesideBrain = usePanelAnchored();
-  const reachable = onStage || panelBesideBrain;
-  // The board is on screen for a stage route AND behind an open panel — "the
-  // panel slides OVER a board that stays mounted" (PRD 21 §0) only reads as true
-  // if the board is actually visible under it. A route that keeps the whole
-  // screen (the IDE, a single project) still takes it; the board waits, mounted.
-  const shown = onStage || panelOpen(pathname);
-  // The whole World draws the ground itself: the board waits behind it, so two Worlds are never drawn at once.
-  const visible = shown && !isWorldRoute(pathname);
+  const onStage = isStageRoute(shown);
+  const showWorkspaceSwitcher = isAuthenticated && !!tenant && lensChromeForRoute(shown)?.topChrome;
+  // Over the whole World, and behind a route that keeps the whole screen (the IDE, a single project), the board waits, mounted. So
+  // does the last board while the one the address names is on its way, or it would be entered again for a moment.
+  const visible = onStage && !(active && namesAnotherBoard(shown, active.sessionId));
   // Every board mounted here stands on the ground of the others' Worlds too, listed by the workspace or not.
   const opened = canvas?.opened;
   const here = useMemo(() => (opened ?? []).map((board) => board.sessionId), [opened]);
@@ -80,13 +72,9 @@ export function CanvasStage() {
     <div
       className={`stage-split__stage ${styles.stage}`}
       data-visible={visible ? 'true' : 'false'}
-      // Visible is not the same as reachable: a board under an open panel is
-      // seen but must be out of the tab order and out of the accessibility tree
-      // while the panel owns the interaction, and a board behind a full-screen
-      // route is neither seen nor reachable.
-      data-panel-anchored={panelBesideBrain ? 'true' : undefined}
-      aria-hidden={reachable ? undefined : 'true'}
-      inert={reachable ? undefined : true}
+      // A board that is not the screen on show is neither seen nor reachable.
+      aria-hidden={onStage ? undefined : 'true'}
+      inert={onStage ? undefined : true}
     >
       {outOfScope && onStage && (
         <p className={styles.outOfScope} role="status">{t('outsideCurrentProject')}</p>
@@ -105,7 +93,7 @@ export function CanvasStage() {
             {/* Only the selected board, on a visible stage, runs its live loops
                 (presence, Evermind refresh, standup status) — a kept board, or the
                 last board held behind a full-screen route, is not being looked at. */}
-            <BoardOnScreenProvider onScreen={selected && visible} covered={shown && !onStage}>
+            <BoardOnScreenProvider onScreen={selected && visible}>
               <CreationCanvas
                 sessionId={board.sessionId}
                 persistence={board.persistence}

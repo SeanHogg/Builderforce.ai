@@ -190,6 +190,16 @@ describe('stopping and steering', () => {
     expect(await controls([sent.control.id])).toEqual([]);
   });
 
+  it('regression: cancelling a run withdraws the messages that wait for it, and no others', async () => {
+    const id = await started();
+    const heard = await runs.steer(ref, id, 'u2', 'Use euros');
+    await runs.report(ref, id, 'u1', [], [heard.ok ? heard.control.id : 0]);
+    await runs.steer(ref, id, 'u2', 'And round them');
+    await runs.cancel(ref, id);
+    expect(await store.queuedControls(ref.tenantId, id)).toEqual([]);
+    expect(store.rows.filter(({ kind }) => kind === 'session_agent_control').map(({ status }) => status)).toEqual(['succeeded', 'cancelled']);
+  });
+
   it('a cancelled run is told to stop, stores nothing more and cannot be finished', async () => {
     const id = await started();
     expect(await runs.cancel(ref, id)).toMatchObject({ ok: true, run: { status: 'cancelled' } });

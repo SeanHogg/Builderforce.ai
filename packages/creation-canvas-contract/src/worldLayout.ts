@@ -6,6 +6,8 @@
  */
 
 import { groundSettled, type SessionAreaRect } from './sessionArea.js';
+import type { FixedSite } from './worldGround/groundRule.js';
+import { TOWN_SITES, type TownId, type TownSite } from './worldGround/townSites.js';
 
 export const WORLD_THING_KINDS = ['town', 'hq', 'kiosk', 'landmark', 'district', 'building'] as const;
 export type WorldThingKind = (typeof WORLD_THING_KINDS)[number];
@@ -156,19 +158,26 @@ export function siteOfThing(id: string): string | null {
   return id === HQ_THING ? 'hq' : worldThingKind(id) === 'town' ? id.slice('town:'.length) : null;
 }
 
-/** What a moved thing is, for code and diagnostics: a person reads the host's own names. */
-const THING_NAMES: Readonly<Record<WorldThingKind, string>> = {
-  town: 'Town', hq: 'HQ', kiosk: 'Kiosk', landmark: 'Landmark', district: 'District', building: 'Building',
+/** A town as people laid it: the design's own, or where they put it. */
+export function townSiteOn({ things }: Pick<WorldLayout, 'things'>, town: TownId): TownSite {
+  const spot = things[worldThingId('town', town)], site = TOWN_SITES[town];
+  return spot ? { ...site, x: spot.x, z: spot.z } : site;
+}
+
+/** What a moved thing is, for code and diagnostics (a person reads the host's own names), and what its ground counts as. */
+const THING_SITES: Readonly<Record<WorldThingKind, Pick<FixedSite, 'name' | 'site'>>> = {
+  town: { name: 'Town', site: 'town' }, hq: { name: 'HQ', site: 'hq' }, kiosk: { name: 'Kiosk', site: 'kiosks' },
+  landmark: { name: 'Landmark', site: 'yard' }, district: { name: 'District', site: 'city' }, building: { name: 'Building', site: 'city' },
 };
 
 /** A town or the HQ on its new ground. The HQ takes its square plaza along; the strip behind it, where the board lies, stays taken. */
-function siteAt(site: Site, spot: ThingSpot): Site[] {
+function siteAt(site: FixedSite, spot: ThingSpot): FixedSite[] {
   const { rect } = site;
   if (site.id !== 'hq') return [{ ...site, rect: { ...rect, x: spot.x - rect.w / 2, y: spot.z - rect.h / 2 } }];
   const behind = rect.h - rect.w;
   return [
     { ...site, rect: { x: spot.x - rect.w / 2, y: spot.z - rect.w / 2, w: rect.w, h: rect.w } },
-    ...(behind > 0 ? [{ id: 'hq-behind', name: site.name, rect: { ...rect, h: behind } }] : []),
+    ...(behind > 0 ? [{ id: 'hq-behind', name: site.name, site: site.site, rect: { ...rect, h: behind } }] : []),
   ];
 }
 
@@ -176,12 +185,12 @@ function siteAt(site: Site, spot: ThingSpot): Site[] {
  * The always-taken ground as people laid it: a moved town or HQ takes its new ground and gives its old ground free, and any other
  * moved thing takes ground of its own. The place a kiosk or a building came from stays kept for it, so putting it back always works.
  */
-export function sitesAsLaid(sites: readonly Site[], { things }: Pick<WorldLayout, 'things'>): readonly Site[] {
+export function sitesAsLaid(sites: readonly FixedSite[], { things }: Pick<WorldLayout, 'things'>): readonly FixedSite[] {
   const moved = Object.entries(things);
   if (!moved.length) return sites;
   const bySite = new Map(moved.flatMap(([id, spot]) => { const site = siteOfThing(id); return site ? [[site, spot] as const] : []; }));
   return [
     ...sites.flatMap((site) => { const spot = bySite.get(site.id); return spot ? siteAt(site, spot) : [site]; }),
-    ...moved.filter(([id]) => siteOfThing(id) === null).map(([id, spot]): Site => ({ id, name: THING_NAMES[worldThingKind(id)!], rect: spotRect(spot) })),
+    ...moved.filter(([id]) => siteOfThing(id) === null).map(([id, spot]): FixedSite => ({ id, ...THING_SITES[worldThingKind(id)!], rect: spotRect(spot) })),
   ];
 }

@@ -13,6 +13,7 @@ import { newNode } from '../canvasNodeHelpers';
 import { setImportPhase } from '../importActivity';
 import { useCanvasGraph, useCanvasI18nSlice } from '../canvasBoardSlices';
 import { useCanvasActionHistory } from '../canvasHistoryContext';
+import { useModelFileJudge } from '../room/useModelFileJudge';
 
 /** What an import has to say; who asked for it decides what to do with it (a resume suggests no prompt). */
 export interface CardImportResult {
@@ -37,6 +38,7 @@ export function useCanvasCardImport({ attachmentBytesStrategy, mediaSink, onImpo
   const { setNodes } = useCanvasGraph();
   const { journalRef } = useCanvasActionHistory();
   const mediaT = useIntl('canvasLibrary.media');
+  const models = useModelFileJudge();
 
   return useCallback(async (file, card, givenUp) => {
     const result: CardImportResult = { objectKinds: [], notices: [], suggestedPrompt: '' };
@@ -59,7 +61,7 @@ export function useCanvasCardImport({ attachmentBytesStrategy, mediaSink, onImpo
     try {
       const imported = await importCanvasFile(file, importLabel,
         (attachment) => storeMedia(attachment, (mediaId) => attachmentBytesStrategy(attachment, mediaId)),
-        { mediaSink: (media, kind) => storeMedia(media, (mediaId) => mediaSink(media, kind, mediaId)) });
+        { mediaSink: (media, kind) => storeMedia(media, (mediaId) => mediaSink(media, kind, mediaId)), models, signal: givenUp });
       if (givenUp.aborted) {
         importDone({ ok: false, detail: 'board closed; the import runs again when it is opened' });
         return result;
@@ -103,5 +105,5 @@ export function useCanvasCardImport({ attachmentBytesStrategy, mediaSink, onImpo
     await nextPaint();
     if (!givenUp.aborted) setImportPhase(card.id, 'ended');
     return result;
-  }, [attachmentBytesStrategy, importLabel, journalRef, mediaSink, mediaT, onImported, setNodes]);
+  }, [attachmentBytesStrategy, importLabel, journalRef, mediaSink, mediaT, models, onImported, setNodes]);
 }

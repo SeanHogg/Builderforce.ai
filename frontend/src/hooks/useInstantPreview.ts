@@ -9,6 +9,7 @@ import {
   sharedPreviewRuntimeOwner,
   WORKSPACE_OWNER,
 } from '@/lib/browserRuntime/previewRuntime';
+import { RuntimeInUse } from '@/lib/browserRuntime/runtimeErrors';
 import { isChunkLoadError } from '@/lib/chunkErrorRecovery';
 
 export type InstantPreviewResult =
@@ -48,7 +49,8 @@ export function useInstantPreview(projectId: string = 'workspace', onRevoked?: (
     } catch (error) {
       // A chunk of an earlier deploy is not "this project needs the full dev environment": the run's catch hands it to
       // the ONE chunk recovery (`staleClient.ts`) instead of retrying on the same stale build.
-      if (isChunkLoadError(error)) throw error;
+      // Nor is a runtime an agent works in: the full environment would ask for the same one.
+      if (isChunkLoadError(error) || error instanceof RuntimeInUse) throw error;
       return { kind: 'declined', reason: error instanceof Error ? error.message : String(error) };
     }
     replaceProjectFiles(runtime, files, projectId);

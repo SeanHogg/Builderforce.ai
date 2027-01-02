@@ -69,16 +69,7 @@ export class RigController extends RigState {
         this.tiltRange = this.orbitTiltBounds ?? rig.depth.tilt;
         this.home = home;
         if (rig.view) {
-            const t = rig.home.target;
-            this.restingPitch = clamp(rig.view.pitch, ...this.tiltRange);
-            this.fitView = rig.view;
-            this.flatDepth = rig.view.flatDepth;
-            const fitted = fittedOrbitDistance(rig.view, width, height), m = this.model;
-            const bounds = m?.distance ?? this.distanceBounds;
-            // A camera model's Flat is a distance (far = top-down), not a pitch: the pitch follows the distance.
-            const distance = m && this.flatNow ? m.flat : bounds ? clamp(fitted, ...bounds) : fitted;
-            const pitch = m ? coupledPitch(m, distance, 0) : this.flatNow ? FLAT_PITCH : this.restingPitch;
-            this.orbitHome = { tx: t[0], ty: t[1], tz: t[2], yaw: rig.view.yaw, pitch, distance, fov: rig.view.fov };
+            this.setOrbitHome(rig.home.target, rig.view, width, height);
             this.kind = 'orbit';
             this.goOrbit(fromOrbit, this.orbitHome, now, ms);
             return;
@@ -92,6 +83,26 @@ export class RigController extends RigState {
         }
         this.blend = null;
         this.go(home, now, ms);
+    }
+
+    private setOrbitHome(t: CameraRig['home']['target'], view: NonNullable<CameraRig['view']>, width: number, height: number): void {
+        this.restingPitch = clamp(view.pitch, ...this.tiltRange);
+        this.fitView = view;
+        this.flatDepth = view.flatDepth;
+        const fitted = fittedOrbitDistance(view, width, height), m = this.model;
+        const bounds = m?.distance ?? this.distanceBounds;
+        // A camera model's Flat is a distance (far = top-down), not a pitch: the pitch follows the distance.
+        const distance = m && this.flatNow ? m.flat : bounds ? clamp(fitted, ...bounds) : fitted;
+        const pitch = m ? coupledPitch(m, distance, 0) : this.flatNow ? FLAT_PITCH : this.restingPitch;
+        this.orbitHome = { tx: t[0], ty: t[1], tz: t[2], yaw: view.yaw, pitch, distance, fov: view.fov };
+    }
+
+    /** What stands on the same ground is another thing now: Fit goes to its home; the view, and a flight under way, go on. */
+    moveHome(home: RigView, rig: Pick<CameraRig, 'home' | 'view'>, width: number, height: number): void {
+        this.width = width; this.height = height; this.home = home;
+        this.moved = true; this.reframed = true;
+        if (rig.view) this.setOrbitHome(rig.home.target, rig.view, width, height);
+        this.changed();
     }
 
     /** A container resize under the same placement: re-fit only while the person has not moved the view. */

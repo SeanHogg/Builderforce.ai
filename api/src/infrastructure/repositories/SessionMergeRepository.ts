@@ -5,13 +5,14 @@
  * The second session keeps its rows and goes to the archive; the first gets copies. The `session.merged` event names every row the
  * merge added, so taking it back removes those and nothing else.
  */
-import { isPlacedArea, readSessionArea, type SessionRefusal } from '@builderforce/creation-canvas-contract';
+import { readSessionArea, type SessionRefusal } from '@builderforce/creation-canvas-contract';
 import { and, asc, desc, eq, inArray, like, sql } from 'drizzle-orm';
 import { copyableLinkFilter } from '../../application/canvas/convertSessionToApp';
 import { creationEventStatement } from '../../application/creation/creationEventWriter';
 import {
   MAX_CREATION_CONNECTIONS, MAX_CREATION_OBJECTS, connectionInsertRow, objectInsertRow, unpinRemovedObjectComments, validCreationGraph,
 } from '../../application/creation/creationGraphWriter';
+import { mergedMessagesOf } from '../../application/creation/mergedMessageId';
 import { accessWithout, planAgentMerge, planGraphMerge, withNewIds, type BoardGraph, type IdMap } from '../../application/creation/sessionMergePlan';
 import { sessionStamp, type Asker, type MergeCommand, type MergeResult, type NotDone, type SessionMergeStore, type UnmergeResult } from '../../application/creation/sessionWork';
 import { inTransaction, type Db, type Tx } from '../database/connection';
@@ -20,6 +21,7 @@ import {
   creationSessionTimeline, creationSessions,
 } from '../database/schema';
 import { scopedToTenant } from '../database/tenantScope';
+import { placesFor, refusedGround } from './openGroundSql';
 import { lockGround, standsInTheWay } from './sessionGroundSql';
 import { agentRowIn, agentRowsOf, asDb, hasAgentRunning, openSession, workedSession, type SessionRow } from './sessionWorkSql';
 
@@ -40,7 +42,6 @@ interface MergeRecord {
 }
 
 const refused = (refusal: SessionRefusal, sessionId?: string): NotDone => ({ kind: 'refused', refusal, ...(sessionId && { sessionId }) });
-const messagesOf = (mergeId: string) => `merge:${mergeId}:`;
 const ofSession = (session: SessionRow) => scopedToTenant(creationSessions, session.tenantId, eq(creationSessions.id, session.id));
 
 async function inChunks<T>(rows: readonly T[], write: (chunk: T[]) => PromiseLike<unknown>): Promise<void> {
@@ -70,7 +71,7 @@ async function joinConversations(tx: Tx, target: SessionRow, source: SessionRow,
   const said = await tx.select().from(creationSessionTimeline).where(eq(creationSessionTimeline.sessionId, source.id)).orderBy(asc(creationSessionTimeline.id));
   if (said.length === 0) return;
   const copies = said.map(({ messageRole, body, metadata, createdBy, createdAt }, at) => ({
-    sessionId: target.id, clientMessageId: `${messagesOf(mergeId)}${at}`, messageRole, body, metadata: withNewIds(metadata, ids) ?? {}, createdBy, createdAt,
+    sessionId: target.id, clientMessageId: `${mergedMessagesOf(mergeId)}${at}`, messageRole, body, metadata: withNewIds(metadata, ids) ?? {}, createdBy, createdAt,
   }));
   await inChunks(copies, (chunk) => tx.insert(creationSessionTimeline).values(chunk));
   await tx.execute(sql`
@@ -114,6 +115,7 @@ export function createSessionMergeStore(db: Db): SessionMergeStore {
 
       if (area) {
         await lockGround(tx, target);
+        if (await refusedGround(tx, target, area)) return { kind: 'refused', refusal: 'session_area_overlap', blocking: null };
         const inTheWay = await standsInTheWay(tx, target, area, [target.id, source.id], asker.userId);
         if (inTheWay) return { kind: 'refused', refusal: 'session_area_overlap', ...inTheWay };
       }
@@ -168,7 +170,7 @@ export function createSessionMergeStore(db: Db): SessionMergeStore {
       await inChunks(record.connectionIds, (ids) => tx.delete(creationSessionConnections).where(and(eq(creationSessionConnections.sessionId, target.id), inArray(creationSessionConnections.id, ids))));
       await inChunks(record.objectIds, (ids) => tx.delete(creationSessionObjects).where(and(eq(creationSessionObjects.sessionId, target.id), inArray(creationSessionObjects.id, ids))));
       await unpinRemovedObjectComments(asDb(tx), target.tenantId, target.id, now);
-      await tx.delete(creationSessionTimeline).where(and(eq(creationSessionTimeline.sessionId, target.id), like(creationSessionTimeline.clientMessageId, `${messagesOf(mergeId)}%`)));
+      await tx.delete(creationSessionTimeline).where(and(eq(creationSessionTimeline.sessionId, target.id), like(creationSessionTimeline.clientMessageId, `${mergedMessagesOf(mergeId)}%`)));
       if (record.projectIds.length > 0) {
         await tx.delete(creationSessionProjectLinks).where(and(eq(creationSessionProjectLinks.sessionId, target.id), inArray(creationSessionProjectLinks.projectId, record.projectIds), copyableLinkFilter));
       }
@@ -181,23 +183,21 @@ export function createSessionMergeStore(db: Db): SessionMergeStore {
         return access ? [tx.update(agentAssignments).set({ access, updatedAt: now }).where(scopedToTenant(agentAssignments, target.tenantId, eq(agentAssignments.id, row.id)))] : [];
       }));
 
-      // Each goes back to where it stood, unless the ground was given to another session in the meantime: then it is placed anew.
+      // Something else may stand by now where one of them stood.
       await lockGround(tx, target);
-      const mine = [target.id, source.id];
-      const placeAgain = async (stored: unknown) => {
-        const area = readSessionArea(stored);
-        return isPlacedArea(area) && await standsInTheWay(tx, target, area, mine, asker.userId) ? null : area;
-      };
+      const [worldArea = null, sourceArea = null] = await placesFor(
+        tx, target, [readSessionArea(record.before.worldArea), readSessionArea(source.worldArea)], [target.id, source.id],
+      );
       const title = target.title === record.after.title ? record.before.title : target.title;
       const revision = target.canvasRevision + 1;
       const touched = { updatedBy: asker.userId, updatedAt: now, lastActivityAt: now };
-      await tx.update(creationSessions).set({ ...touched, title, canvasRevision: revision, worldArea: await placeAgain(record.before.worldArea) }).where(ofSession(target));
-      await tx.update(creationSessions).set({ ...touched, status: 'active', archivedAt: null, worldArea: await placeAgain(source.worldArea) }).where(ofSession(source));
+      await tx.update(creationSessions).set({ ...touched, title, canvasRevision: revision, worldArea }).where(ofSession(target));
+      await tx.update(creationSessions).set({ ...touched, status: 'active', archivedAt: null, worldArea: sourceArea }).where(ofSession(source));
       await creationEventStatement(asDb(tx), {
         sessionId: target.id, revision, actorType: 'user', actorRef: asker.userId, eventType: 'session.unmerged',
         payload: { sourceSessionId: source.id, removedObjects: gone.size },
       });
-      return { kind: 'unmerged', session: workedSession(target, title, revision), sourceSessionId: source.id };
+      return { kind: 'unmerged', session: workedSession(target, title, revision), sourceSessionId: source.id, worldArea, sourceArea };
     }),
   };
 }

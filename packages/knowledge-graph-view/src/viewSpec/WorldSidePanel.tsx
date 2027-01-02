@@ -34,10 +34,12 @@ export function readDrawerWidths(): DrawerWidths {
     }
 }
 
-export function WorldSidePanel({ copy, open, wide, onToggle, children }: {
+export function WorldSidePanel({ copy, open, wide, full = false, onToggle, children }: {
     copy: AgentWorldCopy;
     open: boolean;
     wide: boolean;
+    /** The whole width of the World: no edge to drag. */
+    full?: boolean;
     onToggle(): void;
     children: ReactNode;
 }) {
@@ -55,7 +57,7 @@ export function WorldSidePanel({ copy, open, wide, onToggle, children }: {
     };
     const endResize = () => setResizing(false);
     return (
-        <div ref={drawer} className="aw-drawer" style={open && widths[widthKey] ? { width: widths[widthKey] } : undefined} data-open={open} data-wide={wide || undefined} data-resizing={resizing || undefined} data-testid="agent-world-drawer">
+        <div ref={drawer} className="aw-drawer" style={open && !full && widths[widthKey] ? { width: widths[widthKey] } : undefined} data-open={open} data-wide={wide || undefined} data-full={open && full || undefined} data-resizing={resizing || undefined} data-testid="agent-world-drawer">
             {!open && <button
                 type="button"
                 className="aw-chevron"
@@ -69,7 +71,7 @@ export function WorldSidePanel({ copy, open, wide, onToggle, children }: {
             {open ? (
                 <div className="aw-drawer__body">
                     {children}
-                    <div role="separator" tabIndex={0} aria-label={copy.resize} title={copy.resize} aria-orientation="vertical" className="aw-resizer" data-testid="agent-world-resizer"
+                    <div role="separator" hidden={full} tabIndex={0} aria-label={copy.resize} title={copy.resize} aria-orientation="vertical" className="aw-resizer" data-testid="agent-world-resizer"
                         aria-valuenow={widths[widthKey] ?? (wide ? 656 : 400)}
                         onPointerDown={event => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); setResizing(true); }}
                         onPointerMove={event => { if (event.currentTarget.hasPointerCapture(event.pointerId) && drawer.current) resize(event.clientX - drawer.current.getBoundingClientRect().left); }}

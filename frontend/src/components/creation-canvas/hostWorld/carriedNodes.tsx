@@ -16,7 +16,8 @@ export interface CarriedNodes<Name extends string> {
 
 const IN_PLACE = { display: 'contents' } as const;
 
-export function useCarriedNodes<Name extends string>(nodes: Partial<Record<Name, ReactNode>>): CarriedNodes<Name> {
+/** `palette`: the class that gives a node its colours in the other tree; null ⇒ that tree already stands inside the canvas's element. */
+export function useCarriedNodes<Name extends string>(nodes: Partial<Record<Name, ReactNode>>, palette: string | null = shellStyles.canvasPortal ?? null): CarriedNodes<Name> {
   const [slots, setSlots] = useState<Partial<Record<Name, HTMLElement | null>>>({});
   // One element for each name, for good: a new one would be another tree's child and start its content over.
   const [stands] = useState(() => new Map<Name, ReactElement>());
@@ -24,7 +25,7 @@ export function useCarriedNodes<Name extends string>(nodes: Partial<Record<Name,
     let stand = stands.get(name);
     if (!stand) {
       const place = (slot: HTMLElement | null) => setSlots((now) => (now[name] === slot ? now : { ...now, [name]: slot }));
-      stand = <div key={name} ref={place} className={shellStyles.canvasPortal} style={IN_PLACE} />;
+      stand = <div key={name} ref={place} className={palette ?? undefined} style={IN_PLACE} />;
       stands.set(name, stand);
     }
     return stand;
@@ -44,8 +45,8 @@ const VIEW_NODES = ['body', 'toolbar', 'status', 'foot', 'problems', 'terminal']
 type ViewNode = (typeof VIEW_NODES)[number];
 
 /** An object panel's model whose nodes are carried: the panel is the host's, what stands in it is the board's. */
-export function useCarriedView(view: ObjectViewModel | undefined): { view: ObjectViewModel | undefined; portals: ReactNode } {
+export function useCarriedView(view: ObjectViewModel | undefined, palette?: string | null): { view: ObjectViewModel | undefined; portals: ReactNode } {
   const nodes = useMemo(() => Object.fromEntries(VIEW_NODES.flatMap((name) => (view?.[name] != null ? [[name, view[name]]] : []))) as Partial<Record<ViewNode, ReactNode>>, [view]);
-  const { places, portals } = useCarriedNodes(nodes);
+  const { places, portals } = useCarriedNodes(nodes, palette);
   return { view: useMemo(() => view && { ...view, ...places }, [view, places]), portals };
 }

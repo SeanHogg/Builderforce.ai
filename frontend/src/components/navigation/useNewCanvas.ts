@@ -34,7 +34,8 @@ let making: { boardId: string; press: object } | null = null;
 export function useNewCanvas(onNavigate?: () => void): { newCanvas: () => boolean | Promise<boolean> } {
   const router = useRouter();
   const { hasTenant } = useViewerSession();
-  const currentProject = useOptionalProjectScope()?.currentProject ?? null;
+  const scope = useOptionalProjectScope();
+  const currentProject = scope?.currentProject ?? scope?.hostProject ?? null;
   const pathname = usePathname();
   /** A press here is on its way and the route has not moved yet: a second call would make a second board. */
   const leaving = useRef(false);

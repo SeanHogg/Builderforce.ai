@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** What only this tab knows of a session's agents: a wait that can be given up, and a run or a result that closing the tab would lose. */
 import { expect, it, vi } from 'vitest';
-import { addHosted, cancelStartsOf, endStart, forgetStartFailure, forgetUnsaved, removeHosted, saveUnsaved, setStarting, settleFailures, startFailureOf, tabNeedsRuntime } from './tabRuns';
+import { addHosted, cancelStartsOf, discardResult, endStart, forgetStartFailure, forgetUnsaved, removeHosted, saveUnsaved, setStarting, settleFailures, startFailureOf, tabNeedsRuntime } from './tabRuns';
 
 const RUN = { hear: async () => undefined, working: () => true,over: Promise.resolve() };
 const closingIsHeld = () => {
@@ -37,6 +37,22 @@ it('regression: a run the API has ended leaves no result to store', async () => 
   expect(closingIsHeld()).toBe(false);
   expect(await saveUnsaved('s1', 'b')).toBeNull();
   expect(save).not.toHaveBeenCalled();
+});
+
+it('regression: a result that turns out to be lost is not offered again, and is not taken for a stored one', async () => {
+  const save = vi.fn(async () => { discardResult('s1', 'c', 12, new Error('gone')); return true; });
+  removeHosted('s1', 'c', 12, save);
+  expect(await saveUnsaved('s1', 'c')).toBeNull();
+  expect(closingIsHeld()).toBe(false);
+  expect(await saveUnsaved('s1', 'c')).toBeNull();
+  expect(save).toHaveBeenCalledOnce();
+});
+
+it('regression: a try that throws can be made again', async () => {
+  const save = vi.fn(async () => true).mockRejectedValueOnce(new Error('offline'));
+  removeHosted('s1', 'd', 13, save);
+  await expect(saveUnsaved('s1', 'd')).rejects.toThrow('offline');
+  expect(await saveUnsaved('s1', 'd')).toBe(13);
 });
 
 it('regression: a board that closes gives up the waits of its own session only', () => {

@@ -332,6 +332,16 @@ describe('startInBrowser', () => {
     expect(runtime.scripts.at(-1)).toEqual([]);
   });
 
+  it('regression: a start whose runtime is taken before its services are up gives up, and leaves the runtime to who has it', async () => {
+    let claimed: Promise<unknown> | undefined;
+    // The mount is the last thing before the services: the workspace asks for the runtime right then.
+    const progress = { stage: (event: { what?: string }) => { if (event.what === 'mounted') claimed = bootSharedPreviewRuntime(); }, output: () => undefined };
+    expect(await startInBrowser(CANVAS_APP, { ...context(), progress } as RunContext)).toEqual({ ok: false, code: 'superseded' });
+    await claimed;
+    expect(apps.every((app) => app.start.mock.calls.length === 0 && app.dispose.mock.calls.length > 0)).toBe(true);
+    expect(sharedPreviewRuntimeOwner()).toBe('workspace');
+  });
+
   it('refuses a partial tree, naming the files it could not read', async () => {
     const out = await startInBrowser(CANVAS_APP, context(async () => ({ files: { 'package.json': '{}' }, unreadable: ['a.ts', 'b.ts'] })));
     expect(out).toEqual({ ok: false, code: 'noFiles', detail: 'a.ts, b.ts' });

@@ -7,6 +7,7 @@
 import type { TwinModel, TwinNode } from '@builderforce/stage3d/models';
 import type { AgentWorldRow } from '../../viewSpec/agentWorldTypes';
 import { BOARD, cardSlots } from './board/boardLayout';
+import { hqAt } from './build/hqAt';
 import { placeRows } from './field/placedSlots';
 import type { HqRoomSize } from './hq/hqLayout';
 import { KIOSK } from './kiosk/kioskLayout';
@@ -55,7 +56,9 @@ export function worldSurroundings(places: readonly AgentWorldRow[], room: HqRoom
         const name = nameOf(lots[i], 'website');
         for (const { roof } of buildings) boxes.push({ name, at: [x + roof.at[0] * scale, 0, z + roof.at[2] * scale], size: [LOT.storeyFoot * scale, (roof.at[1] + LOT.roofHeight / 2) * scale, LOT.storeyFoot * scale], yaw: 0 });
     });
-    return { boxes, unnamed };
+    // Measured from the office, wherever people moved it.
+    const hq = hqAt(places);
+    return { boxes: hq.x || hq.z ? boxes.map((box) => ({ ...box, at: [box.at[0] - hq.x, box.at[1], box.at[2] - hq.z] as const })) : boxes, unnamed };
 }
 
 const FACES: readonly (readonly [normal: readonly [number, number, number], corners: readonly (readonly [number, number, number])[]])[] = [

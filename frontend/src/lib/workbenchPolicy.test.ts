@@ -1,10 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { classifyRoute, hasWorldHeader, isStageRoute, panelOpen, panelWidth, rendersOperatorShell } from './workbenchPolicy';
+import { classifyRoute, hasWorldHeader, isBoardRoute, isStageRoute, namesAnotherBoard, opensFull, panelOpen, rendersOperatorShell } from './workbenchPolicy';
 
 describe('hasWorldHeader', () => {
   it('regression: the whole World and every board bring the World\'s header, and no other page does', () => {
     for (const path of ['/create', '/create/', '/create/c_8fa2', '/create/local-1', '/media/c_8fa2']) expect(hasWorldHeader(path), path).toBe(true);
     for (const path of ['', '/', '/projects', '/projects/7', '/dashboard', '/brainstorm', '/pricing', '/create/join/token', '/create/invitations/token']) expect(hasWorldHeader(path), path).toBe(false);
+  });
+});
+
+describe('the board an address names', () => {
+  it('is a board\'s own address through any lens, and not a page that makes or finds one', () => {
+    for (const path of ['/create/c_8fa2', '/create/local-1', '/create/local', '/media/c_8fa2']) expect(isBoardRoute(path), path).toBe(true);
+    for (const path of ['', '/create', '/create/', '/create/new', '/create/join/token', '/create/invitations/token', '/projects/7']) expect(isBoardRoute(path), path).toBe(false);
+  });
+
+  it('regression: the last board is not the one a link to another session names', () => {
+    expect(namesAnotherBoard('/create/b', 'a')).toBe(true);
+    expect(namesAnotherBoard('/media/b', 'a')).toBe(true);
+    expect(namesAnotherBoard('/create/a', 'a')).toBe(false);
+    // Its id is in the query, or there is none: nobody is told to go.
+    for (const path of ['/create/local', '/create', '/create/new', '/settings']) expect(namesAnotherBoard(path, 'a'), path).toBe(false);
   });
 });
 
@@ -37,7 +52,7 @@ describe('classifyRoute', () => {
     // chase — so it opens OVER the board an associate is selling from. Its
     // sub-routes only provision and redirect, and a redirect cannot be a panel.
     expect(classifyRoute('/sales')).toBe('workbench');
-    expect(panelWidth('/sales')).toBe('wide');
+    expect(opensFull('/sales')).toBe(false);
     expect(classifyRoute('/sales/canvas')).toBe('standalone');
     expect(classifyRoute('/sales/referral-claim')).toBe('standalone');
   });
@@ -122,26 +137,15 @@ describe('rendersOperatorShell', () => {
   });
 });
 
-describe('panelWidth', () => {
-  it('gives your own account the sheet', () => {
-    expect(panelWidth('/settings')).toBe('sheet');
-    expect(panelWidth('/settings/integrations')).toBe('sheet');
-    expect(panelWidth('/security')).toBe('sheet');
-  });
-
-  it('gives a dashboard the room it needs', () => {
-    expect(panelWidth('/insights/delivery')).toBe('full');
-    expect(panelWidth('/admin')).toBe('full');
-  });
-
-  it('defaults to index-plus-detail', () => {
-    expect(panelWidth('/workforce')).toBe('wide');
-    expect(panelWidth('/projects')).toBe('wide');
-  });
-
-  it('never returns a fourth width', () => {
-    for (const route of ['/settings', '/insights', '/workforce', '/quality', '/knowledge']) {
-      expect(['sheet', 'wide', 'full']).toContain(panelWidth(route));
+describe('opensFull', () => {
+  it('regression: every place opens beside the World, the account\'s own and the dashboards too', () => {
+    for (const route of ['/settings', '/settings/integrations', '/security', '/insights/delivery', '/admin', '/workforce', '/projects']) {
+      expect(opensFull(route), route).toBe(false);
     }
+  });
+
+  it('a reference page, written as a full-bleed one, starts over all of it', () => {
+    expect(opensFull('/soc2')).toBe(true);
+    expect(opensFull('/embedded')).toBe(true);
   });
 });

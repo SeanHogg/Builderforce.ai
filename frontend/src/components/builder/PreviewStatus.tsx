@@ -13,7 +13,8 @@ import type { RunStep } from '@/lib/runTarget/runProgress';
 import styles from './workspaceChrome.module.css';
 import type { WorkspaceId } from '@/lib/workspace/workspaceId';
 
-export type PreviewStatusState = 'starting' | 'failed' | 'blocked' | 'empty' | 'noWebPreview';
+/** `elsewhere`: another app has the tab's one runtime. */
+export type PreviewStatusState = 'starting' | 'failed' | 'blocked' | 'empty' | 'noWebPreview' | 'elsewhere';
 
 const STEPS: readonly RunStep[] = ['preparing', 'installing', 'starting'];
 
@@ -21,10 +22,10 @@ const STEPS: readonly RunStep[] = ['preparing', 'installing', 'starting'];
 const SUGGESTIONS = ['landing', 'portfolio', 'menu'] as const;
 
 /**
- * What the preview says when there is no app to show. It never asks anyone to
- * press Run: the preview starts by itself, so this either shows that it is
- * starting (and which step it is on), why it stopped and how to get it back, or
- * that there is nothing to show yet and where to start.
+ * What the preview says when there is no app to show. The preview starts by itself, so this
+ * shows that it is starting (and which step it is on), why it stopped and how to get it back, or
+ * that there is nothing to show yet and where to start. Only an app that another one replaced
+ * waits for a person: running it stops the other, which is theirs to decide.
  */
 export function PreviewStatus({ state, step, projectId, onRetry, onOpenVersions, onOpenAgents }: {
   state: PreviewStatusState;
@@ -64,6 +65,12 @@ export function PreviewStatus({ state, step, projectId, onRetry, onOpenVersions,
   if (state === 'noWebPreview') {
     return <StatusCard icon={<StatusGlyph name="eye" tone="accent" />} title={t('noWebPreview')} hint={t('noWebPreviewHint')}>
       {onOpenAgents && <Button type="button" variant="primary" size="sm" onClick={() => onOpenAgents()}>{t('openWorldAgents')}</Button>}
+    </StatusCard>;
+  }
+
+  if (state === 'elsewhere') {
+    return <StatusCard icon={<StatusGlyph name="eye" tone="accent" />} title={t('elsewhereTitle')} hint={t('elsewhereHint')}>
+      <Button type="button" variant="primary" size="lg" block onClick={onRetry}>{t('runHere')}</Button>
     </StatusCard>;
   }
 

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/AuthContext';
+import { useShownRoute } from '@/lib/canvas/worldAddress';
 import { useAtAccount } from '@/lib/canvas/worldTown';
 import { useNavPlaces } from '@/lib/destinations/useNavPlaces';
 import { findActivePlace } from '@/lib/navPlaces';
@@ -15,10 +16,10 @@ import { useWorldDoor } from './useWorldDoor';
 
 /** What the rail has beside Account and a phone's bar has no room for: New (the World's header has its own), Search and Help. */
 function PhoneRows({ close }: { close: () => void }) {
-  const pathname = usePathname() || '';
+  const shown = useShownRoute();
   return (
     <div className="account-menu__section">
-      <RailTop withNew={!hasWorldHeader(pathname)} onNavigate={close} />
+      <RailTop withNew={!hasWorldHeader(shown)} onNavigate={close} />
       <HelpMenu row onNavigate={close} />
     </div>
   );

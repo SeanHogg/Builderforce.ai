@@ -1,6 +1,7 @@
 import { type ReactNode, useLayoutEffect, useState } from 'react';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { judgeModelFile } from '@builderforce/knowledge-graph-view';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 
 /*
@@ -56,6 +57,12 @@ describe('importing a workbook into its card', () => {
     const filled = [{ ...stub, data: { kind: 'dataset' as const, title: 'One', importPending: false } }];
     await importInto(filled);
     expect(shown).toBe(filled);
+  });
+
+  it('regression: has a 3D file judged as the World does, until the run is given up', async () => {
+    const run = new AbortController();
+    await importInto([stub], run);
+    expect(read.mock.lastCall![3]).toMatchObject({ signal: run.signal, models: { judge: judgeModelFile, problem: expect.any(Function) } });
   });
 
   it('leaves the board and the phase alone once the run was given up', async () => {

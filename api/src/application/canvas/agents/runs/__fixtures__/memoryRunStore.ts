@@ -103,6 +103,11 @@ export function memoryRunStore(): MemoryRunStore {
         if (row?.parentRunId === runId) Object.assign(row, { status: 'succeeded', finishedAt: now });
       }
     },
+    async withdrawControls(tenantId, runId, now) {
+      for (const row of rows) {
+        if (row.parentRunId === runId && row.kind === CONTROL_KIND && row.status === 'queued' && tenants.get(row.id) === tenantId) Object.assign(row, { status: 'cancelled', finishedAt: now });
+      }
+    },
     async objects(_sessionId, ids) {
       return board.filter((object) => ids.includes(object.id));
     },

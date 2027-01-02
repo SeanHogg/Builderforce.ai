@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { useSessionWorldReady } from '@/components/creation-canvas/useSessionWorldReady';
 import { requiredSurface } from '@/components/recoverableSurface';
 import { useOptionalProjectScope } from '@/lib/ProjectScopeContext';
 import CanvasLibraryClient from './CanvasLibraryClient';
@@ -18,6 +19,7 @@ const WholeWorld = requiredSurface(() => dynamic(
  */
 export default function CanvasWorldClient() {
   const projectId = useOptionalProjectScope()?.currentProjectId ?? null;
+  useSessionWorldReady();
   return (
     <div className={`app-full-height ${styles.world}`}>
       <WholeWorld projectId={projectId} library={<div className={styles.library}><CanvasLibraryClient /></div>} />

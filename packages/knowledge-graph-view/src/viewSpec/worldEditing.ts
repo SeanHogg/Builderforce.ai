@@ -24,6 +24,8 @@ export interface GroundStroke {
 
 /** Where a place row stands because a person put it there, and how it may be changed. Absent ⇒ the layer's own slot. */
 export interface WorldObjectPlacement extends GroundRect {
+    /** What it is (a `CreationObjectKind`): the model and the colour it is drawn in. Absent or unknown ⇒ a plain one. */
+    kind?: string;
     /** It can be selected, copied and unlocked, but not moved, resized or deleted. */
     locked?: boolean;
     /** It is hidden, and on show only because hidden objects are being shown: drawn faint, and its Hide chip says Show. */
@@ -97,6 +99,15 @@ export interface WorldPlacing {
     cancel(): void;
 }
 
+/** Connect in hand: the next picks are the two objects to connect. */
+export interface WorldConnecting {
+    /** The first object. Null ⇒ it is still to be chosen. */
+    from: string | null;
+    /** Something was picked. What cannot be an end of this connection leaves the tool as it was. */
+    pick(id: string): void;
+    cancel(): void;
+}
+
 /** The pen in hand: a press and drag over the ground draws. */
 export interface WorldPen {
     colour: string;
@@ -141,6 +152,8 @@ export interface WorldEditing {
     connectable?: boolean;
     canConnect(from: string, to: string): boolean;
     connect(from: string, to: string, outlet?: string): void;
+    /** Absent or null ⇒ the host's Connect is not in hand. Keep it between renders. */
+    connecting?: WorldConnecting | null;
     /** What the object bar offers on this object; an absent action has no chip. */
     actions(id: string): Partial<Record<ObjectAction, () => void>>;
     /** What a plain drag over the ground does: turn the camera, or draw the selecting box. */

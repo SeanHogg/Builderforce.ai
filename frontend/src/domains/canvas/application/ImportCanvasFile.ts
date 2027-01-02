@@ -31,10 +31,9 @@ import {
   MAX_PARSEABLE_BYTES, PAGE_BREAK_MARKER, readDocx, readPdf, readPptx, readXlsx, rtfToText,
   type DocxMediaUploader, type OfficeSlide, type WorkbookSheet,
 } from '@/lib/officeFormats';
-import {
-  dxfPreviewSvg, meshFormatFromFileName, meshPreviewSvg, readMeshPreview, svgDataUrl,
-} from '@/lib/creativeGeometry';
+import { dxfPreviewSvg, meshFormatFromFileName, svgDataUrl } from '@/lib/creativeGeometry';
 import { recordedFailure } from '@/lib/reportError';
+import { importModelObject, type ModelFileJudge } from './importModelObject';
 import {
   convertDiagramSource, convertGraph, diagramNotation, notationForFileName,
   type DiagramConversion, type DiagramNotation,
@@ -86,6 +85,8 @@ import type { CanvasTextTranslator as ImportTranslator } from '../domain/canvasT
 export type ImportedCanvasObject = {
   kind: CreationObjectKind;
   data: Record<string, unknown>;
+  /** Why the file is not the object its name promises, for the notice. */
+  refused?: string;
 };
 
 export type CanvasFileImport = {
@@ -165,6 +166,10 @@ const figureUploaderOver = (sink: CanvasMediaSink): DocxMediaUploader => async (
 export interface ImportMediaOptions {
   mediaSink?: CanvasMediaSink;
   uploadMedia?: DocxMediaUploader;
+  /** Judges a 3D file. Absent: the caller wants none, and one lands as a plain file. */
+  models?: ModelFileJudge;
+  /** The import was given up. */
+  signal?: AbortSignal;
 }
 
 /** The URL a file's bytes are held under, or null when the caller gave no sink (the object then carries no copy of them). */
@@ -422,6 +427,7 @@ function promptFor(kind: CreationObjectKind, file: File, t: ImportTranslator): s
 function noticeFor(objects: ImportedCanvasObject[], file: File, t: ImportTranslator): string {
   const kind = objects[0]?.kind;
   const data = objects[0]?.data ?? {};
+  if (objects[0]?.refused) return t('noticeModelRefused', { name: file.name, reason: objects[0].refused });
   if (kind === 'spreadsheet' || kind === 'dataset') {
     const sheets = Array.isArray(data.sheets) ? data.sheets.length : 1;
     return sheets > 1
@@ -477,6 +483,16 @@ async function deriveObjects(
   retainAttachmentBytes?: AttachmentBytesStrategy,
   media: ImportMediaOptions = {},
 ): Promise<ImportedCanvasObject[]> {
+  // A 3D model has the limits of the World's import, its own size among them, so the ceiling below is not asked.
+  const modelFormat = meshFormatFromFileName(file.name);
+  if (modelFormat) {
+    const read = await importModelObject(file, modelFormat, t, { models: media.models, signal: media.signal, hold: (model) => heldUrl(model, media) });
+    if (read.object) return [read.object];
+    // It is still the person's file: it lands as one, and says why it is not a model.
+    const { refused } = read;
+    return [{ ...attachmentObject(file, t, { status: t('statusMeshUnreadable'), ...(refused && { summary: refused }) }), ...(refused && { refused }) }];
+  }
+
   const extension = fileExtension(file.name);
   const oversized = file.size > MAX_PARSEABLE_BYTES;
   // A file past the parse ceiling still lands, but as an attachment — and it
@@ -512,40 +528,6 @@ async function deriveObjects(
         ...(url ? { thumbnailUrl: url, outputUrl: url } : {}),
       },
     }];
-  }
-
-  // Geometry authored somewhere else — a slicer, a modeller, a CAD seat. Landing
-  // it as a generic attachment made a model an icon with a file name; read as the
-  // object it is, it carries its own geometry, so the card shows the shape and the
-  // 3D view turns the real mesh rather than a picture of one.
-  const meshFormat = !oversized ? meshFormatFromFileName(file.name) : null;
-  if (meshFormat) {
-    const { triangles, total } = await readMeshPreview(await file.arrayBuffer(), meshFormat)
-      .catch(recordedFailure('Reading an imported 3D model for its card', { triangles: [], total: 0 }));
-    const url = triangles.length ? await heldUrl(file, media) : null;
-    const preview = triangles.length ? meshPreviewSvg(triangles) : null;
-    if (url && triangles.length) {
-      return [{
-        kind: 'model3d',
-        data: {
-          title: fileStem(file.name),
-          fileName: file.name,
-          status: t('statusImported'),
-          subtitle: t('meshShape', { facets: total, format: meshFormat.toUpperCase() }),
-          mimeType: file.type || 'model/stl',
-          fileSize: file.size,
-          facetCount: total,
-          outputUrl: url,
-          outputFileName: file.name,
-          outputFormat: meshFormat.toUpperCase(),
-          outputMimeType: file.type || 'model/stl',
-          ...(preview ? { thumbnailUrl: svgDataUrl(preview) } : {}),
-        },
-      }];
-    }
-    // A container this cannot tessellate (a pure B-rep STEP part, say) is still
-    // the person's file: it lands honestly rather than claiming to be a model.
-    return [attachmentObject(file, t, { status: t('statusMeshUnreadable') })];
   }
 
   if (!oversized && extension === 'dxf') {

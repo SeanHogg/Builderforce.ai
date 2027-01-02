@@ -49,6 +49,8 @@ export interface WorkspaceSiteValue {
     placeAction?: (id: string, action: PlaceAction) => void;
     /** The place open in the object panel now; absent ⇒ none is. */
     openId?: string;
+    /** The town's building whose place is open in the panel, by its row's id: it is lit, in front or behind another panel. Absent ⇒ none. */
+    openBuilding?: string;
     /** Brings the open object's panel forward (the drawer, on its object). */
     focusPanel?: () => void;
     /** Goes inside a place, or out of one. Absent ⇒ nothing here can be entered. */

@@ -8,11 +8,10 @@
  *  - `stage`      — the board itself. The route sets active-canvas state and
  *                   renders nothing, so switching between canvas modes no longer
  *                   remounts the board.
- *  - `workbench`  — an operational page. It opens OVER the board as a panel
- *                   instead of replacing it, so "show me the runway" no longer
- *                   costs you the thing you were building. PRD 21 §3.4 fixes the
- *                   panel's width to one of three; {@link panelWidth} decides
- *                   which, here, so a route cannot invent a fourth.
+ *  - `workbench`  — an operational page. It opens in the World's left panel
+ *                   instead of replacing the World, so "show me the runway" no longer
+ *                   costs you the thing you were building. {@link opensFull} says
+ *                   whether it starts over the World's whole width.
  *  - `standalone` — marketing, auth, framed embeds, public browse, the restricted
  *                   gig shell. Unchanged: they keep their own chrome, and an
  *                   external viewer must never see the operator shell.
@@ -21,7 +20,7 @@
  */
 
 import { classifyShell, isCanvasInvitationRoute, isReferenceSurface, rendersAppShell } from './shellRouting';
-import { CANVAS_ROUTE } from './canvas/canvasHost';
+import { CANVAS_INVITATION_ROUTE, CANVAS_JOIN_ROUTE, CANVAS_NEW_ROUTE, CANVAS_ROUTE, DEVICE_BOARD_ROUTE, canvasAppPath, canvasSegmentOf } from './canvas/canvasHost';
 import { lensChromeForRoute, lensForRoute } from './canvasLens';
 
 export type RouteBucket = 'stage' | 'workbench' | 'standalone';
@@ -75,6 +74,31 @@ export function isWorldRoute(pathname: string): boolean {
   return pathname === CANVAS_ROUTE || pathname === `${CANVAS_ROUTE}/`;
 }
 
+/** What stands under the canvas beside its boards: the pages that make or find one, and the device shell, whose board is in its query. */
+const DEVICE_BOARD_SEGMENT = canvasSegmentOf(DEVICE_BOARD_ROUTE);
+const NO_BOARD_SEGMENTS: ReadonlySet<string | null> = new Set([
+  canvasSegmentOf(CANVAS_NEW_ROUTE), canvasSegmentOf(CANVAS_INVITATION_ROUTE), canvasSegmentOf(CANVAS_JOIN_ROUTE), canvasSegmentOf(canvasAppPath('')), DEVICE_BOARD_SEGMENT,
+]);
+
+/** The board this address names, as it is written there; null where it names none. */
+function boardInAddress(pathname: string): string | null {
+  if (lensForRoute(pathname) === null) return null;
+  const canvasSegment = canvasSegmentOf(pathname);
+  if (canvasSegment !== null) return NO_BOARD_SEGMENTS.has(canvasSegment) ? null : canvasSegment;
+  return pathname.split('/')[2] || null;
+}
+
+/** Whether this address is a board's own, through any lens. Unlike {@link isStageRoute}, not the pages that make or find one. */
+export function isBoardRoute(pathname: string): boolean {
+  return boardInAddress(pathname) !== null || canvasSegmentOf(pathname) === DEVICE_BOARD_SEGMENT;
+}
+
+/** Whether this address names ANOTHER board than `sessionId`: the one it names is on its way to the stage, and the last one has been left. */
+export function namesAnotherBoard(pathname: string, sessionId: string): boolean {
+  const named = boardInAddress(pathname);
+  return named !== null && named !== sessionId && named !== encodeURIComponent(sessionId);
+}
+
 /**
  * The page draws the World's own header (the whole World, or a board seen through a lens that has one), for everybody: the shell
  * draws only its brand cell beside it, and no second bar.
@@ -111,10 +135,8 @@ export function classifyRoute(pathname: string): RouteBucket {
  * state the person could not see or predict. "The UI/UX is inconsistent
  * throughout" is that, exactly.
  *
- * So a workbench route is a panel, always. What it opens OVER is somebody
- * else's job: `LastBoardBridge` restores the last board, or starts a fresh
- * local-first one when there is nothing to restore, so the panel always has a
- * stage under it and ✕ always has a board to close to.
+ * So a workbench route is a panel, always. Which World it opens over is
+ * `lib/canvas/worldAddress`'s to say, and closing it is going there.
  */
 export function panelOpen(pathname: string): boolean {
   return classifyRoute(pathname) === 'workbench';
@@ -148,40 +170,9 @@ export function rendersOperatorShell(pathname: string, isAuthenticated: boolean,
 }
 
 /**
- * Which of the three widths a destination opens at (PRD 21 §3.4).
- *
- *   sheet — your own account: settings, profile, security, pricing.
- *   full  — a dashboard that needs the room; the board is one Esc away.
- *   wide  — everything else: an index beside a detail.
- *
- * A pure table rather than a `width` prop at each call site, because a prop is
- * how the documented three-step scale became twenty distinct panel widths.
+ * Whether a page opens over the whole width of the World. Every place opens beside it, as in the design, and the person makes it
+ * wider; only a reference surface, written as a full-bleed page, starts wide. What they chose last is kept (`usePanelWidth`).
  */
-const SHEET_PATTERNS: RegExp[] = [
-  /^\/settings(?:\/|$)/,
-  /^\/security(?:\/|$)/,
-  /^\/pricing(?:\/|$)/,
-  // The billing console — your own account, so the same sheet Settings gets.
-  /^\/billing(?:\/|$)/,
-  /^\/profile(?:\/|$)/,
-];
-
-const FULL_PATTERNS: RegExp[] = [
-  // The home dashboard is a wall of panels — metrics, the creation launcher and
-  // the library. At `wide` it was a single column of squeezed cards.
-  /^\/dashboard(?:\/|$)/,
-  /^\/insights(?:\/|$)/,
-  /^\/dashboards(?:\/|$)/,
-  /^\/finops(?:\/|$)/,
-  /^\/admin(?:\/|$)/,
-  /^\/seat(?:\/|$)/,
-];
-
-export function panelWidth(pathname: string): 'sheet' | 'wide' | 'full' {
-  if (SHEET_PATTERNS.some((pattern) => pattern.test(pathname))) return 'sheet';
-  // A reference surface was written as a full-bleed marketing page, so it opens
-  // at full and the reader narrows it if they would rather see more board.
-  if (isReferenceSurface(pathname)) return 'full';
-  if (FULL_PATTERNS.some((pattern) => pattern.test(pathname))) return 'full';
-  return 'wide';
+export function opensFull(pathname: string): boolean {
+  return isReferenceSurface(pathname);
 }

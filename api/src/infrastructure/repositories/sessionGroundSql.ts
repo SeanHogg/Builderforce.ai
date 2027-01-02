@@ -28,6 +28,17 @@ export async function lockGround(tx: Tx, { tenantId, segmentId }: WorldGround): 
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`session-ground:${tenantId}:${segmentId ?? ''}`}, 0))`);
 }
 
+/** The areas people gave the ground's sessions, the ones in `except` left out. */
+export async function placedAreas(tx: Tx, { tenantId, segmentId }: WorldGround, except: readonly string[] = []): Promise<SessionAreaRect[]> {
+  const others = except.length > 0 ? [notInArray(creationSessions.id, [...except])] : [];
+  const rows = await tx.select({ area: creationSessions.worldArea }).from(creationSessions)
+    .where(scopedToTenant(creationSessions, tenantId, standsIn(segmentId), isNotNull(creationSessions.worldArea), ...others));
+  return rows.flatMap((row) => {
+    const area = readSessionArea(row.area);
+    return isPlacedArea(area) ? [area] : [];
+  });
+}
+
 export interface SessionInTheWay { id: string; title: string }
 
 /**

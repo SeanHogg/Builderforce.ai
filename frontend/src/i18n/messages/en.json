@@ -1158,6 +1158,7 @@
       "keySearch": "Search",
       "keyWorld": "The whole World",
       "keyTowns": "Idea to Reach",
+      "keyEither": "{first} or {second}",
       "keyUp": "Up one level",
       "keyMenu": "Open or close the full menu",
       "version": "Version {version}",
@@ -1336,7 +1337,8 @@
       "team": "Team",
       "customers": "Customers",
       "money": "Money",
-      "campaigns": "Campaigns"
+      "campaigns": "Campaigns",
+      "city": "City & HQ"
     },
     "section": {
       "work": "Work",
@@ -2265,6 +2267,9 @@
       "statusStopped": "Stopped",
       "statusIdle": "Not running",
       "noWebPreview": "No web preview",
+      "elsewhereTitle": "Another app is running in this tab",
+      "elsewhereHint": "A tab runs one app at a time. Run this one, and the other one stops.",
+      "runHere": "Run this app",
       "noWebPreviewHint": "This application runs without an exposed web page.",
       "openWorldAgents": "Open World Agents",
       "startingTitle": "Starting your preview…",
@@ -24170,7 +24175,9 @@
       "unknown": "No agent here is called {name}.",
       "which": "More than one agent is called {name}. Nobody was assigned. Choose one:",
       "loading": "Your agents are still loading. An “Assign” line is answered as soon as they are here.",
-      "notLoaded": "Your agents could not be loaded. Reload the page and try again."
+      "notLoaded": "Your agents could not be loaded. Reload the page and try again.",
+      "noSession": "No session is open. Open one in the World, and agents can work in it.",
+      "unreachable": "Your workspace cannot be reached right now. Try again in a moment."
     },
     "create": {
       "title": "New agent",
@@ -24186,7 +24193,10 @@
     },
     "picker": {
       "title": "Agents",
-      "intro": "Pick an agent to say what it does in this session, run it and check its work.",
+      "empty": "No agent works here yet. Assign one, then say what it does here and run it.",
+      "assign": "＋ Assign an agent",
+      "back": "Back",
+      "runningNow": "Running now",
       "search": "Find an agent",
       "section": {
         "idea": "Idea",
@@ -24201,8 +24211,21 @@
         "specialists": "Specialists"
       },
       "noArea": "No area yet",
-      "assigned": "Has a job here",
-      "free": "No job here yet",
+      "duty": {
+        "own": "Yours, in {area}",
+        "builtin": "Works in {area}"
+      },
+      "seat": {
+        "unreadable": "Its access cannot be read. Save it again.",
+        "both": "Changes {changes}, reads {reads} objects",
+        "edit": "{changes, plural, one {Changes # object} other {Changes # objects}}",
+        "read": "{reads, plural, one {Reads # object} other {Reads # objects}}",
+        "none": "No access to any object",
+        "emptyEdit": "Can change what you add",
+        "emptyRead": "Can read what you add",
+        "emptyNone": "No access to what you add",
+        "asksFirst": "{line}, asks first"
+      },
       "none": "No agent matches that.",
       "run": {
         "running": "Working",
@@ -24232,6 +24255,7 @@
         "validate": "Validate"
       },
       "viewOnly": "You can look at this agent. Changing or running it needs edit access to the session.",
+      "giveTask": "Give it a task",
       "cannotRun": "You can change what {name} does here. Running {name} needs run access to the session.",
       "cancelStart": "Cancel",
       "stale": "The latest state could not be loaded. Trying again.",
@@ -24278,7 +24302,7 @@
       "seeResult": "See what {name} did",
       "checking": "Checking the result…",
       "check": "Check the result",
-      "cannotRun": "{name} cannot run in this app",
+      "makeApp": "Make an app {name} can run in",
       "answer": "Answer what {name} asks",
       "saveResult": "Try again to save the result",
       "savingResult": "Saving the result…",
@@ -24290,7 +24314,7 @@
       "placeholder": "For example: turn the customer notes into a one-page plan, and keep it up to date.",
       "readOnly": "With this access {name} can look at the session but change nothing. It can only answer in words.",
       "model": "Model",
-      "modelAuto": "Workspace default"
+      "modelAuto": "Chosen for each task"
     },
     "acceptance": {
       "title": "Done when",
@@ -24303,12 +24327,13 @@
     },
     "access": {
       "title": "What it may touch",
-      "default": "Everything in the session",
+      "default": "Objects in this session",
+      "defaultLevel": "Access to every object",
       "level": {
-        "none": "Cannot see",
-        "read": "Read",
-        "edit": "Change",
-        "ask": "Change, asking you first"
+        "none": "No access",
+        "read": "Can read",
+        "edit": "Can change",
+        "ask": "Can change, asks you first"
       },
       "gone": "An object no longer in the session",
       "objectLevel": "Access to {object}",
@@ -24333,7 +24358,7 @@
       "criteria": "{count, plural, =0 {No checks} one {# check} other {# checks}}",
       "objects": "{count, plural, =0 {no separate rules} one {# object with its own rule} other {# objects with their own rule}}",
       "model": "Model",
-      "modelAuto": "Workspace default",
+      "modelAuto": "Chosen for each task",
       "explain": {
         "new": "Nothing is saved for {name} in this session yet.",
         "unsaved": "These changes are not saved yet. A run uses what is saved.",
@@ -24367,6 +24392,9 @@
         "agent_not_declared": "{name} did not start: the app no longer declares this agent.",
         "not_yours": "You cannot run {name} in this session.",
         "app_failed": "{name} did not start: the app failed to start. Open the app to see why.",
+        "app_stopped": "{name} did not start: the app was stopped, or another app took its place, before it was ready. Run {name} again.",
+        "not_assigned": "{name} did not start: it is not assigned to this session any more. Save what it does here to assign it again.",
+        "author_may_not_run": "{name} did not start: what it does here was last saved by somebody who may not run agents. Save it again and run it.",
         "timed_out": "{name} did not start: the app took too long to start. Open the app to see why.",
         "no_preview": "{name} did not start: this app is a voice or a model, which never runs as an app.",
         "nothing_to_run": "{name} did not start: the app has nothing to run yet. Build something in it first.",
@@ -24410,6 +24438,7 @@
       "nothing": "{name} has not run here yet, so there is nothing to check.",
       "stillOpen": "{name} has not finished. The result is checked when it does.",
       "unsaved": "{name} finished, but we could not save the result. Keep this window open and try again.",
+      "lost": "The result of {name} could not be saved, and trying again will not help: {reason}",
       "changedSince": "{name} changed the session after this check. Check the result again.",
       "ended": {
         "succeeded": "{name} finished.",
@@ -24443,7 +24472,7 @@
       "title": "Danger zone",
       "hint": "Removes {name} from this session: what it does here, its access and its checks. What it made in the session stays.",
       "running": "{name} is still working. Stop it before removing it from this session.",
-      "remove": "Remove from this session",
+      "remove": "Remove from session",
       "confirm": "Remove {name} from this session? What it does here, its access and its checks are deleted."
     },
     "ask": {
@@ -24559,6 +24588,7 @@
     "noRun": "Nothing was sent: this agent has no run open in this session.",
     "workforceRefused": "The workforce did not accept that: it is stopped, over budget, or has nothing of this agent to cancel.",
     "workforceHeading": "Workforce",
+    "workforceElsewhere": "Another app is running in this tab, and a tab runs one app at a time. Run this app from its preview to launch its agents here.",
     "workforceNoRun": "Run the app from its preview to launch its agents here.",
     "workforceStarting": "Starting the workforce…",
     "workforceStarted": "The team lead has the objectives: the team is starting.",
@@ -25400,6 +25430,7 @@
       "promptModel": "What should I check about {name}?",
       "promptDrawing": "What should I check about the {name} drawing?",
       "noticeModel": "{name} read as a 3D model — {facets, number} facets",
+      "noticeModelRefused": "{name} was added as a file, not as a 3D model. {reason}",
       "noticeDrawing": "{name} read as a CAD drawing",
       "noticeDiagram": "{name} is in the session as a {notation} diagram",
       "noticeDiagramConverted": "{name} was a {source} drawing — read as an editable {notation} diagram",
@@ -30222,6 +30253,7 @@
           "importBefore": "The room before it is still in the list below, as it was.",
           "importLeft": "“{name}” was not brought in, because you went to another room. Choose the file again.",
           "importDropped": "Left out, because their models could not be stored: {n}.",
+          "importOutside": "Pictures and models left out, because they are not your uploads: {n}.",
           "replaceFailed": "The office could not be opened. Try again.",
           "importLeftOut": "Too large, or made to move, so left out of this office: {names}.",
           "refusal": {
@@ -30678,10 +30710,11 @@
       "add": "Add object",
       "select": "Select several",
       "draw": "Draw",
-      "map": "Map from above",
+      "systems": "Systems",
+      "map": "Map",
       "tools": "Questions and timeline",
       "toolsMenu": "Tools",
-      "connectHint": "Select two objects to connect them",
+      "connectHint": "Choose two objects to connect",
       "connectPair": "Connect {from} to {to}",
       "connected": "{from} is already connected to {to}",
       "clear": "Clear selection",
@@ -32533,6 +32566,7 @@
     "serviceFailed": "{service} stopped with an error.",
     "runInBrowser": "Run in your browser",
     "runInBrowserHint": "Starts the app's services in this tab, with its own database. Nothing runs on a server.",
+    "elsewhere": "Another app is running in this tab, and a tab runs one app at a time. Run this one again, and the other one stops.",
     "stopped": "The app stopped — the editor took over the browser runtime. Run it again to see it here.",
     "detached": "Every service is detached from this preview — the container is still running. Reattach one to see it here.",
     "serviceState": {
@@ -32558,6 +32592,7 @@
       "noContainerPreview": "No container is holding a live preview.",
       "blueprintUnavailable": "The app blueprint could not be read.",
       "runtimeUnavailable": "The runtime could not start.",
+      "runtimeInUse": "An agent is working in the app that is running. Start this one once it has finished.",
       "superseded": "A newer run replaced this one.",
       "staleClient": "Part of Builderforce could not be loaded: a newer version was deployed, or you are offline. The page reloads by itself when that helps — if it does not, reload it once you are online."
     }
@@ -33203,7 +33238,6 @@
     "title": "Canvas: {name}",
     "selectAria": "Select a canvas",
     "canvases": "Canvases",
-    "untitled": "Untitled canvas",
     "unsavedLabel": "Not saved yet",
     "unsavedHint": "Held in this browser",
     "recentLabel": "Recent",
@@ -33339,7 +33373,6 @@
     "pendingNeedsRole": "These canvases are held in this browser only. Saving them to this workspace requires the Contributor role or higher.",
     "pendingBadge": "Not saved yet",
     "boardsFailed": "Couldn’t load the sessions on this device.",
-    "untitled": "Untitled canvas",
     "signedOutSubtitle": "The sessions you started in this browser. Sign in to keep them and to see everything your workspace has made.",
     "startLocalCanvas": "+ Start a canvas",
     "media": {
@@ -33463,7 +33496,6 @@
     "renameAria": "Rename this session",
     "nameKept": "“{title}” is what a session without a name is called, so the name did not change.",
     "closeAria": "Close this session (it stays in All sessions)",
-    "untitled": "Untitled canvas",
     "draft": "Draft",
     "draftHint": "Saved in this browser only — sign in to keep it",
     "signInToKeep": "Sign in to keep your work",
@@ -33473,7 +33505,6 @@
     "connecting": "Connecting…"
   },
   "shellPanel": {
-    "crumb": "Workspace",
     "title": "Panel"
   },
   "slideOutPanel": {
@@ -44211,6 +44242,7 @@
     "launch": "Launch the agents",
     "hint": "The app's own agents, from its manifest. Nothing runs until you give them work.",
     "failed": "The agents could not start: {message}",
+    "notRunning": "This app is not running, so its agents have nowhere to work. Run it from its preview, then launch them.",
     "noModel": "This launch has no AI resource, so its agents cannot reach a model. Add an `ai` resource to the manifest."
   },
   "composerCommands": {
@@ -44808,11 +44840,31 @@
     "offerSessionAgents": "the session's agents",
     "offerTowns": "the towns",
     "townsHeading": "Towns",
+    "placeBack": "Back to {name}",
+    "placeWider": "Wider",
+    "placeNarrower": "Narrower",
+    "townSign": "{name} Town",
+    "townSignAccount": "My account",
+    "codeTools": "Questions, colour and height",
     "offerControls": "undo, sharing and the session menu",
     "offerSessions": "your sessions on the ground",
     "absentOnWeb": "Open builderforce.ai to use this.",
     "tabSessions": "All sessions",
     "emptySessions": "No sessions yet",
+    "tabSystems": "Systems & independent objects",
+    "tabMap": "World map",
+    "emptySystems": "No objects on the ground yet",
+    "emptyMap": "Nothing stands on the ground yet",
+    "systemsFind": "Find an object",
+    "systemNamed": "{name} system",
+    "systemsIndependent": "Independent objects",
+    "systemSelect": "Select all of {name}",
+    "systemSelectAll": "Select all",
+    "systemsNone": "No object has that name",
+    "groundFly": "Fly to {name}",
+    "mapHint": "Select a place or an object to fly there.",
+    "mapHere": "You are looking here",
+    "connectFirst": "Choose the first object, or press Esc.",
     "sessionsOnGround": "Sessions on the ground",
     "sessionsOffGround": "Not on the ground",
     "sessionEnter": "Enter {name}",

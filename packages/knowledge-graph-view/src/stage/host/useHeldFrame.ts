@@ -7,6 +7,7 @@
  *
  * A frame is held only for the key it was ready on (root, camera, drill level): a camera switch, another root or a
  * drill step must show the new level, never the old one, so a different key returns nothing until its own frame is ready.
+ * The World's ground is the same whatever city stands on it, so there the root is not in the key (`StageBody`).
  */
 
 import { useLayoutEffect, useRef } from 'react';
@@ -23,4 +24,11 @@ export function useHeldFrame<T>(key: string, live: T | null): T | null {
         else if (held.current && held.current.key !== key) held.current = null;
     });
     return live ?? (held.current && held.current.key === key ? held.current.frame : null);
+}
+
+/** `live`, or the last one while there is none and `keeps` holds. */
+export function useLastValue<T>(live: T | null, keeps: boolean): T | null {
+    const last = useRef<T | null>(null);
+    useLayoutEffect(() => { if (live || !keeps) last.current = live; }, [keeps, live]);
+    return live ?? (keeps ? last.current : null);
 }

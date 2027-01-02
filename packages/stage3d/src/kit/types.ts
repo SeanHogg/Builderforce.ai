@@ -148,12 +148,24 @@ export interface OrbitView {
     flatDepth?: number;
 }
 
+/** One district or building of the code city on the ground. `key` is the mark a building is pressed by; `district` the one it is in. */
+export interface CityGround {
+    kind: 'district' | 'building';
+    id: string;
+    name: string;
+    key?: string;
+    district?: string;
+    x: number; z: number; w: number; d: number;
+}
+
 /** All a camera supplies (rule 4): a position, scale and extrude for EVERY slot (hidden = scale 0 at its anchor). */
 export interface Placement {
     /** Floors offered by the active building's elevator. Layer ids stay stable as files change. */
     worldEntries?: Readonly<Record<number, number>>;
     /** Where an agent working on each file stands (the building or room door). */
     agentDoors?: Readonly<Record<number, Vec3>>;
+    /** The ground each district and building of the code city stands on, in the design's units (x and z are its middle). */
+    cityGround?: CityGround[];
     worldFloors?: { buildingId: string; floors: { layerId: string; label: string; number: number; selected: boolean; files?: readonly string[] }[] };
     generation: number;
     cacheKey: string;

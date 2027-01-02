@@ -83,6 +83,7 @@ import { Spine } from './surface/Spine';
 import { SceneState, SceneStatus } from './surface/SceneState';
 import { SurfaceFrame } from './surface/SurfaceStates';
 import { EMPTY_GRAPH } from './emptyGraph';
+import { useKeptStage } from './surface/useKeptStage';
 import { useSurface } from './surface/useSurface';
 import { useCompare } from './surface/useCompare';
 import { useCompareActions } from './surface/useCompareActions';
@@ -202,7 +203,8 @@ function KnowledgeGraphSurface({
     const worldShell = useContext(WorldGraphContext);
     const cameras = CAMERAS.filter((c) => c.available(graph, surfaceEnv) || (worldShell && env.webgl && c.id === 'transit'));
     const mode: ViewMode = cameras.find((c) => c.id === chosen)?.id ?? cameras.find((c) => c.id === 'transit')?.id ?? 'graph';
-    const stageCamera = !!real && !!cameras.find((c) => c.id === mode)?.placement;
+    const placed = !!cameras.find((c) => c.id === mode)?.placement, stageCamera = !!real && placed;
+    const stageKept = useKeptStage(worldShell !== null, !!real, placed && !stageFallen);
     // Selecting a node already inside the drawn set must not change the arrays the cameras key their layouts on.
     const focusKeep = useMemo(() => [...kg.focus, ...(selected ? [selected] : [])], [kg.focus, selected]);
     // Up to ~360 ms on a large graph: computed in the worker (in the same render for a small one), the previous drawn set staying until the new one lands.
@@ -338,7 +340,7 @@ function KnowledgeGraphSurface({
                         <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>
                             {/* Below the floating controls in every camera: `--kg-scene-top` is the measured height `SceneOverlay` publishes on this box (a phone stacks them in flow, so 0). */}
                             <div data-testid="kg-scene-box" style={{ position: 'absolute', top: stageCamera || layout.phone ? 0 : `var(--kg-scene-top, ${SCENE_TOP_FALLBACK})`, right: 0, bottom: 0, left: 0, overflow: 'auto' }}>
-                                {real ? (
+                                {real || stageKept ? (
                                     <ZoomProvider host={zoom}>
                                         <ViewSurface key={stageAttempt}
                                             mode={mode} graph={graph} drawn={drawn} lens={lens} labels={labels} rootTitle={titleOf(graph.scope.rootId)} agentRuns={source.agentRuns}

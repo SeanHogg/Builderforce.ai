@@ -13,13 +13,15 @@ import {
   type ComposerDraftStore,
 } from '@seanhogg/builderforce-brain-embedded';
 import type { InitData } from '../bridge/vscodeBridge';
+import type { PageCommandPort } from './pageCommandPort';
 import { useComposerCommands } from './useComposerCommands';
 import { useHostIntents } from './useHostIntents';
 
 export function useComposerActions({
-  init, draftStore, persistence, t, openChat, reloadChats, linkTicket, submit, queueAfter, replayMessage, seed, ensureChatId, reloadMessages, messages,
+  init, draftStore, persistence, t, openChat, reloadChats, linkTicket, submit, queueAfter, replayMessage, seed, ensureChatId, reloadMessages, messages, activeChatId, pageCommands,
 }: {
   init: InitData;
+  pageCommands: PageCommandPort;
   draftStore: ComposerDraftStore;
   persistence: BrainPersistenceAdapter;
   t: (key: string, fallback: string) => string;
@@ -36,13 +38,15 @@ export function useComposerActions({
   ensureChatId: () => Promise<number | null>;
   reloadMessages: () => void;
   messages: readonly BrainMessage[];
+  activeChatId: number | null;
 }) {
   // A seed with `send` bumps this; the effect below submits once the seeded chat + draft have rendered.
   const [seedSendToken, setSeedSendToken] = useState(0);
   const requestSeedSend = useCallback(() => setSeedSendToken((n) => n + 1), []);
   useHostIntents({ persistence, projectId: init.project?.id ?? null, setChatId: openChat, setInput: draftStore.set, reloadChats, linkTicket, requestSend: requestSeedSend, t });
 
-  const commands = useComposerCommands({ init, draftStore, submit, seed, persistence, ensureChatId, reloadMessages, messages });
+  const commands = useComposerCommands({ init, draftStore, submit, seed, persistence, ensureChatId, reloadMessages, messages, activeChatId, pageCommands });
+  const sessionAgents = pageCommands.useSessionAgents(init, commands.run);
   const { queueOr } = commands;
   // "Send again" on a command's row runs the command again (its reply row has nothing to send); never a model turn.
   const runCommandAgain = commands.run;
@@ -60,5 +64,5 @@ export function useComposerActions({
   }, [seedSendToken]);
   const queueOrCommand = useMemo(() => queueOr(queueAfter), [queueOr, queueAfter]);
 
-  return { commands, replayAny, queueOrCommand };
+  return { commands, sessionAgents, replayAny, queueOrCommand };
 }

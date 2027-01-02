@@ -3,7 +3,7 @@ import { post, type InitData } from '../bridge/vscodeBridge';
 import { onHostMessage } from '../bridge/bridgeTransport';
 import { ProjectPageScreen } from '../screens/ProjectPageScreen';
 import type { AgentWorldTab, ObjectViewModel } from '@builderforce/knowledge-graph-view';
-import { hostPlace, isProjectPlace, type WorldPlace, type WorldPlaceFrame, type WorldWorkRecord } from '../../../src/panels/worldPlaceProtocol';
+import { hostPlace, isProjectPlace, tabOfPlace, type WorldPlace, type WorldPlaceFrame, type WorldWorkRecord } from '../../../src/panels/worldPlaceProtocol';
 import { ProjectBoardPlace } from './ProjectBoardPlace';
 import { useCanvasPlaces } from './useCanvasPlaces';
 import type { HostedBoardProps } from './useHostedBoard';
@@ -30,7 +30,8 @@ const noKindNames = () => kindId;
 /** The places that are a drawer tab, not a page. */
 const PLACE_TABS: Partial<Record<WorldPlace['kind'], AgentWorldTab>> = { audit: 'reviews', changes: 'changes', needsYou: 'needsYou', chats: 'chats' };
 
-export function useWorldPlaces(init: InitData, focus: (tab: AgentWorldTab) => void, ports: WorldPlacePorts) {
+/** `focus`: shows a tab beside what the World opens; `asked`: in front of it, a person asked for the tab itself. */
+export function useWorldPlaces(init: InitData, focus: (tab: AgentWorldTab, asked?: boolean) => void, ports: WorldPlacePorts) {
   const [frame, setFrame] = useState<WorldPlaceFrame | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const place = frame?.place;
@@ -49,8 +50,10 @@ export function useWorldPlaces(init: InitData, focus: (tab: AgentWorldTab) => vo
   const kindName = useKindName();
   const objects = useMemo(() => read.map(object => object.title ? object : { ...object, title: kindName(object.kind) }), [read, kindName]);
   useEffect(() => onHostMessage<WorldPlaceFrame>('agentWorld.place', next => {
-    setFrame(next);
     const place = next.place;
+    const asked = place && tabOfPlace(place);
+    if (asked) { focus(asked, true); return; }
+    setFrame(next);
     setSelected(place?.kind ?? null);
     if (!place) return;
     if (place.kind === 'work') {

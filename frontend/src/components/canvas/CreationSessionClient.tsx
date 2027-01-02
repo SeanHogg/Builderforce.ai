@@ -12,6 +12,7 @@ import { BoardMediaIssues } from './BoardMediaIssues';
 import { useBoardMediaIssues } from './useBoardMediaIssues';
 import { useBoardSyncOutcome } from './useBoardSyncOutcome';
 import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
+import { CANVAS_ROUTE } from '@/lib/canvas/canvasHost';
 import { readModelComparison } from '@/lib/modelComparisonRequest';
 import { PlanLimitError } from '@/lib/planLimitError';
 import { usePlanLimitWall } from '@/components/usePlanLimitWall';
@@ -87,6 +88,17 @@ export default function CreationSessionClient({ sessionId, lens = 'canvas' }: { 
     if (!registerCanvas || !authReady || legacy) return;
     registerCanvas({ sessionId, persistence, focusId, focusRequest, shareOpen, lens, surface, starter, reading, prompt, present, modelComparisonIds });
   }, [authReady, focusId, focusRequest, legacy, lens, modelComparisonIds, persistence, present, prompt, reading, registerCanvas, sessionId, shareOpen, starter, surface]);
+
+  // A board closed while its address is open leaves the whole World there, to act in: its own page, as on `/create`. A project or
+  // workspace switch (`close`) goes where it goes itself.
+  const wasOpen = useRef<string | null>(null);
+  const openId = canvas?.active?.sessionId, closedId = canvas?.closedBoard;
+  useEffect(() => {
+    if (openId === sessionId) { wasOpen.current = sessionId; return; }
+    if (closedId !== sessionId || wasOpen.current !== sessionId) return;
+    wasOpen.current = null;
+    router.replace(CANVAS_ROUTE);
+  }, [closedId, openId, router, sessionId]);
 
   // Binding a board built before sign-in to the workspace lives in `lib/pendingWork` — this route and
   // the shell-level <ResumeWorkBridge> both call the same coalesced function, so whichever gets there

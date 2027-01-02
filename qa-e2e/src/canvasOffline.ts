@@ -24,7 +24,30 @@ export async function visitOnline(page: Page, path: string): Promise<void> {
   // The shell is precached at install; one reload puts the page itself under the worker.
   await page.reload();
   // Wait for hydration before disabling the network, including the library composer.
-  if (path === '/create') await expect(page.getByRole('textbox', { name: 'Describe what to build' })).toBeEditable({ timeout: PAGE_LOAD });
+  if (path !== '/create') return;
+  await expect(page.getByRole('textbox', { name: 'Describe what to build' })).toBeEditable({ timeout: PAGE_LOAD });
+  await expectAppKept(page);
+}
+
+/** The page loads a session's World ahead within five seconds of starting (`useSessionWorldReady`), so a shorter pause proves nothing. */
+const KEPT_FOR = 6_000;
+
+/** The worker holds the app's own files and is fetching no more of them: what a session opens with is on this device. */
+async function expectAppKept(page: Page): Promise<void> {
+  let kept = 0;
+  let since = Date.now();
+  await expect.poll(async () => {
+    const files = await page.evaluate(async () => {
+      const names = (await caches.keys()).filter((name) => name.includes('static-'));
+      const entries = await Promise.all(names.map(async (name) => (await (await caches.open(name)).keys()).length));
+      return entries.reduce((sum, count) => sum + count, 0);
+    });
+    if (files !== kept) {
+      kept = files;
+      since = Date.now();
+    }
+    return kept > 0 && Date.now() - since >= KEPT_FOR;
+  }, { timeout: PAGE_LOAD, intervals: [500], message: 'the service worker keeps the app for offline use' }).toBe(true);
 }
 
 export async function createBoard(page: Page): Promise<string> {

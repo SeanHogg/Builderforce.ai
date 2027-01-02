@@ -14,7 +14,6 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import { PanelCloseButton } from './PanelCloseButton';
-import { usePanelAnchor } from './usePanelAnchor';
 import { useEscapeLayer } from '@/lib/escapeLayers';
 import { usePanelGrip } from './usePanelGrip';
 import {
@@ -94,15 +93,6 @@ export interface SlideOutPanelProps {
    * so a panel opened from inside it would otherwise render underneath.
    */
   zIndex?: number;
-  /**
-   * A CSS length (e.g. `420px`): where this panel's LEFT edge may sit, so it opens
-   * BESIDE something instead of over it â€” the Brain dock, on a board. Anchored, the
-   * scrim covers only the area right of it, `sheet` is capped and `wide` takes the rest;
-   * `full` (and a phone) still cover everything. Omit it and nothing changes.
-   */
-  anchorStart?: string;
-  /** Told whether the panel is currently anchored â€” so what sits beside it can stay live. */
-  onAnchoredChange?: (anchored: boolean) => void;
 }
 
 const overlayStyle: React.CSSProperties = {
@@ -129,8 +119,6 @@ export function SlideOutPanel({
   accentVar,
   side = 'right',
   zIndex = 9998,
-  anchorStart,
-  onAnchoredChange,
 }: SlideOutPanelProps) {
   const tCommon = useTranslations('common');
   const tPanel = useTranslations('slideOutPanel');
@@ -147,18 +135,16 @@ export function SlideOutPanel({
   // Â§2.5: "Closes on `Esc` and on scrim click" â€” the innermost open panel only.
   useEscapeLayer(open && !inPlace, onClose);
 
-  const anchor = usePanelAnchor({ open: open && !inPlace, anchorStart, width: effectiveWidth, onAnchoredChange });
   // The grip sits on the edge that faces the stage: the left of a right-docked panel,
-  // the right of one docked left or anchored beside the Brain.
-  const gripEdge = anchor.anchored || side === 'left' ? 'right' : 'left';
+  // the right of one docked left.
+  const gripEdge = side === 'left' ? 'right' : 'left';
   const grip = usePanelGrip({
     drawerRef,
     edge: gripEdge,
-    anchored: anchor.anchored,
     value: effectiveWidth as PanelWidth,
     onChange: chooseWidth,
   });
-  const dockedLeft = anchor.anchored || side === 'left';
+  const dockedLeft = side === 'left';
 
   if (!open || !mounted) return null;
 
@@ -235,17 +221,14 @@ export function SlideOutPanel({
         className="slide-panel-overlay"
         role="presentation"
         onClick={onClose}
-        style={{ ...overlayStyle, ...anchor.scrimStyle, zIndex }}
+        style={{ ...overlayStyle, zIndex }}
         aria-hidden
       />
       <div
         ref={drawerRef}
         className="slide-panel-drawer"
         role="dialog"
-        // Anchored beside the Brain, the thing next to the panel is LIVE â€” the dialog
-        // is not modal, so a screen reader can still reach the composer it sits beside.
-        aria-modal={anchor.anchored ? undefined : 'true'}
-        data-anchored={anchor.anchored ? 'true' : undefined}
+        aria-modal="true"
         aria-label={ariaLabel ?? (typeof title === 'string' ? title : tCommon('panel'))}
         style={{
           position: 'fixed',
@@ -254,7 +237,6 @@ export function SlideOutPanel({
           bottom: 0,
           width: resolveWidth(effectiveWidth),
           maxWidth: '100%',
-          ...anchor.drawerStyle,
           ...(dockedLeft
             ? { borderRight: '1px solid var(--border-subtle)', boxShadow: '8px 0 24px rgba(0,0,0,0.2)' }
             : { borderLeft: '1px solid var(--border-subtle)', boxShadow: '-8px 0 24px rgba(0,0,0,0.2)' }),

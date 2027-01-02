@@ -1,7 +1,7 @@
 // No `'use client'` directive: exports a hook and a store, not a component (the `domainExtras.tsx` rule).
 
 import { useEffect, useRef } from 'react';
-import { pushEscapeLayer } from '@builderforce/stage3d/pure';
+import { pushEscapeLayer, type EscapeLayerKind } from '@builderforce/stage3d/pure';
 
 /**
  * ONE Escape stack for everything that closes on Escape: a slide-out panel, a confirm
@@ -18,14 +18,15 @@ export { pushEscapeLayer };
 /**
  * While `active`, this surface is an Escape layer: it receives Escape when it is the
  * topmost open one. `onEscape` is held in a ref so a re-rendering parent (an inline
- * arrow) does not re-enter the stack and jump above a layer opened after it.
+ * arrow) does not re-enter the stack and jump above a layer opened after it. `kind`: what sort
+ * of layer it is (`EscapeLayerKind`); absent ⇒ it covers what is under it.
  */
-export function useEscapeLayer(active: boolean, onEscape: () => void): void {
+export function useEscapeLayer(active: boolean, onEscape: () => void, kind?: EscapeLayerKind): void {
   const handler = useRef(onEscape);
   useEffect(() => { handler.current = onEscape; }, [onEscape]);
 
   useEffect(() => {
     if (!active) return undefined;
-    return pushEscapeLayer(() => handler.current());
-  }, [active]);
+    return pushEscapeLayer(() => handler.current(), kind);
+  }, [active, kind]);
 }

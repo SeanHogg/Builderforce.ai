@@ -16,10 +16,10 @@
  */
 
 /**
- * `over`: it covers what is under it, so it is always first. `tool`: something in hand (the pen), put down before anything is
- * deselected. `beside`: a panel that leaves the rest in use, closed when nothing else took the key.
+ * `over`: it covers what is under it, so it is always first. `mode`: something in hand or switched on (the pen, full screen), put
+ * down before anything is deselected. `beside`: a panel that leaves the rest in use, closed when nothing else took the key.
  */
-export type EscapeLayerKind = 'over' | 'tool' | 'beside';
+export type EscapeLayerKind = 'over' | 'mode' | 'beside';
 
 interface Layer {
   onEscape: () => void;
@@ -39,7 +39,7 @@ function take(event: KeyboardEvent, layer: Layer | undefined): void {
   layer.onEscape();
 }
 
-const first = (event: KeyboardEvent): void => take(event, top('over') ?? top('tool'));
+const first = (event: KeyboardEvent): void => take(event, top('over') ?? top('mode'));
 /** Registered when such a panel opens, so it comes after what was listening before it. */
 const last = (event: KeyboardEvent): void => take(event, top('beside'));
 

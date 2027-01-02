@@ -76,5 +76,7 @@ export function Repeat({ shape, color, at, yaw, surface, shadow = 'both' }: Repe
 export function Plinth({ color }: { color: string }) {
     return <Part shape={PLINTH} color={color} at={PLINTH_AT} />;
 }
-const PLINTH: Shape = ['cyl', 1.2, 1.4, 1];
-const PLINTH_AT: Triple = [0, 0.5, 0];
+/** How high a plinth is: what stands on it starts here. */
+export const PLINTH_TOP = 1;
+const PLINTH: Shape = ['cyl', 1.2, 1.4, PLINTH_TOP];
+const PLINTH_AT: Triple = [0, PLINTH_TOP / 2, 0];

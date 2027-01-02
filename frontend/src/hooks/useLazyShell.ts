@@ -1,6 +1,7 @@
 // No `'use client'`: this module exports a hook, not a component, so a directive marks no boundary (the `domainExtras.tsx` rule).
 
 import { useCallback, useEffect, useRef } from 'react';
+import { useErrorText } from '@/i18n/useErrorMessage';
 
 type StartShell = (onOutput: (data: string) => void) => Promise<WritableStreamDefaultWriter<string>>;
 
@@ -18,6 +19,7 @@ export function useLazyShell(startShell: StartShell, onOutput: (data: string) =>
   const writerRef = useRef<WritableStreamDefaultWriter<string> | null>(null);
   const startingRef = useRef<Promise<void> | null>(null);
   const pendingRef = useRef<string[]>([]);
+  const errorText = useErrorText();
   const outputRef = useRef(onOutput);
   // Kept current from an effect, not during render: a render may be discarded, and the
   // shell only reads this when output arrives, after the commit that set it.
@@ -41,7 +43,7 @@ export function useLazyShell(startShell: StartShell, onOutput: (data: string) =>
         // transient boot failure, or a browser without service workers).
         startingRef.current = null;
         pendingRef.current = [];
-        outputRef.current(`\r\n\x1b[31m${error instanceof Error ? error.message : String(error)}\x1b[0m\r\n`);
+        outputRef.current(`\r\n\x1b[31m${errorText(error)}\x1b[0m\r\n`);
       });
-  }, [startShell]);
+  }, [startShell, errorText]);
 }

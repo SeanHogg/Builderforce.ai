@@ -94,8 +94,10 @@ export function layoutWorldGeometry(model: WorldModel, heightFactor = 1): WorldG
     district.buildings.forEach((building, index) => {
       if (buildingIds.has(building.id)) throw new Error(`Duplicate world building: ${building.id}`);
       buildingIds.add(building.id);
-      const x = district.x + ((index % columns) - (columns - 1) / 2) * sizes.buildingPitch;
-      const z = district.z + (Math.floor(index / columns) - (rows - 1) / 2) * sizes.buildingPitch;
+      const [x, z] = building.at ?? [
+        district.x + ((index % columns) - (columns - 1) / 2) * sizes.buildingPitch,
+        district.z + (Math.floor(index / columns) - (rows - 1) / 2) * sizes.buildingPitch,
+      ];
       const distance = Math.hypot(x, z);
       const direction: readonly [number, number] = distance === 0 ? [0, 1] : [-x / distance, -z / distance];
       const storeyScale = hf * (building.heightScale ?? 1);

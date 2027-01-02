@@ -41,11 +41,11 @@ export class BuilderForcePanel extends WebviewPanelBase<BrainInbound> {
   static async open(
     ctx: vscode.ExtensionContext,
     intent?: BrainIntent,
-    opts?: { surface?: WorkspaceEntrySurface; sessionId?: string; /** The object to select on the board. */ focusId?: string },
+    opts?: { surface?: WorkspaceEntrySurface; sessionId?: string; /** The board itself, where the caller resolved it. */ session?: WorkspaceCanvasSession; /** The object to select on the board. */ focusId?: string },
   ): Promise<void> {
     const mode = getSessionTabMode();
     const surface = opts?.surface ?? "chat";
-    const board = await workspaceCanvasSession(ctx, opts?.sessionId);
+    const board = opts?.session ?? await workspaceCanvasSession(ctx, opts?.sessionId);
     const session = opts?.focusId ? { ...board, focusId: opts.focusId, focusRequest: ++BuilderForcePanel.focusRequests } : board;
 
     if (mode === "reuse") {

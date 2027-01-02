@@ -1,9 +1,12 @@
-/** A 3D model (`model3d`) on its plinth (M:1599-1603, M:2711): the delivery drone, hovering and turning (M:3627). */
+/**
+ * A 3D model (`model3d`) on its plinth (M:1599-1603, M:2711): its own file (`PlinthModel`), or for one that has none the delivery
+ * drone, hovering and turning (M:3627).
+ */
 
 import { useRef } from 'react';
 import type { Group } from 'three';
 import { useIdleLoop } from '../idleLoop';
-import { Part, Plinth, Repeat } from './parts';
+import { Part, Plinth, PLINTH_TOP, Repeat } from './parts';
 import type { Triple } from './landmarkSites';
 import type { LandmarkProps } from './types';
 
@@ -21,19 +24,23 @@ export function droneHeight(now: number): number {
     return DRONE_IDLE.droneY + Math.sin(now * DRONE_IDLE.droneBobRate) * DRONE_IDLE.droneBob;
 }
 
-export function ModelPlinth({ tones: t, motion }: LandmarkProps) {
+export function ModelPlinth({ tones, motion, standing }: LandmarkProps) {
+    return <>
+        <Plinth color={tones.plinth} />
+        {standing ? <group position={[0, PLINTH_TOP, 0]}>{standing}</group> : <Drone tones={tones} motion={motion} />}
+    </>;
+}
+
+function Drone({ tones: t, motion }: Pick<LandmarkProps, 'tones' | 'motion'>) {
     const drone = useRef<Group>(null);
     useIdleLoop(motion ? (now, dt) => {
         if (!drone.current) return;
         drone.current.rotation.y += dt * DRONE_IDLE.droneSpin;
         drone.current.position.y = droneHeight(now);
     } : null);
-    return <>
-        <Plinth color={t.plinth} />
-        <group ref={drone} position={[0, DRONE_IDLE.droneY, 0]}>
-            <Part shape={['box', 1, 0.3, 1]} color={t.yellow} />
-            <Repeat shape={['box', 0.7, 0.06, 0.12]} color={t.dark} at={ARMS} yaw={ARM_YAW} />
-            <Repeat shape={['cyl', 0.38, 0.38, 0.03]} color={t.dark} at={ROTORS} surface={ROTOR_BLUR} />
-        </group>
-    </>;
+    return <group ref={drone} position={[0, DRONE_IDLE.droneY, 0]}>
+        <Part shape={['box', 1, 0.3, 1]} color={t.yellow} />
+        <Repeat shape={['box', 0.7, 0.06, 0.12]} color={t.dark} at={ARMS} yaw={ARM_YAW} />
+        <Repeat shape={['cyl', 0.38, 0.38, 0.03]} color={t.dark} at={ROTORS} surface={ROTOR_BLUR} />
+    </group>;
 }

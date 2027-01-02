@@ -4,6 +4,8 @@ import { ARC_STAGES, type ArcStage } from './navGroups';
 
 /** With Ctrl or Cmd: the search palette, and the full menu. */
 export const SEARCH_KEY = 'K';
+/** On its own, over the World: its search (`useWorldKeys`). */
+export const WORLD_SEARCH_KEY = '/';
 export const MENU_CHORD_KEY = 'B';
 /** On their own: the full menu. `[` is the older one; over the World it folds the World's own panel instead. */
 export const MENU_KEY = 'M';

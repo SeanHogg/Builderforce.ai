@@ -334,7 +334,8 @@ export function ChatErrorBanner({
         ...style,
       }}
     >
-      <div style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+      {/* The words keep a readable width: where there is none beside them, the buttons go to the next line. */}
+      <div style={{ flex: '1 1 12rem', minWidth: 0, overflowWrap: 'anywhere' }}>
         <ChatErrorText key={error} completionFailed={completionFailed} error={error} action={action} labels={labels} />
       </div>
       {[primary, secondary].map((entry) => entry && (

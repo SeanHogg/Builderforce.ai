@@ -61,6 +61,23 @@ describe('the session\'s runtime', () => {
     expect((await late).id).toMatch(/^web:/);
   });
 
+  it('regression: an app whose start ends before it is ready says so; one that is only started again does not', async () => {
+    const open = vi.fn();
+    const stopped = expect(ensureRuntime({ projectKey: '7', siteId: 'site', open })).rejects.toMatchObject({ code: 'app_stopped' });
+    reportSiteRun('site', 'starting');
+    reportSiteRun('site', 'idle');
+    await vi.advanceTimersByTimeAsync(5_000);
+    await stopped;
+    const again = ensureRuntime({ projectKey: '7', siteId: 'site', open });
+    reportSiteRun('site', 'starting');
+    reportSiteRun('site', 'idle');
+    await vi.advanceTimersByTimeAsync(1_500);
+    reportSiteRun('site', 'starting');
+    await vi.advanceTimersByTimeAsync(5_000);
+    reportSiteRun('site', 'live');
+    expect((await again).id).toMatch(/^web:/);
+  });
+
   it('regression: a wait that is given up ends at once', async () => {
     const wait = new AbortController();
     const cancelled = expect(ensureRuntime({ projectKey: '7', siteId: 'site', open: vi.fn() }, undefined, wait.signal)).rejects.toMatchObject({ code: 'cancelled' });

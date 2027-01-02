@@ -5,6 +5,7 @@
  * - the host port: `composer.input` over the bridge, and the host's pushed reply frames;
  * - the `/help` model: `init.composerCommands`, replaced when the host pushes a recomputed one
  *   (a folder or a folder's manifest changed — `COMPOSER_COMMANDS_FRAME`);
+ * - the page's own commands beside the host's (`/assign`), through the `PageCommandPort` it is given;
  * - the copy: the editor's label bundle (`makeT` / `promptMenuLabels`).
  */
 
@@ -15,6 +16,7 @@ import { COMPOSER_COMMANDS_FRAME, COMPOSER_REPLY_FRAME } from '../../../src/pane
 import type { ComposerCommandsFrame, ComposerReplyFrame } from '../bridge/bridgeTypes';
 import { onHostMessage, request, type InitData } from '../bridge/vscodeBridge';
 import { makeT, promptMenuLabels } from './chatLabels';
+import type { PageCommandPort } from './pageCommandPort';
 
 /** The extension host as a composer command host: requests over the bridge, replies as pushed frames. */
 const bridgeHost: ComposerCommandHostPort = {
@@ -22,8 +24,9 @@ const bridgeHost: ComposerCommandHostPort = {
   onReply: (listener) => onHostMessage<ComposerReplyFrame>(COMPOSER_REPLY_FRAME, listener),
 };
 
-export function useComposerCommands({ init, draftStore, submit, seed, persistence, ensureChatId, reloadMessages, messages }: {
+export function useComposerCommands({ init, draftStore, submit, seed, persistence, ensureChatId, reloadMessages, messages, activeChatId, pageCommands }: {
   init: InitData;
+  pageCommands: PageCommandPort;
   draftStore: ComposerDraftStore;
   /** The turn door's submit (`useChatSend().submit`): sends what the box holds. */
   submit: () => void;
@@ -37,6 +40,8 @@ export function useComposerCommands({ init, draftStore, submit, seed, persistenc
   reloadMessages: () => void;
   /** The open chat's messages: which command rows already have a reply row after them. */
   messages: readonly BrainMessage[];
+  /** The chat on screen: a line that waits for its command is never run in another one. */
+  activeChatId: number | null;
 }) {
   // The host recomputes the model when the workspace changes (a folder, a folder's manifest) and
   // pushes it; that replaces the one `init` carried until the next `init` brings its own.
@@ -44,7 +49,8 @@ export function useComposerCommands({ init, draftStore, submit, seed, persistenc
   useEffect(() => onHostMessage<ComposerCommandsFrame>(COMPOSER_COMMANDS_FRAME, (frame) => {
     if (frame.composerCommands) setPushed({ from: init, model: frame.composerCommands });
   }), [init]);
-  const help = (pushed?.from === init ? pushed.model : init.composerCommands)?.help;
+  const hostHelp = (pushed?.from === init ? pushed.model : init.composerCommands)?.help;
+  const { host, help } = pageCommands.useCommands(bridgeHost, hostHelp, persistence);
 
   const t = useMemo(() => makeT(init.labels), [init.labels]);
   const menuLabels = useMemo(() => promptMenuLabels(t, init.modelLabels), [t, init.modelLabels]);
@@ -56,7 +62,7 @@ export function useComposerCommands({ init, draftStore, submit, seed, persistenc
   }), [t]);
 
   const shared = useSharedComposerCommands({
-    host: bridgeHost, help, draftStore, submit, seed, persistence, ensureChatId, reloadMessages, messages, labels, menuLabels,
+    host, help, activeChatId, draftStore, submit, seed, persistence, ensureChatId, reloadMessages, messages, labels, menuLabels,
   });
   return { ...shared, labels, menuLabels };
 }

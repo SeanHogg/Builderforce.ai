@@ -53,6 +53,9 @@ export function declinedRunHandling(code: string): 'ignore' | 'fallback' | 'reco
 /** The declines the stopped card says "try again" for: the runtime or the blueprint read failed, which a retry can cure. */
 const RETRYABLE_DECLINES: ReadonlySet<RunDeclineCode> = new Set<RunDeclineCode>(['runtimeUnavailable', 'blueprintUnavailable']);
 
+/** Agent-facing (English), like {@link STALE_CLIENT_MESSAGE}: why a start was refused. */
+const RUNTIME_IN_USE_MESSAGE = 'The app was not started: an agent is working in the browser runtime, and starting would end its work. Start the app once it has finished. The project is not at fault.';
+
 /** True when a retry may cure the decline (the card's "try again" hint); other declines are said by their reason alone. */
 export function isRetryableDecline(code: RunDeclineCode | undefined): boolean {
   return code !== undefined && RETRYABLE_DECLINES.has(code);
@@ -81,7 +84,7 @@ export function declinedRunFailure(code: string, detail?: string): BuildFailureI
     command: 'application start',
     code,
     // A stale tab is not the project's fault: Problems (and a repair turn) read it plainly, with the chunk error as the detail.
-    message: code === 'staleClient' ? STALE_CLIENT_MESSAGE : first ?? `The application could not start (${code}).`,
+    message: code === 'staleClient' ? STALE_CLIENT_MESSAGE : code === 'runtimeInUse' ? RUNTIME_IN_USE_MESSAGE : first ?? `The application could not start (${code}).`,
     ...(detail ? { detail } : {}),
   };
 }

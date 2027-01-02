@@ -42,6 +42,8 @@ export interface WorldBuildingInput {
   blueprint?: boolean;
   /** The per-site colour index (`--stage-site-N`, from 0, wrapping). Absent = the district's index. */
   site?: number;
+  /** Where a person put it: x, z. Absent = its own lot in the district, which stays kept for it. */
+  at?: readonly [number, number];
 }
 
 export interface WorldDistrictInput {

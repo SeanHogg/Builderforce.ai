@@ -40,6 +40,12 @@ export function capabilityAppFor(id: string): (CapabilityAppDef & { id: Capabili
   return { id: appId, ...CAPABILITY_APPS[appId] };
 }
 
+/** The app this address is a page of. */
+export function capabilityAppAt(pathname: string): (CapabilityAppDef & { id: CapabilityAppId }) | undefined {
+  const id = (Object.keys(CAPABILITY_APPS) as CapabilityAppId[]).find((key) => pathname === CAPABILITY_APPS[key].homePath || pathname.startsWith(`${CAPABILITY_APPS[key].homePath}/`));
+  return id && { id, ...CAPABILITY_APPS[id] };
+}
+
 /** The installed apps among `acquiredSlugs` (listing slugs from `GET /acquired`), in registry order. */
 export function installedCapabilityApps(acquiredSlugs: Iterable<string>): Array<CapabilityAppDef & { id: CapabilityAppId }> {
   const held = new Set(acquiredSlugs);

@@ -23,7 +23,7 @@ import { hqShell } from './hqShell';
 import { designInView, groundInView, levelsInView } from '../../../roomDesigner/roomView';
 import { useRoomFurnitureTags } from './hqFurniture';
 import { HqLevels } from './hqLevels';
-import { roomModelRenderer } from './RoomModel';
+import { useRoomModelRenderer } from './RoomModel';
 import { HQ_BASE, hqDesignOf } from './hqLayout';
 
 const WALL_SURFACE = { transparent: true, opacity: 0.92 } as const;
@@ -50,10 +50,7 @@ export interface HqRoomProps {
 }
 
 export function HqRoom({ colors, palette, room, designing, picked = null, furnitureCopy, modelCopy, tableTop, wrapShell }: HqRoomProps) {
-    const readModel = room?.readModel;
-    const { modelLoading: loading, modelFailed: failed } = modelCopy;
-    const problem = room?.modelProblem;
-    const renderModel = useMemo(() => readModel && roomModelRenderer(readModel, { loading, failed }, problem), [readModel, loading, failed, problem]);
+    const renderModel = useRoomModelRenderer(room, modelCopy);
     const given = room?.design;
     const stored = useMemo(() => hqDesignOf(given), [given]);
     const pieces = useRoomFurnitureTags(stored, room, furnitureCopy, designing, picked);

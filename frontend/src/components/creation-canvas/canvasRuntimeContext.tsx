@@ -120,7 +120,8 @@ function useBuildCanvasRuntime() {
   // The session app's workspace manifest: the room stands the agents it declares (a starter kit's app has no code cards).
   const sessionAppStore = sessionApp.app?.store ?? null;
   const sessionAppManifest = useAppManifestText(sessionAppStore);
-  const roomSessionApp = useMemo(() => (sessionAppStore ? { id: String(sessionAppStore.id), manifest: sessionAppManifest } : null), [sessionAppStore, sessionAppManifest]);
+  const sessionAppCard = sessionApp.app?.nodeId;
+  const roomSessionApp = useMemo(() => (sessionAppStore ? { id: String(sessionAppStore.id), siteId: sessionAppCard, manifest: sessionAppManifest } : null), [sessionAppStore, sessionAppCard, sessionAppManifest]);
   const canvasComposer = useCanvasComposer({ app: sessionApp.app, createApp: sessionApp.createApp, selectApp: sessionApp.selectApp, showApp, canEdit, prompt, setPrompt, appendTimeline, messages: canvasConversation.messages });
   // The app the lens expects, made once the loaded board is on screen — before the first turn.
   const entryApp = useCanvasEntryApp({ boardLoaded, nodes, modality: initialStarter ?? lensDef.appModality, canEdit, createApp: sessionApp.createApp });

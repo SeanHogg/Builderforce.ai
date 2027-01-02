@@ -48,7 +48,8 @@ export interface TeamRosterReading {
   failed: boolean;
 }
 
-export function useTeamRoster(): TeamRosterReading {
+/** With `read` false nothing is asked: no members, and nothing on its way. */
+export function useTeamRoster(read = true): TeamRosterReading {
   // NOT `useAuth()`: the canvas renders this through `TeamBar` in its command
   // bar, and there is no `AuthProvider` above that tree in the VS Code webview
   // or an embed. The viewer session answers the same question there, and for a
@@ -63,6 +64,7 @@ export function useTeamRoster(): TeamRosterReading {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
+    if (!read) return;
     let live = true;
     const notify = (next: TeamRosterMember[]) => {
       if (!live) return;
@@ -81,7 +83,7 @@ export function useTeamRoster(): TeamRosterReading {
       })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; subscribers.delete(notify); };
-  }, [audience]);
+  }, [audience, read]);
 
-  return { members, loading, failed };
+  return { members, loading: read && loading, failed: read && failed };
 }

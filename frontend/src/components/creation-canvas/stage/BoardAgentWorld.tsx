@@ -14,7 +14,7 @@ import { useCanvasSessionControls } from '../chrome/canvasSessionContext';
 import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
 import { useCanvasHandlers } from '../chrome/useCanvasSessionActionHandlers';
 import { CANVAS_DOCKS, openCanvasDock, useCanvasDockTitle } from '../canvasDocks';
-import { notOffered, SURFACE_LANDMARKS, TOUR_LANDMARK, type AgentWorldLandmark } from '@builderforce/knowledge-graph-view';
+import { notOffered, SURFACE_LANDMARKS, TOUR_LANDMARK, type AgentWorldLandmark, type AgentWorldRow } from '@builderforce/knowledge-graph-view';
 import { BoardWorldRoomProvider, privatePlaceIds, useBoardWorldRoom } from '../room/boardWorldRoom';
 import { creationObjectName } from '../creationObjectRegistry';
 import { openAppPanel } from '../chrome/openAppPanel';
@@ -34,6 +34,7 @@ import { useCanvasThemedView } from './useCanvasThemedView';
 import { useDockPanelView } from './useDockPanelView';
 import { useObjectRename } from './useObjectRename';
 import { useWorldPresentationPanel } from './useWorldPresentationPanel';
+import { boardModelFile } from '@/lib/canvas/boardModelFile';
 import { TERMINAL_PLACE_ID, objectPlaceId } from '@/lib/canvas/worldPlaceIds';
 import { idsKey, idsOfKey, type WorldToolPlaces } from '@/lib/brain/worldToolPlace';
 
@@ -56,6 +57,8 @@ interface Destination {
   panel?: 'card' | 'dock';
   /** Where it stands in the world: every place is an object there, so there is no menu of places. */
   landmark: AgentWorldLandmark;
+  /** A 3D model's own file, which stands on its plinth. */
+  model?: AgentWorldRow['model'];
   open(): void;
 }
 
@@ -137,10 +140,12 @@ function PlacedBoardWorld(props: BoardAgentWorldProps) {
     for (const node of nodes) {
       if (appNodeIds.has(node.id)) continue;
       const surface = creationObjectSurface(node.data.kind);
+      const file = boardModelFile(node.data);
       destinations.push(surface ? {
         id: objectPlaceId(node.id),
         title: node.data.title || t(`surface.${surface}.label` as 'surface.page.label'),
         landmark: SURFACE_LANDMARKS[surface],
+        ...(file && { model: file }),
         open: () => setSurface(surface, node.id, props.reading),
       } : node.data.kind === 'chat' && (openChat || openBrainDock) ? {
         // The Brain object opens the conversation itself, never a second reading of it in the panel.

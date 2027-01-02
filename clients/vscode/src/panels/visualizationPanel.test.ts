@@ -75,7 +75,7 @@ const editorEvents = vi.hoisted(() => {
 
 vi.mock("vscode", () => ({
   commands: { executeCommand: vi.fn() },
-  window: Object.assign(editorEvents.window, { createWebviewPanel: () => host.panel }),
+  window: Object.assign(editorEvents.window, { createWebviewPanel: () => host.panel, showInformationMessage: vi.fn() }),
   ViewColumn: { Active: -1 },
   Uri: { joinPath: (...parts: unknown[]) => parts.join("/") },
   l10n: { t: (message: string) => message },
@@ -85,7 +85,7 @@ vi.mock("./worldBoard", () => ({ projectBoard: vi.fn() }));
 vi.mock("../agentWorld/worldRoomHost", () => ({ handleWorldRoomMessage: async () => false }));
 vi.mock("./worldPlaceActions", () => ({ projectPlaceAction: vi.fn() }));
 vi.mock("../audit/openAuditSource", () => ({ openAuditSource: vi.fn() }));
-vi.mock("../gateway/gateway", () => ({ getBaseUrl: () => "https://api.example" }));
+vi.mock("../gateway/gateway", () => ({ getBaseUrl: () => "https://api.example", SECRET_KEY: "key" }));
 vi.mock("../diagnostics/errorReporter", () => ({ logLine: vi.fn(), reportExtensionError: vi.fn(async () => undefined), surfaceError: vi.fn() }));
 vi.mock("./webviewBundleShell", () => ({ makeNonce: () => "n", renderBundleShell: () => "<html></html>" }));
 vi.mock("./webviewHostBridge", () => ({
@@ -97,10 +97,14 @@ vi.mock("./webviewHostBridge", () => ({
     if (id) void webview?.postMessage({ type: "response", id, ok, result, ...(error ? { error } : {}) });
   },
 }));
-vi.mock("../workspace/workspaceSession", () => ({ workspaceCanvasSession: async () => ({}) }));
+const surface = vi.hoisted(() => ({ switchTo: vi.fn(), handle: vi.fn(async (_msg: unknown) => undefined) }));
+vi.mock("../workspace/workspaceSession", () => ({
+  workspaceCanvasSession: async () => ({}), enterSession: async (_ctx: unknown, id: string, signedIn: boolean) => ({ id, durable: signedIn }), isFolderDraft: () => false,
+}));
 vi.mock("../workspace/workspaceSurface", () => ({
   WorkspaceSurface: class {
-    handle = async () => undefined;
+    handle = surface.handle;
+    switchTo = surface.switchTo;
     dispose = () => undefined;
   },
 }));
@@ -210,6 +214,60 @@ describe("World command and message destinations", () => {
     await flush();
     const vscode = await import("vscode");
     expect(vscode.commands.executeCommand).toHaveBeenCalledWith("builderforce.startTaskSession", { kind: "task", task });
+  });
+
+  it.each([["k", true], [undefined, false]])("regression: a session is entered in the World itself (key: %s)", async (key, durable) => {
+    host.state.disposed = false;
+    host.state.posted = [];
+    surface.switchTo.mockClear();
+    const signed = { extensionUri: "ext", secrets: { get: async () => key } } as never;
+    await VisualizationPanel.openPlace(signed, { kind: "work", record: { kind: "session", id: "s-1", title: "One" } });
+    host.state.onMessage?.({ type: "canvas.navigate", path: "/create/s-2", onDevice: !durable });
+    await flush();
+    expect(surface.switchTo).toHaveBeenCalledExactlyOnceWith("room", { id: "s-2", durable });
+    // The record it stood on is left, or it would stay in front.
+    expect(host.state.posted.at(-1)).toMatchObject({ type: "agentWorld.place", place: null });
+  });
+
+  it("regression: signed out, a link to a session of the workspace asks the person to sign in, and the World stays where it is", async () => {
+    host.state.disposed = false;
+    surface.switchTo.mockClear();
+    const vscode = await import("vscode");
+    vi.mocked(vscode.window.showInformationMessage).mockClear();
+    await VisualizationPanel.open({ extensionUri: "ext", secrets: { get: async () => undefined } } as never);
+    host.state.onMessage?.({ type: "canvas.navigate", path: "/create/s-2" });
+    await flush();
+    expect(vscode.window.showInformationMessage).toHaveBeenCalledExactlyOnceWith("Sign in to open this session.", "Sign in");
+    expect(surface.switchTo).not.toHaveBeenCalled();
+  });
+
+  it("regression: a tab asked for leaves the place the World is at, and one asked for before the page was up is not lost", async () => {
+    host.state.disposed = false;
+    await VisualizationPanel.openPlace(ctx, { kind: "changes", path: "a.ts" });
+    await VisualizationPanel.openPlace(ctx, { kind: "sessions" });
+    const replay = async () => {
+      host.state.posted = [];
+      host.state.onMessage?.({ type: "agentWorld.replay" });
+      await flush();
+      return (host.state.posted as { place?: { kind: string } }[]).flatMap(({ place }) => (place ? [place.kind] : []));
+    };
+    expect(await replay()).toEqual(["changes", "sessions"]);
+    expect(await replay()).toEqual(["changes"]);
+  });
+
+  it("regression: the canvas's own page is the World's list of sessions, and any other address goes the way it always did", async () => {
+    host.state.disposed = false;
+    host.state.posted = [];
+    surface.handle.mockClear();
+    await VisualizationPanel.open(ctx);
+    host.state.onMessage?.({ type: "canvas.navigate", path: "/create" });
+    await flush();
+    expect(host.state.posted.at(-1)).toMatchObject({ type: "agentWorld.place", place: { kind: "sessions" } });
+    expect(surface.handle).not.toHaveBeenCalled();
+    const page = { type: "canvas.navigate", path: "/marketplace" };
+    host.state.onMessage?.(page);
+    await flush();
+    expect(surface.handle).toHaveBeenCalledExactlyOnceWith(page);
   });
 
   it("regression: an object opens on its own canvas, whatever place the World shows", async () => {

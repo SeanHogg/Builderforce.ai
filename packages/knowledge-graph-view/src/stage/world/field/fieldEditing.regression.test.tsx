@@ -191,6 +191,20 @@ describe('one selection', () => {
         expect(worldSelectedOf(bus)).toBe('building:x');
     });
 
+    it('regression: a field that goes takes its pick off the stage, which stays, and lets nothing of the host’s go', () => {
+        const bus = fakeBus(), objects = fieldObjects([row('a', 10)]), editing = port({ selected: ['a'] });
+        const first = renderHook(() => useFieldSelection(bus, editing, objects));
+        expect(worldSelectedOf(bus)).toBe('a');
+        first.unmount();
+        expect(worldSelectedOf(bus)).toBeNull();
+        expect(editing.select).not.toHaveBeenCalled();
+        // A pick of something else on the stage is not the field's.
+        const second = renderHook(() => useFieldSelection(bus, port(), objects));
+        act(() => setWorldSelected(bus, 'building:x'));
+        second.unmount();
+        expect(worldSelectedOf(bus)).toBe('building:x');
+    });
+
     it('a connection waiting for its other end takes one pick, then the picks are the stage’s again', () => {
         const bus = fakeBus(), claim = vi.fn(() => true), off = claimPicks(bus, claim);
         expect(pickClaimed(bus, target('card'))).toBe(true);

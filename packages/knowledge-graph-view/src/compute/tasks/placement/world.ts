@@ -3,9 +3,9 @@ import { explodeWorldBuilding, interiorCameraTarget, WORLD_CAMERA, WORLD_COMPACT
 import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 import { MARK_TYPE_ORDER } from '../../../shapes';
 import { TYPE_FORM } from '../../../stage/marks/forms';
-import { toneIndex, worldToneIndex } from '../../../stage/tones';
+import { toneIndex, WORLD_TONE_ORDER, worldToneIndex, type PlaneTone } from '../../../stage/tones';
 import type { Placement, Vec3 } from '../../../stage/types';
-import { KG_TOKENS, WORLD_TOKENS, type ThemeTone, type WorldTone } from '../../../scene/themeTokens';
+import { KG_TOKENS, WORLD_TOKENS, type ThemeTone } from '../../../scene/themeTokens';
 import { fileNodesOf } from '../../../surface/outlineGraph';
 import { groupWorldStations } from '../../../surface/transit/worldBuilding';
 import { parseWorldLayerRef } from '../../../surface/transit/worldFloor';
@@ -31,7 +31,7 @@ const byToken = <T extends string>(table: Readonly<Record<T, readonly [string, s
     return map;
 };
 const MARK_BY_TOKEN = byToken<ThemeTone>(KG_TOKENS);
-const WORLD_BY_TOKEN = byToken<WorldTone>(WORLD_TOKENS);
+const WORLD_BY_TOKEN = new Map<string, PlaneTone>(WORLD_TONE_ORDER.map((tone) => [WORLD_TOKENS[tone][0], tone]));
 
 /**
  * A layout token as a plane tone: a mark-palette tone by name (`--stage-envelope`), else a World tone by name
@@ -49,18 +49,21 @@ interface BoxStyle { wireframe?: boolean; dim?: number; edge?: DesignToken; tint
 const radToDeg = 180 / Math.PI;
 const unit = ([x, y, z]: Vec3): Vec3 => [x * U, (y - WORLD_GEOMETRY.districtHeight) * U, z * U];
 
-/** A road starts at the rim, never crossing the room. Empty lots have paths but no project marks. */
-function approach(x: number, z: number, width: number, height: number): WorldPath {
-    const rim = WORLD_GEOMETRY.plazaRadius / (Math.hypot(x, z) || 1);
-    return { pts: [unit([x * rim, height, z * rim]), unit([x, height, z])],
+/** The middle of the plaza where nobody moved the HQ. */
+const HQ_HOME: readonly [number, number] = [0, 0];
+
+/** A road starts at the plaza's rim, never crossing the room. Empty lots have paths but no project marks. */
+function approach(x: number, z: number, width: number, height: number, [hqX, hqZ]: readonly [number, number]): WorldPath {
+    const rim = WORLD_GEOMETRY.plazaRadius / (Math.hypot(x - hqX, z - hqZ) || 1);
+    return { pts: [unit([hqX + (x - hqX) * rim, height, hqZ + (z - hqZ) * rim]), unit([x, height, z])],
         width: width * U, tone: toneIndex('road'), dash: 0, flags: 0 };
 }
 
 /** Only the empty stage supplies approaches to the still unoccupied lots. */
-export function emptyLotApproaches([gateX, gateZ]: readonly [number, number]): WorldPath[] {
+export function emptyLotApproaches([gateX, gateZ]: readonly [number, number], hq: readonly [number, number] = HQ_HOME): WorldPath[] {
     const { side, firstZ, pitch } = DISTRICT_GRID;
-    const roads = [approach(gateX, gateZ, 2, 0.05)];
-    for (const x of [-side, side]) for (const z of [firstZ, firstZ + pitch]) roads.push(approach(x, z, 2, 0.05));
+    const roads = [approach(gateX, gateZ, 2, 0.05, hq)];
+    for (const x of [-side, side]) for (const z of [firstZ, firstZ + pitch]) roads.push(approach(x, z, 2, 0.05, hq));
     return roads;
 }
 
@@ -69,7 +72,8 @@ export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementR
     if (frame?.level === 'class' || frame?.level === 'function') return placeLevel(g, model, req);
     const layer = frame?.level === 'layer' ? parseWorldLayerRef(frame.ref) : null;
     const buildingId = frame?.level === 'package' ? frame.ref : layer?.buildingId;
-    const survey = graphWorld(g, model, new Set(req.hiddenStations), frame, req.height, req.changes);
+    const survey = graphWorld(g, model, new Set(req.hiddenStations), frame, req.height, req.changes, req.moved);
+    const hq = req.moved?.hq ?? HQ_HOME, ground: NonNullable<Placement['cityGround']> = [];
     const city = worldPlacement(survey);
     const groups = groupWorldStations(model.stations);
     const canonicalId = buildingId === undefined ? undefined : groups.byStation.get(buildingId)?.id;
@@ -147,11 +151,13 @@ export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementR
         const dirs = new Map(marks.keys.flatMap((key, i) => key.startsWith('dir:') ? [[key.slice(4), i] as const] : []));
         {
             const r = WORLD_GEOMETRY.plazaRadius;
-            minX = minZ = -r * U; maxX = maxZ = r * U;
-            planes.push({ kind: 'disc', min: unit([-r, 0.1, -r]), max: unit([r, 0.1, r]), tone: toneIndex('plaza') });
+            minX = (hq[0] - r) * U; maxX = (hq[0] + r) * U; minZ = (hq[1] - r) * U; maxZ = (hq[1] + r) * U;
+            planes.push({ kind: 'disc', min: unit([hq[0] - r, 0.1, hq[1] - r]), max: unit([hq[0] + r, 0.1, hq[1] + r]), tone: toneIndex('plaza') });
         }
         for (const district of city.districts) {
             box(district.plate);
+            const { center: [x, , z], size: [w, , d] } = district.plate;
+            ground.push({ kind: 'district', id: district.id, name: district.label, x, z, w, d });
             const slot = dirs.get(district.id);
             if (slot !== undefined && !frame && district.id) pick(slot, district.label, district.labelAt, 1, 1, district.buildingIds.length, 'system', district.id);
             else captions.push({ text: district.label, position: unit(district.labelAt), anchor: 'middle', tone: toneIndex('text'), project: true });
@@ -170,12 +176,15 @@ export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementR
             box(building.cap);
             const [x, y, z] = building.cap.center;
             foldStations(building);
+            const mark = model.stationSlot.get(building.id);
+            ground.push({ kind: 'building', id: building.id, name: building.label, x, z, w: building.footprint, d: building.footprint, district: building.districtId,
+                ...(mark === undefined ? {} : { key: marks.keys[mark]! }) });
             pick(model.stationSlot.get(building.id), building.caption.text, [x, y + building.cap.size[1] / 2, z], building.footprint,
                 building.footprint, building.storeys.reduce((sum, floor) => sum + floor.rooms.length, 0), 'component');
         }
         links.push(polylineBatch('hall', city.districts.length
             // A district in the north quarter has no road: it would cross everything in the yard before it.
-            ? city.districts.filter(({ plate }) => plate.center[2] >= CITY_QUARTERS.west.y).map(({ road }) => approach(road.center[0] * 2, road.center[2] * 2, road.width, road.height))
+            ? city.districts.filter(({ plate }) => plate.center[2] >= CITY_QUARTERS.west.y).map(({ road }) => approach(road.center[0] * 2, road.center[2] * 2, road.width, road.height, hq))
             : emptyRoads, 'world'));
     }
     if (!Number.isFinite(minX)) minX = maxX = minZ = maxZ = 0;
@@ -201,6 +210,7 @@ export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementR
                 ...framing } },
         ...(append ? { append } : {}), ...(Object.keys(entries).length ? { worldEntries: entries } : {}),
         ...(Object.keys(doors).length ? { agentDoors: doors } : {}),
+        ...(ground.length ? { cityGround: ground } : {}),
         ...(floors && open ? { worldFloors: { buildingId: open.id, floors: floors.map(({ layerId, label, number, selected, files }) => ({ layerId, label, number, selected, files })) } } : {}),
         level: { level: frame?.level ?? 'world', ref: frame?.ref ?? null, name: open?.label ?? frame?.ref ?? model.strings.root ?? '',
             children, total: children.length, notOnMap: { stations: 0, files: 0, examples: [] } },

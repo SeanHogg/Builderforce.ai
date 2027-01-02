@@ -20,6 +20,7 @@ import { composerCommandHost } from "../composerCommands/host";
 import { COMPOSER_REPLY_FRAME, type ComposerReplyFrame } from "../panels/bridgeProtocol";
 import { localBrainApplication } from "../localFirst/localFirstStore";
 import { messageOf } from "../shared/messageOf";
+import { openSessionNow } from "./openSession";
 import type { BrainInbound, SurfaceHandlerEnv } from "./workspaceSurfaceTypes";
 
 /** Answer the webview's request `msg` with whatever `read` resolves, or with the error it threw. */
@@ -128,6 +129,9 @@ export async function handleRequestMessage(msg: BrainInbound, env: SurfaceHandle
           record: (chatId, row) => localBrainApplication(ctx).persistence.sendMessages(chatId, [row]),
           report: logLine,
         }));
+      return true;
+    case "session.open":
+      await answer(msg, env, () => openSessionNow(ctx));
       return true;
     // The panel's attachments, through the host so they reach the model: a text kept
     // for the turn's inlined block, a binary uploaded with the extension's credential.

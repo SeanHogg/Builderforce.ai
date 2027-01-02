@@ -65,7 +65,7 @@ export function useCanvasBrainSurface({ cardActBoard, deleteObjects, openBrainDo
   const { brainDock } = useSessionDockSlice();
   const { timeline } = useSessionTimelineSlice();
   const brainNode = nodes.find((node) => node.data.kind === 'chat') ?? null;
-  useWorkforceRoomRuns(sessionId, sessionApp?.id ?? null);
+  useWorkforceRoomRuns(sessionId, sessionApp?.id ?? null, sessionApp?.siteId);
   const brainDockReserved = brainDockReservedWidth(brainDock);
 
   /**

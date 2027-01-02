@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { isSubscriptionSignInUrl } from "@builderforce/model-catalog";
 import { artifactRoutePath } from "@seanhogg/builderforce-brain-embedded";
+import { surfaceError } from "../diagnostics/errorReporter";
 import { getWebBaseUrl } from "../gateway/gateway";
 import { navigateFromCanvas, openCapturedFile } from "../panels/canvasHostActions";
 import type { BrainInbound, SurfaceHandlerEnv } from "./workspaceSurfaceTypes";
@@ -16,7 +17,9 @@ export async function handleOpenMessage(msg: BrainInbound, env: SurfaceHandlerEn
       if (msg.path) await openCapturedFile(msg.path, msg.range);
       return true;
     case "canvas.navigate":
-      if (msg.path) navigateFromCanvas(msg.path, (sessionId) => hooks.openBoard?.(sessionId));
+      if (msg.path) navigateFromCanvas(msg.path, (sessionId) => {
+        hooks.openBoard?.(sessionId, msg.onDevice === true).catch((error: unknown) => surfaceError(error, "workspace:openBoard", vscode.l10n.t("This session could not be opened.")));
+      });
       return true;
     // The board could not be drawn. It is reported HERE because a webview's console
     // is not somewhere anyone looks, and "the canvas doesn't load" is otherwise a
@@ -100,7 +103,7 @@ export async function handleOpenMessage(msg: BrainInbound, env: SurfaceHandlerEn
       return true;
     // The chat header's Visualize lever: the board lives in its own editor panel.
     case "visualization.open":
-      void vscode.commands.executeCommand("builderforce.openVisualization");
+      void vscode.commands.executeCommand("builderforce.openVisualization", ...(msg.kind === "agents" ? [{ kind: "agents" }] : []));
       return true;
     // Composer `/` menu → account settings.
     case "settings":

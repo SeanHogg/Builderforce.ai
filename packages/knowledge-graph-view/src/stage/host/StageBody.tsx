@@ -55,7 +55,7 @@ import { StageBusContext, stageBus } from '../anchor/stageBus';
 import type { PlacementCamera } from '../types';
 import { StagePins } from './StagePins';
 import { useDrillIdentity } from './useDrillIdentity';
-import { useHeldFrame } from './useHeldFrame';
+import { useHeldFrame, useLastValue } from './useHeldFrame';
 import { useSideMask } from './useSideMask';
 import { marksNotInView } from './marksNotInView';
 import { holdsForNestBasis, useNestBasis } from './useNestBasis';
@@ -189,9 +189,11 @@ export function StageBody({ renderer, onLost, onRenderError, onComputeError, cam
     useEffect(() => { p.onLayoutPending?.(!ready); return () => p.onLayoutPending?.(false); }, [ready, p.onLayoutPending]);
     // The last ready frame bridges a regeneration of the SAME root, camera and drill depth (a live or growth repaint, a re-anchor);
     // any navigation (another root, camera or level) drops it. The Stage itself stays mounted on the MarkSet, as before.
+    // In the World only the city is the root's: the ground, the towns and the sessions go on, and so does the 3D stage.
     const drillIdentity = useDrillIdentity(surface.drill.stack, surface.drill.reanchored.moves);
-    const frame = useHeldFrame(`${graph.scope.rootId}|${camera}|${drillIdentity}`, ready ? { marks, paint, placement } : null);
-    const shownMarks = frame?.marks ?? marks;
+    const ground = world && isWorldCamera(camera) && !drilled ? '' : graph.scope.rootId;
+    const frame = useHeldFrame(`${ground}|${camera}|${drillIdentity}`, ready ? { marks, paint, placement, city: graph.scope.rootId } : null);
+    const shownMarks = useLastValue(frame?.marks ?? marks, world !== null);
     const { notation, visible: diagramVisible, selection: diagramSelection, setSelection: setDiagramSelection, pickNotation } = diagram;
     // In the world shell a diagram is a blueprint sheet on the ground (`BlueprintSheet`): the city stays on the stage. Elsewhere
     // the stage draws the notation in place of the map.
@@ -331,7 +333,7 @@ export function StageBody({ renderer, onLost, onRenderError, onComputeError, cam
                 {!boardShown && ready && <ColourLegend labels={labels} surface={surface} types={legendTypesOf(shownMarks?.type)} comparing={!!compare} narrow={narrowStage} scale={scale} />}
                 {stageMarks && (
                     <Stage
-                        renderer={renderer} marks={stageMarks} paint={notationFrame?.paint ?? frame?.paint ?? paint} placement={notationFrame?.placement ?? frame?.placement ?? null} colors={colors}
+                        renderer={renderer} marks={stageMarks} paint={notationFrame?.paint ?? frame?.paint ?? paint} placement={notationFrame?.placement ?? frame?.placement ?? null} city={frame?.city} colors={colors}
                         width={width} height={height} reducedMotion={p.reducedMotion} selected={boardShown ? diagramSelection : selected}
                         onSelect={boardShown ? pickNotation : wiring.onSelect} onDrill={boardShown ? (key) => pickNotation(key, true) : wiring.onDrill}
                         {...(world ? {} : { nav })} description={boardShown ? sc[boardShown] : labels.regionLabel}

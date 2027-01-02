@@ -1,4 +1,4 @@
-import { ROOM_DESIGN_FILE_MAX_BYTES, isRoomDesignReadOnly, type CanvasRoomDesign } from '@builderforce/creation-canvas-contract';
+import { ROOM_DESIGN_FILE_MAX_BYTES, isRoomDesignReadOnly, roomDesignOfOwnMedia, type CanvasRoomDesign } from '@builderforce/creation-canvas-contract';
 import { fillTemplate } from '../template';
 import { roomDesignFromUpload } from './roomDesignFile';
 import type { RoomDesignerLabels, RoomDesignerPorts } from './roomDesignerTypes';
@@ -13,7 +13,7 @@ export function useOfficeFiles({ work, opened, opensAnywhere, labels, ports }: {
     /** An office from a file becomes a room of its own, so which room is on show does not matter to it. */
     opensAnywhere: boolean;
     labels: RoomDesignerLabels;
-    ports: Pick<RoomDesignerPorts, 'openDesign'>;
+    ports: Pick<RoomDesignerPorts, 'openDesign' | 'isOwnMedia'>;
 }) {
     /** This room's rail is gone, as another room or none is on show. */
     const gone = useGoneSignal();

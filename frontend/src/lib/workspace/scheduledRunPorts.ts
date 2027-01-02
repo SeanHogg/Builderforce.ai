@@ -7,7 +7,7 @@ import { runScheduledAgents } from '@/lib/sessionAgents/scheduledSessionAgents';
 import type { GrantApproval } from '@builderforce/agent-workforce/grant-approval';
 import { creationSessionsApi } from '@/lib/builderforceApi';
 import { creationSessionScheduleApi } from '@/lib/creationSessionScheduleApi';
-import { workforceFor } from '@/lib/workforce/tabWorkforces';
+import { cardWorkforceFor } from '@/lib/workforce/cardWorkforce';
 import { runDueObjects } from '@builderforce/agent-workforce';
 import type { ScheduledObjectsOutcome } from './scheduledPlay';
 
@@ -20,7 +20,7 @@ export function scheduledRunPorts(sessionId: string, projectId: string, card?: {
     runAgents: () => runScheduledAgents(sessionId, projectId, card),
     loadApproval: async () => (await creationSessionScheduleApi.get(sessionId)).grantApproval,
     async runObjects(objectIds) {
-      const launched = workforceFor(projectId);
+      const launched = cardWorkforceFor(projectId, card?.siteId);
       if (!launched) return { ran: 0, failures: ['the app has no workforce running to run the due objects'] };
       const detail = await creationSessionsApi.get(sessionId);
       const due = detail.objects.filter((object) => objectIds.includes(object.id));

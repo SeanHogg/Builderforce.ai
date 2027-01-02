@@ -27,6 +27,7 @@ import type { WorldLayerProps } from '../worldLayers';
 import { cameraDistance, DRAWER_STRIP_PX, keepOnStage, PHONE_STAGE_PX, pinOnStage, ZOOM_BANDS, type KeepOptions, type PlacedSign } from './keepOnStage';
 import { ChromeRectCache, measureChrome } from '../../agents/chromeRects';
 import { setPlateHeights } from './plateHeights';
+import { setPlacedSigns } from './placedSigns';
 import { agentsOnLot, lotAnchors, lotFiles, type LotState, type WorldPoint } from './lotAnchors';
 import { gateAnchor } from '../landmarks';
 import { placeAnchors, useBusyPlaceIds, usePlaceAnchors, type PlaceAnchor } from '../placeAnchors';
@@ -101,7 +102,7 @@ export function SignsOverlay({ bus, places, anchors: given, busy = NOT_BUSY, lot
         sizes.refresh(sized);
         watch.watch(sized);
     });
-    useLayoutEffect(() => () => { setPlateHeights(bus, new Map()); }, [bus]);
+    useLayoutEffect(() => () => { setPlateHeights(bus, new Map()); setPlacedSigns(bus, []); }, [bus]);
     const move = useCallback(() => {
         const projector = bus.projector, found = els.current;
         if (!projector || !found) return;
@@ -147,7 +148,9 @@ export function SignsOverlay({ bus, places, anchors: given, busy = NOT_BUSY, lot
         // The write pass: after every read of the frame. A sign it resized (shown again, a flag flipped) is re-placed next frame.
         // So is a badge standing over a plate whose height changed (`plateHeights`).
         const resized = applySignWrites(writes, sizes), taller = setPlateHeights(bus, heights);
-        if (resized || taller) bus.invalidate();
+        // The sessions' signs keep off these (`placedSigns`).
+        const moved = setPlacedSigns(bus, placed);
+        if (resized || taller || moved) bus.invalidate();
     }, [bus, anchor, lots, anchors, sizes, modes]);
     useLayoutEffect(() => { move(); return bus.onFrame(move); }, [move, bus]);
     return <div ref={root} className="aw-world-signs">

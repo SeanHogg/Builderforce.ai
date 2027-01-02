@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AskDecision, ReplayLog, WorldState } from '@builderforce/agent-world';
-import { placesOfBoth, type AgentWorldSurfaceProps, type BoardBox, type BoardState, type BoardWorld, type HostWorldPorts } from '@builderforce/knowledge-graph-view';
+import { placesOfBoth, type AgentWorldSurfaceProps, type BoardBox, type BoardState, type BoardWorld, type HostWorldPorts, type WorldGround } from '@builderforce/knowledge-graph-view';
 import type { InitData } from '../bridge/vscodeBridge';
 import { post } from '../bridge/bridgeTransport';
 import { hostOffice } from './hostOffice';
@@ -27,11 +27,12 @@ const showChats = () => post('agentWorld.place', { kind: 'chats' });
 export function useHostedBoard(session: HostedBoardProps['session']) {
   const [board, publish] = useState<BoardWorld | null>(null);
   const [box, setBox] = useState<BoardBox | null>(null);
+  const [ground, setGround] = useState<WorldGround | null>(null);
   const [state, onState] = useState<BoardState>(NO_BOARD);
   const now = useRef(session);
   useEffect(() => { now.current = session; }, [session]);
   const ports = useMemo<HostWorldPorts>(() => ({
-    publish, setBox, office: hostOffice,
+    publish, setBox, setGround, office: hostOffice,
     // A board on this device alone has no session to open by its id: its conversations are the World's Chats.
     openChat: (focusId) => {
       const opened = now.current;
@@ -44,7 +45,7 @@ export function useHostedBoard(session: HostedBoardProps['session']) {
       post('agentWorld.ask', { text: prompt, send: !draft, ...(asked && asked.durable !== false ? { canvasOf: asked.id } : {}) });
     },
   }), []);
-  return { board, box, state, onState, ports };
+  return { board, box, ground, state, onState, ports };
 }
 
 /** A chat-scoped World as it was: without the editor's other chats, and with everybody the session brings. */

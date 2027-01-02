@@ -93,7 +93,8 @@ interface ManifestWatch {
 
 export function createProjectWorkforces<Run extends WorkforceRun>(deps: ProjectWorkforcesDeps<Run>): ProjectWorkforces<Run> {
   const launched = new Map<string, LaunchedWorkforce<Run>>();
-  const launching = new Map<string, Promise<WorkforceLaunch<Run>>>();
+  /** A project's launch in flight, and the run it is for. */
+  const launching = new Map<string, { run: Run; done: Promise<WorkforceLaunch<Run>> }>();
   /** A project's workforce that is stopping: its final checkpoint save is still in flight. A relaunch waits for it, or it would recover an older checkpoint and then be overwritten by the predecessor's last save (charges lost). */
   const stopping = new Map<string, Promise<void>>();
   const pendingWatches = new Map<string, ManifestWatch>();
@@ -231,18 +232,19 @@ export function createProjectWorkforces<Run extends WorkforceRun>(deps: ProjectW
   async function launch(projectId: string, run: Run, options: { start?: boolean } = {}): Promise<WorkforceLaunch<Run>> {
     const held = launched.get(projectId);
     if (held?.session === run && !options.start) return { ok: true, launched: held, already: true };
-    // One launch at a time per project: a second caller shares it (a `start` caller runs after it, to kick the team off).
+    // One launch at a time per project: a second caller for the same run shares it (a `start` caller runs after it, to kick the
+    // team off). A caller for another run of the project is answered about that run, after this launch.
     const pending = launching.get(projectId);
-    if (pending && !options.start) return pending;
-    const started: Promise<WorkforceLaunch<Run>> = (async () => {
+    if (pending?.run === run && !options.start) return pending.done;
+    const done: Promise<WorkforceLaunch<Run>> = (async () => {
       // The predecessor's failure is its own caller's to hear; this launch only waits for it to settle.
-      if (pending) await pending.catch(() => undefined);
+      if (pending) await pending.done.catch(() => undefined);
       return launchInRuntime(projectId, run, options);
     })().finally(() => {
-      if (launching.get(projectId) === started) launching.delete(projectId);
+      if (launching.get(projectId)?.done === done) launching.delete(projectId);
     });
-    launching.set(projectId, started);
-    return started;
+    launching.set(projectId, { run, done });
+    return done;
   }
 
   return {

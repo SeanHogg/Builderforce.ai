@@ -11,9 +11,9 @@ import { PreviewPane } from './PreviewPane';
 
 const edit = { armed: false, arm: vi.fn(), unresolved: false, frameRef: { current: null } } as never;
 
-function pane({ url, ...props }: { url?: string; phase: PreviewPhase; hasAgents?: boolean; onOpenAgents?: () => void }) {
+function pane({ url, onRestart = vi.fn(), ...props }: { url?: string; phase: PreviewPhase; hasAgents?: boolean; onOpenAgents?: () => void; elsewhere?: boolean; onRestart?: () => void }) {
   return render(<PreviewPane projectId={7 as never} projectName="kit" step={null} runnable
-    onRestart={vi.fn()} edit={edit} framing="frame" url={url} {...props} />);
+    onRestart={onRestart} edit={edit} framing="frame" url={url} {...props} />);
 }
 
 describe('workspace preview', () => {
@@ -30,6 +30,20 @@ describe('workspace preview', () => {
     pane({ phase: 'starting', hasAgents: true });
     expect(screen.getByText('ide.workspace.startingTitle')).toBeVisible();
     expect(screen.queryByTitle('ide.previewTitle')).toBeNull();
+  });
+
+  it('regression: an app another one replaced says so and can be run here, instead of "starting" for ever', () => {
+    const onRestart = vi.fn();
+    pane({ phase: 'idle', elsewhere: true, onRestart });
+    expect(screen.queryByText('ide.workspace.startingTitle')).toBeNull();
+    expect(screen.getByText('ide.workspace.elsewhereTitle')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'ide.workspace.runHere' }));
+    expect(onRestart).toHaveBeenCalledOnce();
+  });
+
+  it('an app that is running says nothing about another one', () => {
+    pane({ phase: 'live', url: 'https://preview.example/', elsewhere: true });
+    expect(screen.queryByText('ide.workspace.elsewhereTitle')).toBeNull();
   });
 
   it('renders a failed boot without framing a page', () => {

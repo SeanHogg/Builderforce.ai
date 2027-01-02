@@ -4,7 +4,9 @@ import { useCanvasActionGroup } from '../canvasActionsContext';
 import { useCanvasChatPlacement } from '../canvasChatContext';
 import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
 import type { BoardBox } from '@builderforce/knowledge-graph-view';
+import { useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
 import { useHostWorldPorts } from '../hostWorld/hostWorldContext';
+import { useWorldStage } from './worldStage';
 import styles from '../CreationCanvas.module.css';
 
 const onDragOver = (event: DragEvent<HTMLElement>) => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; };
@@ -29,6 +31,14 @@ export function CanvasBoardStage({ children }: { children: ReactNode }) {
 /** The canvas's own box. Reads the surface, the pen and the Brain dock's edge itself. */
 function OwnBox({ box, children }: { box: BoardBox; children: ReactNode }) {
   const { surface } = useCanvasSurfaceSlice();
+  const onScreen = useBoardOnScreen();
+  const stage = useWorldStage();
+  // The shell's one World stands in this box and is drawn outside the board's tree: what it is told of the pointer comes back here.
+  useEffect(() => {
+    if (!stage || !onScreen) return undefined;
+    const { ref: _element, ...heard } = box;
+    return stage.setBox(heard);
+  }, [box, onScreen, stage]);
   const { brainDock } = useSessionDockSlice();
   const { brainDockDrawn: brainOpen } = useCanvasChatPlacement();
   const { brainDockReserved } = useCanvasActionGroup('brain');

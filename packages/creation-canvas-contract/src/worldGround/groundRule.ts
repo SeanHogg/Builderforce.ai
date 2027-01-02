@@ -26,6 +26,22 @@ export type GroundRefusal =
   | { reason: 'edge' }
   | { reason: 'taken'; by: GroundObstacle };
 
+/** Why an area may not stand somewhere whoever else is on the ground: what the API answers (409 `session_area_ground`, in `details`). */
+export type AreaGroundRefusal = { reason: 'water' | 'edge' } | { reason: 'site'; id: string; site: FixedSiteKind };
+
+const SITE_KINDS: readonly unknown[] = ['town', 'hq', 'kiosks', 'city', 'yard'] satisfies FixedSiteKind[];
+
+/** That answer as it came over the wire; null when it is not one. */
+export function readAreaGroundRefusal(value: unknown): AreaGroundRefusal | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { reason, id, site } = value as Record<string, unknown>;
+  if (reason === 'water' || reason === 'edge') return { reason };
+  return reason === 'site' && typeof id === 'string' && SITE_KINDS.includes(site) ? { reason, id, site: site as FixedSiteKind } : null;
+}
+
+/** The API's code for an area that came along with a draft and found no free ground at all. */
+export const SESSION_GROUND_FULL = 'session_ground_full';
+
 /** A ground to lay areas on. */
 export interface GroundFacts {
   bounds: SessionAreaRect;

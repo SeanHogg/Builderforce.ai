@@ -21,11 +21,12 @@ const FURNITURE_TILES: readonly RoomFurnitureKind[] = ROOM_FURNITURE_KINDS.filte
 export const layoutNameOf = (labels: RoomDesignerLabels, layout: string): string => labels.layout[isRoomLayoutId(layout) ? layout : 'custom'];
 
 /** The office that was opened from a file, and the way back from it. */
-export function OpenedNotice({ notice, labels, onUndo }: { notice: Pick<OpenedOffice, 'kept' | 'dropped'>; labels: RoomDesignerLabels; onUndo(): void }) {
+export function OpenedNotice({ notice, labels, onUndo }: { notice: Pick<OpenedOffice, 'kept' | 'dropped' | 'outside'>; labels: RoomDesignerLabels; onUndo(): void }) {
     return <section className="aw-rd-sect aw-rd-notice" role="status">
         <p>{labels.importOpened}</p>
         {notice.kept && <p>{labels.importBefore}</p>}
         {notice.dropped > 0 && <p>{fillTemplate(labels.importDropped, { n: notice.dropped })}</p>}
+        {notice.outside > 0 && <p>{fillTemplate(labels.importOutside, { n: notice.outside })}</p>}
         <div className="aw-rd-row">
             <button type="button" className="ds-btn sm" onClick={onUndo}>{labels.undo}</button>
         </div>

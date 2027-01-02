@@ -1,72 +1,57 @@
 /**
- * The island's ground as one mesh: rings of sea, sand and grass that follow the coast, each in its own colour, and the land inside
- * them. Two neighbours share their edge and never overlap, so nothing flickers and it is one draw. Design units. Pure.
+ * The island's ground as one mesh: the bands of sea, sand and meadow round the land (`shoreBands.ts`), each in its own colour, and the
+ * woodland inside them. Two neighbours share their edge and never overlap, so nothing flickers and it is one draw. Design units. Pure.
  */
 
 import { BufferAttribute, BufferGeometry, Color } from 'three';
 import type { WorldTone } from '../../../scene/themeTokens';
-import { coastRing } from './coastline';
+import { bandLines, GROUND_MIDDLE, GROUND_TONES, RAY_COUNT, shoreLine } from './shoreBands';
 
-/** From the open sea inwards: the distance from the shore where each colour starts. The last one fills the island. */
-const BANDS: readonly { from: number; tone: WorldTone }[] = [
-    { from: -Infinity, tone: 'seaDeep' },
-    { from: -12, tone: 'sea' },
-    { from: -7, tone: 'shallows' },
-    { from: -0.5, tone: 'foam' },
-    { from: 0, tone: 'sandWet' },
-    { from: 0.7, tone: 'sand' },
-    { from: 9, tone: 'meadow' },
-];
+/** Every band has both its lines for itself, so that its colour ends sharply. The last corner is the island's middle. */
+const CORNERS = GROUND_TONES.length * RAY_COUNT * 2 + 1;
 
-/** Points along each ring. */
-const SEGMENTS = 192;
-/** The sea goes out to here, far behind the fog. */
-const HORIZON = 420;
+interface GroundShape { readonly position: Float32Array; readonly index: Uint32Array }
 
-function horizon(): Float32Array {
-    const ring = new Float32Array(SEGMENTS * 2);
-    for (let i = 0; i < SEGMENTS; i += 1) {
-        const angle = (i / SEGMENTS) * Math.PI * 2;
-        ring[i * 2] = Math.cos(angle) * HORIZON;
-        ring[i * 2 + 1] = Math.sin(angle) * HORIZON;
-    }
-    return ring;
+function groundShape(): GroundShape {
+    const lines = bandLines(), position = new Float32Array(CORNERS * 3), index: number[] = [];
+    const put = (corner: number, x: number, z: number) => { position[corner * 3] = x; position[corner * 3 + 2] = z; };
+    GROUND_TONES.forEach((_, band) => {
+        const outer = band * RAY_COUNT * 2, inner = outer + RAY_COUNT;
+        for (let a = 0; a < RAY_COUNT; a += 1) {
+            const b = (a + 1) % RAY_COUNT;
+            put(outer + a, lines[band]![a * 2]!, lines[band]![a * 2 + 1]!);
+            put(inner + a, lines[band + 1]![a * 2]!, lines[band + 1]![a * 2 + 1]!);
+            // Wound so that both triangles face up.
+            index.push(outer + a, inner + a, outer + b, outer + b, inner + a, inner + b);
+        }
+    });
+    const middle = CORNERS - 1, last = middle - RAY_COUNT;
+    put(middle, ...GROUND_MIDDLE);
+    for (let a = 0; a < RAY_COUNT; a += 1) index.push(last + a, middle, last + ((a + 1) % RAY_COUNT));
+    return { position, index: Uint32Array.from(index) };
 }
 
-const VERTICES = BANDS.length * SEGMENTS * 6;
+/** The coast never moves, so its bands are laid out once, when they are first drawn. */
+let shape: GroundShape | null = null;
 
 /** The mesh with the colours of one theme. The caller disposes it. */
 export function groundGeometry(tones: Readonly<Record<WorldTone, string>>): BufferGeometry {
-    const position = new Float32Array(VERTICES * 3), colour = new Float32Array(VERTICES * 3), normal = new Float32Array(VERTICES * 3);
-    const rings = BANDS.map(({ from }) => (Number.isFinite(from) ? coastRing(from, SEGMENTS) : horizon()));
-    const middle = new Float32Array(SEGMENTS * 2);
-    const paint = new Color();
-    let vertex = 0;
-    BANDS.forEach(({ tone }, band) => {
-        const outer = rings[band]!, inner = rings[band + 1] ?? middle;
+    const { position, index } = (shape ??= groundShape()), colour = new Float32Array(CORNERS * 3), paint = new Color();
+    GROUND_TONES.forEach((tone, band) => {
         paint.set(tones[tone]);
-        for (let i = 0; i < SEGMENTS; i += 1) {
-            const a = i * 2, b = ((i + 1) % SEGMENTS) * 2;
-            // Wound so that both triangles face up.
-            for (const [ring, at] of [[outer, a], [inner, a], [outer, b], [outer, b], [inner, a], [inner, b]] as const) {
-                position[vertex * 3] = ring[at]!;
-                position[vertex * 3 + 2] = ring[at + 1]!;
-                normal[vertex * 3 + 1] = 1;
-                paint.toArray(colour, vertex * 3);
-                vertex += 1;
-            }
-        }
+        const from = band * RAY_COUNT * 2, end = band === GROUND_TONES.length - 1 ? CORNERS : from + RAY_COUNT * 2;
+        for (let corner = from; corner < end; corner += 1) paint.toArray(colour, corner * 3);
     });
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new BufferAttribute(position, 3));
-    geometry.setAttribute('normal', new BufferAttribute(normal, 3));
     geometry.setAttribute('color', new BufferAttribute(colour, 3));
+    geometry.setIndex(new BufferAttribute(index, 1));
     return geometry;
 }
 
 /** The shore as line segments (x, y, z pairs), just inside the dry land. */
 export function shorelineSegments(inland: number, y: number): number[] {
-    const ring = coastRing(inland, SEGMENTS), points: number[] = [];
+    const ring = shoreLine(inland), points: number[] = [];
     for (let i = 0; i < ring.length; i += 2) {
         const next = (i + 2) % ring.length;
         points.push(ring[i]!, y, ring[i + 1]!, ring[next]!, y, ring[next + 1]!);

@@ -77,15 +77,6 @@ export interface Canvas3DDescriptor {
    */
   preview?: string | undefined;
   /**
-   * The geometry this object exported, when it exported any.
-   *
-   * A picture of a mesh is a photograph: it keeps the angle it was taken at while
-   * the camera moves past it. Handing the view the geometry itself lets the object
-   * be re-drawn from wherever the camera has ended up, so turning the scene turns
-   * the object in it.
-   */
-  geometry?: { url: string; format?: string | undefined } | undefined;
-  /**
    * How far this object floats off its depth plane, in board pixels.
    *
    * The plane is where the object would sit if depth were derived from the graph
@@ -107,7 +98,6 @@ export interface Canvas3DCard extends Canvas3DPoint {
   icon?: string | undefined;
   accent?: string | undefined;
   preview?: string | undefined;
-  geometry?: { url: string; format?: string | undefined } | undefined;
   width: number;
   height: number;
   /** Contiguous depth index, 0 = furthest from the viewer. */
@@ -207,7 +197,6 @@ export function canvas3dScene<T extends Canvas3DNode>({
       icon: entry.descriptor.icon,
       accent: entry.descriptor.accent,
       preview: entry.descriptor.preview,
-      geometry: entry.descriptor.geometry,
       width: entry.size.width,
       height: entry.size.height,
       layer,

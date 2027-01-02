@@ -55,8 +55,8 @@ function drawShaft(ribbons: Ribbons, shaft: EdgeCurve, half: number, y: number, 
     for (let i = 0; i < pieces; i += 1) ribbons.strip([pointOn(shaft, i / pieces), pointOn(shaft, (i + share) / pieces)], half, y, tone);
 }
 
-/** Draws a path and what sits on its ends. */
-export function drawEdge(ribbons: Ribbons, curve: EdgeCurve, half: number, y: number, tone: Tone, { dash, ends }: Pick<WorldObjectEdge, 'dash' | 'ends'> = {}): void {
+/** Draws a path and what sits on its ends, the ends in a tone of their own (`head`) where they have one. */
+export function drawEdge(ribbons: Ribbons, curve: EdgeCurve, half: number, y: number, tone: Tone, { dash, ends }: Pick<WorldObjectEdge, 'dash' | 'ends'> = {}, head = tone): void {
     const far = headAt(curve.b, curve.c, half), near = headAt(curve.a, curve.c, half);
     const filled = ends !== 'open' && ends !== 'none';
     drawShaft(ribbons, { ...curve, a: ends === 'both' ? near.neck : curve.a, b: filled ? far.neck : curve.b }, half, y, tone, dash);

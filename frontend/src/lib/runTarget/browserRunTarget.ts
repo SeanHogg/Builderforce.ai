@@ -81,6 +81,8 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
   const reservation = judged.resourceBudget ? await reservePreviewBudget(context.projectId, judged.resourceBudget) : undefined;
   let scheduled: import('./browserJobs').BrowserSchedule | undefined;
   let running = false;
+  /** Somebody else has the runtime now: it is not this start's to go on with. */
+  let taken = false;
   let unadoptedRuntime: Awaited<ReturnType<typeof bootSharedPreviewRuntime>> | undefined;
   let unadoptedApp: ReturnType<typeof app.startApplicationRuntime> | undefined;
   try {
@@ -92,6 +94,7 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
     const runtime = await bootSharedPreviewRuntime({
       id: RUN_TARGET_OWNER,
       onRevoked: async () => {
+        taken = true;
         const held = current;
         current = null;
         await held?.revoke();
@@ -230,6 +233,7 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
       const service = judged.spec.services.find(item => item.id === id);
       return service ? (service.root ?? '/') : undefined;
     };
+    if (taken) return superseded();
     current = handle;
     unadoptedRuntime = undefined;
     unadoptedApp = undefined;
@@ -282,7 +286,8 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
       } finally {
         try { await unadoptedApp?.dispose(); } finally {
           try {
-            if (unadoptedRuntime) {
+            // One that was taken has been let go already: its scripts and its lease are somebody else's.
+            if (unadoptedRuntime && !taken) {
               try { unadoptedRuntime.setPreviewScripts([]); } finally { releaseSharedPreviewRuntime(RUN_TARGET_OWNER); }
             }
           } finally { await reservation?.release(); }

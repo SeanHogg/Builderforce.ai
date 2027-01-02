@@ -56,6 +56,23 @@ export const IDEA_ROWS: readonly IdeaRow[] = [
   { id: 'sessions', labelKey: 'rail.allSessions', icon: 'folder', href: CANVAS_ROUTE },
 ];
 
+export interface GroundRow {
+  id: string;
+  stage: ArcStage;
+  /** Under `nav`. */
+  labelKey: 'place.city';
+  icon: string;
+  /** What of the World it is (`WorldTownPlace.ground`). */
+  ground: 'city';
+}
+
+/** Places that are no page but ground of the World, before their town's own: choosing one flies there. Only an account with the World has them. */
+export const GROUND_ROWS: readonly GroundRow[] = [
+  { id: 'city', stage: 'make', labelKey: 'place.city', icon: 'workspace', ground: 'city' },
+];
+
+export const groundRows = (stage: Stage): GroundRow[] => GROUND_ROWS.filter((row) => row.stage === stage);
+
 const queryViews = (group: string, tabs: readonly string[]): string[] => tabs.map((tab) => (tab ? `${group}:${tab}` : group));
 
 export const NAV_PLACES: readonly NavPlaceDef[] = [
@@ -284,6 +301,11 @@ export const besideSessions = (rows: readonly RailRow[]): RailRow[] => rows.filt
 
 export const isActiveRow = (row: RailRow, active: ActivePlace): boolean =>
   row.placeId === active.place?.id && (row.sectionId === undefined || row.sectionId === active.section?.id);
+
+/** The building the open page is of, as its town lists it: the place, or its section where the place lists those. */
+export function buildingOf({ place, section }: ActivePlace): string | undefined {
+  return place && (place.listSections && section ? `${place.id}.${section.id}` : place.id);
+}
 
 /** Where opening these views lands: the first this visitor can reach, else the first. */
 export function firstReachable(views: readonly PlaceView[], reachable: (href: string) => boolean): PlaceView | undefined {

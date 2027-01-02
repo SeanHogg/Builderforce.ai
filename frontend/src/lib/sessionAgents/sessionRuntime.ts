@@ -26,13 +26,18 @@ export interface SessionAppRuntime {
   noPreview?: boolean;
   /** Show the app, and start it when it is not running; with no app, this is where one is made. `nothingToRun`: it has no files to start from. */
   open: (nothingToRun?: () => void) => void;
+  /** Show where another app is made: one of a kind that can run an agent, next to one that cannot. */
+  openNew?: () => void;
 }
 
 /** `id` is this run of the app. A restarted app is a different runtime. */
 export type SessionRuntime = SessionRunRuntime;
 
-/** Why there is no runtime. `cancelled`: a person, or the board closing, gave the wait up. */
-export type RuntimeRefusal = 'no_preview' | 'nothing_to_run' | 'app_failed' | 'timed_out' | 'cancelled';
+/**
+ * Why there is no runtime. `app_stopped`: its start ended before it was ready (stopped, or another app took the
+ * runtime). `cancelled`: a person, or the board closing, gave the wait up.
+ */
+export type RuntimeRefusal = 'no_preview' | 'nothing_to_run' | 'app_failed' | 'app_stopped' | 'timed_out' | 'cancelled';
 
 export class RuntimeNotStarted extends Error {
   constructor(readonly code: RuntimeRefusal) {
@@ -84,8 +89,7 @@ function siteRuntime(siteId: string, title?: string): SessionRuntime | null {
 
 /** The run this card's app published. A copy of the card holds the same project: its run is not this one's. */
 function sessionOf(projectKey: string | null, siteId: string | null): RunSession | undefined {
-  const run = projectKey ? activeRunFor(projectKey) : undefined;
-  return run && (siteId === null || run.siteId === undefined || run.siteId === siteId) ? run.session : undefined;
+  return projectKey ? activeRunFor(projectKey, siteId)?.session : undefined;
 }
 
 /** Where the app is in its life, read the way its own preview reads it. */
@@ -105,6 +109,8 @@ export function runningRuntime(projectKey: string | null, siteId: string | null 
 const CHECK_MS = 1_000;
 /** An app that says "failed" this many checks in a row did not start: one that is being started again says so sooner. */
 const FAILED_CHECKS = 3;
+/** An app that was starting and is down again for this many checks is not coming up: a restart is down for less. */
+const STOPPED_CHECKS = 3;
 /** An app that said it has nothing to run, and still has not started by now: the board's code cards reach its files a moment after it opens. */
 const EMPTY_CHECKS = 2;
 const RUNTIME_WAIT_MS = 300_000;
@@ -120,6 +126,7 @@ export async function ensureRuntime(app: SessionAppRuntime, waitMs = RUNTIME_WAI
     let failed = 0;
     let nothingToRun = false;
     let idle = 0;
+    let wasStarting = false;
     let over = false;
     const offs: Array<() => void> = [];
     const end = (settle: () => void) => {
@@ -130,16 +137,20 @@ export async function ensureRuntime(app: SessionAppRuntime, waitMs = RUNTIME_WAI
     };
     const refuse = (code: RuntimeRefusal) => end(() => reject(new RuntimeNotStarted(code)));
     const cancel = () => refuse('cancelled');
-    offs.push(subscribeRuntime(projectKey, () => {
+    const noteStarting = () => { if (appPhase(projectKey, siteId) === 'starting') wasStarting = true; };
+    offs.push(subscribeRuntime(projectKey, siteId, () => {
       const started = runningRuntime(projectKey, siteId, app.title);
       if (started) end(() => resolve(started));
+      else noteStarting();
     }));
     // The app goes on starting while its tab is in the background, so the wait does too.
     const watch = startPollLoop(() => {
       const phase = appPhase(projectKey, siteId);
       failed = phase === 'failed' || phase === 'blocked' ? failed + 1 : 0;
-      if (nothingToRun) idle = phase === 'idle' ? idle + 1 : 0;
-      if (idle >= EMPTY_CHECKS) refuse('nothing_to_run');
+      noteStarting();
+      if (nothingToRun || wasStarting) idle = phase === 'idle' ? idle + 1 : 0;
+      if (wasStarting && idle >= STOPPED_CHECKS) refuse('app_stopped');
+      else if (!wasStarting && idle >= EMPTY_CHECKS) refuse('nothing_to_run');
       else if (failed >= FAILED_CHECKS) refuse('app_failed');
       else if (Date.now() >= deadline) refuse('timed_out');
     }, { intervalMs: CHECK_MS, immediate: false, pauseWhenHidden: false });
@@ -151,11 +162,11 @@ export async function ensureRuntime(app: SessionAppRuntime, waitMs = RUNTIME_WAI
 }
 
 /** Hear the runtime come, go or be stopped. */
-function subscribeRuntime(projectKey: string | null, listener: () => void): () => void {
+function subscribeRuntime(projectKey: string | null, siteId: string | null, listener: () => void): () => void {
   let offState: (() => void) | undefined;
   const follow = () => {
     offState?.();
-    offState = (projectKey ? activeRunFor(projectKey) : undefined)?.session.onState(listener);
+    offState = sessionOf(projectKey, siteId)?.onState(listener);
   };
   const offRuns = subscribeActiveRuns(() => { follow(); listener(); });
   const offSites = subscribeSiteRuns(listener);
@@ -166,7 +177,7 @@ function subscribeRuntime(projectKey: string | null, listener: () => void): () =
 /** The id of the app's runtime while it is up, else null. */
 export function useRuntimeId(projectKey: string | null, siteId: string | null = null): string | null {
   const store = useMemo(() => ({
-    subscribe: (listener: () => void) => subscribeRuntime(projectKey, listener),
+    subscribe: (listener: () => void) => subscribeRuntime(projectKey, siteId, listener),
     get: () => runningRuntime(projectKey, siteId)?.id ?? null,
   }), [projectKey, siteId]);
   return useSyncExternalStore(store.subscribe, store.get, () => null);

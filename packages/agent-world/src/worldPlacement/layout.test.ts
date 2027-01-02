@@ -14,6 +14,16 @@ const one = (over: Partial<WorldModel["districts"][number]["buildings"][number]>
   }],
 });
 
+it("stands a building a person moved where they put it, with its door and its roof, and the district where it was", () => {
+  const moved = layoutWorldGeometry(one({ at: [-60, 20] })), home = layoutWorldGeometry(one());
+  const [building] = moved.buildings;
+  expect(building!.position).toEqual([-60, home.buildings[0]!.position[1], 20]);
+  expect([building!.cap.center[0], building!.cap.center[2]]).toEqual([-60, 20]);
+  expect(Math.hypot(building!.door[0] + 60, building!.door[2] - 20)).toBeLessThan(WORLD_GEOMETRY.footprint);
+  expect(moved.districts).toEqual(home.districts);
+  expect(moved.bounds.min[0]).toBeLessThanOrEqual(-60);
+});
+
 describe("world site colours", () => {
   it("names the 1-based --stage-site-N token for a 0-based index and wraps every index into the six", () => {
     expect([0, 1, 5, 6, 7, -1, 2.9].map(worldSiteToken)).toEqual([

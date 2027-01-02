@@ -79,6 +79,18 @@ export function starterKitExtraChoices(): ComposerCommandChoice[] {
   return listKitOptions().extras.map((extra) => ({ value: extra.id, label: extra.label }));
 }
 
+/** `/assign`, for the agents a session can give a job to. */
+export function assignCommand(agents: readonly ComposerCommandChoice[], availability: ComposerCommandAvailability): ComposerCommand {
+  return {
+    id: ASSIGN_COMMAND_ID,
+    syntax: "/assign <agent>",
+    args: [{ name: "agent", required: true, rest: true, choices: [...agents] }],
+    example: `/assign ${agents.find((agent) => !agent.hidden)?.value ?? "CMO"}`,
+    availability,
+    spoken: true,
+  };
+}
+
 export function buildComposerCommands(context: ComposerCommandContext): ComposerCommand[] {
   const availability: ComposerCommandAvailability = context.hasWorkspace
     ? { ok: true }
@@ -105,14 +117,7 @@ export function buildComposerCommands(context: ComposerCommandContext): Composer
     availability: (id === "login") !== account.signedIn ? { ok: true }
       : { ok: false, reason: account.signedIn ? account.signedInLabel : account.signedOutLabel },
   })) : [];
-  const sessionCommands: ComposerCommand[] = context.agents ? [{
-    id: ASSIGN_COMMAND_ID,
-    syntax: "/assign <agent>",
-    args: [{ name: "agent", required: true, rest: true, choices: [...context.agents] }],
-    example: `/assign ${context.agents.find((agent) => !agent.hidden)?.value ?? "CMO"}`,
-    availability: availabilityOf(ASSIGN_COMMAND_ID, { ok: true }),
-    spoken: true,
-  }] : [];
+  const sessionCommands = context.agents ? [assignCommand(context.agents, availabilityOf(ASSIGN_COMMAND_ID, { ok: true }))] : [];
   return [
     ...accountCommands,
     ...sessionCommands,

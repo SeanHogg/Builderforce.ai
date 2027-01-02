@@ -1,6 +1,8 @@
 import * as vscode from "vscode";
 import { WebviewPanelBase } from "./webviewShared";
 import { workspaceCanvasSession, type WorkspaceCanvasSession } from "../workspace/workspaceSession";
+import { sessionToEnter } from "../workspace/sessionToEnter";
+import { sessionOfPath } from "./canvasPath";
 import { WorkspaceSurface } from "../workspace/workspaceSurface";
 import type { BrainInbound } from "../workspace/workspaceSurfaceTypes";
 import { asVisualizationFrame } from "./visualizationInitFrame";
@@ -20,7 +22,7 @@ import { pickWorldWorkspace } from "./pickWorldWorkspace";
 import { projectBoard } from "./worldBoard";
 import { openAuditSource } from "../audit/openAuditSource";
 import { surfaceError } from "../diagnostics/errorReporter";
-import { WORLD_BOARD_REQUEST, WORLD_PLACE_FRAME, hostPlace, isProjectPlace, type ProjectPlace, type BoardAction, type WorldPlace } from "./worldPlaceProtocol";
+import { WORLD_BOARD_REQUEST, WORLD_PLACE_FRAME, hostPlace, isProjectPlace, tabOfPlace, type ProjectPlace, type BoardAction, type WorldPlace } from "./worldPlaceProtocol";
 import {
   AGENT_WORLD_CONNECT, AGENT_WORLD_CONNECT_IDS, AGENT_WORLD_GO, AGENT_WORLD_LIBRARY, AGENT_WORLD_OPEN_COMMIT, AGENT_WORLD_PROJECTS,
   AGENT_WORLD_REPLAY_REQUEST, AGENT_WORLD_SELECT_PROJECT, AGENT_WORLD_LIBRARY_ACTIONS, worldGoPlace, type AgentWorldLibraryAction, type AgentWorldProjectsReply,
@@ -63,6 +65,9 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
   private static world: AgentWorldHub | undefined;
   private readonly approvals: ReturnType<typeof bindHubApprovals> | undefined;
   private place: WorldPlace | undefined;
+  /** The webview has asked for what it shows, and the tab that was asked for before it did. */
+  private replayed = false;
+  private askedTab: WorldPlace | undefined;
   private readonly worldLink: ReturnType<typeof createAgentWorldLink>;
 
   /** Give panels the hub whose events they show. Called at activation, before any panel opens. */
@@ -167,7 +172,9 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
   }
 
   private showPlace(place: WorldPlace) {
-    this.place = place;
+    // A tab comes in front of the place the World shows, which stays as it is behind it.
+    if (tabOfPlace(place)) { if (!this.replayed) this.askedTab = place; }
+    else this.place = place;
     this.post({ type: WORLD_PLACE_FRAME, place, labels: worldPlaceFrameLabels(place) });
   }
 
@@ -200,18 +207,41 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
     return VisualizationPanel.opening;
   }
 
+  /**
+   * An address of the canvas followed from inside the World: a session is entered here, and the whole canvas is the World's own list of
+   * sessions. False for every other address, which goes the way all of them do (`navigateFromCanvas`).
+   */
+  private async goInWorld(path: string, onDevice: boolean): Promise<boolean> {
+    const sessionId = sessionOfPath(path);
+    if (sessionId) {
+      const session = await sessionToEnter(this.ctx, sessionId, onDevice);
+      if (!session) return true;
+      // A session opened as a record is left: the World is in this one now.
+      if (this.place?.kind === "work" && this.place.record.kind === "session") this.clearPlace();
+      this.surface.switchTo("room", session);
+      return true;
+    }
+    if (!/^\/create\/?$/.test(path)) return false;
+    this.showPlace({ kind: "sessions" });
+    return true;
+  }
+
   protected async onMessage(msg: BrainInbound): Promise<void> {
     // The view applied a ViewSpec: the ask that sent it (`visualizer.view`) is answered.
     if (msg.type === KNOWLEDGE_VIEW_APPLIED) return viewBroker.applied(msg as unknown as KnowledgeViewAppliedFrame);
     // The Agent World hook mounted: send it the hub's whole log, then the live frames (attached right after, so nothing is missed or reordered).
     if ((msg.type as string) === AGENT_WORLD_REPLAY_REQUEST) {
       this.worldLink.replay();
+      this.replayed = true;
       if (this.place) this.showPlace(this.place);
+      if (this.askedTab) this.showPlace(this.askedTab);
+      this.askedTab = undefined;
       return;
     }
     try {
       if (await this.onShellMessage(msg as unknown as WorldPanelMessage)) return;
       for (const part of this.parts) if (await part.handle(msg as unknown as WorldPanelMessage)) return;
+      if (msg.type === "canvas.navigate" && typeof msg.path === "string" && await this.goInWorld(msg.path, msg.onDevice === true)) return;
     } catch (error) {
       surfaceError(error, "webview:agentWorld", vscode.l10n.t("The Agent World could not complete that action."));
       return;

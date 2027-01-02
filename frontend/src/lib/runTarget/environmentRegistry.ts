@@ -11,10 +11,11 @@
  * state change inside one, AND about a source being added or removed, so a panel redraws without a reload.
  */
 import { activeRuns, subscribeActiveRuns, type ActiveRun } from './activeRun';
+import { cardKey } from './runOfCard';
 import type { RunSession } from './runTarget';
 
 export interface LiveEnvironment {
-  /** Stable per environment, unique across sources (the browser source uses the project id). */
+  /** Stable per environment, unique across sources (the browser source uses the project id, and the card's when one runs it). */
   key: string;
   projectId: string;
   session: RunSession;
@@ -36,7 +37,7 @@ export interface EnvironmentRegistry {
 }
 
 function toLive(run: ActiveRun): LiveEnvironment {
-  return { key: run.projectId, projectId: run.projectId, session: run.session };
+  return { key: cardKey(run), projectId: run.projectId, session: run.session };
 }
 
 /** The browser source: the runs this tab holds. */

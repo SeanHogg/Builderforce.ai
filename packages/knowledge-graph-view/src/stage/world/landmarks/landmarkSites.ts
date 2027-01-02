@@ -16,6 +16,7 @@
 import type { AgentWorldLandmark, AgentWorldRow } from '../../../viewSpec/agentWorldTypes';
 import { U } from '../../../compute/tasks/placement/levelGeometry';
 import { PLACE_REGISTRY, isKindIn, rowsIn, type KindsIn, type LandmarkSite } from '../placeRegistry';
+import { hqAt } from '../build/hqAt';
 import { placeRows } from '../field/placedSlots';
 
 export type { LandmarkSite };
@@ -76,7 +77,7 @@ export function landmarkAnchors(places: readonly AgentWorldRow[], unit: number =
         rows.push(row);
         byKind.set(kind, rows);
     }
-    const anchors: LandmarkAnchor[] = [];
+    const anchors: LandmarkAnchor[] = [], hq = hqAt(places);
     for (const kind of LANDMARK_KINDS) {
         const rows = byKind.get(kind);
         if (!rows) continue;
@@ -84,16 +85,17 @@ export function landmarkAnchors(places: readonly AgentWorldRow[], unit: number =
         // Further creations step away from the plaza's centre line, so a row of plinths never crosses it.
         const away = x < 0 ? -1 : 1;
         const shares = perRow ? rows.map((row) => [row]) : [rows];
-        // A creation a person moved stands on its own spot; a shared place never has one.
-        const movable: readonly Pick<AgentWorldRow, 'object'>[] = perRow ? rows : [{}];
+        // A creation a person moved stands on its own spot; a shared place has only the workspace's layout to move it.
+        const shared = rows[0]!.laid;
+        const movable: readonly Pick<AgentWorldRow, 'object' | 'laid'>[] = perRow ? rows : [shared ? { laid: shared } : {}];
         const stands = placeRows(movable, (count) => Array.from({ length: count }, (_, i) => ({ x: x + away * i * PER_ROW_STEP, z })), (object) => ({ x: object.x, z: object.z }));
         shares.forEach((share, i) => {
-            const mx = stands[i]!.x;
-            const gx = mx * unit, gz = stands[i]!.z * unit;
+            const { x: mx, z: mz } = stands[i]!;
+            const gx = mx * unit, gz = mz * unit;
             anchors.push({
                 id: perRow ? `landmark:${kind}:${share[0]!.id}` : `landmark:${kind}`,
                 group: 'landmark', kind, rows: share, position: [gx, 0, gz], label: [gx, labelY * unit, gz],
-                ...(facesPlaza ? { yaw: Math.atan2(mx, z), reach: Math.hypot(mx, z) } : {}),
+                ...(facesPlaza ? { yaw: Math.atan2(mx - hq.x, mz - hq.z), reach: Math.hypot(mx - hq.x, mz - hq.z) } : {}),
             });
         });
     }

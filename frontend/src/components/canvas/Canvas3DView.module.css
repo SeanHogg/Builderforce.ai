@@ -146,10 +146,6 @@
   cursor: pointer;
   /* The card is a drag handle, so the browser must not scroll or zoom on it. */
   touch-action: none;
-  /* A rendered mesh stands up off the card rather than lying on it (see
-     `.cardPreview[data-solid='true']`), which needs the card to keep its
-     children in the same 3D space instead of flattening them into its face. */
-  transform-style: preserve-3d;
   transition: box-shadow .16s ease, border-color .16s ease;
 }
 
@@ -204,16 +200,6 @@
   background: color-mix(in srgb, var(--canvas-3d-accent, var(--canvas-accent)) 10%, var(--canvas-panel, var(--bg-elevated)));
 }
 
-/* A mesh redrawn from its own triangles is a view FROM the camera, so it has to
-   face the camera: the inline transform undoes the stage rotation, standing the
-   object up on the card instead of painting a picture of it onto the floor. The
-   card keeps its own plane, which is what makes the object read as sitting on it. */
-.cardPreview[data-solid='true'] {
-  border-color: transparent;
-  background: none;
-  transform-origin: 50% 100%;
-}
-
 .cardSub {
   overflow: hidden;
   color: var(--canvas-muted, var(--text-secondary));
@@ -245,8 +231,6 @@
   top: 50%;
   left: 50%;
   box-sizing: border-box;
-  /* A standing mesh rises off the face (see `.faceSolid`), in the same 3D space. */
-  transform-style: preserve-3d;
 }
 
 .face {
@@ -278,20 +262,6 @@
 
 .faceHandle[data-selected='true'] {
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--canvas-3d-accent, var(--canvas-accent)) 46%, transparent), 0 40px 90px var(--canvas-shadow, rgba(0, 0, 0, .28));
-}
-
-/* A model stands on its card's top edge, like a figure on a plinth, rather than
-   covering the face the board draws. */
-.faceSolid {
-  position: absolute;
-  bottom: 100%;
-  left: 50%;
-  width: 320px;
-  height: 190px;
-  margin-left: -160px;
-  object-fit: contain;
-  transform-origin: 50% 100%;
-  pointer-events: none;
 }
 
 /* The space's own way out, drawn only when a host asks for one (the room does: the

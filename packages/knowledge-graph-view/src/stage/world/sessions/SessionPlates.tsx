@@ -12,7 +12,8 @@ import { sessionTone, type StandingSession } from '../../../viewSpec/sessions/wo
 import type { StageBus } from '../../anchor/stageBus';
 import { sizeWatch } from '../../sizeWatch';
 import { DRAWER_STRIP_PX, pinOnStage, type PlacedSign } from '../signs/keepOnStage';
-import { applySignWrites, SignSizes, type SignWrite } from '../signs/signFrame';
+import { placedSignsOf } from '../signs/placedSigns';
+import { applySignWrites,SignSizes, type SignWrite } from '../signs/signFrame';
 import './sessionPlates.css';
 
 const CLEAR_DRAWER = { left: DRAWER_STRIP_PX } as const;
@@ -51,11 +52,14 @@ export function SessionPlates({ bus, sessions, entered, copy, onEnter }: Session
         if (!projector) return;
         const { xy, anchor, placed, writes } = frame;
         placed.length = 0;
+        // Clear of the towns' and places' signs, which stand first.
+        for (const sign of placedSignsOf(bus)) placed.push(sign);
+        const most = placed.length + MOST_LABELS;
         let count = 0;
         for (const { id, stand: { area } } of inTurn) {
             const el = plates.current.get(id);
             if (!el) continue;
-            anchor.ok = placed.length < MOST_LABELS && projector.project((area.x + area.w / 2) * U, 0, area.y * U, xy);
+            anchor.ok = placed.length < most && projector.project((area.x + area.w / 2) * U, 0, area.y * U, xy);
             anchor.x = xy[0]!; anchor.y = xy[1]!;
             const at = anchor.ok ? pinOnStage(anchor, sizes.get(el), projector, placed, CLEAR_DRAWER) : null;
             const write = writes[count] ??= { el, hidden: true };
@@ -76,6 +80,7 @@ export function SessionPlates({ bus, sessions, entered, copy, onEnter }: Session
                 onClick={() => { if (!here) onEnter(id); }}>
                 <i aria-hidden="true" data-running={session.running ? '' : undefined} /><b>{title}</b><small>{session.objectCount}</small>
                 {session.needsYou > 0 ? <em>{session.needsYou}</em> : null}
+                <span className="aw-session-plate__in" aria-hidden="true">›</span>
             </button>;
         })}
     </div>;

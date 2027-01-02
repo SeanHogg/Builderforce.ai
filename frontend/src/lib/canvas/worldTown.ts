@@ -6,7 +6,8 @@
 import { useSyncExternalStore } from 'react';
 import type { WorldSpot, WorldVisit } from '@builderforce/knowledge-graph-view';
 import { ARC_STAGES, type ArcStage } from '@/lib/navGroups';
-import { IDEA_ROWS, NAV_PLACES } from '@/lib/navPlaces';
+import { APP_BUILDING } from '@/lib/canvas/appBuilding';
+import { GROUND_ROWS, IDEA_ROWS, NAV_PLACES } from '@/lib/navPlaces';
 
 /** Null ⇒ the whole World. */
 export type Town = ArcStage | null;
@@ -39,7 +40,8 @@ function subscribe(listener: () => void): () => void {
 function stageOf(target: string | null): string | null {
   // A place that is listed by its sections is named `place.section` (`railRows`).
   const place = target?.split('.')[0];
-  return IDEA_ROWS.some(({ id }) => id === place) ? 'idea' : NAV_PLACES.find(({ id }) => id === place)?.stage ?? target;
+  if (target?.startsWith(APP_BUILDING)) return 'reach';
+  return IDEA_ROWS.some(({ id }) => id === place) ? 'idea' : [...NAV_PLACES, ...GROUND_ROWS].find(({ id }) => id === place)?.stage ?? target;
 }
 
 /** The town of the menu a flight's target is in; null for the whole World and for My account, which the menu keeps elsewhere. */
@@ -62,6 +64,11 @@ export function visitTown(town: Town, at: string, target: string | null = town):
 /** A choice made in the World itself: a sign, a building, the breadcrumb. */
 export function visitFromWorld(target: string | null): void {
   visitTown(townOf(target), chosen.at, target);
+}
+
+/** A place was opened by its page: the camera goes to its building, unless the person is at it already (they pressed it). */
+export function visitOpened(building: string): void {
+  if (chosen.spot?.town !== building) visitFromWorld(building);
 }
 
 /** A World flew this ask: no later one repeats it. */

@@ -39,10 +39,9 @@ interface Drag {
  * so React's idea of the style is never out from under it. The choice goes out through
  * `onChange` — the caller's `usePanelWidth.chooseWidth`, i.e. the ONE width store.
  */
-export function usePanelGrip({ drawerRef, edge, anchored, value, onChange }: {
+export function usePanelGrip({ drawerRef, edge, value, onChange }: {
   drawerRef: RefObject<HTMLElement | null>;
   edge: PanelGripEdge;
-  anchored: boolean;
   value: NamedPanelWidth;
   onChange: (next: NamedPanelWidth) => void;
 }): PanelGripProps {
@@ -64,8 +63,8 @@ export function usePanelGrip({ drawerRef, edge, anchored, value, onChange }: {
     if (Math.abs(event.clientX - started.startX) > CLICK_SLOP_PX) started.moved = true;
     if (!started.moved) return;
     const raw = edge === 'right' ? event.clientX - started.left : started.right - event.clientX;
-    drawer.style.width = `${clampDragWidth(raw, window.innerWidth, anchored ? started.left : 0)}px`;
-  }, [anchored, drawerRef, edge]);
+    drawer.style.width = `${clampDragWidth(raw, window.innerWidth)}px`;
+  }, [drawerRef, edge]);
 
   const finish = useCallback((commit: boolean) => {
     const drawer = drawerRef.current;
@@ -75,14 +74,14 @@ export function usePanelGrip({ drawerRef, edge, anchored, value, onChange }: {
     const px = drawer.getBoundingClientRect().width;
     drawer.style.width = started.previousWidth;
     delete drawer.dataset.dragging;
-    if (commit && started.moved) onChange(snapPanelWidth({ px, hostWidth: window.innerWidth, anchored }));
-  }, [anchored, drawerRef, onChange]);
+    if (commit && started.moved) onChange(snapPanelWidth({ px, hostWidth: window.innerWidth }));
+  }, [drawerRef, onChange]);
 
   const onKeyDown = useCallback((event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
     // The grip is on the edge facing the stage, so "toward the stage" is wider on a
-    // right-docked panel (grip on its left) and on an anchored one (grip on its right):
+    // right-docked panel (grip on its left) and on a left-docked one (grip on its right):
     // ArrowLeft widens the first, ArrowRight the second.
     const widens = edge === 'left' ? 'ArrowLeft' : 'ArrowRight';
     const next = stepPanelWidth(value, event.key === widens ? 1 : -1);

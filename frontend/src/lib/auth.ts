@@ -67,9 +67,14 @@ export function getStoredWebToken(): string | null {
 
 let embedTenantToken: string | null = null;
 
-/** Set/clear the embed-handed tenant token. Passing null exits embed mode. */
+/**
+ * Set/clear the embed-handed tenant token. Passing null exits embed mode. A change is announced (`bfembed:auth`) once the caller is
+ * done: a host hands the token over while it renders, and what reads it may not be told in the middle of that.
+ */
 export function setEmbedAuth(token: string | null): void {
+  if (token === embedTenantToken) return;
   embedTenantToken = token;
+  if (isBrowser()) queueMicrotask(() => window.dispatchEvent(new CustomEvent('bfembed:auth')));
 }
 
 export function isEmbedMode(): boolean {

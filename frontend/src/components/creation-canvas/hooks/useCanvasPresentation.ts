@@ -133,14 +133,20 @@ export function useCanvasPresentation({ copyObjects, deleteObjects, duplicateObj
         if (event.key === 'Home') { event.preventDefault(); goToPresentationStep(0); return; }
         if (event.key === 'End') { event.preventDefault(); goToPresentationStep(presentationSteps.length - 1); return; }
       }
-      // A menu, a field or a panel that closed on this Escape took it: the selection stays as it was.
-      if (event.key === 'Escape') { if (!event.defaultPrevented) clearSelection(); return; }
+      // A menu, a panel over the board or the pen in hand took this Escape: the selection stays as it was. And one press does one
+      // thing: with something to deselect it closes nothing beside the board as well.
+      if (event.key === 'Escape') {
+        if (event.defaultPrevented) return;
+        if (selectionIds().length) event.preventDefault();
+        clearSelection();
+        return;
+      }
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key) && ids.size && canEdit) {
         event.preventDefault(); const step = event.shiftKey ? 10 : 1; const dx = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0; const dy = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0;
         setNodes((current) => current.map((node) => ids.has(node.id) && canvasPlacementUnlocked(node) ? { ...node, position: { x: node.position.x + dx, y: node.position.y + dy } } : node));
       }
     };
     window.addEventListener('keydown', keyboard); return () => window.removeEventListener('keydown', keyboard);
-  }, [canEdit, clearSelection, copyObjects, deleteObjects, duplicateObjects, goToPresentationStep, movePresentation, pasteSelection, presentModeRef, presentationSteps.length, reach, redo, setNodes, setPresentMode, undo]);
+  }, [canEdit, clearSelection, copyObjects, deleteObjects, duplicateObjects, goToPresentationStep, movePresentation, pasteSelection, presentModeRef, presentationSteps.length, reach, redo, selectionIds, setNodes, setPresentMode, undo]);
   return { presentationSteps, movePresentation, focusSelection, clearSelection };
 }

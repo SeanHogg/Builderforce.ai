@@ -128,7 +128,7 @@ export function kioskSlots(count: number): KioskSlot[] {
 }
 
 /** Each kiosk's stand, in the host's order: where a person put it, squared to the field, else its spot on the arcs. */
-export function kioskStands(rows: readonly Pick<AgentWorldRow, 'object'>[]): KioskSlot[] {
+export function kioskStands(rows: readonly Pick<AgentWorldRow, 'object' | 'laid'>[]): KioskSlot[] {
     return placeRows(rows, kioskSlots, ({ x, z }) => ({ x, z, yaw: 0 }));
 }
 

@@ -653,6 +653,8 @@
   "Show or hide {name}": "Show or hide {name}",
   "Open on its canvas": "Open on its canvas",
   "This session's objects could not be read again. What you see may be out of date.": "This session's objects could not be read again. What you see may be out of date.",
+  "This session could not be opened.": "This session could not be opened.",
+  "Sign in to open this session.": "Sign in to open this session.",
   "This session's objects cannot be worked on here now.": "This session's objects cannot be worked on here now.",
   "Show {0} more": "Show {0} more",
   "Choose a project to see its health here.": "Choose a project to see its health here.",

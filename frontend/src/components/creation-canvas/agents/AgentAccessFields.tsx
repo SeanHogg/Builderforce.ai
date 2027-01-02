@@ -35,7 +35,7 @@ export function AgentAccessFields({ access, objects, onChange }: AgentAccessFiel
   return (
     <fieldset className={styles.group}>
       <legend>{t('title')}</legend>
-      <AccessRow strong name={t('default')} label={t('default')} choice={defaultChoice(access)} onChoose={(choice) => onChange(withDefaultChoice(access, choice))} />
+      <AccessRow strong name={t('default')} label={t('defaultLevel')} choice={defaultChoice(access)} onChoose={(choice) => onChange(withDefaultChoice(access, choice))} />
       {rows.length > 0 && (
         <ul className={styles.objects}>
           {rows.map(({ id, name }) => (

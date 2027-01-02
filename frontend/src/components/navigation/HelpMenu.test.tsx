@@ -18,6 +18,7 @@ vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: state.s
 const { PUBLIC_NAV, destTitleKey } = await import('@/lib/publicDestinations');
 const { learnColumns, productColumns } = await import('@/lib/publicMenus');
 const { HelpMenu } = await import('./HelpMenu');
+const { default: en } = await import('@/i18n/messages/en.json');
 
 const button = () => screen.getByRole('button', { name: 'nav.help.open' });
 const openHelp = () => { fireEvent.click(button()); return within(screen.getByRole('dialog', { name: 'nav.help.open' })); };
@@ -108,6 +109,14 @@ describe('the Help button', () => {
     await waitFor(() => expect(help.getByRole('link', { name: 'nav.help.docs' })).toHaveFocus());
     fireEvent.click(help.getByRole('button', { name: 'nav.help.shortcuts' }));
     await waitFor(() => expect(help.getByRole('button', { name: 'nav.help.shortcuts' })).toHaveFocus());
+  });
+
+  it('regression: the search row names both of its keys', () => {
+    render(<HelpMenu />);
+    const help = openHelp();
+    fireEvent.click(help.getByRole('button', { name: 'nav.help.shortcuts' }));
+    expect(help.getByText('nav.help.keySearch').nextElementSibling).toHaveTextContent(/keyEither (Ctrl|⌘) K \/$/);
+    expect(en.nav.help.keyEither).toBe('{first} or {second}');
   });
 
   it('regression: Tab past its end closes it and goes on from the button', async () => {

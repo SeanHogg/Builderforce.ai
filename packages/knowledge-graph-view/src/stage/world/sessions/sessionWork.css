@@ -1,0 +1,35 @@
+/* A session in hand: the bar at the top of the stage that says what to do, and the tag on the outline. Tokens only. */
+
+.aw-session-bar {
+  position: absolute; left: calc(50% + var(--aw-panel, 0px) / 2); top: 60px; transform: translateX(-50%); z-index: 2;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; box-sizing: border-box;
+  width: max-content; max-width: min(720px, calc(100% - var(--aw-panel, 0px) - 24px)); padding: 8px 12px; pointer-events: auto;
+  font: 500 13px/1.4 system-ui, sans-serif; color: var(--bf-text); background: var(--bf-surface);
+  border: 1px solid var(--bf-border); border-radius: 10px; box-shadow: var(--stage-shadow);
+}
+.aw-session-bar p { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.aw-session-bar p.aw-session-bar__problem { flex: 1 1 100%; text-align: center; color: var(--bf-danger); }
+.aw-session-bar .bf-iconbar { flex: 1 1 100%; justify-content: safe center; }
+.aw-session-bar .ds-btn { min-height: max(32px, var(--bf-touch-min, 0px)); }
+
+.aw-session-bar__key { display: flex; gap: 12px; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--bf-text-muted); }
+.aw-session-bar__key li { display: inline-flex; align-items: center; gap: 5px; }
+.aw-session-bar__key li::before {
+  content: ''; width: 14px; height: 14px; box-sizing: border-box; border: 1px solid var(--bf-danger); border-radius: 3px;
+  background: repeating-linear-gradient(135deg, transparent 0 3px, var(--bf-danger) 3px 4px);
+}
+.aw-session-bar__key li[data-open]::before { border-color: var(--bf-success); background: color-mix(in srgb, var(--bf-success) 35%, transparent); }
+
+.aw-session-tag {
+  position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); display: grid; justify-items: center; max-width: min(280px, 70%);
+  padding: 4px 9px; pointer-events: none; text-align: center; font: 500 12px/1.35 system-ui, sans-serif;
+  color: var(--bf-text); background: var(--bf-surface); border: 1px solid var(--bf-success); border-radius: 8px; box-shadow: var(--stage-shadow);
+}
+.aw-session-tag[hidden] { display: none; }
+.aw-session-tag[data-state='stopped'] { border-color: var(--bf-warning); }
+.aw-session-tag[data-state='refused'] { border-color: var(--bf-danger); }
+.aw-session-tag[data-state='refused'] > span { color: var(--bf-danger); }
+
+@media (pointer: coarse) {
+  .aw-session-bar .ds-btn { min-height: 44px; }
+}

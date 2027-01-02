@@ -30,7 +30,7 @@ export function ObjectKeepAlive({ open, slot, onClose, children }: ObjectKeepAli
   const [opened, setOpened] = useState(open);
   if (open && !opened) setOpened(true);
   const { host, parkRef } = useKeepAliveSlot(`${shellStyles.canvasPortal} ${styles.host}`, open ? slot : null);
-  useEscapeLayer(open && slot !== null, onClose);
+  useEscapeLayer(open && slot !== null, onClose, 'beside');
   return (
     <>
       <div ref={parkRef} className={styles.park} data-testid="object-panel-park" />

@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
+import { useErrorText } from '@/i18n/useErrorMessage';
 import { takesNoAssignments } from '@/lib/canvas/awaitingServer';
-import { optionKey, optionNamed } from '@/lib/sessionAgents/sessionAgentRoster';
+import { assignSessionAgent } from '@/lib/sessionAgents/assignAgent';
+import { optionKey } from '@/lib/sessionAgents/sessionAgentRoster';
 import type { SessionAppRuntime } from '@/lib/sessionAgents/sessionRuntime';
 import { getModality, hasLivePreview } from '@/lib/modality';
 import { cardAddress, sendWorkspaceCommand } from '@/lib/workspace/workspaceCommands';
@@ -10,6 +12,7 @@ import { useCanvasLensScope } from '../canvasRuntimeContext';
 import { creationObjectName } from '../creationObjectRegistry';
 import { useAwaitingServerText } from '../hooks/useAwaitingServer';
 import { DraftSessionSave } from './DraftSessionSave';
+import { SessionAgentList } from './SessionAgentList';
 import { SessionAgentPanel } from './SessionAgentPanel';
 import { SessionAgentPicker } from './SessionAgentPicker';
 import { useSessionRoster } from './useSessionRoster';
@@ -61,10 +64,12 @@ function AppTeam({ opened, request, children }: { opened: boolean; request: numb
 
 function SessionAgents({ board, sessionId, focus, canRun }: Omit<SessionAgentsTabProps, 'workforce'> & { sessionId: string }) {
   const t = useTranslations('sessionAgents');
-  const { assigned: agents, failed, options } = useSessionRoster(board);
+  const errorText = useErrorText();
+  const { assigned: agents, failed, options, named } = useSessionRoster(board);
   const canEdit = board.edits !== null;
   const mayRun = canRun && canEdit;
   const { sessionApp, showApp } = useCanvasLensScope();
+  const { startNewApp } = sessionApp;
   const projectKey = sessionApp.app ? String(sessionApp.app.store.id) : null;
   const siteId = sessionApp.app?.nodeId ?? null;
   const title = sessionApp.app?.title;
@@ -77,24 +82,58 @@ function SessionAgents({ board, sessionId, focus, canRun }: Omit<SessionAgentsTa
       // on screen yet is told as soon as it is.
       if (siteId !== null) sendWorkspaceCommand(cardAddress(siteId), { type: 'run', ...(nothingToRun && { nothingToRun }) }, { whenReady: true });
     },
-  }), [projectKey, siteId, noPreview, title, showApp]);
+    openNew: () => { startNewApp(); showApp(); },
+  }), [projectKey, siteId, noPreview, title, showApp, startNewApp]);
   const objects = useMemo(() => board.objects.map((object) => ({ id: object.id, name: creationObjectName(object.data) })), [board.objects]);
 
   const [selected, setSelected] = useState<string | null>(focus?.agentId ?? null);
+  /** The list of who can be assigned is open over the list of who is. */
+  const [picking, setPicking] = useState(false);
+  const [assigning, setAssigning] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const [asked, setAsked] = useState(focus?.nonce);
+  const open = (agentRef: string | null) => { setSelected(agentRef); setPicking(false); setProblem(null); };
   if (focus && focus.nonce !== asked) {
     setAsked(focus.nonce);
-    setSelected(focus.agentId ?? null);
+    open(focus.agentId ?? null);
   }
+  /** Give the agent a place here and open it. Somebody who may only look just opens it. */
+  const assign = async (agentRef: string) => {
+    const free = canEdit && !agents?.some((agent) => agent.agentRef === agentRef) ? named(agentRef) : undefined;
+    if (free) {
+      setAssigning(true);
+      setProblem(null);
+      try {
+        await assignSessionAgent(sessionId, free);
+      } catch (error) {
+        // error-logging: the API client has reported the failed request; the list says why nobody was assigned.
+        setProblem(t('assign.failed', { name: free.name, reason: errorText(error) }));
+        return;
+      } finally {
+        setAssigning(false);
+      }
+    }
+    open(agentRef);
+  };
 
   if (!agents) return <p role={failed ? 'alert' : 'status'} className={styles.hint}>{t(failed ? 'loadFailed' : 'loading')}</p>;
   // Asked for by its figure, which names a manifest agent by its bare id.
-  const option = selected === null ? undefined : optionNamed(options, selected);
-  if (!option) return <SessionAgentPicker sessionId={sessionId} options={options} assigned={agents} canCreate={canEdit} onPick={setSelected} />;
+  const option = selected === null ? undefined : named(selected);
+  if (!option && agents.length > 0 && !picking) {
+    return <SessionAgentList sessionId={sessionId} options={options} assigned={agents} objects={objects} canAssign={canEdit} onOpen={open} onAssign={() => setPicking(true)} />;
+  }
+  if (!option) {
+    return (
+      <SessionAgentPicker
+        sessionId={sessionId} options={options} assigned={agents} canCreate={canEdit} busy={assigning} problem={problem}
+        onPick={(agentRef) => void assign(agentRef)} {...(agents.length > 0 && { onBack: () => open(null) })}
+      />
+    );
+  }
   return (
     <SessionAgentPanel
       key={optionKey(option)} sessionId={sessionId} option={option} assigned={agents.find((agent) => agent.agentRef === option.ref)}
-      objects={objects} app={app} canEdit={canEdit} canRun={mayRun} onBack={() => setSelected(null)}
+      objects={objects} app={app} canEdit={canEdit} canRun={mayRun} onBack={() => open(null)}
       onShow={() => board.openWorldAgent?.(option.ref, { onlyFrom: 'app' })} onAnswer={() => board.openWorldAgent?.(option.ref, { tab: 'needsYou' })}
     />
   );

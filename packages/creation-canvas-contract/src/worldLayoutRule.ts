@@ -4,6 +4,7 @@
  */
 
 import { areasOverlap, type SessionAreaRect } from './sessionArea.js';
+import type { FixedSite } from './worldGround/groundRule.js';
 import {
   overfullPart, patchedLayout, siteOfThing, sitesAsLaid, spotRect, worldThingKind,
   type Decoration, type DecorationKind, type WorldLayout, type WorldLayoutPatch, type WorldThingKind,
@@ -29,7 +30,7 @@ const mayShare = (a: Decoration, b: Decoration): boolean => {
 /** What the ground holds besides the layout itself. */
 export interface LayoutGround {
   /** The always-taken ground as the design has it. */
-  sites: readonly { readonly id: string; readonly name: string; readonly rect: SessionAreaRect }[];
+  sites: readonly FixedSite[];
   isDry(rect: SessionAreaRect): boolean;
   /** The sessions' areas. */
   sessions: readonly SessionAreaRect[];

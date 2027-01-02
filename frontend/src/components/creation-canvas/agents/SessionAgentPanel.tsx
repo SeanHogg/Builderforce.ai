@@ -70,7 +70,7 @@ export function SessionAgentPanel({ sessionId, option, assigned, objects, app, c
   };
   const shown = picked ?? bodyOf(stepAt(facts));
   const action = reviewing ? 'checking' : nextAction(facts, shown);
-  const status = reviewing ? 'checking' : workStatus(facts);
+  const status = reviewing ? 'checking' : run.lost && !facts.starting ? 'unsaved' : workStatus(facts);
   // "Describe" pressed from another step: the form is drawn first, then takes the focus.
   const focusForm = useRef(false);
   useEffect(() => {
@@ -116,6 +116,7 @@ export function SessionAgentPanel({ sessionId, option, assigned, objects, app, c
     describe, addCriteria: describe,
     save,
     openApp: () => app.open(),
+    ...(app.openNew && { cannotRun: app.openNew }),
     startApp: start, run: start, runAgain: start,
     watch: () => setPicked('watch'),
     seeResult: () => setPicked('validate'),
@@ -128,14 +129,16 @@ export function SessionAgentPanel({ sessionId, option, assigned, objects, app, c
   };
 
   const waiting = { count: facts.waiting ?? null, onAnswer: canEdit ? onAnswer : null };
+  const undescribed = duty.state === 'saved' && !facts.hasInstructions;
   const statusText = () => {
-    if (!status) return t(`save.state.${duty.state}`);
+    // Assigned, and nothing said yet about what it does here.
+    if (!status) return undescribed ? t('save.empty') : t(`save.state.${duty.state}`);
     // "Your answer" is said only to somebody who may give it.
     return status === 'waiting' && !canEdit ? t('changes.waitingOthers', { count: waiting.count ?? 0 }) : t(`panel.status.${status}`);
   };
-  const unsaved = Boolean(facts.unsaved);
+  const unsaved = Boolean(facts.unsaved) || run.lost !== null;
   const body: Record<AgentStep, () => ReactNode> = {
-    describe: () => <AgentDutyForm name={name} duty={duty.duty} objects={objects} disabled={!canEdit || facts.saving} instructionsRef={instructions} onChange={(patch) => { setPicked('describe'); duty.change(patch); }} />,
+    describe: () => <AgentDutyForm name={name} role={option.role} duty={duty.duty} objects={objects} disabled={!canEdit || facts.saving} instructionsRef={instructions} onChange={(patch) => { setPicked('describe'); duty.change(patch); }} />,
     save: () => <AgentSaveSummary name={name} duty={duty.duty} state={duty.state} />,
     run: () => <AgentRunPane sessionId={sessionId} name={name} app={facts.app} start={run.start} canSchedule={canRun && duty.state === 'saved'} />,
     watch: () => <AgentWatchPane sessionId={sessionId} name={name} run={run.detail} nameOf={nameOf} canControl={canRun} waiting={waiting} unsaved={unsaved} />,
@@ -152,7 +155,7 @@ export function SessionAgentPanel({ sessionId, option, assigned, objects, app, c
         <IconBar label={t('panel.navigation')} mode="actions" value={null} onPick={onBack} items={[{ id: 'back', label: t('panel.back'), icon: 'chevron-left' }]} />
         <AgentIcon agentRef={ref} name={name} />
         <h3>{name}{option.role && <small>{option.role}</small>}</h3>
-        <span role="status" className={styles.state} data-state={status ?? duty.state}>{statusText()}</span>
+        <span role="status" className={styles.state} data-state={status ?? (undescribed ? 'new' : duty.state)}>{statusText()}</span>
       </header>
       <IconBar
         label={t('panel.steps')} mode="tabs" value={shown} onPick={(id) => setPicked(id as AgentStep)}
@@ -163,6 +166,7 @@ export function SessionAgentPanel({ sessionId, option, assigned, objects, app, c
         : <p className={styles.hint}>{refused}</p>}
       {canRun && run.start.phase === 'app' && <Button size="lg" block onClick={() => cancelStart(sessionId, ref)}>{t('panel.cancelStart')}</Button>}
       {facts.unsaved === 'failed' && <p role="alert" className={styles.bad}>{t('validate.unsaved', { name })}</p>}
+      {run.lost && <p role="alert" className={styles.bad}>{t('validate.lost', { name, reason: errorText(run.lost.error) })}</p>}
       {duty.error && <p role="alert" className={styles.bad}>{t('save.failed', { reason: duty.error })}</p>}
       {reviewError && <p role="alert" className={styles.bad}>{t('validate.failed', { reason: reviewError })}</p>}
       {run.failed && <p role="alert" className={styles.bad}>{t('panel.stale')}</p>}

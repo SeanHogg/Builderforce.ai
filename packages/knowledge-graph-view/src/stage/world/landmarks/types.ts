@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { SiteStatus } from '../../../viewSpec/agentWorldTypes';
 import type { LandmarkRoad } from './landmarkSites';
 import type { LandmarkTones } from './landmarkTones';
@@ -16,4 +17,6 @@ export interface LandmarkProps {
     road?: LandmarkRoad;
     /** The site's state as the shell folds it (`effectiveSite.status`); absent on a bare stage (no site state provided). */
     siteStatus?: SiteStatus;
+    /** What stands on a creation's plinth when it has a file of its own; absent ⇒ the builder's figure for its kind. */
+    standing?: ReactNode;
 }

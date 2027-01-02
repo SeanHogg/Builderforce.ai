@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Box3, Mesh, type MeshStandardMaterial, type Object3D } from 'three';
 import { reachableFiles, staticSpecifiers } from '../../../../scripts/importGraph.mjs';
 import { parsePreviewTriangles, readTwinModel } from './__fixtures__/atOnce';
-import { objFile, stepFile, stlFile, triangleGlb } from './__fixtures__/modelFiles';
+import { dataUri, listsGlb, objFile, pngBytes, stepFile, stlFile, triangleGlb } from './__fixtures__/modelFiles';
 import { importModel } from './importModel';
 import { stepUnitMetres } from './mesh/meshFrame';
 
@@ -57,6 +57,47 @@ describe('importing a GLB', () => {
     geometry.addEventListener('dispose', freed);
     model.dispose();
     expect(freed).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a GLB as Blender writes one', () => {
+  /** An empty with one object in it that has a material for each of its two parts, off the origin, with a picture on the first. */
+  const chair = (picture: object = {}) => listsGlb([
+    [new Uint16Array([0, 1, 2]), 'SCALAR'], [new Float32Array([0, 0, 1, 0, 0, 1]), 'VEC2'],
+  ], {
+    asset: { version: '2.0', generator: 'Khronos glTF Blender I/O v4.2.57' },
+    scenes: [{ name: 'Scene', nodes: [1] }],
+    nodes: [{ name: 'Seat', mesh: 0, translation: [0, 0.5, 0], scale: [2, 2, 2] }, { name: 'Chair', children: [0], translation: [12, 0, -3] }],
+    meshes: [{ name: 'Cube.001', primitives: [
+      { attributes: { POSITION: 0, TEXCOORD_0: 2 }, indices: 1, material: 0 }, { attributes: { POSITION: 0, TEXCOORD_0: 2 }, indices: 1, material: 1 },
+    ] }],
+    materials: [
+      { name: 'Wood', doubleSided: true, pbrMetallicRoughness: { baseColorFactor: [0, 1, 0, 1], metallicFactor: 0, roughnessFactor: 0.75, ...picture } },
+      { name: 'Steel', pbrMetallicRoughness: { baseColorFactor: [0, 0, 1, 1], metallicFactor: 1, roughnessFactor: 0.25 } },
+    ],
+    ...('baseColorTexture' in picture ? { textures: [{ source: 0 }], images: [{ name: 'Oak', uri: dataUri(pngBytes(8, 8), 'image/png') }] } : {}),
+  });
+
+  it('regression: keeps every material and the objects\' names, stands upright and has its real size', async () => {
+    const { object, report, paintable } = await importModel({ data: chair() });
+    const materials = new Map<string, MeshStandardMaterial>();
+    object.traverse((child) => { if (child instanceof Mesh) materials.set((child.material as MeshStandardMaterial).name, child.material as MeshStandardMaterial); });
+    expect([...materials].map(([name, { color, metalness, roughness }]) => [name, color.getHex(), metalness, roughness])).toEqual([
+      ['Wood', 0x00ff00, 0, 0.75], ['Steel', 0x0000ff, 1, 0.25],
+    ]);
+    expect(object.getObjectByName('Seat')!.parent?.name).toBe('Chair');
+    // 1 × 2 × 0.5 m at twice its size: its tall side is the height, and it stands on the floor.
+    close(report.size, [2, 4, 1]);
+    close(boxOf(object).min.toArray(), [-1, 0, -0.5]);
+    expect(report).toMatchObject({ unit: 'declared', warnings: [] });
+    expect(paintable).toBe(false);
+  });
+
+  it('regression: keeps its picture as the very bytes of the file', () => {
+    const { model } = readTwinModel({ data: chair({ baseColorTexture: { index: 0 } }) }, { id: 'm1', name: 'Chair' });
+    expect(model.materials.map(({ name }) => name)).toEqual(['Wood', 'Steel']);
+    expect(model.materials[0]!.textures.color).toMatchObject({ image: 0 });
+    expect(model.images).toEqual([{ mimeType: 'image/png', bytes: pngBytes(8, 8) }]);
   });
 });
 

@@ -2,6 +2,7 @@ import { renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import de from '@/i18n/messages/de.json';
 import { ApiRequestError } from '@/lib/apiClient';
+import { RuntimeInUse, RuntimeTaken } from '@/lib/browserRuntime/runtimeErrors';
 import { ApiTransportError } from '@/lib/errors/transportFailure';
 import { useErrorMessage, useErrorText } from './useErrorMessage';
 
@@ -37,6 +38,12 @@ describe('useErrorMessage', () => {
     const failure = new ApiTransportError('offline', '/api/x', 'GET');
     expect(result.current(failure)).toBe(de.globalError.transport.offline);
     expect(result.current(failure)).not.toBe(failure.message);
+  });
+
+  it('regression: a browser runtime somebody else has is said in the reader\'s language', () => {
+    const { result } = renderHook(() => useErrorMessage());
+    expect(result.current(new RuntimeInUse())).toBe(de.livePreview.reason.runtimeInUse);
+    expect(result.current(new RuntimeTaken())).toBe(de.livePreview.reason.superseded);
   });
 });
 

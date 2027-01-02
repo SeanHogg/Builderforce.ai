@@ -5,19 +5,17 @@
  */
 
 import {
-    AREA_SLACK, SESSION_AREA_MAX, SESSION_AREA_MIN, SESSION_AREA_SIZE, areasOverlap, groundSettled, isPlacedArea, type BoardExtent, type PlacedSessionArea, type SessionArea,
+    AISLE, FIRST_SPOT, SESSION_AREA_MAX, SESSION_AREA_MIN, SESSION_AREA_SIZE, areaHolds, areasOverlap, groundSettled, isPlacedArea, nearestSpotOn, refusalOn, wholeCells,
+    type BoardExtent, type FixedSite, type GroundObstacle, type GroundRefusal, type PlacedSessionArea, type SessionArea,
 } from '@builderforce/creation-canvas-contract';
 import { GROUND_PER_PX } from '../field/boardGround';
 import { WORLD_BOUNDS, fixedSites, type GroundRect } from '../terrain/worldTerrain';
-import { AISLE, FIRST_SPOT, FreeGround, isDry, wholeCells } from './freeGround';
+import { WORLD_GROUND, freeGround } from './freeGround';
 
-/** Something on the ground an area may not cover. */
-export interface GroundObstacle { id: string; /** Null: someone else's session, which has no name for this person. */ name: string | null; rect: GroundRect }
+export { areaHolds, type GroundObstacle, type GroundRefusal };
 
-export type GroundRefusal =
-    | { reason: 'water' }
-    | { reason: 'edge' }
-    | { reason: 'taken'; by: GroundObstacle };
+/** Where a session nobody placed stood last, and the size it asked for then. */
+export interface HeldGround extends GroundRect { asked?: { w: number; h: number } }
 
 /** What the rule needs to know of a session to lay it out. */
 export interface SessionToLay {
@@ -35,6 +33,8 @@ export interface SessionToLay {
     size?: { w: number; h: number };
     /** Where its area grew to round its open board: it stands there while that ground is free. */
     spot?: { x: number; y: number };
+    /** What `laySessions` last gave it: it stays there while that ground is free, whoever comes, goes or is entered. */
+    held?: HeldGround;
 }
 
 /** `auto`: nobody placed it, so its area is this rule's and is not stored. `off`: taken off the ground. `full`: no spot is left. */
@@ -42,36 +42,26 @@ export type SessionStand = { on: 'ground'; auto: boolean; area: PlacedSessionAre
 
 // ---- may an area stand here ----
 
-/** Whether one rectangle has the whole of the other in it. */
-export const areaHolds = (outer: GroundRect, inner: GroundRect): boolean =>
-    inner.x >= outer.x - AREA_SLACK && inner.y >= outer.y - AREA_SLACK
-    && inner.x + inner.w <= outer.x + outer.w + AREA_SLACK && inner.y + inner.h <= outer.y + outer.h + AREA_SLACK;
-
-/** Everything a session may not cover: what always stands there, the other sessions on the ground, and ground taken by sessions this person is not in. */
+/**
+ * Everything a session may not cover: what always stands there, the other sessions on the ground, and ground taken by sessions this
+ * person is not in. `sites`: what always stands there as the workspace laid it out (`sitesAsLaid`); absent, as it was designed.
+ */
 export function sessionObstacles(
-    others: readonly { id: string; title: string; area: GroundRect }[], taken: readonly GroundRect[] = [],
+    others: readonly { id: string; title: string; area: GroundRect }[], taken: readonly GroundRect[] = [], sites: readonly FixedSite[] = fixedSites(),
 ): GroundObstacle[] {
     return [
-        ...fixedSites(),
+        ...sites,
         ...others.map(({ id, title, area }) => ({ id, name: title, rect: area })),
         ...taken.map((rect, index) => ({ id: `taken:${index}`, name: null, rect })),
     ];
 }
 
 /** Why an area may not stand here, and what is in its way; null when it may. */
-export function groundRefusal(area: GroundRect, obstacles: readonly GroundObstacle[]): GroundRefusal | null {
-    if (!areaHolds(WORLD_BOUNDS, area)) return { reason: 'edge' };
-    if (!isDry(area)) return { reason: 'water' };
-    const by = obstacles.find(({ rect }) => areasOverlap(area, rect));
-    return by ? { reason: 'taken', by } : null;
-}
+export const groundRefusal = (area: GroundRect, obstacles: readonly GroundObstacle[]): GroundRefusal | null => refusalOn(WORLD_GROUND.facts, area, obstacles);
 
 /** The spot nearest to this one where an area of this size may stand, at most `reach` away; null when there is none. */
-export function nearestSpot<Area extends GroundRect>(area: Area, obstacles: readonly GroundObstacle[], reach = 60): Area | null {
-    if (!groundRefusal(area, obstacles)) return area;
-    const at = new FreeGround(obstacles.map(({ rect }) => rect)).nearest(area, reach);
-    return at && { ...area, ...at };
-}
+export const nearestSpot = <Area extends GroundRect>(area: Area, obstacles: readonly GroundObstacle[], reach = 60): Area | null =>
+    nearestSpotOn(WORLD_GROUND, area, obstacles, reach);
 
 // ---- a resize ----
 
@@ -186,13 +176,15 @@ export function boardSize(extent: BoardExtent): { w: number; h: number } {
     return wholeCells(w, h);
 }
 
-/** A colour of its own, the same for everyone and for good: it comes from the id. */
-export function autoHue(id: string): number {
+/** A whole number that is the id's own: what a session has for good, its colour and its seat, comes from it. */
+function numberOf(id: string): number {
     let hash = 0;
     for (let i = 0; i < id.length; i += 1) hash = (Math.imul(hash, 31) + id.charCodeAt(i)) >>> 0;
-    // The golden angle keeps ids that differ little far apart in colour.
-    return Math.round((hash * 137.508) % 360) % 360;
+    return hash;
 }
+
+/** A colour of its own, the same for everyone and for good. The golden angle keeps ids that differ little far apart in colour. */
+export const autoHue = (id: string): number => Math.round((numberOf(id) * 137.508) % 360) % 360;
 
 interface Size { w: number; h: number }
 type Areas = Map<string, PlacedSessionArea>;
@@ -218,10 +210,11 @@ function firstFit(sizes: readonly Size[], spotFor: (size: Size) => { x: number; 
     return null;
 }
 
-const coloured = (row: SessionToLay, area: GroundRect): PlacedSessionArea => ({ ...area, hue: autoHue(row.id) });
+const coloured = (row: SessionToLay, { x, y, w, h }: GroundRect): PlacedSessionArea => ({ x, y, w, h, hue: autoHue(row.id) });
+const exceeds = (size: Size, other: Size): boolean => size.w > other.w || size.h > other.h;
 
 /** The open boards that hold a spot of their own, each on it while that ground is free. */
-function layHeld(rows: readonly SessionToLay[], obstacles: readonly GroundObstacle[]): Areas {
+function layOpen(rows: readonly SessionToLay[], obstacles: readonly GroundObstacle[]): Areas {
     const areas: Areas = new Map(), inTheWay = [...obstacles];
     for (const row of rows) {
         const area = row.spot && row.size && { ...row.spot, ...row.size };
@@ -233,32 +226,54 @@ function layHeld(rows: readonly SessionToLay[], obstacles: readonly GroundObstac
 }
 
 /**
- * Everybody by the size the list told, oldest first; a board that turned out larger then goes to the nearest ground that is free of all
- * the others. Its listed seat stays empty, so nobody is moved by what one board needs. One that found no ground is not in the answer.
+ * Everybody on a seat: where they stood last, and who stood nowhere yet on one that comes from their own id, by the size the list told.
+ * Of two that want the same seat the older has it and the other goes to the next. A board that turned out larger then goes to the
+ * nearest ground that is free of all the others. Its seat stays empty, so nobody is moved by what one board needs. One that found no
+ * ground is not in the answer.
  */
-function layAsListed(rows: readonly SessionToLay[], obstacles: readonly GroundObstacle[], entered: ReadonlySet<string>): Areas {
-    const fixed = obstacles.map(({ rect }) => rect), areas = layHeld(rows, obstacles);
-    const seats = new FreeGround(fixed), stood = new FreeGround([...fixed, ...areas.values()]);
+function layOnSeats(rows: readonly SessionToLay[], obstacles: readonly GroundObstacle[], entered: ReadonlySet<string>): Areas {
+    const fixed = obstacles.map(({ rect }) => rect), areas = layOpen(rows, obstacles);
+    const seats = freeGround(fixed), stood = freeGround([...fixed, ...areas.values()]);
+    /** The ground of open boards, of who keeps their seat, and of boards laid somewhere else. */
+    const kept = freeGround([...areas.values()]), elsewhere: GroundRect[] = [...areas.values()];
     const outgrown: { row: SessionToLay; seat: GroundRect | null }[] = [];
-    for (const row of rows) {
-        const listed = listedSize(row), now = sizeOf(row), isOut = areas.has(row.id) || now.w > listed.w || now.h > listed.h;
-        // A seat that is left empty is laid as if nobody had outgrown theirs: it is where it always was.
-        const seat = firstFit(sizesFor(listed, false), ({ w, h }) => seats.find(w, h, isOut ? undefined : stood));
+    const sit = (row: SessionToLay, seat: GroundRect | null, isOut: boolean): void => {
         if (seat) seats.take(seat);
-        if (isOut) { if (!areas.has(row.id)) outgrown.push({ row, seat }); }
+        if (areas.has(row.id)) return;
+        if (isOut) outgrown.push({ row, seat });
         else if (seat) { stood.take(seat); areas.set(row.id, coloured(row, seat)); }
+    };
+    const seatless = rows.filter((row) => {
+        const { held } = row;
+        if (!held) return true;
+        if (!areas.has(row.id)) {
+            // A neighbour a person placed may come as near as its edge: then the cells are not free, and the ground itself is asked.
+            if (!kept.isOpen(held) || (!seats.isOpen(held) && groundRefusal(held, obstacles))) return true;
+            kept.take(held);
+        }
+        const now = sizeOf(row);
+        // One that got less than it asked for stays as it is, until it asks for more than that.
+        sit(row, held, exceeds(now, held) && exceeds(now, held.asked ?? held));
+        return false;
+    });
+    for (const row of seatless) {
+        const listed = listedSize(row), isOut = areas.has(row.id) || exceeds(sizeOf(row), listed);
+        // A seat that is left empty is laid as if nobody had outgrown theirs: it is where it always was.
+        sit(row, firstFit(sizesFor(listed, false), ({ w, h }) => seats.seat(numberOf(row.id), w, h, isOut ? undefined : stood)), isOut);
     }
-    for (const { row, seat } of outgrown.sort((a, b) => Number(entered.has(b.row.id)) - Number(entered.has(a.row.id)))) {
-        const from = seat ?? FIRST_SPOT;
-        const area = firstFit(sizesFor(sizeOf(row), entered.has(row.id)), (size) => stood.nearest({ x: from.x, y: from.y, ...size }, Infinity, AISLE));
-        if (area) { stood.take(area); areas.set(row.id, coloured(row, area)); }
+    for (const { row, seat } of outgrown) {
+        const from = seat ?? FIRST_SPOT, whole = entered.has(row.id);
+        const larger = sizesFor(sizeOf(row), whole).filter((size) => whole || !seat || size.w * size.h > seat.w * seat.h);
+        const area = firstFit(larger, (size) => stood.nearest({ x: from.x, y: from.y, ...size }, Infinity, AISLE))
+            ?? (!whole && seat && !elsewhere.some((other) => areasOverlap(other, seat)) ? seat : null);
+        if (area) { stood.take(area); elsewhere.push(area); areas.set(row.id, coloured(row, area)); }
     }
     return areas;
 }
 
 /** One try with the ground short: each in turn on the first free spot, no larger than `AUTO_MOST[from]`. */
 function layInTurn(rows: readonly SessionToLay[], obstacles: readonly GroundObstacle[], entered: ReadonlySet<string>, from: number): Areas {
-    const areas = layHeld(rows, obstacles), ground = new FreeGround([...obstacles.map(({ rect }) => rect), ...areas.values()]);
+    const areas = layOpen(rows, obstacles), ground = freeGround([...obstacles.map(({ rect }) => rect), ...areas.values()]);
     for (const row of rows) {
         const area = areas.has(row.id) ? null : firstFit(sizesFor(sizeOf(row), entered.has(row.id), from), ({ w, h }) => ground.find(w, h));
         if (area) { ground.take(area); areas.set(row.id, coloured(row, area)); }
@@ -266,13 +281,17 @@ function layInTurn(rows: readonly SessionToLay[], obstacles: readonly GroundObst
     return areas;
 }
 
-/** All of them on the ground if they can be: as listed, and only when that leaves somebody out the entered ones first and less ground for each. */
+/**
+ * All of them on the ground if they can be: on their seats, and only when that leaves somebody out the entered ones first and less
+ * ground for each. That is for a ground that is laid for the first time: once somebody stands on it, nobody is moved to make room.
+ */
 function layWaiting(waiting: readonly SessionToLay[], obstacles: readonly GroundObstacle[], entered: ReadonlySet<string>): Areas {
-    const bare = new FreeGround(obstacles.map(({ rect }) => rect));
+    const seated = layOnSeats(waiting, obstacles, entered);
+    if (waiting.some(({ held }) => held) || waiting.every(({ id }) => seated.has(id))) return seated;
+    const bare = freeGround(obstacles.map(({ rect }) => rect));
     // A board too large for any open ground stands off it, whatever the others give up.
     const rows = waiting.filter((row) => { const { w, h } = sizeOf(row); return !entered.has(row.id) || bare.find(w, h) !== null; });
-    const listed = layAsListed(waiting, obstacles, entered);
-    if (rows.every(({ id }) => listed.has(id))) return listed;
+    if (rows.every(({ id }) => seated.has(id))) return seated;
     const first = rows.filter(({ id }) => entered.has(id));
     const orders = first.length ? [rows, [...first, ...rows.filter(({ id }) => !entered.has(id))]] : [rows];
     let areas: Areas = new Map();
@@ -288,22 +307,25 @@ function layWaiting(waiting: readonly SessionToLay[], obstacles: readonly Ground
 const NOBODY: ReadonlySet<string> = new Set();
 
 /**
- * Where every session stands. A stored area is kept as it is. The sessions nobody placed follow, oldest first, each on the nearest
- * free spot: the same list gives the same ground in every browser, and nothing is stored until a person moves one. `entered`: the
- * open boards, which need room for all their objects, so they come first when there is not enough for everybody.
+ * Where every session stands. A stored area is kept as it is. The sessions nobody placed each have a seat of their own (`layOnSeats`):
+ * the same list gives the same ground in every browser. A host that hands back the `held` of each answer with the next question keeps
+ * everybody where they are. `entered`: the open boards, which need room for all their objects or stand off the ground. `sites`: see
+ * `sessionObstacles`; the seats do not depend on them, so a town that is moved moves only the sessions it is put on.
  */
 export function laySessions<Row extends SessionToLay>(
-    sessions: readonly Row[], taken: readonly GroundRect[] = [], entered: ReadonlySet<string> = NOBODY,
-): (Row & { stand: SessionStand })[] {
+    sessions: readonly Row[], taken: readonly GroundRect[] = [], entered: ReadonlySet<string> = NOBODY, sites: readonly FixedSite[] = fixedSites(),
+): (Row & { stand: SessionStand; held?: HeldGround })[] {
     const placed = sessions.flatMap(({ id, title, worldArea }) => (isPlacedArea(worldArea) ? [{ id, title, area: worldArea }] : []));
     const waiting = sessions.filter(({ worldArea }) => worldArea === null)
         .sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : 1));
-    const areas = waiting.length ? layWaiting(waiting, sessionObstacles(placed, taken), entered) : new Map<string, PlacedSessionArea>();
+    const areas = waiting.length ? layWaiting(waiting, sessionObstacles(placed, taken, sites), entered) : new Map<string, PlacedSessionArea>();
     return sessions.map((row) => {
         const area = areas.get(row.id);
         const stand: SessionStand = isPlacedArea(row.worldArea) ? { on: 'ground', auto: false, area: row.worldArea }
             : area ? { on: 'ground', auto: true, area } : { on: row.worldArea === null ? 'full' : 'off' };
-        return { ...row, stand };
+        if (!area) return { ...row, stand };
+        const { x, y, w, h } = area;
+        return { ...row, stand, held: { x, y, w, h, asked: sizeOf(row) } };
     });
 }
 

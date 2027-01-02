@@ -124,6 +124,7 @@ export function groundObjectOf(node: CreationFlowNode, colourOf: (colour: string
   const least = leastSizeOf(node);
   const object: WorldObjectPlacement = {
     ...groundRectOf(node, origin),
+    kind,
     ...(!canvasPlacementUnlocked(node) && { locked: true }),
     ...(node.data.placementHidden === true && { hidden: true }),
     ...(sizeFixed(node) ? { collapsed: true }

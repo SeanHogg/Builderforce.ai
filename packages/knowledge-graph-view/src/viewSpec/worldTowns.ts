@@ -5,6 +5,7 @@
  * towns given, none stand, and a town is the ground round the landmark its stage opens. Pure.
  */
 import type { WorldTone } from '../scene/themeTokens';
+import { hqAt } from '../stage/world/build/hqAt';
 import { HQ_YARD } from '../stage/world/field/groundOnShow';
 import { boundsOf } from '../stage/world/field/placedSlots';
 import type { HqRoomSize } from '../stage/world/hq/hqLayout';
@@ -38,6 +39,8 @@ export interface WorldTown {
     id: TownId;
     name: string;
     hue: TownHue;
+    /** A design-system icon name: the one the host's menu shows the town with, on its sign. */
+    icon?: string;
     needs?: number;
     places: readonly WorldTownPlace[];
 }
@@ -48,6 +51,7 @@ export interface TownFacts {
     hue: TownHue;
     /** A building; absent ⇒ the town itself. */
     place?: string;
+    /** The place's icon, or the town's own. */
     icon?: string;
     needs: number;
     /** As its place's (`WorldTownPlace.ground`). */
@@ -62,8 +66,8 @@ export const townPlaceRowId = (place: string): string => `town-place:${place}`;
 /** Every town followed by its places, in the order the towns stand. */
 export function townRows(towns: readonly WorldTown[]): AgentWorldRow[] {
     const order = [...towns].sort((a, b) => TOWN_IDS.indexOf(a.id) - TOWN_IDS.indexOf(b.id));
-    return order.flatMap(({ id: town, name, hue, needs = 0, places }): AgentWorldRow[] => [
-        { id: townRowId(town), title: name, landmark: 'town', town: { town, hue, needs } },
+    return order.flatMap(({ id: town, name, hue, icon, needs = 0, places }): AgentWorldRow[] => [
+        { id: townRowId(town), title: name, landmark: 'town', town: { town, hue, needs, ...(icon && { icon }) } },
         ...places.map((place): AgentWorldRow => ({
             id: townPlaceRowId(place.id), title: place.name, detail: name, landmark: 'townPlace',
             town: { town, hue, place: place.id, icon: place.icon, needs: place.needs ?? 0, ...(place.ground && { ground: place.ground }) },
@@ -80,13 +84,16 @@ export const TOWN_LANDMARK: Readonly<Record<string, AgentWorldLandmark>> = {
 const TOWN_SPAN = 18;
 /** The ground shown round one building, in lots. */
 const PLACE_LOTS = 2.6;
+/** The ground of the city: the HQ in the middle, the nearest buildings of the code on either side of it (the design's span). */
+const CITY_SPAN = 58;
+const cityGround = (places: readonly AgentWorldRow[]): GroundRect => ({ ...hqAt(places), width: CITY_SPAN, depth: CITY_SPAN });
 
 /** All the ground the whole World shows: the HQ, every town that stands and every session on the ground. Null with the HQ alone. */
 export function wholeGround(places: readonly AgentWorldRow[], sessions: readonly WorldSessionEntry[] = []): GroundRect | null {
-    const towns = places.flatMap(({ town }) => (town && !town.place ? [town.town] : []));
+    const towns = places.flatMap(({ town, laid }) => (town && !town.place ? [{ ...TOWN_SITES[town.town], ...laid }] : []));
     const areas = sessions.filter(standsOnGround).map(({ stand }) => groundRectOfArea(stand.area));
     if (!towns.length && !areas.length) return null;
-    return boundsOf([HQ_YARD, ...areas, ...towns.map((town) => ({ x: TOWN_SITES[town].x, z: TOWN_SITES[town].z, ...townSize(TOWN_SITES[town]) }))]);
+    return boundsOf([{ ...HQ_YARD, ...hqAt(places) }, ...areas, ...towns.map((site) => ({ x: site.x, z: site.z, ...townSize(site) }))]);
 }
 
 /** The ground the camera shows of a town or, by the host's id, of a place in one; null when it does not stand in this World. */
@@ -94,6 +101,7 @@ export function townGround(target: string, places: readonly AgentWorldRow[], roo
     const anchors = placeAnchors(places, 1, room);
     const own = anchors.find(({ group, rows: [row] }) => (group === 'town' && row?.town?.town === target) || (group === 'building' && row?.town?.place === target));
     const facts = own?.rows[0]?.town;
+    if (facts?.ground) return cityGround(places);
     if (own && facts) {
         const site = TOWN_SITES[facts.town], [x, , z] = own.position, size = townSize(site), span = TOWN_LOT * site.scale * PLACE_LOTS;
         return own.group === 'building' ? { x, z, width: span, depth: span } : { x, z, width: Math.max(TOWN_SPAN, size.width), depth: Math.max(TOWN_SPAN, size.depth) };

@@ -1,20 +1,26 @@
 /** Sessions as areas on the World's ground, on real Postgres (PGlite, the whole schema): who sees what, and that no two share ground. */
 import { eq } from 'drizzle-orm';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SessionArea } from '@builderforce/creation-canvas-contract';
+import {
+  DESIGN_LAYOUT, ISLAND, WORLD_BOUNDS, areasOverlap, fixedSites, isPlacedArea, refusalOn, worldThingId, type PlacedSessionArea, type SessionArea, type WorldLayout,
+} from '@builderforce/creation-canvas-contract';
 import { RUN_SILENT_AFTER_MS } from '../../application/canvas/agents/runs/sessionAgentRunModel';
 import { SESSION_MEMBER_KIND, SESSION_OBJECT_KIND } from '../../application/creation/sessionMembers';
 import type { WorldGround, WorldSessionStore } from '../../application/creation/worldSessions';
 import { CANVAS_EDIT_ACTION } from '../../domain/approval/canvasEditApproval';
+import { openWorldGround } from '../../test/openWorldGround';
 import { fullSchemaDatabase } from '../../test/pgliteSchema';
 import type { Db } from '../database/connection';
 import { approvals, creationSessions, memberships, objects, runs, segments, tenants, users } from '../database/schema';
+import { createWorldLayoutStore } from './WorldLayoutRepository';
 import { createWorldSessionStore, WORLD_SESSIONS_MAX } from './WorldSessionRepository';
 
 vi.setConfig({ hookTimeout: 300_000, testTimeout: 60_000 });
 
 const NOW = new Date('2027-01-01T12:00:00.000Z');
-const at = (x: number, y = 0): SessionArea => ({ x, y, w: 14, h: 10, hue: 200 });
+/** A strip of open ground; `at` counts from its west end. */
+const OPEN = openWorldGround(104, 10);
+const at = (x: number): PlacedSessionArea => ({ x: OPEN.x + x, y: OPEN.y, w: 14, h: 10, hue: 200 });
 const DAY_ONE = Date.UTC(2026, 11, 1);
 
 let db: Db;
@@ -126,12 +132,92 @@ describe('placing a session', () => {
   });
 });
 
+describe('ground that is not open', () => {
+  const small = (x: number, y: number): SessionArea => ({ x, y, w: 6, h: 5, hue: 200 });
+  const siteOf = (id: string) => fixedSites().find((one) => one.id === id)!;
+  /** Make Town, moved to the west end of the strip. */
+  const townMoved = (): WorldLayout => {
+    const { w, h } = siteOf('make').rect;
+    return { ...DESIGN_LAYOUT, things: { [worldThingId('town', 'make')]: { x: OPEN.x + 7, z: OPEN.y + 5, w, d: h } } };
+  };
+
+  it.each([['make', 'town'], ['account', 'town'], ['hq', 'hq'], ['kiosks', 'kiosks'], ['city-west', 'city'], ['city-east', 'city'], ['city-north', 'city']])(
+    'regression: on %s a placement is refused with what stands there, and nothing is stored', async (id, site) => {
+      const budget = await session('Budget'), { rect } = siteOf(id);
+      expect(await place(budget.id, small(rect.x, rect.y))).toEqual({ kind: 'notOpen', why: { reason: 'site', id, site } });
+      expect((await row(budget.id)).worldArea).toBeNull();
+    });
+
+  it('regression: in the water and past the edge it is refused too', async () => {
+    const { id } = await session('Budget'), { x, y, w } = WORLD_BOUNDS;
+    // The corners of the bounds are sea.
+    expect(await place(id, small(x + 1, y + 1))).toEqual({ kind: 'notOpen', why: { reason: 'water' } });
+    expect(await place(id, small(x + w, y + 1))).toEqual({ kind: 'notOpen', why: { reason: 'edge' } });
+    expect((await row(id)).worldArea).toBeNull();
+  });
+
+  it('regression: a town that was moved is in the way where it stands now, and not where it stood', async () => {
+    const { id } = await session('Budget'), { rect } = siteOf('make');
+    await createWorldLayoutStore(db).change(ground, ann, () => ({ keep: townMoved(), answer: null }));
+    expect(await place(id, at(0))).toEqual({ kind: 'notOpen', why: { reason: 'site', id: 'make', site: 'town' } });
+    expect(await place(id, small(rect.x + 2, rect.y + 2))).toEqual({ kind: 'placed' });
+  });
+
+  it('regression: of a town that is moved and a session that is placed on the same ground at once, one is stored', async () => {
+    const { id } = await session('Budget');
+    const [town, placed] = await Promise.all([
+      createWorldLayoutStore(db).change(ground, ann, (_stored, sessions) => (sessions.length > 0 ? { keep: null, answer: 'refused' } : { keep: townMoved(), answer: 'moved' })),
+      place(id, at(0)),
+    ]);
+    expect([town, placed.kind]).toEqual(town === 'moved' ? ['moved', 'notOpen'] : ['refused', 'placed']);
+  });
+});
+
+describe('an area that comes along with a draft', () => {
+  const open = { ...at(0), hue: 20 };
+  const carry = (sessionId: string, area: SessionArea) => store.place(ground, { sessionId, userId: ann, area, carried: true });
+
+  it('regression: stands where it stood when that is free, else on the nearest free ground, in its own colour', async () => {
+    const [first, second] = [await session('First'), await session('Second')];
+    expect(await carry(first.id, open)).toEqual({ kind: 'placed', area: open });
+    const moved = await carry(second.id, open);
+    if (moved.kind !== 'placed' || !isPlacedArea(moved.area)) throw new Error('it was given no place');
+    expect(moved.area).toMatchObject({ w: 14, h: 10, hue: 20 });
+    expect(areasOverlap(moved.area, open)).toBe(false);
+    expect(refusalOn(ISLAND.facts, moved.area, fixedSites())).toBeNull();
+    expect((await row(second.id)).worldArea).toEqual(moved.area);
+  });
+
+  it('regression: a session that has a place by now keeps it', async () => {
+    const { id } = await session('Budget', { area: at(90) });
+    expect(await carry(id, open)).toEqual({ kind: 'placed', area: at(90) });
+    expect((await row(id)).worldArea).toEqual(at(90));
+  });
+
+  it('one taken off the ground stays off it', async () => {
+    const { id } = await session('Budget');
+    expect(await carry(id, { off: true })).toEqual({ kind: 'placed', area: { off: true } });
+    expect((await row(id)).worldArea).toEqual({ off: true });
+  });
+
+  it('is not placed where nothing is free, nor for a session that is gone', async () => {
+    const { id } = await session('Budget'), archived = await session('Archived', { status: 'archived' });
+    const { x, y, w, h } = WORLD_BOUNDS;
+    for (let part = 0; part < 9; part += 1) {
+      await session(`Part ${part}`, { area: { x: x + ((part % 3) * w) / 3, y: y + (Math.floor(part / 3) * h) / 3, w: w / 3, h: h / 3, hue: 200 } });
+    }
+    expect(await carry(id, open)).toEqual({ kind: 'full' });
+    expect((await row(id)).worldArea).toBeNull();
+    expect(await carry(archived.id, open)).toEqual({ kind: 'missing' });
+  });
+});
+
 describe('the placement lock', () => {
   it('regression: the ground is locked before it is read, in the transaction that writes', async () => {
     const steps: string[] = [];
     const answer = (rows: unknown[]) => {
       const chain: Record<string, unknown> = {};
-      for (const method of ['from', 'set', 'where', 'returning']) chain[method] = () => chain;
+      for (const method of ['from', 'set', 'where', 'limit', 'returning']) chain[method] = () => chain;
       chain.then = (resolve: (value: unknown) => void) => resolve(rows);
       return chain;
     };
@@ -142,7 +228,8 @@ describe('the placement lock', () => {
     };
     const double = { transaction: (work: (handle: unknown) => Promise<unknown>) => work(tx) } as unknown as Db;
     expect(await createWorldSessionStore(double).place(ground, { sessionId: 's', userId: ann, area: at(0) })).toEqual({ kind: 'placed' });
-    expect(steps).toEqual(['lock', 'read', 'write']);
+    // What the workspace laid out, and then its sessions.
+    expect(steps).toEqual(['lock', 'read', 'read', 'write']);
   });
 });
 
@@ -171,7 +258,7 @@ describe('what a World lists', () => {
     await session('Bob\'s, taken off', { members: { [bob]: 'owner' }, area: { off: true } });
     await session('Bob\'s, never placed', { members: { [bob]: 'owner' } });
     await session('Bob\'s, archived', { members: { [bob]: 'owner' }, area: at(80), status: 'archived' });
-    expect(await store.takenByOthers(ground, ann)).toEqual([{ x: 40, y: 0, w: 14, h: 10 }]);
+    expect(await store.takenByOthers(ground, ann)).toEqual([{ x: OPEN.x + 40, y: OPEN.y, w: 14, h: 10 }]);
   });
 
   it('counts the agents\' requests that wait, by the session they are for', async () => {

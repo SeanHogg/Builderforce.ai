@@ -6,7 +6,7 @@ vi.mock('../storage/tenantStorageCap', () => ({ assertTenantStorageAvailable: as
 
 import { buildDatabase } from '../../infrastructure/database/connection';
 import * as writer from './creationGraphWriter';
-import { appendCreationEvent, creationEventStatement } from './creationEventWriter';
+import { appendCreationEvent, creationEventStatement, eventWithoutRestore } from './creationEventWriter';
 
 const realDb = buildDatabase({ NEON_DATABASE_URL: 'postgresql://user:pw@localhost/db' } as Parameters<typeof buildDatabase>[0]);
 const event = { sessionId: 's1', revision: 3, actorType: 'user', actorRef: '7', eventType: 'session.merged', payload: { a: 1 } };
@@ -23,6 +23,13 @@ describe('creationEventStatement', () => {
     expect(params).toEqual(expect.arrayContaining(['s1', 3, 'user', '7', 'session.merged']));
     const withKey = (creationEventStatement(realDb, { ...event, idempotencyKey: 'k1', objectId: 'o1' }) as unknown as { toSQL(): { params: unknown[] } }).toSQL();
     expect(withKey.params).toEqual(expect.arrayContaining(['k1', 'o1']));
+  });
+});
+
+describe('eventWithoutRestore', () => {
+  it('regression: members read an event without what taking it back needs', () => {
+    expect(eventWithoutRestore({ id: 1, payload: { a: 1, restore: { agents: [] } } })).toEqual({ id: 1, payload: { a: 1 } });
+    for (const payload of [null, 'text', { a: 1 }]) expect(eventWithoutRestore({ payload })).toEqual({ payload });
   });
 });
 

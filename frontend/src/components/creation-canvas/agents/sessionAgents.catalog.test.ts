@@ -7,6 +7,7 @@ import es from '@/i18n/messages/es.json';
 import fr from '@/i18n/messages/fr.json';
 import zh from '@/i18n/messages/zh.json';
 import { ASKABLE_TOOLS, toolLabelKey } from '@/lib/sessionAgents/agentDuty';
+import { SEAT_LINES } from '@/lib/sessionAgents/agentSeatLine';
 import { AGENT_STEPS, NEXT_ACTIONS, WORK_STATUSES } from '@/lib/sessionAgents/agentSteps';
 import { AGENT_AREAS } from '@builderforce/agent-world/identity';
 import { PICKER_GROUPS } from '@/lib/sessionAgents/sessionAgentRoster';
@@ -23,6 +24,7 @@ const KEYS = [
   ...ASKABLE_TOOLS.map((tool) => `access.tool.${toolLabelKey(tool)}`),
   ...PICKER_GROUPS.map((group) => `picker.group.${group}`),
   ...AGENT_AREAS.flatMap((area) => [`picker.area.${area}`, `picker.section.${area}`]),
+  ...SEAT_LINES.map((line) => `picker.seat.${line}`),
   ...WORDED_ERRORS.map((code) => `validate.error.${code}`),
   ...START_FAILURES.map((code) => `run.failure.${code}`),
   ...['none', 'noPreview', 'stopped', 'running'].map((app) => `run.app.${app}`),

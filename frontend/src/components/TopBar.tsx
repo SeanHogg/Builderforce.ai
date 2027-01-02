@@ -3,7 +3,7 @@ import { Icon } from '@/components/ui/Icon';
 import { Select } from '@/components/Select';
 
 import { BrandLockup } from '@/components/BrandLockup';
-import { usePathname } from 'next/navigation';
+import { useShownRoute } from '@/lib/canvas/worldAddress';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/AuthContext';
 import { useRolePreview, type PreviewRole } from '@/lib/RolePreviewContext';
@@ -66,8 +66,8 @@ export default function TopBar({ boardSlot, onBoardNews }: {
   const t = useTranslations('topbar');
   const tc = useTranslations('common');
   const brand = useBrandDoor();
-  const pathname = usePathname() || '';
-  const pageHasHeader = hasWorldHeader(pathname);
+  const shown = useShownRoute();
+  const pageHasHeader = hasWorldHeader(shown);
   const { user, isAuthenticated, hasTenant } = useAuth();
   const { previewRole, startPreview, exitPreview } = useRolePreview();
   const { emulation } = useEmulation();
@@ -84,7 +84,7 @@ export default function TopBar({ boardSlot, onBoardNews }: {
 
       {/* Saved + Share — self-gating: nothing renders without an active board. Over the whole World
           the board waits hidden behind the page, so nothing here may act on it. */}
-      {!isStageRoute(pathname) && !pageHasHeader && <CanvasTopBarActions />}
+      {!isStageRoute(shown) && !pageHasHeader && <CanvasTopBarActions />}
 
       {/* New-account setup progress — self-gates to nothing once onboarding is
           complete/dismissed or for non-owner members. */}

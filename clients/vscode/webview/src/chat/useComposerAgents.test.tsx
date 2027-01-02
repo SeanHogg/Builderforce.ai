@@ -11,9 +11,9 @@ vi.mock('../bridge/vscodeBridge', () => ({ post: (...args: unknown[]) => post(..
 
 import { useComposerAgents } from './useComposerAgents';
 
-function render(init: Parameters<typeof useComposerAgents>[0], onPersona = vi.fn()): PromptOptionsAgents {
+function render(init: Parameters<typeof useComposerAgents>[0], onPersona = vi.fn(), sessionAgents?: PromptOptionsAgents['sessionAgents']): PromptOptionsAgents {
   let seen!: PromptOptionsAgents;
-  const Probe = () => { seen = useComposerAgents(init, 'default', onPersona); return null; };
+  const Probe = () => { seen = useComposerAgents(init, 'default', onPersona, sessionAgents); return null; };
   const root = createRoot(document.createElement('div'));
   flushSync(() => root.render(createElement(Probe)));
   flushSync(() => root.unmount());
@@ -27,6 +27,12 @@ describe('useComposerAgents', () => {
     expect(agents.signedIn).toBe(true);
     expect(agents.installed).toHaveLength(1);
     expect(agents.flow).toEqual(policy);
+  });
+
+  it('regression: the Agents tab lists the open session\'s agents, and has no such part without a session', () => {
+    const sessionAgents = { assignedTitle: 'In Plan', assignTitle: 'Assign to Plan', assigned: [], others: [], onAssign: vi.fn() };
+    expect(render({ signedIn: true }, vi.fn(), sessionAgents).sessionAgents).toBe(sessionAgents);
+    expect(render({ signedIn: true })).not.toHaveProperty('sessionAgents');
   });
 
   it('falls back to Auto Flow when an older host sends no policy', () => {

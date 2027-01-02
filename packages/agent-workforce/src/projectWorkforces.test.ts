@@ -107,6 +107,24 @@ describe("launch", () => {
     await registry.stop("q", "test over");
   });
 
+  it("regression: two runs of one project launched at the same moment are each answered about their own run", async () => {
+    let finishStart!: () => void;
+    const slowStart = new Promise<void>((resolve) => (finishStart = resolve));
+    const workforce = () => ({ setBudget: () => undefined, stop: async () => undefined });
+    const a = run({ workforce: runtimeOver(workforce(), () => slowStart) });
+    const b = run({ workforce: runtimeOver(workforce()) });
+
+    const ofA = workforces.launch("p", a);
+    const again = workforces.launch("p", a);
+    const ofB = workforces.launch("p", b);
+    finishStart();
+    expect(await ofA).toMatchObject({ ok: true, launched: { session: a } });
+    expect(await again).toMatchObject({ ok: true, launched: { session: a } });
+    const answered = await ofB;
+    expect(answered.ok && answered.launched.session).toBe(b);
+    expect(workforces.workforceFor("p")?.session).toBe(b);
+  });
+
   it("a run that declares no agents is not-declared, and runDeclaresAgents says why", async () => {
     const bare = run();
     expect(workforces.runDeclaresAgents(bare)).toBe(false);

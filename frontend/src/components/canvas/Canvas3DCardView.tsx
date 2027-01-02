@@ -4,7 +4,7 @@
 import { memo, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { Icon } from '@/components/ui/Icon';
-import { canvas3dTranslate, type Canvas3DCard, type Canvas3DNode, type Canvas3DOrbit } from '@/lib/canvas/canvas3d';
+import { canvas3dTranslate, type Canvas3DCard, type Canvas3DNode } from '@/lib/canvas/canvas3d';
 import styles from './Canvas3DView.module.css';
 
 export interface Canvas3DCardViewProps {
@@ -15,10 +15,6 @@ export interface Canvas3DCardViewProps {
    * its descriptor (a canvas with no component of its own to offer).
    */
   face?: ReactNode;
-  /** A mesh redrawn from the camera, when the object exported geometry. */
-  solid?: string | undefined;
-  /** The camera, which a standing mesh turns against so it faces the viewer. */
-  orbit: Pick<Canvas3DOrbit, 'yaw' | 'pitch'>;
   selected: boolean;
   movable: boolean;
   onPointerDown: (event: ReactPointerEvent<HTMLButtonElement>) => void;
@@ -34,7 +30,7 @@ export interface Canvas3DCardViewProps {
  * `inert`: the face is there to be recognised at a distance, and its controls
  * belong to the board, where they can be reached.
  */
-export function Canvas3DCardView({ card, face, solid, orbit, selected, movable, onPointerDown, onKeyDown, onClick }: Canvas3DCardViewProps) {
+export function Canvas3DCardView({ card, face, selected, movable, onPointerDown, onKeyDown, onClick }: Canvas3DCardViewProps) {
   const t = useTranslations('canvasCommands');
   const placed = {
     transform: canvas3dTranslate(card),
@@ -49,11 +45,6 @@ export function Canvas3DCardView({ card, face, solid, orbit, selected, movable, 
     onKeyDown,
     onClick,
   };
-  // A mesh is drawn from the camera, so it has to face the camera: the card lies
-  // flat in the space, and undoing the stage rotation stands the object up on it
-  // instead of painting a picture of it onto the floor.
-  const standing = solid ? { transform: `rotateY(${-orbit.yaw}deg) rotateX(${-orbit.pitch}deg)` } : undefined;
-  const previewAlt = t('threeD.previewAlt', { label: card.label });
 
   if (face !== undefined) return <div
     className={styles.faceCard}
@@ -61,7 +52,6 @@ export function Canvas3DCardView({ card, face, solid, orbit, selected, movable, 
     data-testid="canvas-3d-face"
   >
     <div className={styles.face} inert>{face}</div>
-    {solid && <img className={styles.faceSolid} style={standing} src={solid} alt={previewAlt} width={320} height={190} draggable={false} />}
     <button {...handle} className={styles.faceHandle} aria-label={card.label} />
   </div>;
 
@@ -70,12 +60,10 @@ export function Canvas3DCardView({ card, face, solid, orbit, selected, movable, 
       {card.icon && <i aria-hidden><Icon source={card.icon} size={18} /></i>}
       <b>{card.label}</b>
     </span>
-    {(solid ?? card.preview) && <img
+    {card.preview && <img
       className={styles.cardPreview}
-      data-solid={!!solid}
-      {...(standing ? { style: standing } : {})}
-      src={solid ?? card.preview}
-      alt={previewAlt}
+      src={card.preview}
+      alt={t('threeD.previewAlt', { label: card.label })}
       width={320}
       height={190}
       loading="lazy"

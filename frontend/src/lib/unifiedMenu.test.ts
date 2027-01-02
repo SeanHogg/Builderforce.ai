@@ -28,7 +28,7 @@ import {
 import { FAMILIES, FAMILY_IDS, publishActionFor, resolveFamily } from './marketplaceFamilies';
 import { SEATS, isSeat, seatHueVar } from './seats';
 import { classifyShell, isReferenceSurface, rendersAppShell } from './shellRouting';
-import { classifyRoute, panelWidth } from './workbenchPolicy';
+import { classifyRoute, opensFull } from './workbenchPolicy';
 
 /**
  * The unified menu's acceptance criteria (PRD 21 §11.8), as assertions.
@@ -177,8 +177,8 @@ describe('a reference page is a panel when you are signed in', () => {
   });
 
   it('opens them at full width, since they were written as full-bleed pages', () => {
-    expect(panelWidth('/soc2')).toBe('full');
-    expect(panelWidth('/settings')).toBe('sheet');
+    expect(opensFull('/soc2')).toBe(true);
+    expect(opensFull('/settings')).toBe(false);
   });
 });
 

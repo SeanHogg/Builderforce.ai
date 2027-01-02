@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, type ReactElement, type ReactNode } from 'react';
-import { useSearchParams } from 'next/navigation';
 import { replayWorldHistory, worldBudgetMeter } from '@builderforce/agent-world';
 import { useTranslations } from 'next-intl';
-import { AgentWorldSurface, focusFromViewSpec, IN_PAGE_HEADER, KnowledgeGraphView, notOffered, worldHostProps, WorldProjectSitesContext, type AgentWorldSurfaceProps, type HostRoom, type KnowledgePanelRenderProps, type ObjectViewModel, type WorldAgentsRequest } from '@builderforce/knowledge-graph-view';
+import { focusFromViewSpec, IN_PAGE_HEADER, KnowledgeGraphView, notOffered, worldHostProps, type AgentWorldSurfaceProps, type HostRoom, type KnowledgePanelRenderProps, type ObjectViewModel, type WorldAgentsRequest } from '@builderforce/knowledge-graph-view';
 import type { RoomSeat } from './stage/worldPeople';
+import { StagedWorld, WorldShell, type WorldShellProps } from './stage/WorldShell';
+import { useWorldStage } from './stage/worldStage';
+import { useOptionalProjectScope } from '@/lib/ProjectScopeContext';
 import { SlideOutPanel } from '@/components/SlideOutPanel';
 import { useConfirm } from '@/components/ConfirmProvider';
 import { claimLastSeenMemory, createKnowledgeSource, lastSeenIdentity } from '@builderforce/knowledge-browser';
@@ -16,7 +18,8 @@ import { knowledgeIntentFromQuery } from '@builderforce/agent-tools/prefetch';
 import { useKnowledgeGraphLabels } from '@/lib/knowledge/labels';
 import { knowledgeViewFromQuery } from '@/lib/knowledge/knowledgeChipRoute';
 import { useOptionalAuth } from '@/lib/AuthContext';
-import { useBoardCovered, useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
+import { useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
+import { useWorldQuery } from '@/lib/canvas/placeOverWorld';
 import { leftTown, townVisited, useTownVisit, useWorldSpot, visitFromWorld } from '@/lib/canvas/worldTown';
 import { useWorldSessions } from '@/lib/canvas/WorldSessionsContext';
 import { usePhoneViewport } from '@/lib/usePhoneViewport';
@@ -52,6 +55,8 @@ export interface CanvasWorldSurfaceProps {
   room?: HostRoom | undefined;
   agentsRequest?: WorldAgentsRequest;
   workforceKey?: string;
+  /** The card of the app `workforceKey` is, where it is a board's: a copied card has the same key, and a workforce of its own. */
+  workforceCard?: string;
   occupants?: readonly RoomSeat[];
   /** The viewer's roster id (their figure reads "you") and what they last sent (a brief bubble over it). */
   selfId?: string | null;
@@ -84,11 +89,11 @@ const NO_SESSION = notOffered('noSession');
 const ON_WEB = notOffered('onWeb');
 
 /** The board and preview supply project ports to the same World used by the editor. */
-export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId, siteName, reading = 'knowledge', interactive, canRun, roomDesigner, objectView, room, agentsRequest, workforceKey, occupants, selfId, userSaid, places, editing, onPlace, interior, prompt, toolPlaces, library, session, fullScreen }: CanvasWorldSurfaceProps) {
+export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId, siteName, reading = 'knowledge', interactive, canRun, roomDesigner, objectView, room, agentsRequest, workforceKey, workforceCard, occupants, selfId, userSaid, places, editing, onPlace, interior, prompt, toolPlaces, library, session, fullScreen }: CanvasWorldSurfaceProps) {
   const roomRequest = reading === 'room' ? agentsRequest : undefined;
   const { agentId } = roomRequest ?? {};
   const stationTab = useMemo(() => roomRequest ? { tab: roomRequest.tab ?? 'agents' as const, nonce: roomRequest.nonce } : undefined, [roomRequest]);
-  const workforce = useWorldWorkforce(workforceKey, sessionId, agentId, canRun);
+  const workforce = useWorldWorkforce(workforceKey, sessionId, agentId, canRun, workforceCard);
   // A build tool's call stands the chat agent at its build's kiosk, a shell command at the Terminal (`worldToolPlace`).
   const placeOf = useMemo(() => toolPlaces && ((tool: string, args: unknown) => worldToolPlace(tool, args, toolPlaces)), [toolPlaces]);
   const { bindings, crew, people } = useBoardCrew(workforce.world, { occupants, selfId, userSaid, sessionId, design: room?.design });
@@ -103,21 +108,23 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
     controls: room ? IN_PAGE_HEADER : NO_SESSION, sessions: sessions ?? NO_SESSION, towns: towns ?? ON_WEB, crew, canRun, agentsRequest: roomRequest, workforce: workforce.controls, log: runs.log, bindings,
   });
   const copy = useAgentWorldCopy();
-  const covered = useBoardCovered();
   // The menu's choice of a town flies the board's World that is being looked at, and no other that is mounted.
   const onScreen = useBoardOnScreen();
-  const shownHere = (sessionId !== undefined || library !== undefined) && onScreen;
-  const visit = useTownVisit(shownHere && !covered);
-  // A place's own page covers the World and does not take the person out of that place.
+  const ofPage = sessionId !== undefined || library !== undefined, shownHere = ofPage && onScreen;
+  // The whole World's page and every board share the shell's ONE World; a World anywhere else is drawn where it stands.
+  const shellStage = useWorldStage(), onStage = ofPage ? shellStage : null;
+  // On it, a session of no project stands beside the same city as before it was entered.
+  const scoped = useOptionalProjectScope()?.currentProjectId ?? null, ground = projectId ?? (onStage ? scoped : null);
+  const visit = useTownVisit(shownHere);
   const spot = useWorldSpot(shownHere);
   const phone = usePhoneViewport();
   // With no project there is no stage: the World draws its empty lot, and its ONE site sign says what to do first.
   const t = useTranslations('creationCanvas.surface.knowledge');
-  const noProject = projectId === null;
+  const noProject = ground === null;
   const site = useMemo(() => (noProject ? { status: 'idle' as const, guidance: { title: t('noProjectTitle'), body: t('noProjectBody') } } : undefined), [noProject, t]);
   const stageLabels = useKnowledgeGraphLabels();
-  const params = useSearchParams();
-  const search = reading === 'knowledge' ? params?.toString() ?? '' : '';
+  const query = useWorldQuery(onStage !== null);
+  const search = reading === 'knowledge' ? query : '';
   const knowledgeView = useMemo(() => knowledgeViewFromQuery(search), [search]);
   const focus = focusFromViewSpec(agentId ? { ...knowledgeView, agents: { focus: agentId } } : knowledgeView);
   // ONE header: the page's top bar is it, so the shell's own row stands down and its tools go into the bar.
@@ -128,50 +135,48 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
   const onGo = useCallback((target: string) => target === 'pop:proj' && openProjectMenu(), [openProjectMenu]);
   // The timeline's workforce meter: the same reading of the folded world as the editor's (`worldBudgetMeter`); no cap ⇒ no meter.
   const budget = useMemo(() => (workforce.world ? worldBudgetMeter(workforce.world) : undefined), [workforce.world]);
-  return (
-    <WorldProjectSitesContext.Provider value={header === 'shell' ? null : sitesSink}>
-    <AgentWorldSurface
-      stage={projectId !== null ? <CanvasKnowledgeStage search={search} viewSpec={knowledgeView} projectId={projectId} onExit={onExit} composeDraft={composeDraft} /> : null}
-      {...(site && { site })}
-      {...worldHostProps(contract, { copy, tabPanels: { agents: workforce.controls, ...(library !== undefined && { sessions: library }) } })}
-      prompt={prompt}
-      siteName={siteName}
-      replayHistory={replayWorldHistory}
-      places={places}
-      {...areas}
-      rewind={rewind}
-      onPlace={onPlace}
-      {...(session && { session })}
-      {...(fullScreen && { fullScreen })}
-      {...activity}
-      // Pause / Resume of an agent's run from the world (its chip beside Follow), through the run store's ONE verb.
-      onPause={runs.onPause} canPause={runs.canPause}
-      copy={copy}
-      stageLabels={stageLabels}
-      listedAgentIds={workforce.world?.agents.map(agent => agent.id)}
-      header={header}
-      {...(objectView && { objectView })}
-      chats={focus.chats}
-      agents={focus.agents}
-      replay={focus.replay ?? LIVE_REPLAY}
-      initialTab={focus.initialTab}
-      // As in the mockup, the World opens uncovered; only a link that names a chat or an agent opens the panel on it.
-      initiallyOpen={focus.chats.length > 0 || focus.agents.length > 0}
-      // The whole World opens on All sessions; on a phone the panel would cover the ground, so there it waits for a tap.
-      focusTab={library !== undefined && !phone ? LIBRARY_TAB : stationTab}
-      interactive={interactive}
-      covered={covered}
-      {...(visit && { visit })}
-      onVisited={townVisited}
-      // Where the person is, for the menu and the World alike: the World's own signs and breadcrumb write the same record.
-      spot={spot}
-      onVisit={visitFromWorld}
-      {...(!covered && { onLeftTown: leftTown })}
-      onGo={onGo}
-      {...(budget && { budget })}
-    />
-    </WorldProjectSitesContext.Provider>
-  );
+  const stageOf = (own?: Pick<CanvasWorldSurfaceProps, 'onExit' | 'composeDraft'>) => (ground !== null ? <CanvasKnowledgeStage search={search} viewSpec={knowledgeView} projectId={ground} {...own} /> : null);
+  const world: WorldShellProps = {
+    sitesSink: header === 'shell' ? null : sitesSink,
+    stage: stageOf({ onExit, composeDraft }),
+    ...(site && { site }),
+    ...worldHostProps(contract, { copy, tabPanels: { agents: workforce.controls, ...(library !== undefined && { sessions: library }) } }),
+    prompt,
+    siteName,
+    replayHistory: replayWorldHistory,
+    places,
+    ...areas,
+    rewind,
+    onPlace,
+    ...(session && { session }),
+    ...(fullScreen && { fullScreen }),
+    ...activity,
+    // Pause / Resume of an agent's run from the world (its chip beside Follow), through the run store's ONE verb.
+    onPause: runs.onPause, canPause: runs.canPause,
+    copy,
+    stageLabels,
+    listedAgentIds: workforce.world?.agents.map(agent => agent.id),
+    header,
+    ...(objectView && { objectView }),
+    chats: focus.chats,
+    agents: focus.agents,
+    replay: focus.replay ?? LIVE_REPLAY,
+    initialTab: focus.initialTab,
+    // As in the mockup, the World opens uncovered; only a link that names a chat or an agent opens the panel on it.
+    initiallyOpen: focus.chats.length > 0 || focus.agents.length > 0,
+    // The whole World opens on All sessions; on a phone the panel would cover the ground, so there it waits for a tap.
+    focusTab: library !== undefined && !phone ? LIBRARY_TAB : stationTab,
+    interactive,
+    ...(visit && { visit }),
+    onVisited: townVisited,
+    // Where the person is, for the menu and the World alike: the World's own signs and breadcrumb write the same record.
+    spot,
+    onVisit: visitFromWorld,
+    onLeftTown: leftTown,
+    onGo,
+    ...(budget && { budget }),
+  };
+  return onStage ? <StagedWorld on={onStage} world={world} resting={stageOf()} /> : <WorldShell {...world} />;
 }
 
 function CanvasKnowledgeStage({ projectId, onExit, composeDraft, viewSpec, search }: Pick<CanvasWorldSurfaceProps, 'onExit' | 'composeDraft'> & { projectId: number; viewSpec: ReturnType<typeof knowledgeViewFromQuery>; search: string }) {

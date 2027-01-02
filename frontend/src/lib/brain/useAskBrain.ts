@@ -5,7 +5,9 @@ import { useCallback } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useOptionalBrainContext } from '@seanhogg/builderforce-brain-embedded';
 import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
-import { usePanelAnchored } from '@/lib/canvas/panelDockLink';
+import { useOpenPlaceView } from '@/lib/canvas/placeOverWorld';
+import { cameFromBoard } from '@/lib/canvas/worldAddress';
+import { usePhoneViewport } from '@/lib/usePhoneViewport';
 import { panelOpen } from '@/lib/workbenchPolicy';
 import { setPreviewPick } from '@/lib/workspace/previewPick';
 import { seedCanvasComposer } from './canvasComposerSeed';
@@ -24,25 +26,21 @@ export interface AskBrainRequest {
 
 /** What asking does, given what is on screen. */
 export type AskBrainPlan =
-  /** A board is open and the panel sits beside its Brain (or there is no panel): stay put. */
+  /** A board is on show and the page stands beside its composer (or there is no page): stay put. */
   | 'compose'
-  /** A board is open but the panel covers its composer: close the panel to the board, then compose. */
+  /** A board is on show but the page covers its composer: close the page to the board, then compose. */
   | 'compose-and-close'
-  /** No board — there is no composer to use, so the Brain panel opens with the prompt. */
+  /** No board on show — there is no composer to use, so the Brain panel opens with the prompt. */
   | 'open-brain';
 
-/**
- * Pure: the whole decision. Design `askBrain`: "if (!S.pAnchor || phone()) closePanel()" —
- * the panel stays open only when it is anchored beside the Brain, otherwise it would be
- * sitting on the box the person is about to type in.
- */
-export function planAskBrain({ boardActive, panelIsOpen, anchored }: {
+/** Pure: the whole decision. A page that covers the box the person is about to type in goes. */
+export function planAskBrain({ boardActive, panelIsOpen, beside }: {
   boardActive: boolean;
   panelIsOpen: boolean;
-  anchored: boolean;
+  beside: boolean;
 }): AskBrainPlan {
   if (!boardActive) return 'open-brain';
-  return panelIsOpen && !anchored ? 'compose-and-close' : 'compose';
+  return panelIsOpen && !beside ? 'compose-and-close' : 'compose';
 }
 
 /**
@@ -61,12 +59,17 @@ export function useAskBrain(): (request: AskBrainRequest) => void {
   const router = useRouter();
   const pathname = usePathname() || '';
   const canvas = useOptionalActiveCanvas();
-  const anchored = usePanelAnchored();
+  // The World's panel leaves the composer in reach, but not on a phone, where it is a sheet, nor at its full width.
+  const phone = usePhoneViewport();
+  const full = useOpenPlaceView()?.full?.on ?? false;
+  const beside = !phone && !full;
   const brain = useOptionalBrainContext();
   const boardId = canvas?.active?.sessionId ?? null;
 
   return useCallback((request: AskBrainRequest) => {
-    const plan = planAskBrain({ boardActive: boardId != null, panelIsOpen: panelOpen(pathname), anchored });
+    const panelIsOpen = panelOpen(pathname);
+    // A page that is open over the whole World, and not over this board, has no board's composer behind it.
+    const plan = planAskBrain({ boardActive: boardId != null && (!panelIsOpen || cameFromBoard(boardId)), panelIsOpen, beside });
     const prompt = request.prompt?.trim() || undefined;
 
     if (plan === 'open-brain') {
@@ -87,10 +90,10 @@ export function useAskBrain(): (request: AskBrainRequest) => void {
       anchor: { kind: 'context', label: request.label, ...(request.icon ? { icon: request.icon } : {}) },
     });
     // Closing the panel is closing the PAGE — it goes back to the board, by id, exactly as
-    // `ShellPanel`'s own close does.
+    // the panel's own close does.
     if (plan === 'compose-and-close' && boardId != null) router.push(canvasSessionPath(boardId));
     // The prompt goes into the on-screen board's composer as a draft (the person still
     // presses send) and the composer takes focus — the receiver the board registered.
     seedCanvasComposer(prompt ?? '');
-  }, [anchored, boardId, brain, pathname, router]);
+  }, [beside, boardId, brain, pathname, router]);
 }

@@ -11,6 +11,7 @@ import { promptSignInAgain, watchRejectedEditorKey } from "./auth/editorKeyGuard
 import { initActivity, trackVsix } from "./diagnostics/activity";
 import { BuilderForcePanel } from "./panels/builderforcePanel";
 import { openWorkspace } from "./workspace/openWorkspace";
+import { sessionToEnter } from "./workspace/sessionToEnter";
 import { configureWorkspaceSurfaces, notifyChatDeleted, notifyComposerCommands, refreshWorkspaceSurfaces } from "./workspace/workspaceSurface";
 import { closeComposerLaunchers, composerCommandHost, RUN_COMPOSER_COMMAND, setLauncherReportSink } from "./composerCommands/host";
 import { runRecordedComposerCommand } from "./composerCommands/recordedLineWiring";
@@ -386,8 +387,7 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
       const value = record.kind === "chat" ? { ...record, runKey: await localChatOf(context, record.id) } : record;
       return VisualizationPanel.openPlace(context, { kind: "work", record: value });
     }),
-    vscode.commands.registerCommand("builderforce.openCreationSessionItem", ({ id, focusId }: { id: string; focusId?: string }) =>
-      openWorkspace(context, undefined, { surface: "room", sessionId: id, focusId })),
+    vscode.commands.registerCommand("builderforce.openCreationSessionItem", (item: { id: string; focusId?: string }) => openSessionBoard(context, item)),
     attention.onDidChange(() => {
       // Live state moved: repaint the Sessions icons/"Running" from the held list at
       // once, and revalidate it (throttled — it repaints again only if the list moved).
@@ -457,7 +457,7 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
     onChatsChanged,
     onPlatformWrite,
     onSelectProject: (projectId) => void selectProjectById(context, projects, projectId),
-    openBoard: (sessionId) => void openWorkspace(context, undefined, { surface: "room", sessionId }),
+    openBoard: (sessionId, onDevice) => openSessionBoard(context, { id: sessionId, onDevice }),
   });
   // The `/` menu's help model follows the workspace (folders, each folder's .builderforce/builderforce.json): re-pushed to every surface.
   await pause();
@@ -534,7 +534,8 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
   // Project 360 and the project pages boot — so the bundle, its CSP and its asset
   // wiring are identical; only the `<title>` differs.
   context.subscriptions.push(
-    vscode.commands.registerCommand("builderforce.openVisualization", () => {
+    vscode.commands.registerCommand("builderforce.openVisualization", (place?: { kind?: unknown }) => {
+      if (place?.kind === "agents") return VisualizationPanel.openPlace(context, { kind: "agents" });
       // The class, not an inline `createWebviewPanel`: the webview posts `ready` at
       // module load, and only a panel that ANSWERS it ever leaves the boot screen.
       // See `src/panels/visualizationPanel.ts` for what was broken before this existed.
@@ -1470,6 +1471,12 @@ function refreshAuthBoundSurfaces(): void {
   void insights?.start();
   void diagnostics?.refresh();
   meetings?.refresh();
+}
+
+/** A session opened by its id, on its board. Signed out the person is asked to sign in first, unless this device has it. */
+async function openSessionBoard(context: vscode.ExtensionContext, { id, focusId, onDevice }: { id: string; focusId?: string; onDevice?: boolean }): Promise<void> {
+  const session = await sessionToEnter(context, id, onDevice);
+  if (session) await openWorkspace(context, undefined, { surface: "room", session, ...(focusId === undefined ? {} : { focusId }) });
 }
 
 async function signIn(context: vscode.ExtensionContext, auth: BuilderForceAuthProvider): Promise<void> {

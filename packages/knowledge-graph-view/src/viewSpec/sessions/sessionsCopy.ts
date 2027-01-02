@@ -1,25 +1,127 @@
-/** The words of the World's sessions: part of the shell's one table (`AgentWorldCopy`), kept beside what says them. */
-export interface SessionsCopy {
-    tabSessions: string;
-    emptySessions: string;
-    sessionsOnGround: string;
-    sessionsOffGround: string;
-    /** A session's way in; {name} is the session. */
-    sessionEnter: string;
-    /** The session the person is in; {name} is the session. */
-    sessionHere: string;
-    /** {n} objects are in it. */
-    sessionObjects: string;
-    sessionRunning: string;
-}
-
-export const SESSIONS_COPY_EN: SessionsCopy = {
+/** The words of the World's sessions: part of the shell's one table (`AgentWorldCopy`), kept beside what says them. `{name}` is a session. */
+export const SESSIONS_COPY_EN = {
     tabSessions: 'All sessions',
     emptySessions: 'No sessions yet',
     sessionsOnGround: 'Sessions on the ground',
     sessionsOffGround: 'Not on the ground',
+    /** A session's way in. */
     sessionEnter: 'Enter {name}',
+    /** The session the person is in. */
     sessionHere: 'You are in {name}',
     sessionObjects: 'Objects: {n}',
+    sessionLinks: 'Connections: {n}',
+    sessionAgentCount: 'Agents: {n}',
+    sessionMessages: 'Messages: {n}',
     sessionRunning: 'Agents at work',
+
+    sessionActions: 'Session actions',
+    sessionActObjects: 'Objects',
+    sessionActAgents: 'Agents',
+    sessionActChat: 'Chat',
+    sessionActGo: 'Go to',
+    sessionActRename: 'Rename',
+    sessionActResize: 'Resize',
+    sessionActMove: 'Move',
+    sessionActMerge: 'Merge',
+    /** The button in a list that opens a session's details. */
+    sessionDetailsOf: 'Details of {name}',
+
+    sessionNew: 'New session',
+    sessionStart: 'Start a session',
+    sessionName: 'Session name',
+    sessionNameHint: 'e.g. Customer success',
+    sessionColour: 'Boundary colour',
+    sessionNewHint: 'Next, choose its place in the world. Open ground lights up green.',
+    sessionChoosePlace: 'Choose a place',
+    sessionCancel: 'Cancel',
+    sessionSave: 'Save',
+    sessionDone: 'Done',
+
+    sessionPlaceHere: 'Place here',
+    sessionPlacing: 'Click to place {name}, or drag to draw its size.',
+    sessionMoving: 'Click where {name} should go.',
+    sessionOpenGround: 'Open ground',
+    sessionTakenGround: 'Taken',
+    sessionPlaced: '{name} is placed. Drag a handle to resize it, or drag inside to move it.',
+    sessionResizing: 'Drag a handle to resize {name}, or drag inside to move it.',
+    sessionShiftMerge: 'Shift-click another session to merge.',
+    sessionSize: '{w} × {h}',
+    sessionStops: 'Stops here: {reason}',
+    sessionChooseGreen: '{reason}. Choose green ground.',
+    groundWater: 'Too close to the water',
+    groundEdge: 'Past the edge of the world',
+    groundSession: 'Overlaps {name}',
+    groundOthers: 'Overlaps a session you are not in',
+    groundTown: 'Overlaps a town',
+    groundHq: 'Overlaps HQ',
+    groundKiosks: 'Overlaps the kiosks',
+    groundCity: 'Overlaps the code city',
+    groundYard: 'Overlaps the yard',
+
+    /** The same by numbers, where there is no 3D ground to point at. */
+    sessionWest: 'From the west',
+    sessionNorth: 'From the north',
+    sessionWidth: 'Width',
+    sessionDepth: 'Depth',
+    sessionFits: 'It fits here.',
+    sessionNearest: 'Nearest open ground',
+
+    sessionShared: 'Objects inside this boundary share the session. Connections can cross boundaries.',
+    sessionEmpty: 'No objects yet.',
+    sessionReading: 'Reading the session…',
+    sessionUnread: 'The session could not be read.',
+    sessionRetry: 'Try again',
+
+    sessionMergeWith: 'Merge {name} with',
+    sessionMergeClick: 'You can also click a session in the world.',
+    sessionMergeChoose: 'Choose the session to merge with {name}.',
+    sessionMergeNobody: 'There is no other session on the ground that you can merge with.',
+    sessionMergeTitle: 'Merge two sessions',
+    sessionMergeKeep: 'Which name and colour should the merged session keep?',
+    sessionMergeFacts: 'What happens',
+    sessionMergeObjects: 'All {n} objects keep their connections.',
+    sessionMergeChats: 'Both conversations become one, in the order they happened. The agents of both stay.',
+    sessionMergeAround: 'One boundary goes around both, where they stand.',
+    sessionMergeBeside: '{name} moves beside {other}.',
+    sessionMergeAway: 'Both move to the outlined open ground.',
+    sessionMergeInto: 'Merge into {name}',
+    sessionMergeOutline: 'The outline shows the merged session. Nothing changes until you choose Merge.',
+    sessionSelect: 'Select {name}',
+    sessionMergeSelected: 'Merge the two selected',
+    sessionNoRoom: 'There is no open ground large enough for both. Make some room first.',
+
+    sessionDanger: 'Danger zone',
+    sessionTakeOff: 'Remove from the ground',
+    sessionTakeOffHint: 'The objects stay in the session. The session and its conversation move to All sessions.',
+    sessionTakeOffAsk: 'Remove {name} from the ground?',
+    sessionTakeOffMore: 'The objects and connections will remain. The session and its conversation move to All sessions, where you can put it back.',
+    sessionDelete: 'Delete session',
+    sessionDeleteHint: 'Deletes the session, its objects and its conversation.',
+    sessionDeleteBusy: 'Agents are running here. Stop the run before you delete it.',
+    sessionDeleteOwner: 'Only its owner can delete it.',
+    sessionDeleteAsk: 'Delete {name}?',
+    sessionDeletes: 'This deletes',
+    sessionDeletesObjects: 'Objects: {n}. {names}',
+    sessionDeletesNone: 'No objects. The session is empty.',
+    sessionDeletesChat: 'The conversation, for everyone who shares it. Messages: {n}',
+    sessionStays: 'This stays',
+    sessionStaysMore: 'Your repository, anything already published, and the agents.',
+    sessionTypeName: 'Type {name} to confirm',
+    sessionDeleteUndo: 'Undo brings it back while Agent World is open.',
+
+    sessionUndo: 'Undo',
+    sessionKeep: 'Dismiss',
+    sessionDidMove: 'Moved {name}.',
+    sessionDidResize: 'Resized {name}.',
+    sessionDidEdit: 'Changed {name}.',
+    sessionDidTakeOff: '{name} is in All sessions.',
+    sessionDidMerge: 'Merged into {name}. Undo separates them again.',
+    sessionDidDelete: 'Deleted {name}. Undo brings it back.',
+    sessionRunningProblem: 'Agents are running in the session. Stop the run first.',
+    sessionChanged: 'The session changed since you read it. Look at it again.',
+    sessionTooLarge: 'The two sessions are too large to be one.',
+    sessionNotActive: 'This session cannot be changed here.',
+    sessionFailed: 'That did not work, and nothing was changed. Try again.',
 };
+
+export type SessionsCopy = Record<keyof typeof SESSIONS_COPY_EN, string>;

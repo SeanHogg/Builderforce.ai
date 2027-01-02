@@ -4,8 +4,9 @@
  */
 
 import { useEffect, useMemo } from 'react';
-import { useFrame, useThree } from '@react-three/fiber';
+import { useFrame } from '@react-three/fiber';
 import type { Mesh, MeshBasicMaterial } from 'three';
+import { useIdleFrames } from '../framePace';
 import { paintCss, ring } from '../overlay/OverlayLayer';
 import type { Target } from './affordances';
 import { centreOf } from './targets';
@@ -19,15 +20,18 @@ export function pulseOpacity(t: number, reducedMotion: boolean, base = 0.75, swi
     return reducedMotion ? base + swing / 2 : base + swing * Math.sin(t * 3);
 }
 
-/** Pulses these rings while any is shown (the on-demand frame loop keeps drawing only then). */
+/** Pulses these rings at the decorative pace while any is shown (the on-demand frame loop keeps drawing only then). */
 export function usePulse(meshes: readonly Mesh[], reducedMotion: boolean, base?: number): void {
-    const invalidate = useThree((s) => s.invalidate);
+    const askNext = useIdleFrames();
     useFrame(({ clock }) => {
-        const shown = meshes.filter((m) => m.visible);
-        if (shown.length === 0) return;
         const opacity = pulseOpacity(clock.elapsedTime, reducedMotion, base);
-        for (const m of shown) (m.material as MeshBasicMaterial).opacity = opacity;
-        if (!reducedMotion) invalidate();
+        let shown = false;
+        for (const m of meshes) {
+            if (!m.visible) continue;
+            (m.material as MeshBasicMaterial).opacity = opacity;
+            shown = true;
+        }
+        if (shown && !reducedMotion) askNext();
     });
 }
 

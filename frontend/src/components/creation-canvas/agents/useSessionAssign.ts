@@ -7,9 +7,19 @@ import { useErrorText } from '@/i18n/useErrorMessage';
 import { assignNames } from '@/lib/sessionAgents/assignNames';
 import { assignSessionAgent } from '@/lib/sessionAgents/assignAgent';
 import { figureIdOf } from '@/lib/sessionAgents/sessionAgentRoster';
-import { useCanvasBoardBridge } from '../canvasBoardBridge';
+import { useCanvasBoardBridge, type CanvasBoardBridge } from '../canvasBoardBridge';
 import { useAwaitingServerText } from '../hooks/useAwaitingServer';
-import { useSessionRoster } from './useSessionRoster';
+import { useSessionRoster, type RosterBoard } from './useSessionRoster';
+
+/** The session a chat gives jobs in: the board around it, or what a host knows of the open session where its chat stands beside the board. */
+export type AssignBoard = RosterBoard & Pick<CanvasBoardBridge, 'title' | 'openWorldAgent'> & {
+  /** Null when this person may not edit it. */
+  edits: object | null;
+  /** Why nobody can be given a job yet, where the session itself is not known or not within reach. Nothing is read then. `settling`: for a moment only. */
+  unavailable?: { reason: string; settling?: true };
+  /** Names that are known without the team: while it is not known, a sentence with any other stays a message. */
+  knownNames?: readonly string[];
+};
 
 /**
  * Giving an agent a job from the chat: `/assign CMO` (or just "Assign CMO"), and the same from the `/` menu's Agents tab. The menu
@@ -18,18 +28,26 @@ import { useSessionRoster } from './useSessionRoster';
  * Returns what the menu lists; undefined outside a board, and until it is known who has a job already.
  */
 export function useSessionAssign(run: (line: string) => void): PromptOptionsSessionAgents | undefined {
+  return useAssignIn(useCanvasBoardBridge(), run);
+}
+
+/** The same, in the session the caller names. */
+export function useAssignIn(board: AssignBoard | null, run: (line: string) => void): PromptOptionsSessionAgents | undefined {
   const t = useTranslations('sessionAgents');
   const tReasons = useTranslations('composerCommands.reasons');
   const errorText = useErrorText();
-  const board = useCanvasBoardBridge();
-  const { sessionId, assigned, options, team } = useSessionRoster(board);
+  const unavailable = board?.unavailable;
+  const { sessionId, assigned, options, team } = useSessionRoster(board, unavailable === undefined);
   const awaiting = useAwaitingServerText(board?.awaitingServer);
   const names = useMemo(() => assignNames(options, (area) => t(`picker.section.${area}`)), [options, t]);
   // Only these: the board is a new object on every change to it.
   const onBoard = board !== null;
   const session = board?.title ?? '';
   const openWorldAgent = board?.openWorldAgent;
+  const knownNames = board?.knownNames;
+  const waits = unavailable ? unavailable.settling === true : team === 'loading';
   const reason = !board ? undefined
+    : unavailable ? unavailable.reason
     : board.edits === null ? tReasons('cannotEdit')
       : sessionId === null ? awaiting ?? t('draftSession')
         : team === 'loading' ? t('assign.loading')
@@ -39,12 +57,12 @@ export function useSessionAssign(run: (line: string) => void): PromptOptionsSess
   const contribution = useMemo((): ComposerCommandContribution | null => {
     if (!onBoard) return null;
     // None while the team is not known: an "Assign …" line then waits for it, or is answered with the reason it could not be read.
-    const agents = team !== 'ready' ? [] : [
+    const agents = waits ? [] : unavailable || team !== 'ready' ? (knownNames ?? []).map((value) => ({ value })) : [
       ...names.agents.map(({ called }) => ({ value: called })),
       ...[...names.shared.keys(), ...names.numbered.keys()].map((name) => ({ value: name, hidden: true })),
     ];
     if (reason !== undefined || sessionId === null) {
-      return { executors: {}, agents, unavailable: { [ASSIGN_COMMAND_ID]: reason ?? '' }, ...(team === 'loading' ? { settling: [ASSIGN_COMMAND_ID] } : {}) };
+      return { executors: {}, agents, unavailable: { [ASSIGN_COMMAND_ID]: reason ?? '' }, ...(waits ? { settling: [ASSIGN_COMMAND_ID] } : {}) };
     }
     return {
       agents,
@@ -65,11 +83,11 @@ export function useSessionAssign(run: (line: string) => void): PromptOptionsSess
         },
       },
     };
-  }, [onBoard, team, names, reason, sessionId, session, t, errorText]);
+  }, [onBoard, team, unavailable, waits, knownNames, names, reason, sessionId, session, t, errorText]);
   useRegisterComposerCommands(contribution);
 
   return useMemo(() => {
-    if (!onBoard || (sessionId !== null && assigned === null)) return undefined;
+    if (!onBoard || unavailable || (sessionId !== null && assigned === null)) return undefined;
     const here = new Set(assigned?.map(({ agentRef }) => agentRef));
     const calledOf = new Map(names.agents.map(({ option, called }) => [option.ref, called]));
     // Named by the id its figure has, so the mark in the menu wears the figure's colour.
@@ -89,5 +107,5 @@ export function useSessionAssign(run: (line: string) => void): PromptOptionsSess
         if (called !== undefined) run(`/${ASSIGN_COMMAND_ID} ${called}`);
       },
     };
-  }, [onBoard, sessionId, assigned, options, names, session, reason, openWorldAgent, run, t]);
+  }, [onBoard, unavailable, sessionId, assigned, options, names, session, reason, openWorldAgent, run, t]);
 }

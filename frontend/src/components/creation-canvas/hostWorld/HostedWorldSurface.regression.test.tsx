@@ -122,6 +122,17 @@ it('regression: a node shown in the host\'s tree keeps the canvas\'s context', (
   expect(screen.getByTestId('host').textContent).toBe('canvas');
 });
 
+it('a node carried within the canvas\'s own element is given no colours again', () => {
+  const classOf = (palette?: string | null) => {
+    let place: ReturnType<typeof useCarriedNodes<'body'>>['places']['body'];
+    const Canvas = () => { place = useCarriedNodes({ body: <p /> }, palette).places.body; return null; };
+    render(<Canvas />);
+    return (place!.props as { className?: string }).className;
+  };
+  expect(classOf(null)).toBeUndefined();
+  expect(classOf('palette')).toBe('palette');
+});
+
 it('regression: what both Worlds have is the host\'s; the other\'s agents and asks are added once', () => {
   const host = asked(world, 'chat:1', 'a');
   const other = asked(joined(joined(initialWorld(), 'chat:1', 'Theirs'), 'builder', 'Builder'), 'builder', 'b');

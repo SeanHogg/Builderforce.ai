@@ -8,6 +8,7 @@ import { useRef } from 'react';
 import type { Group } from 'three';
 import { useFrame } from '@react-three/fiber';
 import type { ThemeColors } from '../../../scene/themeColors';
+import { useIdleFrames } from '../../framePace';
 import { Part } from '../landmarks/parts';
 import type { Shape } from '../worldShapes';
 import type { Triple } from '../landmarks/landmarkSites';
@@ -31,11 +32,12 @@ const HOOK_AT: Triple = [4.6, -2.8, 0];
 
 export function Cranes({ sites, colors, reducedMotion }: { sites: readonly WorkSite[]; colors: ThemeColors; reducedMotion: boolean }) {
     const jibs = useRef<(Group | null)[]>([]);
+    const askNext = useIdleFrames();
     useFrame((state) => {
         if (reducedMotion || !sites.length) return;
         const now = state.clock.getElapsedTime();
         jibs.current.forEach((jib, i) => { if (jib) jib.rotation.y = jibAngle(now, i, false); });
-        state.invalidate();
+        askNext();
     });
     return <>
         {sites.map((site, i) => <group key={i} position={[site.x, 0, site.z]} name="construction-crane">

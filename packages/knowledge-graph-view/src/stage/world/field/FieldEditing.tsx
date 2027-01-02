@@ -15,6 +15,7 @@ import type { WorldEditing } from '../../../viewSpec/worldEditing';
 import { WorldGraphContext } from '../../../viewSpec/worldGraph';
 import { WorldModeContext } from '../../../viewSpec/worldMode';
 import type { StageBus } from '../../anchor/stageBus';
+import { groundHeld } from '../../interaction/groundHold';
 import { groundUse } from '../../interaction/groundUse';
 import { useOverlayRoot } from '../../interaction/overlayRoot';
 import { stageBoxOf } from '../../interaction/stageBox';
@@ -31,6 +32,7 @@ import type { FieldObjects } from './fieldObjects';
 import type { FieldPreview } from './fieldPreview';
 import { objectsInBox, type ScreenBox } from './fieldScreen';
 import { SelectingBox } from './SelectingBox';
+import { useConnectPicks } from './useConnectPicks';
 import { useFieldSelection } from './useFieldSelection';
 import { useSettledView } from './useSettledView';
 import { worldCameraOf } from './worldCamera';
@@ -66,17 +68,23 @@ export function FieldEditing({ bus, editing, objects, preview }: { bus: StageBus
         return () => { delete box.dataset.groundUse; };
     }, [gl, use]);
 
-    // A connection waiting for its other end takes the next pick, by badge, key or click. One whose start is gone waits no more.
-    // So does an object waiting for its spot, which comes first: picking another object puts it down there and opens nothing.
-    const from = armed && objects.has(armed.from) && editing.editable ? armed : null;
-    useEffect(() => {
-        if (placingNow) return claimPicks(bus, (t) => { const [x, z] = centreOf(t); putDown(x / U, z / U); return true; });
-        return from ? claimPicks(bus, (t) => {
+    // An object waiting for its spot takes the next pick, by badge, key or click: picking another puts it down there and opens nothing.
+    useEffect(() => (placingNow ? claimPicks(bus, (t) => { const [x, z] = centreOf(t); putDown(x / U, z / U); return true; }) : undefined), [bus, placingNow, putDown]);
+    // Otherwise a connection does, for an end it still looks for: the host's tool, or one handle. A handle whose object is gone waits no more.
+    const tool = (editing.editable && editing.connecting) || null;
+    const from = !tool && armed && objects.has(armed.from) && editing.editable ? armed : null;
+    const handle = useMemo(() => from && {
+        from: from.from, cancel: () => setArmed(null),
+        pick: (id: string) => {
             setArmed(null);
-            if (live.current.editing.canConnect(from.from, t.key)) live.current.editing.connect(from.from, t.key, from.outlet);
-            return true;
-        }) : undefined;
-    }, [bus, from, placingNow, putDown]);
+            if (live.current.editing.canConnect(from.from, id)) live.current.editing.connect(from.from, id, from.outlet);
+        },
+    }, [from]);
+    const connecting = placingNow ? null : tool ?? handle;
+    useConnectPicks(bus, gl.domElement, connecting, live, preview);
+    // The tool taken in hand puts a waiting handle down.
+    const toolInHand = tool !== null;
+    useEffect(() => { if (toolInHand) setArmed(null); }, [toolInHand]);
 
     useEffect(() => {
         const box = stageBoxOf(gl.domElement);
@@ -90,7 +98,7 @@ export function FieldEditing({ bus, editing, objects, preview }: { bus: StageBus
         const ports: FieldGesturePorts = {
             gesture: (shift) => {
                 const now = live.current;
-                if (now.walking) return null;
+                if (now.walking || groundHeld(bus)) return null;
                 return groundUse(now.editing) ?? (shift || now.editing.gesture === 'select' ? 'box' : null);
             },
             cameraPointers: () => rigOf(bus)?.pointers ?? null,
@@ -127,15 +135,16 @@ export function FieldEditing({ bus, editing, objects, preview }: { bus: StageBus
         {sign && !walking ? <FieldSign bus={bus} sign={sign} /> : null}
         {people ? <PeopleCursors bus={bus} people={people} /> : null}
         <FieldGrips bus={bus} copy={copy} objects={objects} selected={editing.selected} designing={mode === 'design'}
-            hidden={walking || !!use || !editing.editable} connectable={editing.connectable} armed={from} preview={preview} ports={grips} />
+            hidden={walking || !!use || !!tool || !editing.editable} connectable={editing.connectable} armed={from} preview={preview} ports={grips} />
         <SelectingBox preview={preview} />
         {placing ? <FieldNotice key="placing" text={fillTemplate(copy.placeHint, { name: placing.name })}
             onPress={() => { const view = camera.view(); putDown(view.x, view.z); }} onCancel={() => { preview.clear(); placing.cancel(); }} /> : null}
-        {from && !placing ? <FieldNotice key="connecting" text={connectText(copy, objects, from.from)} onCancel={() => setArmed(null)} /> : null}
+        {connecting ? <FieldNotice key="connecting" text={connectText(copy, objects, connecting.from)} onCancel={connecting.cancel} /> : null}
     </>);
     return null;
 }
 
-function connectText(copy: AgentWorldCopy, objects: FieldObjects, id: string): string {
-    return fillTemplate(copy.connectPick, { name: objects.get(id)?.row.title });
+/** The next step of a connection, said where it is done. */
+function connectText(copy: AgentWorldCopy, objects: FieldObjects, from: string | null): string {
+    return from === null ? copy.connectFirst : fillTemplate(copy.connectPick, { name: objects.get(from)?.row.title });
 }

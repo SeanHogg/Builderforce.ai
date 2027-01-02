@@ -222,7 +222,8 @@ export async function projectedRecordsOf(db: Db, tenantId: number, boardIds: rea
 
 /**
  * Pure: the boards one successful board write may have touched — the first UUID in the request path
- * (`/:id`, `/:id/graph`, …) and the id a creating route answers with (`id`, `sessionId`, `session.id`).
+ * (`/:id`, `/:id/graph`, …) and the id a creating route answers with (`id`, `sessionId`, `session.id`),
+ * and the second board of a merge (`mergedSessionId`), which goes to the archive or comes back from it.
  * A guess that is not a board of the tenant reconciles to nothing, so over-naming is harmless.
  */
 export function touchedBoardIds(path: string, responseBody: unknown): string[] {
@@ -231,7 +232,7 @@ export function touchedBoardIds(path: string, responseBody: unknown): string[] {
   if (fromPath) ids.add(fromPath.toLowerCase());
   const body = responseBody && typeof responseBody === 'object' ? responseBody as Record<string, unknown> : {};
   const nested = body.session && typeof body.session === 'object' ? (body.session as Record<string, unknown>).id : undefined;
-  for (const candidate of [body.id, body.sessionId, nested]) {
+  for (const candidate of [body.id, body.sessionId, nested, body.mergedSessionId]) {
     if (isLocalId(candidate)) ids.add(candidate.toLowerCase());
   }
   return [...ids];

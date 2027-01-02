@@ -17,6 +17,7 @@ import type {
 import { CLIENT_REPORTED_EVIDENCE } from '../../../domain/sync/occurredAtGate';
 import { hashSyncPayload } from '../../../domain/sync/syncProtocol';
 import { tombstonePayload } from '../../sync/tombstone';
+import { isMergedMessageId } from '../mergedMessageId';
 
 /** The device id a server-originated Canvas record is attributed to (no client pushed it). */
 export const SERVER_CANVAS_DEVICE_ID = 'server-canvas';
@@ -25,8 +26,11 @@ export const SERVER_CANVAS_DEVICE_ID = 'server-canvas';
 export const PLATFORM_ACTOR = 'platform';
 
 export type ProjectedCanvasType = 'canvas-board' | 'canvas-object' | 'canvas-edge' | 'canvas-timeline';
-/** The append-only type: projected once, never rewritten, never tombstoned. */
+/** The append-only type: projected once, never rewritten, and tombstoned only with the merge that added it. */
 const APPEND_ONLY_TYPE: ProjectedCanvasType = 'canvas-timeline';
+const boardOf = (payload: unknown): unknown => (payload as { boardId?: unknown } | null)?.boardId;
+const isMergedMessage = (payload: unknown): boolean =>
+  isMergedMessageId((payload as { clientMessageId?: unknown } | null)?.clientMessageId);
 
 /** One record the board's rows say should exist. A `deleted` one is a tombstone. */
 export interface DesiredCanvasRecord {
@@ -175,7 +179,9 @@ export function desiredBoardRecords(
  * Pure: the writes that bring the projection in line with the board. A record already projected
  * under ANOTHER destination is left to that destination (its owner keeps writing it). A transcript
  * message is append-only: created when missing, never updated (a device-pushed message keeps the
- * payload its push stored, so it is not written twice) and never tombstoned.
+ * payload its push stored, so it is not written twice) and never tombstoned. The one exception is a
+ * message that a merge copied in from another session: it goes when the merge is taken back, and stays
+ * like every other when the whole board is deleted.
  */
 export function planCanvasProjection(
   desired: readonly DesiredCanvasRecord[],
@@ -208,9 +214,11 @@ export function planCanvasProjection(
       version: current.version + 1,
     });
   }
+  const deletedBoards = new Set<unknown>(desired.filter((record) => record.entityType === 'canvas-board' && record.deleted).map((record) => record.clientEntityId));
   for (const current of existing) {
     const key = recordKey(current.entityType, current.clientEntityId);
-    if (wanted.has(key) || current.deletedAt !== null || current.destinationKey !== scopeKey || current.entityType === APPEND_ONLY_TYPE) continue;
+    if (wanted.has(key) || current.deletedAt !== null || current.destinationKey !== scopeKey) continue;
+    if (current.entityType === APPEND_ONLY_TYPE && (!isMergedMessage(current.payload) || deletedBoards.has(boardOf(current.payload)))) continue;
     // A row the board no longer has: tombstone it (`tombstonePayload` keeps the boardId pull finds it by).
     changes.push({
       entityType: current.entityType as ProjectedCanvasType,

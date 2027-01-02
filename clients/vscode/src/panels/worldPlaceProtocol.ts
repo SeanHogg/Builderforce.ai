@@ -20,11 +20,14 @@ export type WorldPlace = { kind: "work"; record: WorldWorkRecord } | { kind: Pro
   { kind: "health" } |
   { kind: "changes"; path?: string } |
   { kind: "audit"; codeAnalysis: CodeAnalysisComparison } |
-  { kind: "needsYou" } | { kind: "chats" } |
+  { kind: "needsYou" } | { kind: "chats" } | { kind: "sessions" } | { kind: "agents" } |
   { kind: "knowledge"; section: KnowledgeSection } |
   { kind: "marketplace" } |
   /** The plans, API keys and installed agents that answer the chat. */
   { kind: "connections" };
+
+/** The World's own tabs a person asks for by name. They are no place to be at: each opens in front of what is open, and that stays. */
+export const tabOfPlace = ({ kind }: WorldPlace): "sessions" | "agents" | undefined => (kind === "sessions" || kind === "agents" ? kind : undefined);
 
 /** The places that need no project, which the World may ask the host to open (and localize) by name. */
 const HOST_PLACES: Readonly<Record<string, WorldPlace>> = {

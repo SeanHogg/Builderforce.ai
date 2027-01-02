@@ -34,6 +34,7 @@ import { ProjectedCaptions } from './captions/ProjectedCaptions';
 import { ChipLayer } from './labels/ChipLayer';
 import { applyCaptionTransform, groundAffine, type Affine2 } from './captions/transform';
 import { bindContextLoss } from './contextLoss';
+import { pageFrameCost, useIdleFrames } from './framePace';
 import { frameFailures, onFrameDrawn, onFrameFailure } from './frameFailure';
 import { coverProbe, fogProbe } from './frameProbe';
 import { StageInteraction } from './overlay/StageInteraction';
@@ -54,6 +55,8 @@ export interface StageProps {
     paint: MarkPaint | null;
     /** Null, or one built for another MarkSet generation: the stage waits (nothing interactive until they match). */
     placement: Placement | null;
+    /** Which city the placement is of: in the World the camera stays where it is when another city stands there. */
+    city?: string | undefined;
     colors: ThemeColors | null;
     width: number;
     /** The box height of a `fill` frame; a `document` frame sizes itself to its content at `width` (the page scrolls). */
@@ -110,6 +113,9 @@ function useRendererInputs(r: StageRenderer, p: Inputs, changed: () => void): vo
 
 interface SceneProps { renderer: StageRenderer; rig: RigController; inputs: Inputs; captions: RefObject<HTMLDivElement | null>; onContextLost?: (() => void) | undefined; onRenderError?: ((error: Error) => void) | undefined }
 
+/** Before every other frame callback (they run by priority, lowest first). */
+const FIRST_IN_FRAME = -1000;
+
 /** A matrix no real transform equals: the first frame always writes. */
 const unwritten = (): Affine2 => ({ a: NaN, b: NaN, c: NaN, d: NaN, e: NaN, f: NaN });
 
@@ -161,8 +167,7 @@ function StageScene({ renderer, rig, inputs, captions, canvasLabel, onContextLos
         const unbind = bindOrbitKeys(canvas, rig, invalidate);
         return () => { unsubscribe(); unbind(); };
     }, [gl, rig, invalidate, canvasLabel]);
-    const motionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-    useEffect(() => () => { if (motionTimer.current) clearTimeout(motionTimer.current); }, []);
+    const askNext = useIdleFrames();
     // Reused every frame: no allocation in the loop.
     const scratch = useMemo(() => ({ view: { pxPerWorld: 1, dpr: 1 } as StageView, affine: unwritten(), last: unwritten() }), []);
     const draw = ({ scene }: RootState) => {
@@ -189,8 +194,10 @@ function StageScene({ renderer, rig, inputs, captions, canvasLabel, onContextLos
         // The label fade (next frame) and decorative motion (the pulse, ≤ 30 fps, only while visible and allowed).
         const delay = renderer.motionDelay(t);
         if (delay === 0) { invalidate(); return; }
-        if (delay !== null && !motionTimer.current) motionTimer.current = setTimeout(() => { motionTimer.current = null; invalidate(); }, delay);
+        if (delay !== null) askNext(delay);
     };
+    // First in the frame, so the measure holds all of it.
+    useFrame(pageFrameCost.begin, FIRST_IN_FRAME);
     const failures = useMemo(frameFailures, []);
     const painted = useRef<Placement | null>(null);
     const warmed = useRef(false);
@@ -274,7 +281,7 @@ export function Stage(p: StageProps) {
         bus.settle();
         bus.invalidate();
     }, [renderer, bus, dpr]);
-    const rig = useRig(placement, width, height, p.reducedMotion, box, settle, p.onWheelStep);
+    const rig = useRig(placement, width, height, p.reducedMotion, box, settle, p.onWheelStep, isWorldLevel(placement) ? p.city : undefined);
     rigRef.current = rig;
     // A layout effect: it runs before `useRig`'s passive effects (a resize re-fit) of the same commit read `motionMs`.
     useLayoutEffect(() => { rig.motionMs = p.reducedMotion ? 0 : TWEEN_MS; }, [rig, p.reducedMotion]);

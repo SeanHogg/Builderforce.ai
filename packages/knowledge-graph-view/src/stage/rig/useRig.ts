@@ -12,6 +12,6 @@ import type { Placement } from '../types';
 
 export { homeKeyOf, panZoomOf };
 
-export function useRig(placement: Placement | null, width: number, height: number, reducedMotion: boolean, box: RefObject<HTMLElement | null>, onSettle: () => void, wheelStep?: (dir: 1 | -1) => void): RigController {
-    return useStageRig({ placement, width, height, reducedMotion, box, onSettle, wheelStep, zoomStepFields: ZOOM_STEP_FIELDS, usePanZoom: usePanZoomRegistration });
+export function useRig(placement: Placement | null, width: number, height: number, reducedMotion: boolean, box: RefObject<HTMLElement | null>, onSettle: () => void, wheelStep?: (dir: 1 | -1) => void, subject?: string): RigController {
+    return useStageRig({ placement, width, height, reducedMotion, box, onSettle, wheelStep, subject, zoomStepFields: ZOOM_STEP_FIELDS, usePanZoom: usePanZoomRegistration });
 }

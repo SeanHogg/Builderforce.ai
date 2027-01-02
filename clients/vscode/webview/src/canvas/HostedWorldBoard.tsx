@@ -2,12 +2,13 @@ import { memo, useEffect, useMemo, useState } from 'react';
 import type { BoardState } from '@builderforce/knowledge-graph-view';
 import { CreationCanvas } from '@/components/creation-canvas/CreationCanvas';
 import { HostWorldProvider } from '@/components/creation-canvas/hostWorld/hostWorldContext';
+import { HostedWorldGround } from '@/components/creation-canvas/hostWorld/HostedWorldGround';
 import { post } from '../bridge/vscodeBridge';
 import { makeT } from '../chat/chatLabels';
 import { CanvasBoundary } from '../screens/CanvasBoundary';
 import type { HostedBoardProps } from '../visualization/useHostedBoard';
 import { OTHER_WORKSPACE } from './BoardAuthNotice';
-import { HostScopeProviders } from './HostScopeProviders';
+import { HostProjectScope, HostRoomProviders } from './HostScopeProviders';
 import { useBoardAuth } from './useBoardAuth';
 
 /** Stands in for a board that failed: the World then says so for everything the board would have given it. */
@@ -22,6 +23,7 @@ function BoardCrashed({ onCrashed }: { onCrashed: (crashed: boolean) => void }) 
 /**
  * THE SESSION'S BOARD UNDER THE EDITOR'S WORLD: the same canvas as on the web, reading and saving the session through the same API
  * with the same permissions, conflicts and undo. It draws no World of its own: it hands the World everything through `ports`.
+ * Round it, and where it cannot be drawn, is the ground it stands on: the person's sessions and the towns (`HostedWorldGround`).
  */
 export const HostedWorldBoard = memo(function HostedWorldBoard({ init, session, ports, world, log, onState }: HostedBoardProps) {
   const { state: phase, retry } = useBoardAuth(session, init.signedIn, init.tenantId);
@@ -37,14 +39,16 @@ export const HostedWorldBoard = memo(function HostedWorldBoard({ init, session, 
     return { phase: phase === 'ready' && crashed ? 'crashed' : phase };
   }, [phase, crashed, again, elsewhere, retry, signIn]);
   useEffect(() => { onState(state); }, [onState, state]);
-  if (phase !== 'ready' || !session) return null;
-  return <CanvasBoundary fallback={<BoardCrashed onCrashed={setCrashed} />} resetKey={session.id}
+  const drawn = phase === 'ready' ? session : undefined;
+  // With the workspace on its way or out of reach the World says so. Signed out there are this device's own sessions.
+  const readable = phase === 'ready' || phase === 'none' || phase === 'signedOut';
+  return <HostProjectScope project={init.project}><HostedWorldGround ports={ports} sessionId={drawn?.id} readable={readable}>{drawn && <CanvasBoundary fallback={<BoardCrashed onCrashed={setCrashed} />} resetKey={drawn.id}
     notice={init.labels['world.boardFailed'] ?? "This session's objects cannot be worked on here now."} retryLabel={init.labels['canvas.retry'] ?? 'Try again'}>
-    <HostScopeProviders projectId={init.project?.id ?? null}>
+    <HostRoomProviders>
       <HostWorldProvider ports={ports} world={world} log={log}>
-        <CreationCanvas key={session.id} sessionId={session.id} persistence={session.durable === false ? 'local' : 'server'}
-          initialFocusId={session.focusId} focusRequest={session.focusRequest} />
+        <CreationCanvas key={drawn.id} sessionId={drawn.id} persistence={drawn.durable === false ? 'local' : 'server'}
+          initialFocusId={drawn.focusId} focusRequest={drawn.focusRequest} />
       </HostWorldProvider>
-    </HostScopeProviders>
-  </CanvasBoundary>;
+    </HostRoomProviders>
+  </CanvasBoundary>}</HostedWorldGround></HostProjectScope>;
 });

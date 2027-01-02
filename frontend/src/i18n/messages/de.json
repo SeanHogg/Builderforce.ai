@@ -1172,6 +1172,7 @@
       "keySearch": "Suchen",
       "keyWorld": "Die ganze Welt",
       "keyTowns": "Von Idee bis Reichweite",
+      "keyEither": "{first} oder {second}",
       "keyUp": "Eine Ebene nach oben",
       "keyMenu": "Vollständiges Menü öffnen oder einklappen",
       "version": "Version {version}",
@@ -1350,7 +1351,8 @@
       "team": "Team",
       "customers": "Kunden",
       "money": "Geld",
-      "campaigns": "Kampagnen"
+      "campaigns": "Kampagnen",
+      "city": "Stadt & HQ"
     },
     "section": {
       "work": "Arbeit",
@@ -2279,6 +2281,9 @@
       "statusStopped": "Gestoppt",
       "statusIdle": "Nicht gestartet",
       "noWebPreview": "Keine Webvorschau",
+      "elsewhereTitle": "In diesem Tab läuft eine andere App",
+      "elsewhereHint": "Ein Tab führt immer nur eine App aus. Wenn du diese startest, wird die andere beendet.",
+      "runHere": "Diese App starten",
       "noWebPreviewHint": "Diese Anwendung wird ohne öffentlich erreichbare Webseite ausgeführt.",
       "openWorldAgents": "Agenten in der Welt öffnen",
       "startingTitle": "Deine Vorschau startet…",
@@ -24195,7 +24200,9 @@
       "unknown": "Hier heißt kein Agent {name}.",
       "which": "Mehrere Agenten heißen {name}. Es wurde keiner zugewiesen. Wähle einen:",
       "loading": "Deine Agenten werden noch geladen. Eine „Assign“-Zeile wird beantwortet, sobald sie da sind.",
-      "notLoaded": "Deine Agenten konnten nicht geladen werden. Lade die Seite neu und versuche es noch einmal."
+      "notLoaded": "Deine Agenten konnten nicht geladen werden. Lade die Seite neu und versuche es noch einmal.",
+      "noSession": "Keine Sitzung ist geöffnet. Öffne eine in der Welt, dann können Agenten darin arbeiten.",
+      "unreachable": "Dein Arbeitsbereich ist gerade nicht erreichbar. Versuche es gleich noch einmal."
     },
     "create": {
       "title": "Neuer Agent",
@@ -24211,7 +24218,10 @@
     },
     "picker": {
       "title": "Agenten",
-      "intro": "Wähle einen Agenten, um festzulegen, was er in dieser Sitzung tut, ihn auszuführen und seine Arbeit zu prüfen.",
+      "empty": "Hier arbeitet noch kein Agent. Weise einen zu, sag, was er hier tut, und führe ihn aus.",
+      "assign": "＋ Agent zuweisen",
+      "back": "Zurück",
+      "runningNow": "Läuft gerade",
       "search": "Agenten suchen",
       "section": {
         "idea": "Idee",
@@ -24226,8 +24236,21 @@
         "specialists": "Spezialisten"
       },
       "noArea": "Noch ohne Bereich",
-      "assigned": "Hat hier eine Aufgabe",
-      "free": "Hier noch ohne Aufgabe",
+      "duty": {
+        "own": "Deiner, in {area}",
+        "builtin": "Arbeitet in {area}"
+      },
+      "seat": {
+        "unreadable": "Der Zugriff ist nicht lesbar. Speichere ihn erneut.",
+        "both": "Ändert {changes}, liest {reads} Objekte",
+        "edit": "{changes, plural, one {Ändert # Objekt} other {Ändert # Objekte}}",
+        "read": "{reads, plural, one {Liest # Objekt} other {Liest # Objekte}}",
+        "none": "Kein Zugriff auf Objekte",
+        "emptyEdit": "Kann ändern, was du hinzufügst",
+        "emptyRead": "Kann lesen, was du hinzufügst",
+        "emptyNone": "Kein Zugriff auf das, was du hinzufügst",
+        "asksFirst": "{line}, fragt vorher"
+      },
       "none": "Kein Agent passt dazu.",
       "run": {
         "running": "Arbeitet",
@@ -24257,6 +24280,7 @@
         "validate": "Prüfen"
       },
       "viewOnly": "Du kannst diesen Agenten ansehen. Zum Ändern oder Ausführen brauchst du Bearbeitungsrechte für die Sitzung.",
+      "giveTask": "Eine Aufgabe geben",
       "cannotRun": "Du kannst ändern, was {name} hier tut. Zum Ausführen von {name} brauchst du Ausführungsrechte für die Sitzung.",
       "cancelStart": "Abbrechen",
       "stale": "Der neueste Stand konnte nicht geladen werden. Neuer Versuch läuft.",
@@ -24303,7 +24327,7 @@
       "seeResult": "Ansehen, was {name} getan hat",
       "checking": "Ergebnis wird geprüft…",
       "check": "Ergebnis prüfen",
-      "cannotRun": "{name} kann in dieser App nicht laufen",
+      "makeApp": "Eine andere App erstellen, in der {name} laufen kann",
       "answer": "Auf die Anfrage von {name} antworten",
       "saveResult": "Ergebnis erneut speichern",
       "savingResult": "Ergebnis wird gespeichert…",
@@ -24315,7 +24339,7 @@
       "placeholder": "Zum Beispiel: Mach aus den Kundennotizen einen einseitigen Plan und halte ihn aktuell.",
       "readOnly": "Mit diesem Zugriff kann {name} die Sitzung ansehen, aber nichts ändern. Die Antwort besteht dann nur aus Text.",
       "model": "Modell",
-      "modelAuto": "Standard des Arbeitsbereichs"
+      "modelAuto": "Für jede Aufgabe gewählt"
     },
     "acceptance": {
       "title": "Fertig, wenn",
@@ -24328,12 +24352,13 @@
     },
     "access": {
       "title": "Worauf er zugreifen darf",
-      "default": "Alles in der Sitzung",
+      "default": "Objekte in dieser Sitzung",
+      "defaultLevel": "Zugriff auf alle Objekte",
       "level": {
-        "none": "Nicht sichtbar",
-        "read": "Lesen",
-        "edit": "Ändern",
-        "ask": "Ändern, fragt dich vorher"
+        "none": "Kein Zugriff",
+        "read": "Kann lesen",
+        "edit": "Kann ändern",
+        "ask": "Kann ändern, fragt dich vorher"
       },
       "gone": "Ein Objekt, das nicht mehr in der Sitzung ist",
       "objectLevel": "Zugriff auf {object}",
@@ -24358,7 +24383,7 @@
       "criteria": "{count, plural, =0 {Keine Prüfpunkte} one {# Prüfpunkt} other {# Prüfpunkte}}",
       "objects": "{count, plural, =0 {keine eigenen Regeln} one {# Objekt mit eigener Regel} other {# Objekte mit eigener Regel}}",
       "model": "Modell",
-      "modelAuto": "Standard des Arbeitsbereichs",
+      "modelAuto": "Für jede Aufgabe gewählt",
       "explain": {
         "new": "Für {name} ist in dieser Sitzung noch nichts gespeichert.",
         "unsaved": "Diese Änderungen sind noch nicht gespeichert. Ein Lauf verwendet den gespeicherten Stand.",
@@ -24392,6 +24417,9 @@
         "agent_not_declared": "{name} wurde nicht gestartet: Die App deklariert diesen Agenten nicht mehr.",
         "not_yours": "Du kannst {name} in dieser Sitzung nicht ausführen.",
         "app_failed": "{name} wurde nicht gestartet: Die App konnte nicht starten. Öffne die App, um den Grund zu sehen.",
+        "app_stopped": "{name} wurde nicht gestartet: Die App wurde gestoppt oder durch eine andere ersetzt, bevor sie bereit war. Führe {name} erneut aus.",
+        "not_assigned": "{name} wurde nicht gestartet: Der Agent ist dieser Sitzung nicht mehr zugewiesen. Speichere, was er hier tut, um ihn wieder zuzuweisen.",
+        "author_may_not_run": "{name} wurde nicht gestartet: Die Aufgabe hier wurde zuletzt von jemandem gespeichert, der keine Agenten ausführen darf. Speichere sie erneut und führe {name} dann aus.",
         "timed_out": "{name} wurde nicht gestartet: Der Start der App hat zu lange gedauert. Öffne die App, um den Grund zu sehen.",
         "no_preview": "{name} wurde nicht gestartet: Diese App ist eine Stimme oder ein Modell und läuft nie als App.",
         "nothing_to_run": "{name} wurde nicht gestartet: Die App hat noch nichts, was laufen kann. Baue zuerst etwas darin.",
@@ -24435,6 +24463,7 @@
       "nothing": "{name} ist hier noch nicht gelaufen, es gibt also nichts zu prüfen.",
       "stillOpen": "{name} ist noch nicht fertig. Das Ergebnis wird am Ende geprüft.",
       "unsaved": "{name} ist fertig, aber das Ergebnis konnte nicht gespeichert werden. Lass dieses Fenster offen und versuche es erneut.",
+      "lost": "Das Ergebnis von {name} konnte nicht gespeichert werden, und ein neuer Versuch hilft nicht: {reason}",
       "changedSince": "{name} hat die Sitzung nach dieser Prüfung geändert. Prüfe das Ergebnis erneut.",
       "ended": {
         "succeeded": "{name} ist fertig.",
@@ -24468,7 +24497,7 @@
       "title": "Gefahrenbereich",
       "hint": "Entfernt {name} aus dieser Sitzung: die Aufgabe, den Zugriff und die Prüfpunkte. Was in der Sitzung entstanden ist, bleibt.",
       "running": "{name} arbeitet noch. Stoppe den Lauf, bevor du den Agenten aus dieser Sitzung entfernst.",
-      "remove": "Aus dieser Sitzung entfernen",
+      "remove": "Aus der Sitzung entfernen",
       "confirm": "{name} aus dieser Sitzung entfernen? Aufgabe, Zugriff und Prüfpunkte werden gelöscht."
     },
     "ask": {
@@ -24584,6 +24613,7 @@
     "noRun": "Es wurde nichts gesendet: Dieser Agent hat in dieser Sitzung keinen offenen Lauf.",
     "workforceRefused": "Die Belegschaft hat das nicht angenommen: Sie ist gestoppt, über dem Budget oder von diesem Agenten läuft nichts, das sich abbrechen ließe.",
     "workforceHeading": "Belegschaft",
+    "workforceElsewhere": "In diesem Tab läuft eine andere App, und ein Tab führt immer nur eine App aus. Starte diese App in ihrer Vorschau, um ihre Agenten hier zu starten.",
     "workforceNoRun": "Starte die App in ihrer Vorschau, um ihre Agenten hier zu starten.",
     "workforceStarting": "Die Belegschaft wird gestartet…",
     "workforceStarted": "Die Teamleitung hat die Ziele: das Team legt los.",
@@ -25425,6 +25455,7 @@
       "promptModel": "Was soll ich an {name} prüfen?",
       "promptDrawing": "Was soll ich an der Zeichnung {name} prüfen?",
       "noticeModel": "{name} als 3D-Modell gelesen — {facets, number} Facetten",
+      "noticeModelRefused": "{name} wurde als Datei hinzugefügt, nicht als 3D-Modell. {reason}",
       "noticeDrawing": "{name} als CAD-Zeichnung gelesen",
       "noticeDiagram": "{name} liegt als {notation}-Diagramm in der Sitzung",
       "noticeDiagramConverted": "{name} war eine {source}-Zeichnung – als bearbeitbares {notation}-Diagramm eingelesen",
@@ -30964,6 +30995,7 @@
           "importBefore": "Der Raum davor steht unverändert in der Liste unten.",
           "importLeft": "„{name}“ wurde nicht übernommen, weil du in einen anderen Raum gewechselt hast. Wähle die Datei erneut aus.",
           "importDropped": "Weggelassen, weil ihre Modelle nicht gespeichert werden konnten: {n}.",
+          "importOutside": "Weggelassene Bilder und Modelle, weil sie nicht zu deinen Uploads gehören: {n}.",
           "replaceFailed": "Das Büro konnte nicht geöffnet werden. Versuche es erneut.",
           "importLeftOut": "Zu groß oder beweglich und deshalb in diesem Büro weggelassen: {names}.",
           "refusal": {
@@ -31420,10 +31452,11 @@
       "add": "Objekt hinzufügen",
       "select": "Mehrere auswählen",
       "draw": "Zeichnen",
-      "map": "Karte von oben",
+      "systems": "Systeme",
+      "map": "Karte",
       "tools": "Fragen und Zeitleiste",
       "toolsMenu": "Werkzeuge",
-      "connectHint": "Zwei Objekte auswählen, um sie zu verbinden",
+      "connectHint": "Zwei Objekte zum Verbinden wählen",
       "connectPair": "{from} mit {to} verbinden",
       "connected": "{from} ist bereits mit {to} verbunden",
       "clear": "Auswahl aufheben",
@@ -33275,6 +33308,7 @@
     "serviceFailed": "{service} wurde mit einem Fehler beendet.",
     "runInBrowser": "In deinem Browser ausführen",
     "runInBrowserHint": "Startet die Dienste der App in diesem Tab, mit eigener Datenbank. Nichts läuft auf einem Server.",
+    "elsewhere": "In diesem Tab läuft eine andere App, und ein Tab führt immer nur eine App aus. Wenn du diese erneut startest, wird die andere beendet.",
     "stopped": "Die App wurde beendet – der Editor hat die Browser-Laufzeitumgebung übernommen. Führe sie erneut aus, um sie hier zu sehen.",
     "detached": "Alle Dienste sind von dieser Vorschau getrennt – der Container läuft weiter. Verbinde einen wieder, um ihn hier zu sehen.",
     "serviceState": {
@@ -33300,6 +33334,7 @@
       "noContainerPreview": "Kein Container stellt eine Live-Vorschau bereit.",
       "blueprintUnavailable": "Der App-Blueprint konnte nicht gelesen werden.",
       "runtimeUnavailable": "Die Laufzeitumgebung konnte nicht starten.",
+      "runtimeInUse": "Ein Agent arbeitet gerade in der laufenden App. Starte diese, sobald er fertig ist.",
       "superseded": "Ein neuerer Lauf hat diesen ersetzt.",
       "staleClient": "Ein Teil von Builderforce konnte nicht geladen werden: Eine neuere Version wurde bereitgestellt, oder du bist offline. Die Seite lädt von selbst neu, wenn das hilft – falls nicht, lade sie neu, sobald du online bist."
     }
@@ -33945,7 +33980,6 @@
     "title": "Canvas: {name}",
     "selectAria": "Canvas auswählen",
     "canvases": "Canvas",
-    "untitled": "Unbenannter Canvas",
     "unsavedLabel": "Noch nicht gespeichert",
     "unsavedHint": "In diesem Browser gespeichert",
     "recentLabel": "Zuletzt",
@@ -34081,7 +34115,6 @@
     "pendingNeedsRole": "Diese Canvas liegen nur in diesem Browser. Um sie in diesem Workspace zu speichern, ist mindestens die Rolle „Mitwirkender“ erforderlich.",
     "pendingBadge": "Noch nicht gespeichert",
     "boardsFailed": "Die Sitzungen auf diesem Gerät konnten nicht geladen werden.",
-    "untitled": "Unbenannter Canvas",
     "signedOutSubtitle": "Die Sitzungen, die du in diesem Browser begonnen hast. Melde dich an, um sie zu behalten und alles zu sehen, was dein Workspace erstellt hat.",
     "startLocalCanvas": "+ Canvas starten",
     "media": {
@@ -34205,7 +34238,6 @@
     "renameAria": "Diese Sitzung umbenennen",
     "nameKept": "„{title}“ heißt eine Sitzung ohne Namen, daher wurde der Name nicht geändert.",
     "closeAria": "Diese Sitzung schließen (sie bleibt unter „Alle Sitzungen“)",
-    "untitled": "Unbenannter Canvas",
     "draft": "Entwurf",
     "draftHint": "Nur in diesem Browser gespeichert – melde dich an, um es zu behalten",
     "signInToKeep": "Melde dich an, um deine Arbeit zu behalten",
@@ -34215,7 +34247,6 @@
     "connecting": "Verbindung wird hergestellt…"
   },
   "shellPanel": {
-    "crumb": "Workspace",
     "title": "Panel"
   },
   "slideOutPanel": {
@@ -45156,6 +45187,7 @@
     "launch": "Agenten starten",
     "hint": "Die eigenen Agenten der App aus ihrem Manifest. Nichts läuft, bis Sie ihnen Arbeit geben.",
     "failed": "Die Agenten konnten nicht starten: {message}",
+    "notRunning": "Diese App läuft nicht, daher haben ihre Agenten keinen Ort zum Arbeiten. Starte sie in ihrer Vorschau und danach die Agenten.",
     "noModel": "Dieser Start hat keine KI-Ressource, daher erreichen seine Agenten kein Modell. Füge dem Manifest eine `ai`-Ressource hinzu."
   },
   "composerCommands": {
@@ -45753,11 +45785,31 @@
     "offerSessionAgents": "die Agenten der Sitzung",
     "offerTowns": "die Städte",
     "townsHeading": "Städte",
+    "placeBack": "Zurück zu {name}",
+    "placeWider": "Breiter",
+    "placeNarrower": "Schmaler",
+    "townSign": "Stadt {name}",
+    "townSignAccount": "Mein Konto",
+    "codeTools": "Fragen, Farbe und Höhe",
     "offerControls": "Rückgängig, Teilen und das Sitzungsmenü",
     "offerSessions": "deine Sitzungen auf dem Gelände",
     "absentOnWeb": "Öffne builderforce.ai, um das zu nutzen.",
     "tabSessions": "Alle Sitzungen",
     "emptySessions": "Noch keine Sitzungen",
+    "tabSystems": "Systeme und einzelne Objekte",
+    "tabMap": "Weltkarte",
+    "emptySystems": "Noch keine Objekte auf dem Boden",
+    "emptyMap": "Noch steht nichts auf dem Boden",
+    "systemsFind": "Objekt suchen",
+    "systemNamed": "System {name}",
+    "systemsIndependent": "Einzelne Objekte",
+    "systemSelect": "Alles in {name} auswählen",
+    "systemSelectAll": "Alle auswählen",
+    "systemsNone": "Kein Objekt hat diesen Namen",
+    "groundFly": "Zu {name} fliegen",
+    "mapHint": "Wählen Sie einen Ort oder ein Objekt, um dorthin zu fliegen.",
+    "mapHere": "Sie blicken hierhin",
+    "connectFirst": "Wählen Sie das erste Objekt oder drücken Sie Esc.",
     "sessionsOnGround": "Sitzungen auf dem Gelände",
     "sessionsOffGround": "Nicht auf dem Gelände",
     "sessionEnter": "{name} betreten",

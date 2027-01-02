@@ -1,0 +1,37 @@
+/* What is done to a session, in the World's left panel. Tokens only, so it follows either theme. */
+
+.aw-session { display: grid; gap: 10px; min-width: 0; align-content: start; font-size: 13px; line-height: 1.45; color: var(--bf-text); overflow-wrap: anywhere; }
+.aw-session p, .aw-session h3, .aw-session h4 { margin: 0; }
+.aw-session h3 { font-size: 14px; }
+.aw-session h4 { font-size: 12px; color: var(--bf-text-muted); }
+.aw-session section { display: grid; gap: 8px; min-width: 0; }
+.aw-session ul { display: grid; gap: 4px; margin: 0; padding-inline-start: 18px; }
+.aw-session .ds-btn { min-height: max(32px, var(--bf-touch-min, 0px)); }
+.aw-session__facts { color: var(--bf-text-muted); }
+.aw-session__problem { padding: 8px 10px; border: 1px solid var(--bf-danger); border-radius: 8px; }
+
+.aw-session ul.aw-session__objects, .aw-session ul.aw-session__choices { padding: 0; list-style: none; }
+.aw-session__objects .ds-btn, .aw-session__choices .ds-btn { width: 100%; height: auto; justify-content: flex-start; gap: 8px; white-space: normal; text-align: start; }
+.aw-session__choices i, .aw-session__keep i { flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--session-tone); }
+
+.aw-session__form { display: grid; gap: 10px; }
+.aw-session__form label { display: grid; gap: 4px; min-width: 0; font-size: 12px; color: var(--bf-text-muted); }
+.aw-session__form input:not([type='range']) {
+  box-sizing: border-box; width: 100%; min-width: 0; min-height: max(34px, var(--bf-touch-min, 0px)); padding: 4px 8px; font: inherit; font-size: 13px;
+  color: var(--bf-text); background: var(--bf-surface-2); border: 1px solid var(--bf-border); border-radius: 6px;
+}
+.aw-session__form input:focus-visible, .aw-session__keep input:focus-visible { outline: 2px solid var(--stage-focus, var(--bf-accent)); outline-offset: 1px; }
+.aw-session__hue { display: flex; align-items: center; gap: 10px; min-height: max(32px, var(--bf-touch-min, 0px)); }
+.aw-session__hue i { flex: none; width: 26px; height: 26px; border: 1px solid var(--bf-border); border-radius: 6px; }
+.aw-session__hue input { flex: 1; min-width: 0; min-height: 32px; accent-color: var(--bf-accent); }
+.aw-session__numbers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.aw-session__acts { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.aw-session__keep { display: grid; gap: 4px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.aw-session__keep legend { padding: 0 0 6px; }
+.aw-session__keep label { display: flex; align-items: center; gap: 8px; min-height: max(34px, var(--bf-touch-min, 0px)); padding: 4px 10px; border: 1px solid var(--bf-border); border-radius: 8px; cursor: pointer; }
+.aw-session__keep label:has(input:checked) { border-color: var(--bf-accent); background: var(--bf-accent-soft); }
+
+@media (pointer: coarse) {
+  .aw-session .ds-btn, .aw-session__form input:not([type='range']), .aw-session__hue, .aw-session__hue input, .aw-session__keep label { min-height: 44px; }
+}

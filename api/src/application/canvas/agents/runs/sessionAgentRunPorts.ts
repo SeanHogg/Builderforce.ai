@@ -35,5 +35,7 @@ export interface SessionAgentRunStore {
   addControl(tenantId: number, runId: number, input: { message: string; sentBy: string }, now: Date): Promise<number>;
   /** Mark messages the host says it has given the agent. */
   acknowledgeControls(tenantId: number, runId: number, ids: readonly number[], now: Date): Promise<void>;
+  /** Take back the messages the host has not said it delivered: the run was cancelled, so nobody will. They end as cancelled. */
+  withdrawControls(tenantId: number, runId: number, now: Date): Promise<void>;
   objects(sessionId: string, ids: readonly string[]): Promise<ReviewedObject[]>;
 }

@@ -131,6 +131,23 @@ describe('playSession (the one Play every door calls)', () => {
     expect(launchWorkforce).toHaveBeenCalledWith('p6', run, { start: true });
   });
 
+  it('regression: a card is played by its own run, never by the run of another card of the project', async () => {
+    const { held } = launched({ state: 'accepted', active: true });
+    vi.mocked(launchWorkforce).mockResolvedValue({ ok: true, launched: held as never, already: false });
+    const publish = (siteId: string, run: RunSession) => {
+      publishActiveRun({ projectId: 'p8', siteId, session: run, declined: [], blueprint: null });
+      cleanups.push(() => withdrawActiveRun('p8', run));
+    };
+    const play = playSession('p8', () => publish('other', session()), { waitMs: 1_000, siteId: 'mine' });
+    await play.started;
+    expect(launchWorkforce).not.toHaveBeenCalled();
+    const mine = session();
+    publish('mine', mine);
+    expect((await play.played)?.status).toBe('active');
+    expect(launchWorkforce).toHaveBeenCalledTimes(1);
+    expect(launchWorkforce).toHaveBeenCalledWith('p8', mine, { start: true });
+  });
+
   it('a start that throws cancels the Play', async () => {
     const play = playSession('p7', () => { throw new Error('no runtime'); }, { waitMs: 1_000 });
     await expect(play.started).rejects.toThrow('no runtime');

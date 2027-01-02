@@ -19,21 +19,26 @@ import { useEmulation } from '@/lib/EmulationContext';
 import { useSidebarCollapse } from '@/lib/useSidebarCollapse';
 import { NavCountsProvider } from '@/lib/navCounts';
 import { ShellIndex } from './shell/ShellIndex';
-import { ShellPanel } from './shell/ShellPanel';
+import { PlaceInWorld } from './shell/PlaceInWorld';
 import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
+import { PlaceOverWorldProvider } from '@/lib/canvas/placeOverWorld';
+import { useRememberWorld, useShownRoute, useWorldAddress } from '@/lib/canvas/worldAddress';
 // A reference page whose title is DATA (a diagnostic, named by the API catalog)
 // tells the panel what to call it; the provider is the wire between them and has
-// to sit above BOTH the panel and the page it frames.
+// to sit above BOTH the panel's view and the page it frames.
 import { ReferenceChromeProvider } from '@/lib/referenceChrome';
 import { isCanvasInvitationRoute } from '@/lib/shellRouting';
-import { hasWorldHeader, isStageRoute, isWorldRoute, panelOpen } from '@/lib/workbenchPolicy';
+import { WorldStageProvider } from './creation-canvas/stage/worldStage';
+import { WorldStageHost } from './creation-canvas/stage/WorldStageHost';
+import { hasWorldHeader, isBoardRoute, isStageRoute, isWorldRoute } from '@/lib/workbenchPolicy';
 import { lensChromeForRoute, lensForRoute } from '@/lib/canvasLens';
 
 function CanvasLoading() {
   const t = useTranslations('creationCanvas');
   // Over the whole World the board waits hidden: it neither says it is loading nor takes half the World's width.
-  if (isWorldRoute(usePathname() ?? '')) return null;
-  return <div role="status" style={{ flex: 1, display: 'grid', placeItems: 'center' }}>{t('loading')}</div>;
+  if (isWorldRoute(useShownRoute())) return null;
+  // `relative`: its word stands over a World that is held.
+  return <div role="status" style={{ position: 'relative', flex: 1, display: 'grid', placeItems: 'center' }}>{t('loading')}</div>;
 }
 
 /** The board itself: a chunk that cannot be loaded says so on the stage and leaves the shell around it alone. */
@@ -41,6 +46,9 @@ const CanvasStage = requiredSurface(() => dynamic(
   () => import('./canvas/CanvasStage').then((module) => module.CanvasStage),
   { ssr: false, loading: CanvasLoading },
 ));
+
+/** The whole World as its own page draws it, for a page that is open over it. */
+const WholeWorldPage = requiredSurface(() => dynamic(() => import('@/app/create/CanvasWorldClient'), { ssr: false }));
 
 /**
  * Off the first paint too: the roster renders nothing until a board is on the stage and its
@@ -73,14 +81,14 @@ function isFullScreenRoute(pathname: string | null): boolean {
  *
  * Left panel: the person's SESSIONS. Centre: the board, mounted once and kept.
  * Footer: the TEAM — the always-on seats beside the humans you invited. Every
- * other destination arrives as a panel OVER the board rather than as a page that
- * replaces it, which is the one corollary the rest of the PRD is downstream of:
+ * other destination opens in the World's left panel (`PlaceInWorld`) rather than as a page that
+ * replaces the World, which is the one corollary the rest of the PRD is downstream of:
  * a route may change what is on screen, it may never unmount the stage.
  */
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { emulation } = useEmulation();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, tenant } = useAuth();
 
   // Project pages force icon-only mode. Everywhere the collapsed rail keeps the canvas
   // spacious, which §3.2 calls the default posture for real work; the open menu lies over it.
@@ -91,31 +99,29 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   // opening a page no longer throws it away — see CanvasStage.
   const canvas = useOptionalActiveCanvas();
   const stageActive = canvas?.active != null && canvas.stageHosted;
-  const onStage = isStageRoute(pathname ?? '');
+  // A page of the workbench is a place in the World: it opens in the World's own left panel, over the session the person was in or
+  // over the whole World, and the shell round it is that World's. So the chrome asks for the screen on show, and only the page
+  // itself for the address.
+  useRememberWorld();
+  const world = useWorldAddress();
+  const shown = world ?? pathname ?? '';
+  const placed = world !== null && world !== pathname;
+  const onStage = isStageRoute(shown);
   // The lens this route presents its board through decides whether the operator rail is
   // drawn at all — read off the registry, never a path comparison here.
   // Read once: the rail , the phone's bottom nav
   // and the team footer each follow their own flag.
-  const lensChrome = lensChromeForRoute(pathname ?? '');
+  const lensChrome = lensChromeForRoute(shown);
   // The page brings the World's header: the route says so, so the first frame is already laid out for it.
-  const mergeHeader = hasWorldHeader(pathname ?? '');
+  const mergeHeader = hasWorldHeader(shown);
   const [headerSlot, setHeaderSlot] = useState<HTMLDivElement | null>(null);
   const [headerAttention, setHeaderAttention] = useState(false);
   const lensHidesSidebar = lensChrome != null && !lensChrome.shellSidebar;
-  // A workbench destination is a PANEL, whether or not a board happens to be on
-  // the stage yet. Gating this on `stageActive` is what made the same route
-  // render as two different products: a drawer when you had a canvas open and a
-  // full-bleed page when you did not, with a different width, index and way out
-  // each time. `LastBoardBridge` puts a board under it — restored or fresh — so
-  // "the panel slides over a board that stays mounted" stays literally true; the
-  // one frame before it lands is an empty stage, not a different layout.
-  // Still `stageHosted`: the shells that have no stage at all (the embed tree,
-  // marketing chrome) must not sprout one.
-  // The whole World is the one destination that is not a panel: it takes the content area, edge to edge.
-  const wholeWorld = isWorldRoute(pathname ?? '');
-  const panelHosted = (canvas?.stageHosted ?? false) && !wholeWorld && panelOpen(pathname ?? '');
-  // From the first frame, so a board restored behind the page never moves the page to another branch.
-  const split = stageActive || panelHosted || (wholeWorld && (canvas?.stageHosted ?? false));
+  // The whole World takes the content area, edge to edge.
+  const wholeWorld = isWorldRoute(shown);
+  // From the first frame, so a board restored behind the page never moves the page to another branch; and on a board's own address
+  // before it is up, so the ONE World stays where it is between the whole World and a session.
+  const split = stageActive || placed || ((wholeWorld || isBoardRoute(shown)) && (canvas?.stageHosted ?? false));
   // The page, with the ONE catch-all invitation over it: a signed-out visitor
   // whose read on this route was refused sees why an account matters, centred in
   // a dismissible modal rather than wedged into whatever corner a full-screen
@@ -150,7 +156,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         // ON A PHONE A STAGE OR THE WORLD IS AN APP SCREEN: the page's own header is the only one, and the
         // shell draws none, not even the brand cell. Applied in `globals.css` under the SAME
         // `max-width: 767px` the bottom nav uses, which is the navigation there.
-        {...(mergeHeader || (onStage && !isCanvasInvitationRoute(pathname ?? '')) ? { 'data-phone-chrome': 'stage' } : {})}
+        {...(mergeHeader || (onStage && !isCanvasInvitationRoute(shown)) ? { 'data-phone-chrome': 'stage' } : {})}
         // A LENS THAT DRAWS NO RAIL. `globals.css` collapses the nav column and hides the
         // sidebar under this attribute, keeping the header row; the sidebar stays MOUNTED
         // so switching back to the canvas lens does not rebuild it.
@@ -183,22 +189,24 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             {/* The header that takes the shell's controls is the board's or the whole World's page. */}
             <BoardHeaderSlot.Provider value={mergeHeader ? setHeaderSlot : null}>
             <BoardHeaderAttention.Provider value={headerAttention}>
+            <WorldStageProvider hosted={canvas?.stageHosted ?? false}>
+            <PlaceOverWorldProvider over={placed}>
             {split ? (
-              // Stage + panel. The board keeps its place in the tree in BOTH
-              // states, which is the entire mechanism: React only preserves a
-              // component that stays mounted at the same position, so the stage
-              // must never be moved between branches to make room for a page.
-              // `panelHosted` joins the condition so the split is the layout
-              // from the FIRST frame: entering it a commit later, once the
-              // bridge has a board, would remount the panel and every page
-              // inside it.
-              <div className="stage-split" data-panel={panelHosted ? 'open' : 'closed'}>
+              // The board keeps its place in the tree in EVERY state, which is the
+              // entire mechanism: React only preserves a component that stays mounted
+              // at the same position, so the stage must never be moved between
+              // branches to make room for a page. `placed` joins the condition so the
+              // split is the layout from the FIRST frame: entering it a commit later,
+              // once the bridge has a board, would remount the page.
+              <div className="stage-split">
+                {/* The ONE World of the whole World's page and of every board: first and always here, so it goes on between them. */}
+                <WorldStageHost shown={onStage || world !== null} whose={tenant ? String(tenant.id) : null} />
                 <CanvasStage />
-                {panelHosted ? (
-                  <ShellPanel>
-                    {page}
-                  </ShellPanel>
-                ) : (
+                {placed ? <>
+                  {/* Over the whole World, whose own page is not on screen: the same one. */}
+                  {wholeWorld && <div className="stage-split__full" data-edge="bleed"><WholeWorldPage /></div>}
+                  <PlaceInWorld world={world}>{page}</PlaceInWorld>
+                </> : (
                   // Either a stage route — whose page component renders nothing,
                   // it only registers the board — or a route that keeps the whole
                   // screen (the IDE, a project). Both want the page in flow beside
@@ -215,14 +223,16 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 {page}
               </>
             )}
+            </PlaceOverWorldProvider>
+            </WorldStageProvider>
             </BoardHeaderAttention.Provider>
             </BoardHeaderSlot.Provider>
           </main>
         </NavCountsProvider>
       </div>
-      {/* The team, always on the footer — §3.3. It decides its own visibility. Over the whole World no board is
-          on show for its chips to join, and the team is behind the header's People. */}
-      {(lensChrome?.shellTeamBar ?? !wholeWorld) && <TeamBar />}
+      {/* The team, always on the footer — §3.3. It decides its own visibility. In the World the team is behind the
+          header's People, a page open over it or not. */}
+      {(lensChrome?.shellTeamBar ?? !wholeWorld) && !placed && <TeamBar />}
       {/* Usage meters and version + Terms/Privacy live in the sidebar
           (`Sidebar`'s own footer row) rather than floating over the board
           here — see its own doc. */}

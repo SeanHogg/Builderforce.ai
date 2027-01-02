@@ -108,6 +108,11 @@ export function primarySessionApp(apps: readonly SessionApp[]): SessionApp | nul
   return apps.find((app) => app.primary) ?? apps[0] ?? null;
 }
 
+/** The card that stands for a workspace: of the cards that hold it (a card and its copies), the one the App surface runs, or the first. */
+export function cardOfWorkspace(nodes: ReadonlyArray<BoardNode>, workspaceId: string | number): string | undefined {
+  return primarySessionApp(sessionApps(nodes).filter((app) => String(app.store.id) === String(workspaceId)))?.nodeId;
+}
+
 /**
  * Whether a NEW app of `modality` becomes the one the App surface runs.
  *

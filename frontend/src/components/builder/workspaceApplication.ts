@@ -103,8 +103,10 @@ export function createWorkspaceApplication(
     }, { requested: true, targets: [RUN_TARGETS.browser] });
     if (!result.ok) {
       const [first] = result.declined;
+      // This application's own starts wait for one another, so what replaced this one is another app's: nothing of this one is coming up.
+      const taken = first?.code === 'superseded';
       // The decline's own words (what threw, which service) travel with its code: the surface words the code and shows them.
-      return { ok: false as const, code: first?.code ?? 'runtimeUnavailable', ...(first?.detail ? { detail: first.detail } : {}), declined: result.declined };
+      return { ok: false as const, code: first?.code ?? 'runtimeUnavailable', ...(first?.detail ? { detail: first.detail } : {}), ...(taken ? { taken } : {}), declined: result.declined };
     }
     if (requested !== generation) {
       await result.session.stop();
@@ -113,7 +115,7 @@ export function createWorkspaceApplication(
     session = result.session;
     publishActiveRun({ projectId, ...(siteId !== undefined && { siteId }), session, declined: result.declined, blueprint: null });
     const unserve = serveRuntimeToolsFromThisTab();
-    const unregister = registerRunRestart(projectId, { restart: restartForAgents, manifestFiles: readManifestFiles, stop: async () => { await stopRun(); } });
+    const unregister = registerRunRestart(projectId, { restart: restartForAgents, manifestFiles: readManifestFiles, stop: async () => { await stopRun(); } }, siteId);
     hosting = () => { unserve(); unregister(); };
     unsubscribe = session.onState(() => changed(session));
     changed(session);

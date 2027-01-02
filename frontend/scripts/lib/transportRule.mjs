@@ -91,7 +91,6 @@ const ORIGIN_ALLOWED = new Set(['lib/apiOrigin.ts']);
 
 const CACHE_ALLOWED = new Map([
   ['infrastructure/http/readThrough.ts', 'It is the shared cache implementation.'],
-  ['lib/meshPreviewCache.ts', 'Bounded computational geometry memoization, not an API response cache.'],
   ['lib/pendingWork.ts', 'Single-flight for destructive local-draft claims; it stores no HTTP read result.'],
   ['domains/canvas/infrastructure/localFirst/boardRecord.ts', 'Single-flight for creating a board on this device; it stores no HTTP read result.'],
   ['lib/creation/animation/frameDecode.ts', 'A 24-entry LRU of DECODED images (ImageBitmap), not an API response cache: eviction closes the bitmap, which a read-through cache cannot do, and a failed decode is dropped so the next ask retries.'],

@@ -29,6 +29,9 @@ import { attachPreviewSignals } from './previewSignals';
 import { loadWebcontainers } from './webcontainersPackage';
 import { measureFiles, setPreviewRunningProbe, timeWrite } from './writeTiming';
 import { DEFAULT_RELAY_URL, assertSupportedRelayUrl, explainRelayFailure } from './relayDiagnosis';
+import { RuntimeInUse } from './runtimeErrors';
+
+export { RuntimeInUse };
 
 /**
  * The relay page, at a PATH on the shared preview host — the only form that host serves (its bare
@@ -119,14 +122,6 @@ async function revoke(previous: PreviewRuntimeOwner): Promise<boolean> {
     return false;
   } finally {
     clearTimeout(timer);
-  }
-}
-
-/** Taking the runtime would end work somebody waits for, and nobody agreed to that. */
-export class RuntimeInUse extends Error {
-  constructor() {
-    super('The browser runtime is in use by a running agent.');
-    this.name = 'RuntimeInUse';
   }
 }
 

@@ -2,7 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 import { ProjectScopeProvider, type ProjectScopeHost } from '@/lib/ProjectScopeContext';
 import { LiveSessionProvider } from '@/lib/live/LiveSessionContext';
 import { PinsProvider } from '@/lib/widgets/PinsProvider';
-import { post } from '../bridge/vscodeBridge';
+import { post, type InitData } from '../bridge/vscodeBridge';
 
 /**
  * The shell state the web canvas reads, mounted for the editor.
@@ -18,16 +18,21 @@ import { post } from '../bridge/vscodeBridge';
  * which applies it and re-posts `init`. "Which project?" is still answered by the one
  * resolution in `lib/projectScopeResolution.ts`.
  */
-export function HostScopeProviders({ projectId, children }: { projectId: number | null; children: ReactNode }) {
+export function HostScopeProviders({ project, children }: { project: InitData['project']; children: ReactNode }) {
+  return <HostProjectScope project={project}><HostRoomProviders>{children}</HostRoomProviders></HostProjectScope>;
+}
+
+/** Which project is selected. It needs no board: what is started from the World's ground belongs to that project too. */
+export function HostProjectScope({ project, children }: { project: InitData['project']; children: ReactNode }) {
+  const id = project?.id ?? null, name = project?.name ?? '';
   const host = useMemo<ProjectScopeHost>(
-    () => ({ projectId, select: (id) => post('project.select', { projectId: id }) }),
-    [projectId],
+    () => ({ projectId: id, project: id === null ? null : { id, name }, select: (next) => post('project.select', { projectId: next }) }),
+    [id, name],
   );
-  return (
-    <ProjectScopeProvider host={host}>
-      <LiveSessionProvider>
-        <PinsProvider>{children}</PinsProvider>
-      </LiveSessionProvider>
-    </ProjectScopeProvider>
-  );
+  return <ProjectScopeProvider host={host}>{children}</ProjectScopeProvider>;
+}
+
+/** The live room and the pinned widgets, which a board alone reads. */
+export function HostRoomProviders({ children }: { children: ReactNode }) {
+  return <LiveSessionProvider><PinsProvider>{children}</PinsProvider></LiveSessionProvider>;
 }

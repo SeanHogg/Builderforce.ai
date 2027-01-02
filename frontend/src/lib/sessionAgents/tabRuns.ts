@@ -28,6 +28,13 @@ export interface UnsavedResult {
   saving: boolean;
 }
 
+/** How a run ended, which the API will never store: the run is gone, or this person may not write it. */
+export interface DiscardedResult {
+  runId: number;
+  /** What the API answered: whoever shows it words it in the reader's language. */
+  error: unknown;
+}
+
 interface HeldResult extends UnsavedResult {
   /** Tries again to store it. */
   save: () => Promise<boolean>;
@@ -39,6 +46,7 @@ const waits = new Map<string, AbortController>();
 const hosted = new Map<number, HostedRun>();
 const hostedByAgent = new Map<string, number>();
 const unsaved = new Map<string, HeldResult>();
+const discarded = new Map<string, DiscardedResult>();
 const listeners = new Set<() => void>();
 
 const keyOf = (sessionId: string, agentRef: string) => `${sessionId}|${agentRef}`;
@@ -128,6 +136,7 @@ export function addHosted(sessionId: string, agentRef: string, runId: number, ru
   hosted.set(runId, run);
   hostedByAgent.set(key, runId);
   unsaved.delete(key);
+  discarded.delete(key);
   changed();
 }
 
@@ -177,7 +186,20 @@ export function forgetUnsaved(runId: number): void {
   }
 }
 
-/** Try to store the result again. Answers the run it belongs to once it is stored, else null. */
+/** The run's result is lost for good: it is not offered again, and `error` is kept to say why. The agent's next run clears it. */
+export function discardResult(sessionId: string, agentRef: string, runId: number, error: unknown): void {
+  const key = keyOf(sessionId, agentRef);
+  if (unsaved.get(key)?.runId === runId) unsaved.delete(key);
+  discarded.set(key, { runId, error });
+  changed();
+}
+
+/** The agent's last result, when it was lost. */
+export function useDiscardedResult(sessionId: string, agentRef: string): DiscardedResult | null {
+  return useSyncExternalStore(subscribe, () => discarded.get(keyOf(sessionId, agentRef)) ?? null, () => null);
+}
+
+/** Try to store the result again. Answers the run it belongs to once it is stored, else null: it can be tried again, or was discarded. */
 export async function saveUnsaved(sessionId: string, agentRef: string): Promise<number | null> {
   const key = keyOf(sessionId, agentRef);
   const held = unsaved.get(key);
@@ -185,12 +207,16 @@ export async function saveUnsaved(sessionId: string, agentRef: string): Promise<
   const saving = { ...held, saving: true };
   unsaved.set(key, saving);
   changed();
-  const stored = await held.save();
-  // A new run may have taken its place meanwhile.
-  if (unsaved.get(key) === saving) {
-    if (stored) unsaved.delete(key);
-    else unsaved.set(key, held);
+  let settled = false;
+  try {
+    settled = await held.save();
+  } finally {
+    // A new run may have taken its place meanwhile. A try that threw can be made again too.
+    if (unsaved.get(key) === saving) {
+      if (settled) unsaved.delete(key);
+      else unsaved.set(key, held);
+    }
+    changed();
   }
-  changed();
-  return stored ? held.runId : null;
+  return settled && discarded.get(key)?.runId !== held.runId ? held.runId : null;
 }

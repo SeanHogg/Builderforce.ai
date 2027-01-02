@@ -1,7 +1,8 @@
 /** A host that draws the World itself always fills the whole contract, with its board or with the reason there is none. */
 import { describe, expect, it, vi } from 'vitest';
 import { AGENT_WORLD_COPY_EN as copy } from './agentWorldCopy';
-import { hostedWorldContract, placesOfBoth, type BoardPhase, type BoardState, type BoardWorld } from './hostedBoard';
+import { hostedWorldContract, placesOfBoth, type BoardPhase, type BoardState, type BoardWorld, type WorldGround } from './hostedBoard';
+import type { WorldSessions } from './sessions/worldSessions';
 import { WORLD_CAPABILITIES, worldAbsences } from './worldHostContract';
 
 const REASONS: Record<BoardPhase, string> = { none: 'noSession', connecting: 'connecting', ready: 'connecting', failed: 'unreachable', signedOut: 'signedOut', crashed: 'failed' };
@@ -29,6 +30,15 @@ describe('hostedWorldContract', () => {
     it('regression: what the host knows better than the words for its phase is what is said', () => {
         const state: BoardState = { phase: 'failed', text: 'Signed in to another workspace.', action: { label: 'Do it', run } };
         expect(hostedWorldContract(null, state).notices).toEqual([{ id: 'board', tone: 'problem', text: 'Signed in to another workspace.', actions: [{ id: 'failed', label: 'Do it', run }] }]);
+    });
+
+    it('regression: the sessions and the towns stand without a board too; sessions that cannot be read name the reason', () => {
+        const towns: WorldGround['towns'] = [], sessions = { list: [], entered: null } as unknown as WorldSessions;
+        const contract = hostedWorldContract(null, stateOf('signedOut'), {}, { towns, sessions, flight: {} });
+        expect(contract.towns).toBe(towns);
+        expect(contract.sessions).toBe(sessions);
+        expect([...worldAbsences(contract)]).toEqual([['signedOut', WORLD_CAPABILITIES.filter(name => name !== 'sessions' && name !== 'towns')]]);
+        expect(hostedWorldContract(null, stateOf('failed'), {}, { towns, sessions: null, flight: {} }).sessions).toEqual({ notOffered: 'unreachable' });
     });
 
     it('regression: with the board every capability is the board\'s, its office and what it has to tell too', () => {

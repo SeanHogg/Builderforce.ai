@@ -2,10 +2,11 @@
  * An open place in the World's left panel: the way back to its town, how wide it stands, Close, its name, and the host's page under
  * it. Behind another panel it is hidden and not removed, so what a person was doing in it is there when that panel is closed.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type DragEvent } from 'react';
 import { Icon } from '@builderforce/design-system/react';
 import { fillTemplate } from '../../template';
 import type { AgentWorldCopy } from '../agentWorldCopyTypes';
+import type { WorldCrumb } from '../worldGraph';
 import type { WorldPlaceView } from './worldPlaceView';
 import './placePanel.css';
 
@@ -14,12 +15,16 @@ export interface PlacePanelProps {
     view: WorldPlaceView;
     /** It is in front. */
     shown: boolean;
-    /** Where Back goes, by name: the town, or the World. */
-    backTo: string;
-    onBack(): void;
+    /** The town it stands in, as the trail has it: where Back goes. Absent ⇒ back to the World. */
+    town?: WorldCrumb | undefined;
+    onTown(depth: number): void;
+    onWorld(): void;
 }
 
-export function PlacePanel({ copy, view: { key, title, icon, note, actions, pageSlot, full, onClose }, shown, backTo, onBack }: PlacePanelProps) {
+const keep = (event: DragEvent) => event.stopPropagation();
+
+export function PlacePanel({ copy, view: { key, title, icon, note, actions, pageSlot, full, onClose }, shown, town, onTown, onWorld }: PlacePanelProps) {
+    const backTo = town?.name ?? copy.worldCrumb, onBack = town ? () => onTown(town.depth) : onWorld;
     const heading = useRef<HTMLHeadingElement>(null);
     const was = useRef<string>(undefined);
     useEffect(() => {
@@ -49,7 +54,8 @@ export function PlacePanel({ copy, view: { key, title, icon, note, actions, page
                 <div className="aw-place__name"><h2 ref={heading} tabIndex={-1}>{title}</h2>{note ? <small>{note}</small> : null}</div>
                 {actions ? <div className="aw-place__actions">{actions}</div> : null}
             </header>
-            <div ref={pageSlot} className="aw-place__page" data-testid="agent-world-place-page" />
+            {/* What is dragged over the page or dropped on it is the page's, and not the ground's behind it. */}
+            <div ref={pageSlot} className="aw-place__page" data-testid="agent-world-place-page" onDragEnter={keep} onDragLeave={keep} onDragOver={keep} onDrop={keep} />
         </section>
     );
 }

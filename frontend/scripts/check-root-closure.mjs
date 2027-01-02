@@ -45,6 +45,9 @@
  * got easier; only the noise around it went away.
  *
  * Deliberate raises, so a name in the baseline always has an argument:
+ *   +2 files (2027-01-01, one World for `/create` and every session) — `creation-canvas/stage/worldStage.tsx`, the store that
+ *     `AppShell` provides above both the page and the boards, and `WorldStageHost.tsx`, which draws what it holds. They import
+ *     React alone: the World itself loads with the page or the board that hands it over.
  *   +1 file (2027-01-01, the World has no site header, so Help lists the site's pages) — `lib/publicMenus.ts`, a split of
  *     `MarketingHeader`, which draws those menus at first paint. Help's own rows (`navigation/HelpSite.tsx`) load when it opens.
  *   +1 file (2027-01-01, the Account and Help menus return the keyboard) — `ui/useMenuFocus.ts`, the one focus rule of the World's

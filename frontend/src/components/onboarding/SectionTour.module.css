@@ -9,5 +9,6 @@
 .button { min-height:36px; padding:6px 14px; border:1px solid var(--border,rgba(255,255,255,.2)); border-radius:var(--radius-md); background:transparent; color:var(--text-primary); font:inherit; font-size:var(--font-size-small); font-weight:700; cursor:pointer; }
 .primary { border-color:transparent; background:var(--accent); color:var(--text-on-accent); }
 .nav { display:flex; gap:8px; margin-left:auto; }
-@media (max-width:600px) { .card { right:16px!important; left:16px!important; bottom:calc(16px + env(safe-area-inset-bottom))!important; width:auto; } }
+/* It stands above the phone's menu, and scrolls when a large text size leaves it no room. */
+@media (max-width:600px) { .card { --tour-below:calc(16px + max(var(--mobile-nav-height,0px),env(safe-area-inset-bottom,0px))); right:16px!important; left:16px!important; bottom:var(--tour-below)!important; width:auto; max-height:calc(100dvh - var(--tour-below) - 16px); overflow:auto; } }
 @media (prefers-reduced-motion:reduce) { .spotlight { transition:none; } }

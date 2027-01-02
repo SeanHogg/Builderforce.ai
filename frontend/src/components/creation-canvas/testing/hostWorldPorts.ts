@@ -9,4 +9,4 @@ export const hostOffice = (over: Partial<HostOffice> = {}): HostOffice => ({
 
 /** The ports of a host that draws the World itself. */
 export const hostWorldPorts = (over: Partial<HostWorldPorts> = {}): HostWorldPorts =>
-  ({ publish: vi.fn<HostWorldPorts['publish']>(), setBox: vi.fn(), openChat: vi.fn(), askBrain: vi.fn(), office: hostOffice(), ...over });
+  ({ publish: vi.fn<HostWorldPorts['publish']>(), setGround: vi.fn(), setBox: vi.fn(), openChat: vi.fn(), askBrain: vi.fn(), office: hostOffice(), ...over });

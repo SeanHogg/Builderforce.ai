@@ -26,7 +26,9 @@ export function useTownFlights({ town, places, room, sessions, rig, away, comeOu
     const list = (asked: WorldVisit) => setGoTo(town.townOf(asked));
     useWorldVisit(visit, { rig, away, comeOut, groundOf, whole, list: noWebgl && towns ? list : undefined, onVisited });
     const there = spot != null && !visit;
-    useTownLeft(rig, { there, ground: there ? groundOf(town.townOf(spot) ?? spot.within ?? spot.town) : null, entered: sessions?.entered, onLeft: onLeftTown });
+    // The city is listed in a town and stands elsewhere: it is left by leaving its own ground.
+    const apart = there && places.some((row) => row.town?.ground && row.town.place === spot.town);
+    useTownLeft(rig, { there, ground: there ? groundOf(apart ? spot.town : town.townOf(spot) ?? spot.within ?? spot.town) : null, entered: sessions?.entered, onLeft: onLeftTown });
     const shown = useCallback(() => setGoTo(null), []);
     return useMemo(() => (towns?.length ? { heading, list: towns, goTo, shown } : undefined), [heading, towns, goTo, shown]);
 }

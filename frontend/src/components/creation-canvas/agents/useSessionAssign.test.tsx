@@ -12,9 +12,10 @@ vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')
 const api = vi.hoisted(() => ({ list: vi.fn(), save: vi.fn() }));
 vi.mock('@/lib/sessionAgentsApi', () => ({ sessionAgentsApi: api }));
 const roster = vi.hoisted(() => ({ members: [] as unknown[] }));
-vi.mock('@/lib/team/useTeamRoster', () => ({ useTeamRoster: () => roster }));
+const readTeam = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/team/useTeamRoster', () => ({ useTeamRoster: (read?: boolean) => { readTeam(read); return roster; } }));
 
-import { useSessionAssign } from './useSessionAssign';
+import { useAssignIn, useSessionAssign, type AssignBoard } from './useSessionAssign';
 
 const member = (id: string, name: string, seat: string | null) => ({
   kind: 'agent', id, name, role: null, availability: 'available', avatarUrl: null, seat, domain: null, alwaysOn: false, locked: false,
@@ -120,4 +121,33 @@ it('regression: a change to the board that this does not read leaves the menu an
   board = { ...board, notice: vi.fn() };
   rerender();
   expect(result.current).toBe(before);
+});
+
+const beside = (patch: Partial<AssignBoard>): AssignBoard => ({
+  sessionId: `beside-${++count}`, title: 'Launch plan', persistence: 'server', agentNodes: [], edits: {}, knownNames: ['CMO'], ...patch,
+});
+const showBeside = (board: AssignBoard) => renderHook(() => ({ menu: useAssignIn(board, run), commands: useComposerCommandContributions() }), { wrapper: ComposerCommandsProvider }).result;
+
+it('regression: a chat beside the board gives the job in the session it names', async () => {
+  const board = beside({}), result = showBeside(board);
+  await waitFor(() => expect(result.current.commands.executors.assign).toBeDefined());
+  await act(() => result.current.commands.executors.assign!({ agent: 'CMO' }));
+  expect(api.save).toHaveBeenCalledExactlyOnceWith(board.sessionId, expect.objectContaining({ agentRef: 'seat:growth' }));
+});
+
+it('regression: where the session is not within reach nothing is read, and only the names that are known anyway are names', () => {
+  readTeam.mockClear();
+  const away = showBeside(beside({ unavailable: { reason: 'not now' } })).current;
+  expect(away.commands).toMatchObject({ unavailable: { assign: 'not now' }, agents: [{ value: 'CMO' }] });
+  expect(away.commands.settling).toBeUndefined();
+  expect(away.menu).toBeUndefined();
+  const asking = showBeside(beside({ unavailable: { reason: 'a moment', settling: true } })).current;
+  expect(asking.commands).toMatchObject({ settling: ['assign'], agents: [] });
+  expect(readTeam).not.toHaveBeenCalledWith(true);
+  expect(api.list).not.toHaveBeenCalled();
+});
+
+it('regression: a team that could not be read leaves the names that are known anyway', () => {
+  Object.assign(roster, { members: [], failed: true });
+  expect(showBeside(beside({})).current.commands.agents).toEqual([{ value: 'CMO' }]);
 });

@@ -10,13 +10,14 @@ import type { AgentWorldLandmark, AgentWorldRow } from '../../viewSpec/agentWorl
 import { WorldActivityContext, type WorldActivity } from '../../viewSpec/worldActivity';
 import { U } from '../../compute/tasks/placement/levelGeometry';
 import { BOARD_CAPTION_Y, BOARD_CAPTION_Z, boardPadFor } from './board/boardLayout';
+import { hqAt } from './build/hqAt';
 import { hqCaptionAt, hqDesignOf, type HqRoomSize } from './hq/hqLayout';
 import { WorkspaceSiteContext } from './hq/siteContext';
 import { KIOSK, kioskStands } from './kiosk/kioskLayout';
 import { landmarkAnchors, type LandmarkAnchor, type Triple } from './landmarks/landmarkSites';
 import { rowsIn, type PlaceGroup } from './placeRegistry';
 import { slottedCount } from './field/placedSlots';
-import { TOWN_SIGN_TOP, townSignAt, townStands } from './towns/townStands';
+import { buildingSignAt, townSignAt, townStands } from './towns/townStands';
 
 /** One place object's anchor. A landmark's is a `LandmarkAnchor` (its `group` is `'landmark'`). */
 export interface PlaceAnchor {
@@ -37,8 +38,6 @@ export interface PlaceAnchor {
 
 /** A fenced area's name stands this high over the middle of its far fence, design units. */
 const FRAME_CAPTION_Y = 0.9;
-/** The air between a town's sign or a building's roof and its plate, design units. */
-const TOWN_LABEL_GAP = 0.25;
 
 const scaled = ([x, y, z]: readonly [number, number, number], unit: number): Triple => [x * unit, y * unit, z * unit];
 
@@ -46,17 +45,13 @@ export function isLandmarkAnchor(anchor: PlaceAnchor): anchor is LandmarkAnchor 
     return anchor.group === 'landmark';
 }
 
-/** A town's anchor stands on its sign, and a building's on its roof. */
+/** A town's sign hangs at its south edge, and a building's at the front of its tile: neither covers what it names. */
 function townAnchors(places: readonly AgentWorldRow[], unit: number): PlaceAnchor[] {
-    return townStands(places).flatMap((town): PlaceAnchor[] => {
-        const sign = townSignAt(town);
-        return [
-            { id: town.row.id, group: 'town', kind: 'town', rows: [town.row],
-                position: scaled([town.x, 0, town.z], unit), label: scaled([sign.x, TOWN_SIGN_TOP * town.scale + TOWN_LABEL_GAP, sign.z], unit) },
-            ...town.buildings.map(({ row, x, z, height }): PlaceAnchor => ({ id: row.id, group: 'building', kind: 'townPlace', rows: [row], nearOnly: true,
-                position: scaled([x, 0, z], unit), label: scaled([x, height + TOWN_LABEL_GAP, z], unit) })),
-        ];
-    });
+    return townStands(places).flatMap((town): PlaceAnchor[] => [
+        { id: town.row.id, group: 'town', kind: 'town', rows: [town.row], position: scaled([town.x, 0, town.z], unit), label: scaled(townSignAt(town), unit) },
+        ...town.buildings.map((building): PlaceAnchor => ({ id: building.row.id, group: 'building', kind: 'townPlace', rows: [building.row], nearOnly: true,
+            position: scaled([building.x, 0, building.z], unit), label: scaled(buildingSignAt(building), unit) })),
+    ]);
 }
 
 /**
@@ -66,7 +61,10 @@ function townAnchors(places: readonly AgentWorldRow[], unit: number): PlaceAncho
 export function placeAnchors(places: readonly AgentWorldRow[], unit: number = U, room: HqRoomSize = hqDesignOf(undefined)): PlaceAnchor[] {
     const anchors: PlaceAnchor[] = [...landmarkAnchors(places, unit)];
     const hq = rowsIn(places, 'hq');
-    if (hq.length) anchors.push({ id: 'hq', group: 'hq', kind: 'hq', rows: hq, position: [0, 0, 0], label: scaled(hqCaptionAt(room), unit) });
+    if (hq.length) {
+        const { x, z } = hqAt(places), [cx, cy, cz] = hqCaptionAt(room);
+        anchors.push({ id: 'hq', group: 'hq', kind: 'hq', rows: hq, position: scaled([x, 0, z], unit), label: scaled([x + cx, cy, z + cz], unit) });
+    }
     const kiosks = rowsIn(places, 'kiosk');
     const board = rowsIn(places, 'board');
     // The pad's plate stands only for board rows: cards alone lay a pad, but no plate.

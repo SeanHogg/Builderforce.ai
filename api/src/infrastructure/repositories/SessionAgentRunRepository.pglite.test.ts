@@ -86,6 +86,18 @@ describe('the narrow reads', () => {
   });
 });
 
+it('regression: withdrawing a run\'s messages ends the queued ones as cancelled, and leaves the delivered ones and other runs\' alone', async () => {
+  const id = await seeded('one', NOW);
+  const other = await seeded('two', NOW);
+  const [delivered] = await store.queuedControls(tenantId, id);
+  await store.acknowledgeControls(tenantId, id, [delivered!.id], NOW);
+  await store.addControl(tenantId, id, { message: 'And round them', sentBy: 'u2' }, NOW);
+  await store.withdrawControls(tenantId, id, NOW);
+  const messages = (await mine()).filter((row) => row.kind === 'session_agent_control' && row.parentRunId === id);
+  expect(messages.map(({ status }) => status).sort()).toEqual(['cancelled', 'succeeded']);
+  expect(await store.queuedControls(tenantId, other)).toHaveLength(1);
+});
+
 describe('a run with more steps than one read returns', () => {
   it('regression: the newest are read, oldest first, with its criteria', async () => {
     const id = await seeded('one', NOW);

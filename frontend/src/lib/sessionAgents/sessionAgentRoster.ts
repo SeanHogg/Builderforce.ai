@@ -31,11 +31,22 @@ const isSeat = (ref: string): boolean => ref.startsWith('seat:');
 /** The built-in agent a roster row is, by its seat or its id. Never by its name: anybody may call an agent "CTO". */
 const builtinOf = ({ id, seat }: Pick<TeamRosterMember, 'id' | 'seat'>) => builtinAgentInSeat(seat) ?? builtinAgentOf(id);
 
+/** The workspace the list is for. Null or absent: not known, and then an id alone cannot tell whose built-in agent it names. */
+export type WorkspaceId = number | string | null | undefined;
+
+/**
+ * The built-in agent of THIS workspace a ref names: a seat always is one, a row only when the number in its id is this
+ * workspace's. The API reads refs by the same rule (`builtinAgentSpelling.ts`).
+ */
+const ownBuiltinOf = (ref: string, workspaceId: WorkspaceId) =>
+  (isSeat(ref) || workspaceId === null || workspaceId === undefined || ref.endsWith(`-t${workspaceId}`) ? builtinAgentOf(ref) : undefined);
+
 /** By area, its lead first, then by name; agents of no area last. */
 export function sessionAgentOptions(
   members: readonly TeamRosterMember[],
   manifestAgents: readonly { id: string; role?: string | null }[],
   assigned: readonly SessionAgent[],
+  workspaceId?: WorkspaceId,
 ): SessionAgentOption[] {
   const options = new Map<string, SessionAgentOption>();
   /** The workspace's own built-in agents, by kind. */
@@ -64,7 +75,8 @@ export function sessionAgentOptions(
     if (options.has(agent.agentRef)) continue;
     const known = builtinAgentOf(agent.agentRef);
     // A roster read before or after its seat was filled names the same agent the other way: it is listed once, as the API names it.
-    const listed = known && own.get(known.kind);
+    const mine = ownBuiltinOf(agent.agentRef, workspaceId);
+    const listed = mine && own.get(mine.kind);
     if (listed && isSeat(listed.ref) !== isSeat(agent.agentRef) && !assigned.some(({ agentRef }) => agentRef === listed.ref)) {
       options.delete(listed.ref);
       options.set(agent.agentRef, { ...listed, kind: agent.agentKind, ref: agent.agentRef });
@@ -83,9 +95,10 @@ export function sessionAgentOptions(
 /** What an option is known by for as long as it is listed: one of the workspace's built-in agents is the same one when its ref changes. */
 export const optionKey = ({ ref, builtin }: SessionAgentOption): string => (builtin && builtinAgentOf(ref)?.kind) || ref;
 
-/** The option a ref or a figure's id names, also by the other ref of a built-in agent. */
-export const optionNamed = (options: readonly SessionAgentOption[], id: string): SessionAgentOption | undefined =>
-  options.find(({ ref }) => figureIdOf(ref) === figureIdOf(id)) ?? options.find((option) => option.builtin && optionKey(option) === builtinAgentOf(id)?.kind);
+/** The option a ref or a figure's id names, also by the other ref of one of the workspace's built-in agents. */
+export const optionNamed = (options: readonly SessionAgentOption[], id: string, workspaceId?: WorkspaceId): SessionAgentOption | undefined =>
+  options.find(({ ref }) => figureIdOf(ref) === figureIdOf(id))
+    ?? options.find((option) => option.builtin && optionKey(option) === ownBuiltinOf(id, workspaceId)?.kind);
 
 /** The picker's groups, in the order they stand. */
 export const PICKER_GROUPS = ['leads', 'own', 'specialists'] as const;

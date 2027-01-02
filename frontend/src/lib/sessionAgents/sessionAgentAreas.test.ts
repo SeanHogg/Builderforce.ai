@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { BUILTIN_AGENT_AREAS } from '@builderforce/agent-world/identity';
 import type { TeamRosterMember } from '@/lib/kernel/kernelApi';
-import { memberAreas, pickerGroups, sessionAgentOptions } from './sessionAgentRoster';
+import { memberAreas, optionNamed, pickerGroups, sessionAgentOptions } from './sessionAgentRoster';
 import { assignment } from './sessionAgentTestkit';
 
 const member = (id: string, name: string, patch: Partial<TeamRosterMember> = {}) => ({
@@ -42,6 +42,19 @@ it('regression: a built-in agent is listed once, as its assignment names it, whe
   const hired = member('cfo-t99', 'Bought', { hired: true }), forHired = assignment({ agentKind: 'workforce', agentRef: 'cfo-t99' });
   expect(refs([seat, hired], [], [forHired]).map(([ref]) => ref).sort()).toEqual(['cfo-t99', 'seat:finance']);
   expect(refs([hired], [], [bySeat]).map(([ref]) => ref).sort()).toEqual(['cfo-t99', 'seat:finance']);
+});
+
+it('regression: a hired agent that left the roster keeps its own job, and the workspace\'s own agent of that kind stays free', () => {
+  const seat = member('seat:finance', 'CFO', { seat: 'CFO', locked: true });
+  const left = assignment({ agentKind: 'workforce', agentRef: 'cfo-t99', name: 'Bought' });
+  const options = sessionAgentOptions([seat], [], [left], 12);
+  expect(pickerGroups(options).map(({ group, options: rows }) => [group, rows.map(({ ref }) => ref)])).toEqual([['leads', ['seat:finance']], ['own', ['cfo-t99']]]);
+  expect(optionNamed(options, 'seat:finance', 12)?.ref).toBe('seat:finance');
+  expect(optionNamed(options, 'cfo-t12', 12)?.ref).toBe('seat:finance');
+  expect(optionNamed([options.find(({ ref }) => ref === 'seat:finance')!], 'cfo-t99', 12)).toBeUndefined();
+  // The workspace's own row is still the same agent as its seat.
+  const own = assignment({ agentKind: 'workforce', agentRef: 'cfo-t12' });
+  expect(sessionAgentOptions([seat], [], [own], 12).map(({ ref }) => ref)).toEqual(['cfo-t12']);
 });
 
 it('a lead that has a job here is a lead before the team is known', () => {

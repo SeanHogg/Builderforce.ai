@@ -10,6 +10,8 @@ import type { ObjectViewModel } from './objectViewModel';
 import type { WorldSession } from './useSessionDetails';
 import { absenceText, notOffered, type WorldAbsence, type WorldHostContract } from './worldHostContract';
 import type { WorldNoticeAction } from './worldNotices';
+import type { WorldSessions } from './sessions/worldSessions';
+import type { WorldTown } from './worldTowns';
 
 /** Somebody asked for the session's agents, or (`tab`) for what waits for a person's answer. A new `nonce` asks again. */
 export interface WorldAgentsRequest {
@@ -78,10 +80,20 @@ export interface FolderOffice {
   settled: boolean;
 }
 
+/** What stands in the host's World whether or not a session's board is up: everybody's towns, the person's sessions, and the way between them. */
+export interface WorldGround {
+  /** Null while they are not read, or cannot be. */
+  sessions: WorldSessions | null;
+  towns: readonly WorldTown[];
+  /** The header's areas, and where the person is: the same record the web's menu writes. */
+  flight: Pick<AgentWorldSurfaceProps, 'stages' | 'onStage' | 'visit' | 'onVisited' | 'spot' | 'onVisit' | 'onLeftTown'>;
+}
+
 /** The host's half that never changes while its World is open. */
 export interface HostWorldPorts {
   office: HostOffice;
   publish: (world: BoardWorld | null) => void;
+  setGround: (ground: WorldGround | null) => void;
   setBox: (box: BoardBox | null) => void;
   /** A Brain object opens its conversation where the host keeps conversations: there is no chat in the World. */
   openChat: (objectId: string) => void;
@@ -106,15 +118,19 @@ export type BoardState =
 
 const NOTHING: WorldHostContract['notices'] = [];
 
-/** The host's whole contract: its board's, or for each capability why there is no board, and what can be done about that. */
-export function hostedWorldContract(board: BoardWorld | null, state: BoardState, copy: Partial<AgentWorldCopy> = {}): WorldHostContract {
+/**
+ * The host's whole contract: its board's, or for each capability why there is no board, and what can be done about that. The sessions
+ * and the towns need no board: what the `ground` has of them is offered without one.
+ */
+export function hostedWorldContract(board: BoardWorld | null, state: BoardState, copy: Partial<AgentWorldCopy> = {}, ground: WorldGround | null = null): WorldHostContract {
   if (board) return board.contract;
   const reason = BOARD_ABSENCE[state.phase];
   const absent = notOffered(reason);
   const notices = 'action' in state
     ? [{ id: 'board', tone: 'problem' as const, text: state.text ?? absenceText(reason, copy), actions: [{ id: state.phase, ...state.action }] }] : NOTHING;
   return {
-    editing: absent, people: absent, interior: absent, room: absent, roomTab: absent, recorded: absent, sessionAgents: absent, controls: absent, sessions: absent, towns: absent, notices,
+    editing: absent, people: absent, interior: absent, room: absent, roomTab: absent, recorded: absent, sessionAgents: absent, controls: absent,
+    sessions: ground?.sessions ?? absent, towns: ground?.towns ?? absent, notices,
   };
 }
 

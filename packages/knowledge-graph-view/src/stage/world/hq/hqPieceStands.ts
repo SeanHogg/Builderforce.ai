@@ -20,13 +20,13 @@ function standPoint(piece: RoomFurniture): [number, number, number] {
     return [0, 0, (roomPieceFootprint(piece)[2] * piece.scale[2]) / 2 + STEP];
 }
 
-/** One slot per bound piece that is shown, facing the piece, world units. Its id is the place `roomBindings` names. */
-export function hqPieceStands(design: CanvasRoomDesign, unit: number): SlotPosition[] {
+/** One slot per bound piece that is shown, facing the piece, world units. Its id is the place `roomBindings` names. `hq`: as `hqSeats`. */
+export function hqPieceStands(design: CanvasRoomDesign, unit: number, hq = { x: 0, z: 0 }): SlotPosition[] {
     const floor = (HQ_BASE + HQ_FLOOR_HEIGHT / 2) * unit;
     return visibleRoomFurniture(design).filter((piece) => piece.binding).map((piece) => {
         const [x, y, z] = roomPointFrom(piece, standPoint(piece));
         // Towards the piece's far side: a person on a rug faces across it.
         const [lookX, , lookZ] = roomPointFrom(piece, [0, 0, -1]);
-        return { id: worldPiecePlace(piece.id), x: x * unit, y: floor + y * unit, z: z * unit, look: { x: lookX * unit, z: lookZ * unit } };
+        return { id: worldPiecePlace(piece.id), x: (hq.x + x) * unit, y: floor + y * unit, z: (hq.z + z) * unit, look: { x: (hq.x + lookX) * unit, z: (hq.z + lookZ) * unit } };
     });
 }

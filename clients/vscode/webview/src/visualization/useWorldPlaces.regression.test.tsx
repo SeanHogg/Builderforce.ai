@@ -94,6 +94,24 @@ it('regression: project pages with a localized title have doors in the editor wo
   expect(rows).toContainEqual({ id: 'canvas:roadmap', title: 'Roadmap' });
 });
 
+it.each(['sessions', 'agents'] as const)('regression: a tab asked for by name (%s) comes in front, and the place the World shows stays open behind it', (kind) => {
+  const init = { labels: {} } as unknown as InitData;
+  const root = createRoot(document.createElement('div'));
+  const ports = { loadObjects: vi.fn(), Board };
+  const focus = vi.fn();
+  let current!: ReturnType<typeof useWorldPlaces>;
+  function Probe() { current = useWorldPlaces(init, focus, ports); return null; }
+  flushSync(() => root.render(<Probe />));
+  flushSync(() => bridge.deliver({ place: { kind: 'health' }, labels: {} }));
+  const open = current.objectView;
+  expect(open?.body).toBeTruthy();
+  flushSync(() => bridge.deliver({ place: { kind }, labels: {} } as WorldPlaceFrame));
+  expect(focus).toHaveBeenCalledExactlyOnceWith(kind, true);
+  expect(current.objectView?.title).toBe(open?.title);
+  expect(current.objectView?.body).toBeTruthy();
+  root.unmount();
+});
+
 it('accepts only the supported project destinations from a webview frame', () => {
   expect(['board', 'health', 'backlog', 'prd', 'roadmap', 'retros', 'poker'].every(isProjectPlace)).toBe(true);
   for (const value of [null, 'constructor', 'site:gate', '']) expect(isProjectPlace(value)).toBe(false);

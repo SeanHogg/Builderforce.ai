@@ -10,7 +10,7 @@ import { emptyReplayLog, initialWorld } from '@builderforce/agent-world';
 import { defaultCanvasRoomDesign } from '@builderforce/creation-canvas-contract';
 import {
   AGENT_WORLD_COPY_EN, WORLD_CAPABILITIES, hostedWorldContract, worldHostProps,
-  type AgentWorldSurfaceProps, type BoardWorld, type HostRoom, type InteriorSource, type WorldCapabilities, type WorldEditing,
+  type AgentWorldSurfaceProps, type BoardWorld, type HostRoom, type InteriorSource, type WorldCapabilities, type WorldEditing, type WorldGround,
 } from '@builderforce/knowledge-graph-view';
 import { CanvasBoardBridgeProvider, type CanvasBoardBridge } from '../canvasBoardBridge';
 import type { CanvasWorldSurfaceProps } from '../CanvasWorldSurface';
@@ -29,15 +29,20 @@ vi.mock('@builderforce/knowledge-browser', async (importOriginal) => ({
   createKnowledgeSource: () => ({ dispose: vi.fn() }),
 }));
 vi.mock('./WorldSessionControls', () => ({ WorldSessionControls: () => <p>controls</p> }));
-/** What the page round the web canvas gives its World: the person's sessions while a board is open, and the towns always. */
+/** What stands round the canvas in both hosts: the person's sessions while a board is open, and the towns always. */
 const onGround = vi.hoisted(() => ({ list: [], towns: [] }));
-vi.mock('@/lib/canvas/WorldSessionsContext', () => ({
-  useWorldSessions: (entered: string | null) => (entered === null ? null : { list: onGround.list, entered, taken: [], enter: () => undefined, setArea: () => undefined }),
-}));
-vi.mock('../worldBoard/worldAreas', () => ({ useWorldAreas: () => ({ towns: onGround.towns }) }));
+vi.mock('@/lib/canvas/WorldSessionsContext', async () => {
+  const { useMemo: kept } = await import('react');
+  return {
+    WorldSessionsProvider: ({ children }: { children: ReactNode }) => children,
+    useWorldSessions: (entered: string | null) => kept(() => (entered === null ? null : { list: onGround.list, entered, taken: [], enter: () => undefined, setArea: () => undefined }), [entered]),
+  };
+});
+vi.mock('../worldBoard/worldAreas', () => ({ WorldAreasProvider: ({ children }: { children: ReactNode }) => children, useWorldAreas: () => ({ towns: onGround.towns }) }));
 vi.mock('@/lib/team/useTeamRoster', async () => (await import('@/test/emptyTeamRoster')).emptyTeamRosterMock());
 
 import { CanvasWorldSurface } from '../CanvasWorldSurface';
+import { HostedWorldGround } from './HostedWorldGround';
 import { HostedWorldSurface, type HostedWorldSurfaceProps } from './HostedWorldSurface';
 import { HostWorldProvider } from './hostWorldContext';
 
@@ -48,8 +53,6 @@ const IN_WORLD: Record<keyof WorldCapabilities, (props: Shown) => unknown> = {
   roomTab: ({ placePanels }) => placePanels?.room, recorded: ({ recorded }) => recorded, sessionAgents: ({ tabPanels }) => tabPanels?.agents,
   controls: ({ controls }) => controls, sessions: ({ sessions }) => sessions, towns: ({ towns }) => towns,
 };
-/** What the editor does not offer, and says is on the web: it keeps a list of sessions of its own, and has no pages to stand in towns. */
-const ON_THE_WEB: readonly (keyof WorldCapabilities)[] = ['sessions', 'towns'];
 /** What is said to be missing at one place: each reason with its words. */
 function toldAt(place: ReactNode): (string | null | undefined)[][] {
   render(<>{place}</>);
@@ -71,11 +74,14 @@ const given: HostedWorldSurfaceProps = {
 /** A host as the editor is one: it draws what the board publishes, and adds nothing of its own. */
 function Editor({ hosted }: { hosted: HostedWorldSurfaceProps | null }) {
   const [published, publish] = useState<BoardWorld | null>(null);
-  const ports = useMemo(() => hostWorldPorts({ publish }), []);
-  const shown = worldHostProps(hostedWorldContract(published, { phase: 'none' }), { copy: AGENT_WORLD_COPY_EN });
+  const [ground, setGround] = useState<WorldGround | null>(null);
+  const ports = useMemo(() => hostWorldPorts({ publish, setGround }), []);
+  const shown = worldHostProps(hostedWorldContract(published, { phase: 'none' }, {}, ground), { copy: AGENT_WORLD_COPY_EN });
   seen.props = shown;
   // As `HostedWorldBoard` is: what the board publishes does not draw the board again. With no session there is no board.
-  const under = useMemo(() => hosted && <HostWorldProvider ports={ports} world={world} log={log}><HostedWorldSurface {...hosted} /></HostWorldProvider>, [ports, hosted]);
+  const under = useMemo(() => <HostedWorldGround ports={ports} sessionId={hosted?.sessionId} readable>
+    {hosted && <HostWorldProvider ports={ports} world={world} log={log}><HostedWorldSurface {...hosted} /></HostWorldProvider>}
+  </HostedWorldGround>, [ports, hosted]);
   return <>
     {under}
     <aside data-testid="agents">{shown.tabPanels?.agents}</aside>
@@ -106,16 +112,9 @@ describe('regression: one World in every host', () => {
       expect(IN_WORLD[name], `${name}: say where it arrives in the World`).toBeTypeOf('function');
       // The web page has the session's controls in its own header.
       if (name === 'controls' && host === 'web') expect(props.controls).toBeUndefined();
-      else if (ON_THE_WEB.includes(name) && host === 'editor') expect(IN_WORLD[name](props), name).toBeUndefined();
       else expect(IN_WORLD[name](props), name).toBeTruthy();
     }
-    if (host === 'web') { expect(props.absent).toBeUndefined(); return; }
-    const { more, ...elsewhere } = props.absent!;
-    expect(elsewhere).toEqual({});
-    cleanup();
-    const told = toldAt(more);
-    expect(told.map(([reason]) => reason)).toEqual(['onWeb']);
-    for (const words of [AGENT_WORLD_COPY_EN.offerSessions, AGENT_WORLD_COPY_EN.offerTowns]) expect(told[0]![1]).toContain(words);
+    expect(props.absent).toBeUndefined();
   });
 
   it('regression: with no session both hosts leave out the same things, and tell the same reason in the same places', async () => {
@@ -128,11 +127,12 @@ describe('regression: one World in every host', () => {
     const web = await told('web');
     expect(web.reasons.flat().map(([reason]) => reason)).toEqual(['noSession', 'noSession', 'noSession']);
     expect(web.missing).toHaveLength(7);
-    // The towns are the web app's own pages: they stand there without a session too, and never in the editor.
+    // The towns are the product's own places: they stand without a session too, in every host.
     expect(web.towns).toBe(onGround.towns);
-    expect((await told('editor')).towns).toBeUndefined();
-    expect((await told('editor')).missing).toEqual(web.missing);
-    expect((await told('editor')).reasons.flat().map(([reason]) => reason)).toEqual(['noSession', 'noSession', 'noSession']);
+    const editor = await told('editor');
+    expect(editor.towns).toBe(onGround.towns);
+    expect(editor.missing).toEqual(web.missing);
+    expect(editor.reasons.flat().map(([reason]) => reason)).toEqual(['noSession', 'noSession', 'noSession']);
   });
 
   it('regression: the same people stand in both, and the session\'s agents are drawn in the host\'s own panel', async () => {

@@ -46,6 +46,16 @@ export class Ribbons {
         this.index.push(first, first + 1, first + 2);
     }
 
+    /** The ground inside these corners, given in turn round a shape without a dent. */
+    fill(corners: readonly GroundPoint[], y: number, tone: Tone): void {
+        const first = this.positions.length / 3;
+        corners.forEach(({ x, z }, i) => {
+            this.positions.push(x, y, z);
+            this.tones.push(...tone);
+            if (i > 1) this.index.push(first, first + i - 1, first + i);
+        });
+    }
+
     /** The outline of a rectangle: four strips whose ends cover the corners. */
     outline(rect: { x: number; z: number; width: number; depth: number }, half: number, y: number, tone: Tone): void {
         const west = rect.x - rect.width / 2, east = rect.x + rect.width / 2, north = rect.z - rect.depth / 2, south = rect.z + rect.depth / 2;

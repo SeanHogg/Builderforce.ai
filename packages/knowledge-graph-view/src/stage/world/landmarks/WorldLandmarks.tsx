@@ -12,12 +12,16 @@ import { useContext, useMemo } from 'react';
 import { WorkspaceSiteContext } from '../hq/siteContext';
 import { useSiteState } from '../construction/constructionSite';
 import { U } from '../../../compute/tasks/placement/levelGeometry';
+import { AGENT_WORLD_COPY_EN } from '../../../viewSpec/agentWorldCopy';
+import { WorldActivityContext } from '../../../viewSpec/worldActivity';
+import { useRoomModelRenderer } from '../hq/RoomModel';
 import type { WorldLayerProps } from '../worldLayers';
 import { isLandmarkAnchor, useBusyPlaceIds, usePlaceAnchors } from '../placeAnchors';
 import { gateRoad } from './landmarkSites';
 import { landmarkTones } from './landmarkTones';
 import { PLACE_BUILDERS } from './placeBuilders';
 import { landmarkHandle } from './landmarkHandle';
+import { PlinthModel } from './PlinthModel';
 
 export function WorldLandmarks({ colors, world, reducedMotion }: WorldLayerProps) {
     const site = useContext(WorkspaceSiteContext);
@@ -27,14 +31,19 @@ export function WorldLandmarks({ colors, world, reducedMotion }: WorldLayerProps
     const tones = useMemo(() => (world ? landmarkTones(colors, world) : null), [colors, world]);
     // The ONE busy source the place plates read too (`useBusyPlaceIds`), so a halo and its plate never disagree.
     const busy = useBusyPlaceIds(anchors);
+    // A creation with a file of its own stands as that file, drawn as the room draws an uploaded model.
+    const render = useRoomModelRenderer(site?.room, useContext(WorldActivityContext)?.copy ?? AGENT_WORLD_COPY_EN);
+    const readFile = site?.room?.readModel;
     if (!site || !tones || !anchors.length) return null;
     return <group name="world-landmarks">
         {anchors.map((anchor) => {
             const Builder = PLACE_BUILDERS[anchor.kind];
             const here = busy.has(anchor.id);
             const road = gateRoad(anchor);
+            const file = anchor.rows[0]?.model;
+            const standing = file && readFile && render && <PlinthModel key={file.url} file={file} readFile={readFile} render={render} color={tones.yellow} />;
             return <group key={anchor.id} name={anchor.id} position={anchor.position} scale={U} userData={landmarkHandle(anchor, here, site)}>
-                <Builder tones={tones} motion={!reducedMotion} busy={here} {...(road ? { road } : {})} {...(siteStatus ? { siteStatus } : {})} />
+                <Builder tones={tones} motion={!reducedMotion} busy={here} {...(road ? { road } : {})} {...(siteStatus ? { siteStatus } : {})} {...(standing ? { standing } : {})} />
             </group>;
         })}
     </group>;

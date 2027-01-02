@@ -40,6 +40,7 @@ import type { BoardPayload } from './boardRecords';
 import { createBoardRecord, ensureBoardRecord } from './boardRecord';
 import { draftTouched, isHostDraft, nothingOnBoard } from './hostDrafts';
 
+export { carryDraftArea, carryOwedAreas } from './draftArea';
 export { claimDrafts, moveOldDraft } from './draftClaim';
 
 /** One row of the device's board list: enough to list and open a board without reading it. */
@@ -317,14 +318,14 @@ export async function removeLocalCreationSession(boardId: string): Promise<void>
   bound().afterRemove?.(boardId);
 }
 
-/** Bind an account-less board to the workspace `destination` names. Undefined when there is nothing to bind. */
-export async function bindStudioBoard(boardId: string, destination: EntityDestination): Promise<{ title: string } | undefined> {
+/** Bind an account-less board to the workspace `destination` names. Undefined when there is nothing to bind. `worldArea`: the place it is owed there. */
+export async function bindStudioBoard(boardId: string, destination: EntityDestination): Promise<{ title: string; worldArea?: SessionArea } | undefined> {
   const runtime = await bound().runtime();
   const replica = runtime ? await readBoard(runtime.store, boardId) : undefined;
   if (!runtime || !replica) return undefined;
   try {
-    const outcome = await bindBoardToAccount(runtime.ctx, boardId, destination);
-    return outcome.status === 'bound' ? { title: snapshotOfReplica(replica).title } : undefined;
+    const outcome = await bindBoardToAccount(runtime.ctx, boardId, destination), { worldArea } = replica.header.payload;
+    return outcome.status === 'bound' ? { title: snapshotOfReplica(replica).title, ...(worldArea && { worldArea }) } : undefined;
   } catch (error) {
     // A board that belongs to ANOTHER account is not this person's to bind: quiet, never a failure notice.
     if (error instanceof BoardCommitError && error.code === 'cross_destination') return undefined;

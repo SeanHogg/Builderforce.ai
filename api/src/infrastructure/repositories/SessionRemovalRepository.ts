@@ -12,7 +12,8 @@ import {
   agentAssignments, creationSessionConnections, creationSessionEvents, creationSessionObjects, creationSessionTimeline, creationSessions,
 } from '../database/schema';
 import { scopedToTenant } from '../database/tenantScope';
-import { agentRunning, lockGround, standsInTheWay } from './sessionGroundSql';
+import { placesFor } from './openGroundSql';
+import { agentRunning, lockGround } from './sessionGroundSql';
 import { agentRowIn, agentRowsOf, asDb, hasAgentRunning, openSession, workedSession } from './sessionWorkSql';
 
 const DELETED = 'session.deleted';
@@ -67,12 +68,10 @@ export function createSessionRemovalStore(db: Db): SessionRemovalStore {
       if (before && before.agents.length > 0) {
         await tx.insert(agentAssignments).values(before.agents.map((agent) => agentRowIn(session, agent, agent.session?.access ?? null, now))).onConflictDoNothing();
       }
-      let worldArea = readSessionArea(session.worldArea);
-      if (isPlacedArea(worldArea)) {
-        await lockGround(tx, session);
-        // Its ground was free for others while it was away.
-        if (await standsInTheWay(tx, session, worldArea, [sessionId], asker.userId)) worldArea = null;
-      }
+      const stood = readSessionArea(session.worldArea);
+      // Its ground was free for others while it was away.
+      if (isPlacedArea(stood)) await lockGround(tx, session);
+      const [worldArea = null] = await placesFor(tx, session, [stood], [sessionId]);
       const revision = session.canvasRevision + 1;
       await tx.update(creationSessions)
         .set({ status, worldArea, archivedAt: status === 'archived' ? session.archivedAt : null, updatedAt: now, lastActivityAt: now, updatedBy: asker.userId, canvasRevision: revision })

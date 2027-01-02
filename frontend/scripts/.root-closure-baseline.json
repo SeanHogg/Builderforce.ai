@@ -78,6 +78,8 @@
     "components/charts/Sparkline.tsx",
     "components/charts/chartColors.ts",
     "components/confirmContext.ts",
+    "components/creation-canvas/stage/WorldStageHost.tsx",
+    "components/creation-canvas/stage/worldStage.tsx",
     "components/dashboard/InsightStat.tsx",
     "components/dataTableStyles.ts",
     "components/freelance/talentFields.ts",

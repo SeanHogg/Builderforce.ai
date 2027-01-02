@@ -3,6 +3,7 @@ import { createRunLog } from '@/lib/runLog';
 import { clearBuildFailures, readBuildFailures } from '@/lib/buildDiagnostics';
 import type { RunStageEvent } from '@/lib/runTarget/runProgress';
 import type { WorkspaceId } from '@/lib/workspace/workspaceId';
+import { RuntimeInUse } from '@/lib/browserRuntime/runtimeErrors';
 import { STALE_CLIENT_MESSAGE } from './previewFailure';
 
 const recovery = vi.hoisted(() => ({ recovered: 0 }));
@@ -54,6 +55,13 @@ describe('reportRunError', () => {
     // Not "the app failed at a step": nothing of the project's broke.
     expect(term.stages).toEqual([]);
     expect(readBuildFailures(PROJECT)).toMatchObject([{ code: 'staleClient', message: STALE_CLIENT_MESSAGE, detail: 'Loading chunk 70246 failed.' }]);
+  });
+
+  it('regression: a runtime an agent works in is worded in the person\'s language, with no English after it', () => {
+    const term = terminal();
+    reportRunError(PROJECT, term.log, term.progress, word, new RuntimeInUse(), options);
+    expect(term.text()).toContain('errorPrefix {"message":"reason.runtimeInUse"}');
+    expect(readBuildFailures(PROJECT)).toMatchObject([{ code: 'runtimeInUse' }]);
   });
 
   it('regression: any other failure names the step it stopped at, then the error, and is recorded raw', () => {
