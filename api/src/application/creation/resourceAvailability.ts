@@ -11,6 +11,7 @@ import {
 import { isUuid } from '../../domain/shared/uuid';
 import { INT4_MAX } from '../../domain/shared/int4';
 import { reachableChats, type ChatReader } from '../brain/chatAccess';
+import { projectsInTenantSegment } from '../project/projectOwnership';
 import { partitionAgentRefs } from './agentRefPartition';
 
 export interface ResourceScope { db: Db; tenantId: number; segmentId: string; userId: ChatReader }
@@ -50,9 +51,7 @@ export const RESOURCE_CHECKS: Readonly<Record<string, ResourceCheck>> = {
   project: check({
     valid: isNumbered, nameOf: numbered,
     invalidWhy: 'A Project reference is invalid', missingWhy: 'A Project is unavailable or belongs to another workspace',
-    find: async ({ db, tenantId, segmentId }, ids) => idsOf(await db.select({ id: projects.id }).from(projects).where(and(
-      eq(projects.tenantId, tenantId), eq(projects.segmentId, segmentId), inArray(projects.id, ids.map(Number)),
-    ))),
+    find: ({ db, tenantId, segmentId }, ids) => projectsInTenantSegment(db, tenantId, segmentId, ids.map(Number)),
   }),
   task: check({
     valid: isNumbered, nameOf: numbered,

@@ -14,7 +14,7 @@
  * tenant's project all answer `false`.
  */
 
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type { PgColumn, SelectedFields } from 'drizzle-orm/pg-core';
 import type { Db } from '../../infrastructure/database/connection';
 import { projects } from '../../infrastructure/database/schema';
@@ -57,6 +57,14 @@ export async function loadProjectInTenant<T extends Record<string, PgColumn>>(
 /** True when `projectId` names a real project belonging to `tenantId`. */
 export async function projectInTenant(db: Db, tenantId: number, projectId: number): Promise<boolean> {
   return (await loadProjectInTenant(db, tenantId, projectId, { id: projects.id })) != null;
+}
+
+/** Which of `projectIds` are this tenant's projects in this segment, in one query however many there are. */
+export async function projectsInTenantSegment(db: Db, tenantId: number, segmentId: string, projectIds: readonly number[]): Promise<number[]> {
+  if (!projectIds.length) return [];
+  const rows = await db.select({ id: projects.id }).from(projects)
+    .where(and(eq(projects.tenantId, tenantId), eq(projects.segmentId, segmentId), inArray(projects.id, [...projectIds])));
+  return rows.map(({ id }) => id);
 }
 
 /**

@@ -22,7 +22,7 @@ export class ShaderWarmup {
 
     /** Whether what `of` names can be drawn. A new one starts its compile; after a no, `again` is called once. A failure is told, and holds nothing. */
     ready<M>(of: unknown, shaders: Shaders<M>, again: () => void, failed: (error: Error) => void): boolean {
-        if (this.asked?.of === of) return !this.asked.waiting;
+        if (this.asked && this.asked.of === of) return !this.asked.waiting;
         this.dispose();
         const mine = this.asked = { of, waiting: true };
         let left: M[] = [];

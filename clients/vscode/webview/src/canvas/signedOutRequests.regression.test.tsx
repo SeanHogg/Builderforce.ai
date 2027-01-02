@@ -22,9 +22,9 @@ import { useAreaLeads } from '@/lib/sessionAgents/useAreaLeads';
 import { useTeamRoster, type TeamRosterReading } from '@/lib/team/useTeamRoster';
 import { useViewerSession } from '@/lib/viewerSession';
 import type { InitData } from '../bridge/vscodeBridge';
-import { CanvasIntlProvider } from '../canvas/CanvasIntlProvider';
-import { useTokenBridge } from '../canvas/useTokenBridge';
-import { installWebviewPlatformPolicy, webviewPlatformRequestAccount } from './platformPolicy';
+import { CanvasIntlProvider } from './CanvasIntlProvider';
+import { useTokenBridge } from './useTokenBridge';
+import { installWebviewPlatformPolicy, webviewPlatformRequestAccount } from '../platform/platformPolicy';
 
 installWebviewPlatformPolicy();
 

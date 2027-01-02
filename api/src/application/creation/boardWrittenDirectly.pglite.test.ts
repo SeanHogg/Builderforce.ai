@@ -218,7 +218,8 @@ describe('the profile\'s résumé', () => {
 });
 
 describe('a launch from an LMS', () => {
-  const registration = { id: 3, label: 'University LMS', issuer: 'https://lms.example.edu', deploymentIds: ['dep-1'], tenantId: TENANT } as LtiRegistration;
+  const given: Partial<LtiRegistration> = { id: 3, label: 'University LMS', issuer: 'https://lms.example.edu', deploymentIds: ['dep-1'], tenantId: TENANT };
+  const registration = given as LtiRegistration;
   const launch = (over: Partial<LtiLaunchContext>) => ({
     messageType: 'LtiResourceLinkRequest', issuer: registration.issuer, clientId: 'tool', deploymentId: 'dep-1',
     subject: 'T1', name: 'Tess Teacher', email: 'tess@example.edu', roles: [], capability: 'teach',

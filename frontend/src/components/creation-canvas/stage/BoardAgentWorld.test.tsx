@@ -7,8 +7,8 @@ import { BoardAgentWorld } from './BoardAgentWorld';
 
 vi.mock('./CanvasDockContent', () => ({ CanvasDockContent: () => null }));
 vi.mock('../canvasLazyPanels', () => ({
-  CanvasWorldSurface: ({ places, onPlace, prompt }: CanvasWorldSurfaceProps) => (
-    <>{prompt}{places?.map(place => (
+  CanvasWorldSurface: ({ places, onPlace, tools }: CanvasWorldSurfaceProps) => (
+    <>{tools}{places?.map(place => (
       <button key={place.id} data-testid={place.id} onClick={() => onPlace?.(place.id)}>{place.title}</button>
     ))}</>
   ),
@@ -27,7 +27,7 @@ it('regression: World places open the current board and its objects through thei
     controls={{ connectedAccountGate }}
     runtime={{ sessionApp: { apps: [], selectApp: vi.fn(), startNewApp: vi.fn() } } as never}
   >
-    <BoardAgentWorld reading="knowledge" background={false} projectId={35} prompt={<textarea aria-label="Composer" />} />
+    <BoardAgentWorld reading="knowledge" background={false} projectId={35} tools={<textarea aria-label="Composer" />} />
   </CanvasTestValues>);
 
   fireEvent.click(screen.getByRole('button', { name: 'Yard' }));

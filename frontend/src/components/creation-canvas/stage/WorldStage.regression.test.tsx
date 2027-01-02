@@ -14,7 +14,7 @@ vi.mock('@builderforce/knowledge-graph-view', async (importOriginal) => ({
   AgentWorldSurface: (props: AgentWorldSurfaceProps) => {
     seen.props = props;
     useEffect(() => { seen.mounted += 1; return () => { seen.gone += 1; }; }, []);
-    return <section data-testid="world">{props.stage}{props.prompt}{props.tabPanels?.agents}{props.objectView?.body}</section>;
+    return <section data-testid="world">{props.stage}{props.tools}{props.tabPanels?.agents}{props.objectView?.body}</section>;
   },
 }));
 
@@ -41,7 +41,7 @@ const own = (entered: string | null): WorldShellProps => ({
     session: { name: entered },
     places: [{ id: `object:${entered}`, title: entered, landmark: 'card' as const }],
     onPlace: () => {},
-    prompt: <Composer />,
+    tools: <Composer />,
     objectView: { title: entered, running: false, onClose: () => {}, body: <p>opened in {entered}</p> },
   }),
 });
@@ -82,8 +82,8 @@ describe('one World for the whole World and every session', () => {
     rerender(shell(<p>loading</p>));
     expect(screen.getByTestId('ground')).toBe(ground);
     expect(screen.getByTestId('world-stage-base').contains(ground)).toBe(true);
-    const { session, editing, places, people, onPlace, prompt, objectView, interactive, sessions: kept } = props();
-    expect([session, editing, places, people, onPlace, prompt, objectView]).toEqual(Array(7).fill(undefined));
+    const { session, editing, places, people, onPlace, tools, objectView, interactive, sessions: kept } = props();
+    expect([session, editing, places, people, onPlace, tools, objectView]).toEqual(Array(7).fill(undefined));
     expect(interactive).toBe(false);
     expect(kept?.entered).toBe('a');
     expect(screen.queryByTestId('composer')).toBeNull();

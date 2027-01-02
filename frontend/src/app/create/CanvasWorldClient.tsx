@@ -4,13 +4,14 @@ import dynamic from 'next/dynamic';
 import { loadCanvasStage } from '@/components/canvas/LazyCanvasStage';
 import { startEarly } from '@/components/creation-canvas/startEarly';
 import { useSessionWorldReady } from '@/components/creation-canvas/useSessionWorldReady';
+import type { WholeWorld as WorldComponent } from '@/components/creation-canvas/worldBoard/WholeWorld';
 import { requiredSurface } from '@/components/recoverableSurface';
 import { useOptionalProjectScope } from '@/lib/ProjectScopeContext';
 import CanvasLibraryClient from './CanvasLibraryClient';
 import styles from './CanvasWorld.module.css';
 
 /** The loader below. Not set where the compiler takes it out: on the server. */
-let worldLoader: (() => Promise<unknown>) | undefined;
+let worldLoader: (() => Promise<typeof WorldComponent>) | undefined;
 
 /** The World and its sessions carry three.js, so the page's own chunk does not. Its `import()` stays inside `dynamic()` (`scripts/lib/serverGraph.mjs`). */
 const WholeWorld = requiredSurface(() => dynamic(
