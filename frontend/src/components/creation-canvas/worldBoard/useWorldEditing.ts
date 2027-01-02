@@ -18,7 +18,9 @@ import { useLatestRef } from '../hooks/useLatestRef';
 import { useBoardCamera } from '../boardCamera';
 import { usePhaseFocusIds } from '../phase/usePhaseFocusIds';
 import { useBoardPlace } from './boardPlace';
+import { useConnectTool } from './useConnectTool';
 import { useObjectConnection } from './useObjectConnection';
+import { useToolEscape } from './useToolEscape';
 import { useWorldCamera } from './useWorldCamera';
 import { cardResizeChange, groundEdges, inkOf } from './worldObjects';
 
@@ -75,6 +77,7 @@ export function useWorldEditing(nodes: readonly CreationFlowNode[], { people, si
   const { selectedIds, selectedId, setSelectedId, setSelectedIds } = useCanvasSelection();
   const { canEdit } = useCanvasSessionFacts();
   const tools = useWorldTools();
+  useToolEscape();
   const onCamera = useWorldCamera(nodes);
   const memberIdsOf = view?.framedBoard?.memberIdsOf ?? NO_MEMBERS;
   const focus = usePhaseFocusIds(nodes);
@@ -137,6 +140,7 @@ export function useWorldEditing(nodes: readonly CreationFlowNode[], { people, si
     canConnect: (from, to) => { const source = nodeIdOfPlace(from), target = nodeIdOfPlace(to); return source !== null && target !== null && connection.can(source, target); },
     connect: (from, to, outlet) => { const source = nodeIdOfPlace(from), target = nodeIdOfPlace(to); if (source !== null && target !== null) connection.connect(source, target, outlet); },
   }), [connection]);
+  const connecting = useConnectTool(select);
 
   const actions = useCallback<WorldEditing['actions']>((place) => {
     const id = nodeIdOfPlace(place);
@@ -154,8 +158,8 @@ export function useWorldEditing(nodes: readonly CreationFlowNode[], { people, si
     };
   }, [canEdit, editing, latest]);
 
-  return useMemo(() => (change ? { editable: canEdit, selected, select, edges, ...arrange, ...connections, actions, ...tools, onCamera, onView, marked, people, sign } : undefined),
+  return useMemo(() => (change ? { editable: canEdit, selected, select, edges, ...arrange, ...connections, connecting, actions, ...tools, onCamera, onView, marked, people, sign } : undefined),
     // `tools` is rebuilt each render: its three values are what it is.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [actions, arrange, canEdit, change, connections, edges, marked, onCamera, onView, people, select, selected, sign, tools.gesture, tools.pen, tools.placing]);
+    [actions, arrange, canEdit, change, connecting, connections, edges, marked, onCamera, onView, people, select, selected, sign, tools.gesture, tools.pen, tools.placing]);
 }

@@ -6,6 +6,7 @@ import { canvasSurface } from '@/lib/canvasHost';
 import { GuestAiUnavailableError } from '@/lib/canvasAiErrors';
 import { guestLimitRefusal, type GuestLimitRefusal } from '@/lib/guestLimit';
 import type { CanvasModelRefusal } from '../brainTurn/modelRefusal';
+import { needsConnection } from '../brainTurn/needsConnection';
 
 export interface UseCanvasTurnErrorsDeps {
   sessionId: string;
@@ -35,6 +36,8 @@ export function useCanvasTurnErrors({ sessionId, t }: UseCanvasTurnErrorsDeps) {
    * through here so the guest path can never regress to a raw English throw.
    */
   const describeTurnError = useCallback((error: unknown, fallbackKey: 'noticeBrainFailed' | 'noticeAgentTestFailed' | 'noticeAgentGroupFailed') => {
+    // A test of an agent is no message of theirs to keep: it says its own failure.
+    if (fallbackKey !== 'noticeAgentTestFailed' && needsConnection(error)) return t('noticeBrainNeedsConnection');
     if (error instanceof GuestAiUnavailableError) return t('noticeGuestAiUnavailable');
     // Nothing on this device can take the turn and the gateway is not an option (an
     // anonymous board runs Local only by default): THE shared remedy sentence — switch to

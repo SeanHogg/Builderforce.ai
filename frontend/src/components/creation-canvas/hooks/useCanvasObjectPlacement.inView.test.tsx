@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 
 vi.mock('@/lib/activity/tracker', () => ({ trackActivity: vi.fn() }));
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 
 import { CanvasTestValues } from '../testing/CanvasTestValues';
 import { newNode } from '../canvasNodeHelpers';

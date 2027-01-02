@@ -2,11 +2,11 @@
 import { asc, eq } from 'drizzle-orm';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  DESIGN_LAYOUT, ISLAND, areasOverlap, fixedSites, isPlacedArea, refusalOn, worldThingId, type PlacedSessionArea, type SessionArea,
+  DESIGN_LAYOUT, ISLAND, areasOverlap, fixedSites, isPlacedArea, refusalOn, sitesAsLaid, worldThingId, type FixedSite, type PlacedSessionArea, type SessionArea,
 } from '@builderforce/creation-canvas-contract';
 import { agentRefsFrom } from '../../application/canvas/agents/seatedAgents';
 import { SESSION_MEMBER_KIND, SESSION_OBJECT_KIND } from '../../application/creation/sessionMembers';
-import type { Asker, MergeCommand } from '../../application/creation/sessionWork';
+import type { Asker, MergeCommand } from '../../application/creation/sessionWorkPorts';
 import { openWorldGround } from '../../test/openWorldGround';
 import { fullSchemaDatabase } from '../../test/pgliteSchema';
 import type { Db } from '../database/connection';
@@ -237,4 +237,8 @@ describe('deleting a session', () => {
     await removals().remove(ann, id, NOW);
     const sites = await moveTown(0);
     const back = await removals().restore(ann, id, NOW), { worldArea } = await row(id);
-    expectOpen(w
+    expectOpen(worldArea, [], sites);
+    expect(worldArea).not.toEqual(area(0));
+    expect(back).toMatchObject({ kind: 'restored', worldArea });
+  });
+});

@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { importCanvasFile, type ImportTranslator } from '@/domains/canvas/application/ImportCanvasFile';
+import { fileTitle } from '@/lib/canvasDocuments';
 import {
   activeResumeRevision,
   createResumeFamily,
@@ -79,7 +80,7 @@ export function useResumeImport({ family, onEdit, onImported }: { family: Canvas
       const markdown = document ? renderResumeMarkdown(document) : '';
       if (!document || !markdown.trim()) throw new Error('invalid structured resume');
       const embeddedName = typeof document?.basics?.name === 'string' ? document.basics.name.trim() : '';
-      const title = embeddedName || file.name.replace(/\.[^.]+$/, '');
+      const title = embeddedName || fileTitle(file.name);
       const sourceFile = { key: parsed.sourceFileKey, name: file.name, mimeType: file.type || 'application/octet-stream', size: file.size };
       if (family) {
         let next = deriveResume(family, t('importedVersion', { title }), { fromRevisionId: family.activeRevisionId });

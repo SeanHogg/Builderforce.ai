@@ -1,13 +1,15 @@
 /**
  * The broadcast tower (Social accounts: the connected social accounts the user publishes to): a slim three-legged lattice
- * mast on a small base, a glowing beacon on top, three signal rings round the upper mast that pulse and rise while the idle
+ * mast with two dishes on a lit slab, a glowing beacon on top, three signal rings round the upper mast that pulse and rise while the idle
  * loop runs (rest pose otherwise), and two speech bubbles floating beside it. The beacon brightens while an agent is here.
  */
 
 import { useLayoutEffect, useRef } from 'react';
 import type { Mesh } from 'three';
 import { useIdleLoop } from '../idleLoop';
-import { Part, Repeat } from './parts';
+import { MergedSolids } from '../solids/MergedSolids';
+import { Part } from './parts';
+import { ball, box, cyl, each, QUARTER, slab, type LandmarkPart } from './landmarkKit';
 import type { Shape } from '../worldShapes';
 import type { Triple } from './landmarkSites';
 import type { LandmarkProps } from './types';
@@ -33,23 +35,37 @@ export function signalRing(now: number, i: number): { y: number; scale: number }
 
 const TURN = (Math.PI * 2) / 3;
 const LEG_HEIGHT = TOWER.legTop - TOWER.baseHeight;
-const LEGS: Triple[] = [0, 1, 2].map((i) => [Math.cos(i * TURN) * TOWER.legRadius, TOWER.baseHeight + LEG_HEIGHT / 2, Math.sin(i * TURN) * TOWER.legRadius]);
-const BRACE_LEVELS = [0.9, 1.7, 2.5, 3.3, 4.1];
-/** Each brace spans two neighbouring legs: its middle sits at the side's mid-angle, turned along that side. */
-const BRACE_ANGLES = [0, 1, 2].map((i) => i * TURN + TURN / 2);
-const BRACES: Triple[] = BRACE_LEVELS.flatMap((y) => BRACE_ANGLES.map((a): Triple => [Math.cos(a) * TOWER.legRadius * 0.5, y, Math.sin(a) * TOWER.legRadius * 0.5]));
-const BRACE_YAW = BRACE_LEVELS.flatMap(() => BRACE_ANGLES.map((a) => -(a + Math.PI / 2)));
-const LEG: Shape = ['cyl', 0.05, 0.05, LEG_HEIGHT, 8];
-const BRACE: Shape = ['box', TOWER.legRadius * Math.sqrt(3), 0.04, 0.04];
+const LEG_ANGLES = [0, 1, 2].map((i) => i * TURN);
+const BRACE_LEVELS = [0.7, 1.1, 1.5, 1.9, 2.3, 2.7, 3.1, 3.5, 3.9];
 const RING: Shape = ['torus', SIGNAL.radius, SIGNAL.tube, 8, 32];
 const RING_FLAT: Triple = [Math.PI / 2, 0, 0];
-const BUBBLE: Shape = ['sphere', BUBBLES.radius, 16, 12];
-const TAIL: Shape = ['cone', 0.14, BUBBLES.tail, 12];
-/** Each tail points down and out of its bubble. */
-const TAILS = BUBBLES.at.map(([x, y, z]): { at: Triple; rotation: Triple } => ({
-    at: [x - Math.sign(x) * 0.12, y - BUBBLES.radius - BUBBLES.tail / 2 + 0.08, z],
-    rotation: [0, 0, Math.PI - Math.sign(x) * 0.4],
-}));
+
+const SOLIDS: readonly LandmarkPart[] = [
+    ...slab('violet', 2.4, 2, TOWER.baseHeight),
+    // The transmitter at the mast's foot, its lights to the south.
+    box('steel', 0.78, TOWER.baseHeight, 0.3, 0.5, 0.7, 0.45, { r: 0.06 }), box('dark', 0.78, TOWER.baseHeight + 0.1, 0.53, 0.38, 0.48, 0.02),
+    ...each([0, 1, 2], (i) => box(i ? '!teal' : '!green', 0.78, TOWER.baseHeight + 0.18 + i * 0.13, 0.545, 0.24 - i * 0.05, 0.05, 0.02)),
+    ...each(LEG_ANGLES, (a) => [
+        cyl('pale', Math.cos(a) * TOWER.legRadius, TOWER.baseHeight, Math.sin(a) * TOWER.legRadius, 0.05, LEG_HEIGHT, 0.04, 10),
+        cyl('dark', Math.cos(a) * TOWER.legRadius, TOWER.baseHeight, Math.sin(a) * TOWER.legRadius, 0.1, 0.08, 0.1, 14),
+    ]),
+    // Each brace spans two neighbouring legs: its middle is at the side's mid-angle, turned along that side. They lean to and fro.
+    ...each(BRACE_LEVELS, (y, level) => LEG_ANGLES.map((leg) => {
+        const a = leg + TURN / 2, reach = TOWER.legRadius * 0.5;
+        return box(level % 2 ? 'violet' : 'steel', Math.cos(a) * reach, y, Math.sin(a) * reach, TOWER.legRadius * Math.sqrt(3), 0.035, 0.035, { ry: -(a + QUARTER), rz: level % 2 ? 0.5 : -0.5 });
+    })),
+    // Two dishes, facing away from each other, and the platform under the beacon.
+    ...each([{ y: 2.1, side: 1 }, { y: 1.45, side: -1 }], ({ y, side }) => [
+        cyl('white', side * 0.3, y, 0.12, 0.08, 0.16, 0.36, 28, { rz: -side * 1.2 }), cyl('!teal', side * 0.36, y + 0.02, 0.12, 0.03, 0.26, 0.03, 10, { rz: -side * 1.2 }),
+    ]),
+    cyl('dark', 0, TOWER.legTop, 0, 0.3, 0.06, 0.34, 20), cyl('violet', 0, TOWER.legTop + 0.06, 0, 0.34, 0.05, 0.34, 20),
+    // The bubbles: a tail that points down and in, and three dots of text.
+    ...each(BUBBLES.at, ([x, y, z]) => [
+        ball('white', x, y, z, BUBBLES.radius),
+        cyl('white', x - Math.sign(x) * 0.18, y - BUBBLES.radius - BUBBLES.tail + 0.16, z, 0.01, BUBBLES.tail, 0.15, 14, { rz: -Math.sign(x) * 0.4 }),
+        ...[-1, 0, 1].map((i) => ball('blue', x + i * 0.15, y, z + Math.sqrt(BUBBLES.radius ** 2 - (i * 0.15) ** 2), 0.05)),
+    ]),
+];
 
 export function BroadcastTower({ tones: t, motion, busy }: LandmarkProps) {
     const rings = useRef<(Mesh | null)[]>([]);
@@ -64,17 +80,12 @@ export function BroadcastTower({ tones: t, motion, busy }: LandmarkProps) {
     useLayoutEffect(() => { if (!motion) pose(0); }, [motion]);
     useIdleLoop(motion ? pose : null);
     return <>
-        <Part shape={['box', 1.4, TOWER.baseHeight, 1.4]} color={t.trim} at={[0, TOWER.baseHeight / 2, 0]} />
-        <Repeat shape={LEG} color={t.steel} at={LEGS} />
-        <Repeat shape={BRACE} color={t.steel} at={BRACES} yaw={BRACE_YAW} />
-        <Part shape={['cyl', 0.32, 0.32, 0.1, 12]} color={t.dark} at={[0, TOWER.legTop + 0.05, 0]} />
+        <MergedSolids name="broadcast-tower" solids={SOLIDS} tones={t} shadow="both" />
         <Part shape={['sphere', TOWER.beaconRadius, 16, 12]} color={t.violet} at={[0, TOWER.beaconY, 0]}
             surface={{ emissive: t.violet, emissiveIntensity: busy ? 1 : 0.45 }} shadow="none" />
         {SIGNAL.restY.map((y, i) => (
             <Part key={i} meshRef={(mesh) => { rings.current[i] = mesh; }} shape={RING} color={t.teal} at={[0, y, 0]}
                 rotation={RING_FLAT} surface={{ emissive: t.teal, emissiveIntensity: 0.5 }} shadow="none" />
         ))}
-        <Repeat shape={BUBBLE} color={t.white} at={BUBBLES.at} />
-        {TAILS.map(({ at, rotation }, i) => <Part key={i} shape={TAIL} color={t.white} at={at} rotation={rotation} />)}
     </>;
 }

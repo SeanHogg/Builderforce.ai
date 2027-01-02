@@ -21,13 +21,12 @@ const pointer = (clientX: number) => ({
 
 const key = (name: string) => ({ key: name, preventDefault: vi.fn() }) as unknown as KeyboardEvent<HTMLElement>;
 
-function setup(overrides: { anchored?: boolean; value?: 'sheet' | 'wide' | 'full'; widthPx?: number } = {}) {
+function setup(overrides: { value?: 'sheet' | 'wide' | 'full'; widthPx?: number } = {}) {
   const drawer = drawerAt(overrides.widthPx ?? 680);
   const onChange = vi.fn();
   const { result } = renderHook(() => usePanelGrip({
     drawerRef: { current: drawer },
     edge: 'right',
-    anchored: overrides.anchored ?? true,
     value: overrides.value ?? 'wide',
     onChange,
   }));
@@ -48,7 +47,7 @@ describe('usePanelGrip', () => {
   });
 
   it('regression: a click without a move does not overwrite the saved width', () => {
-    // An anchored `wide` panel rendered at 680px would snap to `sheet` if the click committed.
+    // A `wide` panel rendered at 680px would snap to `sheet` if the click committed.
     const { grip, drawer, onChange } = setup({ widthPx: 680, value: 'wide' });
     grip.onPointerDown(pointer(680));
     grip.onPointerUp(pointer(680));

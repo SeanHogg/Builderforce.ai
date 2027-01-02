@@ -1,9 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { canvasDiagram, canvasDocument, canvasFiles, canvasObjectMarkdown, canvasSlides, paginateDocument, plainText } from './canvasDocuments';
+import { canvasDiagram, canvasDocument, canvasFiles, canvasObjectMarkdown, canvasSlides, fileStem, fileTitle, paginateDocument, plainText } from './canvasDocuments';
 import { PAGE_BREAK_MARKER } from './officeFormats';
 import type { CanvasObjectData as CreationNodeData } from '@/domains/canvas/domain/canvasObject';
 
 const object = (data: Partial<CreationNodeData> & { kind: CreationNodeData['kind'] }): CreationNodeData => ({ title: 'Untitled', ...data } as CreationNodeData);
+
+describe('fileTitle', () => {
+  it.each([
+    ['Big Tower.glb', 'Big Tower'],
+    ['塔楼.stl', '塔楼'],
+    ['a.b.stl', 'a.b'],
+    ['README', 'README'],
+    ['.env', '.env'],
+    ['.env.local', '.env'],
+    ['Dr. Smith', 'Dr. Smith'],
+    ['  Plan .dxf ', 'Plan'],
+    ['', ''],
+    ['   ', ''],
+  ])('names %j as a person reads it: %j', (name, title) => {
+    expect(fileTitle(name)).toBe(title);
+  });
+
+  it('leaves the names of files to fileStem', () => {
+    expect(fileStem('Big Tower.glb')).toBe('big-tower-glb');
+    expect(fileStem('')).toBe('untitled');
+  });
+});
 
 describe('canvasDocument', () => {
   it('reads the authored body, its outline, and its scale', () => {

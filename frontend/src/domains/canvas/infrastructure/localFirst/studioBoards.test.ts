@@ -125,6 +125,24 @@ describe('the device\'s board lists', () => {
     expect(syncedBoardPayload(payload)).not.toHaveProperty('worldArea');
   });
 
+  it('regression: a draft that is put away is in no list, comes back whole, and is deleted by a later page', async () => {
+    const store = boot();
+    const id = studio.createLocalCreationSession('draft');
+    expect(await studio.updateLocalCreationSession(id, { putAway: true })).toBeUndefined();
+    expect(await studio.listPendingDrafts()).toEqual([]);
+    expect(syncedBoardPayload((await readBoard(store, id))!.header.payload)).not.toHaveProperty('putAway');
+
+    await studio.updateLocalCreationSession(id, { putAway: false });
+    expect(await studio.listPendingDrafts()).toMatchObject([{ sessionId: id }]);
+    expect((await studio.readLocalCreationSession(id))?.nodes).toHaveLength(1);
+
+    const kept = studio.createLocalCreationSession('kept');
+    await studio.updateLocalCreationSession(id, { putAway: true });
+    await studio.clearPutAwayDrafts();
+    expect(await readBoard(store, id)).toBeUndefined();
+    expect(await readBoard(store, kept)).toBeDefined();
+  });
+
   it('renames and files a board through its header, and removes it with its checkpoints', async () => {
     boot();
     const id = studio.createLocalCreationSession('draft');

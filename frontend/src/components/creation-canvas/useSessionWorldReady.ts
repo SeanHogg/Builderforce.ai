@@ -13,12 +13,14 @@ const START_AFTER_MS = 2_000;
 export function useSessionWorldReady(): void {
   useEffect(() => {
     if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return undefined;
-    const load = () => { loadCanvasWorldSurface().catch(recordedFailure('useSessionWorldReady', undefined)); };
+    let left = false;
+    const load = () => { if (!left) loadCanvasWorldSurface().catch(recordedFailure('useSessionWorldReady', undefined)); };
     if (!window.requestIdleCallback) {
       const timer = setTimeout(load, START_AFTER_MS);
       return () => clearTimeout(timer);
     }
     const idle = window.requestIdleCallback(load, { timeout: START_WITHIN_MS });
-    return () => window.cancelIdleCallback(idle);
+    // Not every browser can take the request back: the load then finds the page left.
+    return () => { left = true; window.cancelIdleCallback?.(idle); };
   }, []);
 }

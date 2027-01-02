@@ -195,7 +195,7 @@ async function entries(keep: (destination: EntityDestination) => boolean, withTi
   if (!runtime) return [];
   const { boards, ties } = await heldBoards(runtime.store);
   return boards
-    .filter((entry) => keep(entry.destination))
+    .filter((entry) => !entry.putAway && keep(entry.destination))
     .map((entry) => {
       const projectIds = withTies ? ties.get(entry.boardId) : undefined;
       return { sessionId: entry.boardId, title: entry.title, ...(entry.folder ? { folder: entry.folder } : {}), updatedAt: entry.updatedAt, createdAt: entry.createdAt, ...(entry.worldArea ? { worldArea: entry.worldArea } : {}), ...(projectIds ? { projectIds } : {}) };
@@ -209,6 +209,13 @@ export const listLocalCreationSessions = (): Promise<LocalCreationEntry[]> => en
 export async function listWorkspaceBoards(): Promise<LocalCreationEntry[]> {
   const mine = destinationKey(bound().destination());
   return entries((destination) => destination.kind === 'bound' && destinationKey(destination) === mine, true);
+}
+
+/** Deletes the drafts that were put away (`BoardPayload.putAway`) before now. */
+export async function deletePutAwayDrafts(): Promise<void> {
+  const runtime = await bound().runtime();
+  if (!runtime) return;
+  for (const { boardId, putAway } of (await heldBoards(runtime.store)).boards) if (putAway) await removeLocalCreationSession(boardId);
 }
 
 /**
@@ -266,7 +273,7 @@ export interface AskServer { title?: string }
  */
 export async function updateLocalCreationSession(
   boardId: string,
-  patch: { title?: string; folder?: string | null; mode?: ChatMode; role?: BoardPayload['role']; worldArea?: SessionArea | null },
+  patch: { title?: string; folder?: string | null; mode?: ChatMode; role?: BoardPayload['role']; worldArea?: SessionArea | null; putAway?: boolean },
 ): Promise<AskServer | undefined> {
   const runtime = await bound().runtime();
   let header = runtime ? await readBoardHeader(runtime.store, boardId) : undefined;
@@ -279,6 +286,7 @@ export async function updateLocalCreationSession(
   if (patch.folder !== undefined) Object.assign(changes, { folder: patch.folder?.trim().slice(0, 120) || null, serverFolder: undefined });
   if (patch.mode) changes.mode = patch.mode;
   if (patch.worldArea !== undefined) changes.worldArea = patch.worldArea;
+  if (patch.putAway !== undefined) changes.putAway = patch.putAway;
   if (runtime && !header && isHostDraft(boardId) && Object.keys(changes).length) {
     // The person's own doing, and no server has this board to ask. It is made with what they set.
     await ensureBoard(boardId, changes);

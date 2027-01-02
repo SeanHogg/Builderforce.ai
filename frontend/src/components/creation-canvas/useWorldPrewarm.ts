@@ -27,7 +27,7 @@ function scheduleIdle(projectId: number) {
     void warm.prepare(active);
   });
   const cancelPending = () => {
-    if (pending !== undefined) window.cancelIdleCallback(pending);
+    if (pending !== undefined) window.cancelIdleCallback?.(pending);
     pending = undefined;
   };
   const stop = () => {

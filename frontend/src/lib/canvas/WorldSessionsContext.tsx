@@ -19,8 +19,11 @@ import { subscribeAreaCarried, updateLocalCreationSession } from '@/lib/pendingW
 import { recordedFailure } from '@/lib/reportError';
 import { useSessionName } from '@/lib/useSessionName';
 import { useViewerSession } from '@/lib/viewerSession';
-import { canvasBoardHref } from './canvasHost';
+import { openedBoardHref } from '@/lib/openedBoardHref';
+import { CANVAS_ROUTE, canvasBoardHref } from './canvasHost';
+import { askForSessionChat } from './sessionChatAsked';
 import { useDraftSessions } from './useDraftSessions';
+import { manageSessions } from './worldSessionManagement';
 import {
   NO_SESSIONS, followWorldSessions, noteBoardFit, noteListed, noteSeats, noteWorldArea, openSeats, readWorldSessions, subscribeWorldSessions, worldSessionsState,
 } from './worldSessionsStore';
@@ -108,7 +111,7 @@ export function WorldSessionsProvider({ here, showing, layout = DESIGN_LAYOUT, c
   const kept = useMemo(() => {
     if (!answer || !drafts) return null;
     const listed = new Set(answer.sessions.map(({ id }) => id));
-    return drafts.filter(({ id }) => !listed.has(id));
+    return drafts.filter(({ id }) => !listed.has(id)).map((row) => ({ ...row, onDevice: true }));
   }, [answer, drafts]);
   const rows = useMemo(() => answer && kept && [...answer.sessions, ...kept], [answer, kept]);
   useEffect(() => { if (rows) noteListed(rows); }, [rows]);
@@ -162,7 +165,16 @@ export function WorldSessionsProvider({ here, showing, layout = DESIGN_LAYOUT, c
     }
   }, [answer, kept, sites, whose]);
 
-  const value = useMemo<SessionsOnGround | null>(() => list && { list, taken: answer?.taken ?? [], sites, enter, setArea, measure }, [answer, enter, list, measure, setArea, sites]);
+  const draftIds = useMemo(() => new Set(kept?.map(({ id }) => id)), [kept]);
+  const manage = useMemo(() => manageSessions({
+    whose,
+    isDraft: (id) => draftIds.has(id),
+    left: (id) => { if (id === showing) router.push(CANVAS_ROUTE); },
+    openChat: (id) => { askForSessionChat(id); if (id !== showing) enter(id); },
+    openObject: (sessionId, objectId) => router.push(openedBoardHref({ sessionId, objectId })),
+  }), [draftIds, enter, router, showing, whose]);
+
+  const value = useMemo<SessionsOnGround | null>(() => list && { list, taken: answer?.taken ?? [], sites, enter, setArea, measure, manage }, [answer, enter, list, manage, measure, setArea, sites]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

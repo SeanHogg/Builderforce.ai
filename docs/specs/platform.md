@@ -396,7 +396,7 @@ Two corollaries that decide most arguments downstream:
 | Locale catalogs | `frontend/src/i18n/messages/{en,zh,es,fr,de}.json` |
 | Panel primitive | `frontend/src/components/SlideOutPanel.tsx` (`width: 'sheet' \| 'wide' \| 'full'`, `crumb`, `index`); its body is `.ui-panel-body`, the `panel` size container (§3.4) |
 | Board's own palette | `frontend/src/components/creation-canvas/CreationCanvas.module.css` (`--canvas-*`, both themes) · author-picked colour: `creation-canvas/authoredColors.ts` |
-| Panel host over the board | `frontend/src/components/shell/ShellPanel.tsx` |
+| A page in the World's left panel | `frontend/src/components/shell/PlaceInWorld.tsx` · the World it is open over: `lib/canvas/worldAddress.ts` · the panel: `packages/knowledge-graph-view/src/viewSpec/places/PlacePanel.tsx` |
 | THE index (replaced three tab bars) | `frontend/src/components/shell/DestinationIndex.tsx` · route-driven wrapper `shell/ShellIndex.tsx` |
 | The footer roster | `frontend/src/components/team/TeamBar.tsx` · client read `lib/team/useTeamRoster.ts` |
 | Join-a-session payload (drag **and** keyboard) | `frontend/src/lib/team/teammate.ts` |

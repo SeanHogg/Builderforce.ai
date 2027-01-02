@@ -61,6 +61,9 @@ export { FIELD_ORIGIN, FIELD_WEST, GROUND_PER_PX, boardRectToGround, boardToGrou
 export { areaHolds, autoHue, boardOriginIn, offGroundArea, clampResize, groundRectOfArea, groundRefusal, laySessions, mergedAreaPlan, nearestSpot, sessionAt, sessionObstacles, type GroundObstacle, type GroundRefusal, type HeldGround, type MergedAreaPlan, type SessionStand, type SessionToLay } from './stage/world/sessions/sessionGround';
 export { fitBoard, type BoardCorner, type BoardFit } from './stage/world/sessions/boardFit';
 export { sessionTone, standsOnGround, type SetAreaOutcome, type StandingSession, type WorldSessionEntry, type WorldSessions } from './viewSpec/sessions/worldSessions';
+export { SessionDesk, type SessionTask } from './viewSpec/sessions/sessionDesk';
+export { startSessionMerge } from './viewSpec/sessions/sessionActions';
+export type { SessionManagement, SessionOutcome } from './viewSpec/sessions/sessionManagement';
 export { HQ_YARD, groundMeets, groundOnShow } from './stage/world/field/groundOnShow';
 export { boundsOf } from './stage/world/field/placedSlots';
 export { CANVAS_DOCK_IDS, REVIEW_SITE_LANDMARKS, SURFACE_LANDMARKS, TASK_BOARD_LANDMARK, TOUR_LANDMARK, landmarkOfSurface, type CanvasDockKey } from './viewSpec/placeLandmarks';

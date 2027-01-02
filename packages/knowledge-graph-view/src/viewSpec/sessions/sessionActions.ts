@@ -52,9 +52,9 @@ export async function settleHere(sessions: ManagedSessions, task: GroundTask, ai
     }
     const entry = entryOf(sessions, task.id);
     if (!entry) return false;
-    const before = storedArea(entry);
-    if (!await done(desk, () => sessions.setArea(task.id, area))) { desk.point(null); return false; }
-    desk.did({ kind: task.kind === 'move' ? 'moved' : 'resized', id: task.id, title: entry.title, before });
+    const before = storedArea(entry), resized = hand.area !== null && (area.w !== hand.area.w || area.h !== hand.area.h);
+    if (!await done(desk, () => sessions.setArea(task.id, area))) { if (task.kind === 'resize') desk.point(null); return false; }
+    desk.did({ kind: resized ? 'resized' : 'moved', id: task.id, title: entry.title, before });
     desk.point(null);
     if (task.kind === 'move') desk.stop();
     return true;
@@ -133,7 +133,7 @@ export async function undoStep(sessions: ManagedSessions, step: SessionStep): Pr
             default: return putBack(sessions, step.id, step.before);
         }
     });
-    if (undone) desk.forget(step);
+    if (undone) desk.undone(step);
     return undone;
 }
 

@@ -11,12 +11,13 @@ import type { WorldSession } from './useSessionDetails';
 import { absenceText, notOffered, type WorldAbsence, type WorldHostContract } from './worldHostContract';
 import type { WorldNoticeAction } from './worldNotices';
 import type { WorldSessions } from './sessions/worldSessions';
+import type { GroundTab } from './systems/useGroundTools';
 import type { WorldTown } from './worldTowns';
 
-/** Somebody asked for the session's agents, or (`tab`) for what waits for a person's answer. A new `nonce` asks again. */
+/** Somebody asked for the session's agents, or (`tab`) for what waits for a person's answer or a tool of the ground. A new `nonce` asks again. */
 export interface WorldAgentsRequest {
   agentId?: string | undefined;
-  tab?: 'needsYou' | undefined;
+  tab?: 'needsYou' | GroundTab | undefined;
   nonce: number;
 }
 

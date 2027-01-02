@@ -40,6 +40,8 @@ export function useBoardAutosave({ ensureBoardSession }: Pick<ReturnType<typeof 
   const savedImportsRef = useRef('');
   /** The conversation as last saved. The board's own is `lastSavedGraphRef`. */
   const savedTimelineRef = useRef<typeof timeline | null>(null);
+  /** What the newest save under way is writing, until it is done. */
+  const sending = useRef<{ graph: string; timeline: typeof timeline } | null>(null);
   const waiting = useRef<PendingSave | null>(null);
   /** The save of what is on screen now, whether it waits, runs or is done. */
   const newest = useRef<PendingSave | null>(null);
@@ -49,7 +51,8 @@ export function useBoardAutosave({ ensureBoardSession }: Pick<ReturnType<typeof 
   useEffect(() => {
     if (!hydratedRef.current || !canEdit) return;
     const imports = importSaveKey(nodes);
-    const signature = () => boardSignature({ nodes, edges });
+    let signed: string | undefined;
+    const signature = () => (signed ??= boardSignature({ nodes, edges }));
     // A draft only looked at is not stored. The first thing on it is its first save, which creates the board.
     if (isUntouchedDraft(sessionId)) {
       if (nothingOnBoard({ nodes, timeline })) {
@@ -61,19 +64,23 @@ export function useBoardAutosave({ ensureBoardSession }: Pick<ReturnType<typeof 
     const save = () => {
       waiting.current = null;
       savedImportsRef.current = imports;
-      const saved = signature();
+      const sent = { graph: signature(), timeline };
+      sending.current = sent;
+      const ended = () => { if (sending.current === sent) sending.current = null; };
       noteSaveState();
       const state: BoardState = { board: { nodes, edges }, timeline: timelineToLocal(timeline), viewport: viewportRef.current };
       void ensureBoardSession(state)
         .then((session) => session.commit(state))
         .then((result) => {
-          lastSavedGraphRef.current = saved;
+          ended();
+          lastSavedGraphRef.current = sent.graph;
           savedTimelineRef.current = timeline;
           if (result.conflicts.length > 0) setNotice(t('noticeConflictsHeld', { count: result.conflicts.length }));
           noteSaveState();
           problems.saved(nodes.map(({ id }) => id));
         })
         .catch((error: unknown) => {
+          ended();
           reportLocalFirstFailure('canvasAutosave', error);
           // It waits again, for when the board goes, unless a later edit has taken its place.
           if (newest.current === pending) waiting.current = pending;
@@ -82,11 +89,16 @@ export function useBoardAutosave({ ensureBoardSession }: Pick<ReturnType<typeof 
           problems.saveFailed({ text, retry });
         });
     };
-    const pending = { changed: () => signature() !== lastSavedGraphRef.current || timeline !== savedTimelineRef.current, save };
+    // Against the save under way while there is one: an edit taken back meanwhile is an edit of what that save writes.
+    const changed = () => {
+      const last = sending.current ?? { graph: lastSavedGraphRef.current, timeline: savedTimelineRef.current };
+      return signature() !== last.graph || timeline !== last.timeline;
+    };
+    const pending = { changed, save };
     newest.current = pending;
     waiting.current = pending;
-    // Not when the page's going saved it already.
-    const handle = window.setTimeout(() => { if (waiting.current === pending) save(); }, imports === savedImportsRef.current ? 300 : 0);
+    // Not when the page's going saved it already, nor when the board was only drawn again: that is no edit.
+    const handle = window.setTimeout(() => { if (waiting.current === pending && changed()) save(); }, imports === savedImportsRef.current ? 300 : 0);
     return () => { window.clearTimeout(handle); waiting.current = null; newest.current = null; };
   }, [attempt, ensureBoardSession, canEdit, edges, hydratedRef, lastSavedGraphRef, nodes, noteSaveState, problems, retry, sessionId, setNotice, t, timeline, viewportRef]);
 

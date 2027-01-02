@@ -26,6 +26,20 @@ describe('whose World it is', () => {
     expect(stage.now().world).toBeNull();
   });
 
+  it('regression: says while it is held, and no longer once the next one is on show or it is let go', () => {
+    const stage = createWorldStage(), a = {}, b = {};
+    stage.keep(true);
+    stage.show(a, world('a'));
+    expect(stage.now().held).toBe(false);
+    stage.leave(a, world('held'));
+    expect(stage.now().held).toBe(true);
+    stage.show(b, world('b'));
+    expect(stage.now().held).toBe(false);
+    stage.leave(b, world('held'));
+    stage.letGo();
+    expect(stage.now().held).toBe(false);
+  });
+
   it('is not held where the route does not show it', () => {
     const stage = createWorldStage(), a = {};
     stage.show(a, world('a'));

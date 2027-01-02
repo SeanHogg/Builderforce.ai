@@ -10,7 +10,10 @@ import { InstancedMesh, type BufferGeometry, type Material, type Mesh, type Mesh
 import { SHADOWED, useWorldMaterial } from '../worldMaterial';
 import { finishInstances, writeInstance } from '../instanceMatrix';
 import { useShapeGeometry, type Shape } from '../worldShapes';
+import { MergedSolids } from '../solids/MergedSolids';
+import { cyl, type LandmarkPart } from './landmarkKit';
 import type { Triple } from './landmarkSites';
+import type { LandmarkTones } from './landmarkTones';
 
 /** `both` casts and receives the sun's shadow (the default); `receive` lies flat (pads, roads); `none` is a light or a veil. */
 export type PartShadow = 'both' | 'receive' | 'none';
@@ -72,11 +75,21 @@ export function Repeat({ shape, color, at, yaw, surface, shadow = 'both' }: Repe
     return <primitive object={mesh} castShadow={castShadow} receiveShadow={receiveShadow} />;
 }
 
-/** The plinth a creation stands on (the design's `plinth()`, M:2702). */
-export function Plinth({ color }: { color: string }) {
-    return <Part shape={PLINTH} color={color} at={PLINTH_AT} />;
-}
 /** How high a plinth is: what stands on it starts here. */
 export const PLINTH_TOP = 1;
-const PLINTH: Shape = ['cyl', 1.2, 1.4, PLINTH_TOP];
-const PLINTH_AT: Triple = [0, PLINTH_TOP / 2, 0];
+
+/** The design's `plinth()` (M:2702), finished: a stepped foot, a light round its base and a pale top in a lit edge. */
+const plinth = (rim: PlinthRim): readonly LandmarkPart[] => [
+    cyl('dark', 0, 0, 0, 1.5, 0.12, 1.48, 48), cyl(`!${rim}`, 0, 0.12, 0, 1.44, 0.05, 1.44, 48),
+    cyl('plinth', 0, 0.17, 0, 1.38, PLINTH_TOP - 0.31, 1.22, 48),
+    cyl(`!${rim}`, 0, PLINTH_TOP - 0.14, 0, 1.26, 0.04, 1.26, 48), cyl('pale', 0, PLINTH_TOP - 0.1, 0, 1.28, 0.1, 1.26, 48),
+];
+
+/** The light round a plinth, by what stands on it: a model, a scene, a world. */
+export type PlinthRim = 'yellow' | 'teal' | 'green';
+const PLINTHS: Readonly<Record<PlinthRim, readonly LandmarkPart[]>> = { yellow: plinth('yellow'), teal: plinth('teal'), green: plinth('green') };
+
+/** The plinth a creation stands on. */
+export function Plinth({ rim, tones }: { rim: PlinthRim; tones: LandmarkTones }) {
+    return <MergedSolids name="plinth" solids={PLINTHS[rim]} tones={tones} shadow="both" />;
+}

@@ -1,6 +1,12 @@
 /* How the World's bar looks wherever it stands. Where it stands on the canvas is `worldObjectBar.module.css`. */
 /* In a World its host draws, the host's box is round it (`.aw-tools`). */
 .hosted { display:flex; min-width:0; max-width:100%; }
+/* MORE THAN IS IN SIGHT: a row that scrolls is shaded at the edge it goes on past. The shades stay at the row's edges; the two covers in
+   the row's own colour scroll with what is in it, and hide a shade once its end is reached. Whatever box scrolls paints it. */
+.look { --bar-more:linear-gradient(to right, var(--bf-surface) 40%, transparent) left / 40px 100% no-repeat local, linear-gradient(to left, var(--bf-surface) 40%, transparent) right / 40px 100% no-repeat local, linear-gradient(to right, color-mix(in srgb, var(--bf-text) 35%, transparent), transparent) left / 20px 100% no-repeat scroll, linear-gradient(to left, color-mix(in srgb, var(--bf-text) 35%, transparent), transparent) right / 20px 100% no-repeat scroll, var(--bf-surface); }
+.look > :global(.bf-iconbar) { background:var(--bar-more); }
+/* On a phone's canvas the bar itself scrolls (`worldObjectBar.module.css`). */
+@media (max-width:767px) { .web > :global(.bf-iconbar) { background:none; } }
 /* Adding an object is what the bar is for first. */
 .look :global(.bf-iconbar [data-iconbar-item='add']) { background:var(--bf-accent); color:var(--bf-on-accent); }
 .look :global(.bf-iconbar [data-iconbar-item='add']:is(:hover, [data-selected='true'])) { background:color-mix(in srgb, var(--bf-accent) 85%, var(--bf-text)); color:var(--bf-on-accent); }
@@ -18,13 +24,16 @@
 
 /* BESIDE AN OPEN PANEL (the web; a host's World does the same to its own box, `worldHud.css`). Wide enough, the bar stands beside
    it, as wide as it is (`--aw-panel`, `worldObjectBar.module.css`). Narrower, it is put away for any panel of the World's, and only
-   from sight, so nothing that hangs on it unfolds behind the panel. */
+   from sight, so nothing that hangs on it unfolds behind the panel. In any window it is put away too where the panel and a docked
+   chat leave it no usable width (`data-panel-fills`, `usePanelWidth`). */
 @media (max-width:1149px) { :global([data-canvas-shell]:has(.aw-shell[data-open])) .web { visibility:hidden; } }
+:global([data-canvas-shell][data-panel-fills]) .web { visibility:hidden; }
 
 /* What the bar leaves behind where it is put away: the Stop of what is still running, over whatever took its room. It is drawn on
    the page itself. */
-.stop { position:fixed; z-index:9980; top:104px; left:50%; box-sizing:border-box; display:flex; max-width:calc(100vw - 16px); padding:4px; border:1px solid var(--bf-danger); border-radius:var(--radius-lg); background:var(--bf-surface); color:var(--bf-text); box-shadow:0 9px 28px rgba(0,0,0,.28); transform:translateX(-50%); }
+.stop { position:fixed; z-index:9980; top:104px; left:50%; box-sizing:border-box; display:flex; max-width:calc(100vw - 16px); padding:4px; border:1px solid var(--bf-danger); border-radius:var(--radius-lg); background:var(--bf-surface); color:var(--bf-text); box-shadow:var(--stage-shadow,none); transform:translateX(-50%); }
 @media (max-width:767px), (pointer:coarse) { .stop { --bf-ctl-size:44px; } }
 /* The bar is drawn: this stands in only where the rules above hide it. */
 .covered { display:none; }
 @media (max-width:1149px) { :global(body:has(.aw-shell[data-open])) .covered { display:flex; } }
+:global(body:has([data-panel-fills])) .covered { display:flex; }

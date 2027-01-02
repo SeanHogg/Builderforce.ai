@@ -33,9 +33,12 @@ it('regression: from a step that decides it asks which way out, and connects by 
   render(bar(['s', 'a']));
   fireEvent.click(connect());
   expect(onConnect).not.toHaveBeenCalled();
-  const choice = screen.getByTestId('world-connect-menu').querySelector('select')!;
-  const way = within(choice.querySelector<HTMLElement>('optgroup[label="false"]')!).getByText<HTMLOptionElement>('Brief');
-  fireEvent.change(choice, { target: { value: way.value } });
+  const ways = within(screen.getByTestId('world-connect-menu')).getAllByRole('button');
+  // The arrow keys only go through them: nothing is connected before one is pressed.
+  ways[0]!.focus();
+  fireEvent.keyDown(ways[0]!, { key: 'ArrowDown' });
+  expect(onConnect).not.toHaveBeenCalled();
+  fireEvent.click(within(screen.getByTestId('world-connect-menu')).getByRole('button', { name: 'false' }));
   expect(onConnect).toHaveBeenCalledExactlyOnceWith({ source: 's', target: 'a', sourceHandle: 'outlet:false', targetHandle: null });
   expect(screen.queryByTestId('world-connect-menu')).toBeNull();
 });

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { createOptionalContext } from './canvasSliceContext';
 import type { CanvasObject, CanvasObjectData, CreationObjectKind } from '@/domains/canvas/domain/canvasObject';
+import type { WorldAgentsRequest } from '@builderforce/knowledge-graph-view';
 import type { RoomOccupant } from '@builderforce/stage3d/pure';
 import type { CardActBoardBinding } from './cardActRunner';
 import type { ManifestAgentNode } from '@/lib/canvas/manifestAgents';
@@ -38,8 +39,8 @@ export interface CanvasBoardEdits {
   remove: (objectIds: readonly string[]) => void;
 }
 
-/** Opens an agent in the World's Agents tab. `tab`: the World's list of what waits for an answer instead. `onlyFrom`: does nothing when another surface is in front by then. */
-export type OpenWorldAgent = (agentId?: string, options?: { onlyFrom?: CanvasSurfaceId; tab?: 'needsYou' }) => void;
+/** Opens an agent in the World's Agents tab. `tab`: another tab of that panel instead (what waits for an answer, the Systems, the map). `onlyFrom`: does nothing when another surface is in front by then. */
+export type OpenWorldAgent = (agentId?: string, options?: { onlyFrom?: CanvasSurfaceId; tab?: NonNullable<WorldAgentsRequest['tab']> }) => void;
 
 export interface CanvasBoardBridge {
   sessionId: string;

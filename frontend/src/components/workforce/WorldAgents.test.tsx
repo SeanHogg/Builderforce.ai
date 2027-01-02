@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createGrantGate, type RequestedGrants } from '@builderforce/agent-workforce';
+import en from '@/i18n/messages/en.json';
+import { publishActiveRun, withdrawActiveRun } from '@/lib/runTarget/activeRun';
+import type { RunSession } from '@/lib/runTarget/runTarget';
 
 /**
  * The shared Agents tab opened from HQ launches the app, reviews grants, starts the team and publishes its events.
@@ -67,6 +70,18 @@ describe('the workforce at an agent\'s station', () => {
     render(<WorldAgents sessionId="room" agentId="research" />);
     expect(screen.getByText('Run the app from its preview to launch its agents here.')).toBeInTheDocument();
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('regression: a card that does not hold this tab\'s runtime says another app runs here', () => {
+    const session = { targetId: 'browser', services: () => [{ id: 'web', label: 'web', state: 'live', previewable: true }], onState: () => () => undefined } as unknown as RunSession;
+    const CardAgents = () => useWorldWorkforce('7', 'room', 'research', true, 'a').controls;
+    publishActiveRun({ projectId: '7', siteId: 'b', session, declined: [], blueprint: null });
+    try {
+      render(<CardAgents />);
+      expect(screen.getByText(en.roomAgents.workforceElsewhere)).toBeInTheDocument();
+    } finally {
+      withdrawActiveRun('7', session);
+    }
   });
 
   it('regression: the grant review is answered from the room, and the team can start once it is active', async () => {

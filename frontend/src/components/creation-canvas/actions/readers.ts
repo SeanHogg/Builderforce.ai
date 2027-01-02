@@ -1,6 +1,6 @@
 /** Reading the board and what is attached to it — snapshot, object, document, attachment, project PRDs (and authoring the canonical PRD). */
 import type { BrainAction } from '@seanhogg/builderforce-brain-embedded';
-import { canvasDocument } from '@/lib/canvasDocuments';
+import { canvasDocument, fileTitle } from '@/lib/canvasDocuments';
 import { readAttachmentSource } from '@/lib/canvasAttachmentUploadApi';
 import { readCanvasMediaBytes } from '@/lib/boardMediaStore';
 import { attachmentBytesNotHere, attachmentSourceOf, hasAttachmentSource } from '@/domains/canvas/application/attachmentSource';
@@ -89,7 +89,7 @@ export function canvasReaderActions(ctx: CanvasActionContext): BrainAction[] {
       const node = stage.createObject('document', { x: source.position.x + 460, y: source.position.y });
       node.data = {
         ...node.data,
-        title: String(args.title ?? '').trim() || fileName.replace(/\.[^.]+$/, '') || String(source.data.title || 'Document'),
+        title: String(args.title ?? '').trim() || fileTitle(fileName) || String(source.data.title || 'Document'),
         markdown: read.markdown,
         content: read.markdown,
         // The provenance travels with the document: a transcription is a READING of a

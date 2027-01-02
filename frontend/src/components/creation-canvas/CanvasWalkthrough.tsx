@@ -8,6 +8,7 @@ import { SectionTour, type SectionTourStep } from '@/components/onboarding/Secti
 import { useSectionTour } from '@/components/onboarding/useSectionTour';
 import type { CanvasWalkthroughStop } from '@/lib/canvasWalkthrough';
 import { objectPlaceId } from '@/lib/canvas/worldPlaceIds';
+import { FLOATING_PROMPT } from './floatingPrompt';
 
 /** `CSS.escape`, or a conservative stand-in where the environment has none. */
 function escapeSelectorValue(value: string): string {
@@ -142,6 +143,7 @@ export const CanvasWalkthrough = forwardRef<CanvasWalkthroughHandle, CanvasWalkt
       phase={tour.phase}
       step={tour.step}
       steps={steps}
+      keepClearOf={FLOATING_PROMPT}
       label={t('label')}
       offerTitle={t('offerTitle', { count: objectCount })}
       offerBody={t('offerBody', { count: steps.length })}

@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DockedBrainProvider } from '@/lib/brain/dockedBrain';
 import type { TeamRosterMember } from '@/lib/kernel/kernelApi';
 import { publishActiveRun, withdrawActiveRun } from '@/lib/runTarget/activeRun';
 import { fakeAppSession, OBJECT_ID, runStep } from '@/lib/sessionAgents/sessionAgentTestkit';
@@ -145,6 +146,35 @@ describe('giving an agent work in a session', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('offline');
     expect(screen.getByRole('textbox', { name: 'What CFO does here' })).toHaveValue('Check the budget');
     expect(next()).toHaveTextContent('Save what CFO does here');
+  });
+});
+
+describe('giving it a task', () => {
+  const inChat = (seed: (text: string) => void, canEdit = true) => render(
+    <DockedBrainProvider reveal={() => undefined} seed={seed}>
+      <SessionAgentsTab board={board(canEdit ? {} : { edits: null })} canRun={canEdit} />
+    </DockedBrainProvider>,
+  );
+
+  it('regression: it opens the session\'s chat with the agent named, and sends nothing', async () => {
+    const seed = vi.fn();
+    await saveDuty();
+    inChat(seed);
+    fireEvent.click(await screen.findByRole('button', { name: /CFO/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Give it a task' }));
+    expect(seed).toHaveBeenCalledExactlyOnceWith('@CFO ');
+    expect(screen.getByTestId('session-agent-panel')).toBeInTheDocument();
+  });
+
+  it('with no chat beside the World, or to somebody who may only look, it is not offered', async () => {
+    await saveDuty();
+    await openCfo();
+    expect(screen.queryByTestId('session-agent-task')).toBeNull();
+    cleanup();
+    inChat(vi.fn(), false);
+    fireEvent.click(await screen.findByRole('button', { name: /CFO/ }));
+    expect(await screen.findByTestId('session-agent-panel')).toBeInTheDocument();
+    expect(screen.queryByTestId('session-agent-task')).toBeNull();
   });
 });
 

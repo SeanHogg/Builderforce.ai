@@ -7,7 +7,7 @@ export type AgentStep = (typeof AGENT_STEPS)[number];
 
 /** What the next-step button does. The panel has one sentence for each. */
 export const NEXT_ACTIONS = [
-  'describe', 'save', 'saving', 'openApp', 'cannotRun', 'startApp', 'run', 'runAgain', 'startingApp', 'starting',
+  'describe', 'save', 'saving', 'openApp', 'makeApp', 'startApp', 'run', 'runAgain', 'startingApp', 'starting',
   'watch', 'working', 'seeResult', 'checking', 'answer', 'check', 'addCriteria', 'saveResult', 'savingResult',
 ] as const;
 export type NextAction = (typeof NEXT_ACTIONS)[number];
@@ -65,7 +65,7 @@ export function stepAt(facts: AgentFacts): AgentStep {
 
 function startAction({ app, run }: AgentFacts): NextAction {
   if (app === 'none') return 'openApp';
-  if (app === 'noPreview') return 'cannotRun';
+  if (app === 'noPreview') return 'makeApp';
   if (app === 'stopped') return 'startApp';
   return run ? 'runAgain' : 'run';
 }

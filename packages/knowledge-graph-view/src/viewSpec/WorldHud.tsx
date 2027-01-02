@@ -42,14 +42,15 @@ export interface WorldHudProps {
 }
 
 export function WorldHud({ copy, scene, view, breadcrumb, setHudSlot, pending, notInView, onNotInView, live, onBackToLive, onOpenOnGithub, focus, elevator }: WorldHudProps) {
-    const { mode, setMode } = useContext(WorldModeContext);
+    const { mode, setMode, code } = useContext(WorldModeContext);
     const toast = useContext(ToastContext);
     const copier = useCopyText();
     const crumbs = scene?.crumbs ?? [];
     const diagram = scene?.diagram ?? null;
     useEffect(() => { if (copier.status === 'copied') toast.say(copy.copiedMermaid); }, [copier.status, toast, copy.copiedMermaid]);
     return (
-        <div className="aw-topbar" data-testid="agent-world-topbar">
+        // Away from the city its questions, and its site's guidance, are put away (`useCodeTools`; worldHud.css, siteSign.css).
+        <div className="aw-topbar" data-testid="agent-world-topbar" data-code={code?.shown === false ? 'away' : undefined} data-city={code?.atCity === false ? 'away' : undefined}>
             {/* Mockup renderCrumbs (M:4127): away from the city the trail is "⌂ › View: X"; home goes back to the city. */}
             {view ? <WorldCrumbs copy={copy} crumbs={[{ depth: 0, name: copy.home }, { depth: 1, name: fillTemplate(copy.viewCrumb, { name: view.label }) }]} onCrumb={() => view.onHome()} />
                 : crumbs.length > 1 ? <WorldCrumbs copy={copy} crumbs={crumbs} onCrumb={depth => scene?.climb(depth)} />

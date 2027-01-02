@@ -6,7 +6,10 @@ import { WorkspaceSiteContext, type TownsListed } from '../stage/world/hq/siteCo
 import { TownsHere } from './TownList';
 import { useTownLeft, type TownLeftPorts } from './useTownLeft';
 import { useWorldVisit, type WorldVisit, type WorldVisitPorts } from './useWorldVisit';
+import { useTownFlights } from './useTownFlights';
+import { useWorldTowns } from './useWorldTowns';
 import type { RigChrome } from './worldGraph';
+import { townGround, townRows, type WorldTown } from './worldTowns';
 
 const GROUND = { x: -47, z: 10, width: 18, depth: 18 };
 const WHOLE = { x: 0, z: 20, width: 110, depth: 70 };
@@ -83,6 +86,19 @@ describe('leaving a town', () => {
         go(before, { there: false });
         go(before, { there: true });
         expect(onLeft).not.toHaveBeenCalled();
+    });
+
+    it('regression: the city is listed in a town and left by leaving its own ground, not that town\'s', () => {
+        const towns: readonly WorldTown[] = [{ id: 'make', name: 'Make', hue: 'areaMake', places: [{ id: 'city', name: 'City', icon: 'workspace', ground: 'city', open: vi.fn() }] }];
+        const places = townRows(towns), city = townGround('city', places)!, make = townGround('make', places)!;
+        const onLeftTown = vi.fn(), spot = { town: 'city', within: 'make' };
+        const { rerender } = renderHook(({ at }: { at: RigChrome }) => useTownFlights({
+            town: useWorldTowns({ towns, places: [], worldName: 'World', spot, onVisit: vi.fn() }), towns, places, room: undefined, sessions: undefined, rig: at,
+            away: false, comeOut: vi.fn(), noWebgl: false, heading: 'Towns', visit: undefined, onVisited: undefined, spot, onLeftTown,
+        }), { initialProps: { at: rig({ x: city.x, z: city.z, width: city.width }) } });
+        expect(onLeftTown).not.toHaveBeenCalled();
+        rerender({ at: rig({ x: city.x + city.width * 2, z: make.z, width: make.width }) });
+        expect(onLeftTown).toHaveBeenCalledTimes(1);
     });
 
     it('regression: entering a session leaves it', () => {

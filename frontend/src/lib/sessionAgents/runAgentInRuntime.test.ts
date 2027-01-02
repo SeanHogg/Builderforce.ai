@@ -12,6 +12,8 @@ const BRIEF: SessionAgentBrief = {
   instructions: 'Write the plan', tools: ['canvas.objects.update'], access: { objects: {}, default: 'ask', askFirst: [] }, acceptance: [],
   canvasTool: { path: '/api/workforce/canvas-tool', agent: AGENT }, prompt: 'Write the plan.',
 };
+/** Each call to the API carries the signal that gives it up once its time is over. */
+const TIME_LIMIT = expect.any(AbortSignal);
 const RUNNING: SessionAgentRunReport = { status: 'running', accepted: true, controls: [] };
 const says = (content: string) => ({ model: 'served-1', choices: [{ message: { role: 'assistant', content }, finish_reason: 'stop' }] });
 const calls = (args: unknown) => ({
@@ -46,7 +48,7 @@ describe('runAgentInRuntime', () => {
     expect(complete.mock.calls[0]![0]).toMatchObject({ model: 'worker-1' });
     expect(events).toContainEqual(expect.objectContaining({ type: 'note', title: 'The plan is written.' }));
     expect(events).toContainEqual(expect.objectContaining({ type: 'check', title: 'Web: live', ok: true }));
-    expect(finish).toHaveBeenCalledWith('s1', 7, { outcome: 'succeeded', summary: 'The plan is written.', models: ['served-1'] });
+    expect(finish).toHaveBeenCalledWith('s1', 7, { outcome: 'succeeded', summary: 'The plan is written.', models: ['served-1'] }, TIME_LIMIT);
     expect(finish.mock.invocationCallOrder[0]!).toBeLessThan(review.mock.invocationCallOrder[0]!);
   });
 
@@ -73,7 +75,7 @@ describe('runAgentInRuntime', () => {
     await vi.waitFor(() => expect(complete).toHaveBeenCalled());
     app.stop();
     await run.over;
-    expect(finish).toHaveBeenCalledWith('s1', 7, expect.objectContaining({ outcome: 'failed', error: RUNTIME_STOPPED }));
+    expect(finish).toHaveBeenCalledWith('s1', 7, expect.objectContaining({ outcome: 'failed', error: RUNTIME_STOPPED }), TIME_LIMIT);
   });
 
   it('regression: an app that was stopped before the agent began ends the run, though it says nothing more', async () => {
@@ -84,7 +86,7 @@ describe('runAgentInRuntime', () => {
       signal?.addEventListener('abort', () => reject(new Error('aborted')));
     }));
     await host(app).over;
-    expect(finish).toHaveBeenCalledWith('s1', 7, expect.objectContaining({ outcome: 'failed', error: RUNTIME_STOPPED }));
+    expect(finish).toHaveBeenCalledWith('s1', 7, expect.objectContaining({ outcome: 'failed', error: RUNTIME_STOPPED }), TIME_LIMIT);
   });
 
   it('regression: a message that comes after the agent finished is noted as unread, not given to it or lost', async () => {
@@ -97,7 +99,7 @@ describe('runAgentInRuntime', () => {
     await host().over;
     expect(events).toContainEqual(expect.objectContaining({ type: 'note', tool: 'person.message_unread', title: 'In euros' }));
     expect(events).not.toContainEqual(expect.objectContaining({ tool: 'person.message' }));
-    expect(finish).toHaveBeenCalledWith('s1', 7, expect.objectContaining({ outcome: 'succeeded' }));
+    expect(finish).toHaveBeenCalledWith('s1', 7, expect.objectContaining({ outcome: 'succeeded' }), TIME_LIMIT);
   });
 });
 
@@ -123,7 +125,7 @@ describe('regression: a completed run is not lost to a failed request', () => {
     finish.mockRejectedValueOnce(new Error('offline'));
     await settle(hostFinished());
     expect(finish).toHaveBeenCalledTimes(2);
-    expect(finish).toHaveBeenLastCalledWith('s1', 7, DONE);
+    expect(finish).toHaveBeenLastCalledWith('s1', 7, DONE, TIME_LIMIT);
     expect(review).toHaveBeenCalledOnce();
     expect(onUnsaved).not.toHaveBeenCalled();
   });
@@ -157,7 +159,7 @@ describe('regression: a completed run is not lost to a failed request', () => {
     expect(finish).toHaveBeenCalledTimes(tried);
     finish.mockReset().mockResolvedValue(agentRun({ status: 'succeeded' }));
     await expect(onUnsaved.mock.calls[0]![0]()).resolves.toBe(true);
-    expect(finish).toHaveBeenCalledWith('s1', 7, DONE);
+    expect(finish).toHaveBeenCalledWith('s1', 7, DONE, TIME_LIMIT);
   });
 
   it('a model call that never answers ends, and the run with it', async () => {
@@ -167,6 +169,6 @@ describe('regression: a completed run is not lost to a failed request', () => {
     await vi.advanceTimersByTimeAsync(3_600_000);
     await run.over;
     expect(given?.aborted).toBe(true);
-    expect(finish).toHaveBeenCalledWith('s1', 7, expect.objectContaining({ outcome: 'failed' }));
+    expect(finish).toHaveBeenCalledWith('s1', 7, expect.objectContaining({ outcome: 'failed' }), TIME_LIMIT);
   });
 });

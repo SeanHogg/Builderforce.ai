@@ -4,6 +4,8 @@ import { IconBar, IconBarDanger } from '@builderforce/design-system/react';
 import { useConfirm } from '@/components/ConfirmProvider';
 import { Button } from '@/components/ui';
 import { useErrorText } from '@/i18n/useErrorMessage';
+import { useDockedBrain } from '@/lib/brain/dockedBrain';
+import { mentionTokens } from '@/lib/canvas/agentMentions';
 import { AGENT_STEPS, BUSY_ACTIONS, nextAction, RUN_ACTIONS, stepAt, workStatus, type AgentFacts, type AgentStep, type NextAction } from '@/lib/sessionAgents/agentSteps';
 import { isOpenRun } from '@/lib/sessionAgents/runSteps';
 import { reviewSessionRun, saveRunResult, startSessionAgent } from '@/lib/sessionAgents/sessionAgentHost';
@@ -52,6 +54,8 @@ export function SessionAgentPanel({ sessionId, option, assigned, objects, app, c
   const t = useTranslations('sessionAgents');
   const errorText = useErrorText();
   const confirm = useConfirm();
+  /** The session's chat, where a task is written to the agent by name: the page's Brain, or its host's chat. */
+  const chat = useDockedBrain();
   const { name, ref } = option;
   const duty = useAgentDuty(sessionId, option, assigned);
   const run = useAgentRunState(sessionId, ref, app);
@@ -116,7 +120,7 @@ export function SessionAgentPanel({ sessionId, option, assigned, objects, app, c
     describe, addCriteria: describe,
     save,
     openApp: () => app.open(),
-    ...(app.openNew && { cannotRun: app.openNew }),
+    ...(app.openNew && { makeApp: app.openNew }),
     startApp: start, run: start, runAgain: start,
     watch: () => setPicked('watch'),
     seeResult: () => setPicked('validate'),
@@ -164,6 +168,7 @@ export function SessionAgentPanel({ sessionId, option, assigned, objects, app, c
       {refused === null
         ? <Button variant="primary" size="lg" block className={styles.next} data-testid="session-agent-next" loading={BUSY_ACTIONS.has(action)} disabled={DO[action] === undefined} onClick={() => void DO[action]?.()}>{t(`next.${action}`, { name })}</Button>
         : <p className={styles.hint}>{refused}</p>}
+      {canEdit && chat && duty.stored && <Button size="lg" block data-testid="session-agent-task" onClick={() => chat.seedComposer(`${mentionTokens([option])} `)}>{t('panel.giveTask')}</Button>}
       {canRun && run.start.phase === 'app' && <Button size="lg" block onClick={() => cancelStart(sessionId, ref)}>{t('panel.cancelStart')}</Button>}
       {facts.unsaved === 'failed' && <p role="alert" className={styles.bad}>{t('validate.unsaved', { name })}</p>}
       {run.lost && <p role="alert" className={styles.bad}>{t('validate.lost', { name, reason: errorText(run.lost.error) })}</p>}

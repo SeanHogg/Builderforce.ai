@@ -164,6 +164,12 @@ describe('railRows', () => {
     expect(accountSection('admin')?.views[0]?.href).toBe('/admin');
   });
 
+  it('regression: Measure lists each of its reports, and the palette still heads them by the place', () => {
+    expect(railRows(ALL, 'measure').map((row) => row.id)).toEqual(['overview', 'delivery', 'ai', 'costs', 'alerts'].map((id) => `insights.${id}`));
+    const insights = NAV_GROUPS.find((group) => group.id === 'insights')!;
+    expect(placeLabelKeyOf(insights, insights.tabs!.find((tab) => tab.id === '/insights/delivery'))).toBe('group.insights');
+  });
+
   it('marks exactly one row as the open one', () => {
     for (const [pathname, id] of [['/projects', 'projects'], ['/career', 'account.profile'], ['/freelancer/timecard', 'account.myWork']] as const) {
       const active = findActivePlace(pathname, '', EVERY_GROUP, ALL);

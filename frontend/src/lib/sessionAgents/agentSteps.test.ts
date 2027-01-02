@@ -49,7 +49,7 @@ describe('the next step', () => {
   });
 
   it('regression: an app that can never run an agent is not offered to be started', () => {
-    expect(next({ app: 'noPreview' })).toBe('cannotRun');
+    expect(next({ app: 'noPreview' })).toBe('makeApp');
   });
 
   it('regression: a start that failed is what comes next, until its run works or what it was made from is changed', () => {

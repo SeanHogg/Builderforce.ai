@@ -7,7 +7,8 @@ import { readCanvasMediaBytes } from '@/lib/canvasMediaStore';
 
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations'))
   .realCatalogIntlMock((await import('@/i18n/messages/en.json')).default as Record<string, unknown>));
-vi.mock('@builderforce/stage3d/stage', () => ({
+vi.mock('@builderforce/stage3d/stage', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@builderforce/stage3d/stage')>(),
   useStageTokens: () => ({ bg: '#111', grid: '#222', gridSection: '#333', envelope: '#444', accent: '#555' }),
 }));
 const seen = vi.hoisted(() => ({ read: null as unknown, asked: [] as unknown[] }));

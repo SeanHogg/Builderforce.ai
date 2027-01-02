@@ -26,6 +26,7 @@ describe('what the outline can do without pointing at the board', () => {
     open('a');
     const connect = screen.getByRole('combobox', { name: 'Connect Brief to' });
     fireEvent.change(connect, { target: { value: within(connect).getByRole<HTMLOptionElement>('option', { name: 'Ship it' }).value } });
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
     expect(acts.onConnect).toHaveBeenCalledWith('a', 'b', null);
     fireEvent.change(screen.getByRole('combobox', { name: 'Move Brief into' }), { target: { value: 'f' } });
     expect(acts.onMoveIntoFrame).toHaveBeenCalledWith('a', 'f');
@@ -39,7 +40,19 @@ describe('what the outline can do without pointing at the board', () => {
     open('s');
     const no = screen.getByRole('group', { name: 'false' });
     fireEvent.change(screen.getByRole('combobox', { name: 'Connect Decide to' }), { target: { value: within(no).getByRole<HTMLOptionElement>('option', { name: 'Brief' }).value } });
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
     expect(acts.onConnect).toHaveBeenCalledWith('s', 'a', 'outlet:false');
+  });
+
+  it('regression: going through the list with the arrow keys connects nothing; the button does, once something is chosen', () => {
+    open('a');
+    const list = screen.getByRole('combobox', { name: 'Connect Brief to' }), button = screen.getByRole('button', { name: 'Connect' });
+    expect(button).toBeDisabled();
+    for (const name of ['Ship it', 'Plan']) fireEvent.change(list, { target: { value: within(list).getByRole<HTMLOptionElement>('option', { name }).value } });
+    expect(acts.onConnect).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    expect(acts.onConnect).toHaveBeenCalledExactlyOnceWith('a', 'f', null);
+    expect(button).toBeDisabled();
   });
 
   it('regression: a connection can be taken away without a flat board to select it on', () => {

@@ -148,9 +148,8 @@ export interface OrbitView {
     flatDepth?: number;
 }
 
-/** One district or building of the code city on the ground. `key` is the mark a building is pressed by; `district` the one it is in. */
+/** One district or building of the code city on the ground. `id`: in the workspace's layout. `key`: the mark a building is pressed by; `district`: the one it is in. */
 export interface CityGround {
-    kind: 'district' | 'building';
     id: string;
     name: string;
     key?: string;

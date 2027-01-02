@@ -28,10 +28,9 @@ it('regression: the World on screen is asked to fly, once', () => {
 });
 
 it.each([
-  ['kept behind another', false, false, 'b1'],
-  ['under an open page', true, true, 'b1'],
-  ['of no board', true, false, undefined],
-])('regression: a World %s is not asked', (_where, onScreen, covered, sessionId) => {
-  render(<BoardOnScreenProvider onScreen={onScreen} covered={covered}><CanvasWorldSurface projectId={null} {...(sessionId && { sessionId })} /></BoardOnScreenProvider>);
+  ['kept behind another', false, 'b1'],
+  ['of no board', true, undefined],
+])('regression: a World %s is not asked', (_where, onScreen, sessionId) => {
+  render(<BoardOnScreenProvider onScreen={onScreen}><CanvasWorldSurface projectId={null} {...(sessionId && { sessionId })} /></BoardOnScreenProvider>);
   expect(screen.getByRole('button')).toHaveTextContent('none');
 });

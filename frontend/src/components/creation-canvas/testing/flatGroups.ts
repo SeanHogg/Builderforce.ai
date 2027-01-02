@@ -21,7 +21,7 @@ export const BOARD_STATE_GROUPS = {
   panels: ['openObjectPicker', 'setNodePanel', 'openNodeInspector', 'openNodePanel', 'setObjectPicker', 'openInsertPicker', 'nodePanel', 'anchorFrom', 'objectPicker', 'objectPickerOpen', 'inspectorFocus', 'setInspectorFocus'],
   focus: ['frameFocus', 'setFrameFocus', 'trainingFocus', 'setTrainingFocus', 'gameShipFocus', 'setGameShipFocus', 'publishFocus', 'setPublishFocus', 'releaseFocus', 'setReleaseFocus', 'talktrackOpen', 'setTalktrackOpen', 'stopTalktrack', 'setStopTalktrack'],
   live: ['liveSession', 'presentMode', 'presentModeRef', 'setPresentMode', 'followingUserId', 'setFollowingUserId', 'liveRoom'],
-  drawing: ['drawing', 'setDrawing', 'drawingMode', 'canvasGesture', 'setCanvasGesture', 'connectionKind', 'setConnectionKind', 'connectionStyle', 'setConnectionStyleState'],
+  drawing: ['drawing', 'setDrawing', 'drawingMode', 'canvasGesture', 'setCanvasGesture', 'connecting', 'setConnecting', 'connectionKind', 'setConnectionKind', 'connectionStyle', 'setConnectionStyleState'],
   view: ['cameraStored', 'setCameraStored', 'showHidden', 'setShowHidden', 'phoneViewport', 'runnableApp', 'title', 'setTitle', 'scopeMode', 'setScopeMode', 'evermindLiveByNodeId', 'setEvermindLiveByNodeId'],
   branching: ['branchParentId', 'setBranchParentId', 'mergeReview', 'setMergeReview', 'creatingBuild', 'setCreatingBuild'],
   i18n: ['fmt', 'locale', 't', 'canvasText', 'canvasTextRef', 'canvasNotices', 'templateText', 'tMiro', 'tSocial', 'tStep', 'tPoll', 'importLabel', 'errorText', 'router', 'toast'],
@@ -43,7 +43,7 @@ export const SESSION_GROUPS = {
 export const RUNTIME_GROUPS = {
   room: ['loadingSession', 'realtimeState', 'sharedRoom', 'inRoom', 'persistSnapshot', 'presenceLive', 'livePresence', 'members', 'joinedCollaborator', 'allMembers', 'setAllMembers', 'pendingInvitations', 'setPendingInvitations', 'currentUserId', 'sendPresence', 'awaitingServer'],
   presence: ['liveMembers', 'presenceSelfId'],
-  sync: ['currentSnapshot', 'boardLoaded', 'serverRoleResolved', 'nodesRef', 'framedBoardRef', 'edgesRef', 'stage', 'appendTimeline', 'updateNodeData', 'moveDealFromNode', 'updateWebsiteViewport', 'lockBlocked', 'cardsEditable', 'surfaceNode', 'assistantGate'],
+  sync: ['currentSnapshot', 'boardLoaded', 'serverRoleResolved', 'nodesRef', 'framedBoardRef', 'edgesRef', 'stage', 'appendTimeline', 'updateNodeData', 'moveDealFromNode', 'updateWebsiteViewport', 'lockBlocked', 'heldByOthers', 'cardsEditable', 'surfaceNode', 'assistantGate'],
   lensScope: ['lensState', 'lensDef', 'scopedNodes', 'scopedNodeIds', 'effectiveSelectedIds', 'resolvedScopeMode', 'scopeLabel', 'showApp', 'openApp', 'sessionApp', 'roomSessionApp', 'entryApp', 'evermindProjectId'],
   composer: ['canvasComposer', 'canvasConversation', 'canvasModelSurface', 'failoverPolicy', 'failoverControl', 'pickFallbackModel', 'windowSources', 'runShapingControls', 'memoryEnabled', 'memoryLoading', 'setMemoryMode', 'setAutoApplyMode', 'setSessionMode', 'updateBrainDock', 'toggleFullscreen'],
   tour: ['localizedTourDefaults', 'sectionTour', 'prepareTourStep'],

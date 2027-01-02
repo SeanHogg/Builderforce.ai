@@ -31,7 +31,7 @@ import type { WorkspaceFileStore } from '@/lib/workspace/workspaceFileStore';
  * `codeCommands` adds `/manifest init|move`, `/loc`, `/scan` and `/scan-fix` over the same workspace (`workspaceCodeExecutors`),
  * in the SAME contribution and with the SAME approval dialog. `/loc` only reads, so `canMeasure` lets it run where the rest may not.
  */
-export function useWorkspaceComposerCommands({ store, name, enabled = true, unavailableReason, startRun, codeCommands = false, canMeasure = enabled, starterKit = true }: {
+export function useWorkspaceComposerCommands({ store, name, enabled = true, unavailableReason, startRun, codeCommands = false, canMeasure = enabled, starterKit = true, siteId }: {
   /** The workspace's files; null while there is none (nothing registers). */
   store: WorkspaceFileStore | null;
   name: string;
@@ -46,6 +46,8 @@ export function useWorkspaceComposerCommands({ store, name, enabled = true, unav
   canMeasure?: boolean;
   /** Register `/starter-kit` and `/launch` (default). `false`: only the code commands (a surface whose kit commands are its own). */
   starterKit?: boolean;
+  /** The board's card whose run `/launch` is about, where the workspace is a card's. */
+  siteId?: string;
 }): void {
   const text = useWebComposerCommandText();
   const launchText = useWebLaunchText();
@@ -61,12 +63,12 @@ export function useWorkspaceComposerCommands({ store, name, enabled = true, unav
     if (enabled && store) {
       const executors: ComposerCommandContribution['executors'] = {
         [STARTER_KIT_COMMAND_ID]: workspaceStarterKitExecutor({ store, name, confirm, text, offerLaunch: startRun !== undefined }),
-        ...(startRun ? { [LAUNCH_COMMAND_ID]: workspaceLaunchExecutor({ store, name, startRun, text: launchText }) } : {}),
+        ...(startRun ? { [LAUNCH_COMMAND_ID]: workspaceLaunchExecutor({ store, name, startRun, text: launchText, ...(siteId !== undefined && { siteId }) }) } : {}),
       };
       return { executors };
     }
     return unavailableReason ? { executors: {}, unavailable: { [STARTER_KIT_COMMAND_ID]: unavailableReason } } : null;
-  }, [starterKit, enabled, store, name, confirm, text, launchText, startRun, unavailableReason]);
+  }, [starterKit, enabled, store, name, confirm, text, launchText, startRun, unavailableReason, siteId]);
 
   // The code commands: a SEPARATE contribution (same confirm, same builder), so each registrant's ids stay its own.
   const codeContribution = useMemo((): ComposerCommandContribution | null => {

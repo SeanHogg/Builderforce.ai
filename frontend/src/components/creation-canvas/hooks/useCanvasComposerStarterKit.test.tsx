@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { ComposerCommandsProvider, useComposerCommandContributions } from '@seanhogg/builderforce-brain-embedded';
 import type { SessionApp } from '@/lib/canvasSessionApp';
+import { cardAddress, useWorkspaceCommands } from '@/lib/workspace/workspaceCommands';
 import type { WorkspaceFileStore } from '@/lib/workspace/workspaceFileStore';
 
 vi.mock('@/lib/workspaceFileEvents', () => ({ notifyWorkspaceFilesChanged: vi.fn() }));
@@ -155,5 +156,22 @@ describe('the canvas /launch', () => {
     const reply = await view.result.current.executors['launch']!({});
     expect(showApp).toHaveBeenCalledTimes(1);
     expect((reply as { lines: string[] }).lines.join(' ')).toMatch(/launch\.inPreview/);
+  });
+
+  it('regression: with no run held it asks the app\'s own card to run, never a copy of that card', async () => {
+    const manifest = JSON.stringify({ version: 1, name: 'x', services: {} });
+    const withManifest = {
+      ...store, id: 42, list: async () => [{ path: '.builderforce/builderforce.json', type: 'file', content: manifest }],
+    } as unknown as WorkspaceFileStore;
+    const own = vi.fn(), copy = vi.fn();
+    renderHook(() => {
+      useWorkspaceCommands(cardAddress('n1'), own);
+      useWorkspaceCommands(cardAddress('n1-copy'), copy);
+    });
+    const { view } = mount({ app: { ...app, store: withManifest } as unknown as SessionApp, canEdit: true });
+    await waitFor(() => expect(view.result.current.executors['launch']).toBeDefined());
+    await view.result.current.executors['launch']!({});
+    expect(own).toHaveBeenCalledExactlyOnceWith({ type: 'run' });
+    expect(copy).not.toHaveBeenCalled();
   });
 });

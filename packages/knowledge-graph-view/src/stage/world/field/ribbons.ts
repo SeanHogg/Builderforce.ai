@@ -12,7 +12,7 @@ export type Tone = readonly [number, number, number, number];
 
 const scratch = new Color(), rgb = { r: 0, g: 0, b: 0 };
 
-/** A resolved CSS colour as a vertex tone: the sRGB numbers, unconverted, as the stage's own overlays are painted. */
+/** A resolved CSS colour as a vertex tone: the sRGB numbers, unconverted; `useRibbonMesh` writes them as they are. */
 export function toneOf(css: string, alpha = 1): Tone {
     scratch.setStyle(css).getRGB(rgb, SRGBColorSpace);
     return [rgb.r, rgb.g, rgb.b, alpha];

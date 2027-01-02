@@ -88,6 +88,23 @@ describe('createWorkspaceApplication', () => {
     expect(await restartRunForAgents('42')).toBe('not-running');
   });
 
+  it('regression: two cards of one project restart and stop apart', async () => {
+    const a = createWorkspaceApplication(store(45), () => undefined, { siteId: 'a' });
+    const b = createWorkspaceApplication(store(45), () => undefined, { siteId: 'b' });
+    await a.start();
+    await b.start();
+    const [ofA, ofB] = started.sessions;
+    expect(await restartRunForAgents('45', 'a')).toBe('restarted');
+    expect(activeRunFor('45', 'a')?.session).not.toBe(ofA);
+    expect(activeRunFor('45', 'b')?.session).toBe(ofB);
+    expect(ofB!.services()[0]!.state).toBe('live');
+
+    await a.stop();
+    expect(await restartRunForAgents('45', 'a')).toBe('not-running');
+    expect(await restartRunForAgents('45', 'b')).toBe('restarted');
+    await b.stop();
+  });
+
   it('regression: a start another app\'s replaced says the runtime was taken; any other decline does not', async () => {
     const application = createWorkspaceApplication(store(44), () => undefined);
     declines.next = 'superseded';

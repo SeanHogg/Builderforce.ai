@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { boardExtentOf, readSessionArea, storedObjectBox, type WorldSessionRow } from '@builderforce/creation-canvas-contract';
 import { persistedGraphFromBoard } from '@/domains/canvas/domain/canvasBoard';
 import { followDeviceRead, keepEqual } from '@/lib/localFirst/followDeviceRead';
-import { listPendingDrafts, readHeldBoardNodes, reportStudioFailure } from '@/lib/pendingWork';
+import { clearPutAwayDrafts, listPendingDrafts, readHeldBoardNodes, reportStudioFailure } from '@/lib/pendingWork';
 
 /** This device's drafts as the workspace lists its own sessions: the same row, so the one rule lays both. */
 async function readDrafts(): Promise<WorldSessionRow[]> {
@@ -29,6 +29,7 @@ export function useDraftSessions(): readonly WorldSessionRow[] | null {
   const [drafts, setDrafts] = useState<readonly WorldSessionRow[] | null>(null);
   useEffect(() => {
     let current = true;
+    void clearPutAwayDrafts();
     const follow = followDeviceRead(() => readDrafts()
       .then((next) => { if (current) setDrafts((previous) => keepEqual(previous, next)); })
       .catch((error: unknown) => {

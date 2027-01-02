@@ -206,7 +206,7 @@ import {
 } from '../../application/ceremony/ceremonyMinutesBoard';
 import { loadProjectInTenant } from '../../application/project/projectOwnership';
 import { mountCreateSessionRoute } from './creationSessions/createSessionRoute';
-import { mountSessionWorkRoutes } from './creationSessions/sessionWorkRoutes';
+import { mountSessionWorkRoutes, type SessionWorkFor } from './creationSessions/sessionWorkRoutes';
 import { mountWorldLayoutRoutes } from './creationSessions/worldLayoutRoutes';
 import { mountWorldSessionRoutes } from './creationSessions/worldSessionRoutes';
 import { cleanTitle, derivedTitle } from './creationSessions/creationSessionTitle';
@@ -420,7 +420,8 @@ async function ensureResumeObject(db: Db, env: Env, access: { session: SessionRe
   });
 }
 
-export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
+/** `workFor`: merging, deleting and bringing back; without it these requests are not served. */
+export function createCreationSessionRoutes(db: Db, { workFor }: { workFor?: SessionWorkFor } = {}): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
   router.use('*', authMiddleware);
 
@@ -449,7 +450,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
   // `GET` and `PATCH /world-layout`: also ahead of them, `/world-layout` would read as an id.
   mountWorldLayoutRoutes(router, { db });
   // Merging, deleting and bringing back a session.
-  mountSessionWorkRoutes(router, { db });
+  if (workFor) mountSessionWorkRoutes(router, { db, workFor });
 
   /** Workspace manager or above: backfill the tenant's boards into the pull projection, one page per call (`afterId` pages; `dryRun` only counts). */
   router.post('/sync-projection/backfill', requireRole(TenantRole.MANAGER), async (c) => {

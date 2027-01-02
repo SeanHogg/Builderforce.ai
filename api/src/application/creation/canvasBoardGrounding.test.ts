@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canvasBoardDigest, creationSessionIdFromMetadata, CANVAS_DIGEST_MAX_CHARS } from './canvasBoardGrounding';
+import { canvasBoardDigest, creationSessionIdFromMetadata, objectsForReply, CANVAS_DIGEST_MAX_CHARS } from './canvasBoardGrounding';
 
 const BOARD = 'bf886fc1-50e4-49db-8832-1d77343776a5';
 
@@ -13,6 +13,27 @@ describe('creationSessionIdFromMetadata', () => {
     expect(creationSessionIdFromMetadata(JSON.stringify({ addressedTo: { kind: 'agent' } }))).toBeNull();
     expect(creationSessionIdFromMetadata(JSON.stringify({ creationSessionId: "1' OR 1=1" }))).toBeNull();
     expect(creationSessionIdFromMetadata('{not json')).toBeNull();
+  });
+});
+
+describe('objectsForReply', () => {
+  const open = { id: 'aaaaaaaa-0000-4000-8000-000000000001' };
+  const closed = { id: 'aaaaaaaa-0000-4000-8000-000000000002' };
+  const assigned = (access: unknown) => ({ session: { access } }) as Parameters<typeof objectsForReply>[1][number];
+  const limited = { objects: { [closed.id]: 'none' }, default: 'read', askFirst: [], acceptance: [] };
+
+  it('regression: the reply of an assigned agent is grounded on the objects its saved access lets it read', () => {
+    expect(objectsForReply([open, closed], [assigned(limited)])).toEqual([open]);
+    expect(objectsForReply([open, closed], [assigned({ ...limited, objects: { [open.id]: 'edit' }, default: 'none' })])).toEqual([open]);
+  });
+
+  it('an access that cannot be read, or an id that names two agents, reads nothing', () => {
+    expect(objectsForReply([open], [assigned({ default: 'everything' })])).toEqual([]);
+    expect(objectsForReply([open], [assigned(limited), assigned(limited)])).toEqual([]);
+  });
+
+  it('an agent nobody assigned is grounded on the whole board', () => {
+    expect(objectsForReply([open, closed], [])).toEqual([open, closed]);
   });
 });
 

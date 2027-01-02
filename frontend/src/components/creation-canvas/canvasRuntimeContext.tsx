@@ -22,6 +22,7 @@ import { useCanvasSession } from './hooks/useCanvasSession';
 import { useAwaitingServer } from './hooks/useAwaitingServer';
 import { useCanvasSessionSync } from './hooks/useCanvasSessionSync';
 import { useCanvasPresence } from './hooks/useCanvasPresence';
+import { useHeldByOthers } from './hooks/useHeldByOthers';
 import { useCanvasScope } from './hooks/useCanvasScope';
 import { useCanvasLivePublish } from './hooks/useCanvasLivePublish';
 import { useCanvasBoardModel } from './hooks/useCanvasBoardModel';
@@ -98,6 +99,7 @@ function useBuildCanvasRuntime() {
   const { liveMembers, presenceSelfId } = useCanvasPresence();
   // Its OWN narrow group: the board's cursors read only these two, so a presence tick or a relay-state change does not re-render the flow.
   const presence = useMemo(() => ({ liveMembers, presenceSelfId }), [liveMembers, presenceSelfId]);
+  const heldByOthers = useHeldByOthers(liveMembers, presenceSelfId);
 
   /**
    * The object the active surface is about, or null. Derived rather than stored alongside the id, so a target that is deleted — by
@@ -129,7 +131,7 @@ function useBuildCanvasRuntime() {
   return {
     room: { ...room, awaitingServer },
     presence,
-    sync: { currentSnapshot, boardLoaded, boardSettled, serverRoleResolved, nodesRef, framedBoardRef, edgesRef, stage, appendTimeline, updateNodeData, moveDealFromNode, updateWebsiteViewport, lockBlocked, cardsEditable, surfaceNode, assistantGate },
+    sync: { currentSnapshot, boardLoaded, boardSettled, serverRoleResolved, nodesRef, framedBoardRef, edgesRef, stage, appendTimeline, updateNodeData, moveDealFromNode, updateWebsiteViewport, lockBlocked, heldByOthers, cardsEditable, surfaceNode, assistantGate },
     lensScope: { lensState, lensDef, scopedNodes, scopedNodeIds, effectiveSelectedIds, resolvedScopeMode, scopeLabel, showApp, openApp, sessionApp, roomSessionApp, entryApp, evermindProjectId },
     composer: {
       canvasComposer, canvasConversation, canvasModelSurface, failoverPolicy, failoverControl, pickFallbackModel, windowSources, runShapingControls, memoryEnabled, memoryLoading,

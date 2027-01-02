@@ -4,6 +4,7 @@
  * router so its `/:id` catch-alls cannot shadow them.
  */
 import type { RouteMountContext } from './appServices';
+import { sessionWorkFor } from './sessionWorkFor';
 import { createOperationsRoutes } from '../presentation/routes/admin/operationsRoutes';
 import { createTenantDetailRoutes } from '../presentation/routes/admin/tenantDetailRoutes';
 import { createAdminRoutes } from '../presentation/routes/adminRoutes';
@@ -61,7 +62,7 @@ export function mountAdminSpecsAndCanvasRoutes({ app, db }: RouteMountContext): 
   app.route('/api/creation-sessions', createCreationSessionFrontierRoutes(db));
   // What really happened on a board, as Agent World events — same reason: ahead of the '/:id' catch-alls.
   app.route('/api/creation-sessions', createSessionWorldReplayRoutes(db));
-  app.route('/api/creation-sessions', createCreationSessionRoutes(db));
+  app.route('/api/creation-sessions', createCreationSessionRoutes(db, { workFor: sessionWorkFor(db) }));
   // The invitee's half of a canvas invite link, INCLUDING the person who declines to
   // sign up. Unauthenticated by design and therefore never behind `authMiddleware` —
   // it is the one door into the product that a person with no account can open.

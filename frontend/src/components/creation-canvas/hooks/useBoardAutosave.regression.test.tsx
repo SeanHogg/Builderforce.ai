@@ -20,15 +20,18 @@ const lastSavedGraphRef = { current: '' };
 const boardState = { hydratedRef: { current: true }, lastSavedGraphRef, viewportRef: { current: undefined }, t: (key: string) => key } as never;
 const message = { id: 'm1', clientMessageId: 'm1', messageRole: 'user', body: 'Hello', createdAt: '2026-11-24T12:00:00.000Z' };
 const EDITOR = { canEdit: true }, VIEWER = { canEdit: false };
+/** One list for every render, as the board's own. */
+const NO_EDGES: never[] = [];
 
 /** A board open with one card at 0, saved; `move` is an edit of it, `say` a message in its conversation. */
 async function openBoard(session = EDITOR) {
   let nodes = [card(0)];
   let sessionState = { timeline: [] } as never;
   let onScreen = true;
+  let edges = NO_EDGES;
   const wrapper = ({ children }: { children: ReactNode }) => (
     <BoardOnScreenProvider onScreen={onScreen}>
-      <CanvasTestValues board={{ nodes } as never} boardState={boardState} session={session} sessionState={sessionState}>
+      <CanvasTestValues board={{ nodes, edges } as never} boardState={boardState} session={session} sessionState={sessionState}>
         <BoardProblemsProvider>{children}</BoardProblemsProvider>
       </CanvasTestValues>
     </BoardOnScreenProvider>
@@ -39,6 +42,8 @@ async function openBoard(session = EDITOR) {
   return {
     ...page,
     move: (x: number) => { nodes = [card(x)]; page.rerender(); },
+    /** The same board in new lists, as anything that maps over them leaves it. */
+    redraw: () => { nodes = [...nodes]; edges = []; page.rerender(); },
     look: (at: boolean) => { onScreen = at; page.rerender(); },
     say: () => { sessionState = { timeline: [message] } as never; page.rerender(); },
   };
@@ -67,6 +72,36 @@ it('regression: and as soon as another session is entered, where its board stays
   unmount();
   await vi.advanceTimersByTimeAsync(600);
   expect(savedAt()).toEqual([40]);
+});
+
+it('regression: a board drawn again with nothing new on it is not saved again, whether its save is done or under way', async () => {
+  const { move, redraw, unmount } = await openBoard();
+  let done = (): void => undefined;
+  commit.mockImplementationOnce(() => new Promise((resolve) => { done = () => resolve({ written: 1, deleted: 0, conflicts: [], versions: {}, merged: {} }); }));
+  move(40);
+  await act(() => vi.advanceTimersByTimeAsync(300));
+  redraw();
+  await act(() => vi.advanceTimersByTimeAsync(300));
+  await act(async () => done());
+  redraw();
+  await act(() => vi.advanceTimersByTimeAsync(300));
+  unmount();
+  await vi.advanceTimersByTimeAsync(600);
+  expect(savedAt()).toEqual([40]);
+});
+
+it('regression: an edit taken back while it is being saved is saved as well', async () => {
+  const { move, unmount } = await openBoard();
+  let done = (): void => undefined;
+  commit.mockImplementationOnce(() => new Promise((resolve) => { done = () => resolve({ written: 1, deleted: 0, conflicts: [], versions: {}, merged: {} }); }));
+  move(40);
+  await act(() => vi.advanceTimersByTimeAsync(300));
+  move(0);
+  await act(() => vi.advanceTimersByTimeAsync(300));
+  await act(async () => done());
+  unmount();
+  await vi.advanceTimersByTimeAsync(600);
+  expect(savedAt()).toEqual([40, 0]);
 });
 
 it('regression: and when the page goes, once, also if it comes back or is closed after that', async () => {

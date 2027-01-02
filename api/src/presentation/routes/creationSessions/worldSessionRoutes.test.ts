@@ -4,12 +4,12 @@
  */
 import { Hono } from 'hono';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AreaGroundRefusal } from '@builderforce/creation-canvas-contract';
 import type { AreaPlacement, AreaPlacementResult, StoredWorldSession, WorldGround } from '../../../application/creation/worldSessions';
 
 const TENANT = 91;
 const SEGMENT = '99999999-9999-4999-8999-999999999999';
 const SESSION = '11111111-1111-4111-8111-111111111111';
-/** On open ground. */
 const AREA = { x: 66, y: 2, w: 14, h: 10, hue: 200 };
 
 vi.mock('../../middleware/authMiddleware', () => ({
@@ -37,13 +37,7 @@ vi.mock('../../../application/creation/sessionAccess', async (original) => {
 
 const store = vi.hoisted(() => ({ sessionsOf: vi.fn(), takenByOthers: vi.fn(), place: vi.fn() }));
 vi.mock('../../../infrastructure/repositories/WorldSessionRepository', () => ({ createWorldSessionStore: () => store }));
-const laidOut = vi.hoisted(() => ({ layout: undefined as unknown }));
-vi.mock('../../../application/creation/worldLayout', async (original) => ({
-  ...(await original<object>()),
-  worldLayoutsFor: () => ({ read: async () => readWorldLayout(laidOut.layout) }),
-}));
 
-import { fixedSites, readWorldLayout, worldThingId } from '@builderforce/creation-canvas-contract';
 import { buildPreview } from '../../../application/creation/creationGraphWriter';
 import { errorHandler } from '../../middleware/errorHandler';
 import { createCreationSessionRoutes } from '../creationSessionRoutes';
@@ -86,7 +80,6 @@ const move = (body: unknown) => send('PATCH', `/${SESSION}/world-area`, body);
 beforeEach(() => {
   Object.assign(board, { role: 'editor', status: 'active', worldArea: null });
   sets = [];
-  laidOut.layout = undefined;
   store.sessionsOf.mockReset().mockResolvedValue([stored()]);
   store.takenByOthers.mockReset().mockResolvedValue([{ x: 40, y: 0, w: 14, h: 10 }]);
   store.place.mockReset().mockResolvedValue({ kind: 'placed' } satisfies AreaPlacementResult);
@@ -187,39 +180,20 @@ describe('PATCH /:id/world-area', () => {
 });
 
 describe('ground that is not open', () => {
-  const refusedOn = async (x: number, y: number) => {
-    const { status, body } = await move({ area: { x, y, w: 6, h: 5, hue: 200 } });
-    expect(body).toMatchObject({ error: expect.any(String), code: 'session_area_ground' });
-    expect(store.place).not.toHaveBeenCalled();
-    return { status, details: body.details };
-  };
-
-  it.each([['make', 'town'], ['account', 'town'], ['hq', 'hq'], ['kiosks', 'kiosks'], ['city-west', 'city'], ['city-east', 'city'], ['city-north', 'city']])(
-    'regression: %s is a 409 that says what stands there, and nothing is stored', async (id, site) => {
-      const { rect } = fixedSites().find((one) => one.id === id)!;
-      expect(await refusedOn(rect.x, rect.y)).toEqual({ status: 409, details: { reason: 'site', id, site } });
+  // Where that is, is the store's to say, with the ground locked (`WorldSessionRepository.pglite.test.ts`).
+  it.each<AreaGroundRefusal>([{ reason: 'site', id: 'make', site: 'town' }, { reason: 'site', id: 'city-west', site: 'city' }, { reason: 'water' }, { reason: 'edge' }])(
+    'regression: is a 409 that says why: %j', async (why) => {
+      store.place.mockResolvedValue({ kind: 'notOpen', why } satisfies AreaPlacementResult);
+      expect(await move({ area: AREA })).toEqual({ status: 409, body: { error: expect.any(String), code: 'session_area_ground', details: why } });
     });
-
-  it('regression: water and the edge are a 409 that says so', async () => {
-    expect(await refusedOn(98, 45)).toEqual({ status: 409, details: { reason: 'water' } });
-    expect(await refusedOn(300, 0)).toEqual({ status: 409, details: { reason: 'edge' } });
-  });
-
-  it('regression: a town that was moved is in the way where it stands now, and not where it stood', async () => {
-    const { rect } = fixedSites().find(({ id }) => id === 'make')!;
-    laidOut.layout = { things: { [worldThingId('town', 'make')]: { x: 74, z: 0, w: rect.w, d: rect.h } } };
-    expect(await refusedOn(72, 0)).toEqual({ status: 409, details: { reason: 'site', id: 'make', site: 'town' } });
-    expect((await move({ area: { x: rect.x + 2, y: rect.y + 2, w: 6, h: 5, hue: 200 } })).status).toBe(200);
-  });
 });
 
 describe('an area that comes along with a draft', () => {
   it('regression: is stored on the nearest free ground, and the answer says where', async () => {
     const stands = { ...AREA, x: 90 };
     store.place.mockResolvedValue({ kind: 'placed', area: stands } satisfies AreaPlacementResult);
-    const { rect } = fixedSites().find(({ id }) => id === 'hq')!, area = { ...AREA, x: rect.x, y: rect.y };
-    expect(await move({ area, carried: true })).toEqual({ status: 200, body: { id: SESSION, worldArea: stands } });
-    expect(store.place.mock.calls[0]![1]).toMatchObject({ sessionId: SESSION, area, carried: { sites: fixedSites() } });
+    expect(await move({ area: AREA, carried: true })).toEqual({ status: 200, body: { id: SESSION, worldArea: stands } });
+    expect(store.place.mock.calls[0]![1]).toMatchObject({ sessionId: SESSION, area: AREA, carried: true });
   });
 
   it('with no free ground at all it is a 409', async () => {

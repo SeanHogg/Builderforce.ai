@@ -4,8 +4,8 @@
  * cannot stand it in two spots. Pure.
  */
 
-import { HQ_THING, worldThingId, type WorldLayout, type WorldThingKind } from '@builderforce/creation-canvas-contract';
-import type { CityMoves } from '../../../compute/tasks/placement/request';
+import { HQ_THING, worldThingId, type WorldLayout } from '@builderforce/creation-canvas-contract';
+import { cityThingId, type CityMoves } from '../../../compute/tasks/placement/request';
 import type { AgentWorldRow } from '../../../viewSpec/agentWorldTypes';
 import { LANDMARK_SITES, isLandmarkKind } from '../landmarks/landmarkSites';
 import { placeEntryOf } from '../placeRegistry';
@@ -38,9 +38,6 @@ export function rowsAsLaid(places: readonly AgentWorldRow[], layout: Things | un
     });
     return moved ? rows : places;
 }
-
-/** A district's or a building's thing: its own id in its repository, so two repositories never move each other's. */
-export const cityThingId = (kind: Extract<WorldThingKind, 'district' | 'building'>, rootId: string, id: string): string => worldThingId(kind, `${rootId}/${id}`);
 
 /** What people moved of the city of one repository, for the placement worker; undefined when it stands as it is planned. */
 export function cityMoves(layout: Things | undefined, rootId: string): CityMoves | undefined {

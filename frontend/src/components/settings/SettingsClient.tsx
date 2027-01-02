@@ -92,7 +92,7 @@ export default function SettingsClient() {
   // Account security was reachable TWICE: as this sub-view and as the `/security`
   // destination the Settings index already lists. `/security` survives (operator
   // decision, PRD 21 §7 decision 2) because it is a real deep-linkable URL that
-  // `panelWidth()` already routes to a sheet. Every `?sub=sessions` link ever
+  // opens in the World's panel like any other. Every `?sub=sessions` link ever
   // shared still resolves — a deleted destination that 404s is not a decision,
   // it is a broken link.
   useEffect(() => {

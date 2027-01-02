@@ -10,6 +10,7 @@ import { useComposerTranslate, useWebComposerCommandText, useWebStarterKitReason
 import type { WebComposerCommandText } from '@/lib/brain/composerCommands/webComposerCommandText';
 import { hasCodeWorkspace } from '@/lib/canvasBuildContext';
 import type { SessionApp } from '@/lib/canvasSessionApp';
+import { cardAddress, sendWorkspaceCommand } from '@/lib/workspace/workspaceCommands';
 import type { WorkspaceRunStart } from '@/lib/workspace/workspaceLaunch';
 import type { CanvasSessionAppActions } from './useCanvasSessionApp';
 
@@ -49,12 +50,16 @@ export function canvasStarterKitExecutor({ text, createApp, selectApp, showApp, 
   };
 }
 
-/** `/launch` with no run in this tab: show the App surface; its auto-run starts the run and `/launch` waits for it. */
-function useShowAppRun(showApp: () => void): () => Promise<WorkspaceRunStart> {
+/**
+ * `/launch` with no run in this tab: show the App surface and ask its card to run. The card's workspace is the run's one
+ * starter: it leaves a run that is coming up alone, and starts one that its auto-run would not.
+ */
+function useShowAppRun(showApp: () => void, siteId: string | undefined): () => Promise<WorkspaceRunStart> {
   return useCallback(async (): Promise<WorkspaceRunStart> => {
     showApp();
+    if (siteId !== undefined) sendWorkspaceCommand(cardAddress(siteId), { type: 'run' }, { whenReady: true });
     return { status: 'opening' };
-  }, [showApp]);
+  }, [showApp, siteId]);
 }
 
 /**
@@ -65,7 +70,7 @@ function useShowAppRun(showApp: () => void): () => Promise<WorkspaceRunStart> {
  * `canEdit` false (a viewer), or an app with no code workspace, registers no executor and says why (`unavailableReason`).
  *
  * Beside a workspace's `/starter-kit`, the web `/launch` (`workspaceLaunch.ts`): a run this tab does not hold yet is started
- * by showing the App surface, whose auto-run is the run's one starter (`useAutoRun`), so nothing races it.
+ * by showing the App surface and asking its card's workspace, the run's one starter, to run (`useRunOnCommand`).
  */
 export function useCanvasComposerStarterKit({ app, createApp, selectApp, showApp, canEdit }: {
   app: SessionApp | null;
@@ -79,7 +84,7 @@ export function useCanvasComposerStarterKit({ app, createApp, selectApp, showApp
   const t = useComposerTranslate();
   const reasons = useWebStarterKitReasons();
   const codeWorkspace = app != null && hasCodeWorkspace(app.modality);
-  const startRun = useShowAppRun(showApp);
+  const startRun = useShowAppRun(showApp, app?.nodeId);
   // Why the command is disabled, when it is: a viewer may not write; an app with no code workspace has nowhere to take a kit.
   // An empty board that may be edited is NOT disabled — the first-app executor below owns that state.
   const unavailableReason = !canEdit ? reasons.cannotEdit : app != null && !codeWorkspace ? reasons.noCodeWorkspace : undefined;
@@ -89,6 +94,7 @@ export function useCanvasComposerStarterKit({ app, createApp, selectApp, showApp
     enabled: canEdit && codeWorkspace,
     ...(unavailableReason ? { unavailableReason } : {}),
     startRun,
+    ...(app && { siteId: app.nodeId }),
   });
   const contribution = useMemo(() => (canEdit && app == null
     ? { executors: { [STARTER_KIT_COMMAND_ID]: canvasStarterKitExecutor({ text, createApp, selectApp, showApp, added: (kit) => t('canvas.added', { kit }) }) } }
@@ -107,7 +113,7 @@ export function useCanvasComposerCodeCommands({ app, canEdit, showApp }: {
   /** Show the App surface: `/launch` is registered beside, so a written manifest offers it. */
   showApp: () => void;
 }): void {
-  const startRun = useShowAppRun(showApp);
+  const startRun = useShowAppRun(showApp, app?.nodeId);
   const reasons = useWebStarterKitReasons();
   const codeWorkspace = app != null && hasCodeWorkspace(app.modality);
   const unavailableReason = !canEdit ? reasons.cannotEdit : app != null && !codeWorkspace ? reasons.noCodeWorkspace : undefined;

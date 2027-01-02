@@ -83,7 +83,7 @@ describe('the places of a town', () => {
     expect(listed('nav.stage.make').getByRole('link', { name: 'nav.group.projects' })).toHaveAttribute('href', '/projects');
     fireEvent.click(row('nav.stage.measure'));
     expect(screen.getAllByRole('group')).toHaveLength(1);
-    expect(listed('nav.stage.measure').getByRole('link', { name: 'nav.group.insights' })).toBeInTheDocument();
+    expect(listed('nav.stage.measure').getByRole('link', { name: 'nav.section.overview' })).toBeInTheDocument();
   });
 
   it('the page on screen opens its own town, and marks its place', () => {

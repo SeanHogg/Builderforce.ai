@@ -6,7 +6,7 @@
  * and the Agents view call; no second launch path.
  *
  * Who starts a run that is not up is the HOST's (`startRun`): Studio asks its workspace application, the canvas shows the
- * app's App surface so its auto-run starts it (one owner, no race with `useAutoRun`). Play then takes the run the host
+ * app's App surface and asks its card to run (one owner: the card's workspace). Play then takes the run the host
  * publishes (`playSession`); a run its surface is still starting is said to be starting, and its agents launch when it is up.
  *
  * `/launch stop` stops the workforce and the run; the desktop-only choices (`external`, `trust`, an environment or a path)
@@ -17,7 +17,8 @@ import { LAUNCH_STOP } from '@builderforce/composer-commands';
 import { MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
 import { activeRunFor } from '@/lib/runTarget/activeRun';
 import { restartableRunFor, restartRunForAgents, stopRestartableRun } from '@/lib/runTarget/runRestarts';
-import { runDeclaresAgents, stopWorkforce, workforceFor } from '@/lib/workforce/tabWorkforces';
+import { cardWorkforceFor } from '@/lib/workforce/cardWorkforce';
+import { runDeclaresAgents, runStopped, stopWorkforce } from '@/lib/workforce/tabWorkforces';
 import { manifestFilesDeclareAgents } from '@builderforce/agent-workforce';
 import { readStoreFiles } from './readStoreFiles';
 import { playSession, type PlayOutcome } from './workspacePlay';
@@ -69,6 +70,8 @@ export interface WorkspaceLaunchDeps {
   text: WebLaunchText;
   /** How long Play waits for the host to publish the run (`PLAY_RUN_WAIT_MS` by default). */
   waitMs?: number;
+  /** The board's card the command is about: another card of the same project keeps its own run and agents. */
+  siteId?: string;
 }
 
 type ComposerCommandReply = Awaited<ReturnType<ComposerCommandExecutor>>;
@@ -89,26 +92,30 @@ function playReply(lines: string[], outcome: PlayOutcome, name: string, text: We
   return info([...lines, head, tail]);
 }
 
-export function workspaceLaunchExecutor({ store, name, startRun, text, waitMs }: WorkspaceLaunchDeps): ComposerCommandExecutor {
+export function workspaceLaunchExecutor({ store, name, startRun, text, waitMs, siteId }: WorkspaceLaunchDeps): ComposerCommandExecutor {
   const projectId = String(store.id);
 
   async function stop(): Promise<ComposerCommandReply> {
-    const workforce = await stopWorkforce(projectId, 'Stopped with /launch stop.');
-    const run = await stopRestartableRun(projectId);
+    const ours = siteId === undefined || cardWorkforceFor(projectId, siteId) !== undefined;
+    const workforce = ours && (await stopWorkforce(projectId, 'Stopped with /launch stop.'));
+    const run = await stopRestartableRun(projectId, siteId);
     return info([workforce || run ? text.stopped(name) : text.nothingToStop(name)]);
   }
 
   /**
    * PLAY (`playSession`), with the run brought up to date first: a held run already carrying the agents (or not ours to
-   * restart) is played as it is; one that predates them is restarted so it reads the manifest; with none, the host starts it.
+   * restart) is played as it is; one that predates them, or has stopped, is restarted so it reads the manifest; with none,
+   * the host starts it.
    */
   async function play(declares: boolean): Promise<ComposerCommandReply> {
-    const held = activeRunFor(projectId);
-    const current = held !== undefined && (workforceFor(projectId)?.session === held.session || runDeclaresAgents(held.session) || !restartableRunFor(projectId));
+    const held = activeRunFor(projectId, siteId);
+    const up = held !== undefined && !runStopped(held.session);
+    const restarts = held !== undefined && restartableRunFor(projectId, siteId) !== undefined;
+    const current = up && (cardWorkforceFor(projectId, siteId)?.session === held.session || runDeclaresAgents(held.session) || !restarts);
     const bringUp = async (): Promise<RunStep> => {
       if (current) return { ok: true, lines: [], opening: false };
-      if (held) {
-        return (await restartRunForAgents(projectId)) === 'restarted'
+      if (restarts) {
+        return (await restartRunForAgents(projectId, siteId)) === 'restarted'
           ? { ok: true, lines: [text.restarted(name)], opening: false }
           : { ok: false, reply: failure([text.restartFailed(name)]) };
       }
@@ -120,7 +127,7 @@ export function workspaceLaunchExecutor({ store, name, startRun, text, waitMs }:
       const step = await bringUp();
       return step.ok ? info([...step.lines, text.inPreview(name)]) : step.reply;
     }
-    const session = playSession(projectId, bringUp, { waitMs, acceptHeld: current });
+    const session = playSession(projectId, bringUp, { waitMs, acceptHeld: current, ...(siteId !== undefined && { siteId }) });
     const step = await session.started;
     if (!step.ok) {
       session.cancel();
@@ -130,7 +137,7 @@ export function workspaceLaunchExecutor({ store, name, startRun, text, waitMs }:
     if (step.opening) return info([text.pending(name)]);
     const outcome = await session.played;
     if (outcome) return playReply(step.lines, outcome, name, text);
-    return held ? failure([text.restartFailed(name)]) : info([text.pending(name)]);
+    return current || restarts ? failure([text.restartFailed(name)]) : info([text.pending(name)]);
   }
 
   return async (args) => {

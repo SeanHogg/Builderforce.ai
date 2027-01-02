@@ -31,6 +31,20 @@ describe('ActiveCanvasProvider board retention', () => {
     expect(result.current!.active).toBeNull();
   });
 
+  it('regression: says which session was closed, until a board is opened or all are put away', () => {
+    const { result } = renderHook(() => useOptionalActiveCanvas(), { wrapper });
+    const closeA = () => act(() => { result.current!.closeBoard({ sessionId: 'a', persistence: 'server' }); });
+    act(() => { result.current!.open(board('a')); });
+    expect(result.current!.closedBoard).toBeNull();
+    closeA();
+    expect(result.current!.closedBoard).toBe('a');
+    act(() => { result.current!.open(board('b')); });
+    expect(result.current!.closedBoard).toBeNull();
+    closeA();
+    act(() => { result.current!.close(); });
+    expect(result.current!.closedBoard).toBeNull();
+  });
+
   it('regression: says which opened board works, on stage or not, and a closed one no longer does', () => {
     const { result } = renderHook(() => useOptionalActiveCanvas(), { wrapper });
     act(() => { result.current!.open(board('a')); });

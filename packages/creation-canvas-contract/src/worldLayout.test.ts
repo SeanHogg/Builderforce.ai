@@ -78,7 +78,7 @@ describe('the ground as people laid it', () => {
     expect(after).toMatchObject({ site: 'town', rect: { x: MAKE.x - before.rect.w / 2, y: MAKE.z - before.rect.h / 2, w: before.rect.w, h: before.rect.h } });
     expect(sites.some(({ rect }) => areasOverlap(rect, before.rect))).toBe(false);
     expect(townSiteOn(layout, 'make')).toMatchObject({ x: MAKE.x, z: MAKE.z, columns: 3 });
-    expect(townSiteOn(layout, 'run').x).toBe(-44);
+    expect(townSiteOn(layout, 'run').x).toBe(-46.2);
   });
 
   it('regression: a moved HQ takes its plaza along, and the strip behind it stays taken', () => {

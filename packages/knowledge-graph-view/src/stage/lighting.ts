@@ -23,10 +23,11 @@ export const SUN_SHADOW = { mapSize: 2048, extent: 45, near: 1, far: 120, bias: 
 
 /**
  * The world fog (M:1714, M:2830), mockup units measured from the camera: clear at `near`, solid at `far`; while the site
- * loads it closes in to `loadingNear` / `loadingFar` and lifts as it settles. `reference` is the camera distance the design
- * tuned those at (its opening radius), so the live stage keeps the same band round the target at any camera height.
+ * loads it closes in to `loadingNear` / `loadingFar` and lifts as it settles. The band stays where it is at every height the design's
+ * camera has, so from over the whole World the far woods and the open sea are in it; a narrow stage looks from farther out than
+ * `farthest`, and there it moves along. `reference` is the distance the World rests at.
  */
-export const STAGE_FOG = { near: 90, far: 220, loadingNear: 24, loadingFar: 84, reference: 52 } as const;
+export const STAGE_FOG = { near: 90, far: 220, loadingNear: 24, loadingFar: 84, reference: 52, farthest: 120 } as const;
 
 const len = Math.hypot(...SUN_DIR);
 const [sx, sy, sz] = SUN_DIR.map((v) => (v / len).toFixed(4));
@@ -85,8 +86,8 @@ export function fogUniforms(): FogUniforms {
  * 0 (loading: closed in) … 1 (settled: the design's 90 / 220).
  */
 export function fogRange(lift: number, cameraDistance: number, unit: number): { near: number; far: number } {
-    const t = Math.min(1, Math.max(0, lift));
-    const past = (value: number) => Math.max(0, cameraDistance + (value - STAGE_FOG.reference) * unit);
+    const t = Math.min(1, Math.max(0, lift)), beyond = Math.max(0, cameraDistance - STAGE_FOG.farthest * unit);
+    const past = (value: number) => value * unit + beyond;
     const near = past(STAGE_FOG.loadingNear + (STAGE_FOG.near - STAGE_FOG.loadingNear) * t);
     const far = past(STAGE_FOG.loadingFar + (STAGE_FOG.far - STAGE_FOG.loadingFar) * t);
     return { near, far: Math.max(far, near + unit) };

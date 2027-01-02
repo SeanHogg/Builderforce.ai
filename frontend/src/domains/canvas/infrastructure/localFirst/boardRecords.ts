@@ -57,11 +57,13 @@ export interface BoardPayload {
   serverRevision?: number;
   /** Where a draft stands on the World's ground, as `creation_sessions.world_area` says it for a workspace's board. Never sent. */
   worldArea?: SessionArea | null;
+  /** A draft its person deleted, which can still be brought back: no list has it, and the next page deletes it for good. Never sent. */
+  putAway?: boolean;
   /** The role the server last gave THIS person on the board: kept so a viewer who opens it offline cannot edit. This device's own; never sent. */
   role?: 'viewer' | 'commenter' | 'editor' | 'runner' | 'owner';
 }
 
-export type SyncedBoardPayload = Omit<BoardPayload, 'title' | 'viewport' | 'serverRevision' | 'role' | 'serverFolder' | 'branchParentId' | 'worldArea'> & { title: string };
+export type SyncedBoardPayload = Omit<BoardPayload, 'title' | 'viewport' | 'serverRevision' | 'role' | 'serverFolder' | 'branchParentId' | 'worldArea' | 'putAway'> & { title: string };
 
 /** One persisted node (`persistedGraphFromBoard`) plus the board it is on. */
 export type ObjectPayload = PersistableCanvasObject & { boardId: string };
@@ -170,7 +172,7 @@ export function mediaIdsIn(payload: unknown): string[] {
 
 /** What leaves the device: the board without this device's own fields. A board nobody named gets its `UNNAMED_SESSION` here, and only here. */
 export function syncedBoardPayload(payload: BoardPayload): SyncedBoardPayload {
-  const { viewport: _viewport, serverRevision: _serverRevision, role: _role, serverFolder: _serverFolder, branchParentId: _branchParentId, worldArea: _worldArea, ...synced } = payload;
+  const { viewport: _viewport, serverRevision: _serverRevision, role: _role, serverFolder: _serverFolder, branchParentId: _branchParentId, worldArea: _worldArea, putAway: _putAway, ...synced } = payload;
   return { ...synced, title: givenBoardName(payload.title) ?? UNNAMED_SESSION };
 }
 

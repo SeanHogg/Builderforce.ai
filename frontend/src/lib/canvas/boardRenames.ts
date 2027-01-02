@@ -10,8 +10,9 @@
  * tab or device wins, and the intent is dropped. Renamed twice before the first was acknowledged, the
  * replica may hold either earlier title when the page is left, so the second note answers for both.
  *
- * Imports storage only: `lib/pendingWork` calls `adoptRename` from its bind, so the write is handed in.
+ * Imports storage and the rule of what a name is, no more: `lib/pendingWork` calls `adoptRename` from its bind, so the write is handed in.
  */
+import { givenBoardName } from '@builderforce/creation-canvas-contract';
 import { readSession, readSessionJson, removeSession, sessionKeys, writeSessionReported } from '@/lib/storage';
 
 export interface RenameIntent {
@@ -41,7 +42,11 @@ function readIntent(key: string): RenameIntent | null {
     : null;
 }
 
-const replaces = (intent: RenameIntent, storedTitle: string): boolean => intent.previous === storedTitle || !!intent.earlier?.includes(storedTitle);
+/** The default a session nobody named is shown with is no name, in whichever language it was noted or is listed now. */
+const replaces = ({ previous, earlier = [] }: RenameIntent, storedTitle: string): boolean => {
+  const stored = givenBoardName(storedTitle);
+  return [previous, ...earlier].some((title) => givenBoardName(title) === stored);
+};
 
 export function hasPendingRename(owner: string): boolean {
   return sessionKeys(keyOf(owner, '')).length > 0;

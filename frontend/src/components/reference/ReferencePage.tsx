@@ -2,7 +2,7 @@
  * THE reference-page layout (PRD 21 §11.4.5).
  *
  * A reference page is one component in two shells: an ordinary indexable page
- * signed out, the same component inside `ShellPanel` over a live board signed
+ * signed out, the same component in the World's panel (`PlaceInWorld`) signed
  * in. That contract says nothing about *how* it is laid out — and so each one
  * laid itself out. `/soc2` shipped `.s2-*`, `/integrations` shipped `.intx-*`
  * and `/tools/<id>` shipped `.tref-*`: three private `<style>` blocks inside
@@ -23,7 +23,7 @@
  * `/tools/<id>`'s client page composes them just as happily.
  *
  * Sections take an `id` because those anchors ARE the panel's index rail — see
- * `ShellPanel`'s `ReferenceIndex`, fed either by the registry row's `sections`
+ * `PlaceInWorld`'s `ReferenceIndex`, fed either by the registry row's `sections`
  * (asserted by `check-destinations`) or by the page itself via
  * `lib/referenceChrome`.
  */

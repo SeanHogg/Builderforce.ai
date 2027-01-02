@@ -19,7 +19,7 @@
  */
 import { isTabularFile, parseTabularText, profileTabular, type TabularSource } from '@/lib/canvasTabularData';
 import { nextDatasetVersion, rowBasis } from '@/lib/canvasDatasetVersion';
-import { fileExtension, fileStem } from '@/lib/canvasDocuments';
+import { fileExtension, fileTitle } from '@/lib/canvasDocuments';
 import { htmlToMarkdown } from '@/lib/richText';
 import {
   createResumeFamily, isJsonResume, renderResumeMarkdown, resumeDocumentFromJson, resumeNodePatch,
@@ -224,7 +224,7 @@ function jsonResumeObject(file: File, source: string, t: ImportTranslator): Impo
   const document = resumeDocumentFromJson(parsed);
   const markdown = document ? renderResumeMarkdown(document) : '';
   if (!document || !markdown.trim()) return null;
-  const title = stringField(document.basics?.name) || fileStem(file.name);
+  const title = stringField(document.basics?.name) || fileTitle(file.name) || t('untitled');
   // A Hired export carries its template descriptor under JSON Resume's `meta`
   // extension point (or at the top level, in the older shape). It travels with the
   // revision VERBATIM and only sets the stock id when it validates — an invalid or
@@ -538,7 +538,7 @@ async function deriveObjects(
       return [{
         kind: 'cad',
         data: {
-          title: fileStem(file.name),
+          title: fileTitle(file.name) || t('untitled'),
           fileName: file.name,
           status: t('statusImported'),
           subtitle: t('drawingShape', { format: 'DXF' }),

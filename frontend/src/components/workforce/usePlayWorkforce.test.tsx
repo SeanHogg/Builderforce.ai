@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
+import en from '@/i18n/messages/en.json';
+import { publishActiveRun, withdrawActiveRun } from '@/lib/runTarget/activeRun';
+import type { RunSession } from '@/lib/runTarget/runTarget';
 
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')).realCatalogIntlMock(
   (await import('@/i18n/messages/en.json')).default as Record<string, unknown>,
@@ -31,6 +34,24 @@ describe('usePlayWorkforce', () => {
     playSession.mockReturnValueOnce({ played: Promise.reject(new Error('boom')), started: Promise.resolve(undefined), cancel: () => undefined });
     await act(async () => { await result.current.play(); });
     expect(result.current.problem).toContain('boom');
+  });
+
+  it('regression: a card whose own run is not up says so at once, and never plays in a copied card\'s run', async () => {
+    playSession.mockClear();
+    playSession.mockReturnValue(played({ status: 'review' }));
+    const session = { services: () => [], onState: () => () => undefined } as unknown as RunSession;
+    publishActiveRun({ projectId: '7', siteId: 'b', session, declined: [], blueprint: null });
+
+    const a = renderHook(() => usePlayWorkforce('7', 'a'));
+    await act(async () => { await a.result.current.play(); });
+    expect(playSession).not.toHaveBeenCalled();
+    expect(a.result.current.problem).toBe((en as unknown as { agentWorkforce: { notRunning: string } }).agentWorkforce.notRunning);
+
+    const b = renderHook(() => usePlayWorkforce('7', 'b'));
+    await act(async () => { await b.result.current.play(); });
+    expect(playSession).toHaveBeenCalledWith('7', expect.any(Function), { acceptHeld: true, siteId: 'b' });
+    expect(b.result.current.problem).toBeNull();
+    withdrawActiveRun('7', session);
   });
 
   it('plays nothing without a project', async () => {

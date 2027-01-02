@@ -1,16 +1,16 @@
-/* The design's session sign (`zoneBadge`): a dot, the name, how many things, and the arrow in. */
+/* The design's session sign (`zoneBadge`): a dot, the name, how many things, and the arrow in. The dark plate is the same in both themes. */
 .aw-session-plates { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
 .aw-session-plate { position:absolute; transform:translate(-50%,-100%); pointer-events:auto; display:flex; align-items:center; gap:9px; box-sizing:border-box; max-width:min(300px,calc(100vw - 96px)); min-height:var(--bf-touch-min,0px);
-  padding:7px 10px; font:400 13px/1.2 'Segoe UI',system-ui,sans-serif; color:var(--stage-sign-text,var(--bf-text)); background:var(--stage-sign-bg,var(--bf-surface)); border:1px solid var(--session-tone); border-radius:10px; box-shadow:var(--stage-sign-shadow,none); white-space:nowrap; cursor:pointer; }
+  padding:7px 10px; font:400 13px/1.2 'Segoe UI',system-ui,sans-serif; color:var(--stage-sign-text,var(--bf-text)); background:var(--stage-sign,var(--bf-surface)); border:1px solid var(--session-tone); border-radius:10px; box-shadow:var(--stage-sign-shadow,none); white-space:nowrap; cursor:pointer; }
 .aw-session-plate[hidden] { display:none; }
-.aw-session-plate:hover { background:color-mix(in srgb,var(--session-tone) 14%,var(--stage-sign-bg,var(--bf-surface))); }
+.aw-session-plate:hover { background:color-mix(in srgb,var(--session-tone) 14%,var(--stage-sign,var(--bf-surface))); }
 .aw-session-plate > i { flex:none; width:9px; height:9px; border-radius:50%; background:var(--session-tone); box-shadow:0 0 10px var(--session-tone); }
 /* Agents work in it: a ring, so it is not told by movement or colour alone. */
-.aw-session-plate > i[data-running] { box-shadow:0 0 0 2px var(--stage-sign-bg,var(--bf-surface)),0 0 0 4px var(--session-tone); }
+.aw-session-plate > i[data-running] { box-shadow:0 0 0 2px var(--stage-sign,var(--bf-surface)),0 0 0 4px var(--session-tone); }
 .aw-session-plate > b { min-width:0; overflow:hidden; text-overflow:ellipsis; font-weight:600; }
-.aw-session-plate > small { padding:2px 6px; border-radius:6px; font-size:11px; font-weight:600; color:var(--session-tone); background:color-mix(in srgb,var(--session-tone) 15%,transparent); }
+.aw-session-plate > small { padding:2px 6px; border-radius:6px; font-size:11px; font-weight:600; color:var(--stage-sign-text,var(--bf-text)); background:color-mix(in srgb,var(--session-tone) 22%,transparent); }
 .aw-session-plate > em { box-sizing:border-box; min-width:17px; padding:0 4px; border-radius:9px; text-align:center; font:700 11px/17px system-ui,sans-serif; color:var(--on-needs-you,var(--bf-surface)); background:var(--needs-you,var(--bf-danger)); }
-.aw-session-plate__in { font-size:16px; line-height:1; color:var(--bf-text-muted); }
+.aw-session-plate__in { font-size:16px; line-height:1; color:var(--stage-sign-muted,var(--bf-text-muted)); }
 .aw-session-plate[aria-current] { border-width:2px; cursor:default; }
 .aw-session-plate[aria-current] > .aw-session-plate__in { display:none; }
 .aw-session-plate:focus-visible { outline:2px solid var(--stage-focus,var(--bf-accent)); outline-offset:2px; }

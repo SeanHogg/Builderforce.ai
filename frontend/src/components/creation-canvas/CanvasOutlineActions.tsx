@@ -97,9 +97,7 @@ function OpenActions({ id, title, node, nodes, connections = [], onConnect, onDi
   const unlocked = canvasPlacementUnlocked(node);
   return <div id={id} className={styles.outlineActionsBody}>
     {onSettings && <button type="button" onClick={() => onSettings(node.id)}>{cardT('openSettings', { title })}</button>}
-    {onConnect && others.length > 0 && <label>{t('connect')}
-      <ConnectChoice node={node} targets={others} onConnect={onConnect} />
-    </label>}
+    {onConnect && others.length > 0 && <ConnectChoice node={node} targets={others} onConnect={onConnect} />}
     {own.length > 0 && <label>{t('disconnect')}
       <select className="input" value="" aria-label={t('disconnectOf', { title })} onChange={(event) => { if (event.target.value) onDisconnect?.(event.target.value); }}>
         <option value="">{t('chooseConnection')}</option>

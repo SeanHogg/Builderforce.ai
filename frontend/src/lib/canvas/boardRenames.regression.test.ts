@@ -41,6 +41,13 @@ it('reads a note in the shape it had before', async () => {
   expect((await nextPage()).renameToReplay('guest', 'board', 'A')).toEqual({ previous: 'A', title: 'B' });
 });
 
+it('regression: the first name of a session nobody named is finished whatever language its default is listed in', async () => {
+  leave('guest', { previous: 'Untitled session', title: 'B' });
+  const page = await nextPage();
+  expect(page.titleWithRename('guest', 'board', 'Unbenannte Sitzung')).toBe('B');
+  expect(page.renameToReplay('guest', 'board', 'Unbenannte Sitzung')).toMatchObject({ title: 'B' });
+});
+
 it('regression: a rename that failed is left to the next page, not tried after every commit', async () => {
   world.update.mockRejectedValue(new Error('disk full'));
   leave('guest', { previous: 'A', title: 'B' });

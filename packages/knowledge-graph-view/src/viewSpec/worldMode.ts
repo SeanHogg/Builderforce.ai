@@ -9,6 +9,18 @@ export type WorldMode = (typeof WORLD_MODES)[number];
 export interface WorldModeValue {
     mode: WorldMode;
     setMode(next: WorldMode): void;
+    /** The questions, Colour and Height row (`useCodeTools`). Absent ⇒ it is always on show. */
+    code?: CodeTools;
+}
+
+/** The code city's own controls: they stand over the code, and elsewhere where a person asks for them. */
+export interface CodeTools {
+    /** The camera is at the city, inside its code, or at another view of it. */
+    atCity: boolean;
+    shown: boolean;
+    /** The World is more than its city, so a person may ask for them, or put them away. */
+    offered: boolean;
+    show(on: boolean): void;
 }
 
 /** The default keeps every host that does not mount the world shell in Look. */

@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
 import { useNotificationFeed } from '@/components/account/NotificationFeedContext';
 import type { NavGroup, Stage } from '@/lib/navGroups';
-import { findActivePlace, type Place } from '@/lib/navPlaces';
+import { buildingOf, findActivePlace, type Place } from '@/lib/navPlaces';
 import { notificationHref } from '@/lib/notificationHref';
 import { recordedFailure } from '@/lib/reportError';
 
-/** How many unread alerts wait at each place, by place id. */
+/** How many unread alerts wait at each row of the menu, by its id: a place, or a section where the place lists those. */
 export type PlaceNeeds = ReadonlyMap<string, number>;
 
 /** The links already reported as unreadable: the menu counts again with every change of the feed, and one report says it. */
@@ -27,15 +27,17 @@ export function placeNeeds(hrefs: readonly string[], groups: readonly NavGroup[]
   const needs = new Map<string, number>();
   for (const href of hrefs) {
     const address = addressOf(href);
-    const place = address && findActivePlace(address.pathname, address.searchParams.get('tab') ?? '', groups, places).place;
-    if (place) needs.set(place.id, (needs.get(place.id) ?? 0) + 1);
+    const row = address && buildingOf(findActivePlace(address.pathname, address.searchParams.get('tab') ?? '', groups, places));
+    if (row) needs.set(row, (needs.get(row) ?? 0) + 1);
   }
   return needs;
 }
 
-/** A town's count is the sum of its places'. */
+/** A town's count is the sum of its rows'. */
 export function townNeeds(needs: PlaceNeeds, places: readonly Place[], stage: Stage): number {
-  return places.reduce((sum, place) => sum + (place.stage === stage ? needs.get(place.id) ?? 0 : 0), 0);
+  return places.filter((place) => place.stage === stage)
+    .flatMap((place) => [{ place }, ...(place.listSections ? place.sections.map((section) => ({ place, section })) : [])])
+    .reduce((sum, row) => sum + (needs.get(buildingOf(row)!) ?? 0), 0);
 }
 
 export function usePlaceNeeds(groups: readonly NavGroup[], places: readonly Place[]): PlaceNeeds {

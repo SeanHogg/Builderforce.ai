@@ -3,20 +3,20 @@
  * doing (an object about to be put down, a size, a connection looking for its end, the pen's mark).
  */
 
+import type { WorldColors } from '../../../scene/themeTokens';
 import type { WorldEditing } from '../../../viewSpec/worldEditing';
 import type { FieldObjects } from './fieldObjects';
 import { fieldCurves } from './fieldObjects';
-import { drawEdge } from './edgePaths';
 import { previewRect, type FieldPreview, type FieldPreviewState } from './fieldPreview';
+import { GROUND_ORDER } from './groundOrder';
 import { toneOf, type Ribbons, type Tone } from './ribbons';
+import { drawStreets, streetScale } from './streets';
 import { useRibbonMesh } from './useRibbonMesh';
 
-const EDGE_Y = 0.065, EDGE_HALF = 0.045, STRONG_HALF = 0.09, EDGE_ORDER = 1;
-const OUTLINE_Y = 0.12, OUTLINE_HALF = 0.05, OUTLINE_ORDER = 4;
-/** What somebody else selected lies under this person's own outlines. */
-export const PERSON_ORDER = 3;
-/** A connection that is not being read recedes; an object that is, is ringed. */
-const FAINT = 0.3, MARKED = 0.5;
+const EDGE_Y = 0.065, REACHING_HALF = 0.09;
+const OUTLINE_Y = 0.12, OUTLINE_HALF = 0.05;
+/** An object that is being read is ringed this strongly. */
+const MARKED = 0.5;
 
 export function outlineObjects(ribbons: Ribbons, ids: readonly string[], objects: FieldObjects, state: FieldPreviewState, tone: Tone): void {
     for (const id of ids) {
@@ -25,16 +25,17 @@ export function outlineObjects(ribbons: Ribbons, ids: readonly string[], objects
     }
 }
 
-export function FieldEdges({ edges, objects, preview, colour, strong }: {
-    edges: WorldEditing['edges']; objects: FieldObjects; preview: FieldPreview; colour: string; strong: string;
+export function FieldEdges({ edges, objects, preview, world }: {
+    edges: WorldEditing['edges']; objects: FieldObjects; preview: FieldPreview; world: WorldColors;
 }) {
     const mesh = useRibbonMesh((ribbons) => {
-        const plain = toneOf(colour, 0.9), heavy = toneOf(strong), faint = toneOf(colour, FAINT);
-        fieldCurves(edges, objects, preview.state).forEach((curve, i) => {
+        const { state } = preview;
+        const shown = (id: string) => previewRect(id, objects.get(id)!.at, state);
+        drawStreets(ribbons, fieldCurves(edges, objects, state).flatMap((curve, i) => {
             const edge = edges[i]!;
-            if (curve) drawEdge(ribbons, curve, edge.strong ? STRONG_HALF : EDGE_HALF, EDGE_Y, edge.strong ? heavy : edge.faint ? faint : plain, edge);
-        });
-    }, [edges, objects, colour, strong], EDGE_ORDER, preview);
+            return curve ? { curve, edge, scale: streetScale(shown(edge.from), shown(edge.to)) } : [];
+        }), EDGE_Y, world);
+    }, [edges, objects, world], GROUND_ORDER.street, preview);
     return <primitive object={mesh} />;
 }
 
@@ -49,8 +50,8 @@ export function FieldOutlines({ editing, objects, preview, focus, blocked }: {
         if (marked) outlineObjects(ribbons, marked.filter((id) => !ringed.has(id)), objects, state, toneOf(focus, MARKED));
         outlineObjects(ribbons, selected, objects, state, tone);
         if (state.ghost) ribbons.outline(state.ghost, OUTLINE_HALF * 1.5, OUTLINE_Y, tone);
-        if (state.line) ribbons.strip([state.line.from, state.line.to], STRONG_HALF, OUTLINE_Y, state.line.allowed ? tone : toneOf(blocked));
+        if (state.line) ribbons.strip([state.line.from, state.line.to], REACHING_HALF, OUTLINE_Y, state.line.allowed ? tone : toneOf(blocked));
         if (state.mark && pen) ribbons.strip(state.mark, pen.width / 2, OUTLINE_Y, toneOf(pen.colour, pen.opacity));
-    }, [selected, marked, objects, focus, blocked, pen], OUTLINE_ORDER, preview);
+    }, [selected, marked, objects, focus, blocked, pen], GROUND_ORDER.outline, preview);
     return <primitive object={mesh} />;
 }

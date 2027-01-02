@@ -23,8 +23,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 /**
  * A tool is a REFERENCE page (PRD 21 §11.4.5): signed out it is this page at
- * this URL with this SEO; signed in the same component mounts in `ShellPanel`
- * over a board that stays running. `humanize(id)` is the title the crawler and
+ * this URL with this SEO; signed in the same component opens in the
+ * World's panel, over a World that stays running. `humanize(id)` is the title the crawler and
  * the first paint get — the catalog's real name replaces it as soon as the
  * definition loads, and the panel header follows it.
  */

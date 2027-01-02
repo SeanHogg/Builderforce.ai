@@ -3,7 +3,8 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NAV_GROUPS } from '@/lib/navGroups';
-import { IDEA_ROWS, railRows, resolvePlaces } from '@/lib/navPlaces';
+import { appBuildingId, MOST_APP_BUILDINGS } from '@/lib/canvas/appBuilding';
+import { groundRows, IDEA_ROWS, railRows, resolvePlaces } from '@/lib/navPlaces';
 
 const state = vi.hoisted(() => ({ pathname: '/create/b1', push: vi.fn() }));
 vi.mock('next/navigation', () => ({
@@ -47,6 +48,7 @@ describe('flying to an area', () => {
 describe('the towns on the ground', () => {
   const places = resolvePlaces(NAV_GROUPS, true);
   const go = vi.fn(), create = vi.fn();
+  beforeEach(() => { go.mockClear(); create.mockClear(); });
   const towns = townsOf({ places, needs: new Map([['quality', 3]]), nameOf: (key) => key, reachable: () => true, go, create });
 
   it('regression: Idea Town is built of the menu\'s own Idea rows, Create first', () => {
@@ -59,13 +61,29 @@ describe('the towns on the ground', () => {
 
   it('hold the places the menu lists, with what waits there', () => {
     for (const stage of ['make', 'run', 'measure', 'reach'] as const) {
-      expect(towns.find(({ id }) => id === stage)!.places.map(({ id }) => id)).toEqual(railRows(places, stage).map(({ id }) => id));
+      expect(towns.find(({ id }) => id === stage)!.places.map(({ id }) => id)).toEqual([...groundRows(stage), ...railRows(places, stage)].map(({ id }) => id));
     }
     const make = towns.find(({ id }) => id === 'make')!;
     expect([make.needs, make.places.find(({ id }) => id === 'quality')!.needs]).toEqual([3, 3]);
     expect(towns.at(-1)!.places.length).toBeGreaterThan(0);
     make.places.find(({ id }) => id === 'quality')!.open();
     expect(go).toHaveBeenCalledTimes(1);
+  });
+
+  it('regression: the city stands in Make Town as ground of the World and opens nothing', () => {
+    const city = towns.find(({ id }) => id === 'make')!.places[0]!;
+    expect(city).toMatchObject({ id: 'city', ground: 'city', name: 'place.city' });
+    city.open();
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it('regression: the installed apps stand in Reach Town after its own places, so many at most, and each opens its page', () => {
+    const apps = Array.from({ length: MOST_APP_BUILDINGS + 3 }, (_, at) => ({ id: `a${at}`, name: `App ${at}`, icon: 'insights', homePath: `/apps/a${at}` }));
+    const reach = townsOf({ places, needs: new Map(), nameOf: (key) => key, reachable: () => true, go, create, apps }).find(({ id }) => id === 'reach')!.places;
+    const own = railRows(places, 'reach').map(({ id }) => id);
+    expect(reach.map(({ id }) => id)).toEqual([...own, ...apps.slice(0, MOST_APP_BUILDINGS).map(({ id }) => appBuildingId(id))]);
+    reach[own.length]!.open();
+    expect(go.mock.calls).toEqual([['/apps/a0']]);
   });
 
   it('a town with no place for this account does not stand', () => {

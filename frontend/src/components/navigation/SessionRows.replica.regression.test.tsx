@@ -34,6 +34,12 @@ vi.mock('@/lib/localFirst/studioBoot', () => ({
     store: { subscribe: (listener: () => void) => { world.listeners.add(listener); return () => { world.listeners.delete(listener); }; } },
   }),
 }));
+// The default name as a person reads it in English.
+vi.mock('@/lib/useSessionName', async () => {
+  const { givenBoardName } = await import('@builderforce/creation-canvas-contract');
+  const nameOf = (title: unknown) => givenBoardName(title) ?? 'Untitled session';
+  return { useSessionName: () => nameOf };
+});
 vi.mock('./useNewCanvas', () => ({ useNewCanvas: () => ({ newCanvas: () => true }) }));
 vi.mock('@/lib/pendingWork', () => ({
   fetchRecentCanvases: async () => world.server,

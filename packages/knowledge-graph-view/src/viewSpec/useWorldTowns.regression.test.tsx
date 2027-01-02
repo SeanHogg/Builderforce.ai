@@ -57,6 +57,45 @@ describe('the towns of the World', () => {
         expect(onVisit).toHaveBeenCalledTimes(2);
     });
 
+    describe('with a place open in the panel', () => {
+        const raise = vi.fn(), close = vi.fn();
+        afterEach(() => { raise.mockClear(); close.mockClear(); });
+        const at = (place: string | undefined) => renderHook(() => useWorldTowns({ towns, places: host, worldName: 'World', spot: null, onVisit, opened: { place, raise, close } })).result;
+
+        it('regression: that is where the person is, and climbing the trail closes it', () => {
+            const result = at('quality');
+            expect(result.current.trail.map(({ name }) => name)).toEqual(['World', 'Make', 'Quality']);
+            act(() => result.current.climb(1));
+            act(() => result.current.climb(0));
+            expect(close).toHaveBeenCalledTimes(2);
+            expect(onVisit.mock.calls).toEqual([['make'], [null]]);
+            expect(at(undefined).current.trail).toEqual([]);
+        });
+
+        it('regression: pressing its building brings it forward and never opens it again; another building opens its own', () => {
+            const result = at('quality');
+            act(() => { result.current.go('town-place:quality'); });
+            expect([raise.mock.calls.length, open.mock.calls.length, close.mock.calls.length]).toEqual([1, 0, 0]);
+            act(() => { result.current.go('town-place:team'); });
+            expect([raise.mock.calls.length, open.mock.calls.length, close.mock.calls.length]).toEqual([1, 1, 0]);
+        });
+
+        it('regression: going to a town closes it', () => {
+            const result = at('quality');
+            act(() => { result.current.go('town:make'); });
+            expect(close).toHaveBeenCalledTimes(1);
+            expect(onVisit).toHaveBeenCalledExactlyOnceWith('make');
+        });
+    });
+
+    it('regression: the city is flown to from its town and opens nothing', () => {
+        const city = vi.fn();
+        const { result } = view([{ id: 'make', name: 'Make', hue: 'areaMake', places: [{ id: 'city', name: 'City & HQ', icon: 'workspace', ground: 'city', open: city }] }]);
+        act(() => { expect(result.current.go('town-place:city')).toBe(true); });
+        expect(onVisit).toHaveBeenCalledExactlyOnceWith('city');
+        expect(city).not.toHaveBeenCalled();
+    });
+
     it('a place has its own ground, closer than its town\'s', () => {
         const rows = townRows(towns), town = townGround('make', rows)!, place = townGround('quality', rows)!;
         expect(place.width).toBeLessThan(town.width);

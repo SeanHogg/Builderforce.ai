@@ -62,7 +62,7 @@ describe('PRD 21 §6 — acceptance', () => {
   });
 
   it('regression: a panel draws its section and view rows above the page, not in a side column', () => {
-    const panel = read('components/shell/ShellPanel.tsx');
+    const panel = read('components/shell/PlaceInWorld.tsx');
     expect(panel).toMatch(/<ShellIndex \/>\s*\{children\}/);
     expect(panel).not.toContain('orientation=');
   });

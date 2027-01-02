@@ -49,6 +49,14 @@ it('loads nothing for somebody saving data, nor after the page is left', () => {
   expect(spies.load).not.toHaveBeenCalled();
 });
 
+it('regression: leaving the page is safe in a browser that cannot take an idle request back, and loads nothing', () => {
+  vi.stubGlobal('cancelIdleCallback', undefined);
+  const { unmount } = renderHook(() => useSessionWorldReady());
+  expect(unmount).not.toThrow();
+  idle!();
+  expect(spies.load).not.toHaveBeenCalled();
+});
+
 it('records a load that failed', async () => {
   const lost = new Error('no connection');
   spies.load.mockRejectedValue(lost);

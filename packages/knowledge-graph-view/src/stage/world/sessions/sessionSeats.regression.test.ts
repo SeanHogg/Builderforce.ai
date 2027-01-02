@@ -1,6 +1,6 @@
 /** regression: a session nobody placed stays where it stands, whoever is added, deleted, resized, entered or placed, and after a reload. */
 import { describe, expect, it, vi } from 'vitest';
-import { SESSION_AREA_MAX, areasOverlap, type SessionAreaRect } from '@builderforce/creation-canvas-contract';
+import { SESSION_AREA_MAX, areasOverlap, type FixedSite, type SessionAreaRect } from '@builderforce/creation-canvas-contract';
 
 /** A small world of its own: an island with a lake and one town. */
 vi.mock('../terrain/worldTerrain', () => ({
@@ -19,8 +19,8 @@ const many = (count: number, objectCount = 0): SessionToLay[] =>
 function world() {
     let held = new Map<string, HeldGround>();
     return {
-        lay(rows: readonly SessionToLay[], entered: string[] = []): Record<string, SessionAreaRect> {
-            const laid = laySessions(rows.map((row) => { const seat = held.get(row.id); return seat ? { ...row, held: seat } : row; }), [], new Set(entered));
+        lay(rows: readonly SessionToLay[], entered: string[] = [], sites?: readonly FixedSite[]): Record<string, SessionAreaRect> {
+            const laid = laySessions(rows.map((row) => { const seat = held.get(row.id); return seat ? { ...row, held: seat } : row; }), [], new Set(entered), sites);
             held = new Map([...held, ...laid.flatMap(({ id, held: seat }) => (seat ? [[id, seat] as const] : []))]);
             return Object.fromEntries(laid.flatMap(({ id, stand }) => (stand.on === 'ground' ? [[id, stand.area]] : [])));
         },
@@ -59,6 +59,18 @@ describe('a session nobody placed stays where it is', () => {
         const opened = many(150, 6).map((row) => (row.id === 's9' ? { ...row, size: { w: 90, h: 90 } } : row));
         expect(without(ground.lay(opened, ['s9']), 's9')).toEqual(without(before, 's9'));
         expect(ground.lay(many(150, 6)).s8).toEqual(before.s8);
+    });
+
+    it('regression: when a town is moved, which moves only the sessions it is put on', () => {
+        const ground = world(), before = ground.lay(many(20)), { x, y } = before.s3!;
+        const town: FixedSite = { id: 'town', name: 'Make town', site: 'town', rect: { x, y, w: 14, h: 10 } };
+        const after = ground.lay(many(20), [], [town]), under = Object.keys(before).filter((id) => areasOverlap(before[id]!, town.rect));
+        expect(under).toContain('s3');
+        expect(without(after, ...under)).toEqual(without(before, ...under));
+        for (const area of Object.values(after)) expect(groundRefusal(area, sessionObstacles([], [], [town]))).toBeNull();
+        // Where the town stood is open now.
+        expect(groundRefusal({ x: -7, y: -5, w: 14, h: 10 }, sessionObstacles([], [], [town]))).toBeNull();
+        expect(groundRefusal({ x: -7, y: -5, w: 14, h: 10 }, sessionObstacles([]))).toMatchObject({ reason: 'taken', by: { id: 'town' } });
     });
 
     it('the same answer comes back when it is asked again with what it gave', () => {

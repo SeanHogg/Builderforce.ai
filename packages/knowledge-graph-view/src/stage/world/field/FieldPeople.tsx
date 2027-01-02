@@ -9,8 +9,9 @@ import { U } from '../../../compute/tasks/placement/levelGeometry';
 import type { StageBus } from '../../anchor/stageBus';
 import { screenOf, useStageFrame } from '../../interaction/project';
 import type { FieldObjects } from './fieldObjects';
-import { outlineObjects, PERSON_ORDER } from './FieldLines';
+import { outlineObjects } from './FieldLines';
 import type { FieldPreview } from './fieldPreview';
+import { GROUND_ORDER } from './groundOrder';
 import { toneOf } from './ribbons';
 import { useRibbonMesh } from './useRibbonMesh';
 
@@ -37,6 +38,6 @@ export function PeopleSelections({ people, objects, preview }: { people: WorldPe
     const key = JSON.stringify(all.map(({ colour, selected }) => [colour, selected]));
     const mesh = useRibbonMesh((ribbons) => {
         for (const { colour, selected } of all) outlineObjects(ribbons, selected, objects, preview.state, toneOf(colour));
-    }, [key, objects], PERSON_ORDER, preview);
+    }, [key, objects], GROUND_ORDER.person, preview);
     return <primitive object={mesh} />;
 }

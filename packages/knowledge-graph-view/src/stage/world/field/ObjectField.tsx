@@ -1,6 +1,6 @@
 /**
  * The field's world layer (`worldLayers.ts`, id `object-field`): the ground a person arranges. It draws what stands on it beside
- * the cards, kiosks and lots their own layers draw (fenced areas, ink, connections, the selection) and, when the host lets objects
+ * the kiosks and lots their own layers draw (the objects as their models, fenced areas, ink, streets, the selection) and, when the host lets objects
  * be edited (`WorldEditing`), mounts the gestures and grips (`FieldEditing`). Everything is in design units, scaled by `U`.
  */
 
@@ -20,6 +20,8 @@ import { FieldVeils } from './FieldVeils';
 import { FieldWaiting } from './FieldWaiting';
 import { fieldObjects } from './fieldObjects';
 import { fieldPreviewOf } from './fieldPreview';
+import { ObjectModels } from './objects/ObjectModels';
+import { ObjectNames } from './objects/ObjectNames';
 import { boundsOf } from './placedSlots';
 import { standsOnGround } from '../../../viewSpec/sessions/worldSessions';
 import { groundRectOfArea } from '../sessions/sessionGround';
@@ -30,9 +32,13 @@ export function ObjectField(props: WorldLayerProps) {
     return bus && site ? <Field bus={bus} site={site} {...props} /> : null;
 }
 
-function Field({ bus, site, colors, world }: WorldLayerProps & { bus: StageBus; site: WorkspaceSiteValue }) {
+const NONE_SELECTED: readonly string[] = [];
+
+function Field({ bus, site, colors, world, shadows }: WorldLayerProps & { bus: StageBus; site: WorkspaceSiteValue }) {
     const { places, editing, openPlace } = site;
     const objects = useMemo(() => fieldObjects(places), [places]);
+    /** The ones that stand here as their models: every placed object that no other layer builds. */
+    const standing = useMemo(() => rowsIn(places, 'card').flatMap((row) => objects.get(row.id) ?? []), [places, objects]);
     const waiting = useMemo(() => [...objects.values()].filter(({ at }) => at.waiting), [objects]);
     const bounds = useMemo(() => boundsOf([...objects.values()].map(({ at }) => at)), [objects]);
     const sheet = useMemo(() => fieldSheet(bounds), [bounds]);
@@ -53,10 +59,12 @@ function Field({ bus, site, colors, world }: WorldLayerProps & { bus: StageBus; 
             {on('frame').map((object) => <FieldFrame key={object.row.id} object={object} colors={colors} world={world} />)}
             {on('ink').map((object) => <FieldInk key={object.row.id} object={object} />)}
             <FieldVeils objects={objects} colour={world?.ground ?? colors.plaza} />
-            {editing && <FieldEdges edges={editing.edges} objects={objects} preview={preview} colour={colors.edge} strong={colors.worldAccent} />}
+            {world && <ObjectModels bus={bus} objects={standing} selected={editing?.selected ?? NONE_SELECTED} preview={preview} world={world} shadows={shadows} />}
+            {editing && world && <FieldEdges edges={editing.edges} objects={objects} preview={preview} world={world} />}
             {editing?.people && <PeopleSelections people={editing.people} objects={objects} preview={preview} />}
             {editing && <FieldOutlines editing={editing} objects={objects} preview={preview} focus={world?.worldFocus ?? colors.worldAccent} blocked={colors.errorText} />}
         </group>
+        {standing.length > 0 && <ObjectNames bus={bus} objects={standing} selected={editing?.selected ?? NONE_SELECTED} preview={preview} world={world} />}
         {waiting.length > 0 && <FieldWaiting bus={bus} waiting={waiting} preview={preview} open={openPlace} use={groundUse(editing)} />}
         {/* By the session: a gesture under way in one ends with it, and is never finished in another. */}
         {editing && <FieldEditing key={site.sessions?.entered ?? ''} bus={bus} editing={editing} objects={objects} preview={preview} />}

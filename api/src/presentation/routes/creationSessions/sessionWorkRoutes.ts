@@ -16,12 +16,10 @@ import type { Context, Hono } from 'hono';
 import { isPlacedArea, readSessionArea, type PlacedSessionArea, type SessionContents, type SessionMergeResponse } from '@builderforce/creation-canvas-contract';
 import type { Env, HonoEnv } from '../../../env';
 import { SESSION_ROLE_RANK, type SessionRole } from '../../../application/creation/sessionAccess';
-import { SessionWork, type Asker, type NotDone, type WorkedSession } from '../../../application/creation/sessionWork';
-import { bumpPublicCanvasVersion } from '../../../infrastructure/cache/readThroughCache';
+import type { SessionWork } from '../../../application/creation/sessionWork';
+import type { Asker, NotDone } from '../../../application/creation/sessionWorkPorts';
 import type { Db } from '../../../infrastructure/database/connection';
-import { broadcastRoom, creationSessionRoomName } from '../../../infrastructure/relay/broadcastRoom';
 import { parseBody, z } from '../requestBody';
-import { optionalExecutionCtx } from '../requestScope';
 import { SESSION_NOT_EDITABLE, requireRouteSession } from '../sessionRouteAccess';
 
 /** How far one board may be moved on another, px: well past the widest ground of two sessions. */
@@ -56,20 +54,12 @@ function notDone(c: Context<HonoEnv>, result: NotDone): Response {
   }
 }
 
-export function mountSessionWorkRoutes(router: Hono<HonoEnv>, { db }: { db: Db }): void {
-  const work = (c: Context<HonoEnv>) => new SessionWork(db, c.env);
-  const askerOf = (c: Context<HonoEnv>): Asker => ({ tenantId: c.get('tenantId') as number, userId: c.get('userId') as string });
+/** The use case for one request. `composition/sessionWorkFor.ts` makes it. */
+export type SessionWorkFor = (env: Env) => Pick<SessionWork, 'contents' | 'merge' | 'unmerge' | 'remove' | 'restore'>;
 
-  /** Everyone who has the board open reads it again, and what lists boards for others is out of date. */
-  const boardChanged = async (c: Context<HonoEnv>, { id, tenantId, revision }: WorkedSession) => {
-    const told = Promise.all([
-      broadcastRoom(c.env?.SESSION_ROOM, creationSessionRoomName(tenantId, id), JSON.stringify({ type: 'canvas.changed', revision })),
-      bumpPublicCanvasVersion(c.env as Env, tenantId),
-    ]);
-    const ctx = optionalExecutionCtx(c);
-    if (ctx) ctx.waitUntil(told);
-    else await told;
-  };
+export function mountSessionWorkRoutes(router: Hono<HonoEnv>, { db, workFor }: { db: Db; workFor: SessionWorkFor }): void {
+  const work = (c: Context<HonoEnv>) => workFor(c.env);
+  const askerOf = (c: Context<HonoEnv>): Asker => ({ tenantId: c.get('tenantId') as number, userId: c.get('userId') as string });
 
   router.get('/:id/contents', async (c) => {
     const access = await requireRouteSession(db, c, 'viewer');
@@ -89,7 +79,6 @@ export function mountSessionWorkRoutes(router: Hono<HonoEnv>, { db }: { db: Db }
     const place = readSessionArea(area);
     const result = await work(c).merge(askerOf(c), id, { ...request, ...(isPlacedArea(place) && { area: place }) });
     if (result.kind !== 'merged') return notDone(c, result);
-    await boardChanged(c, result.session);
     const { title, revision } = result.session;
     return c.json({ session: { id, title, revision }, mergedSessionId: request.sourceSessionId, mergeId: result.mergeId } satisfies SessionMergeResponse);
   });
@@ -100,7 +89,6 @@ export function mountSessionWorkRoutes(router: Hono<HonoEnv>, { db }: { db: Db }
     const { mergeId } = await parseBody(c, UnmergeBody);
     const result = await work(c).unmerge(askerOf(c), access.session.id, mergeId);
     if (result.kind !== 'unmerged') return notDone(c, result);
-    await boardChanged(c, result.session);
     const { id, title, revision } = result.session;
     return c.json({ session: { id, title, revision }, mergedSessionId: result.sourceSessionId, worldArea: result.worldArea, mergedWorldArea: result.sourceArea });
   });
@@ -110,7 +98,6 @@ export function mountSessionWorkRoutes(router: Hono<HonoEnv>, { db }: { db: Db }
     if (!access) return c.json({ error: 'Session not found or not removable' }, 404);
     const result = await work(c).remove(askerOf(c), access.session.id);
     if (result.kind !== 'deleted') return notDone(c, result as NotDone);
-    await boardChanged(c, result.session);
     return c.json({ session: { id: result.session.id, status: 'deleted' }, recoverable: true });
   });
 
@@ -119,7 +106,6 @@ export function mountSessionWorkRoutes(router: Hono<HonoEnv>, { db }: { db: Db }
     if (!access) return c.json(SESSION_NOT_EDITABLE, 404);
     const result = await work(c).restore(askerOf(c), access.session.id);
     if (result.kind !== 'restored') return notDone(c, result as NotDone);
-    await boardChanged(c, result.session);
     return c.json({ session: { id: result.session.id, title: result.session.title, revision: result.session.revision }, worldArea: result.worldArea });
   });
 }

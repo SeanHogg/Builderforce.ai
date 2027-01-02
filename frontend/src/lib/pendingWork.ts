@@ -393,7 +393,12 @@ export const writeLocalCreationSession = async (boardId: string, snapshot: Param
   await (await ready()).writeLocalCreationSession(boardId, snapshot);
   retryUnwritten();
 };
-export const updateLocalCreationSession = async (boardId: string, patch: { title?: string; folder?: string | null; mode?: ChatMode; role?: CreationSessionSummary['role']; worldArea?: SessionArea | null }): Promise<AskServer | undefined> => (await ready()).updateLocalCreationSession(boardId, patch);
+export const updateLocalCreationSession = async (boardId: string, patch: { title?: string; folder?: string | null; mode?: ChatMode; role?: CreationSessionSummary['role']; worldArea?: SessionArea | null; putAway?: boolean }): Promise<AskServer | undefined> => (await ready()).updateLocalCreationSession(boardId, patch);
 export const recordServerTitle = async (boardId: string, title: string, held?: string): Promise<void> => (await ready()).recordServerTitle(boardId, title, held);
 export const removeLocalCreationSession = async (boardId: string): Promise<void> => (await ready()).removeLocalCreationSession(boardId);
+/** Once a page, before it puts one away itself: the drafts an earlier page put away are deleted for good. Never rejects. */
+let putAwayGone: Promise<void> | undefined;
+export const clearPutAwayDrafts = (): Promise<void> => (putAwayGone ??= ready()
+  .then((boards) => boards.deletePutAwayDrafts())
+  .catch((error: unknown) => reportStudioFailure('pendingWork.putAway', error)));
 export const mergeLocalCreationSessions = async (target: string, sources: string[]): Promise<LocalCreationSnapshot | null> => (await ready()).mergeLocalCreationSessions(target, sources);

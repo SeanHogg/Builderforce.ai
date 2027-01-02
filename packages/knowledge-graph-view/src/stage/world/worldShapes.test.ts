@@ -21,6 +21,14 @@ describe('the world\'s shapes', () => {
         b.dispose();
     });
 
+    it('rounds a box\'s upright edges and keeps its size and its middle; a prism is as thick as it says', () => {
+        const extent = (shape: Shape) => { const geometry = shapeGeometry(shape); geometry.computeBoundingBox(); return [geometry.boundingBox!.min.toArray(), geometry.boundingBox!.max.toArray()].flat(); };
+        for (const [i, want] of [-2, -1, -3, 2, 1, 3].entries()) expect(extent(['rounded', 4, 2, 6, 0.5])[i]).toBeCloseTo(want, 5);
+        for (const [i, want] of [0, 0, -0.25, 3, 2, 0.25].entries()) expect(extent(['prism', 0.5, 0, 0, 3, 0, 3, 2])[i]).toBeCloseTo(want, 5);
+        const square = shapeGeometry(['rounded', 4, 2, 6, 0.5]).getAttribute('position');
+        for (let i = 0; i < square.count; i += 1) expect(Math.abs(square.getX(i)) > 1.99 && Math.abs(square.getZ(i)) > 2.99).toBe(false);
+    });
+
     it('builds a box from its [width, height, depth] triple', () => {
         expect(boxShape([1.6, 3.6, 1.3])).toEqual(['box', 1.6, 3.6, 1.3]);
         const box = shapeGeometry(boxShape([2, 3, 4])) as BoxGeometry;

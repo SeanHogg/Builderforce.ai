@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useEscapeLayer } from '@/lib/escapeLayers';
+import { ANCHOR_INSET, tourAnchor, type TourAnchor } from './tourPlace';
 import type { SectionTourExit, SectionTourPhase } from './useSectionTour';
 import styles from './SectionTour.module.css';
 
@@ -16,6 +17,8 @@ interface SectionTourProps {
   phase: SectionTourPhase;
   step: number;
   steps: SectionTourStep[];
+  /** A control of the host the card never stands over (a selector): it goes above it instead. */
+  keepClearOf?: string;
   label: string;
   offerTitle: string;
   offerBody: string;
@@ -49,10 +52,8 @@ function findVisibleTarget(selector: string): HTMLElement | null {
 
 const findStop = ({ target, fallback }: SectionTourStep) => findVisibleTarget(target) ?? (fallback ? findVisibleTarget(fallback) : null);
 
-/** Gap between the card and the host's bottom-left corner (the design's `.tour`). */
-const ANCHOR_INSET = 16;
-
-interface Anchor { left:number; bottom:number }
+/** How often the card looks where the control it keeps clear of is: one can appear, be dragged or grow without the host changing. */
+const KEEP_CLEAR_MS = 500;
 
 /**
  * A NON-MODAL card, never a dialog: the offer and every step are a `region` anchored at the
@@ -62,11 +63,12 @@ interface Anchor { left:number; bottom:number }
  * Not now / Close buttons dismiss it. House rule: modals are for destructive approvals only.
  */
 export function SectionTour(props: SectionTourProps) {
-  const { phase, step, steps, onCancel, onStepChange } = props;
+  const { phase, step, steps, keepClearOf, onCancel, onStepChange } = props;
   const [mounted,setMounted] = useState(false);
   const [box,setBox] = useState<Box|null>(null);
-  const [anchor,setAnchor] = useState<Anchor>({ left:ANCHOR_INSET, bottom:ANCHOR_INSET });
+  const [anchor,setAnchor] = useState<TourAnchor>({ left:ANCHOR_INSET, bottom:ANCHOR_INSET });
   const hostMarker = useRef<HTMLSpanElement>(null);
+  const card = useRef<HTMLElement>(null);
   const current = steps[step];
 
   useEffect(() => setMounted(true),[]);
@@ -81,11 +83,22 @@ export function SectionTour(props: SectionTourProps) {
     if (!host) return;
     const rect = host.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return;
-    setAnchor({ left:Math.max(ANCHOR_INSET,rect.left+ANCHOR_INSET), bottom:Math.max(ANCHOR_INSET,window.innerHeight-rect.bottom+ANCHOR_INSET) });
-  },[]);
+    const shown = card.current?.getBoundingClientRect();
+    // Its height with all it says on show, also while it scrolls: the room it is given must not decide where it stands.
+    const size = { width:shown?.width ?? 0, height:Math.max(shown?.height ?? 0,card.current?.scrollHeight ?? 0) };
+    const clear = keepClearOf ? findVisibleTarget(keepClearOf)?.getBoundingClientRect() ?? null : null;
+    const next = tourAnchor(rect,size,window.innerHeight,clear);
+    setAnchor((previous) => previous.left === next.left && previous.bottom === next.bottom ? previous : next);
+  },[keepClearOf]);
+  // The card's own height counts too: it is there once mounted, and each step has its own.
+  useLayoutEffect(() => { if (phase !== 'idle') measureHost(); },[measureHost,mounted,phase,step]);
+  useEffect(() => {
+    if (phase === 'idle' || !keepClearOf) return;
+    const timer = setInterval(measureHost,KEEP_CLEAR_MS);
+    return () => clearInterval(timer);
+  },[keepClearOf,measureHost,phase]);
   useLayoutEffect(() => {
     if (phase === 'idle') return;
-    measureHost();
     window.addEventListener('resize',measureHost);
     // Ctrl+B (rail collapse) and a dock resize move the host without a window resize.
     const host = hostMarker.current?.parentElement;
@@ -144,12 +157,13 @@ export function SectionTour(props: SectionTourProps) {
   const marker = <span ref={hostMarker} hidden />;
   if (!mounted || phase === 'idle' || !current) return marker;
   const offer = phase === 'offer';
-  const cardStyle: React.CSSProperties = { left:anchor.left, bottom:anchor.bottom };
+  // `--tour-bottom` is the same place for the stylesheet, which gives the card the height left above it and keeps it over a phone's menu.
+  const cardStyle = { left:anchor.left, bottom:anchor.bottom, '--tour-bottom':`${anchor.bottom}px` } as React.CSSProperties;
   return <>
     {marker}
     {createPortal(<div className={styles.root}>
       {!offer && box && <div className={styles.spotlight} style={box} aria-hidden="true" data-testid="section-tour-highlight" />}
-      <section role="region" className={styles.card} style={cardStyle} aria-label={props.label}>
+      <section ref={card} role="region" className={styles.card} style={cardStyle} aria-label={props.label}>
         <p className={styles.eyebrow}>{offer ? props.label : props.stepLabel(step+1,steps.length)}</p>
         <h2 className={styles.title}>{offer ? props.offerTitle : current.title}</h2>
         <p className={styles.body}>{offer ? props.offerBody : current.body}</p>

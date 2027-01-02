@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
+import type { WorldPlaceView } from '@builderforce/knowledge-graph-view';
+import { PlaceOverWorldProvider, usePublishPlaceView } from '@/lib/canvas/placeOverWorld';
+import { rememberWorld } from '@/lib/canvas/worldAddress';
 import { clearPreviewPicks, getPreviewPicks } from '@/lib/workspace/previewPick';
-import { setPanelAnchored } from '@/lib/canvas/panelDockLink';
+import { installMatchMedia } from '@/test/phoneViewport';
 import { registerCanvasComposer } from './canvasComposerSeed';
 import { ASK_BRAIN_PICK_OWNER, planAskBrain, useAskBrain } from './useAskBrain';
 
@@ -25,20 +29,20 @@ vi.mock('@seanhogg/builderforce-brain-embedded', () => ({
 }));
 
 describe('planAskBrain', () => {
-  it('stays put when the panel is anchored beside the Brain', () => {
-    expect(planAskBrain({ boardActive: true, panelIsOpen: true, anchored: true })).toBe('compose');
+  it('stays put when the panel stands beside the composer', () => {
+    expect(planAskBrain({ boardActive: true, panelIsOpen: true, beside: true })).toBe('compose');
   });
 
   it('closes the panel when it would sit on the composer', () => {
-    expect(planAskBrain({ boardActive: true, panelIsOpen: true, anchored: false })).toBe('compose-and-close');
+    expect(planAskBrain({ boardActive: true, panelIsOpen: true, beside: false })).toBe('compose-and-close');
   });
 
   it('has nothing to close when no panel is open', () => {
-    expect(planAskBrain({ boardActive: true, panelIsOpen: false, anchored: false })).toBe('compose');
+    expect(planAskBrain({ boardActive: true, panelIsOpen: false, beside: false })).toBe('compose');
   });
 
   it('opens the Brain panel when there is no board', () => {
-    expect(planAskBrain({ boardActive: false, panelIsOpen: true, anchored: false })).toBe('open-brain');
+    expect(planAskBrain({ boardActive: false, panelIsOpen: true, beside: false })).toBe('open-brain');
   });
 });
 
@@ -48,12 +52,11 @@ describe('useAskBrain', () => {
     h.pathname = '/incidents';
     h.board = { sessionId: 'board-1' };
     h.brain = null;
-    setPanelAnchored(false);
+    rememberWorld('/create/board-1');
     clearPreviewPicks();
   });
   afterEach(() => {
     clearPreviewPicks();
-    setPanelAnchored(false);
   });
 
   it('puts the row into the ONE composer as a context chip, with the prompt as its draft', () => {
@@ -64,18 +67,38 @@ describe('useAskBrain', () => {
     expect(pick?.anchor).toEqual({ kind: 'context', label: 'TypeError in Menu', icon: 'sparkles' });
   });
 
-  it('closes the panel to the BOARD, by id, when it is not anchored beside the Brain', () => {
+  it('closes the panel to the BOARD, by id, on a phone, where it is a sheet over the composer', () => {
+    const viewport = installMatchMedia(390);
     const { result } = renderHook(() => useAskBrain());
+    act(() => result.current({ label: 'Row', prompt: 'p' }));
+    viewport.restore();
+    expect(h.push).toHaveBeenCalledWith('/create/board-1');
+  });
+
+  it('regression: a page at the full width of the World closes to the board too', () => {
+    const view: WorldPlaceView = { key: '/incidents', title: 'Incidents', pageSlot: () => undefined, full: { on: true, toggle: () => undefined }, onClose: () => undefined };
+    const Publish = () => { usePublishPlaceView(view); return null; };
+    const { result } = renderHook(() => useAskBrain(), {
+      wrapper: ({ children }: { children: ReactNode }) => <PlaceOverWorldProvider over><Publish />{children}</PlaceOverWorldProvider>,
+    });
     act(() => result.current({ label: 'Row', prompt: 'p' }));
     expect(h.push).toHaveBeenCalledWith('/create/board-1');
   });
 
-  it('regression: leaves the panel open when it is anchored beside the Brain', () => {
-    setPanelAnchored(true);
+  it('regression: leaves the panel open when it stands beside the composer', () => {
     const { result } = renderHook(() => useAskBrain());
     act(() => result.current({ label: 'Row', prompt: 'p' }));
     expect(h.push).not.toHaveBeenCalled();
     expect(getPreviewPicks()).toHaveLength(1);
+  });
+
+  it('regression: a page open over the whole World asks in the Brain panel, not in a board kept behind it', () => {
+    rememberWorld('/create');
+    h.brain = { setActiveChatId: vi.fn(), setContext: vi.fn(), setOpen: vi.fn() };
+    const { result } = renderHook(() => useAskBrain());
+    act(() => result.current({ label: 'Row', prompt: 'p' }));
+    expect(h.brain.setOpen).toHaveBeenCalledWith(true);
+    expect(getPreviewPicks()).toHaveLength(0);
   });
 
   it('regression: hands the prompt to the on-screen board\'s registered composer, not to the DOM', () => {

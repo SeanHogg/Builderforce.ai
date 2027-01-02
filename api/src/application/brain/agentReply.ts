@@ -145,7 +145,7 @@ export async function agentReply(
   // answers from THAT board rather than from the project alone (see
   // `loadCanvasBoardGrounding`). A board that cannot be read degrades to no digest.
   const lastUserMetadata = [...msgs].reverse().find((m) => m.role === 'user')?.metadata ?? null;
-  const boardGrounding = await loadCanvasBoardGrounding(db, env, tenantId, userId, lastUserMetadata).catch(() => null);
+  const boardGrounding = await loadCanvasBoardGrounding(db, env, tenantId, userId, lastUserMetadata, input.agentRef).catch(() => null);
 
   // The request this reply is answering — the newest USER turn, not the whole
   // transcript and not a nudge this loop injected. The stall gate needs it to tell a

@@ -1,7 +1,7 @@
 /**
  * What every writer of sessions on the World's ground asks of the rows: which sessions stand on it, whether an agent works in one,
- * and what stands in the way of a place. Shared by `WorldSessionRepository.ts` and `SessionWorkRepository.ts`, so a place that one
- * of them refuses is never written by the other.
+ * and what stands in the way of a place. Shared by `WorldSessionRepository.ts`, `SessionMergeRepository.ts` and
+ * `SessionRemovalRepository.ts`, so a place that one of them refuses is never written by another.
  */
 import { areasOverlap, isPlacedArea, readSessionArea, type SessionAreaRect } from '@builderforce/creation-canvas-contract';
 import { and, eq, gte, isNotNull, isNull, notInArray, sql, type SQL } from 'drizzle-orm';

@@ -48,6 +48,9 @@ import { sessionInForce, type WorkspaceCanvasSession } from "./workspaceSession"
 /** The surfaces a host entry can open a session at (ids from `frontend/src/lib/canvasSurfaces.ts`): `room` is the World. */
 export type WorkspaceEntrySurface = "chat" | "room" | "app";
 
+/** The `init` frame (the webview's `InitData`), of which the host itself reads only the session it opens. */
+export type WorkspaceInit = Record<string, unknown> & { session?: WorkspaceCanvasSession & { webOrigin: string } };
+
 /**
  * The `init` frame for the workspace bundle (board + chat): gateway URL, tenant token,
  * model route, grounding, editor context, labels. Built in ONE place so every host of
@@ -70,7 +73,7 @@ export async function buildWorkspaceInit(
     /** The board the surface works in from now on: another than `session` after a sign-out or a workspace switch. */
     onSession?: (session: WorkspaceCanvasSession) => void;
   },
-): Promise<Record<string, unknown>> {
+): Promise<WorkspaceInit> {
   const signedIn = !!(await ctx.secrets.get(SECRET_KEY));
   // PRD 41 A5: the capability check comes first. With the platform denied none of the account steps
   // (token, project names, personality, route catalogue) is attempted; timing out is not the degrade.

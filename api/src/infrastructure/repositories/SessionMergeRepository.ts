@@ -14,7 +14,7 @@ import {
 } from '../../application/creation/creationGraphWriter';
 import { mergedMessagesOf } from '../../application/creation/mergedMessageId';
 import { accessWithout, planAgentMerge, planGraphMerge, withNewIds, type BoardGraph, type IdMap } from '../../application/creation/sessionMergePlan';
-import { sessionStamp, type Asker, type MergeCommand, type MergeResult, type NotDone, type SessionMergeStore, type UnmergeResult } from '../../application/creation/sessionWork';
+import { sessionStamp, type Asker, type MergeCommand, type MergeResult, type NotDone, type SessionMergeStore, type UnmergeResult } from '../../application/creation/sessionWorkPorts';
 import { inTransaction, type Db, type Tx } from '../database/connection';
 import {
   agentAssignments, creationSessionConnections, creationSessionEvents, creationSessionObjects, creationSessionProjectLinks,

@@ -97,7 +97,7 @@ export function useCreationLibraryActions({ status, reload, reloadFolders, clear
 
   const merge = useCallback(async (targetId: string, sourceIds: string[]) => {
     // Sequential: each merge rewrites the target's graph, so they cannot race.
-    for (const sourceId of sourceIds) await creationSessionsApi.merge(targetId, sourceId);
+    for (const sourceId of sourceIds) await creationSessionsApi.merge(targetId, { sourceSessionId: sourceId });
     clearSelection();
     reload();
   }, [clearSelection, reload]);

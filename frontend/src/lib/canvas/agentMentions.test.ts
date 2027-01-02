@@ -63,6 +63,12 @@ describe('mentionTokens', () => {
     expect(mentionTokens([{ name: 'CMO' }, { name: 'Chief Counsel' }])).toBe('@CMO @ChiefCounsel');
   });
 
+  it('regression: a name with punctuation in it is addressed by what it is matched by', () => {
+    const board = [agent('a', 'Jean-Luc (Ops)')];
+    expect(mentionTokens(board)).toBe('@JeanLucOps');
+    expect(mentionedBoardAgents(mentionTokens(board), board)).toHaveLength(1);
+  });
+
   it('round-trips through mentionedBoardAgents', () => {
     const board = [agent('a', 'Chief Counsel'), agent('b', 'CFO')];
     expect(mentionedBoardAgents(`${mentionTokens(board)} standup`, board)).toHaveLength(2);

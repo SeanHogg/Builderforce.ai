@@ -26,7 +26,7 @@ export interface WorldTownPlace {
     /** The host's id: the camera flies to it by this name. */
     id: string;
     name: string;
-    /** A design-system icon name: where the place is listed, and the building's shape (`townBuildings.ts`). */
+    /** A design-system icon name: where the place is listed, and on the tile of an installed app. */
     icon: string;
     /** How many things wait there for the person. */
     needs?: number;
@@ -86,7 +86,7 @@ const TOWN_SPAN = 18;
 const PLACE_LOTS = 2.6;
 /** The ground of the city: the HQ in the middle, the nearest buildings of the code on either side of it (the design's span). */
 const CITY_SPAN = 58;
-const cityGround = (places: readonly AgentWorldRow[]): GroundRect => ({ ...hqAt(places), width: CITY_SPAN, depth: CITY_SPAN });
+export const cityGround = (places: readonly AgentWorldRow[]): GroundRect => ({ ...hqAt(places), width: CITY_SPAN, depth: CITY_SPAN });
 
 /** All the ground the whole World shows: the HQ, every town that stands and every session on the ground. Null with the HQ alone. */
 export function wholeGround(places: readonly AgentWorldRow[], sessions: readonly WorldSessionEntry[] = []): GroundRect | null {

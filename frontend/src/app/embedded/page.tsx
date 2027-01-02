@@ -10,7 +10,7 @@ import { routeMarketingSchema } from '@/lib/structured-data';
  * A reference page that is also the surface it describes (PRD 21 §11.4.5).
  *
  * Signed out it is an ordinary indexable page explaining what can be embedded
- * and how to install it; signed in it opens in `ShellPanel` over a board that
+ * and how to install it; signed in it opens in the World's panel, over a World that
  * stays running, with the same component's controls live. Nothing here branches
  * on auth — `EmbeddedCapabilities` self-gates, so both rungs are one render.
  *
@@ -29,7 +29,7 @@ export default async function EmbeddedPage() {
     <>
       <JsonLd data={routeMarketingSchema({ path: '/embedded', title: t('title'), description: t('subtitle') })} />
       {/* No padding override: `.page-container` owns it precisely so it can
-          shrink, and this page now also renders inside `ShellPanel` — where a
+          shrink, and this page now also renders inside the World's panel — where a
           hard 40px gutter was 12% of the body at sheet width. */}
       <PageContainer width="full"><EmbeddedCapabilities /></PageContainer>
     </>

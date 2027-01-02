@@ -1,7 +1,8 @@
 /* A non-modal tour card: the root never takes pointer events, only the card does, so the surface behind stays usable. */
 .root { position:fixed; inset:0; z-index:10020; pointer-events:none; }
 .spotlight { position:fixed; z-index:1; pointer-events:none; border:2px solid var(--accent); border-radius:var(--radius-lg); box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 22%,transparent); transition:inset .18s ease,width .18s ease,height .18s ease; }
-.card { position:fixed; z-index:2; box-sizing:border-box; width:min(360px,calc(100vw - 32px)); padding:14px 16px; pointer-events:auto; border:1px solid var(--border,rgba(255,255,255,.14)); border-radius:var(--radius-lg); background:var(--surface-card-strong); color:var(--text-primary); box-shadow:0 12px 36px rgba(0,0,0,.32); }
+/* It scrolls inside itself when a large text size or a low window leaves it no room. */
+.card { position:fixed; z-index:2; box-sizing:border-box; width:min(360px,calc(100vw - 32px)); max-height:calc(100dvh - var(--tour-bottom,16px) - 16px); overflow:auto; padding:14px 16px; pointer-events:auto; border:1px solid var(--border,rgba(255,255,255,.14)); border-radius:var(--radius-lg); background:var(--surface-card-strong); color:var(--text-primary); box-shadow:0 12px 36px rgba(0,0,0,.32); }
 .eyebrow { margin:0 0 4px; color:var(--accent); font-size:var(--font-size-eyebrow); font-weight:800; letter-spacing:.1em; text-transform:uppercase; }
 .title { margin:0 0 6px; font-size:var(--font-size-card-title); line-height:1.25; }
 .body { margin:0; color:var(--text-secondary); font-size:var(--font-size-small); line-height:1.55; }
@@ -9,6 +10,6 @@
 .button { min-height:36px; padding:6px 14px; border:1px solid var(--border,rgba(255,255,255,.2)); border-radius:var(--radius-md); background:transparent; color:var(--text-primary); font:inherit; font-size:var(--font-size-small); font-weight:700; cursor:pointer; }
 .primary { border-color:transparent; background:var(--accent); color:var(--text-on-accent); }
 .nav { display:flex; gap:8px; margin-left:auto; }
-/* It stands above the phone's menu, and scrolls when a large text size leaves it no room. */
-@media (max-width:600px) { .card { --tour-below:calc(16px + max(var(--mobile-nav-height,0px),env(safe-area-inset-bottom,0px))); right:16px!important; left:16px!important; bottom:var(--tour-below)!important; width:auto; max-height:calc(100dvh - var(--tour-below) - 16px); overflow:auto; } }
+/* It stands above the phone's menu, and above the prompt where that is higher (`--tour-bottom`, SectionTour.tsx). */
+@media (max-width:600px) { .card { --tour-below:max(calc(16px + max(var(--mobile-nav-height,0px),env(safe-area-inset-bottom,0px))),var(--tour-bottom,0px)); right:16px!important; left:16px!important; bottom:var(--tour-below)!important; width:auto; max-height:calc(100dvh - var(--tour-below) - 16px); overflow:auto; } }
 @media (prefers-reduced-motion:reduce) { .spotlight { transition:none; } }

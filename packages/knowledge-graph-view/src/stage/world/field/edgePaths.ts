@@ -48,7 +48,8 @@ function headAt(tip: GroundPoint, from: GroundPoint, half: number): { neck: Grou
 /** A broken line: a piece and the gap after it, of these lengths; no more pieces than this, however long the path. */
 const DASHES = { dashed: [0.32, 0.2], dotted: [0.08, 0.16] } as const, MAX_PIECES = 80;
 
-function drawShaft(ribbons: Ribbons, shaft: EdgeCurve, half: number, y: number, tone: Tone, dash: WorldObjectEdge['dash']): void {
+/** A path's line, whole or broken. */
+export function drawShaft(ribbons: Ribbons, shaft: EdgeCurve, half: number, y: number, tone: Tone, dash: WorldObjectEdge['dash']): void {
     if (!dash) return ribbons.strip(Array.from({ length: STEPS + 1 }, (_, i) => pointOn(shaft, i / STEPS)), half, y, tone);
     const [on, off] = DASHES[dash], length = Math.hypot(shaft.b.x - shaft.a.x, shaft.b.z - shaft.a.z);
     const pieces = Math.min(MAX_PIECES, Math.max(1, Math.round(length / (on + off)))), share = on / (on + off);
@@ -60,7 +61,7 @@ export function drawEdge(ribbons: Ribbons, curve: EdgeCurve, half: number, y: nu
     const far = headAt(curve.b, curve.c, half), near = headAt(curve.a, curve.c, half);
     const filled = ends !== 'open' && ends !== 'none';
     drawShaft(ribbons, { ...curve, a: ends === 'both' ? near.neck : curve.a, b: filled ? far.neck : curve.b }, half, y, tone, dash);
-    if (filled) ribbons.triangle([curve.b, ...far.corners], y, tone);
-    if (ends === 'both') ribbons.triangle([curve.a, ...near.corners], y, tone);
-    if (ends === 'open') for (const corner of far.corners) ribbons.strip([corner, curve.b], half, y, tone);
+    if (filled) ribbons.triangle([curve.b, ...far.corners], y, head);
+    if (ends === 'both') ribbons.triangle([curve.a, ...near.corners], y, head);
+    if (ends === 'open') for (const corner of far.corners) ribbons.strip([corner, curve.b], half, y, head);
 }

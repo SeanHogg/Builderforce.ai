@@ -40,6 +40,8 @@
 /* Mockup 646-647: wide enough, the bar stands beside an open panel (half its width, `--aw-panel`, to the right of the middle); narrower,
    it is put away for one, and what is still running has its Stop over the panel (`WorldStopBar`). */
 @media (max-width:1149px) { .aw-shell[data-open] .aw-tools.aw-tools { display:none; } }
+/* In any window too, where the panel leaves the bar no usable width (`usePanelWidth`). */
+.aw-shell[data-panel-fills] .aw-tools.aw-tools { display:none; }
 .aw-tools { position:absolute; z-index:4; left:calc(50% + var(--aw-panel,0px) / 2); bottom:12px; box-sizing:border-box; display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:4px; max-width:calc(100% - var(--aw-panel,0px) - 120px); padding:4px; transform:translateX(-50%); background:var(--stage-glass,var(--bf-surface)); border:1px solid var(--bf-border); border-radius:10px; box-shadow:var(--stage-shadow,none); }
 
 /* The control column, top right (mockup 252-257): compass, −, the zoom track, +, fit, Flat / 3D, full screen, ?. */

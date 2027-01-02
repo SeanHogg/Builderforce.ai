@@ -66,7 +66,7 @@ export default function ToolReferenceClient({ toolId, fallbackName }: { toolId: 
       />
 
       {/* Run it. `assess` / `how` / `canvas` are the anchors published to
-          `ShellPanel` above, so renaming one here changes both. */}
+          `PlaceInWorld` above, so renaming one here changes both. */}
       <ReferenceSection id="assess">
         <div style={{ maxWidth: 820, margin: '0 auto' }}>
           <ReturningVisitorBanner toolId={toolId} />

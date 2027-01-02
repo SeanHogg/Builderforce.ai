@@ -3,7 +3,7 @@ import { changedAfter, isOpenRun, latestRun } from '@/lib/sessionAgents/runSteps
 import { useSessionRun, useSessionRuns } from '@/lib/sessionAgents/sessionRuns';
 import { useRuntimeId, type SessionAppRuntime } from '@/lib/sessionAgents/sessionRuntime';
 import { useDiscardedResult, useHostedRunId, useRunStart, useUnsavedResult, type RunStart } from '@/lib/sessionAgents/tabRuns';
-import type { SessionAgentRun } from '@/lib/sessionAgentsApi';
+import type { SessionAgentRun, SessionAgentRunDetail } from '@/lib/sessionAgentsApi';
 
 type DutyFacts = 'hasInstructions' | 'saved' | 'saving' | 'savedAt';
 
@@ -29,9 +29,9 @@ export function useAgentRunState(sessionId: string, agentRef: string, app: Sessi
   // The API may have ended the run itself, or a later one may have been opened: then no result is missing.
   const lost = discarded !== null && (newest === null || newest.id < discarded.runId || (newest.id === discarded.runId && isOpenRun(newest))) ? discarded : null;
   // Nobody works on it any more, whatever the API still says.
-  const standing = <R extends SessionAgentRun>(of: R | null): R | null =>
-    (of && lost?.runId === of.id && of.status === 'running' ? { ...of, status: 'unresponsive' } : of);
-  const run = standing(newest);
+  const leftAlone = newest !== null && newest.status === 'running' && lost?.runId === newest.id;
+  const run: SessionAgentRun | null = leftAlone ? { ...newest, status: 'unresponsive' } : newest;
+  const shownDetail: SessionAgentRunDetail | null = detail && leftAlone ? { ...detail, status: 'unresponsive' } : detail;
   // "None waits" is believed only from a read that worked.
   const waiting = run?.waiting ?? null;
   const facts: Omit<AgentFacts, DutyFacts> = {
@@ -44,5 +44,5 @@ export function useAgentRunState(sessionId: string, agentRef: string, app: Sessi
     changedSinceCheck: Boolean(detail?.review && changedAfter(detail.steps, detail.review.at)),
     app: app.projectKey === null ? 'none' : runtimeId !== null ? 'running' : app.noPreview ? 'noPreview' : 'stopped',
   };
-  return { facts, detail: standing(detail), lost, start, loading: runs === null && !failed, failed };
+  return { facts, detail: shownDetail, lost, start, loading: runs === null && !failed, failed };
 }

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, cleanup, fireEvent } from '@testing-library/react';
 
 // Shared, mutable mock state (hoisted so the vi.mock factories can read it).
-const state = vi.hoisted(() => ({ pathname: '/', hasTenant: false, open: true, inlineBrain: false }));
+const state = vi.hoisted(() => ({ pathname: '/', behind: null as string | null, hasTenant: false, open: true, inlineBrain: false }));
 const setOpen = vi.hoisted(() => vi.fn());
 const takePendingPrompt = vi.hoisted(() => vi.fn((): string | null => null));
 
@@ -23,7 +23,8 @@ vi.mock('@/lib/brain', () => ({
   }),
   takePendingPrompt,
 }));
-vi.mock('@/lib/brain/inlineBrainHost', () => ({ useInlineBrainMounted: () => state.inlineBrain }));
+vi.mock('@/lib/canvas/worldAddress', () => ({ useShownRoute: () => state.behind ?? state.pathname }));
+vi.mock('@/lib/brain/inlineBrainHost',() => ({ useInlineBrainMounted: () => state.inlineBrain }));
 // BrainPanel (authed) and GuestBrainPanel (logged-out) both pull in the whole
 // brain runtime; stub both — we only assert WHICH branch FloatingBrain renders,
 // not the panel internals.
@@ -44,6 +45,7 @@ function worldPage(): HTMLElement {
 describe('FloatingBrain visibility + auth gating', () => {
   beforeEach(() => {
     state.pathname = '/';
+    state.behind = null;
     state.hasTenant = false;
     state.open = true;
     state.inlineBrain = false;
@@ -124,6 +126,24 @@ describe('FloatingBrain visibility + auth gating', () => {
     cleanup();
     state.open = false;
     expect(render(<FloatingBrain />).container.querySelector('.brain-launcher')).toBeNull();
+  });
+
+  it('regression: a page open over the World has no corner launcher, and its drawer stands beside that World', () => {
+    Object.assign(state, { pathname: '/insights', behind: '/create' });
+    const place = worldPage();
+    expect(place).toContainElement(render(<FloatingBrain />).getByRole('complementary', { name: 'brainLauncher.title' }));
+    cleanup();
+    state.open = false;
+    for (const behind of ['/create', '/create/local-session']) {
+      state.behind = behind;
+      expect(render(<FloatingBrain />).container.querySelector('.brain-launcher'), behind).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('regression: a page open over a session can still open the drawer', () => {
+    Object.assign(state, { pathname: '/insights', behind: '/create/local-session' });
+    expect(render(<FloatingBrain />).getByRole('dialog', { name: 'brainLauncher.title' })).toBeInTheDocument();
   });
 
   it('renders nothing on the auth pages where a sign-in CTA would be redundant', () => {

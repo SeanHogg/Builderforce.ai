@@ -6,7 +6,7 @@
  * (`DIAGRAM_FAMILIES`, the catalogue), the open diagram's run report and import the stage portals in, and "Ask an agent to draw one…". The button names what is
  * on show. Under 760px the menu is hidden (`hx-760`) and More draws the same Diagrams list in place.
  */
-import { useSyncExternalStore } from 'react';
+import { useContext, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, IconBar } from '@builderforce/design-system/react';
 import { DIAGRAM_ICONS } from './diagramIcons';
@@ -20,6 +20,7 @@ import { DIAGRAM_FAMILY_COPY } from './diagramFamilyCopy';
 import { MenuItem, PopMenu } from './PopMenu';
 import { CITY_VIEW, type GraphChrome, type SceneChrome } from './worldGraph';
 import { MORE_ITEMS, type MenuContext } from './worldMenus';
+import { WorldModeContext } from './worldMode';
 
 /** The width the Views menu hides under (`agentWorldSurface.css`: `@media (max-width:760px) { .hx-760 … }`). */
 export const NARROW_VIEWS_QUERY = '(max-width: 760px)';
@@ -111,8 +112,16 @@ function WorldViewsList({ copy, graph, scene, labels, setViews, setDiagrams, men
             {review ? <MenuItem icon={<Icon name={review.icon} size={14} />} testId="agent-world-views-review"
                 onClick={() => review.run(menu, copy.review)}>{copy.review}</MenuItem> : null}
         </>}
+        <CodeToolsItem copy={copy} testId="agent-world-code-tools" />
         <WorldDiagramsList copy={copy} graph={graph} scene={scene} labels={labels} menu={menu} setDiagrams={setDiagrams} />
     </>;
+}
+
+/** Brings out the city's questions, Colour and Height where the camera is not at the city, and puts them away (`useCodeTools`). */
+export function CodeToolsItem({ copy, testId, onPicked }: { copy: AgentWorldCopy; testId: string; onPicked?: () => void }) {
+    const { code } = useContext(WorldModeContext);
+    return code?.offered ? <MenuItem icon={<Icon name="help" size={14} />} testId={testId} current={code.shown}
+        onClick={() => { code.show(!code.shown); onPicked?.(); }}>{copy.codeTools}</MenuItem> : null;
 }
 
 export function WorldViewsMenu(props: WorldViewsMenuProps) {

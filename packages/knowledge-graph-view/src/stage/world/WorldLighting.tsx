@@ -79,7 +79,7 @@ export function createWorldFog(color: string): Fog {
 }
 
 /**
- * The scene fog in `--stage-fog`, held at the design's band past the camera's target whatever the camera height. It starts
+ * The scene fog in `--stage-fog`, at the design's band from the camera (`fogRange`). It starts
  * closed in (the site still loading) and lifts once when the world first shows (`lift` outlives a drill and back); it asks
  * for its own frames until the lift lands.
  */

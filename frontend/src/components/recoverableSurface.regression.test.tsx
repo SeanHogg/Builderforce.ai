@@ -269,7 +269,7 @@ describe('every code-split surface in the root closure declares how it fails', (
     'AiImpactLens', 'AllocationLens', 'AutonomyLens', 'BenchmarkingLens', 'BottleneckLens', 'CanvasStage', 'CostEfficiencyLens',
     'CostEfficiencySummary', 'CrossTeamBenchmarkLens', 'DelayTaxonomyLens', 'DeliveryLens', 'DoraLens', 'EngineeringLens',
     'FinanceLens', 'FinopsLens', 'ForecastPanel', 'FunnelLens', 'GuestBrainPanel', 'KanbanRosterCard', 'LazyLegalDocPreview',
-    'LlmUsageLens', 'RdReconciliationLens', 'RecommendationsLens', 'RouteMarketing', 'SpaceLens',
+    'LlmUsageLens', 'RdReconciliationLens', 'RecommendationsLens', 'RouteMarketing', 'SpaceLens', 'WholeWorldPage',
   ];
   /** Shows nothing and may still reload the page: only what the app cannot work without. Nothing else belongs here. */
   const BOOT = ['PlatformPolicyBoot'];

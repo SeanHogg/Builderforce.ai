@@ -5,7 +5,7 @@
 import { eq } from 'drizzle-orm';
 import { AgentAssignmentService, type AgentAssignment } from '../../application/agent/AgentAssignmentService';
 import { SESSION_ROLE_RANK, resolveSessionAccess, type SessionAccess, type SessionRole } from '../../application/creation/sessionAccess';
-import type { Asker, WorkedSession } from '../../application/creation/sessionWork';
+import type { Asker, WorkedSession } from '../../application/creation/sessionWorkPorts';
 import type { Db, Tx } from '../database/connection';
 import { agentAssignments, creationSessions } from '../database/schema';
 import { scopedToTenant } from '../database/tenantScope';

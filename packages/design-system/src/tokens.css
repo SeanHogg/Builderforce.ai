@@ -257,11 +257,12 @@
   --stage-street-dash: #9ab4d1;
   --stage-street-arrow: #84eaff;
   --stage-session-line: #ffffff;
-  /* The signs on the ground (a session's, an object's name): the same dark plate in both themes. */
+  /* The signs on the ground (a town's, a place's, a session's, an object's name): the same dark plate in both themes. */
   --stage-sign: rgb(12 27 46 / 97%);
   --stage-sign-text: #f4f8ff;
   --stage-sign-muted: #a9bdd6;
   --stage-sign-rule: #415674;
+  --stage-sign-shadow: 0 4px 16px rgb(4 19 33 / 27%);
   /* The towns (the systems mockup's `TINT`): the plate they lie on and what their places are built of. */
   --stage-town-cliff: #13223b;
   --stage-town-slab: #2a4063;
@@ -332,10 +333,6 @@ html[data-theme='light'] {
   --stage-fog: #eef1f5;
   --stage-glass: rgb(255 255 255 / 92%);
   --stage-shadow: 0 8px 24px rgb(20 30 50 / 16%);
-  --stage-sign-bg: rgb(255 255 255 / 95%);
-  --stage-sign-text: #14233f;
-  --stage-sign-border: #b4c0cf;
-  --stage-sign-shadow: 0 4px 16px rgb(20 35 63 / 15%);
   --stage-bar-bg: rgb(255 255 255 / 95%);
   --stage-bar-text: #14233f;
   --stage-bar-border: #c8d1dc;

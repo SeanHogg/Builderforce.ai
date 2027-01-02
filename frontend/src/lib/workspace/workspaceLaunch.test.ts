@@ -246,6 +246,76 @@ describe('the web /launch', () => {
   });
 });
 
+describe('/launch on a board with two cards of one project', () => {
+  /** A card's run, held and restartable like its workspace application holds it. */
+  function cardRun(projectId: string, siteId: string, { stopped = false } = {}) {
+    const run = { ...session(), stopped: () => stopped } as unknown as RunSession;
+    publishActiveRun({ projectId, siteId, session: run, declined: [], blueprint: null });
+    cleanups.push(() => withdrawActiveRun(projectId, run));
+    const restart = vi.fn(async () => {
+      withdrawActiveRun(projectId, run);
+      const next = session();
+      publishActiveRun({ projectId, siteId, session: next, declined: [], blueprint: null });
+      cleanups.push(() => withdrawActiveRun(projectId, next));
+      return true;
+    });
+    const stop = vi.fn(async () => undefined);
+    cleanups.push(registerRunRestart(projectId, { restart, stop, manifestFiles: async () => ({}) }, siteId));
+    return { run, restart, stop };
+  }
+
+  it('regression: one card\'s /launch never plays or restarts the other card\'s run', async () => {
+    const { store, projectId } = fakeStore({ [MANIFEST]: withAgents });
+    const other = cardRun(projectId, 'b');
+    vi.mocked(workforceFor).mockReturnValue({ session: other.run } as never);
+    vi.mocked(launchWorkforce).mockResolvedValue(launchedWith(2));
+    const own = session();
+    const startRun = vi.fn(async (): Promise<WorkspaceRunStart> => {
+      publishActiveRun({ projectId, siteId: 'a', session: own, declined: [], blueprint: null });
+      cleanups.push(() => withdrawActiveRun(projectId, own));
+      return { status: 'started' };
+    });
+
+    await workspaceLaunchExecutor({ store, name: 'Growth', startRun, text, siteId: 'a' })({});
+
+    expect(startRun).toHaveBeenCalledTimes(1);
+    expect(other.restart).not.toHaveBeenCalled();
+    expect(launchWorkforce).toHaveBeenCalledTimes(1);
+    expect(launchWorkforce).toHaveBeenCalledWith(projectId, own, { start: true });
+  });
+
+  it('regression: a card whose run has stopped is started again by its own workspace', async () => {
+    const { store, projectId } = fakeStore({ [MANIFEST]: withAgents });
+    const own = cardRun(projectId, 'a', { stopped: true });
+    const other = cardRun(projectId, 'b');
+    vi.mocked(launchWorkforce).mockResolvedValue(launchedWith(2));
+    const startRun = vi.fn();
+
+    const reply = await workspaceLaunchExecutor({ store, name: 'Growth', startRun, text, siteId: 'a' })({});
+
+    expect(own.restart).toHaveBeenCalledTimes(1);
+    expect(other.restart).not.toHaveBeenCalled();
+    expect(startRun).not.toHaveBeenCalled();
+    expect(launchWorkforce).not.toHaveBeenCalledWith(projectId, own.run, expect.anything());
+    expect(lines(reply)[0]).toBe('restarted Growth');
+  });
+
+  it('regression: one card\'s /launch stop leaves the other card\'s run and agents working', async () => {
+    const { store, projectId } = fakeStore({ [MANIFEST]: withAgents });
+    const other = cardRun(projectId, 'b');
+    vi.mocked(workforceFor).mockReturnValue({ session: other.run } as never);
+    const launchOf = (siteId: string) => workspaceLaunchExecutor({ store, name: 'Growth', startRun: vi.fn(), text, siteId });
+
+    expect(lines(await launchOf('a')({ environment: 'stop' }))).toEqual(['nothing Growth']);
+    expect(stopWorkforce).not.toHaveBeenCalled();
+    expect(other.stop).not.toHaveBeenCalled();
+
+    expect(lines(await launchOf('b')({ environment: 'stop' }))).toEqual(['stopped Growth']);
+    expect(stopWorkforce).toHaveBeenCalledTimes(1);
+    expect(other.stop).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('the web /starter-kit beside /launch', () => {
   const t: ComposerTranslate = (key) => key;
   const kitText = webComposerCommandText(t);

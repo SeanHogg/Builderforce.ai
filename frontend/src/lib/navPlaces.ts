@@ -127,7 +127,7 @@ export const NAV_PLACES: readonly NavPlaceDef[] = [
     { id: 'governance', labelKey: 'group.governance', icon: 'shield', views: ['governance', 'insights:/insights/compliance'] },
   ] },
   // ── MEASURE
-  { id: 'insights', stage: 'measure', labelKey: 'group.insights', icon: 'insights', sections: [
+  { id: 'insights', stage: 'measure', labelKey: 'group.insights', icon: 'insights', listSections: true, sections: [
     { id: 'overview', labelKey: 'section.overview', icon: 'insights', views: ['insights', 'insights:/insights/snapshots', 'insights:/import'] },
     { id: 'delivery', labelKey: 'tab.delivery', icon: 'workflow', views: ['insights:/insights/delivery', 'insights:/insights/autonomy', 'insights:/insights/devex'] },
     { id: 'ai', labelKey: 'tab.ai', icon: 'sparkles', views: ['insights:/insights/ai'] },
@@ -303,7 +303,7 @@ export const isActiveRow = (row: RailRow, active: ActivePlace): boolean =>
   row.placeId === active.place?.id && (row.sectionId === undefined || row.sectionId === active.section?.id);
 
 /** The building the open page is of, as its town lists it: the place, or its section where the place lists those. */
-export function buildingOf({ place, section }: ActivePlace): string | undefined {
+export function buildingOf({ place, section }: Partial<Pick<ActivePlace, 'place' | 'section'>>): string | undefined {
   return place && (place.listSections && section ? `${place.id}.${section.id}` : place.id);
 }
 
@@ -317,9 +317,10 @@ export function stageTarget(places: readonly Place[], stage: Stage, reachable: (
   return firstReachable(railRows(places, stage).flatMap((row) => row.views), reachable);
 }
 
+// My account is no place by name: its views stand under their section.
 const HEADING_BY_VIEW: ReadonlyMap<string, string> = new Map(
   NAV_PLACES.flatMap((place) => place.sections.flatMap((section) =>
-    section.views.map((view) => [view, place.listSections ? section.labelKey : place.labelKey] as const))),
+    section.views.map((view) => [view, place.stage === 'admin' ? section.labelKey : place.labelKey] as const))),
 );
 
 /** The name of the place a view is listed under (the palette's heading); the group's own name for an unplaced one. */

@@ -11,6 +11,8 @@ vi.mock('next/navigation', () => {
   const router = { push: seen.push };
   return { useSearchParams: () => new URLSearchParams(), usePathname: () => '/create', useRouter: () => router };
 });
+// A host's page has no sign-in of the web's own above it; the one every other test has is a signed-in person's.
+vi.mock('@/lib/AuthContext', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/AuthContext')>()), useOptionalAuth: () => null }));
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations'))
   .realCatalogIntlMock((await import('@/i18n/messages/en.json')).default as Record<string, unknown>));
 vi.mock('@/lib/builderforceApi', async (importOriginal) => {
@@ -32,7 +34,7 @@ async function ground(sessionId: string | undefined, readable = true) {
   const ports = hostWorldPorts({ setGround });
   const view = render(<HostedWorldGround ports={ports} sessionId={sessionId} readable={readable}><p>board</p></HostedWorldGround>);
   // The drafts and the workspace's sessions are read.
-  await act(async () => { await Promise.resolve(); });
+  await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0); }); });
   return { last: () => setGround.mock.lastCall![0], unmount: view.unmount };
 }
 

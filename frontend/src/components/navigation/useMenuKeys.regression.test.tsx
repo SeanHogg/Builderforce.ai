@@ -85,6 +85,6 @@ describe('the menu\'s keys', () => {
     expect(keyOf('accountMenu.myAccount')).toBe('6');
     expect(keyOf('nav.help.keyUp')).toBe('Esc');
     expect(keyOf('nav.help.keyMenu')).toMatch(/^M · (Ctrl|⌘) B$/);
-    expect(keyOf('nav.help.keySearch')).toMatch(/^(Ctrl|⌘) K$/);
+    expect(keyOf('nav.help.keySearch')).toMatch(/keyEither (Ctrl|⌘) K \/$/);
   });
 });

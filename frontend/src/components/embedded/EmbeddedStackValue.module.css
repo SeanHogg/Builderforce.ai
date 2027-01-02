@@ -1,5 +1,5 @@
 /* The selling half of /embedded. Every colour is a token so the section reads in
-   both themes, and every track is fluid so it survives the 70vw ShellPanel and a
+   both themes, and every track is fluid so it survives the World's panel and a
    360px viewport without a horizontal scrollbar. */
 .sell { display: grid; gap: 22px; padding: 24px; border: 1px solid var(--border-subtle); border-radius: var(--radius-xl); background: var(--bg-base); }
 .lead h2 { margin: 0; color: var(--text-primary); font-size: var(--font-size-section); letter-spacing: -.02em; }

@@ -14,7 +14,7 @@
   min-width: 0;
 }
 
-/* This page always opens inside `ShellPanel` (`.ui-panel-body`, the named
+/* This page always opens inside the World's panel (`.library`, the named
    `panel` container in globals.css) — a `@media` breakpoint here would only
    ever see the browser viewport, never the drawer's actual (often much
    narrower) width, which is exactly the "looks horrible at the minimal panel

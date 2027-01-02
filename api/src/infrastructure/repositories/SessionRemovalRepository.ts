@@ -6,7 +6,7 @@ import { isPlacedArea, readSessionArea } from '@builderforce/creation-canvas-con
 import { and, asc, count, desc, eq, sql } from 'drizzle-orm';
 import type { AgentAssignment } from '../../application/agent/AgentAssignmentService';
 import { creationEventStatement } from '../../application/creation/creationEventWriter';
-import { sessionStamp, type RemovalResult, type SessionRemovalStore } from '../../application/creation/sessionWork';
+import { sessionStamp, type RemovalResult, type SessionRemovalStore } from '../../application/creation/sessionWorkPorts';
 import { inTransaction, type Db } from '../database/connection';
 import {
   agentAssignments, creationSessionConnections, creationSessionEvents, creationSessionObjects, creationSessionTimeline, creationSessions,

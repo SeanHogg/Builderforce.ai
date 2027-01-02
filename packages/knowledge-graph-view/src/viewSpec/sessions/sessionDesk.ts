@@ -168,4 +168,4 @@ export function useDeskAim(desk: SessionDesk): SessionAim | null {
 }
 
 /** A session's colour and ground as a stored area. */
-export
+export const areaWith = ({ x, y, w, h }: SessionAreaRect, hue: number): PlacedSessionArea => ({ x, y, w, h, hue });

@@ -6,10 +6,17 @@ import { BufferGeometry, DoubleSide, Mesh, MeshBasicMaterial } from 'three';
 import type { FieldPreview } from './fieldPreview';
 import { layRibbons, Ribbons } from './ribbons';
 
+/** A ribbon's tone is the colour as the screen shows it (`toneOf`): it is written as it is, not converted a second time. */
+function paintAsGiven(shader: { fragmentShader: string }): void {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <colorspace_fragment>', '');
+}
+
 /** `follow`: redraw as the gesture's preview changes. */
 export function useRibbonMesh(draw: (ribbons: Ribbons) => void, deps: readonly unknown[], order: number, follow?: Pick<FieldPreview, 'subscribe'>): Mesh {
     const mesh = useMemo(() => {
-        const made = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ vertexColors: true, transparent: true, side: DoubleSide, depthWrite: false, toneMapped: false }));
+        const material = new MeshBasicMaterial({ vertexColors: true, transparent: true, side: DoubleSide, depthWrite: false, toneMapped: false });
+        material.onBeforeCompile = paintAsGiven;
+        const made = new Mesh(new BufferGeometry(), material);
         made.renderOrder = order;
         return made;
     }, [order]);

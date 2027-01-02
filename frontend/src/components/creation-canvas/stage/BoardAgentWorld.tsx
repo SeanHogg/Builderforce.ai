@@ -34,6 +34,7 @@ import { useCanvasThemedView } from './useCanvasThemedView';
 import { useDockPanelView } from './useDockPanelView';
 import { useObjectRename } from './useObjectRename';
 import { useWorldPresentationPanel } from './useWorldPresentationPanel';
+import { useSessionChatAsked } from '@/lib/canvas/sessionChatAsked';
 import { boardModelFile } from '@/lib/canvas/boardModelFile';
 import { TERMINAL_PLACE_ID, objectPlaceId } from '@/lib/canvas/worldPlaceIds';
 import { idsKey, idsOfKey, type WorldToolPlaces } from '@/lib/brain/worldToolPlace';
@@ -90,6 +91,7 @@ function PlacedBoardWorld(props: BoardAgentWorldProps) {
   const openBrainDock = (useCanvasActionGroup('interaction') as CanvasActions['interaction'] | undefined)?.openBrainDock;
   // Set where the host draws the World itself: the same World is then handed to it (`HostedWorldSurface`).
   const openChat = useHostWorldPorts()?.openChat;
+  useSessionChatAsked(props.sessionId, openBrainDock);
   const { sessionApp, showApp } = useCanvasLensScope();
   const { apps, selectApp, startNewApp } = sessionApp;
   const appWorkspaceId = sessionApp.app?.store.id ?? null;

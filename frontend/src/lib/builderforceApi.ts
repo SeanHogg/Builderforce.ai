@@ -24,7 +24,7 @@ import { AMBIENT_REQUEST_ERRORS } from './errors/transportFailure';
 import { whenSessionHeld } from './activeCanvasSyncStatus';
 import type { SessionApp } from './embeddedApps';
 import type { CanvasPhase } from './canvasPhases';
-import type { SessionArea, WorldSessionsResponse } from '@builderforce/creation-canvas-contract';
+import type { SessionArea, SessionContents, SessionMergeRequest, SessionMergeResponse, WorldSessionsResponse } from '@builderforce/creation-canvas-contract';
 import type { CreationSessionConnection, CreationSessionObject, CreationSessionSummary } from './creationSessionTypes';
 import type { TenantModel, TenantModelInput } from './tenantModelTypes';
 import type { OutcomeMetric, OutcomeMetricFamilyRef } from './outcomeMetrics';
@@ -8324,7 +8324,11 @@ export const creationSessionsApi = {
   /** Report the board's arc stage (`boardFrontier` of its objects): display-only, never versioned, editor or above. */
   setFrontier: (id: string, frontier: CanvasPhase) =>
     request<{ frontier: CanvasPhase }>(`/api/creation-sessions/${encodeURIComponent(id)}/frontier`, { method: 'PUT', body: JSON.stringify({ frontier }) }),
-  remove: (id: string) => request<{ session: { id: string; status: 'deleted' }; recoverable: true }>(`/api/creation-sessions/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  /** 409: an agent works in it. */
+  remove: (id: string, init?: Pick<RequestOptions, 'expectedErrors'>) =>
+    request<{ session: { id: string; status: 'deleted' }; recoverable: true }>(`/api/creation-sessions/${encodeURIComponent(id)}`, { ...init, method: 'DELETE' }),
+  /** Brings a deleted one back, with its agents and its place. */
+  restore: (id: string) => request<{ session: { id: string } }>(`/api/creation-sessions/${encodeURIComponent(id)}/restore`, { method: 'POST', body: '{}', expectedErrors: [409] }),
   linkProject: (id: string, projectId: number) =>
     request<{ sessionId: string; projectId: number }>(`/api/creation-sessions/${encodeURIComponent(id)}/projects`, { method: 'POST', body: JSON.stringify({ projectId }) }),
   unlinkProject: (id: string, projectId: number) =>
@@ -8343,7 +8347,13 @@ export const creationSessionsApi = {
   },
   pin: (id: string, pinned: boolean) => request<{ pinned: boolean }>(`/api/creation-sessions/${encodeURIComponent(id)}/pin`, { method: 'POST', body: JSON.stringify({ pinned }) }),
   duplicate: (id: string) => request<{ session: { id: string; title: string; revision: number } }>(`/api/creation-sessions/${encodeURIComponent(id)}/duplicate`, { method: 'POST', body: '{}' }),
-  merge: (targetId: string, sourceSessionId: string) => request<{ session: { id: string; title: string; revision: number }; mergedSessionId: string }>(`/api/creation-sessions/${encodeURIComponent(targetId)}/merge`, { method: 'POST', body: JSON.stringify({ sourceSessionId }) }),
+  /** `body.sourceSessionId` goes into `targetId`. 409: one of them runs or has changed, or the ground is taken (`SessionRefusal`). */
+  merge: (targetId: string, body: SessionMergeRequest, init?: Pick<RequestOptions, 'expectedErrors'>) =>
+    request<SessionMergeResponse>(`/api/creation-sessions/${encodeURIComponent(targetId)}/merge`, { ...init, method: 'POST', body: JSON.stringify(body) }),
+  unmerge: (targetId: string, mergeId: string) =>
+    request<{ session: { id: string } }>(`/api/creation-sessions/${encodeURIComponent(targetId)}/unmerge`, { method: 'POST', body: JSON.stringify({ mergeId }), expectedErrors: [409] }),
+  /** What is in it, before it is merged or deleted. */
+  contents: (id: string) => request<SessionContents>(`/api/creation-sessions/${encodeURIComponent(id)}/contents`),
   branch: (id: string, title?: string) => request<{ session: { id: string; title: string; revision: number; parentSessionId: string; baseRevision: number } }>(`/api/creation-sessions/${encodeURIComponent(id)}/branches`, { method: 'POST', body: JSON.stringify({ title }) }),
   watch: (id: string, state: 'all' | 'mentions' | 'muted') => request<{ state: 'all' | 'mentions' | 'muted' }>(`/api/creation-sessions/${encodeURIComponent(id)}/watch`, { method: 'PATCH', body: JSON.stringify({ state }) }),
   lock: (id: string, objectId: string, action: 'acquire' | 'renew' | 'release' = 'acquire', leaseSeconds = 60) => request<{ objectId: string; lockedBy: string | null; lockExpiresAt: string | null }>(`/api/creation-sessions/${encodeURIComponent(id)}/objects/${encodeURIComponent(objectId)}/lock`, { method: 'POST', body: JSON.stringify({ action, leaseSeconds }) }),

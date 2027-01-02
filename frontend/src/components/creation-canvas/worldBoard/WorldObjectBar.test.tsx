@@ -23,6 +23,7 @@ const setTemplateOpen = vi.fn();
 const showCity = vi.fn();
 const setDrawing = vi.fn();
 const setCanvasGesture = vi.fn();
+const setConnecting = vi.fn();
 const camera = { fit: vi.fn(), fromAbove: vi.fn() };
 /** What the session's actions do (`useCanvasHandlers`), and the history's own opener. */
 const does = { undo: vi.fn(), redo: vi.fn(), run: vi.fn(), present: vi.fn(), talktrack: vi.fn(), standup: vi.fn() };
@@ -37,17 +38,17 @@ function World() {
     <i data-testid="world-asks" onClick={() => views?.open?.()} /></>;
 }
 
-interface Bar { /** More session actions on offer, by id. */ offered?: readonly string[]; surface?: string; editable?: boolean; drawing?: object | null; phone?: boolean; openCardId?: string | null; objectPickerOpen?: boolean; canvasGesture?: string; canEdit?: boolean; standup?: object; hosted?: boolean; container?: HTMLElement; selected?: string[]; recording?: boolean; presentMode?: boolean }
-function view({ offered = [], surface = 'room', editable = true, drawing = null, phone = false, openCardId = null, objectPickerOpen = false, canvasGesture = 'pan', canEdit = true, standup = {}, hosted = false, selected = [], recording = false, presentMode = false }: Bar) {
+interface Bar { /** More session actions on offer, by id. */ offered?: readonly string[]; surface?: string; editable?: boolean; drawing?: object | null; phone?: boolean; openCardId?: string | null; objectPickerOpen?: boolean; canvasGesture?: string; canEdit?: boolean; standup?: object; hosted?: boolean; container?: HTMLElement; selected?: string[]; recording?: boolean; presentMode?: boolean; connecting?: { from: string | null; to?: string } | null; connectHeld?: ReadonlySet<string> }
+function view({ offered = [], surface = 'room', editable = true, drawing = null, phone = false, openCardId = null, objectPickerOpen = false, canvasGesture = 'pan', canEdit = true, standup = {}, hosted = false, selected = [], recording = false, presentMode = false, connecting = null, connectHeld }: Bar) {
   const handlers = { ...Object.fromEntries(offered.map((id) => [id, { run: vi.fn() }])), ...Object.fromEntries(Object.entries(does).map(([id, run]) => [id, { run }])), standup: { run: does.standup, ...standup } };
   return <CanvasTestValues
     board={{ worldCameraRef: { current: camera } } as never}
-    boardState={{ surface, surfaceOrigin: null, phoneViewport: phone, presentMode, objectPickerOpen, setObjectPicker, setNodePanel: vi.fn(), drawing, setDrawing, canvasGesture, setCanvasGesture, closeMoreMenu, setTemplateOpen, toggleMoreMenu: vi.fn(), stopTalktrack: recording ? stopTalktrack : null, talktrackOpen: false } as never}
+    boardState={{ surface, surfaceOrigin: null, phoneViewport: phone, presentMode, objectPickerOpen, setObjectPicker, setNodePanel: vi.fn(), drawing, setDrawing, canvasGesture, setCanvasGesture, connecting, setConnecting, closeMoreMenu, setTemplateOpen, toggleMoreMenu: vi.fn(), stopTalktrack: recording ? stopTalktrack : null, talktrackOpen: false } as never}
     sessionState={{ dockPanel: null, openCardId } as never}
     runtime={{ cardsEditable: editable, effectiveSelectedIds: selected, showApp } as never}
     host={{}}
     session={{ canEdit }}
-    actions={{ handlers, files: { openHistory }, editing: {}, interaction: { onConnect }, brain: { openWorldAgent } } as never}
+    actions={{ handlers, files: { openHistory }, editing: {}, interaction: { onConnect, connectHeld }, brain: { openWorldAgent } } as never}
   ><WorldViewsSlotProvider><World /><WorldObjectBar hosted={hosted} /></WorldViewsSlotProvider></CanvasTestValues>;
 }
 function bar({ container, ...state }: Bar = {}) {
@@ -63,19 +64,20 @@ describe('the bar over the World\'s ground', () => {
     bar();
     fireEvent.click(screen.getByRole('button', { name: 'Add object' }));
     expect(setObjectPicker).toHaveBeenCalledWith({ anchor: { x: expect.any(Number), y: expect.any(Number) } });
-    fireEvent.click(screen.getByRole('button', { name: 'Map from above' }));
-    expect(camera.fromAbove).toHaveBeenCalledTimes(1);
-    expect(camera.fit).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Map' }));
+    expect(openWorldAgent).toHaveBeenLastCalledWith(undefined, { tab: 'map' });
+    fireEvent.click(screen.getByRole('button', { name: 'Systems' }));
+    expect(openWorldAgent).toHaveBeenLastCalledWith(undefined, { tab: 'systems' });
     fireEvent.click(openTools().getByRole('button', { name: 'Select several' }));
     expect(setCanvasGesture.mock.calls[0]![0]('pan')).toBe('select');
     fireEvent.click(openTools().getByRole('button', { name: 'Draw' }));
-    expect(camera.fromAbove).toHaveBeenCalledTimes(2);
+    expect(camera.fromAbove).toHaveBeenCalledTimes(1);
     expect(setDrawing).toHaveBeenCalledWith(expect.objectContaining({ tool: expect.any(String) }));
   });
 
   it('regression: the bar is the mockup\'s, in its order', () => {
     bar();
-    expect(barNames()).toEqual(['Add object', 'Map from above', 'Connect', 'Tools', 'Agents', 'Views', 'Undo canvas change', 'Redo canvas change']);
+    expect(barNames()).toEqual(['Add object', 'Systems', 'Map', 'Connect', 'Tools', 'Agents', 'Views', 'Undo canvas change', 'Redo canvas change']);
   });
 
   it('regression: Tools lists the World, the session and the workspace under their names, the app among them', () => {
@@ -86,18 +88,46 @@ describe('the bar over the World\'s ground', () => {
     expect(showApp).toHaveBeenCalledTimes(1);
   });
 
-  it('regression: Connect joins the two selected objects, and with any other number says what to do and does nothing', () => {
+  it('regression: Connect joins the two selected objects, and with any other number is taken in hand to pick them, from the one that is selected', () => {
     const again = bar({ selected: ['a', 'b'] });
     fireEvent.click(inBar().getByRole('button', { name: 'Connect' }));
     expect(onConnect).toHaveBeenCalledExactlyOnceWith({ source: 'a', target: 'b', sourceHandle: null, targetHandle: null });
-    for (const selected of [[], ['a'], ['a', 'b', 'c']]) {
-      again({ selected });
+    expect(setConnecting).not.toHaveBeenCalled();
+    for (const [selected, from] of [[[], null], [['a'], 'a'], [['a', 'b', 'c'], null]] as const) {
+      again({ selected: [...selected] });
       const connect = inBar().getByRole('button', { name: 'Connect' });
-      expect(connect).toHaveAttribute('aria-disabled', 'true');
-      expect(connect).toHaveAttribute('title', 'Select two objects to connect them');
+      expect(connect).not.toHaveAttribute('aria-disabled', 'true');
+      expect(connect).toHaveAttribute('title', 'Choose two objects to connect');
       fireEvent.click(connect);
+      expect(setConnecting).toHaveBeenLastCalledWith({ from });
+      // The selecting box is put down for it.
+      expect(setCanvasGesture).toHaveBeenLastCalledWith('pan');
     }
     expect(onConnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('regression: Connect in hand looks pressed, and is put down by pressing it again and with the bar', () => {
+    const again = bar({ connecting: { from: null } });
+    const connect = inBar().getByRole('button', { name: 'Connect' });
+    expect(connect).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(connect);
+    expect(setConnecting).toHaveBeenLastCalledWith(null);
+    setConnecting.mockClear();
+    again({ connecting: { from: null }, presentMode: true });
+    expect(setConnecting).toHaveBeenCalledWith(null);
+  });
+
+  it('regression: an object another person holds is no end: with two selected Connect says so, and alone it is not started from', () => {
+    const connectHeld = new Set(['b']);
+    const again = bar({ selected: ['a', 'b'], connectHeld });
+    const connect = () => inBar().getByRole('button', { name: 'Connect' });
+    expect(connect()).toHaveAttribute('aria-disabled', 'true');
+    expect(connect()).toHaveAttribute('title', 'This object is being edited by another collaborator');
+    fireEvent.click(connect());
+    expect(onConnect).not.toHaveBeenCalled();
+    again({ selected: ['b'], connectHeld });
+    fireEvent.click(connect());
+    expect(setConnecting).toHaveBeenLastCalledWith({ from: null });
   });
 
   it('regression: a selection of several names Tools and heads it with what can be done to it', () => {
@@ -155,6 +185,14 @@ describe('the bar over the World\'s ground', () => {
     expect(screen.queryByTestId('world-tools-menu')).toBeNull();
   });
 
+  it('regression: the board\'s own menu is closed with the bar, so it does not open by itself when the bar is back', () => {
+    const again = bar();
+    expect(closeMoreMenu).not.toHaveBeenCalled();
+    again({ drawing: { tool: 'pen' } });
+    expect(closeMoreMenu).toHaveBeenCalled();
+    expect(setTemplateOpen).toHaveBeenLastCalledWith(false);
+  });
+
   it('regression: on a phone Add, Tools, Undo and Redo come first, so they are in sight at 360 px', () => {
     bar({ phone: true });
     expect(barNames().slice(0, 4)).toEqual(['Add object', 'Tools', 'Undo canvas change', 'Redo canvas change']);
@@ -168,10 +206,10 @@ describe('the bar over the World\'s ground', () => {
     for (const id of WORLD_BAR_ACTIONS) expect(document.querySelectorAll(`[data-iconbar-item="${id}"]`), id).toHaveLength(1);
   });
 
-  it('regression: it is one row with one Tab stop, and the arrow keys reach every icon, Map from above too', () => {
+  it('regression: it is one row with one Tab stop, and the arrow keys reach every icon, Systems and Map too', () => {
     bar();
     const icons = inBar().getAllByRole('button');
-    expect(icons).toHaveLength(8);
+    expect(icons).toHaveLength(9);
     expect(icons.filter((icon) => icon.tabIndex === 0)).toEqual([icons[0]]);
     icons[0]!.focus();
     for (const next of icons.slice(1)) {
@@ -179,7 +217,7 @@ describe('the bar over the World\'s ground', () => {
       expect(next).toHaveFocus();
       expect(next).toHaveAttribute('tabindex', '0');
     }
-    expect(icons).toContain(screen.getByRole('button', { name: 'Map from above' }));
+    for (const name of ['Systems', 'Map']) expect(icons).toContain(screen.getByRole('button', { name }));
   });
 
   it.each([['the web on a desktop', {}], ['the web on a phone', { phone: true }], ['a host that draws the World', { hosted: true }]])('regression: undo and redo are in the bar, and play, present, recording, the standup and the history in its Tools (%s)', (_where, state) => {
@@ -235,7 +273,7 @@ describe('the bar over the World\'s ground', () => {
   it('regression: what acts once is not announced as a switch that is off, and the row\'s name covers arranging and looking', () => {
     bar();
     openTools();
-    for (const name of ['Draw', 'Connect', 'App', 'Map from above']) expect(screen.getByRole('button', { name })).not.toHaveAttribute('aria-pressed');
+    for (const name of ['Draw', 'Connect', 'App', 'Systems', 'Map']) expect(screen.getByRole('button', { name })).not.toHaveAttribute('aria-pressed');
     expect(screen.getByRole('toolbar', { name: 'Arrange and view the ground' })).toBeInTheDocument();
   });
 

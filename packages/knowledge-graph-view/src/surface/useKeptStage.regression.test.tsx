@@ -3,7 +3,7 @@
 import { cleanup, render, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { KnowledgeGraphView } from '../KnowledgeGraphView';
-import type { KnowledgeGraphSource } from '../source';
+import type { KnowledgeGraphSource } from '../types';
 import { StageFactoryContext } from '../stage/host/StageFactoryContext';
 import { createNoopStage } from '../stage/renderer';
 import { fixtureSource, surfaceFixture } from '../testing';

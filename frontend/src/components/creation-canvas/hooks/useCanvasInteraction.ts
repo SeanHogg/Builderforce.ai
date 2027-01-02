@@ -31,13 +31,14 @@ export function useCanvasInteraction() {
   const { selectedIds } = useCanvasSelection();
   const { sessionId, persistence } = useCanvasSessionFacts();
   const { persistSnapshot, presenceLive, sendPresence } = useCanvasRoom();
-  const { currentSnapshot, framedBoardRef, lockBlocked: connectLocked } = useCanvasSync();
+  const { currentSnapshot, framedBoardRef, lockBlocked: connectLocked, heldByOthers: connectHeld } = useCanvasSync();
   const { connectionKind, connectionStyle, setConnectionStyleState } = useCanvasDrawingSlice();
   const { guestLimit, modelRefusal } = useCanvasTurnSlice();
   const { hydratedRef, viewportRef } = useCanvasRefsSlice();
   const { setBrainDock } = useSessionDockSlice();
 
   const onConnect = useCallback((connection: Connection) => {
+    if (connectHeld?.has(connection.source) || connectHeld?.has(connection.target)) { setNotice(t('noticeObjectLocked')); return; }
     // An arm drawn out of a step that DECIDES is labeled with the outlet it left, not
     // with the board's connection kind: that label is what the executor prunes on
     // (`WorkflowDefEdge.label`), and it is what the arrow has to READ as, because
@@ -61,7 +62,7 @@ export function useCanvasInteraction() {
       void creationSessionsApi.recordOutcome(sessionId, { correlationId, action: 'output.reuse', phase: 'started', artifactId: source.id, metadata }).catch(reportOutcomeFailure);
       void creationSessionsApi.recordOutcome(sessionId, { correlationId, action: 'output.reuse', phase: 'reused', artifactId: source.id, metricKey: 'outputs_reused', metricValue: 1, unit: 'count', metadata }).catch(reportOutcomeFailure);
     }
-  }, [connectionKind, connectionStyle, edges, nodes, persistence, sessionId, setEdges, setNotice, t]);
+  }, [connectHeld, connectionKind, connectionStyle, edges, nodes, persistence, sessionId, setEdges, setNotice, t]);
 
   const removeConnection = useCallback((id: string) => setEdges((current) => current.filter((edge) => edge.id !== id)), [setEdges]);
 
@@ -140,5 +141,5 @@ export function useCanvasInteraction() {
     persistSnapshot(snapshot);
   }, [currentSnapshot, hydratedRef, persistSnapshot, persistence, presenceLive, sendPresence, sessionId, viewportRef]);
   const pointer = useCanvasDrawingPointer();
-  return { openBrainDock, revealBrainDock, setConnectionStyle, removeConnection, ...pointer, onCanvasNodesChange, onConnect, connectLocked, onViewportChange };
+  return { openBrainDock, revealBrainDock, setConnectionStyle, removeConnection, ...pointer, onCanvasNodesChange, onConnect, connectLocked, connectHeld, onViewportChange };
 }

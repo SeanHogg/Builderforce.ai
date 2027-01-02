@@ -15,7 +15,7 @@ import { chipLabel } from './chipLabel';
 import { placeLevel } from './level';
 import { OUTLINE_SPAN, U } from './levelGeometry';
 import { polylineBatch, type WorldPath } from './links';
-import { placementKeyOf, drillFrameOf, type PlacementReq } from './request';
+import { cityThingId, placementKeyOf, drillFrameOf, type PlacementReq } from './request';
 import { symbolSlots } from './symbolSlots';
 import { CITY_QUARTERS, DISTRICT_GRID } from './cityPlan';
 import { graphWorld } from './worldModel';
@@ -157,7 +157,7 @@ export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementR
         for (const district of city.districts) {
             box(district.plate);
             const { center: [x, , z], size: [w, , d] } = district.plate;
-            ground.push({ kind: 'district', id: district.id, name: district.label, x, z, w, d });
+            ground.push({ id: cityThingId('district', g.scope.rootId, district.id), name: district.label, x, z, w, d });
             const slot = dirs.get(district.id);
             if (slot !== undefined && !frame && district.id) pick(slot, district.label, district.labelAt, 1, 1, district.buildingIds.length, 'system', district.id);
             else captions.push({ text: district.label, position: unit(district.labelAt), anchor: 'middle', tone: toneIndex('text'), project: true });
@@ -177,7 +177,8 @@ export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementR
             const [x, y, z] = building.cap.center;
             foldStations(building);
             const mark = model.stationSlot.get(building.id);
-            ground.push({ kind: 'building', id: building.id, name: building.label, x, z, w: building.footprint, d: building.footprint, district: building.districtId,
+            ground.push({ id: cityThingId('building', g.scope.rootId, building.id), name: building.label, x, z, w: building.footprint, d: building.footprint,
+                district: cityThingId('district', g.scope.rootId, building.districtId),
                 ...(mark === undefined ? {} : { key: marks.keys[mark]! }) });
             pick(model.stationSlot.get(building.id), building.caption.text, [x, y + building.cap.size[1] / 2, z], building.footprint,
                 building.footprint, building.storeys.reduce((sum, floor) => sum + floor.rooms.length, 0), 'component');

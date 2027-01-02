@@ -199,7 +199,7 @@ function useShellContent(children: React.ReactNode): React.ReactNode {
     // §11.4.5's other half. A reference surface is public — that is why it
     // classified as `public` above and why a signed-out visitor and a crawler
     // both get the real page — but signed in it opens OVER the board, so it
-    // takes the operator shell and `ShellPanel` renders it as a panel. Without
+    // takes the operator shell and `PlaceInWorld` opens it in the World's panel. Without
     // this it would return here as an ordinary public page and the panel would
     // never mount, which is the same "it leaves your session" bug in a new
     // costume. No `OnboardingGate`, for the same reason the tabbed public
@@ -260,7 +260,7 @@ function useShellContent(children: React.ReactNode): React.ReactNode {
     // …and a guest who is mid-board keeps that shell while they consult a
     // destination: the teaser is the honest answer, but it belongs in the panel
     // over their board, not in a page that destroys it. `AppShell` puts it in
-    // `ShellPanel` on its own, because `panelOpen` is already true here.
+    // the World's panel on its own, because `panelOpen` is already true here.
     if (rendersOperatorShell(pathname, false, hasBoard)) {
       return <AppShell><RouteMarketing pathname={pathname} /></AppShell>;
     }

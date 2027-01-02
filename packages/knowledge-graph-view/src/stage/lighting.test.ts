@@ -21,10 +21,12 @@ describe('fogRange', () => {
         expect(fogRange(0, STAGE_FOG.reference, 1)).toEqual({ near: 24, far: 84 });
     });
 
-    it('rides with the camera and scales with the stage unit', () => {
-        const near = fogRange(1, 1000, 40);
-        expect(near.near).toBe(1000 + (90 - 52) * 40);
-        expect(near.far).toBe(1000 + (220 - 52) * 40);
+    it('regression: stays at the design\'s own distances up to its farthest camera, and scales with the stage unit', () => {
+        for (const distance of [25, 108, 120]) expect(fogRange(1, distance * 40, 40)).toEqual({ near: 90 * 40, far: 220 * 40 });
+    });
+
+    it('rides with a camera that looks from farther out than that', () => {
+        expect(fogRange(1, 300 * 40, 40)).toEqual({ near: (90 + 180) * 40, far: (220 + 180) * 40 });
     });
 
     it('never puts the far plane at or before the near one', () => {

@@ -26,8 +26,8 @@ const TOWN_EDGE = 1;
 export const TOWN_SITES: Readonly<Record<TownId, TownSite>> = {
   idea: { x: 6, z: 51, columns: 3, rows: 1, scale: 1 },
   make: { x: -47, z: 10, columns: 3, rows: 2, scale: 1 },
-  run: { x: -44, z: 35, columns: 3, rows: 2, scale: 1 },
-  measure: { x: 44, z: 31, columns: 3, rows: 2, scale: 1 },
+  run: { x: -46.2, z: 35, columns: 4, rows: 2, scale: 1 },
+  measure: { x: 46.2, z: 31, columns: 4, rows: 2, scale: 1 },
   reach: { x: -42, z: 51.5, columns: 2, rows: 2, scale: 1 },
   account: { x: 43, z: 14.2, columns: 3, rows: 2, scale: 0.85 },
 };

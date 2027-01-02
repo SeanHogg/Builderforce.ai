@@ -46,3 +46,17 @@ describe('useHeldFrame', () => {
         expect(result.current).toBe(two);
     });
 });
+
+describe('useLastValue', () => {
+    it('goes on with the last value while there is none, only where it is asked to', () => {
+        const one = f(1), two = f(2);
+        const { result, rerender } = renderHook(({ l, keeps }) => useLastValue(l, keeps), { initialProps: { l: one as Frame | null, keeps: true } });
+        rerender({ l: null, keeps: true });
+        expect(result.current).toBe(one);
+        rerender({ l: two, keeps: true });
+        rerender({ l: null, keeps: false });
+        expect(result.current).toBeNull();
+        rerender({ l: null, keeps: true });
+        expect(result.current).toBeNull();
+    });
+});

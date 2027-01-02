@@ -6,6 +6,7 @@ import type { Bindings } from '../../../surface/overlays';
 import type { DrillFrame } from '../../../surface/transit/drillView';
 import type { SymbolRecord } from '../../../types';
 import { fnv1a32 } from '@builderforce/code/hash';
+import { worldThingId } from '@builderforce/creation-canvas-contract';
 import type { BuildingHeight } from './buildingHeight';
 import type { Diagram } from '../../../surface/diagrams/model';
 
@@ -79,6 +80,9 @@ type Spot = readonly [x: number, z: number];
  * sorted by id, so the same moves are the same key.
  */
 export interface CityMoves { hq?: Spot; districts: readonly (readonly [id: string, at: Spot])[]; buildings: readonly (readonly [id: string, at: Spot])[] }
+
+/** A district's or a building's id in the workspace's layout: it names its repository too, so two of them never move each other's. */
+export const cityThingId = (kind: 'district' | 'building', rootId: string, id: string): string => worldThingId(kind, `${rootId}/${id}`);
 
 /** One file's working change: its graph ref, lines added, lines removed. */
 export type WorldFileChange = readonly [ref: string, add: number, del: number];

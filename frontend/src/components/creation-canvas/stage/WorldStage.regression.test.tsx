@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 /** regression: `/create` and every session mounted a World of their own, so the 3D stage started again on the way between them. */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,6 +18,7 @@ vi.mock('@builderforce/knowledge-graph-view', async (importOriginal) => ({
   },
 }));
 
+import { cssRules } from '../../../../../packages/knowledge-graph-view/src/testCss';
 import { StagedWorld, WorldShell, type WorldShellProps } from './WorldShell';
 import { WorldStageHost } from './WorldStageHost';
 import { useWorldStage, WorldStageProvider } from './worldStage';
@@ -82,6 +85,44 @@ describe('one World for the whole World and every session', () => {
     expect(screen.queryByText('opened in a')).toBeNull();
     rerender(shell(<OnShow key="b" entered="b" />));
     expect(screen.getByTestId('ground')).toBe(ground);
+    expect([seen.mounted, seen.gone]).toEqual([1, 0]);
+  });
+
+  it('regression: a World that waits is not covered by the next board\'s own ground, and only while it waits', () => {
+    const waits = () => screen.getByTestId('world-stage-base').hasAttribute('data-world-held');
+    const { rerender } = render(shell(<OnShow key="a" entered="a" />));
+    expect(waits()).toBe(false);
+    rerender(shell(<p>loading</p>));
+    expect(waits()).toBe(true);
+    rerender(shell(<OnShow key="b" entered="b" />));
+    expect(waits()).toBe(false);
+    rerender(shell(<p>settings</p>, { shown: false }));
+    expect(waits()).toBe(false);
+    // jsdom applies no stylesheet: both elements a board stands on give their ground up for it, full screen excepted.
+    const rule = cssRules(readFileSync(resolve(__dirname, '../CreationCanvas.module.css'), 'utf8')).find(({ selectors }) => selectors.some((name) => name.includes('[data-world-held]')));
+    expect(rule?.selectors).toEqual([
+      ':global([data-world-held]) ~ * .canvasShell:not([data-fullscreen=\'true\'])', ':global([data-world-held]) ~ * .flowWrap',
+    ]);
+    expect(rule?.body).toContain('background:transparent');
+  });
+
+  it('regression: a direct visit to a session has its World at once, and the whole World goes on from it', () => {
+    const { rerender } = render(shell(<OnShow key="a" entered="a" />));
+    const ground = screen.getByTestId('ground');
+    expect(inPlace()).toBe(true);
+    expect(props().sessions?.entered).toBe('a');
+    rerender(shell(<OnShow key="whole" entered={null} />));
+    expect(screen.getByTestId('ground')).toBe(ground);
+    expect([seen.mounted, seen.gone]).toEqual([1, 0]);
+  });
+
+  it('regression: a draft claimed in place at sign-in goes on in the same World, as the workspace\'s board', () => {
+    const { rerender } = render(shell(<OnShow key="local:a" entered="a" />, { whose: null }));
+    const ground = screen.getByTestId('ground');
+    rerender(shell(<OnShow key="server:a" entered="a" />, { whose: 'w' }));
+    expect(screen.getByTestId('ground')).toBe(ground);
+    expect(inPlace()).toBe(true);
+    expect(screen.getAllByTestId('composer')).toHaveLength(1);
     expect([seen.mounted, seen.gone]).toEqual([1, 0]);
   });
 

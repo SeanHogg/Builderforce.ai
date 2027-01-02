@@ -210,6 +210,8 @@
 .outlineActionsBody label { display:grid; gap:3px; color:var(--canvas-muted); font-size:11px; }
 .outlineActionsBody :is(select,input) { box-sizing:border-box; width:100%; min-width:0; min-height:32px; }
 .outlineSize { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+.outlineConnect { display:grid; gap:6px; }
+.canvasOutline .outlineConnect button:disabled { opacity:.55; cursor:not-allowed; }
 .canvasOutline .outlineActionsBody button[data-danger] { color:var(--danger-text); }
 @media (max-width:767px),(pointer:coarse) { .canvasOutline .outlineAdd,.canvasOutline .outlineActions button,.outlineActionsBody :is(select,input) { min-width:44px; min-height:44px; } }
 .canvasOutlineEmpty { margin:0; padding:12px 10px; font-size:11px; }

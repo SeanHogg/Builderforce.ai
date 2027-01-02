@@ -374,7 +374,7 @@ export function destinationReachable(pathname: string, isAuthenticated: boolean)
  *
  *   signed out → an ordinary page, ordinary URL, ordinary SEO. Unchanged, which
  *                is what makes this cheap: no redirect map, no slug migration.
- *   signed in  → the same route inside `ShellPanel`, over a board that stays
+ *   signed in  → the same route in the World's panel, over a World that stays
  *                mounted. Esc puts you back with the turn still running.
  *
  * DERIVED from the registry's `panel: true` rows rather than retyped here. It

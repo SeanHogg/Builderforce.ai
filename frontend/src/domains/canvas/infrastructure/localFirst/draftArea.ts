@@ -18,27 +18,23 @@ export interface AreaCarrier {
   report(error: unknown): void;
 }
 
-/** One at a time for a board, however many claims there are. */
-const carrying = new Map<string, Promise<void>>();
+/** The boards whose place is under way: one at a time for a board, however many claims there are. */
+const carrying = new Set<string>();
 
 /** Never throws: nobody waits for it. */
-export function carryDraftArea(boards: Boards, boardId: string, area: SessionArea, { accepted, place, placed, report }: AreaCarrier): Promise<void> {
-  const underWay = carrying.get(boardId);
-  if (underWay) return underWay;
-  const work = (async () => {
-    try {
-      if (!await accepted(boardId)) return;
-      const stands = await place(boardId, area);
-      await boards.updateLocalCreationSession(boardId, { worldArea: null });
-      if (stands) placed();
-    } catch (error) {
-      report(error);
-    } finally {
-      carrying.delete(boardId);
-    }
-  })();
-  carrying.set(boardId, work);
-  return work;
+export async function carryDraftArea(boards: Boards, boardId: string, area: SessionArea, { accepted, place, placed, report }: AreaCarrier): Promise<void> {
+  if (carrying.has(boardId)) return;
+  carrying.add(boardId);
+  try {
+    if (!await accepted(boardId)) return;
+    const stands = await place(boardId, area);
+    await boards.updateLocalCreationSession(boardId, { worldArea: null });
+    if (stands) placed();
+  } catch (error) {
+    report(error);
+  } finally {
+    carrying.delete(boardId);
+  }
 }
 
 /** Every place still owed to boards of the workspace in use. */

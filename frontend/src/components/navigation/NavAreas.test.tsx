@@ -1,6 +1,6 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { visitTown } from '@/lib/canvas/worldTown';
+import { useTownVisit, visitTown } from '@/lib/canvas/worldTown';
 import { NAV_GROUPS } from '@/lib/navGroups';
 
 const state = vi.hoisted(() => ({ pathname: '/projects', search: '', signedIn: true }));
@@ -41,9 +41,10 @@ describe('the towns of the menu', () => {
     render(<NavAreas collapsed={false} />);
     const places = LISTED.map((stage) => { fireEvent.click(town(stage)); return labels(stage); });
     expect(places).toEqual([
-      ['nav.group.projects', 'nav.place.team', 'nav.group.quality', 'nav.group.knowledge'],
+      // The city and its HQ are Make Town's too, and first: ground to fly to, which opens no page.
+      ['nav.place.city', 'nav.group.projects', 'nav.place.team', 'nav.group.quality', 'nav.group.knowledge'],
       ['nav.place.customers', 'nav.place.money', 'nav.group.people', 'nav.group.investor', 'nav.group.governance'],
-      ['nav.group.insights'],
+      ['nav.section.overview', 'nav.tab.delivery', 'nav.tab.ai', 'nav.tab.costs', 'nav.tab.alerts'],
       ['nav.place.campaigns', 'nav.group.marketplace', 'nav.group.developers'],
     ]);
   });
@@ -79,22 +80,42 @@ describe('the towns of the menu', () => {
     const drawn = LISTED.flatMap((stage) => {
       fireEvent.click(town(stage));
       return rows(stage).map((row) => {
-        const open = row.tagName === 'A';
+        // A place opens its page; the city, over the World, is flown to.
+        const open = row.tagName === 'A' || row.tagName === 'BUTTON';
         expect(row.getAttribute('aria-disabled')).toBe(open ? null : 'true');
         expect(row.getAttribute('title')).toBe(open ? row.getAttribute('data-label') : 'nav.stage.lockHint');
         return [row.getAttribute('data-label'), open] as const;
       });
     });
-    expect(drawn).toHaveLength(13);
+    expect(drawn).toHaveLength(18);
+    expect(new Map(drawn).get('nav.place.city')).toBe(true);
     expect(new Map(drawn).get('nav.group.marketplace')).toBe(true);
-    expect(new Map(drawn).get('nav.group.insights')).toBe(false);
+    expect(new Map(drawn).get('nav.section.overview')).toBe(false);
+  });
+
+  it('regression: City & HQ flies there on the World and opens no page; from a page it leads to the World, which then flies', () => {
+    const flight = () => renderHook(() => useTownVisit(true)).result.current;
+    state.pathname = '/create/abc';
+    const { unmount } = render(<NavAreas collapsed={false} />);
+    fireEvent.click(town('make'));
+    fireEvent.click(screen.getByRole('button', { name: 'nav.place.city' }));
+    expect(flight()).toMatchObject({ town: 'city', within: 'make' });
+    unmount();
+    state.pathname = '/projects';
+    act(() => visitTown(null, ''));
+    render(<NavAreas collapsed={false} />);
+    const row = screen.getByRole('link', { name: 'nav.place.city' });
+    expect(row).toHaveAttribute('href', '/create');
+    row.addEventListener('click', (event) => event.preventDefault());
+    fireEvent.click(row);
+    expect(flight()).toMatchObject({ town: 'city', within: 'make' });
   });
 
   it('closes the open menu when a place is followed, and not when a town is chosen', () => {
     state.pathname = '/insights';
     const onNavigate = vi.fn();
     render(<NavAreas collapsed={false} onNavigate={onNavigate} />);
-    const row = screen.getByRole('link', { name: 'nav.group.insights' });
+    const row = screen.getByRole('link', { name: 'nav.section.overview' });
     row.addEventListener('click', (event) => event.preventDefault());
     fireEvent.click(row);
     expect(onNavigate).toHaveBeenCalledTimes(1);

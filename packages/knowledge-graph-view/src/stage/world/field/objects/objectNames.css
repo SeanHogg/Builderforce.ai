@@ -1,0 +1,12 @@
+/* The names of the board's objects (the design's `townTag`). Tokens only. */
+.aw-object-names { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.aw-object-name {
+  position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); display: flex; align-items: center; gap: 7px; box-sizing: border-box; max-width: 220px; padding: 5px 10px;
+  font: 600 12px/1.3 system-ui, sans-serif; white-space: nowrap; color: var(--stage-sign-text); background: var(--stage-sign);
+  border: 1px solid var(--stage-sign-rule); border-radius: 8px; box-shadow: var(--stage-shadow);
+}
+.aw-object-name[hidden] { display: none; }
+.aw-object-name[data-selected] { border-color: var(--object-tone); }
+.aw-object-name > i { flex: none; width: 7px; height: 7px; border-radius: 3px; background: var(--object-tone); box-shadow: 0 0 8px var(--object-tone); }
+.aw-object-name > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: inherit; }
+@media (max-width: 800px) { .aw-object-name { max-width: 150px; padding: 3px 7px; gap: 5px; font-size: 11px; } }

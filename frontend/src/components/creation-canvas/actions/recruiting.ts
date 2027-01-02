@@ -6,7 +6,7 @@ import { resolveObjectRef } from '@/domains/canvas/domain/canvasBoard';
 import { screenCandidates } from '@/lib/canvasResumeScreening';
 import { sanitizeCreationObjectPatch } from '../creationObjectRegistry';
 import { newNode } from '../canvasNodeHelpers';
-import { canvasDocument } from '@/lib/canvasDocuments';
+import { canvasDocument, fileTitle } from '@/lib/canvasDocuments';
 import { resumeDocumentFromText, resumeDocumentIsThin } from '@builderforce/creation-canvas-contract';
 import { importResumeFromAttachment } from '@/lib/resumeImportApi';
 import { readCanvasMediaBytes } from '@/lib/boardMediaStore';
@@ -322,7 +322,7 @@ export function canvasRecruitingActions(ctx: CanvasActionContext): BrainAction[]
       }
 
       const embedded = typeof document.basics?.name === 'string' ? document.basics.name.trim() : '';
-      const fileName = typeof source.data.fileName === 'string' ? source.data.fileName.replace(/\.[^.]+$/, '') : '';
+      const fileName = typeof source.data.fileName === 'string' ? fileTitle(source.data.fileName) : '';
       const title = String(args.title ?? '').trim() || embedded || fileName || String(source.data.title || t('resumeEditor.untitledVersion'));
       const family = createResumeFamily({ title, markdown, document });
 

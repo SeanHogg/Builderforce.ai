@@ -12,6 +12,7 @@ import { fillTemplate } from '../../labels';
 import { useComputed } from '../../compute/useComputed';
 import { viewportBandOf } from '../../compute/tasks/placement/request';
 import { placementReqOf, placementWaits } from './placementRequest';
+import { useCityMoves } from '../world/build/useCityMoves';
 import { useWorldChanges } from './worldChanges';
 import { useContainerSize } from '../../environment';
 import { cssVar, useThemeColors } from '../../scene/themeColors';
@@ -167,13 +168,14 @@ export function StageBody({ renderer, onLost, onRenderError, onComputeError, cam
     useEffect(() => { setMethodOpen(methodOpen); }, [setMethodOpen, methodOpen]);
     // The tilt the worker bakes in: Flat is 0 on every placement; 3D is the Map's full tower, the orbit's, else the placement's resting tilt.
     const mapDepth = flat ? 0 : 1;
+    const moved = useCityMoves(graph.scope.rootId);
     const place = (cam: PlacementCamera, depth: number | undefined, drill: string | null, l: number, path: string | null, m: string | null = null) =>
-        placementReqOf({ graph, generation, viewportBand: band, channels, symbols, hiddenStations, height: buildingHeight, changes: changeCounts, ...(schema ? { schema } : {}) }, cam, depth, drill, l, path, m);
-    const mapResult = useComputed('placement', place(mapCamera, mapDepth, wiring.map.drill, 0, null), [graph, generation, band, channels, mapCamera, wiring.map.drill, symbols, mapDepth, hiddenStations, buildingHeight, changeCounts], null, { enabled: !!marks, scope: [generation, mapCamera, wiring.map.drill] });
+        placementReqOf({ graph, generation, viewportBand: band, channels, symbols, hiddenStations, height: buildingHeight, changes: changeCounts, ...(moved ? { moved } : {}), ...(schema ? { schema } : {}) }, cam, depth, drill, l, path, m);
+    const mapResult = useComputed('placement', place(mapCamera, mapDepth, wiring.map.drill, 0, null), [graph, generation, band, channels, mapCamera, wiring.map.drill, symbols, mapDepth, hiddenStations, buildingHeight, changeCounts, moved], null, { enabled: !!marks, scope: [generation, mapCamera, wiring.map.drill] });
     const map = mapResult.value;
     const other = isMap ? 'graph' : camera;
     // The zoom's nesting survives a rebuilt world: its entries are re-derived from the ancestor levels' placements of the new generation.
-    const nestBasis = useNestBasis(marks, surface.drill.stack, isMap && wiring.zoom.nests, (d) => place(mapCamera, mapDepth, d, 0, null), [graph, generation, band, channels, mapCamera, symbols, mapDepth, hiddenStations, buildingHeight, changeCounts]);
+    const nestBasis = useNestBasis(marks, surface.drill.stack, isMap && wiring.zoom.nests, (d) => place(mapCamera, mapDepth, d, 0, null), [graph, generation, band, channels, mapCamera, symbols, mapDepth, hiddenStations, buildingHeight, changeCounts, moved]);
     const setBasis = wiring.zoom.setBasis;
     useEffect(() => { setBasis(nestBasis.basis); }, [setBasis, nestBasis.basis]);
     const otherDepth = flat ? 0 : undefined;

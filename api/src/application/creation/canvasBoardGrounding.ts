@@ -22,6 +22,10 @@ import type { Env } from '../../env';
 import { readPublicBoardGraph } from '../publicApi/publicCanvasBoardService';
 import type { GraphObjectInput } from './creationGraphWriter';
 import { isUuid } from '../../domain/shared/uuid';
+import type { AgentAssignment } from '../agent/agentAssignmentModel';
+import { accessLevelFor, parseSessionAgentAccess } from '../canvas/agents/sessionAgentAccess';
+import { findSessionAgents } from '../canvas/agents/sessionAgentAssignments';
+import { agentRefsOf } from '../canvas/agents/sessionAgentIdentity';
 import { resolveSessionAccess } from './sessionAccess';
 
 /** Whole-digest ceiling. A board is summarised, not dumped: this is a system-prompt
@@ -110,9 +114,24 @@ export function canvasBoardDigest(boardTitle: string | null | undefined, objects
 }
 
 /**
+ * The objects an agent's reply is grounded on: all of them for an agent nobody assigned to the session, and for an assigned
+ * one those its saved access lets it read. An access that cannot be read, and an id that names more than one agent, read none.
+ */
+export function objectsForReply<T extends { id: string }>(
+  objects: readonly T[],
+  assignments: readonly Pick<AgentAssignment, 'session'>[],
+): T[] {
+  const [assignment, ...others] = assignments;
+  if (!assignment) return [...objects];
+  const access = others.length === 0 ? parseSessionAgentAccess(assignment.session?.access) : null;
+  return access ? objects.filter((object) => accessLevelFor(access, object.id) !== 'none') : [];
+}
+
+/**
  * The digest of the board a message came from, for the person asking — or null when
  * the message carries no board, or the asker is not a member of it (answered exactly
- * like "no board", so an id cannot be probed through an agent's reply).
+ * like "no board", so an id cannot be probed through an agent's reply). `agentRef`:
+ * the agent that answers, whose digest follows `objectsForReply`.
  */
 export async function loadCanvasBoardGrounding(
   db: Db,
@@ -120,11 +139,15 @@ export async function loadCanvasBoardGrounding(
   tenantId: number,
   userId: string,
   metadata: string | null | undefined,
+  agentRef: string,
 ): Promise<string | null> {
   const sessionId = creationSessionIdFromMetadata(metadata);
   if (!sessionId) return null;
   const access = await resolveSessionAccess(db, sessionId, tenantId, userId);
   if (!access || access.session.status === 'deleted') return null;
-  const graph = await readPublicBoardGraph(db, env, access.session);
-  return canvasBoardDigest(access.session.title, graph.objects);
+  const [graph, assignments] = await Promise.all([
+    readPublicBoardGraph(db, env, access.session),
+    findSessionAgents(db, env, { tenantId, sessionId: access.session.id }, agentRefsOf(agentRef)),
+  ]);
+  return canvasBoardDigest(access.session.title, objectsForReply(graph.objects, assignments));
 }

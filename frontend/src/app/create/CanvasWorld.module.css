@@ -8,7 +8,7 @@
   min-height: min(560px, 80dvh);
 }
 
-/* The library answers to the width of the World's panel, as it does in `ShellPanel` (the `panel` container). */
+/* The library answers to the width of the World's panel (the `panel` container), as every page that is open in it does. */
 .library {
   container: panel / inline-size;
   min-width: 0;

@@ -97,12 +97,14 @@ export function noteSeats(by: NonNullable<WorldSessionsState['seats']>, rows: Pa
   writeWorldSeats(by.whose, at);
 }
 
-/** A session of the workspace was given this area: an answer still on its way is older than that. */
-export function noteWorldArea(whose: string, id: string, worldArea: SessionArea | null): void {
+/** A session of the workspace was changed like this: an answer still on its way is older than that. */
+function noteRow(whose: string, id: string, patch: Partial<WorldSessionRow>): void {
   if (state.whose !== whose || !state.answer) return;
   newest = ++asked;
-  set({ answer: { ...state.answer, sessions: state.answer.sessions.map((row) => (row.id === id ? { ...row, worldArea } : row)) } });
+  set({ answer: { ...state.answer, sessions: state.answer.sessions.map((row) => (row.id === id ? { ...row, ...patch } : row)) } });
 }
+export const noteWorldArea = (whose: string, id: string, worldArea: SessionArea | null): void => noteRow(whose, id, { worldArea });
+export const noteWorldTitle = (whose: string, id: string, title: string): void => noteRow(whose, id, { title });
 
 export function noteBoardFit(id: string, fit: BoardFit): void {
   set({ fits: new Map(state.fits).set(id, fit) });

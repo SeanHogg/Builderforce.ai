@@ -13,11 +13,7 @@ vi.mock('../../../application/creation/sessionAccess', async (original) => ({
   requireSessionRole: async (_db: unknown, id: string, _tenant: number, _user: string, minimum: keyof typeof SESSION_ROLE_RANK) => (
     SESSION_ROLE_RANK[board.role as keyof typeof SESSION_ROLE_RANK] >= SESSION_ROLE_RANK[minimum] ? { role: board.role, session: { id, tenantId: 9 } } : null),
 }));
-const work = vi.hoisted(() => ({ contents: vi.fn(), merge: vi.fn(), unmerge: vi.fn(), remove: vi.fn(), restore: vi.fn() }));
-vi.mock('../../../application/creation/sessionWork', () => ({ SessionWork: class { constructor() { return work; } } }));
-const tell = vi.hoisted(() => vi.fn(async () => undefined));
-vi.mock('../../../infrastructure/relay/broadcastRoom', () => ({ broadcastRoom: tell, creationSessionRoomName: (tenant: number, id: string) => `${tenant}:${id}` }));
-vi.mock('../../../infrastructure/cache/readThroughCache', async (original) => ({ ...(await original<object>()), bumpPublicCanvasVersion: async () => undefined }));
+const work = { contents: vi.fn(), merge: vi.fn(), unmerge: vi.fn(), remove: vi.fn(), restore: vi.fn() };
 
 import { errorHandler } from '../../middleware/errorHandler';
 import { mountSessionWorkRoutes } from './sessionWorkRoutes';
@@ -25,7 +21,7 @@ import { mountSessionWorkRoutes } from './sessionWorkRoutes';
 async function send(method: string, path: string, body?: unknown): Promise<{ status: number; body: any }> {
   const router = new Hono<any>();
   router.use('*', async (c, next) => { c.set('tenantId', 9); c.set('userId', 'ann'); await next(); });
-  mountSessionWorkRoutes(router as never, { db: {} as never });
+  mountSessionWorkRoutes(router as never, { db: {} as never, workFor: () => work });
   router.onError(errorHandler as never);
   const res = await router.request(path, { method, headers: { 'content-type': 'application/json' }, ...(body !== undefined && { body: JSON.stringify(body) }) }, {});
   return { status: res.status, body: await res.json() };
@@ -35,11 +31,10 @@ const session = { id: SESSION, tenantId: 9, title: 'Budget', revision: 4 };
 beforeEach(() => {
   board.role = 'owner';
   for (const call of Object.values(work)) call.mockReset();
-  tell.mockClear();
 });
 
 describe('the whole session over HTTP', () => {
-  it('a merge hands on only what it knows, and tells everyone who has the board open', async () => {
+  it('a merge hands on only what it knows', async () => {
     work.merge.mockResolvedValue({ kind: 'merged', session, mergeId: 'm' });
     const body = { sourceSessionId: OTHER.toUpperCase(), keepNameOf: OTHER, area: { ...AREA, owner: 'x' }, shift: { x: 5, y: 6 }, stamps: { target: '1.1', source: '2.2' }, more: 1 };
     expect(await send('POST', `/${SESSION}/merge`, body)).toEqual({ status: 200, body: { session: { id: SESSION, title: 'Budget', revision: 4 }, mergedSessionId: OTHER, mergeId: 'm' } });
@@ -72,6 +67,12 @@ describe('the whole session over HTTP', () => {
     const mergeId = crypto.randomUUID();
     expect(await send('POST', `/${SESSION}/unmerge`, { mergeId })).toMatchObject({ status: 200, body: { session: { id: SESSION }, mergedSessionId: OTHER } });
     expect(work.unmerge).toHaveBeenCalledWith({ tenantId: 9, userId: 'ann' }, SESSION, mergeId);
+  });
+
+  it('regression: the answer says where the two of a merge that is taken back stand', async () => {
+    const beside = { ...AREA, x: AREA.x + AREA.w };
+    work.unmerge.mockResolvedValue({ kind: 'unmerged', session, sourceSessionId: OTHER, worldArea: AREA, sourceArea: beside });
+    expect((await send('POST', `/${SESSION}/unmerge`, { mergeId: crypto.randomUUID() })).body).toMatchObject({ worldArea: AREA, mergedWorldArea: beside });
   });
 
   it('a session is deleted and brought back', async () => {

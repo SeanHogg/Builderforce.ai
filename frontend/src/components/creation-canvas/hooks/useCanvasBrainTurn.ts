@@ -32,6 +32,7 @@ import { useWorkforceChat } from '../brainTurn/useWorkforceChat';
 import { type CanvasTurnSettleContext, reportOutcomeFailure, reportTurnSetupFailure, settleCanvasTurnFailure, settleCanvasTurnSuccess } from '../brainTurn/settleCanvasTurn';
 import { previewPicksContext, takePreviewPicks } from '@/lib/workspace/previewPick';
 import { canvasRunKey } from '../brainTurn/canvasRunKey';
+import { needsConnection } from '../brainTurn/needsConnection';
 import type { CanvasModelRefusal } from '../brainTurn/modelRefusal';
 import type { InferenceModeGate } from '@seanhogg/builderforce-brain-ui';
 import { useLatestRef } from './useLatestRef';
@@ -257,6 +258,8 @@ export function useCanvasBrainTurn({ canvasActions }: Pick<UseCanvasBrainTurnDep
         // the turn had its settle context is narrated by the notice and the journal instead.
         if (settle) settleCanvasTurnFailure(settle, error);
         else reportTurnSetupFailure({ describeTurnError, journalRef, setActiveAgentIds, setNotice }, error);
+        // What was typed goes back in the box, ready to send once there is a connection, unless something else is in it by now.
+        if (promptOverride === undefined && needsConnection(error)) setPrompt((current) => (current.trim() ? current : requestText));
       } finally {
         // EVERY `brain.turn` ends ok or failed. The settle paths close it themselves (and
         // the span ignores a second close); this is the floor for a settle that threw

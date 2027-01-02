@@ -305,6 +305,15 @@ export function fileStem(value: string): string {
   return slugify(value, { maxLength: 70, fallback: 'untitled' });
 }
 
+/**
+ * A file's own name without its extension, as the title a person reads (`fileStem` is for the names of files). Only the last extension
+ * goes, and a name that is nothing but one (`.env`) is kept. Empty for a file without a name: the caller says "untitled" in its own words.
+ */
+export function fileTitle(fileName: string): string {
+  const name = fileName.trim();
+  return name.replace(/\.[^.\s]+$/, '').trim() || name;
+}
+
 function byteLength(value: string): number {
   return typeof TextEncoder === 'undefined' ? value.length : new TextEncoder().encode(value).length;
 }

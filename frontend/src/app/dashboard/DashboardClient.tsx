@@ -230,12 +230,12 @@ export default function DashboardPage() {
     : stagePlaces.map((row) => ({ id: row.id, label: tNav(row.labelKey) }));
 
   // Opened from anywhere in the operator shell this route renders inside
-  // `ShellPanel`, which without this called it "Panel" — the generic fallback —
+  // the World's panel (`PlaceInWorld`), which without this called it "Panel" — the generic fallback —
   // because the dashboard is not a nav group. It names itself, and hands over its
   // menu (Idea's own tabs, or another stage's real destinations) as the panel's
   // index rail; they are VIEWS/links, not anchors, so the rail switches rather
   // than scrolls (`usePublishReferenceSelect`). `chrome.stage` + `stageSelect`
-  // put the Idea/Make/Run/Measure control in the panel HEADER (`ShellPanel`),
+  // put the Idea/Make/Run/Measure control in the panel HEADER (`usePlaceView`),
   // rather than this page rendering its own banner.
   usePublishReferenceChrome({
     title: t('title'),

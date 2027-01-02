@@ -21,6 +21,12 @@ vi.mock('@/lib/AuthContext', () => ({ useAuth: () => world.session, useOptionalA
 vi.mock('@/lib/ProjectScopeContext', () => ({ useOptionalProjectScope: () => null }));
 vi.mock('@/lib/builderforceApi', () => ({ creationSessionsApi: { update: (boardId: string, patch: { title?: string }) => world.rest(boardId, patch) } }));
 vi.mock('@/lib/canvas/ActiveCanvasContext', () => ({ useOptionalActiveCanvas: () => null }));
+// The default name as a person reads it in English.
+vi.mock('@/lib/useSessionName', async () => {
+  const { givenBoardName } = await import('@builderforce/creation-canvas-contract');
+  const nameOf = (title: unknown) => givenBoardName(title) ?? 'Untitled session';
+  return { useSessionName: () => nameOf };
+});
 vi.mock('./useNewCanvas', () => ({ useNewCanvas: () => ({ newCanvas: () => true }) }));
 vi.mock('@/lib/pendingWork', () => ({
   fetchRecentCanvases: async () => [{ id: 'fresh', title: 'Untitled session', lastActivityAt: '2026-12-31T00:00:00.000Z' }],

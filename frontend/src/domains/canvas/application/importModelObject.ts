@@ -5,7 +5,7 @@
  * its words. Only a file that passes is kept and gets a picture for its card, so what the board accepts can also be drawn.
  */
 import { modelMimeType } from '@builderforce/asset-limits';
-import { fileStem } from '@/lib/canvasDocuments';
+import { fileTitle } from '@/lib/canvasDocuments';
 import { meshPreviewSvg, readMeshPreview, svgDataUrl, type MeshFormat } from '@/lib/creativeGeometry';
 import { recordedFailure } from '@/lib/reportError';
 import type { CanvasTextTranslator } from '../domain/canvasText';
@@ -59,7 +59,7 @@ export async function importModelObject(
     object: {
       kind: 'model3d',
       data: {
-        title: fileStem(file.name),
+        title: fileTitle(file.name) || t('untitled'),
         fileName: file.name,
         status: t('statusImported'),
         subtitle: t('meshShape', { facets: triangles, format: format.toUpperCase() }),

@@ -2,7 +2,7 @@
 /** regression: one record of where the person is in the World, written by the menu and by the World itself. */
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, expect, it } from 'vitest';
-import { leftTown, townOf, townVisited, useAtAccount, useCurrentTown, useTownVisit, useWorldSpot, visitFromWorld, visitTown } from './worldTown';
+import { leftTown, townOf, townVisited, useAtAccount, useCurrentTown, useTownVisit, useWorldSpot, visitFromWorld, visitOpened, visitTown } from './worldTown';
 
 const read = () => renderHook(() => ({ town: useCurrentTown('/create/b1', true, undefined), spot: useWorldSpot(true), visit: useTownVisit(true) })).result;
 const fly = (result: ReturnType<typeof read>) => act(() => townVisited(result.current.visit!.nonce));
@@ -60,4 +60,15 @@ it('a World that is not on screen reads no place', () => {
 
 it('regression: every place is known to be in its town, by its section and for an account that lacks it too', () => {
   expect([townOf('quality'), townOf('sessions'), townOf('create'), townOf('reach'), townOf(null), townOf('account')]).toEqual(['make', 'idea', 'idea', 'reach', null, null]);
+  expect([townOf('city'), townOf('app:insights')]).toEqual(['make', 'reach']);
+});
+
+it('regression: a page that opens is flown to, unless its building was pressed to open it', () => {
+  const result = read();
+  act(() => visitFromWorld('quality'));
+  fly(result);
+  act(() => visitOpened('quality'));
+  expect(result.current.visit).toBeUndefined();
+  act(() => visitOpened('team'));
+  expect(result.current).toMatchObject({ town: 'make', spot: { town: 'team' }, visit: { town: 'team' } });
 });

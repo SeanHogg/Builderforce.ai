@@ -84,6 +84,33 @@ const ORBIT_RIG = {
     view: { yaw: 45, pitch: 26, distance: 900, fov: 40 },
 };
 
+describe('another thing on the same ground', () => {
+    const NEXT = { ...ORBIT_RIG, home: { ...ORBIT_RIG.home, target: [300, 20, 80] as const } };
+    const homed = () => { const rig = new RigController(); rig.setHome({ cx: 0, cz: 0, zoom: 1 }, ORBIT_RIG, 800, 600, 0, 0); return rig; };
+
+    it('regression: leaves the view where the person has it, a resize included, and Fit goes to the new home', () => {
+        const rig = homed();
+        rig.orbitBy(100, 0);
+        const { tx, tz, yaw } = rig.currentOrbit;
+        rig.moveHome({ cx: 0, cz: 0, zoom: 1 }, NEXT, 800, 600);
+        expect(rig.currentOrbit).toMatchObject({ tx, tz, yaw });
+        rig.resize({ cx: 0, cz: 0, zoom: 1 }, 700, 600);
+        expect(rig.currentOrbit).toMatchObject({ tx, tz, yaw });
+        rig.fit(0, 0);
+        expect(rig.currentOrbit).toMatchObject({ tx: 300, tz: 80, yaw: 45 });
+    });
+
+    it('regression: a flight under way goes on to where it was going', () => {
+        const rig = homed();
+        rig.setHome({ cx: 0, cz: 0, zoom: 1 }, { ...ORBIT_RIG, home: { ...ORBIT_RIG.home, target: [500, 20, 50] as const } }, 800, 600, 1000);
+        rig.tick(1000 + TWEEN_MS / 2);
+        rig.moveHome({ cx: 0, cz: 0, zoom: 1 }, NEXT, 800, 600);
+        expect(rig.tweening).toBe(true);
+        rig.tick(1000 + TWEEN_MS);
+        expect(rig.currentOrbit.tx).toBeCloseTo(500);
+    });
+});
+
 describe('the orbit rig (3D, a placement carrying rig.view)', () => {
     it('homes on the view, drags orbit with pitch clamped to the tilt range, the wheel dollies, extrude is held at 1', () => {
         const rig = new RigController();

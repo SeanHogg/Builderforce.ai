@@ -23,7 +23,7 @@ vi.mock('./beta/BetaBanner', () => ({ default: () => null }));
 vi.mock('./PermissionDebuggerPanel', () => ({ default: () => null }));
 vi.mock('./QaTelemetry', () => ({ default: () => null }));
 vi.mock('./shell/ShellIndex', () => ({ ShellIndex: () => null }));
-vi.mock('./shell/ShellPanel', () => ({ ShellPanel: () => null }));
+vi.mock('./shell/PlaceInWorld', () => ({ PlaceInWorld: () => null }));
 
 const { default: AppShell } = await import('./AppShell');
 

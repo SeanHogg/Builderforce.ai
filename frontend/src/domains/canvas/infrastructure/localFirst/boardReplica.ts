@@ -111,6 +111,7 @@ export interface BoardListEntry {
   updatedAt: string;
   createdAt: string;
   worldArea: BoardPayload['worldArea'];
+  putAway: BoardPayload['putAway'];
   destination: EntityDestination;
 }
 
@@ -124,6 +125,7 @@ const boardEntriesOf = (headers: readonly LocalRecord<BoardPayload>[]): BoardLis
       updatedAt: row.updatedAt,
       createdAt: row.occurredAt,
       worldArea: row.payload.worldArea,
+      putAway: row.payload.putAway,
       destination: row.destination,
     }))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));

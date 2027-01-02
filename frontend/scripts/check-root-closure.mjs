@@ -45,6 +45,12 @@
  * got easier; only the noise around it went away.
  *
  * Deliberate raises, so a name in the baseline always has an argument:
+ *   +6 files, 9 in and 3 out (2027-01-01, a page opens in the World's left panel) — `ShellPanel`, `usePanelAnchor` and
+ *     `panelDockLink` left. In their place, all needed for the first frame of a page opened by its address: `shell/PlaceInWorld.tsx`,
+ *     `usePlaceView.ts`, `usePageSlot.ts` and `ReferenceIndex.tsx` (out of `ShellPanel`), `lib/canvas/worldAddress.ts` (the World a
+ *     page is over), `placeOverWorld.tsx` (the two contexts between shell and stage), `lib/canvas/appBuilding.ts` and
+ *     `lib/marketplace/capabilityApps.ts` (which building a page is), and the menu's `navigation/GroundRows.tsx`. The World's
+ *     package is only named as a type.
  *   +2 files (2027-01-01, one World for `/create` and every session) — `creation-canvas/stage/worldStage.tsx`, the store that
  *     `AppShell` provides above both the page and the boards, and `WorldStageHost.tsx`, which draws what it holds. They import
  *     React alone: the World itself loads with the page or the board that hands it over.

@@ -5,7 +5,6 @@ import { DoubleSide, MeshBasicMaterial } from 'three';
 import { useCanvasTexture } from '../board/canvasTexture';
 import { useShapeGeometry } from '../worldShapes';
 import { paintWords, wordsPicture, type WordsMark } from './inkWords';
-import { toneOf } from './ribbons';
 
 /** A context that only measures; null where there is no canvas (a server render), and then the words are not drawn. */
 function measuring(): CanvasRenderingContext2D | null {
@@ -24,8 +23,7 @@ function Words({ mark, picture, y, order, opacity }: { mark: WordsMark; picture:
     const texture = useCanvasTexture(width, height, (ctx) => paintWords(ctx, words, letter), `${words}¦${letter}`);
     const material = useMemo(() => {
         const made = new MeshBasicMaterial({ map: texture, transparent: true, opacity, side: DoubleSide, depthWrite: false, toneMapped: false });
-        const [red, green, blue] = toneOf(mark.colour);
-        made.color.setRGB(red, green, blue);
+        made.color.setStyle(mark.colour);
         return made;
     }, [texture, opacity, mark.colour]);
     useEffect(() => () => material.dispose(), [material]);

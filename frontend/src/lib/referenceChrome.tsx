@@ -5,7 +5,7 @@
  *
  * `PUBLIC_DESTINATIONS` names every reference page whose identity is static —
  * `/soc2` is "SOC 2" and always will be, so it is declared once in the registry
- * and `ShellPanel` reads it there. That covers every reference page but one.
+ * and `usePlaceView` reads it there. That covers every reference page but one.
  *
  * `/tools/<id>` is a FAMILY of reference pages whose members are declared by the
  * API's diagnostics catalog, not by the frontend. Restating the five tool names

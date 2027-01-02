@@ -6,7 +6,7 @@
 import { devicePower, type WorldDevice } from '../worldQuality';
 import { lamp, ROAD_WIDTH, roadLength, type ScenerySolid } from './sceneryPieces';
 import { isOn, sceneryPlan, type SceneryPiece } from './sceneryPlan';
-import { TOWN_ROADS, TOWN_SITES, townSize, type TownSite } from './townSites';
+import { TOWN_ROADS, TOWN_SITES, townSize, type TownId, type TownSite } from './townSites';
 import type { GroundRect } from './worldTerrain';
 
 /** `light`: the roads, the beach and a few trees. `off`: bare ground. */
@@ -52,14 +52,13 @@ function road(name: string, from: TownSite, to: TownSite, taken: readonly Ground
 
 const isFree = (solids: readonly ScenerySolid[], rects: readonly GroundRect[]): boolean => !solids.some(({ x, z }) => isOn(x, z, rects, PIECE_ROOM));
 
-/** What the scenery leaves free besides the towns' and the city's own ground. */
+export type TownSites = Readonly<Record<TownId, TownSite>>;
+/** What stands on the World now. */
 export interface SceneryGround {
-    /** The sessions' areas: nothing at all stands there. */
-    taken?: readonly GroundRect[];
     /** The ground round each place: nothing grows there. */
     places?: readonly GroundRect[];
     /** Where the towns stand now; absent, where the design has them. */
-    towns?: typeof TOWN_SITES;
+    towns?: TownSites;
 }
 
 const rectOf = (site: TownSite): GroundRect => {
@@ -67,8 +66,8 @@ const rectOf = (site: TownSite): GroundRect => {
     return { x: site.x - width / 2, y: site.z - depth / 2, w: width, h: depth };
 };
 
-/** The pieces that stand, each with its name. */
-export function sceneryPieces(level: SceneryLevel, { taken = [], places = [], towns = TOWN_SITES }: SceneryGround = {}): SceneryPiece[] {
+/** The pieces that stand, each with its name. Nothing at all stands on `taken`, the sessions' areas. */
+function sceneryPieces(level: SceneryLevel, taken: readonly GroundRect[], { places = [], towns = TOWN_SITES }: SceneryGround): SceneryPiece[] {
     if (level === 'off') return [];
     const plan = sceneryPlan(), clear = [...taken, ...places, ...Object.values(towns).map(rectOf)];
     const trees = level === 'full' ? plan.pines : plan.pines.filter((_, i) => i % LIGHT_EVERY === 0);
@@ -78,10 +77,10 @@ export function sceneryPieces(level: SceneryLevel, { taken = [], places = [], to
     ];
 }
 
-/** Everything on the open ground at this level, as solids. */
-export function sceneryLayout(level: SceneryLevel, ground: SceneryGround = {}): ScenerySolid[] {
-    const pieces = sceneryPieces(level, ground).flatMap(({ solids }) => solids);
+/** Everything on the open ground at this level. All of it leaves `taken` free (the sessions' areas). */
+export function sceneryLayout(level: SceneryLevel, taken: readonly GroundRect[] = [], ground: SceneryGround = {}): ScenerySolid[] {
+    const pieces = sceneryPieces(level, taken, ground).flatMap(({ solids }) => solids);
     if (level !== 'full') return pieces;
-    const clear = [...(ground.taken ?? []), ...(ground.places ?? [])];
+    const clear = [...taken, ...(ground.places ?? [])];
     return [...pieces, ...sceneryPlan().details.filter((solid) => isFree([solid], clear))];
 }

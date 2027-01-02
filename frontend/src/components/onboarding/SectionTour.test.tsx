@@ -121,6 +121,35 @@ describe('SectionTour — a non-modal card', () => {
     vi.unstubAllGlobals();
   });
 
+  it('regression: stands above the control it is to keep clear of, and goes back to the corner when that is gone', () => {
+    vi.useFakeTimers();
+    const rects = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const box = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height }) as DOMRect;
+      if (this.id === 'prompt') return box(200, window.innerHeight - 120, 600, 110);
+      if (this.getAttribute('role') === 'region') return box(0, 0, 360, 180);
+      return box(0, 0, window.innerWidth, window.innerHeight);
+    });
+    const shown = vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockReturnValue(document.body);
+    const prompt = document.createElement('div');
+    prompt.id = 'prompt';
+    document.body.appendChild(prompt);
+    try {
+      renderTour({ keepClearOf: '#prompt' });
+      const card = screen.getByRole('region', { name: 'Tour' });
+      expect(card.style.bottom).toBe('136px');
+      // What a phone's rule stands it by.
+      expect(card.style.getPropertyValue('--tour-bottom')).toBe('136px');
+      prompt.remove();
+      act(() => { vi.advanceTimersByTime(500); });
+      expect(card.style.bottom).toBe('16px');
+    } finally {
+      prompt.remove();
+      rects.mockRestore();
+      shown.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it('marks the decorative spotlight aria-hidden', async () => {
     const target = document.createElement('div');
     target.id = 'first';

@@ -48,9 +48,9 @@ export function mentionedBoardAgents(prompt: string, agents: readonly BoardAgent
     .slice(0, MAX_ADDRESSED_AGENTS);
 }
 
-/** "@CMO @ChiefCounsel" — a set of agents addressed the way a person would type it. */
+/** "@CMO @ChiefCounsel" — a set of agents addressed the way a person would type it, in the letters and digits a mention is matched by. */
 export function mentionTokens(agents: readonly Pick<BoardAgent, 'name'>[]): string {
-  return agents.map((agent) => `@${agent.name.replace(/\s+/g, '')}`).join(' ');
+  return agents.map((agent) => `@${agent.name.replace(NOT_WORD, '')}`).join(' ');
 }
 
 /** What a mention reads of a manifest (workforce) agent: its id, and its role as a person would name it. */

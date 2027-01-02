@@ -36,7 +36,7 @@ import type { SeatOrPlatform } from './seats';
  *
  * `panel` is the §11.4.5 property: signed out the row is an ordinary page with
  * an ordinary URL and ordinary SEO; signed in the SAME route mounts inside
- * `ShellPanel` over a board that stays mounted. It is declared per row rather
+ * the World's panel, over a World that stays mounted. It is declared per row rather
  * than assumed, because `/blog` genuinely wants the whole screen and `/soc2`
  * genuinely does not.
  */

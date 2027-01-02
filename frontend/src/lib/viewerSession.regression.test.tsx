@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 /** Who is looking, on a surface whose host hands the session over: it follows the host for as long as the surface stands. */
 import { act, renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+// Such a surface has no `AuthProvider` over it; the test setup puts a signed-in one over every test.
+vi.mock('@/lib/AuthContext', () => ({ useOptionalAuth: () => null }));
+
 import { setEmbedAuth } from './auth';
 import { useViewerSession } from './viewerSession';
 

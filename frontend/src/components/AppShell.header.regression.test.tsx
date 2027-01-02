@@ -6,16 +6,22 @@ import { render, screen } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({ signedIn: false, pathname: '/create/abc' }));
+const state = vi.hoisted(() => ({ signedIn: false, pathname: '/create/abc', accountType: 'standard', board: null as string | null }));
 
 vi.mock('next/navigation', () => ({ usePathname: () => state.pathname }));
 // Everything the shell loads later: none of it is a header, and only the team's band is asked about.
-vi.mock('next/dynamic', () => ({ default: (load: () => unknown) => (String(load).includes('TeamBar') ? () => <div data-testid="team-band" /> : () => null) }));
-vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: state.signedIn }) }));
+vi.mock('next/dynamic', () => ({
+  default: (load: () => unknown) => {
+    const from = String(load);
+    if (from.includes('TeamBar')) return () => <div data-testid="team-band" />;
+    return from.includes('CanvasWorldClient') ? () => <div data-testid="whole-world" /> : () => null;
+  },
+}));
+vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: state.signedIn, user: { accountType: state.accountType } }) }));
 vi.mock('@/lib/EmulationContext', () => ({ useEmulation: () => ({ emulation: null }) }));
 vi.mock('@/lib/useSidebarCollapse', () => ({ useSidebarCollapse: () => ({ collapsed: true, toggle: () => {}, collapse: () => {} }) }));
 vi.mock('@/lib/navCounts', () => ({ NavCountsProvider: ({ children }: { children: React.ReactNode }) => children }));
-vi.mock('@/lib/canvas/ActiveCanvasContext', () => ({ useOptionalActiveCanvas: () => ({ active: null, stageHosted: true }) }));
+vi.mock('@/lib/canvas/ActiveCanvasContext', () => ({ useOptionalActiveCanvas: () => ({ active: state.board ? { sessionId: state.board } : null, stageHosted: true }) }));
 vi.mock('./TopBar', () => ({ default: ({ boardSlot }: { boardSlot?: HTMLElement | null }) => <header data-testid="top-bar" data-slot={boardSlot === undefined ? 'inline' : 'page'} /> }));
 vi.mock('./MarketingHeader', () => ({ default: () => <header data-testid="marketing-header" /> }));
 vi.mock('./Sidebar', () => ({ default: () => null }));
@@ -25,14 +31,18 @@ vi.mock('./beta/BetaBanner', () => ({ default: () => null }));
 vi.mock('./PermissionDebuggerPanel', () => ({ default: () => null }));
 vi.mock('./QaTelemetry', () => ({ default: () => null }));
 vi.mock('./shell/ShellIndex', () => ({ ShellIndex: () => null }));
-vi.mock('./shell/ShellPanel', () => ({ ShellPanel: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
+vi.mock('./shell/PlaceInWorld', () => ({ PlaceInWorld: ({ world, children }: { world: string; children: React.ReactNode }) => <div data-testid="place" data-world={world}>{children}</div> }));
 
 const { default: AppShell } = await import('./AppShell');
+const { rememberWorld } = await import('@/lib/canvas/worldAddress');
 
 const shell = <AppShell><p>page</p></AppShell>;
 const frame = () => document.querySelector<HTMLElement>('.shell')!;
 
-beforeEach(() => Object.assign(state, { signedIn: false, pathname: '/create/abc' }));
+beforeEach(() => {
+  Object.assign(state, { signedIn: false, pathname: '/create/abc', accountType: 'standard', board: null });
+  rememberWorld('/create');
+});
 
 describe('the page that brings the World\'s header', () => {
   it.each([
@@ -51,7 +61,7 @@ describe('the page that brings the World\'s header', () => {
     expect(renderToString(shell)).toContain('data-board-header="merged"');
   });
 
-  it.each([['/create', 1], ['/create/abc', 1], ['/projects', 0]] as const)('regression: until the World has loaded, its header\'s ground stands in its place on %s', (pathname, grounds) => {
+  it.each([['/create', 1], ['/create/abc', 1], ['/projects', 1], ['/projects/7', 0]] as const)('regression: until the World has loaded, its header\'s ground stands in its place on %s', (pathname, grounds) => {
     state.pathname = pathname;
     render(shell);
     expect(screen.queryAllByTestId('world-header-ground')).toHaveLength(grounds);
@@ -61,7 +71,7 @@ describe('the page that brings the World\'s header', () => {
     const { rerender } = render(shell);
     const element = screen.getByTestId('world-stage-base').firstElementChild;
     expect(element).not.toBeNull();
-    for (const pathname of ['/create', '/create/def', '/create/local', '/create']) {
+    for (const pathname of ['/create', '/create/def', '/projects', '/create/local', '/insights', '/create']) {
       state.pathname = pathname;
       // A new element: the shell reads its address from a mock, which re-renders nothing by itself.
       rerender(<AppShell><p>page</p></AppShell>);
@@ -73,6 +83,39 @@ describe('the page that brings the World\'s header', () => {
     state.pathname = '/create';
     render(shell);
     expect(screen.queryByTestId('team-band')).toBeNull();
+  });
+});
+
+describe('a page of the workbench is a place in the World', () => {
+  it('regression: opened by its own address it stands over the whole World, whose header and ground it keeps', () => {
+    Object.assign(state, { pathname: '/projects', signedIn: true });
+    render(shell);
+    expect(screen.getByTestId('place')).toHaveAttribute('data-world', '/create');
+    expect(screen.getByTestId('place')).toHaveTextContent('page');
+    expect(screen.getByTestId('whole-world')).toBeInTheDocument();
+    expect(frame()).toHaveAttribute('data-board-header', 'merged');
+    expect(screen.queryByTestId('team-band')).toBeNull();
+  });
+
+  it('regression: opened from a session it stands over that session, and no other World is drawn', () => {
+    Object.assign(state, { pathname: '/create/abc', signedIn: true, board: 'abc' });
+    const { rerender } = render(shell);
+    state.pathname = '/projects';
+    rerender(<AppShell><p>page</p></AppShell>);
+    expect(screen.getByTestId('place')).toHaveAttribute('data-world', '/create/abc');
+    expect(screen.queryByTestId('whole-world')).toBeNull();
+  });
+
+  it('regression: an account that may not open the World has the page by itself', () => {
+    Object.assign(state, { pathname: '/freelancer/dashboard', signedIn: true, accountType: 'freelancer' });
+    const { unmount } = render(shell);
+    expect(screen.queryByTestId('place')).toBeNull();
+    unmount();
+    state.pathname = '/settings';
+    render(shell);
+    expect(screen.queryByTestId('place')).toBeNull();
+    expect(screen.queryByTestId('whole-world')).toBeNull();
+    expect(screen.getByText('page')).toBeInTheDocument();
   });
 });
 
@@ -88,7 +131,8 @@ describe('every other page', () => {
   });
 
   it.each([[false, 'marketing-header', 'top-bar'], [true, 'top-bar', 'marketing-header']] as const)('keeps its one bar over the page (signed in: %s)', (signedIn, drawn, absent) => {
-    Object.assign(state, { pathname: '/projects', signedIn });
+    // A single project keeps the whole screen, so it is no place in the World.
+    Object.assign(state, { pathname: '/projects/7', signedIn });
     render(shell);
     expect(screen.getByTestId(drawn)).toBeInTheDocument();
     expect(screen.queryByTestId(absent)).toBeNull();

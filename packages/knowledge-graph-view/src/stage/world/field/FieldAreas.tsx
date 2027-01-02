@@ -14,14 +14,15 @@ import { FAINT, faintly } from './faint';
 import type { FieldObject } from './fieldObjects';
 import { FieldWords } from './FieldWords';
 import { fenceBoxes } from './fence';
+import { GROUND_ORDER } from './groundOrder';
 import { isWords } from './inkWords';
 import { toneOf } from './ribbons';
 import { useRibbonMesh } from './useRibbonMesh';
 
 const FLOOR_HEIGHT = 0.03;
-/** Ink lies over the cards (0.08): a mark made across one stays readable. */
+/** Ink lies over the streets, and goes under the objects that stand on the ground. */
 const INK_Y = 0.1;
-const INK_ORDER = 3;
+const INK_ORDER = GROUND_ORDER.ink;
 const FLOOR_SURFACE = { transparent: true, opacity: 0.55, depthWrite: false } as const;
 const FAINT_FENCE = { transparent: true, opacity: FAINT } as const;
 

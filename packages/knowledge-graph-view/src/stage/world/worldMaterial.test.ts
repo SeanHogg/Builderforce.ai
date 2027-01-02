@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderHook } from '@testing-library/react';
-import { Color, MeshStandardMaterial } from 'three';
-import { SHADOWED, WORLD_SURFACE, useWorldMaterial, worldMaterial } from './worldMaterial';
+import { Color, MeshBasicMaterial, MeshStandardMaterial } from 'three';
+import { SHADOWED, WORLD_SURFACE, useUnlitMaterial, useWorldMaterial, worldMaterial } from './worldMaterial';
 
 describe('worldMaterial', () => {
     it('is the design\'s lit standard material (roughness .75, metalness .04)', () => {
@@ -36,5 +36,20 @@ describe('useWorldMaterial', () => {
         expect(result.current.roughness).toBe(1);
         expect(disposed).toBe(1);
         unmount();
+    });
+});
+
+describe('useUnlitMaterial', () => {
+    it('takes no light, keeps one material across renders and disposes it with its owner', () => {
+        const { result, rerender, unmount } = renderHook(() => useUnlitMaterial({ vertexColors: true }));
+        const first = result.current;
+        expect(first).toBeInstanceOf(MeshBasicMaterial);
+        expect([first.vertexColors, first.fog]).toEqual([true, true]);
+        rerender();
+        expect(result.current).toBe(first);
+        let disposed = 0;
+        first.addEventListener('dispose', () => { disposed++; });
+        unmount();
+        expect(disposed).toBe(1);
     });
 });

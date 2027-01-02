@@ -45,7 +45,7 @@ function PlaceRows({ rows, active, needs, onNavigate }: TownPlacesProps) {
         label={t(row.labelKey)}
         active={isActiveRow(row, active)}
         lockedHint={open ? undefined : t('stage.lockHint')}
-        end={<NeedsCount count={needs.get(row.placeId) ?? 0} />}
+        end={<NeedsCount count={needs.get(row.id) ?? 0} />}
         onNavigate={onNavigate}
       />
     );

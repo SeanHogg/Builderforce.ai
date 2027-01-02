@@ -9,7 +9,10 @@ const mocks = vi.hoisted(() => ({
   runCreationCanvasAi: vi.fn(),
   runCanonicalCanvasGroupTurn: vi.fn(),
   canonicalTurnAgents: vi.fn(),
+  list: vi.fn(),
 }));
+
+vi.mock('@/lib/sessionAgentsApi', () => ({ sessionAgentsApi: { list: mocks.list } }));
 
 vi.mock('@/lib/localFirst/webRequestGate', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/lib/localFirst/webRequestGate')>(),
@@ -63,6 +66,7 @@ beforeEach(() => {
   mocks.runCreationCanvasAi.mockReset();
   mocks.runCanonicalCanvasGroupTurn.mockReset();
   mocks.canonicalTurnAgents.mockReset();
+  mocks.list.mockReset();
   mocks.canonicalTurnAgents.mockReturnValue({ agents: [], objectIds: new Set<string>() });
 });
 
@@ -74,6 +78,22 @@ describe('runCanvasGroupTurn Stop', () => {
     await runCanvasGroupTurn(context({ persistence: 'server', connectedAgentNodes: [specialist('cmo')] }));
     expect(mocks.runCanonicalCanvasGroupTurn).not.toHaveBeenCalled();
     expect(mocks.runCreationCanvasAi).toHaveBeenCalledTimes(1);
+  });
+
+  it('regression: an agent of the session with no card answers the turn that names it', async () => {
+    mocks.list.mockResolvedValue([{ agentKind: 'workforce', agentRef: 'w-1', name: 'Ada' }]);
+    mocks.runCanonicalCanvasGroupTurn.mockResolvedValue({ chatId: 5, contributions: [] });
+    mocks.runCreationCanvasAi.mockResolvedValue('done');
+    await runCanvasGroupTurn(context({ persistence: 'server', request: '@Ada check the prices' }));
+    expect(mocks.runCanonicalCanvasGroupTurn).toHaveBeenCalledWith(expect.objectContaining({ agents: [{ ref: 'w-1', name: 'Ada' }] }));
+  });
+
+  it('regression: a session whose agents cannot be read says so, and the Brain still answers', async () => {
+    mocks.list.mockRejectedValue(new Error('offline'));
+    mocks.runCreationCanvasAi.mockResolvedValue('the answer');
+    const appendTimeline = vi.fn(() => 'row');
+    await expect(runCanvasGroupTurn(context({ persistence: 'server', request: '@Ada check the prices', appendTimeline }))).resolves.toBe('the answer');
+    expect(appendTimeline).toHaveBeenCalledWith('system', 'noticeAgentGroupTurnFailed', expect.objectContaining({ error: true }), 'm1:session-agents-error');
   });
 
   it('regression: a Stop between two specialist turns ends the sequence - no further specialist and no Brain turn starts', async () => {

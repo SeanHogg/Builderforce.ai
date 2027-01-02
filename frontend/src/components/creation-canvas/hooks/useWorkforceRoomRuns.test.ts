@@ -27,6 +27,8 @@ vi.mock('@/lib/workforce/tabWorkforces', () => ({
 }));
 vi.mock('@/lib/workforce/publishWorkforceRuns', () => ({ publishWorkforceRuns: publish }));
 
+import { publishActiveRun, withdrawActiveRun } from '@/lib/runTarget/activeRun';
+import type { RunSession } from '@/lib/runTarget/runTarget';
 import { useWorkforceRoomRuns } from './useWorkforceRoomRuns';
 
 afterEach(() => {
@@ -59,6 +61,21 @@ describe('useWorkforceRoomRuns', () => {
     expect(publish).toHaveBeenCalledWith(launched, 'session-2');
     unmount();
     expect(stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('regression: a card\'s room never publishes the workforce that works in a copied card\'s run', () => {
+    publish.mockReturnValue(vi.fn());
+    const session = { services: () => [] } as unknown as RunSession;
+    publishActiveRun({ projectId: '8', siteId: 'b', session, declined: [], blueprint: null });
+    const launched = { org: {}, workforce: {}, session };
+    registry.held.set('8', launched);
+    const a = renderHook(() => useWorkforceRoomRuns('session-a', '8', 'a'));
+    expect(publish).not.toHaveBeenCalled();
+    const b = renderHook(() => useWorkforceRoomRuns('session-b', '8', 'b'));
+    expect(publish).toHaveBeenCalledExactlyOnceWith(launched, 'session-b');
+    a.unmount();
+    b.unmount();
+    withdrawActiveRun('8', session);
   });
 
   it('does nothing for a canvas with no project', () => {

@@ -53,7 +53,7 @@ function standingIn(stage: Stage, { places, needs, reachable, go, create }: Town
   // As the menu: Idea's sessions are its own rows, where the account has them.
   const sessions = others.length < rows.length ? IDEA_ROWS.map(({ href, ...row }) => ({ ...row, needs: 0, open: href === null ? create : () => go(href) })) : [];
   const ground = rows.length > 0 ? groundRows(stage).map(({ id, labelKey, icon, ground: of }) => ({ id, labelKey, icon, needs: 0, ground: of, open: FLOWN_TO })) : [];
-  return [...ground, ...sessions, ...others.map(({ id, labelKey, icon, placeId, views }) => ({ id, labelKey, icon, needs: needs.get(placeId) ?? 0, open: openOne(views) }))];
+  return [...ground, ...sessions, ...others.map(({ id, labelKey, icon, views }) => ({ id, labelKey, icon, needs: needs.get(id) ?? 0, open: openOne(views) }))];
 }
 
 /** The installed apps stand in Reach Town after its own places, as the menu lists them. */

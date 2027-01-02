@@ -27,6 +27,7 @@ import { canvasRunKey } from './canvasRunKey';
 import { safeTraceJson } from '../canvasArtifactExport';
 import type { CreationFlowNode } from '../CreationNode';
 import type { CanvasTurnDeps } from '../hooks/useCanvasBrainTurn';
+import { readNamedAssignedAgents } from './assignedAgents';
 import { canonicalTurnAgents } from './turnParticipants';
 import { publishedWorkforceFor } from '@/lib/workforce/publishWorkforceRuns';
 import { directedPrompt, directMentionedAgents } from './directWorkforce';
@@ -159,9 +160,18 @@ async function sequenceGroupTurn(ctx: CanvasGroupTurnContext, stopSignal: AbortS
   // `@agent` of the app's own workforce: handed to that agent first, deterministically; it answers in Chat itself.
   const workforce = publishedWorkforceFor(sessionId);
   const directed = workforce ? directMentionedAgents(request, workforce.org.agents, workforce.workforce) : [];
-  const { agents: canonicalAgents, objectIds: canonicalObjectIds } = canonicalTurnAgents(connectedAgentNodes);
+  const { agents: carded, objectIds: canonicalObjectIds } = canonicalTurnAgents(connectedAgentNodes);
+  const reportGroupFailure = (error: unknown, part: string) => {
+    const detail = describeTurnError(error, 'noticeAgentGroupFailed');
+    appendTimeline('system', t('noticeAgentGroupTurnFailed', { reason: detail }), { ...scope, error: true }, `${requestMessageId}:${part}`);
+  };
   ensureNotStopped();
   // Canonical replies run on a separate server runtime with no Free funding guarantee.
+  const assigned = persistence === 'server' && request.includes('@') && allowsConnected()
+    ? await readNamedAssignedAgents(sessionId, request, carded).catch((error: unknown) => { reportGroupFailure(error, 'session-agents-error'); return []; })
+    : [];
+  ensureNotStopped();
+  const canonicalAgents = [...carded, ...assigned];
   if (persistence === 'server' && canonicalAgents.length && allowsConnected()) {
     try {
       const existingChatId = nodes.find((node) => node.data.kind === 'chat')?.data.resourceId?.match(/^chat:(\d+)$/)?.[1];
@@ -184,8 +194,7 @@ async function sequenceGroupTurn(ctx: CanvasGroupTurnContext, stopSignal: AbortS
     } catch (error) {
       // A stopped run is the user's decision, not a group-turn failure.
       if (isCanvasRunAborted(error) || stopSignal.aborted) throw error instanceof CanvasRunAbortedError ? error : new CanvasRunAbortedError();
-      const detail = describeTurnError(error, 'noticeAgentGroupFailed');
-      appendTimeline('system', t('noticeAgentGroupTurnFailed', { reason: detail }), { ...scope, error: true }, `${requestMessageId}:agent-group-error`);
+      reportGroupFailure(error, 'agent-group-error');
     }
     // A Stop that landed while the canonical turn was answering ends the sequence before any specialist or the Brain starts.
     ensureNotStopped();

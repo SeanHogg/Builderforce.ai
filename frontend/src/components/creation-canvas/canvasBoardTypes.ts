@@ -13,4 +13,7 @@ export type CanvasTimelineMessage = Pick<CreationTimelineMessage, 'clientMessage
 
 export type BrowserSpeechRecognition = { lang: string; interimResults: boolean; onresult: ((event: { results: ArrayLike<{ 0: { transcript: string } }> }) => void) | null; onerror: (() => void) | null; onend: (() => void) | null; start: () => void };
 
-export type AccountGate = { title: string; description: string; action: string };
+/** Connect in hand, by object id. `to`: both ends are chosen, and the World's bar asks which way out of `from` it leaves by. */
+export type ConnectingState = { from: string | null; to?: string };
+
+export type AccountGate ={ title: string; description: string; action: string };

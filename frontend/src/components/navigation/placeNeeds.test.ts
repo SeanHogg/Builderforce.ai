@@ -29,6 +29,12 @@ describe('what waits in each town', () => {
     expect(townNeeds(needs, places, 'reach')).toBe(0);
   });
 
+  it('regression: Measure counts an alert at the one building it waits at, and the town counts it once', () => {
+    const needs = placeNeeds(['/alerts', '/insights/finance', '/insights/finance'], NAV_GROUPS, places);
+    expect([...needs]).toEqual([['insights.alerts', 1], ['insights.costs', 2]]);
+    expect(townNeeds(needs, places, 'measure')).toBe(3);
+  });
+
   it('an alert that opens no place is counted in no town', () => {
     expect(placeNeeds(['/nowhere-at-all'], NAV_GROUPS, places).size).toBe(0);
     expect(report).not.toHaveBeenCalled();
