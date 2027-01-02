@@ -13,7 +13,8 @@ vi.mock('../canvasRuntimeState', async (importOriginal) => ({
   }),
 }));
 vi.mock('@/hooks/usePolledResource', async (importOriginal) => ({
-  ...(await importOriginal<object>()), usePolledResource: (load: (signal: AbortSignal) => Promise<void>) => { poll.load = load; },
+  ...(await importOriginal<object>()), // The hook polls twice: the members at once, and the beat of a running turn, which waits for its interval.
+  usePolledResource: (load: (signal: AbortSignal) => Promise<void>, options: { immediate?: boolean }) => { if (options.immediate !== false) poll.load = load; },
 }));
 const report = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/localFirst/reportLocalFirstFailure', () => ({ reportLocalFirstFailure: report }));

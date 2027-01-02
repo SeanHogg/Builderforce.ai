@@ -92,8 +92,8 @@ describe('platform route table', () => {
       expect(isContentRequest(path, method)).toBe(false);
     });
 
-    it('a content-only rule never decides the capability', () => {
-      expect(PLATFORM_ROUTE_RULES.filter((rule) => !rule.capability).every((rule) => rule.content === true)).toBe(true);
+    it('a rule without a capability says something else of its route: its content, or that it is open', () => {
+      expect(PLATFORM_ROUTE_RULES.filter((rule) => !rule.capability).every((rule) => rule.content === true || rule.open === true)).toBe(true);
     });
   });
 

@@ -14,7 +14,7 @@ vi.mock('@builderforce/knowledge-graph-view', async (importOriginal) => ({
   AgentWorldSurface: (props: AgentWorldSurfaceProps) => {
     seen.props = props;
     useEffect(() => { seen.mounted += 1; return () => { seen.gone += 1; }; }, []);
-    return <section data-testid="world">{props.stage}{props.tools}{props.tabPanels?.agents}{props.objectView?.body}</section>;
+    return <section data-testid="world">{props.stage}{props.session?.tools}{props.tabPanels?.agents}{props.objectView?.body}</section>;
   },
 }));
 
@@ -38,10 +38,9 @@ const own = (entered: string | null): WorldShellProps => ({
   stage: <canvas data-testid="ground" />,
   ...offers(entered),
   ...(entered !== null && {
-    session: { name: entered },
+    session: { name: entered, tools: <Composer /> },
     places: [{ id: `object:${entered}`, title: entered, landmark: 'card' as const }],
     onPlace: () => {},
-    tools: <Composer />,
     objectView: { title: entered, running: false, onClose: () => {}, body: <p>opened in {entered}</p> },
   }),
 });
