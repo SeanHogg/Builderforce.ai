@@ -47,6 +47,7 @@ describe('the rail bottom cluster', () => {
   });
 
   it('seats the one account menu in both widths', () => {
+    state.isAuthenticated = true;
     const { rerender } = render(<RailBottom collapsed={false} />);
     expect(screen.getByTestId('account-menu')).toBeInTheDocument();
     rerender(<RailBottom collapsed />);
@@ -72,6 +73,7 @@ describe('the rail bottom cluster', () => {
   });
 
   it('keeps the legal strip to the open menu, and usage to the account menu in both widths', () => {
+    state.isAuthenticated = true;
     const { rerender } = render(<RailBottom collapsed={false} />);
     const usage = () => within(screen.getByTestId('account-menu')).getByTestId('usage-meter');
     expect(usage()).toBeInTheDocument();

@@ -24280,7 +24280,7 @@
       "waiting": "{count, plural, one {# cambio espera tu respuesta} other {# cambios esperan tu respuesta}}",
       "waitingOthers": "{count, plural, one {# cambio espera una respuesta} other {# cambios esperan una respuesta}}",
       "unknown": "Aún no se sabe si hay cambios que esperan una respuesta.",
-      "none": "No cambió nada en el tablero."
+      "none": "No cambió nada en la sesión."
     },
     "draft": {
       "save": "Guardar esta sesión y continuar",
@@ -24435,7 +24435,7 @@
       "nothing": "{name} aún no se ha ejecutado aquí, así que no hay nada que comprobar.",
       "stillOpen": "{name} no ha terminado. El resultado se comprueba cuando termine.",
       "unsaved": "{name} terminó, pero no pudimos guardar el resultado. Deja esta ventana abierta y vuelve a intentarlo.",
-      "changedSince": "{name} cambió el tablero después de esta comprobación. Vuelve a comprobar el resultado.",
+      "changedSince": "{name} cambió la sesión después de esta comprobación. Vuelve a comprobar el resultado.",
       "ended": {
         "succeeded": "{name} terminó.",
         "failed": "{name} falló.",

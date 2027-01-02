@@ -271,7 +271,7 @@ describe('a run', () => {
     await openCfo();
     expect(screen.getByText('Run failed')).toHaveAttribute('role', 'status');
     expect(screen.getByText('The model gave no answer')).toBeInTheDocument();
-    expect(screen.getByText('It changed nothing on the board.')).toBeInTheDocument();
+    expect(screen.getByText('It changed nothing in the session.')).toBeInTheDocument();
   });
 
   it('can be steered and stopped while it works', async () => {
@@ -333,7 +333,7 @@ describe('a run', () => {
     render(<SessionAgentsTab board={board({ openWorldAgent })} canRun />);
     fireEvent.click(await screen.findByRole('button', { name: /CFO/ }));
     expect(await screen.findByText('Waiting for your answer')).toHaveAttribute('role', 'status');
-    expect(screen.queryByText('It changed nothing on the board.')).toBeNull();
+    expect(screen.queryByText('It changed nothing in the session.')).toBeNull();
     expect(screen.queryByText('The budget was not touched')).toBeNull();
     expect(await screen.findByText('Not checked')).toBeInTheDocument();
     expect(next()).toHaveTextContent('Answer what CFO asks');
@@ -360,7 +360,7 @@ describe('a run', () => {
     expect(await screen.findByText(/is not known yet/)).toBeInTheDocument();
     expect(screen.getByText('Finished, not validated')).toHaveAttribute('role', 'status');
     expect(screen.queryByText('Passed')).toBeNull();
-    expect(screen.queryByText('It changed nothing on the board.')).toBeNull();
+    expect(screen.queryByText('It changed nothing in the session.')).toBeNull();
   });
 
   it('regression: a start that failed before the runs were read is not hidden by an old run', async () => {
@@ -378,7 +378,7 @@ describe('a run', () => {
     server().addRun('seat:finance', { ...judged('failed'), steps: [runStep({ at: '2026-01-01T00:05:00.000Z', objectIds: [OBJECT_ID], wrote: true })] });
     await openCfo();
     await nextSays('Check the result');
-    expect(screen.getByText(/changed the board after this check/)).toBeInTheDocument();
+    expect(screen.getByText(/changed the session after this check/)).toBeInTheDocument();
     server().verdicts.set('The budget adds up', { verdict: 'passed', evidence: [1] });
     fireEvent.click(next());
     expect(await screen.findByText('Validated')).toBeInTheDocument();

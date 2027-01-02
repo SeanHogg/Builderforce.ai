@@ -24280,7 +24280,7 @@
       "waiting": "{count} 项更改等待你处理",
       "waitingOthers": "{count} 项更改等待答复",
       "unknown": "尚不清楚是否有更改在等待答复。",
-      "none": "没有更改画板上的任何内容。"
+      "none": "没有更改会话中的任何内容。"
     },
     "draft": {
       "save": "保存此会话并继续",
@@ -24435,7 +24435,7 @@
       "nothing": "{name} 还没有在此运行过，因此没有可检查的内容。",
       "stillOpen": "{name} 尚未完成。完成后会检查结果。",
       "unsaved": "{name} 已完成，但结果未能保存。请保持此窗口打开并重试。",
-      "changedSince": "{name} 在此次检查后又更改了画板。请重新检查结果。",
+      "changedSince": "{name} 在此次检查后又更改了会话。请重新检查结果。",
       "ended": {
         "succeeded": "{name} 已完成。",
         "failed": "{name} 失败了。",

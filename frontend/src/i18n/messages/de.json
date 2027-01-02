@@ -24280,7 +24280,7 @@
       "waiting": "{count, plural, one {# Änderung wartet auf dich} other {# Änderungen warten auf dich}}",
       "waitingOthers": "{count, plural, one {# Änderung wartet auf eine Antwort} other {# Änderungen warten auf eine Antwort}}",
       "unknown": "Ob Änderungen auf eine Antwort warten, ist noch nicht bekannt.",
-      "none": "Auf dem Board wurde nichts geändert."
+      "none": "In der Sitzung wurde nichts geändert."
     },
     "draft": {
       "save": "Diese Sitzung speichern und weitermachen",
@@ -24435,7 +24435,7 @@
       "nothing": "{name} ist hier noch nicht gelaufen, es gibt also nichts zu prüfen.",
       "stillOpen": "{name} ist noch nicht fertig. Das Ergebnis wird am Ende geprüft.",
       "unsaved": "{name} ist fertig, aber das Ergebnis konnte nicht gespeichert werden. Lass dieses Fenster offen und versuche es erneut.",
-      "changedSince": "{name} hat das Board nach dieser Prüfung geändert. Prüfe das Ergebnis erneut.",
+      "changedSince": "{name} hat die Sitzung nach dieser Prüfung geändert. Prüfe das Ergebnis erneut.",
       "ended": {
         "succeeded": "{name} ist fertig.",
         "failed": "{name} ist fehlgeschlagen.",

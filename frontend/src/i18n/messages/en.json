@@ -24255,7 +24255,7 @@
       "waiting": "{count, plural, one {# change waits for you} other {# changes wait for you}}",
       "waitingOthers": "{count, plural, one {# change waits for an answer} other {# changes wait for an answer}}",
       "unknown": "Whether changes wait for an answer is not known yet.",
-      "none": "It changed nothing on the board."
+      "none": "It changed nothing in the session."
     },
     "draft": {
       "save": "Save this session and continue",
@@ -24410,7 +24410,7 @@
       "nothing": "{name} has not run here yet, so there is nothing to check.",
       "stillOpen": "{name} has not finished. The result is checked when it does.",
       "unsaved": "{name} finished, but we could not save the result. Keep this window open and try again.",
-      "changedSince": "{name} changed the board after this check. Check the result again.",
+      "changedSince": "{name} changed the session after this check. Check the result again.",
       "ended": {
         "succeeded": "{name} finished.",
         "failed": "{name} failed.",
